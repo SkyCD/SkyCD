@@ -8,7 +8,7 @@
              x:Class="SkyCD.Plugin.Feature.GenDesc.Views.GenDescTemplatesView"
              x:DataType="vm:GenDescTemplatesViewModel">
     <UserControl.Styles>
-        <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
+        <StyleInclude Source="avares://AvaloniaEdit/Themes/Simple/AvaloniaEdit.xaml" />
     </UserControl.Styles>
     <Grid RowDefinitions="Auto,Auto,*,Auto,Auto"
           Margin="{DynamicResource SkyInsetMd}"
