@@ -19,6 +19,15 @@
         "resolved": "8.4.2",
         "contentHash": "WadCzGEc2U+3e20avRLng4qNtt4zoOGWrdUISqJWrHe3/FSnrYjuM5Sb4yQb09LhkBXrrI4Zt3dLKgRMbItsrg=="
       },
+      "DevEnvy.FFmpeg.Binaries.LGPL": {
+        "type": "Direct",
+        "requested": "[8.0.1.3, )",
+        "resolved": "8.0.1.3",
+        "contentHash": "BBiabaQ69sVQMXHhwhxULE/STAB2GJwYYe7KxPTDqwfkztCWDOQBHi2WqNHwfzyO9qoq8HkOqnd2PaHc0ONZaA==",
+        "dependencies": {
+          "FFmpeg.AutoGen.Bindings.DynamicallyLoaded": "8.0.0"
+        }
+      },
       "FlashCap": {
         "type": "Direct",
         "requested": "[1.13.0, )",
@@ -27,6 +36,30 @@
         "dependencies": {
           "FlashCap.Core": "1.13.0"
         }
+      },
+      "Joshooaj.FFmpeg.LGPL.linux-arm64": {
+        "type": "Direct",
+        "requested": "[8.1.2, )",
+        "resolved": "8.1.2",
+        "contentHash": "xUH5EcAJSRVSb7JiWTaKMqOn2dXUWjZAW7ywYKcsbwyxXdZO1a2lzEeHPFpFGK5gKXyYolxC3ax5obMv/qNOyQ=="
+      },
+      "Joshooaj.FFmpeg.LGPL.linux-x64": {
+        "type": "Direct",
+        "requested": "[8.1.2, )",
+        "resolved": "8.1.2",
+        "contentHash": "CDLVVrbJLLmQojNIv0yjkDhF6dhPY0absQAmWJY9B9rWrTjThEg+gVbkBrA0uCZn+rv8pOx+lW8ZGYa2nKWscg=="
+      },
+      "Joshooaj.FFmpeg.LGPL.win-arm64": {
+        "type": "Direct",
+        "requested": "[8.1.2, )",
+        "resolved": "8.1.2",
+        "contentHash": "ohKFUdnbBSg54D/50wXOYa3IND781knN/rwb1dJRvI63+sX3eEp2Z801+cBifVk9G4aFbehVzztHov6HraVjnA=="
+      },
+      "Joshooaj.FFmpeg.LGPL.win-x64": {
+        "type": "Direct",
+        "requested": "[8.1.2, )",
+        "resolved": "8.1.2",
+        "contentHash": "Cgv4fV+993QUh+MFCnh5VPNNxJBDzOBqTdIYtOHE/joNCm+r9RQCfRjuVqGL0jQ3xihfeQMKLRAkKFLn6u3kIA=="
       },
       "OpenCvSharp4": {
         "type": "Direct",
@@ -91,6 +124,19 @@
         "type": "Transitive",
         "resolved": "12.1.6",
         "contentHash": "55fcjPpzkzPaSSMczUjpKHKWcuJo6dJHHkLXgT8nMP80ijYASzdPdf86173R7CqPitw8E8nJ229Jqpu/EyUVow=="
+      },
+      "FFmpeg.AutoGen.Abstractions": {
+        "type": "Transitive",
+        "resolved": "8.0.0",
+        "contentHash": "XhNcFKxRGtGB8whLirsPaMEn1G4XfYOMQ5/GUvzA2BjqM5N004ZTUpIMNrVMraG/btVhOW0RnMK/k8ln93HcqQ=="
+      },
+      "FFmpeg.AutoGen.Bindings.DynamicallyLoaded": {
+        "type": "Transitive",
+        "resolved": "8.0.0",
+        "contentHash": "jTnRN2wsE/0vxWT52g/8VBvw+TEQF+NaveaCNeiDs20Jm6O+fqPKfJndRCdVq35t9im2LdCThOReLJreZ475xw==",
+        "dependencies": {
+          "FFmpeg.AutoGen.Abstractions": "8.0.0"
+        }
       },
       "FlashCap.Core": {
         "type": "Transitive",

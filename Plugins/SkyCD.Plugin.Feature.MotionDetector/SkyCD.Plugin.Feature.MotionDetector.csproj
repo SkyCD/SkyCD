@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <ImplicitUsings>disable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <Company>SkyCD</Company>
@@ -18,6 +19,12 @@
         <PackageReference Include="FlashCap" Version="1.13.0"/>
         <PackageReference Include="OpenCvSharp4" Version="4.13.0.20261107"/>
         <PackageReference Include="SharpAvi" Version="3.0.1"/>
+        <PackageReference Include="DevEnvy.FFmpeg.Binaries.LGPL" Version="8.0.1.3" GeneratePathProperty="true"
+                          ExcludeAssets="build;buildTransitive"/>
+        <PackageReference Include="Joshooaj.FFmpeg.LGPL.win-x64" Version="8.1.2" ExcludeAssets="all" PrivateAssets="all"/>
+        <PackageReference Include="Joshooaj.FFmpeg.LGPL.win-arm64" Version="8.1.2" ExcludeAssets="all" PrivateAssets="all"/>
+        <PackageReference Include="Joshooaj.FFmpeg.LGPL.linux-x64" Version="8.1.2" ExcludeAssets="all" PrivateAssets="all"/>
+        <PackageReference Include="Joshooaj.FFmpeg.LGPL.linux-arm64" Version="8.1.2" ExcludeAssets="all" PrivateAssets="all"/>
         <!--
             Every platform runtime is referenced unconditionally so packages.lock.json is identical on
             every build host (CI restores in locked mode). ExcludeAssets keeps NuGet from copying all
@@ -83,6 +90,31 @@
     <ItemGroup Condition="'$(OpenCvNativeRuntime)' == 'osx-arm64'">
         <None Include="$(PkgOpenCvSharp4_runtime_osx_arm64)/runtimes/osx-arm64/native/libOpenCvSharpExtern.dylib"
               Link="libOpenCvSharpExtern.dylib"
+              CopyToOutputDirectory="PreserveNewest"
+              CopyToPublishDirectory="PreserveNewest"/>
+    </ItemGroup>
+    <ItemGroup Condition="$(OpenCvNativeRuntime.StartsWith('osx-'))">
+        <Mp4MacLibrary Include="libavutil.60.dylib;libswresample.6.dylib;libavcodec.62.dylib;libavformat.62.dylib"/>
+        <None Include="@(Mp4MacLibrary->'$(BaseIntermediateOutputPath)mp4-codecs/$(OpenCvNativeRuntime)/%(Identity)')"
+              Link="mp4-codecs/%(Filename)%(Extension)"
+              CopyToOutputDirectory="PreserveNewest"
+              CopyToPublishDirectory="PreserveNewest"/>
+    </ItemGroup>
+    <Target Name="PrepareMacOSMp4Libraries"
+            Condition="$(OpenCvNativeRuntime.StartsWith('osx-'))"
+            BeforeTargets="GetCopyToOutputDirectoryItems;ComputeFilesToPublish"
+            Inputs="Packaging/prepare-macos-mp4-libraries.sh;@(Mp4MacLibrary->'$(PkgDevEnvy_FFmpeg_Binaries_LGPL)/ffmpeg/$(OpenCvNativeRuntime)/%(Identity)')"
+            Outputs="@(Mp4MacLibrary->'$(BaseIntermediateOutputPath)mp4-codecs/$(OpenCvNativeRuntime)/%(Identity)')">
+        <Exec Command="/bin/sh &quot;Packaging/prepare-macos-mp4-libraries.sh&quot; &quot;$(PkgDevEnvy_FFmpeg_Binaries_LGPL)/ffmpeg/$(OpenCvNativeRuntime)&quot; &quot;$(BaseIntermediateOutputPath)mp4-codecs/$(OpenCvNativeRuntime)&quot;"
+              WorkingDirectory="$(MSBuildProjectDirectory)"/>
+    </Target>
+    <ItemGroup Condition="$(OpenCvNativeRuntime.StartsWith('win-')) Or $(OpenCvNativeRuntime.StartsWith('linux-'))">
+        <Mp4NativeLibrary Include="avutil-60.dll;swresample-6.dll;avcodec-62.dll;avformat-62.dll"
+                         Condition="$(OpenCvNativeRuntime.StartsWith('win-'))"/>
+        <Mp4NativeLibrary Include="libavutil.so.60;libswresample.so.6;libavcodec.so.62;libavformat.so.62"
+                         Condition="$(OpenCvNativeRuntime.StartsWith('linux-'))"/>
+        <None Include="@(Mp4NativeLibrary->'$(NuGetPackageRoot)joshooaj.ffmpeg.lgpl.$(OpenCvNativeRuntime)/8.1.2/runtimes/$(OpenCvNativeRuntime)/native/%(Identity)')"
+              Link="mp4-codecs/%(Filename)%(Extension)"
               CopyToOutputDirectory="PreserveNewest"
               CopyToPublishDirectory="PreserveNewest"/>
     </ItemGroup>

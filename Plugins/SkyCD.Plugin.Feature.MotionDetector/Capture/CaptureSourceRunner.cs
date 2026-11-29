@@ -8,6 +8,7 @@ using OpenCvSharp;
 using SkyCD.UI.Capture;
 using SkyCD.Plugin.Feature.MotionDetector.Configuration;
 using SkyCD.Plugin.Feature.MotionDetector.Detectors;
+using SkyCD.Plugin.Feature.MotionDetector.Exceptions;
 using SkyCD.Plugin.Feature.MotionDetector.Models;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.UI.Localization;
@@ -336,8 +337,8 @@ internal sealed class CaptureSourceRunner : IDisposable
             return;
         }
 
-        Report(exception is IOException { InnerException: System.ComponentModel.Win32Exception }
-            ? exception.Message
+        Report(exception is Mp4EncoderUnavailableException
+            ? LocalizationService.Current.Get(MotionDetectorKeys.Mp4EncoderUnavailable)
             : LocalizationService.Current.Format(MotionDetectorKeys.FrameWriteFailed, source.DestinationFolder));
     }
 

@@ -55,7 +55,7 @@ public static class MotionDetectorKeys
     public const string FolderLatitude = Prefix + "FolderLatitude";
     public const string FolderLongitude = Prefix + "FolderLongitude";
     public const string HlsTestVideo = Prefix + "HlsTestVideo";
-    public const string FfmpegMissing = Prefix + "FfmpegMissing";
+    public const string Mp4EncoderUnavailable = Prefix + "Mp4EncoderUnavailable";
     public const string ImportFailed = Prefix + "ImportFailed";
     public const string CaptureSuspended = Prefix + "CaptureSuspended";
 

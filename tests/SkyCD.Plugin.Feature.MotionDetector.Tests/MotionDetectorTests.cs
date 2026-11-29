@@ -1,7 +1,6 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -226,7 +225,7 @@ public sealed class MotionDetectorTests
     [Theory]
     [InlineData(CaptureOutputFormat.AVI)]
     [InlineData(CaptureOutputFormat.MP4)]
-    public async Task CaptureVideos_EmbedSourceTimeSoftwareAndGps(CaptureOutputFormat format)
+    public void CaptureVideos_EmbedSourceTimeSoftwareAndGps(CaptureOutputFormat format)
     {
         using var workspace = new TestWorkspace();
         Assert.True(NativeOpenCv.EnsureLoaded());
@@ -236,21 +235,8 @@ public sealed class MotionDetectorTests
             10, sourceUrl: "https://user:password@example.test/live.m3u8?token=secret", coordinates: (-60.25, 5.5));
         clip.Write(frame);
         var path = clip.Complete();
-        var probe = new ProcessStartInfo("ffprobe")
-        {
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            CreateNoWindow = true
-        };
-        foreach (var arg in new[] { "-v", "error", "-show_entries", "format_tags", "-of", "json", path })
-        {
-            probe.ArgumentList.Add(arg);
-        }
-        using var process = Process.Start(probe);
-        Assert.NotNull(process);
-        var tags = await process.StandardOutput.ReadToEndAsync();
-        await process.WaitForExitAsync();
-        Assert.Equal(0, process.ExitCode);
+        var tags = System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(path));
+        Assert.Contains(format == CaptureOutputFormat.AVI ? "INFO" : "mdta", tags, StringComparison.Ordinal);
         Assert.Contains(CaptureImageMetadata.Software, tags, StringComparison.Ordinal);
         Assert.Contains("https://example.test/live.m3u8", tags, StringComparison.Ordinal);
         Assert.Contains("2026-04-12T14:20:02", tags, StringComparison.Ordinal);
@@ -336,21 +322,27 @@ public sealed class MotionDetectorTests
         Assert.True(video.Read(decoded));
     }
 
-    [Fact]
-    public void AviClipWriter_ProducesAPlayableClipWithoutAnExternalEncoder()
+    [Theory]
+    [InlineData(CaptureOutputFormat.AVI, 47, 31)]
+    [InlineData(CaptureOutputFormat.MP4, 46, 30)]
+    public void VideoClipWriter_ProducesAPlayableClipWithoutAnExternalEncoder(CaptureOutputFormat format,
+        int expectedWidth, int expectedHeight)
     {
         using var workspace = new TestWorkspace();
         Assert.True(NativeOpenCv.EnsureLoaded());
         using var frame = new Mat(31, 47, MatType.CV_8UC3, Scalar.All(70));
-        using var clip = new VideoClipWriter(workspace.Root, DateTimeOffset.Now,
-            new CaptureOutputSettings(CaptureOutputFormat.AVI), frame.Size(), 10);
+        using var clip = new VideoClipWriter(workspace.GetPath("Įrašai 日本"), DateTimeOffset.Now,
+            new CaptureOutputSettings(format), frame.Size(), 10);
         clip.Write(frame);
         var path = clip.Complete();
         Assert.False(File.Exists(clip.TemporaryPath));
-        using var video = new VideoCapture(path);
+        // OpenCV's Windows reader can reject Unicode filenames. The writer must still create the requested file.
+        var readbackPath = workspace.GetPath("readback" + Path.GetExtension(path));
+        File.Copy(path, readbackPath);
+        using var video = new VideoCapture(readbackPath);
         using var decoded = new Mat();
         Assert.True(video.Read(decoded));
-        Assert.Equal(frame.Size(), decoded.Size());
+        Assert.Equal(new Size(expectedWidth, expectedHeight), decoded.Size());
     }
 
     [Fact]

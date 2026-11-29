@@ -17,7 +17,7 @@ internal sealed class AviClipWriter : IDisposable
     public AviClipWriter(string path, Size size, double fps, CaptureFileMetadata metadata)
     {
         this.metadata = metadata;
-        file = File.Open(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.Read);
+        file = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.Read);
         try
         {
             writer = new AviWriter(file, leaveOpen: true)
