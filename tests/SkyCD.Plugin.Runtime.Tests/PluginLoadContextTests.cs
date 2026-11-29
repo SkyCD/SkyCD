@@ -93,7 +93,10 @@ public sealed class PluginLoadContextTests : IDisposable
         var hostUi = typeof(LocalizationService).Assembly;
         var bundledUiPath = Path.Combine(pluginDir, Path.GetFileName(hostUi.Location));
         File.Copy(hostUi.Location, bundledUiPath);
-        Assert.Equal(bundledUiPath, new AssemblyDependencyResolver(entryPath).ResolveAssemblyToPath(hostUi.GetName()));
+        var resolvedUiPath = new AssemblyDependencyResolver(entryPath).ResolveAssemblyToPath(hostUi.GetName());
+        // macOS can resolve the temporary directory through /private/var rather than /var.
+        Assert.EndsWith(Path.Combine(Path.GetFileName(pluginDir), Path.GetFileName(bundledUiPath)), resolvedUiPath,
+            StringComparison.Ordinal);
 
         var context = new PluginLoadContext(pluginDir);
         try
