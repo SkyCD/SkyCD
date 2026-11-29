@@ -108,8 +108,8 @@ public sealed class OptionsPluginDetailTabPresentationTests
             .ToList();
         Assert.Equal(2, tabControls.Count);
 
-        var installed = Assert.Single(tabControls, tabs => TabItems(tabs).Count == 3);
-        var market = Assert.Single(tabControls, tabs => TabItems(tabs).Count == 2);
+        var installed = Assert.Single(tabControls, tabs => (string?)tabs.Attribute(Xaml2006 + "Name") == "InstalledPluginDetailTabs");
+        var market = Assert.Single(tabControls, tabs => (string?)tabs.Attribute(Xaml2006 + "Name") == "MarketplacePluginDetailTabs");
         return (installed, market);
     }
 

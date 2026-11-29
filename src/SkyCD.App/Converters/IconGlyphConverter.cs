@@ -7,6 +7,7 @@ using Avalonia.Data.Converters;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using SkyCD.App.Icons;
+using SkyCD.Documents;
 
 namespace SkyCD.App.Converters;
 
@@ -27,6 +28,7 @@ public sealed class IconGlyphConverter : IValueConverter
         // Browser item icons
         ["file"] = "avares://SkyCD.App/Assets/add-from-media.png",
         ["folder"] = "avares://SkyCD.App/Assets/legacy/icon-folder.png",
+        [CatalogDocument.CaptureFolderIconGlyph] = "avares://SkyCD.App/Assets/capture-camera.png",
         ["network-folder"] = "avares://SkyCD.App/Assets/network-folder.ico",
         ["video"] = "avares://SkyCD.App/Assets/legacy/icon-cd.png",
         ["audio"] = "avares://SkyCD.App/Assets/legacy/icon-cd.png",

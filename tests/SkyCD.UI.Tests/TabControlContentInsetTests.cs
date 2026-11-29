@@ -79,9 +79,7 @@ public sealed class TabControlContentInsetTests
         var window = Show(new OptionsWindow { DataContext = viewModel });
         try
         {
-            var tabs = window.GetVisualDescendants().OfType<TabControl>().ToArray();
-
-            var installed = Assert.Single(tabs, tab => tab.ItemCount == 3);
+            var installed = Assert.IsType<TabControl>(window.FindControl<TabControl>("InstalledPluginDetailTabs"));
             AssertSharedInset(installed);
             AssertInsetFromContentHost(installed,
                 Assert.IsAssignableFrom<Control>(Assert.IsType<TabItem>(installed.SelectedItem).Content));
@@ -89,7 +87,7 @@ public sealed class TabControlContentInsetTests
             viewModel.IsMarketplaceBrowseSelected = true;
             Dispatcher.UIThread.RunJobs();
 
-            var marketplace = Assert.Single(tabs, tab => tab.ItemCount == 2);
+            var marketplace = Assert.IsType<TabControl>(window.FindControl<TabControl>("MarketplacePluginDetailTabs"));
             AssertSharedInset(marketplace);
             AssertInsetFromContentHost(marketplace,
                 Assert.IsAssignableFrom<Control>(Assert.IsType<TabItem>(marketplace.SelectedItem).Content));

@@ -19,6 +19,14 @@ internal static class DetectorOverlay
             : string.Create(System.Globalization.CultureInfo.CurrentCulture,
                 $"{DetectorCatalog.Name(detectorId)}  {outcome.Score * 100:0.#}%");
 
+        DrawRegions(frame, outcome);
+        Cv2.PutText(frame, label, new Point(10, 26), HersheyFonts.HersheySimplex, 0.7, TextShadow, 3);
+        Cv2.PutText(frame, label, new Point(10, 26), HersheyFonts.HersheySimplex, 0.7, TextColor, 1);
+        return frame;
+    }
+
+    public static void DrawRegions(Mat frame, DetectionOutcome outcome)
+    {
         foreach (var region in outcome.Regions)
         {
             if (region.Width <= 0 || region.Height <= 0)
@@ -28,9 +36,5 @@ internal static class DetectorOverlay
 
             Cv2.Rectangle(frame, region, RegionColor, 2);
         }
-
-        Cv2.PutText(frame, label, new Point(10, 26), HersheyFonts.HersheySimplex, 0.7, TextShadow, 3);
-        Cv2.PutText(frame, label, new Point(10, 26), HersheyFonts.HersheySimplex, 0.7, TextColor, 1);
-        return frame;
     }
 }

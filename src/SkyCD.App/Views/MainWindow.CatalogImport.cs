@@ -1,11 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Xml;
+using System.Xml.Linq;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Presentation.Catalog;
@@ -219,6 +222,32 @@ public partial class MainWindow
                 {
                     target[key] = value;
                 }
+            }
+        }
+        else if (rawProps is string xml && xml.TrimStart().StartsWith("<properties", StringComparison.Ordinal))
+        {
+            try
+            {
+                using var input = new StringReader(xml);
+                using var reader = XmlReader.Create(input, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit });
+                var root = XElement.Load(reader);
+                if (root.Name != "properties")
+                {
+                    return;
+                }
+
+                foreach (var property in root.Elements("property"))
+                {
+                    if ((string?)property.Attribute("name") is { Length: > 0 } name &&
+                        (string?)property.Attribute("value") is { } value)
+                    {
+                        target[name] = value;
+                    }
+                }
+            }
+            catch (XmlException)
+            {
+                // Older catalogs may contain opaque or malformed optional property data.
             }
         }
     }

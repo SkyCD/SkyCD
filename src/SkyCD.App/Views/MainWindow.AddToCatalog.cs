@@ -236,11 +236,17 @@ public partial class MainWindow
 
         if (dialogVm.SourceMode == AddToListSourceMode.CaptureSource)
         {
+            var catalogPath = vm.CurrentCatalogPath;
             try
             {
-                // The plugin owns the capture source: it persists the draft, starts the loop and reports
-                // frames through the host capture API, so the dialog only routes the confirmed input.
-                await dialogVm.AddCaptureSourceAsync();
+                var source = await dialogVm.AddCaptureSourceAsync();
+                var captureParentId = dialogVm.SelectedCaptureProvider is SkyCD.UI.Capture.ICaptureCatalogPlacement
+                    ? dialogVm.TargetParentId
+                    : null;
+                if (vm.CurrentCatalogPath == catalogPath && !string.IsNullOrWhiteSpace(source.CatalogFolder))
+                {
+                    await vm.EnsureCaptureFolderAsync(source.CatalogFolder, captureParentId, source.SourceId);
+                }
             }
             catch (Exception ex)
             {

@@ -8,6 +8,7 @@ public static class MotionDetectorKeys
     public const string ProviderName = Prefix + "ProviderName";
     public const string SourceKindFile = Prefix + "SourceKind.File";
     public const string SourceKindDevice = Prefix + "SourceKind.Device";
+    public const string SourceKindUrl = Prefix + "SourceKind.Url";
     public const string SourceKindJpegUrl = Prefix + "SourceKind.JpegUrl";
     public const string SourceKindMjpegUrl = Prefix + "SourceKind.MjpegUrl";
     public const string SourceKindMmsStream = Prefix + "SourceKind.MmsStream";
@@ -38,6 +39,23 @@ public static class MotionDetectorKeys
     public const string SourceAdded = Prefix + "SourceAdded";
     public const string SourceRemoved = Prefix + "SourceRemoved";
     public const string FrameWritten = Prefix + "FrameWritten";
+    public const string FrameWriteFailed = Prefix + "FrameWriteFailed";
+    public const string DiskFullTitle = Prefix + "DiskFullTitle";
+    public const string DiskFull = Prefix + "DiskFull";
+    public const string OutputType = Prefix + "OutputType";
+    public const string OutputImage = Prefix + "OutputImage";
+    public const string OutputVideo = Prefix + "OutputVideo";
+    public const string OutputFormat = Prefix + "OutputFormat";
+    public const string OutputRegions = Prefix + "OutputRegions";
+    public const string RetentionGigabytes = Prefix + "RetentionGigabytes";
+    public const string FolderProvider = Prefix + "FolderProvider";
+    public const string FolderLabel = Prefix + "FolderLabel";
+    public const string FolderSourceType = Prefix + "FolderSourceType";
+    public const string FolderDestination = Prefix + "FolderDestination";
+    public const string FolderLatitude = Prefix + "FolderLatitude";
+    public const string FolderLongitude = Prefix + "FolderLongitude";
+    public const string HlsTestVideo = Prefix + "HlsTestVideo";
+    public const string Mp4EncoderUnavailable = Prefix + "Mp4EncoderUnavailable";
     public const string ImportFailed = Prefix + "ImportFailed";
     public const string CaptureSuspended = Prefix + "CaptureSuspended";
 
