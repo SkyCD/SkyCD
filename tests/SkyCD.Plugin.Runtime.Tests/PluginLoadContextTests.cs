@@ -13,6 +13,7 @@ using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Loading;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.TestSupport;
+using SkyCD.UI.Localization;
 using Xunit;
 
 namespace SkyCD.Plugin.Runtime.Tests;
@@ -77,6 +78,33 @@ public sealed class PluginLoadContextTests : IDisposable
         {
             firstContext.Unload();
             secondContext.Unload();
+        }
+    }
+
+    [Fact]
+    public void BundledUiAssembly_UsesHostLocalizationService()
+    {
+        var pluginDir = workspace.CreateDirectory("shared-ui");
+        var entryAssembly = Assembly.GetExecutingAssembly().Location;
+        var entryPath = Path.Combine(pluginDir, Path.GetFileName(entryAssembly));
+        File.Copy(entryAssembly, entryPath);
+        File.Copy(Path.ChangeExtension(entryAssembly, ".deps.json"), Path.ChangeExtension(entryPath, ".deps.json"));
+
+        var hostUi = typeof(LocalizationService).Assembly;
+        var bundledUiPath = Path.Combine(pluginDir, Path.GetFileName(hostUi.Location));
+        File.Copy(hostUi.Location, bundledUiPath);
+        Assert.Equal(bundledUiPath, new AssemblyDependencyResolver(entryPath).ResolveAssemblyToPath(hostUi.GetName()));
+
+        var context = new PluginLoadContext(pluginDir);
+        try
+        {
+            context.LoadEntry(entryPath);
+
+            Assert.Same(hostUi, context.LoadFromAssemblyName(hostUi.GetName()));
+        }
+        finally
+        {
+            context.Unload();
         }
     }
 
