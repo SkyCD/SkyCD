@@ -10,7 +10,7 @@
         <Project Path="Plugins/SkyCD.Plugin.Feature.Locations/SkyCD.Plugin.Feature.Locations.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Feature.Split/SkyCD.Plugin.Feature.Split.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.FileFormat.Access/SkyCD.Plugin.FileFormat.Access.csproj"/>
-        <Project Path="Plugins/SkyCD.Plugin.FileFormat.Adc/SkyCD.Plugin.FileFormat.Adc.csproj"/>
+        <Project Path="Plugins/SkyCD.Plugin.FileFormat.AdvancedDiskCatalog/SkyCD.Plugin.FileFormat.AdvancedDiskCatalog.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.FileFormat.Csv/SkyCD.Plugin.FileFormat.Csv.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.FileFormat.Html/SkyCD.Plugin.FileFormat.Html.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.FileFormat.Json/SkyCD.Plugin.FileFormat.Json.csproj"/>
@@ -54,7 +54,7 @@
         <Project Path="tests/SkyCD.Plugin.Feature.Loans.Tests/SkyCD.Plugin.Feature.Loans.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Feature.Locations.Tests/SkyCD.Plugin.Feature.Locations.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Feature.Split.Tests/SkyCD.Plugin.Feature.Split.Tests.csproj"/>
-        <Project Path="tests/SkyCD.Plugin.FileFormat.Adc.Tests/SkyCD.Plugin.FileFormat.Adc.Tests.csproj"/>
+        <Project Path="tests/SkyCD.Plugin.FileFormat.AdvancedDiskCatalog.Tests/SkyCD.Plugin.FileFormat.AdvancedDiskCatalog.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.FileFormat.Csv.Tests/SkyCD.Plugin.FileFormat.Csv.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.FileFormat.Html.Tests/SkyCD.Plugin.FileFormat.Html.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.FileFormat.Json.Tests/SkyCD.Plugin.FileFormat.Json.Tests.csproj"/>
