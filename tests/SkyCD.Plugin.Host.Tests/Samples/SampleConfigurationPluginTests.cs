@@ -115,8 +115,14 @@ public sealed class SampleConfigurationPluginTests : IDisposable
             registration => registration.PluginId == testPluginId);
 
         PluginFailure? reportedFailure = null;
-        Action<PluginFailure> handler = failure => reportedFailure = failure;
-        PluginFailure.Reported += handler;
+        void CaptureFailure(PluginFailure failure)
+        {
+            if (failure.PluginId == testPluginId && failure.Operation == "configure")
+            {
+                reportedFailure = failure;
+            }
+        }
+        PluginFailure.Reported += CaptureFailure;
         TestStubConfigurationCapability.ThrowOnConfigurationRead = true;
 
         try
@@ -131,7 +137,7 @@ public sealed class SampleConfigurationPluginTests : IDisposable
         finally
         {
             TestStubConfigurationCapability.ThrowOnConfigurationRead = false;
-            PluginFailure.Reported -= handler;
+            PluginFailure.Reported -= CaptureFailure;
         }
     }
 
@@ -236,8 +242,14 @@ public sealed class SampleConfigurationPluginTests : IDisposable
         TestStubConfigurationCapability.Mode = TestStubMode.Throw;
 
         PluginFailure? reportedFailure = null;
-        Action<PluginFailure> handler = failure => reportedFailure = failure;
-        PluginFailure.Reported += handler;
+        void CaptureFailure(PluginFailure failure)
+        {
+            if (failure.PluginId == pluginId && failure.Operation == "configure")
+            {
+                reportedFailure = failure;
+            }
+        }
+        PluginFailure.Reported += CaptureFailure;
 
         try
         {
@@ -251,7 +263,7 @@ public sealed class SampleConfigurationPluginTests : IDisposable
         }
         finally
         {
-            PluginFailure.Reported -= handler;
+            PluginFailure.Reported -= CaptureFailure;
         }
     }
 
@@ -264,8 +276,14 @@ public sealed class SampleConfigurationPluginTests : IDisposable
         TestStubConfigurationCapability.Mode = TestStubMode.Delay;
 
         PluginFailure? reportedFailure = null;
-        Action<PluginFailure> handler = failure => reportedFailure = failure;
-        PluginFailure.Reported += handler;
+        void CaptureFailure(PluginFailure failure)
+        {
+            if (failure.PluginId == pluginId && failure.Operation == "configure")
+            {
+                reportedFailure = failure;
+            }
+        }
+        PluginFailure.Reported += CaptureFailure;
 
         try
         {
@@ -279,7 +297,7 @@ public sealed class SampleConfigurationPluginTests : IDisposable
         }
         finally
         {
-            PluginFailure.Reported -= handler;
+            PluginFailure.Reported -= CaptureFailure;
         }
     }
 
