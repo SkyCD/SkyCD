@@ -66,6 +66,17 @@ jobs:
         run: dotnet restore SkyCD.slnx
       - name: Build solution
         run: dotnet build SkyCD.slnx --configuration Release --no-restore -warnaserror
+      - name: Install FFmpeg for MP4 and metadata tests
+        shell: bash
+        run: |
+          if command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null; then
+            exit 0
+          fi
+          case "$RUNNER_OS" in
+            Linux) sudo apt-get update && sudo apt-get install -y ffmpeg ;;
+            macOS) brew install ffmpeg ;;
+            Windows) choco install ffmpeg --no-progress -y ;;
+          esac
       - name: Test solution
         shell: bash
         timeout-minutes: 20

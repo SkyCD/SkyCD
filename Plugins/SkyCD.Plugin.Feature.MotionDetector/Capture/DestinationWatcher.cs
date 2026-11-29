@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using SkyCD.Plugin.Feature.MotionDetector.Models;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.UI.Capture;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Plugin.Feature.MotionDetector.Capture;
@@ -26,29 +27,45 @@ internal sealed class DestinationWatcher : IDisposable
     private readonly SourceConfiguration source;
     private readonly ISourceFactoryHostApi host;
     private readonly Action<string> report;
-    private readonly FileSystemWatcher watcher;
-    private readonly Channel<string> pending = Channel.CreateUnbounded<string>();
+    private readonly string? catalogParentId;
+    private readonly string? captureDirectory;
+    private readonly Lazy<Task<(double Latitude, double Longitude)?>> coordinates;
+    private readonly FileSystemWatcher? watcher;
+    private readonly Channel<(string Path, bool Expired, bool Temporary)> pending =
+        Channel.CreateUnbounded<(string, bool, bool)>();
     private readonly HashSet<string> known = new(StringComparer.OrdinalIgnoreCase);
     private readonly CancellationTokenSource cancellation = new();
     private readonly Task pump;
     private bool disposed;
 
-    public DestinationWatcher(SourceConfiguration source, ISourceFactoryHostApi host, Action<string> report)
+    public DestinationWatcher(SourceConfiguration source, ISourceFactoryHostApi host, Action<string> report,
+        string? catalogParentId = null, (double Latitude, double Longitude)? coordinates = null,
+        string? captureDirectory = null)
     {
         this.source = source;
         this.host = host;
         this.report = report;
-        Directory.CreateDirectory(source.DestinationFolder);
-        SeedExisting();
-        watcher = new FileSystemWatcher(source.DestinationFolder)
+        this.catalogParentId = catalogParentId;
+        this.captureDirectory = captureDirectory;
+        this.coordinates = new Lazy<Task<(double Latitude, double Longitude)?>>(() =>
+            coordinates is not null
+                ? Task.FromResult(coordinates)
+                : PublicWebcamDirectory.FindCoordinatesAsync(source.Location));
+        var directory = captureDirectory ?? source.DestinationFolder;
+        Directory.CreateDirectory(directory);
+        if (captureDirectory is null)
         {
-            IncludeSubdirectories = true,
-            Filter = "*.*",
-            NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size
-        };
-        watcher.Created += OnFile;
-        watcher.Renamed += OnRenamed;
-        watcher.EnableRaisingEvents = true;
+            SeedExisting();
+            watcher = new FileSystemWatcher(directory)
+            {
+                IncludeSubdirectories = true,
+                Filter = "*.*",
+                NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size
+            };
+            watcher.Created += OnFile;
+            watcher.Renamed += OnRenamed;
+            watcher.EnableRaisingEvents = true;
+        }
         pump = Task.Run(PumpAsync);
     }
 
@@ -72,26 +89,46 @@ internal sealed class DestinationWatcher : IDisposable
         }
     }
 
-    private void OnFile(object sender, FileSystemEventArgs args) => TryEnqueue(args.FullPath);
+    private void OnFile(object sender, FileSystemEventArgs args) => Enqueue(args.FullPath);
 
-    private void OnRenamed(object sender, RenamedEventArgs args) => TryEnqueue(args.FullPath);
+    private void OnRenamed(object sender, RenamedEventArgs args) => Enqueue(args.FullPath);
 
-    private void TryEnqueue(string path)
+    public void Enqueue(string path)
     {
-        if (!IsImage(path))
+        if (captureDirectory is null && !IsImage(path))
         {
             return;
         }
 
-        lock (known)
+        if (captureDirectory is null)
         {
-            if (!known.Add(path))
+            lock (known)
             {
-                return;
+                if (!known.Add(path))
+                {
+                    return;
+                }
             }
         }
 
-        pending.Writer.TryWrite(path);
+        pending.Writer.TryWrite((path, false, false));
+    }
+
+    public void EnqueueTemporary(string path) => pending.Writer.TryWrite((path, false, true));
+
+    public void EnqueueExpired(string path) => pending.Writer.TryWrite((path, true, false));
+
+    public async Task CompleteAsync()
+    {
+        pending.Writer.TryComplete();
+        try
+        {
+            await pump.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            cancellation.Cancel();
+        }
     }
 
     private static bool IsImage(string path) =>
@@ -104,12 +141,38 @@ internal sealed class DestinationWatcher : IDisposable
             while (await pending.Reader.WaitToReadAsync(cancellation.Token).ConfigureAwait(false))
             {
                 var batch = new List<SourceFile>(MaxBatch);
-                while (batch.Count < MaxBatch && pending.Reader.TryRead(out var path))
+                while (batch.Count < MaxBatch && pending.Reader.TryRead(out var pendingFile))
                 {
-                    var file = await BuildAsync(path, cancellation.Token).ConfigureAwait(false);
+                    if (pendingFile.Expired)
+                    {
+                        // A prior item in the same batch may have disappeared before import.
+                        batch.RemoveAll(file => file.Properties["FullName"] == pendingFile.Path);
+                        if (host is ICaptureRetentionHost retentionHost)
+                        {
+                            try
+                            {
+                                await retentionHost.RemoveExpiredCaptureAsync(source.SourceId, source.CatalogFolder,
+                                    catalogParentId, pendingFile.Path, cancellation.Token).ConfigureAwait(false);
+                            }
+                            catch (Exception) when (!cancellation.IsCancellationRequested)
+                            {
+                                report(LocalizationService.Current.Format(MotionDetectorKeys.ImportFailed,
+                                    source.DestinationFolder));
+                            }
+                        }
+
+                        continue;
+                    }
+
+                    var file = await BuildAsync(pendingFile.Path, pendingFile.Temporary, cancellation.Token)
+                        .ConfigureAwait(false);
                     if (file is not null)
                     {
                         batch.Add(file);
+                        if (pendingFile.Temporary)
+                        {
+                            break;
+                        }
                     }
                 }
 
@@ -139,30 +202,54 @@ internal sealed class DestinationWatcher : IDisposable
         }
     }
 
-    private static async Task<SourceFile?> BuildAsync(string path, CancellationToken cancellationToken)
+    private async Task<SourceFile?> BuildAsync(string path, bool temporary, CancellationToken cancellationToken)
     {
-        var info = await WaitForStableAsync(path, cancellationToken).ConfigureAwait(false);
+        var info = temporary ? new FileInfo(path) :
+            await WaitForStableAsync(path, cancellationToken).ConfigureAwait(false);
         if (info is null)
         {
             return null;
         }
 
+        var length = info.Exists ? info.Length : 0;
         var properties = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             ["Name"] = info.Name,
-            ["Size"] = info.Length.ToString(CultureInfo.InvariantCulture),
+            ["Size"] = length.ToString(CultureInfo.InvariantCulture),
             ["LastWriteTime"] = info.LastWriteTime.ToString("O", CultureInfo.InvariantCulture),
             ["LastAccessTime"] = info.LastAccessTime.ToString("O", CultureInfo.InvariantCulture),
             ["CreationTime"] = info.CreationTime.ToString("O", CultureInfo.InvariantCulture),
-            ["IsReadOnly"] = info.IsReadOnly.ToString(CultureInfo.InvariantCulture),
-            ["Attributes"] = info.Attributes.ToString(),
+            ["IsReadOnly"] = (info.Exists && info.IsReadOnly).ToString(CultureInfo.InvariantCulture),
+            ["Attributes"] = (info.Exists ? info.Attributes : FileAttributes.Normal).ToString(),
             ["FullName"] = info.FullName
         };
+        if (captureDirectory is not null)
+        {
+            properties[ICaptureCatalogPlacement.TemporaryPathProperty] = Path.ChangeExtension(info.FullName, ".tmp");
+        }
+        properties[ICaptureCatalogPlacement.SourceIdProperty] = source.SourceId;
+        if (!string.IsNullOrWhiteSpace(catalogParentId))
+        {
+            properties[ICaptureCatalogPlacement.ParentIdProperty] = catalogParentId;
+        }
+
+        if (CaptureSourceKinds.IsUrl(source.KindId))
+        {
+            properties["Source"] = source.Location;
+            if (await coordinates.Value.WaitAsync(cancellationToken).ConfigureAwait(false) is { } location)
+            {
+                properties["GPSLatitude"] = location.Latitude.ToString("R", CultureInfo.InvariantCulture);
+                properties["GPSLongitude"] = location.Longitude.ToString("R", CultureInfo.InvariantCulture);
+            }
+        }
+
         return new SourceFile(
-            "Motion",
-            info.LastWriteTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            source.CatalogFolder,
+            captureDirectory is null
+                ? info.LastWriteTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                : Path.GetFileName(info.DirectoryName)!,
             info.Name,
-            info.Length,
+            length,
             properties);
     }
 
@@ -202,10 +289,13 @@ internal sealed class DestinationWatcher : IDisposable
         }
 
         disposed = true;
-        watcher.EnableRaisingEvents = false;
-        watcher.Created -= OnFile;
-        watcher.Renamed -= OnRenamed;
-        watcher.Dispose();
+        if (watcher is not null)
+        {
+            watcher.EnableRaisingEvents = false;
+            watcher.Created -= OnFile;
+            watcher.Renamed -= OnRenamed;
+            watcher.Dispose();
+        }
         cancellation.Cancel();
         pending.Writer.TryComplete();
         try

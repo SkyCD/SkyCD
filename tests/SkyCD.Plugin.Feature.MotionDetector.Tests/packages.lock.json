@@ -105,6 +105,19 @@
         "resolved": "8.1.0",
         "contentHash": "ncmC2ISg0efTqY74xI6gaLKlv4mErT5ruYK262dkSnAv07g9qYC2++q7AWWs1FyP2c0YZ6LvUtcoJmxZqYyVrA=="
       },
+      "FlashCap": {
+        "type": "Transitive",
+        "resolved": "1.13.0",
+        "contentHash": "JWQfmGqo7mNxXxaWRemSbdmUGQ995ykjVvdKKJt91aPdKaQjUxCspWGtutmh6m3mUwjQiMJGUp8W+AvPq4SEjQ==",
+        "dependencies": {
+          "FlashCap.Core": "1.13.0"
+        }
+      },
+      "FlashCap.Core": {
+        "type": "Transitive",
+        "resolved": "1.13.0",
+        "contentHash": "BwlGr96lEib6nwdhgADjdFAaMFd1+aFmZZT1V2xxjRwRKuLbww/UsH3uFaNPWe9r5qgnR/L2/KDnma+jvMd+Fg=="
+      },
       "Humanizer.Core": {
         "type": "Transitive",
         "resolved": "3.0.10",
@@ -745,6 +758,11 @@
         "resolved": "2.1.0",
         "contentHash": "rmQcrFXgcrqT9M6+xdxAK/JWx1vFuCRT8fTdce4ALdze2/8N5yMRW9Vmkresw+JpL+JC8zuC1HfDkrfVgBUIqA=="
       },
+      "SharpAvi": {
+        "type": "Transitive",
+        "resolved": "3.0.1",
+        "contentHash": "5JZVlAlrY8cirElTpMHdUjTI5xNeaGY8bhS3e9o9zQZsqgeFON+wVmRDiFqJSZDM2ympv7hpXtVywHyzBvaK8w=="
+      },
       "SkyCD.Testing": {
         "type": "Transitive",
         "resolved": "3.0.0-alpha.1",
@@ -911,6 +929,7 @@
         "dependencies": {
           "Avalonia": "[12.1.6, )",
           "CommunityToolkit.Mvvm": "[8.4.2, )",
+          "FlashCap": "[1.13.0, )",
           "OpenCvSharp4": "[4.13.0.20261107, )",
           "OpenCvSharp4.official.runtime.linux-x64": "[4.13.0.20261107, )",
           "OpenCvSharp4.runtime.linux-arm64": "[4.13.0.20261107, )",
@@ -918,6 +937,7 @@
           "OpenCvSharp4.runtime.osx.x64": "[4.13.0.20261107, )",
           "OpenCvSharp4.runtime.win": "[4.13.0.20261107, )",
           "OpenCvSharp4.runtime.win-arm64": "[4.13.0.20261107, )",
+          "SharpAvi": "[3.0.1, )",
           "SkyCD.SDK": "[3.0.0-alpha.2, 3.0.0-alpha.2]",
           "SkyCD.UI": "[1.0.0, )"
         }

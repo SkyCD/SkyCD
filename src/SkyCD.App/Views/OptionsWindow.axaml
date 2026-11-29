@@ -427,23 +427,6 @@
                                         </StackPanel>
                                     </ScrollViewer>
                                 </TabItem>
-                                <TabItem Header="{i18n:Translate {x:Static i18n:UiKeys.PluginTabConfiguration}}"
-                                         IsVisible="{Binding HasPluginConfigurationPage}"
-                                         IsSelected="{Binding IsPluginConfigurationTabSelected, Mode=TwoWay}">
-                                    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="{DynamicResource SkySpaceSm}">
-                                        <ProgressBar Height="3"
-                                                     IsIndeterminate="True"
-                                                     IsVisible="{Binding SelectedPluginConfigurationPage.IsLoading}" />
-                                        <TextBlock Grid.Row="1"
-                                                   Text="{Binding SelectedPluginConfigurationPage.Error}"
-                                                   IsVisible="{Binding SelectedPluginConfigurationPage.HasError}"
-                                                   TextWrapping="Wrap" />
-                                        <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
-                                            <ContentControl Content="{Binding SelectedPluginConfigurationPage.Content}"
-                                                            HorizontalContentAlignment="Stretch" />
-                                        </ScrollViewer>
-                                    </Grid>
-                                </TabItem>
                                 <TabItem Header="{i18n:Translate {x:Static i18n:UiKeys.PluginTabAdditionalInfo}}">
                                     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                                         <StackPanel Spacing="{DynamicResource SkySpaceMd}">
@@ -731,9 +714,11 @@
                                      IsVisible="{Binding SelectedPluginPage.IsLoading}" />
                         <TextBlock Grid.Row="1" Text="{Binding SelectedPluginPage.Error}"
                                    IsVisible="{Binding SelectedPluginPage.HasError}" TextWrapping="Wrap" />
-                        <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
+                        <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled"
+                                      VerticalScrollBarVisibility="{Binding SelectedPluginPage.HostVerticalScrollBarVisibility, FallbackValue=Auto}">
                             <ContentControl Content="{Binding SelectedPluginPage.Content}"
-                                            HorizontalContentAlignment="Stretch" />
+                                            HorizontalContentAlignment="Stretch"
+                                            VerticalContentAlignment="Stretch" />
                         </ScrollViewer>
                     </Grid>
 

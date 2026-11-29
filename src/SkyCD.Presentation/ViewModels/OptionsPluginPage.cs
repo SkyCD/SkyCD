@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Capabilities.Configuration;
@@ -47,10 +48,16 @@ public sealed partial class OptionsPluginPage(PluginConfigurationRegistration re
     public string? Group => Registration.Descriptor.Group;
     public int Order => Registration.Descriptor.Order;
     public bool IsVisited => visited;
-    [ObservableProperty] private object? content;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HostVerticalScrollBarVisibility))]
+    private object? content;
     [ObservableProperty] private bool isLoading;
     [ObservableProperty] private string error = string.Empty;
     public bool HasError => !string.IsNullOrEmpty(Error);
+    public ScrollBarVisibility HostVerticalScrollBarVisibility =>
+        Content is Control view && view.IsSet(ScrollViewer.VerticalScrollBarVisibilityProperty)
+            ? ScrollViewer.GetVerticalScrollBarVisibility(view)
+            : ScrollBarVisibility.Auto;
     partial void OnErrorChanged(string value) => OnPropertyChanged(nameof(HasError));
 
     /// <summary>Replaces the descriptor captured for this page after a plugin rescan, keeping the live draft.</summary>

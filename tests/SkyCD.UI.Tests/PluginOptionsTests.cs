@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -74,6 +75,38 @@ public sealed class PluginOptionsTests : IDisposable
 
     private static OptionsSettingCategory TestCategory(OptionsDialogViewModel vm) =>
         vm.SettingCategories.Single(category => category.PluginPage?.Registration.PluginId == TestPluginId);
+
+    [AvaloniaFact]
+    public async Task PluginWithItsOwnScrollViewerGetsABoundedViewport()
+    {
+        using var vm = CreateViewModel();
+        var category = TestCategory(vm);
+        vm.SelectedSettingCategory = category;
+        var page = category.PluginPage!;
+        await page.LoadAsync();
+        Assert.Equal(ScrollBarVisibility.Auto, page.HostVerticalScrollBarVisibility);
+
+        var list = new ListBox { ItemsSource = Enumerable.Range(1, 100).ToArray() };
+        ScrollViewer.SetVerticalScrollBarVisibility(list, ScrollBarVisibility.Auto);
+        var view = new Border { Child = list };
+        ScrollViewer.SetVerticalScrollBarVisibility(view, ScrollBarVisibility.Disabled);
+        page.Content = view;
+        var window = new OptionsWindow { DataContext = vm };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var host = view.GetVisualAncestors().OfType<ScrollViewer>().First();
+            var inner = list.GetVisualDescendants().OfType<ScrollViewer>().First();
+            Assert.Equal(ScrollBarVisibility.Disabled, host.VerticalScrollBarVisibility);
+            Assert.InRange(inner.Viewport.Height, 1, window.Bounds.Height);
+            Assert.True(inner.Extent.Height > inner.Viewport.Height);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
 
     [AvaloniaFact]
     public void EnabledFiltering_DuplicateTitles_SelectionAndFallbackUseIds()

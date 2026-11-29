@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using SkyCD.Plugin.Feature.MotionDetector.Detectors;
+using SkyCD.Plugin.Feature.MotionDetector.Models;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Storage;
 
@@ -35,7 +36,8 @@ internal sealed class PluginStateStore(IPluginStorageApi storage)
         return sources;
     }
 
-    public void SaveSource(SourceConfiguration source)
+    public void SaveSource(SourceConfiguration source, string? catalogParentId = null,
+        (double Latitude, double Longitude)? coordinates = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         storage.OpenCollection(SourcesCollection).Upsert(source.SourceId, new Dictionary<string, object?>
@@ -45,8 +47,26 @@ internal sealed class PluginStateStore(IPluginStorageApi storage)
             ["Location"] = source.Location,
             ["DestinationFolder"] = source.DestinationFolder,
             ["CatalogFolder"] = source.CatalogFolder,
+            ["CatalogParentId"] = catalogParentId,
+            ["Latitude"] = coordinates?.Latitude,
+            ["Longitude"] = coordinates?.Longitude,
             ["Label"] = source.Label
         });
+    }
+
+    public string? GetSourceParent(string sourceId) =>
+        storage.OpenCollection(SourcesCollection).Get(sourceId) is { } record
+            ? ReadString(record.Fields, "CatalogParentId")
+            : null;
+
+    public (double Latitude, double Longitude)? GetSourceCoordinates(string sourceId)
+    {
+        var record = storage.OpenCollection(SourcesCollection).Get(sourceId);
+        return record is not null &&
+               record.Fields.TryGetValue("Latitude", out var latitude) && TryReadDouble(latitude, out var lat) &&
+               record.Fields.TryGetValue("Longitude", out var longitude) && TryReadDouble(longitude, out var lon)
+            ? (lat, lon)
+            : null;
     }
 
     public void DeleteSource(string sourceId)
@@ -73,17 +93,41 @@ internal sealed class PluginStateStore(IPluginStorageApi storage)
             }
         }
 
-        return new SourceDetectorSettings(
-            DetectorCatalog.Specs.Any(spec => spec.Id == detectorId) ? detectorId : null,
-            DetectorCatalog.Normalize(detectorId, parameters));
+        if (!DetectorCatalog.Specs.Any(spec => spec.Id == detectorId))
+        {
+            return DefaultSettings();
+        }
+
+        return new SourceDetectorSettings(detectorId, DetectorCatalog.Normalize(detectorId, parameters));
     }
 
-    public void SaveSettings(SourceDetectorSettings settings)
+    public CaptureOutputSettings LoadOutputSettings()
+    {
+        var fields = storage.OpenCollection(SettingsCollection).Get(SettingsId)?.Fields;
+        if (fields is null)
+        {
+            return new CaptureOutputSettings();
+        }
+
+        var format = Enum.TryParse<CaptureOutputFormat>(ReadString(fields, "OutputFormat"), out var parsed) &&
+                     Enum.IsDefined(parsed)
+            ? parsed : CaptureOutputFormat.JPEG;
+        var includeRegions = bool.TryParse(ReadString(fields, "IncludeRegions"), out var enabled) && enabled;
+        var gigabytes = decimal.TryParse(ReadString(fields, "RetentionGigabytes"), NumberStyles.Number,
+            CultureInfo.InvariantCulture, out var size) ? Math.Clamp(size, 0.01m, 100000m) : 10m;
+        return new CaptureOutputSettings(format, includeRegions, gigabytes);
+    }
+
+    public void SaveSettings(SourceDetectorSettings settings, CaptureOutputSettings? output = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
+        output ??= LoadOutputSettings();
         var fields = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
-            ["DetectorId"] = settings.DetectorId
+            ["DetectorId"] = settings.DetectorId,
+            ["OutputFormat"] = output.Format.ToString(),
+            ["IncludeRegions"] = output.IncludeRegions,
+            ["RetentionGigabytes"] = output.RetentionGigabytes.ToString(CultureInfo.InvariantCulture)
         };
         foreach (var (key, value) in DetectorCatalog.Normalize(settings.DetectorId, settings.Parameters))
         {

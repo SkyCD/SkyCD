@@ -254,7 +254,9 @@ public partial class App : Avalonia.Application
             (Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow);
         var entryFactsApi = appServiceProvider.Resolve<DescriptionEntryFactsApi>();
         var onlineMetadata = ServiceProvider.Resolve<OnlineMetadataExtensionManager>();
-        var captureHost = new SourceFactoryHostApi(() => appServiceProvider.Resolve<MainWindowViewModel>());
+        var captureHost = new SourceFactoryHostApi(() =>
+            (desktopLifetime?.MainWindow as MainWindow)?.ActiveCaptureViewModel
+            ?? appServiceProvider.Resolve<MainWindowViewModel>());
         var catalogSaveHost = new CatalogSaveHostApi(
             appServiceProvider.Resolve<RepositoryManager>(),
             appServiceProvider.Resolve<OpenCatalogState>(),

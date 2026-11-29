@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -17,7 +18,9 @@ using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Storage;
+using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Localization;
+using SkyCD.UI.Capture;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Plugin.Feature.MotionDetector;
@@ -28,7 +31,8 @@ namespace SkyCD.Plugin.Feature.MotionDetector;
 /// </summary>
 public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePluginCapability,
     ISourceFactoryPluginCapability, ISourceFactoryHostConsumer, IPluginStorageConsumer,
-    IPluginConfigurationCapability, ILocalizationPluginCapability, ICatalogLifecyclePluginCapability
+    IPluginConfigurationCapability, ILocalizationPluginCapability, ICatalogLifecyclePluginCapability,
+    ILiveCapturePreview, ICaptureUrlExamples, ICaptureCatalogPlacement, IHostDialogConsumer
 {
     private const string ProviderIdentifier = "motion-detector";
 
@@ -37,8 +41,11 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
     private readonly List<SourceConfiguration> sources = [];
     private readonly Dictionary<string, CaptureSourceRunner> runners = new(StringComparer.Ordinal);
     private SourceDetectorSettings settings = PluginStateStore.DefaultSettings();
+    private CaptureOutputSettings outputSettings = new();
     private IPluginStorageApi? storage;
     private ISourceFactoryHostApi? captureHost;
+    private IHostDialogApi? dialogApi;
+    private int diskFullDialogOpen;
     private bool activated;
     private bool suspended;
     private bool loaded;
@@ -51,6 +58,36 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
 
     /// <inheritdoc />
     public string DisplayName => LocalizationService.Current.Get(MotionDetectorKeys.ProviderName);
+
+    public void InitializeDialogApi(IHostDialogApi dialogApi) => this.dialogApi = dialogApi;
+
+    private async Task ShowDiskFullAsync(string destination)
+    {
+        if (dialogApi is not { } dialog || Interlocked.Exchange(ref diskFullDialogOpen, 1) != 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var localizer = LocalizationService.Current;
+            await dialog.AskAsync(new QuestionRequest(localizer.Get(MotionDetectorKeys.DiskFullTitle),
+                localizer.Format(MotionDetectorKeys.DiskFull, destination), QuestionButtons.Ok)).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            Report(exception.Message);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref diskFullDialogOpen, 0);
+        }
+    }
+
+    public IReadOnlyList<CaptureUrlOption> CaptureUrlExamples => StreamExamples.Urls;
+    public string CaptureUrlDirectoryAttribution => "Statens vegvesen (NLOD)";
+    public async Task<IReadOnlyList<CaptureUrlOption>> LoadCaptureUrlExamplesAsync() =>
+        [.. await PublicWebcamDirectory.LoadAsync().ConfigureAwait(false), .. CaptureUrlExamples];
 
     /// <summary>Gets whether sources and settings can be persisted into a currently open catalog.</summary>
     public bool IsCatalogAvailable
@@ -128,13 +165,11 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
     /// <inheritdoc />
     public IReadOnlyList<SourceKind> GetSourceKinds() =>
     [
-        new(CaptureSourceKinds.File, Get(MotionDetectorKeys.SourceKindFile),
-            Get(MotionDetectorKeys.LocationFile), UseFilePicker: true),
         new(CaptureSourceKinds.Device, Get(MotionDetectorKeys.SourceKindDevice),
             Get(MotionDetectorKeys.LocationDevice), UseDevicePicker: true),
-        new(CaptureSourceKinds.JpegUrl, Get(MotionDetectorKeys.SourceKindJpegUrl), Get(MotionDetectorKeys.LocationUrl)),
-        new(CaptureSourceKinds.MjpegUrl, Get(MotionDetectorKeys.SourceKindMjpegUrl), Get(MotionDetectorKeys.LocationUrl)),
-        new(CaptureSourceKinds.MmsStream, Get(MotionDetectorKeys.SourceKindMmsStream), Get(MotionDetectorKeys.LocationUrl))
+        new(CaptureSourceKinds.File, Get(MotionDetectorKeys.SourceKindFile),
+            Get(MotionDetectorKeys.LocationFile), UseFilePicker: true),
+        new(CaptureSourceKinds.Url, Get(MotionDetectorKeys.SourceKindUrl), Get(MotionDetectorKeys.LocationUrl))
     ];
 
     /// <inheritdoc />
@@ -190,9 +225,18 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
 
         if (configuration.KindId == CaptureSourceKinds.Device)
         {
-            return GetDevices(configuration.KindId).Any(device => device.Id == configuration.Location)
+            if (DeviceEnumerator.IsWebcamId(configuration.Location))
+            {
+                return DeviceEnumerator.Find(configuration.Location).Count > 0
+                    ? SourceProbeResult.Available()
+                    : SourceProbeResult.Unavailable(Get(MotionDetectorKeys.SourceOpenFailed));
+            }
+
+            var opened = CaptureConnection.TryOpen(configuration, out var connection, out var error);
+            connection?.Dispose();
+            return opened
                 ? SourceProbeResult.Available()
-                : SourceProbeResult.Unavailable(Get(MotionDetectorKeys.SourceOpenFailed));
+                : SourceProbeResult.Unavailable(error ?? Get(MotionDetectorKeys.SourceOpenFailed));
         }
 
         return SourceProbeResult.Unavailable(Get(MotionDetectorKeys.SourceOpenFailed));
@@ -206,6 +250,10 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
         return CapturePreviewer.CaptureAsync(configuration, GetDetectorSettings(), cancellationToken);
     }
 
+    public Task StreamPreviewAsync(SourceConfiguration source, Func<SourcePreviewResult, Task> publish,
+        CancellationToken cancellationToken) =>
+        CapturePreviewer.StreamAsync(source, GetDetectorSettings(), publish, cancellationToken);
+
     /// <inheritdoc />
     public IReadOnlyList<SourceConfiguration> GetSources()
     {
@@ -216,8 +264,11 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
     }
 
     /// <inheritdoc />
-    public async Task<SourceConfiguration> AddSourceAsync(SourceDraft draft,
-        CancellationToken cancellationToken = default)
+    public Task<SourceConfiguration> AddSourceAsync(SourceDraft draft,
+        CancellationToken cancellationToken = default) => AddSourceAsync(draft, null, cancellationToken);
+
+    public async Task<SourceConfiguration> AddSourceAsync(SourceDraft draft, string? catalogParentId,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(draft);
         var store = RequireStore();
@@ -233,7 +284,11 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
         try
         {
             Directory.CreateDirectory(configuration.DestinationFolder);
-            store.SaveSource(configuration);
+            var coordinates = CaptureSourceKinds.IsUrl(configuration.KindId)
+                ? await PublicWebcamDirectory.FindCoordinatesAsync(configuration.Location).ConfigureAwait(false)
+                : null;
+            cancellationToken.ThrowIfCancellationRequested();
+            store.SaveSource(configuration, catalogParentId, coordinates);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
                                               or ArgumentException or NotSupportedException)
@@ -297,17 +352,31 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
     }
 
     /// <inheritdoc />
-    public async Task SaveDetectorSettingsAsync(SourceDetectorSettings updated,
+    public CaptureOutputSettings GetOutputSettings()
+    {
+        lock (gate)
+        {
+            return outputSettings;
+        }
+    }
+
+    public Task SaveDetectorSettingsAsync(SourceDetectorSettings updated,
+        CancellationToken cancellationToken = default) =>
+        SaveCaptureSettingsAsync(updated, GetOutputSettings(), cancellationToken);
+
+    public async Task SaveCaptureSettingsAsync(SourceDetectorSettings updated, CaptureOutputSettings output,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(updated);
+        cancellationToken.ThrowIfCancellationRequested();
         var store = RequireStore();
+        var detectorId = updated.DetectorId ?? DetectorCatalog.FrameDifference;
         var normalized = new SourceDetectorSettings(
-            updated.DetectorId,
-            DetectorCatalog.Normalize(updated.DetectorId, updated.Parameters));
+            detectorId,
+            DetectorCatalog.Normalize(detectorId, updated.Parameters));
         try
         {
-            store.SaveSettings(normalized);
+            store.SaveSettings(normalized, output);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
                                               or ArgumentException or NotSupportedException)
@@ -318,6 +387,7 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
         lock (gate)
         {
             settings = normalized;
+            outputSettings = output;
         }
 
         await RestartRunnersAsync().ConfigureAwait(false);
@@ -349,18 +419,11 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
                 })));
         }
 
-        var view = new MotionDetectorOptionsView { DataContext = new MotionDetectorOptionsViewModel(this) };
+        var model = new MotionDetectorOptionsViewModel(this);
+        var view = new MotionDetectorOptionsView { DataContext = model };
         return Task.FromResult(new PluginConfigurationPage(
             () => view,
-            token =>
-            {
-                token.ThrowIfCancellationRequested();
-                return Task.FromResult(new PluginConfigurationResult
-                {
-                    Success = true,
-                    Settings = request.CurrentSettings
-                });
-            }));
+            token => model.SaveAsync(request, token)));
     }
 
     /// <inheritdoc />
@@ -389,7 +452,8 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
             }
 
             List<CaptureSourceRunner> stops = [];
-            List<CaptureSourceRunner> starts = [];
+            List<(CaptureSourceRunner Runner, SourceConfiguration Source, string? Parent,
+                (double Latitude, double Longitude)? Coordinates)> starts = [];
             lock (gate)
             {
                 foreach (var (sourceId, runner) in runners.ToArray())
@@ -408,9 +472,13 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
                         continue;
                     }
 
-                    var runner = new CaptureSourceRunner(source, GetDetectorSettings, RequireHost(), Report);
+                    var parent = RequireStore().GetSourceParent(source.SourceId);
+                    var coordinates = RequireStore().GetSourceCoordinates(source.SourceId);
+                    var runner = new CaptureSourceRunner(source, GetDetectorSettings, RequireHost(), Report,
+                        parent, coordinates, GetOutputSettings(),
+                        destination => _ = ShowDiskFullAsync(destination));
                     runners[source.SourceId] = runner;
-                    starts.Add(runner);
+                    starts.Add((runner, source, parent, coordinates));
                 }
             }
 
@@ -420,8 +488,13 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
                 runner.Dispose();
             }
 
-            foreach (var runner in starts)
+            foreach (var (runner, source, parent, coordinates) in starts)
             {
+                if (captureHost is ISourceFactoryFolderHost folders)
+                {
+                    await folders.SetSourceFolderConfigurationAsync(source, parent,
+                        BuildSourceFolderConfiguration(source, coordinates)).ConfigureAwait(false);
+                }
                 runner.Start();
             }
         }
@@ -429,6 +502,47 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
         {
             syncGate.Release();
         }
+    }
+
+    private Dictionary<string, string> BuildSourceFolderConfiguration(SourceConfiguration source,
+        (double Latitude, double Longitude)? coordinates)
+    {
+        var detector = GetDetectorSettings();
+        var output = GetOutputSettings();
+        static string Localized(string key) => ISourceFactoryFolderHost.LocalizationValuePrefix + key;
+        var sourceKindKey = source.KindId switch
+        {
+            CaptureSourceKinds.Device => MotionDetectorKeys.SourceKindDevice,
+            CaptureSourceKinds.File => MotionDetectorKeys.SourceKindFile,
+            CaptureSourceKinds.JpegUrl => MotionDetectorKeys.SourceKindJpegUrl,
+            CaptureSourceKinds.MjpegUrl => MotionDetectorKeys.SourceKindMjpegUrl,
+            CaptureSourceKinds.MmsStream => MotionDetectorKeys.SourceKindMmsStream,
+            _ => MotionDetectorKeys.SourceKindUrl
+        };
+        var values = new Dictionary<string, string>
+        {
+            [MotionDetectorKeys.FolderProvider] = Localized(MotionDetectorKeys.ProviderName),
+            [UiKeys.NameLabel] = source.CatalogFolder,
+            [MotionDetectorKeys.FolderLabel] = source.Label,
+            [MotionDetectorKeys.FolderSourceType] = Localized(sourceKindKey),
+            [UiKeys.Location] = source.Location,
+            [MotionDetectorKeys.FolderDestination] = source.DestinationFolder,
+            [MotionDetectorKeys.DetectorLabel] = Localized(MotionDetectorKeys.DetectorName(detector.DetectorId ?? DetectorCatalog.FrameDifference)),
+            [MotionDetectorKeys.OutputType] = Localized(output.IsVideo ? MotionDetectorKeys.OutputVideo : MotionDetectorKeys.OutputImage),
+            [MotionDetectorKeys.OutputFormat] = output.Format.ToString(),
+            [MotionDetectorKeys.OutputRegions] = Localized(output.IncludeRegions ? UiKeys.Yes : UiKeys.No),
+            [MotionDetectorKeys.RetentionGigabytes] = output.RetentionGigabytes.ToString(CultureInfo.InvariantCulture)
+        };
+        foreach (var (key, value) in detector.Parameters)
+        {
+            values[MotionDetectorKeys.ParameterName(key)] = value.ToString("R", CultureInfo.InvariantCulture);
+        }
+        if (coordinates is { } location)
+        {
+            values[MotionDetectorKeys.FolderLatitude] = location.Latitude.ToString("R", CultureInfo.InvariantCulture);
+            values[MotionDetectorKeys.FolderLongitude] = location.Longitude.ToString("R", CultureInfo.InvariantCulture);
+        }
+        return values;
     }
 
     private async Task StopAllAsync()
@@ -503,11 +617,13 @@ public sealed class MotionDetectorPlugin : IPluginCapability, IActivatablePlugin
             var store = new PluginStateStore(storage);
             var loadedSources = store.LoadSources();
             var loadedSettings = store.LoadSettings();
+            var loadedOutput = store.LoadOutputSettings();
             lock (gate)
             {
                 sources.Clear();
                 sources.AddRange(loadedSources);
                 settings = loadedSettings;
+                outputSettings = loadedOutput;
                 loaded = true;
             }
 

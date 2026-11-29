@@ -48,7 +48,8 @@ internal sealed class FarnebackDetector(DetectorParameters parameters) : IMotion
             }
         }
 
-        Cv2.Threshold(magnitude, mask, magnitudeThreshold, 255, ThresholdTypes.Binary);
+        Cv2.Threshold(magnitude, magnitude, magnitudeThreshold, 255, ThresholdTypes.Binary);
+        magnitude.ConvertTo(mask, MatType.CV_8UC1);
         var outcome = DetectionRegions.FromMask(mask, minimumAreaPercent);
         return scaleX == 1 && scaleY == 1
             ? outcome

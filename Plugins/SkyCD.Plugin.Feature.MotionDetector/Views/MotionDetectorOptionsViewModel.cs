@@ -3,18 +3,44 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
+using IconPacks.Avalonia.Lucide;
 using SkyCD.Plugin.Feature.MotionDetector.Exceptions;
 using SkyCD.Plugin.Feature.MotionDetector.Models;
 using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Plugin.Feature.MotionDetector.Views;
 
-/// <summary>One selectable detector, including the "no detector" entry for continuous capture.</summary>
-public sealed record DetectorChoice(string? Id, string DisplayName, string Description, bool IsNone = false);
+/// <summary>One selectable motion detector.</summary>
+public sealed record DetectorChoice(string Id, string DisplayName, string Description)
+{
+    public PackIconLucideKind Icon => Id switch
+    {
+        "farneback" => PackIconLucideKind.Wind,
+        "mog2" or "knn" or "running-average" => PackIconLucideKind.Layers,
+        "edge-change" or "silhouette" => PackIconLucideKind.ScanLine,
+        "perceptual-difference" => PackIconLucideKind.Eye,
+        "blob-tracking" or "object-tracking" => PackIconLucideKind.Target,
+        "person-vehicle" => PackIconLucideKind.Users,
+        _ => PackIconLucideKind.Activity
+    };
+}
+
+public sealed record CaptureOutputMode(bool IsVideo, string Label)
+{
+    public PackIconLucideKind Icon => IsVideo ? PackIconLucideKind.Video : PackIconLucideKind.Image;
+}
+
+public sealed record CaptureFormatChoice(CaptureOutputFormat Format)
+{
+    public bool IsVideo => Format is CaptureOutputFormat.AVI or CaptureOutputFormat.MP4;
+
+    public PackIconLucideKind Icon => IsVideo ? PackIconLucideKind.Video : PackIconLucideKind.Image;
+}
 
 /// <summary>A numeric detector parameter bound to a slider row on the options page.</summary>
 public sealed partial class DetectorParameterRow : ObservableObject
@@ -52,6 +78,9 @@ public sealed partial class MotionDetectorOptionsViewModel : ObservableObject
 {
     private readonly MotionDetectorPlugin plugin;
     private readonly Dictionary<string, Dictionary<string, double>> remembered = new(StringComparer.Ordinal);
+    private static readonly CaptureFormatChoice[] ImageFormats =
+        [new(CaptureOutputFormat.JPEG), new(CaptureOutputFormat.WEBP), new(CaptureOutputFormat.TIFF), new(CaptureOutputFormat.PNG)];
+    private static readonly CaptureFormatChoice[] VideoFormats = [new(CaptureOutputFormat.AVI), new(CaptureOutputFormat.MP4)];
 
     public MotionDetectorOptionsViewModel(MotionDetectorPlugin plugin)
     {
@@ -62,12 +91,9 @@ public sealed partial class MotionDetectorOptionsViewModel : ObservableObject
             Detectors.Add(new DetectorChoice(detector.Id, detector.DisplayName, detector.Description));
         }
 
-        Detectors.Add(new DetectorChoice(null, LocalizationService.Current.Get(MotionDetectorKeys.DetectorNone),
-            string.Empty, IsNone: true));
-
         var settings = plugin.GetDetectorSettings();
         SelectedDetector = Detectors.FirstOrDefault(choice => choice.Id == settings.DetectorId)
-                           ?? Detectors.FirstOrDefault(choice => choice.IsNone == (settings.DetectorId is null));
+                           ?? Detectors.FirstOrDefault();
         if (SelectedDetector?.Id == settings.DetectorId && settings.DetectorId is not null)
         {
             remembered[settings.DetectorId] = new Dictionary<string, double>(settings.Parameters,
@@ -75,11 +101,33 @@ public sealed partial class MotionDetectorOptionsViewModel : ObservableObject
         }
 
         RebuildParameters();
+        var localizer = LocalizationService.Current;
+        OutputModes = [new(false, localizer.Get(MotionDetectorKeys.OutputImage)),
+            new(true, localizer.Get(MotionDetectorKeys.OutputVideo))];
+        var output = plugin.GetOutputSettings();
+        SelectedOutputMode = OutputModes.Single(mode => mode.IsVideo == output.IsVideo);
+        SelectedFormat = OutputFormats.Single(choice => choice.Format == output.Format);
+        IncludeRegions = output.IncludeRegions;
+        RetentionGigabytes = output.RetentionGigabytes;
     }
 
     public ObservableCollection<DetectorChoice> Detectors { get; } = [];
 
     public ObservableCollection<DetectorParameterRow> Parameters { get; } = [];
+
+    public IReadOnlyList<CaptureOutputMode> OutputModes { get; }
+    public IReadOnlyList<CaptureFormatChoice> OutputFormats => SelectedOutputMode?.IsVideo == true ? VideoFormats : ImageFormats;
+
+    [ObservableProperty] private CaptureOutputMode? selectedOutputMode;
+    [ObservableProperty] private CaptureFormatChoice? selectedFormat;
+    [ObservableProperty] private bool includeRegions;
+    [ObservableProperty] private decimal? retentionGigabytes;
+
+    partial void OnSelectedOutputModeChanged(CaptureOutputMode? value)
+    {
+        OnPropertyChanged(nameof(OutputFormats));
+        SelectedFormat = OutputFormats[0];
+    }
 
     [ObservableProperty]
     private DetectorChoice? selectedDetector;
@@ -87,22 +135,19 @@ public sealed partial class MotionDetectorOptionsViewModel : ObservableObject
     [ObservableProperty]
     private bool isCatalogOpen;
 
-    [ObservableProperty]
-    private string statusText = string.Empty;
-
-    [ObservableProperty]
-    private string errorText = string.Empty;
-
     public bool HasParameters => Parameters.Count > 0;
 
-    partial void OnSelectedDetectorChanged(DetectorChoice? value) => RebuildParameters();
+    partial void OnSelectedDetectorChanged(DetectorChoice? oldValue, DetectorChoice? newValue)
+    {
+        RememberSelection(oldValue?.Id);
+        RebuildParameters();
+    }
 
     private void RebuildParameters()
     {
-        RememberSelection();
         Parameters.Clear();
         var choice = SelectedDetector;
-        if (choice is null || choice.IsNone)
+        if (choice is null)
         {
             OnPropertyChanged(nameof(HasParameters));
             return;
@@ -128,33 +173,44 @@ public sealed partial class MotionDetectorOptionsViewModel : ObservableObject
         OnPropertyChanged(nameof(HasParameters));
     }
 
-    private void RememberSelection()
+    private void RememberSelection(string? id)
     {
-        if (SelectedDetector?.Id is { Length: > 0 } id && Parameters.Count > 0)
+        if (id is { Length: > 0 } && Parameters.Count > 0)
         {
             remembered[id] = Parameters.ToDictionary(row => row.Key, row => row.Value, StringComparer.Ordinal);
         }
     }
 
-    [RelayCommand]
-    private async Task SaveAsync()
+    internal async Task<PluginConfigurationResult> SaveAsync(PluginConfigurationRequest request,
+        CancellationToken cancellationToken)
     {
-        StatusText = string.Empty;
-        ErrorText = string.Empty;
-        RememberSelection();
         var parameters = Parameters.ToDictionary(row => row.Key, row => row.Value, StringComparer.Ordinal);
+        var current = plugin.GetDetectorSettings();
+        var format = (SelectedFormat is { } selected && OutputFormats.Contains(selected) ? selected : OutputFormats[0]).Format;
+        var output = new CaptureOutputSettings(format, IncludeRegions, Math.Clamp(RetentionGigabytes ?? 10m, 0.01m, 100000m));
         try
         {
-            await plugin.SaveDetectorSettingsAsync(new SourceDetectorSettings(SelectedDetector?.Id, parameters));
-            StatusText = LocalizationService.Current.Get(MotionDetectorKeys.Saved);
+            if (IsCatalogOpen && (plugin.GetOutputSettings() != output || current.DetectorId != SelectedDetector?.Id ||
+                                  !current.Parameters.OrderBy(pair => pair.Key)
+                                      .SequenceEqual(parameters.OrderBy(pair => pair.Key))))
+            {
+                await plugin.SaveCaptureSettingsAsync(new SourceDetectorSettings(SelectedDetector?.Id, parameters),
+                    output, cancellationToken);
+            }
+
+            return new PluginConfigurationResult { Success = true, Settings = request.CurrentSettings };
         }
         catch (MotionDetectorSettingsException)
         {
-            ErrorText = LocalizationService.Current.Get(MotionDetectorKeys.CatalogUnavailable);
+            return new PluginConfigurationResult
+            {
+                Success = false,
+                Error = LocalizationService.Current.Get(MotionDetectorKeys.CatalogUnavailable)
+            };
         }
         catch (MotionDetectorSourceException exception)
         {
-            ErrorText = exception.Message;
+            return new PluginConfigurationResult { Success = false, Error = exception.Message };
         }
     }
 }

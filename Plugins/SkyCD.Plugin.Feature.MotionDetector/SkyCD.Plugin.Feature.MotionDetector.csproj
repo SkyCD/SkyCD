@@ -15,7 +15,9 @@
     <ItemGroup>
         <PackageReference Include="Avalonia" Version="12.1.6"/>
         <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2"/>
+        <PackageReference Include="FlashCap" Version="1.13.0"/>
         <PackageReference Include="OpenCvSharp4" Version="4.13.0.20261107"/>
+        <PackageReference Include="SharpAvi" Version="3.0.1"/>
         <!--
             Every platform runtime is referenced unconditionally so packages.lock.json is identical on
             every build host (CI restores in locked mode). ExcludeAssets keeps NuGet from copying all
@@ -89,5 +91,9 @@
     </ItemGroup>
     <ItemGroup>
         <InternalsVisibleTo Include="SkyCD.Plugin.Feature.MotionDetector.Tests"/>
+        <EmbeddedResource Include="Models/object_detection_nanodet_2022nov.onnx"
+                          LogicalName="SkyCD.MotionDetector.NanoDet.onnx"/>
+        <EmbeddedResource Include="Assets/StreamExamples/*"
+                          LogicalName="SkyCD.MotionDetector.StreamExamples.%(Filename)%(Extension)"/>
     </ItemGroup>
 </Project>

@@ -139,7 +139,7 @@ public sealed class OptionsPluginsPageLayoutTests
     }
 
     [Fact]
-    public void PluginsPage_DetailPanesExposeOverviewConfigurationAndAdditionalInfoTabs()
+    public void PluginsPage_DetailPanesKeepConfigurationInTheOptionsSidebar()
     {
         var page = GetPluginsPage();
 
@@ -148,19 +148,13 @@ public sealed class OptionsPluginsPageLayoutTests
             .ToList();
         Assert.Equal(2, tabControls.Count);
 
-        var installedTabs = tabControls.Single(tabs => tabs.Descendants()
-            .Any(element => (string?)element.Attribute("IsSelected") == "{Binding IsPluginConfigurationTabSelected, Mode=TwoWay}"));
-        foreach (var key in new[] { "PluginTabOverview", "PluginTabConfiguration", "PluginTabAdditionalInfo" })
+        foreach (var tabs in tabControls)
         {
-            Assert.Contains(installedTabs.Descendants(),
-                element => ((string?)element.Attribute("Header"))?.Contains($"UiKeys.{key}") == true);
-        }
-
-        var marketTabs = tabControls.Except([installedTabs]).Single();
-        foreach (var key in new[] { "PluginTabOverview", "PluginTabAdditionalInfo" })
-        {
-            Assert.Contains(marketTabs.Descendants(),
-                element => ((string?)element.Attribute("Header"))?.Contains($"UiKeys.{key}") == true);
+            var headers = tabs.Elements().Where(element => element.Name.LocalName == "TabItem")
+                .Select(element => (string?)element.Attribute("Header")).ToArray();
+            Assert.Equal(2, headers.Length);
+            Assert.Contains(headers, header => header?.Contains("UiKeys.PluginTabOverview") == true);
+            Assert.Contains(headers, header => header?.Contains("UiKeys.PluginTabAdditionalInfo") == true);
         }
     }
 

@@ -26,11 +26,17 @@ internal static class DetectorCatalog
     public const string Farneback = "farneback";
     public const string EdgeChange = "edge-change";
     public const string PerceptualDifference = "perceptual-difference";
+    public const string BlobTracking = "blob-tracking";
+    public const string Silhouette = "silhouette";
+    public const string ObjectTracking = "object-tracking";
+    public const string PersonVehicle = "person-vehicle";
 
     private static readonly DetectorParameterSpec Threshold = new("threshold", 25, 1, 255);
     private static readonly DetectorParameterSpec MinimumArea = new("minAreaPercent", 0.2, 0, 100);
     private static readonly DetectorParameterSpec LearningRate = new("learningRate", 0.02, 0.001, 1);
     private static readonly DetectorParameterSpec History = new("history", 500, 10, 5000);
+    private static readonly DetectorParameterSpec Movement = new("movementPixels", 5, 1, 100);
+    private static readonly DetectorParameterSpec Confidence = new("confidencePercent", 35, 5, 95);
 
     public static IReadOnlyList<DetectorSpec> Specs { get; } =
     [
@@ -58,7 +64,11 @@ internal static class DetectorCatalog
             new("changePercent", 5, 0.1, 100),
             MinimumArea
         ]),
-        new(PerceptualDifference, [new("differencePercent", 2, 0.1, 100)])
+        new(PerceptualDifference, [new("differencePercent", 2, 0.1, 100)]),
+        new(BlobTracking, [MinimumArea, Movement]),
+        new(Silhouette, [MinimumArea]),
+        new(ObjectTracking, [Confidence, Movement]),
+        new(PersonVehicle, [Confidence])
     ];
 
     public static IReadOnlyList<SourceDetectorDescriptor> Describe()
@@ -105,8 +115,7 @@ internal static class DetectorCatalog
     }
 
     /// <summary>
-    /// Creates a detector instance. A null or unknown id returns null, which the capture loop reads as
-    /// "capture continuously": the legacy None option without a separate mode.
+    /// Creates a detector instance. A null or unknown id returns null.
     /// </summary>
     public static IMotionDetector? Create(string? detectorId, IReadOnlyDictionary<string, double>? stored)
     {
@@ -120,6 +129,9 @@ internal static class DetectorCatalog
             Farneback => new FarnebackDetector(parameters),
             EdgeChange => new EdgeChangeDetector(parameters),
             PerceptualDifference => new PerceptualDifferenceDetector(parameters),
+            BlobTracking => new BlobTrackingDetector(parameters),
+            Silhouette => new SilhouetteDetector(parameters),
+            ObjectTracking or PersonVehicle => new NanoDetDetector(detectorId, parameters),
             _ => null
         };
     }

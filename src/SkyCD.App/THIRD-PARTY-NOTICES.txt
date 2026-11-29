@@ -56,6 +56,8 @@ License: Creative Commons Attribution 4.0 International
 https://creativecommons.org/licenses/by/4.0/
 
 The language picker uses Twemoji SVG artwork distributed by IconifyBundle.Twemoji.
+The capture folder uses the Twemoji video camera artwork distributed by Twitter.
+https://github.com/twitter/twemoji/blob/master/assets/72x72/1f4f9.png
 https://www.nuget.org/packages/IconifyBundle.Twemoji/0.3.1
 
 IconifyBundle
@@ -81,6 +83,29 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Public road camera directory
+Source: Statens vegvesen (Norwegian Public Roads Administration), Norwegian Licence for Open Government Data (NLOD)
+https://dataut.vegvesen.no/en/dataset/webkamera
+https://data.norge.no/nlod/en/2.0
+SkyCD filters the directory to entries with public HLS video URLs and displays them by camera name.
+
+FlashCap and FlashCap.Core
+Copyright (c) Kouji Matsui
+License: Apache License 2.0 (full text below)
+Used by the Motion Detector plugin for local webcam discovery and capture.
+https://github.com/kekyo/FlashCap
+
+SharpAvi
+Copyright (c) 2013-2022 Vasili Maslov
+License: MIT (full text above)
+Used by the Motion Detector plugin to write AVI files in-process.
+https://github.com/baSSiLL/SharpAvi
+
+NanoDet model (object_detection_nanodet_2022nov.onnx)
+Source: OpenCV Zoo, NanoDet-Plus
+License: Apache License 2.0 (full text below)
+https://github.com/opencv/opencv_zoo/tree/main/models/object_detection_nanodet
 
 OpenCvSharp
 Copyright (c) 2008-2026 shimat

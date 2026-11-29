@@ -10,6 +10,7 @@ internal sealed class RunningAverageDetector(DetectorParameters parameters) : IM
     private readonly double learningRate = parameters.Get("learningRate", 0.02, 0.001, 1);
     private readonly double minimumAreaPercent = parameters.Get("minAreaPercent", 0.2, 0, 100);
     private readonly Mat emptyMask = new();
+    private readonly Mat floatingFrame = new();
     private Mat? background;
     private Mat? difference;
     private Mat? mask;
@@ -21,15 +22,18 @@ internal sealed class RunningAverageDetector(DetectorParameters parameters) : IM
         if (background is null || background.Size() != gray.Size())
         {
             background?.Dispose();
-            background = gray.Clone();
+            background = new Mat();
+            gray.ConvertTo(background, MatType.CV_32FC1);
             return new DetectionOutcome(false, 0, Array.Empty<Rect>());
         }
 
         difference ??= new Mat();
         mask ??= new Mat();
-        Cv2.Absdiff(background, gray, difference);
+        gray.ConvertTo(floatingFrame, MatType.CV_32FC1);
+        Cv2.Absdiff(background, floatingFrame, difference);
         Cv2.AccumulateWeighted(gray, background, learningRate, emptyMask);
         Cv2.Threshold(difference, mask, threshold, 255, ThresholdTypes.Binary);
+        mask.ConvertTo(mask, MatType.CV_8UC1);
         return DetectionRegions.FromMask(mask, minimumAreaPercent);
     }
 
@@ -39,5 +43,6 @@ internal sealed class RunningAverageDetector(DetectorParameters parameters) : IM
         difference?.Dispose();
         mask?.Dispose();
         emptyMask.Dispose();
+        floatingFrame.Dispose();
     }
 }

@@ -57,6 +57,7 @@ public partial class MainWindow : Window
     private readonly IPluginPackageUninstaller pluginUninstaller;
     private FileFormatManager fileFormatManager;
     private MainWindowViewModel? subscribedViewModel;
+    internal MainWindowViewModel? ActiveCaptureViewModel => System.Threading.Volatile.Read(ref subscribedViewModel);
     private bool isCompletingConfirmedClose;
     private bool isSessionStateLoaded;
     private bool isWindowPlacementDeferred;

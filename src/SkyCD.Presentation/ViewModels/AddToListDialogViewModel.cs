@@ -3,6 +3,7 @@ using SkyCD.Presentation.Accounts;
 using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Capabilities.Accounts;
 using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.UI.Capture;
 using SkyCD.UI.Localization;
 using System;
 using System.Collections.Generic;
@@ -144,6 +145,8 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] private string captureLabel = string.Empty;
 
+    partial void OnCaptureLabelChanged(string value) => RecomputeValidation();
+
     /// <summary>Inline feedback for device enumeration and preview failures, never a modal dialog.</summary>
     [ObservableProperty] private string? captureMessage;
 
@@ -161,6 +164,53 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         IsSourceCapture && SelectedCaptureKind is { UseDevicePicker: false, UseFilePicker: false };
 
     public string CaptureLocationLabel => SelectedCaptureKind?.LocationLabel ?? string.Empty;
+    private ICaptureUrlExamples? loadedCaptureUrlProvider;
+    private IReadOnlyList<CaptureUrlOption>? loadedCaptureUrls;
+    private bool loadingCaptureUrls;
+
+    public IReadOnlyList<CaptureUrlOption> CaptureUrlExamples =>
+        ShowCaptureLocationField && SelectedCaptureProvider is ICaptureUrlExamples examples
+            ? (ReferenceEquals(loadedCaptureUrlProvider, examples) ? loadedCaptureUrls : null)
+              ?? examples.CaptureUrlExamples
+            : [];
+    public bool HasCaptureUrlExamples => CaptureUrlExamples.Count > 0;
+    public string? CaptureUrlDirectoryAttribution =>
+        loadedCaptureUrlProvider is { } provider && ReferenceEquals(provider, SelectedCaptureProvider) &&
+        loadedCaptureUrls is { } urls && urls.Count > provider.CaptureUrlExamples.Count
+            ? provider.CaptureUrlDirectoryAttribution
+            : null;
+
+    public async Task LoadCaptureUrlExamplesAsync()
+    {
+        if (loadingCaptureUrls || SelectedCaptureProvider is not ICaptureUrlExamples examples)
+        {
+            return;
+        }
+
+        loadingCaptureUrls = true;
+        try
+        {
+            var urls = await examples.LoadCaptureUrlExamplesAsync();
+            if (isDisposed || !ReferenceEquals(SelectedCaptureProvider, examples))
+            {
+                return;
+            }
+
+            loadedCaptureUrlProvider = examples;
+            loadedCaptureUrls = urls;
+            OnPropertyChanged(nameof(CaptureUrlExamples));
+            OnPropertyChanged(nameof(HasCaptureUrlExamples));
+            OnPropertyChanged(nameof(CaptureUrlDirectoryAttribution));
+        }
+        catch (Exception)
+        {
+            // The editable field and bundled public examples remain available if a directory is unavailable.
+        }
+        finally
+        {
+            loadingCaptureUrls = false;
+        }
+    }
 
     public ObservableCollection<AddToListAccountChoice> AccountChoices { get; } = [];
 
@@ -735,12 +785,24 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     partial void OnCaptureDestinationChanged(string value) => RecomputeValidation();
 
+    public void SelectCaptureDestination(string path, string folderName)
+    {
+        CaptureDestination = path;
+        if (string.IsNullOrWhiteSpace(CaptureLabel) && !string.IsNullOrWhiteSpace(folderName))
+        {
+            CaptureLabel = folderName;
+        }
+    }
+
     private void NotifyCaptureStateChanged()
     {
         OnPropertyChanged(nameof(ShowCaptureDevicePicker));
         OnPropertyChanged(nameof(ShowCaptureFilePicker));
         OnPropertyChanged(nameof(ShowCaptureLocationField));
         OnPropertyChanged(nameof(CaptureLocationLabel));
+        OnPropertyChanged(nameof(CaptureUrlExamples));
+        OnPropertyChanged(nameof(HasCaptureUrlExamples));
+        OnPropertyChanged(nameof(CaptureUrlDirectoryAttribution));
         RecomputeValidation();
     }
 
@@ -755,10 +817,8 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         SelectedCaptureKind?.Id ?? string.Empty,
         ResolveCaptureLocation(),
         CaptureDestination.Trim(),
-        CatalogFolder: string.Empty,
-        string.IsNullOrWhiteSpace(CaptureLabel)
-            ? SelectedCaptureKind?.DisplayName ?? string.Empty
-            : CaptureLabel.Trim());
+        CatalogFolder: CaptureLabel.Trim(),
+        CaptureLabel.Trim());
 
     /// <summary>Captures one frame through the plugin so its detector overlay can be inspected inline.</summary>
     public async Task<SourcePreviewResult?> CapturePreviewAsync(CancellationToken cancellationToken = default)
@@ -800,15 +860,56 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         }
     }
 
+    public async Task StreamCapturePreviewAsync(Func<SourcePreviewResult, Task> publish,
+        CancellationToken cancellationToken)
+    {
+        if (SelectedCaptureProvider is not ILiveCapturePreview preview)
+        {
+            if (await CapturePreviewAsync(cancellationToken) is { } result)
+            {
+                await publish(result);
+            }
+
+            return;
+        }
+
+        var draft = CreateCaptureDraft();
+        if (string.IsNullOrWhiteSpace(draft.Location))
+        {
+            CaptureMessage = LocalizationService.Current.Get(TextKeys.CaptureSourceLocationRequired);
+            return;
+        }
+
+        IsCapturePreviewRunning = true;
+        CaptureMessage = null;
+        try
+        {
+            await preview.StreamPreviewAsync(
+                new SourceConfiguration(string.Empty, draft.KindId, draft.Location, draft.DestinationFolder,
+                    draft.CatalogFolder, draft.Label), publish, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            CaptureMessage = exception.Message;
+        }
+        finally
+        {
+            IsCapturePreviewRunning = false;
+        }
+    }
+
     /// <summary>Persists the configured source through the selected plugin, which owns its capture loop.</summary>
     public Task<SourceConfiguration> AddCaptureSourceAsync(CancellationToken cancellationToken = default)
     {
-        if (SelectedCaptureProvider is not { } provider)
+        if (GetCaptureValidationFailure() is { } failure)
         {
-            throw new InvalidOperationException(LocalizationService.Current.Get(UiKeys.CaptureUnavailable));
+            throw new InvalidOperationException(failure.Message);
         }
 
-        return provider.AddSourceAsync(CreateCaptureDraft(), cancellationToken);
+        var draft = CreateCaptureDraft();
+        return SelectedCaptureProvider is ICaptureCatalogPlacement placement
+            ? placement.AddSourceAsync(draft, TargetParentId, cancellationToken)
+            : SelectedCaptureProvider!.AddSourceAsync(draft, cancellationToken);
     }
 
     partial void OnSourceModeChanged(AddToListSourceMode value)
@@ -841,6 +942,8 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ShowAccountPicker));
         OnPropertyChanged(nameof(IsLocationPickerVisible));
         OnPropertyChanged(nameof(IsScannedPathNoteVisible));
+        OnPropertyChanged(nameof(CaptureUrlExamples));
+        OnPropertyChanged(nameof(HasCaptureUrlExamples));
     }
 
     partial void OnSelectedDriveChanged(MediaDriveInfo? value)
@@ -889,6 +992,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         InternetCredentials,
         Account,
         CaptureType,
+        CaptureName,
         CaptureLocation,
         CaptureDestination,
     }
@@ -924,6 +1028,8 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     /// <summary>Inline error under the capture source type picker.</summary>
     public string? CaptureTypeValidationMessage => MessageFor(ValidationTarget.CaptureType);
 
+    public string? CaptureNameValidationMessage => MessageFor(ValidationTarget.CaptureName);
+
     /// <summary>Inline error under the capture location input.</summary>
     public string? CaptureLocationValidationMessage => MessageFor(ValidationTarget.CaptureLocation);
 
@@ -948,6 +1054,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(InternetCredentialsValidationMessage));
             OnPropertyChanged(nameof(AccountValidationMessage));
             OnPropertyChanged(nameof(CaptureTypeValidationMessage));
+            OnPropertyChanged(nameof(CaptureNameValidationMessage));
             OnPropertyChanged(nameof(CaptureLocationValidationMessage));
             OnPropertyChanged(nameof(CaptureDestinationValidationMessage));
         }
@@ -961,7 +1068,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     /// </summary>
     private (ValidationTarget Target, string Message)? FindFirstValidationFailure()
     {
-        if (TargetPlacement == AddToListTargetPlacement.NewMedia &&
+        if (!IsSourceCapture && TargetPlacement == AddToListTargetPlacement.NewMedia &&
             string.IsNullOrWhiteSpace(MediaName))
         {
             return (ValidationTarget.MediaName,
@@ -1001,6 +1108,11 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     private (ValidationTarget Target, string Message)? GetCaptureValidationFailure()
     {
+        if (string.IsNullOrWhiteSpace(CaptureLabel))
+        {
+            return (ValidationTarget.CaptureName, LocalizationService.Current.Get(UiKeys.CaptureNameRequired));
+        }
+
         if (SelectedCaptureProvider is null)
         {
             return (ValidationTarget.CaptureType, LocalizationService.Current.Get(UiKeys.CaptureUnavailable));
