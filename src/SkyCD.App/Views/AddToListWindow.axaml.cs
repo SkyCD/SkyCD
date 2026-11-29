@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -12,6 +13,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.UI.Capture;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.App.Views;
@@ -22,7 +24,14 @@ public partial class AddToListWindow : Window
     {
         Interval = TimeSpan.FromMilliseconds(500)
     };
+    private readonly DispatcherTimer autoPreviewTimer = new()
+    {
+        Interval = TimeSpan.FromMilliseconds(450)
+    };
 
+    private CancellationTokenSource? capturePreviewCancellation;
+    private Task? capturePreviewTask;
+    private int capturePreviewRevision;
     private bool checkingClipboard;
     private bool pastingUrl;
     private AddToListDialogViewModel? subscribedViewModel;
@@ -30,7 +39,9 @@ public partial class AddToListWindow : Window
     public AddToListWindow()
     {
         InitializeComponent();
+        CaptureUrlInput.ItemFilter = MatchesCaptureUrl;
         refreshTimer.Tick += OnRefreshTimerTick;
+        autoPreviewTimer.Tick += OnAutoPreviewTick;
         DataContextChanged += OnDataContextChanged;
         Opened += OnOpened;
         Closed += OnClosed;
@@ -38,6 +49,7 @@ public partial class AddToListWindow : Window
 
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
+        CancelCapturePreview();
         if (subscribedViewModel is not null)
         {
             subscribedViewModel.PropertyChanged -= OnViewModelPropertyChanged;
@@ -47,6 +59,7 @@ public partial class AddToListWindow : Window
         {
             subscribedViewModel = vm;
             vm.PropertyChanged += OnViewModelPropertyChanged;
+            ScheduleCapturePreview();
         }
         else
         {
@@ -58,12 +71,14 @@ public partial class AddToListWindow : Window
     {
         subscribedViewModel?.RefreshDrives();
         refreshTimer.Start();
+        ScheduleCapturePreview();
         await RefreshClipboardAsync();
     }
 
     private void OnClosed(object? sender, EventArgs e)
     {
         refreshTimer.Stop();
+        CancelCapturePreview();
         if (subscribedViewModel is not null)
         {
             subscribedViewModel.PropertyChanged -= OnViewModelPropertyChanged;
@@ -170,12 +185,32 @@ public partial class AddToListWindow : Window
         return dialog.ShowDialog(this);
     }
 
-    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    private async void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (sender is AddToListDialogViewModel vm &&
-            e.PropertyName == nameof(AddToListDialogViewModel.DialogAccepted) &&
-            vm.DialogAccepted)
+        if (sender is not AddToListDialogViewModel vm)
         {
+            return;
+        }
+
+        if (e.PropertyName is nameof(vm.SelectedCaptureProvider) or nameof(vm.SelectedCaptureKind) or
+            nameof(vm.SelectedCaptureDevice) or nameof(vm.CaptureLocation) or nameof(vm.SourceMode))
+        {
+            if (e.PropertyName == nameof(vm.CaptureLocation))
+            {
+                CaptureUrlInput.FilterMode = AutoCompleteFilterMode.Custom;
+            }
+
+            ScheduleCapturePreview();
+        }
+
+        if (e.PropertyName == nameof(vm.DialogAccepted) && vm.DialogAccepted)
+        {
+            CancelCapturePreview();
+            if (capturePreviewTask is { } preview)
+            {
+                await preview;
+            }
+
             Close(true);
         }
     }
@@ -228,10 +263,10 @@ public partial class AddToListWindow : Window
             AllowMultiple = false
         });
 
-        var localPath = folders.FirstOrDefault()?.TryGetLocalPath();
-        if (!string.IsNullOrWhiteSpace(localPath))
+        var folder = folders.FirstOrDefault();
+        if (folder is not null && folder.TryGetLocalPath() is { } localPath && !string.IsNullOrWhiteSpace(localPath))
         {
-            vm.CaptureDestination = localPath;
+            vm.SelectCaptureDestination(localPath, folder.Name);
         }
     }
 
@@ -266,56 +301,133 @@ public partial class AddToListWindow : Window
         }
     }
 
-    private async void OnPreviewCaptureClicked(object? sender, RoutedEventArgs e)
+    private void OnShowCaptureUrlsClicked(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not AddToListDialogViewModel vm)
+        CaptureUrlInput.Focus();
+        CaptureUrlInput.IsDropDownOpen = false;
+        CaptureUrlInput.FilterMode = AutoCompleteFilterMode.None;
+        CaptureUrlInput.IsDropDownOpen = true;
+    }
+
+    private void OnCaptureUrlsClosed(object? sender, EventArgs e) =>
+        CaptureUrlInput.FilterMode = AutoCompleteFilterMode.Custom;
+
+    private static bool MatchesCaptureUrl(string? search, object? item) =>
+        item is CaptureUrlOption option &&
+        (string.IsNullOrEmpty(search) ||
+         option.Label.Contains(search, StringComparison.CurrentCultureIgnoreCase) ||
+         option.Url.Contains(search, StringComparison.OrdinalIgnoreCase));
+
+    private async void OnCaptureUrlsOpening(object? sender, CancelEventArgs e)
+    {
+        if (subscribedViewModel is { } vm)
+        {
+            await vm.LoadCaptureUrlExamplesAsync();
+        }
+    }
+
+    private void ScheduleCapturePreview()
+    {
+        CancelCapturePreview();
+        if (IsVisible && subscribedViewModel is { IsSourceCapture: true, DialogAccepted: false })
+        {
+            autoPreviewTimer.Start();
+        }
+    }
+
+    private async void OnAutoPreviewTick(object? sender, EventArgs e)
+    {
+        autoPreviewTimer.Stop();
+        if (subscribedViewModel is not { IsSourceCapture: true, SelectedCaptureKind: { } kind } vm)
         {
             return;
         }
 
-        var result = await vm.CapturePreviewAsync();
-        if (result is { Succeeded: true, Image: { Length: > 0 } image })
+        var location = vm.ResolveCaptureLocation();
+        var ready = kind.UseDevicePicker ? location.Length > 0
+            : kind.UseFilePicker ? File.Exists(location)
+            : Uri.TryCreate(location, UriKind.Absolute, out _);
+        if (ready)
         {
-            await ShowCapturePreviewAsync(image);
+            await StartCapturePreviewAsync(vm);
         }
     }
 
-    private Task ShowCapturePreviewAsync(byte[] image)
+    private async Task StartCapturePreviewAsync(AddToListDialogViewModel vm)
     {
-        var localization = LocalizationService.Current;
-        var close = new Button
+        autoPreviewTimer.Stop();
+        var revision = capturePreviewRevision;
+        if (capturePreviewTask is { } previousPreview)
         {
-            Content = localization.Get(UiKeys.Ok),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            IsDefault = true,
-            IsCancel = true,
-        };
-        var dialog = new Window
+            await previousPreview;
+        }
+
+        if (revision != capturePreviewRevision || capturePreviewCancellation is not null ||
+            !IsVisible || !vm.IsSourceCapture || vm.DialogAccepted)
         {
-            Title = localization.Get(UiKeys.CapturePreviewTitle),
-            Width = 660,
-            MaxHeight = 760,
-            SizeToContent = SizeToContent.Height,
-            CanResize = true,
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Content = new StackPanel
+            return;
+        }
+
+        using var cancellation = new CancellationTokenSource();
+        capturePreviewCancellation = cancellation;
+        try
+        {
+            capturePreviewTask = RunCapturePreviewAsync(vm, cancellation.Token);
+            await capturePreviewTask;
+        }
+        finally
+        {
+            capturePreviewTask = null;
+            capturePreviewCancellation = null;
+        }
+    }
+
+    private async Task RunCapturePreviewAsync(AddToListDialogViewModel vm, CancellationToken token)
+    {
+        try
+        {
+            await vm.StreamCapturePreviewAsync(async result =>
             {
-                Margin = new Thickness(14),
-                Spacing = 12,
-                Children =
+                await Dispatcher.UIThread.InvokeAsync(() =>
                 {
-                    new Image
+                    if (token.IsCancellationRequested)
                     {
-                        Source = new Bitmap(new MemoryStream(image)),
-                        Stretch = Avalonia.Media.Stretch.Uniform,
-                        MaxHeight = 640,
-                    },
-                    close,
-                },
-            },
-        };
-        close.Click += (_, _) => dialog.Close();
-        return dialog.ShowDialog(this);
+                        return;
+                    }
+
+                    if (result is { Succeeded: true, Image: { Length: > 0 } bytes })
+                    {
+                        using var stream = new MemoryStream(bytes);
+                        var previous = CapturePreviewImage.Source as Bitmap;
+                        CapturePreviewImage.Source = new Bitmap(stream);
+                        previous?.Dispose();
+                    }
+                    else
+                    {
+                        ClearCaptureImage();
+                        vm.CaptureMessage = result.Message ?? LocalizationService.Current.Get(UiKeys.CaptureUnavailable);
+                    }
+                });
+            }, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // The source changed or the preview was stopped.
+        }
+    }
+
+    private void CancelCapturePreview()
+    {
+        autoPreviewTimer.Stop();
+        capturePreviewRevision++;
+        capturePreviewCancellation?.Cancel();
+        ClearCaptureImage();
+    }
+
+    private void ClearCaptureImage()
+    {
+        var previous = CapturePreviewImage.Source as Bitmap;
+        CapturePreviewImage.Source = null;
+        previous?.Dispose();
     }
 }

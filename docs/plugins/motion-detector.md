@@ -1,11 +1,9 @@
 # Motion Detector
 
-Build `Plugins/SkyCD.Plugin.Feature.MotionDetector` and install its assembly and the platform native
-OpenCV library through the normal plugin loader: `OpenCvSharpExtern.dll` on Windows (the x64 build also
-needs `opencv_videoio_ffmpeg4130_64.dll`), `libOpenCvSharpExtern.so` on Linux and
-`libOpenCvSharpExtern.dylib` on macOS. The project copies the library that matches the build or publish
-runtime (`$(RuntimeIdentifier)` when set, otherwise the SDK host runtime) into the plugin folder.
-Discovery uses assembly capabilities; no `plugin.json` is required.
+Install **Motion Detector** from the marketplace. Its source, tests, translations, and package builds
+are maintained in the [Motion Detector repository](https://github.com/SkyCD/SkyCD.Plugin.Feature.MotionDetector).
+Each marketplace package contains the native libraries for one platform. SkyCD discovers the plugin
+from its assembly capabilities.
 
 The capture engine runs on Windows x64/arm64, Linux x64/arm64 and macOS x64/arm64. A runtime library that
 cannot load — for example on a Linux host without the GTK 3 stack OpenCV's highgui needs — degrades to

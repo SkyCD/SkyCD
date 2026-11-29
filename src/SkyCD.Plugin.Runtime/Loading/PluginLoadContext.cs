@@ -9,8 +9,8 @@ namespace SkyCD.Plugin.Runtime.Loading;
 /// <summary>
 /// One collectible load context per installed plugin folder (issue #1229). The plugin's entry
 /// assembly and its private dependencies resolve inside the folder through an
-/// <see cref="AssemblyDependencyResolver"/>; shared host contracts and Avalonia primitives come
-/// from the default context so a second copy is never loaded. Anything the folder does not carry
+/// <see cref="AssemblyDependencyResolver"/>; shared host assemblies always come from the default
+/// context so SDK types, Avalonia controls and UI localization state are shared. Anything the folder does not carry
 /// falls back to the default context (framework and already-loaded host assemblies).
 /// </summary>
 /// <remarks>
@@ -24,6 +24,7 @@ public sealed class PluginLoadContext : AssemblyLoadContext
     private static readonly HashSet<string> SharedHostAssemblies = new(StringComparer.OrdinalIgnoreCase)
     {
         "SkyCD.SDK",
+        "SkyCD.UI",
         "Avalonia",
         "Avalonia.Base",
         "Avalonia.Controls",

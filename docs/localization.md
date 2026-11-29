@@ -82,8 +82,15 @@ plugin ID `sample.reader` and local YAML key `title` produce the full lookup key
 Providers can be registered after startup or after a culture has been selected.
 Registering an existing namespace replaces that provider, including removal of
 keys no longer supplied. Unregistering removes only that namespace. Distinct
-plugin namespaces keep identical local keys isolated. Use the host's plugin
-lifecycle to register and unregister capabilities; no `plugin.json` is needed.
+plugin namespaces keep identical local keys isolated. The desktop host registers
+catalogs for compatible discovered plugins so Options can show translated labels
+as soon as a plugin is enabled in the dialog. Catalogs leave the registry when
+the plugin is no longer available. Discovery uses assembly metadata.
+
+Plugin authors can embed one YAML file per culture and return the file contents
+from `GetTranslations()`. For desktop plugins using `SkyCD.UI.Localization`,
+resolve configuration titles and group labels when the `Configurations` property
+is read so changing the app language can refresh the Options sidebar.
 
 Metadata field labels are looked up per field. The host first consults the
 plugin that captured a value, using a `metadata.<Key>` entry in that plugin's

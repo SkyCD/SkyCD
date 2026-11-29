@@ -3,15 +3,38 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.Runtime.Managers;
+using SkyCD.TestSupport;
 using Xunit;
 
 namespace SkyCD.App.Tests;
 
 public sealed class FileFormatCompatibilityTests
 {
+    [Theory]
+    [InlineData("capture.ascd")]
+    [InlineData("capture.json")]
+    public async Task SaveAndReopen_PreservesCapturePauseAndSourceIdentity(string fileName)
+    {
+        using var workspace = new TestWorkspace();
+        var manager = new FileFormatManager(CreateProviders());
+        var folder = new CatalogDocument { Id = "capture", Name = "Street", Type = CatalogDocumentType.Folder };
+        folder.Properties["CapturePaused"] = true;
+        folder.Properties["SkyCD.Capture.SourceId"] = "street-1";
+        var path = workspace.GetPath(fileName);
+
+        Assert.True(await new CatalogSaveService(manager).SaveAsync(path, [folder], [], _ => Task.FromResult(true)));
+        await using var source = File.OpenRead(path);
+        var result = await manager.ReadAsync(new FileFormatReadRequest { FormatId = string.Empty, Source = source, FileName = fileName });
+        Assert.True(result.Success, result.Error);
+        var reopened = Assert.Single(CatalogImportTests.Extract(result.Payload!));
+        Assert.True(bool.Parse(reopened.Properties["CapturePaused"]!.ToString()!));
+        Assert.Equal("street-1", reopened.Properties["SkyCD.Capture.SourceId"]?.ToString());
+    }
+
     [Theory]
     [InlineData("legacy-scd", "catalog-sample.scd", "catalog.scd")]
     [InlineData("legacy-cscd", "catalog-sample.cscd", "catalog.cscd")]

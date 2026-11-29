@@ -30,7 +30,6 @@ public partial class OptionsDialogViewModel
 
     [ObservableProperty] private bool isMarketplaceSectionExpanded;
 
-    [ObservableProperty] private bool isPluginConfigurationTabSelected;
 
     public bool ShowInstalledPluginSection => PluginSectionFilter != PluginSectionFilter.Marketplace;
 
@@ -65,13 +64,6 @@ public partial class OptionsDialogViewModel
 
     public bool HasAvailableMarketplaceUpdates =>
         allMarketplaceItems.Any(static item => item.UpdateAvailable);
-
-    public OptionsPluginPage? SelectedPluginConfigurationPage => SelectedPlugin is { } plugin
-        ? pluginPages.Values.FirstOrDefault(page =>
-            string.Equals(page.Registration.PluginId, plugin.Id, StringComparison.OrdinalIgnoreCase))
-        : null;
-
-    public bool HasPluginConfigurationPage => SelectedPluginConfigurationPage is not null;
 
     public string SelectedPluginDetailsVersion => SelectedPlugin?.ExtendedInfo ?? string.Empty;
 
@@ -155,7 +147,6 @@ public partial class OptionsDialogViewModel
         PluginFilterText = value;
         MarketplaceFilterText = value;
         NotifyPluginsPageChanged();
-        IsPluginConfigurationTabSelected = false;
     }
 
     partial void OnPluginSectionFilterChanged(PluginSectionFilter value)
@@ -173,14 +164,6 @@ public partial class OptionsDialogViewModel
         OnPropertyChanged(nameof(ShowMarketplacePaneList));
     }
 
-    partial void OnIsPluginConfigurationTabSelectedChanged(bool value)
-    {
-        if (value && SelectedPluginConfigurationPage is { } page)
-        {
-            _ = page.LoadAsync();
-        }
-    }
-
     private void NotifyPluginsPageChanged()
     {
         OnPropertyChanged(nameof(InstalledPluginsHeader));
@@ -195,8 +178,6 @@ public partial class OptionsDialogViewModel
 
     private void NotifySelectedPluginDetailsChanged()
     {
-        OnPropertyChanged(nameof(SelectedPluginConfigurationPage));
-        OnPropertyChanged(nameof(HasPluginConfigurationPage));
         OnPropertyChanged(nameof(SelectedPluginDetailsVersion));
         OnPropertyChanged(nameof(SelectedPluginDetailsId));
         OnPropertyChanged(nameof(SelectedPluginDetailsType));

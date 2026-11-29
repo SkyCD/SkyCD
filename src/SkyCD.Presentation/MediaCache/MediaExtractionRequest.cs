@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
+using SkyCD.Plugin.Host.Media;
 using SkyCD.SDK.Capabilities.Media;
 
 namespace SkyCD.Presentation.MediaCache;
@@ -59,19 +61,31 @@ public sealed class MediaExtractionRequest
         ArgumentNullException.ThrowIfNull(openSource);
         ArgumentException.ThrowIfNullOrWhiteSpace(entry.Id);
 
+        var sourcePath = ReadString(entry.Properties, MediaMetadataService.SourcePathPropertyKey);
+        var contentType = ConfigFileContentType.Detect(sourcePath ?? entry.Name)
+            ?? ConfigFileContentType.Detect(entry.Name, FindConfigParent(entry, catalog))
+            ?? ReadContentType(entry);
         return new MediaExtractionRequest
         {
             EntryId = entry.Id,
             Fingerprint = MediaSourceFingerprint.ForCatalogEntry(entry, catalog),
-            Item = new MediaItem(MediaSourceFingerprint.GetExtension(entry), ReadContentType(entry), entry.Size,
+            Item = new MediaItem(MediaSourceFingerprint.GetExtension(entry), contentType, entry.Size,
                 GroupKey: GroupKeyFor(entry)),
             OpenSource = openSource,
-            SourcePath = ReadString(entry.Properties, MediaMetadataService.SourcePathPropertyKey),
+            SourcePath = sourcePath,
             BatchId = batchId,
             ForceRefresh = forceRefresh,
             ProviderSelection = providerSelection
         };
     }
+
+    private static string? FindConfigParent(CatalogDocument entry, IReadOnlyList<CatalogDocument>? catalog) =>
+        (entry.Name.Equals("config", StringComparison.OrdinalIgnoreCase) ||
+         entry.Name.Equals("settings.json", StringComparison.OrdinalIgnoreCase) ||
+         entry.Name.Equals("launch.json", StringComparison.OrdinalIgnoreCase) ||
+         entry.Name.Equals("tasks.json", StringComparison.OrdinalIgnoreCase)) && entry.ParentId is not null
+            ? catalog?.FirstOrDefault(candidate => candidate.Id == entry.ParentId)?.Name
+            : null;
 
     private static string? ReadString(SkyCD.Documents.Collections.PropertiesCollection properties, string key) =>
         properties.TryGetValue(key, out var value) && value is not null ? value.ToString() : null;

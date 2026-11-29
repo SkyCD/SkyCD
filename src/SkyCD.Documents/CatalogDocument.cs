@@ -10,6 +10,8 @@ namespace SkyCD.Documents;
 [CouchbaseDocument("catalog", repositoryType: typeof(CatalogDocumentRepository))]
 public sealed class CatalogDocument
 {
+    public const string CaptureFolderIconGlyph = "capture-folder";
+
     [Id] public string Id { get; init; } = string.Empty;
 
     public string Name { get; init; } = string.Empty;

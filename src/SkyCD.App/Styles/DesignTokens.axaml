@@ -10,6 +10,11 @@
     <x:Double x:Key="SkySpaceXs">4</x:Double>
     <x:Double x:Key="SkyQuestionDialogWidth">480</x:Double>
     <x:Double x:Key="SkyQuestionDetailsHeight">240</x:Double>
+    <x:Double x:Key="SkyCapturePreviewHeight">120</x:Double>
+    <x:Double x:Key="SkyCapturePreviewWidth">180</x:Double>
+    <Thickness x:Key="SkyCaptureUrlPadding">8,4,24,4</Thickness>
+    <x:Double x:Key="SkyCaptureUrlDropDownHeight">200</x:Double>
+    <SolidColorBrush x:Key="SkyCapturePreviewBackground" Color="Black" />
     <x:Double x:Key="SkyQuestionButtonMinWidth">110</x:Double>
     <Thickness x:Key="SkyQuestionDialogInset">16</Thickness>
 

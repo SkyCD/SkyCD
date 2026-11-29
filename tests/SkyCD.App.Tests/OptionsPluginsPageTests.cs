@@ -226,20 +226,6 @@ public sealed class OptionsPluginsPageTests
         Assert.Same(vm.FilteredMarketplacePlugins.Single(item => item.PackageId == "acme.second"), vm.SelectedMarketplacePlugin);
     }
 
-    [Fact]
-    public void ConfigurationTab_LoadsTheSelectedPluginsPage()
-    {
-        var vm = new OptionsDialogViewModel(["English"]);
-        vm.SetPlugins([new OptionsPluginItem("XML", "IFileFormatPluginCapability", "xml v2.0.0", id: "acme.xml")]);
-
-        Assert.Null(vm.SelectedPluginConfigurationPage);
-        Assert.False(vm.HasPluginConfigurationPage);
-        Assert.False(vm.IsPluginConfigurationTabSelected);
-
-        vm.IsPluginConfigurationTabSelected = true;
-        Assert.Null(vm.SelectedPluginConfigurationPage);
-    }
-
     /// <summary>
     /// Regression guard for the pre-existing marketplace Browse view: the plug-ins page additions must not change
     /// the "installed vs. catalog" switch, the load-once behavior or the empty-state reporting.

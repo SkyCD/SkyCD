@@ -92,6 +92,7 @@ public class AddToListCaptureSourceTests
         vm.SelectedCaptureKind = vm.CaptureKinds.First(kind => kind.Id == "mjpeg");
         vm.CaptureDestination = destination ?? Destination;
         vm.CaptureLocation = location;
+        vm.CaptureLabel = "Front door";
         return vm;
     }
 
@@ -187,7 +188,7 @@ public class AddToListCaptureSourceTests
     }
 
     [Fact]
-    public void CreateCaptureDraft_FallsBackToTheKindNameAndLeavesCatalogFolderToTheHost()
+    public void CreateCaptureDraft_UsesTheRequiredNameAsTheCatalogFolder()
     {
         using var vm = CreateUrlViewModel(new FakeCaptureProvider());
 
@@ -196,8 +197,36 @@ public class AddToListCaptureSourceTests
         Assert.Equal("mjpeg", draft.KindId);
         Assert.Equal("http://example.com/stream.mjpg", draft.Location);
         Assert.Equal(Destination, draft.DestinationFolder);
-        Assert.Equal(string.Empty, draft.CatalogFolder);
-        Assert.Equal("MJPEG URL", draft.Label);
+        Assert.Equal("Front door", draft.CatalogFolder);
+        Assert.Equal("Front door", draft.Label);
+    }
+
+    [Fact]
+    public void CaptureSource_RequiresAName()
+    {
+        using var vm = CreateUrlViewModel(new FakeCaptureProvider());
+
+        vm.CaptureLabel = "  ";
+
+        Assert.False(vm.CanConfirm);
+        Assert.Equal(LocalizationService.Current.Get(UiKeys.CaptureNameRequired), vm.CaptureNameValidationMessage);
+    }
+
+    [Fact]
+    public void SelectCaptureDestination_FillsBlankNameAndPreservesExistingName()
+    {
+        using var vm = CreateUrlViewModel(new FakeCaptureProvider());
+        vm.CaptureLabel = "  ";
+
+        vm.SelectCaptureDestination(Destination, "Driveway");
+
+        Assert.Equal(Destination, vm.CaptureDestination);
+        Assert.Equal("Driveway", vm.CaptureLabel);
+        Assert.True(vm.CanConfirm);
+
+        vm.CaptureLabel = "Front door";
+        vm.SelectCaptureDestination(Destination, "Back door");
+        Assert.Equal("Front door", vm.CaptureLabel);
     }
 
     [Fact]
