@@ -102,6 +102,12 @@ License: MIT (full text above)
 Used by the Motion Detector plugin to write AVI files in-process.
 https://github.com/baSSiLL/SharpAvi
 
+Magick.NET.Core
+Copyright (c) Dirk Lemstra and contributors
+License: Apache License 2.0 (full text below)
+Used by the Motion Detector plugin for managed EXIF serialization.
+https://github.com/dlemstra/Magick.NET
+
 FFmpeg.AutoGen abstractions and dynamically loaded bindings
 Copyright (c) 2025 Ruslan Balanukhin (Rationale One)
 License: MIT (full text above)

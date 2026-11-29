@@ -1,11 +1,12 @@
 using System;
-using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
+using MetadataExtractor;
+using MetadataExtractor.Formats.Exif;
 using OpenCvSharp;
 using YamlDotNet.Serialization;
 using SkyCD.Plugin.Feature.MotionDetector.Capture;
@@ -194,32 +195,28 @@ public sealed class MotionDetectorTests
         using var workspace = new TestWorkspace();
         Assert.True(NativeOpenCv.EnsureLoaded());
         using var frame = new Mat(64, 96, MatType.CV_8UC3, Scalar.All(128));
+        Cv2.Rectangle(frame, new Rect(12, 8, 28, 20), new Scalar(16, 90, 220), thickness: -1);
         var captured = new DateTimeOffset(2026, 4, 12, 14, 20, 2, TimeSpan.Zero);
         const string url = "https://user:password@example.test/live.m3u8?token=secret#preview";
         var path = Assert.IsType<string>(FrameWriter.TryWrite(frame, workspace.Root, captured, (-60.25, 5.5), format,
             sourceUrl: url));
         using var decoded = Cv2.ImRead(path);
         Assert.Equal(frame.Size(), decoded.Size());
-
-        var contents = File.ReadAllBytes(path).AsSpan();
-        var tiff = format switch
+        if (format != CaptureOutputFormat.JPEG)
         {
-            CaptureOutputFormat.JPEG => contents[12..],
-            CaptureOutputFormat.PNG => contents[41..],
-            CaptureOutputFormat.WEBP => contents[(contents.IndexOf("EXIF"u8) + 8)..],
-            _ => contents
-        };
-        Assert.True(tiff.StartsWith("II*\0"u8));
-        var directory = BinaryPrimitives.ReadInt32LittleEndian(tiff[4..]);
-        Assert.Equal("Source: https://example.test/live.m3u8", ReadExifText(tiff, directory, 0x010e));
-        Assert.Equal(CaptureImageMetadata.Software, ReadExifText(tiff, directory, 0x0131));
-        Assert.Equal("2026:04:12 14:20:02", ReadExifText(tiff, directory, 0x0132));
+            Assert.Equal(0d, Cv2.Norm(frame, decoded, NormTypes.INF));
+        }
 
-        var gps = BinaryPrimitives.ReadInt32LittleEndian(FindExifEntry(tiff, directory, 0x8825)[8..]);
-        Assert.Equal((byte)'S', FindExifEntry(tiff, gps, 1)[8]);
-        Assert.Equal((byte)'E', FindExifEntry(tiff, gps, 3)[8]);
-        Assert.Equal(60.25, ReadExifCoordinate(tiff, gps, 2), 6);
-        Assert.Equal(5.5, ReadExifCoordinate(tiff, gps, 4), 6);
+        var metadata = ImageMetadataReader.ReadMetadata(path);
+        var exif = Assert.Single(metadata.OfType<ExifIfd0Directory>());
+        Assert.Equal("Source: https://example.test/live.m3u8", exif.GetString(ExifDirectoryBase.TagImageDescription));
+        Assert.Equal(CaptureImageMetadata.Software, exif.GetString(ExifDirectoryBase.TagSoftware));
+        Assert.Equal("2026:04:12 14:20:02", exif.GetString(ExifDirectoryBase.TagDateTime));
+
+        var gps = Assert.Single(metadata.OfType<GpsDirectory>());
+        Assert.True(gps.TryGetGeoLocation(out var location));
+        Assert.Equal(-60.25, location.Latitude, 6);
+        Assert.Equal(5.5, location.Longitude, 6);
     }
 
     [Theory]
@@ -243,42 +240,6 @@ public sealed class MotionDetectorTests
         Assert.Contains("-60.250000+005.500000/", tags, StringComparison.Ordinal);
         Assert.DoesNotContain("password", tags, StringComparison.Ordinal);
         Assert.DoesNotContain("secret", tags, StringComparison.Ordinal);
-    }
-
-    private static string ReadExifText(ReadOnlySpan<byte> tiff, int directory, ushort tag)
-    {
-        var entry = FindExifEntry(tiff, directory, tag);
-        var length = BinaryPrimitives.ReadInt32LittleEndian(entry[4..]);
-        var offset = BinaryPrimitives.ReadInt32LittleEndian(entry[8..]);
-        return System.Text.Encoding.ASCII.GetString(tiff.Slice(offset, length - 1));
-    }
-
-    private static double ReadExifCoordinate(ReadOnlySpan<byte> tiff, int directory, ushort tag)
-    {
-        var entry = FindExifEntry(tiff, directory, tag);
-        var offset = BinaryPrimitives.ReadInt32LittleEndian(entry[8..]);
-        var coordinate = 0.0;
-        for (var index = 0; index < 3; index++)
-        {
-            var rational = tiff[(offset + index * 8)..];
-            coordinate += BinaryPrimitives.ReadUInt32LittleEndian(rational) /
-                          (double)BinaryPrimitives.ReadUInt32LittleEndian(rational[4..]) / Math.Pow(60, index);
-        }
-        return coordinate;
-    }
-
-    private static ReadOnlySpan<byte> FindExifEntry(ReadOnlySpan<byte> tiff, int directory, ushort tag)
-    {
-        var count = BinaryPrimitives.ReadUInt16LittleEndian(tiff[directory..]);
-        for (var index = 0; index < count; index++)
-        {
-            var entry = tiff.Slice(directory + 2 + index * 12, 12);
-            if (BinaryPrimitives.ReadUInt16LittleEndian(entry) == tag)
-            {
-                return entry;
-            }
-        }
-        throw new InvalidDataException($"EXIF tag {tag:x4} is missing.");
     }
 
     [Theory]

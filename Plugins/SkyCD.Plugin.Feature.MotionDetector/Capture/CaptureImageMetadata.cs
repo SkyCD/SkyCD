@@ -3,8 +3,8 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Linq;
 using System.Text;
+using ImageMagick;
 using OpenCvSharp;
 using SkyCD.Plugin.Feature.MotionDetector.Models;
 
@@ -15,39 +15,34 @@ internal static class CaptureImageMetadata
 {
     public const string Software = CaptureFileMetadata.Software;
     private const int EntrySize = 12;
-    private const int DirectoryOverhead = 6;
     private const int TiffHeaderSize = 8;
 
     public static void Write(Stream destination, ReadOnlySpan<byte> image, CaptureOutputFormat format, Size size,
         CaptureFileMetadata metadata)
     {
-        if (format == CaptureOutputFormat.TIFF)
+        var profile = CreateProfile(metadata);
+        ReadOnlySpan<byte> identifier = "Exif\0\0"u8;
+        if (!profile.AsSpan().StartsWith(identifier))
         {
-            WriteTiff(destination, image, metadata);
-            return;
+            throw new InvalidDataException("The serialized capture EXIF profile has no identifier.");
         }
-
-        using var profile = new MemoryStream();
-        using var writer = new BinaryWriter(profile, Encoding.ASCII, leaveOpen: true);
-        writer.Write("II"u8);
-        writer.Write((ushort)42);
-        writer.Write((uint)TiffHeaderSize);
-        WriteDirectory(writer, TiffHeaderSize, [], 0, metadata);
-        var exif = profile.GetBuffer().AsSpan(0, (int)profile.Length);
+        var exif = profile.AsSpan(identifier.Length);
 
         switch (format)
         {
             case CaptureOutputFormat.JPEG:
                 destination.Write(image[..2]);
                 Span<byte> header = [0xff, 0xe1, 0, 0];
-                BinaryPrimitives.WriteUInt16BigEndian(header[2..], checked((ushort)(exif.Length + 8)));
+                BinaryPrimitives.WriteUInt16BigEndian(header[2..], checked((ushort)(profile.Length + 2)));
                 destination.Write(header);
-                destination.Write("Exif\0\0"u8);
-                destination.Write(exif);
+                destination.Write(profile);
                 destination.Write(image[2..]);
                 break;
             case CaptureOutputFormat.PNG:
                 WritePng(destination, image, exif);
+                break;
+            case CaptureOutputFormat.TIFF:
+                WriteTiff(destination, image, exif);
                 break;
             case CaptureOutputFormat.WEBP:
                 WriteWebP(destination, image, exif, size);
@@ -57,100 +52,122 @@ internal static class CaptureImageMetadata
         }
     }
 
-    private static void WriteTiff(Stream destination, ReadOnlySpan<byte> image, CaptureFileMetadata metadata)
+    private static byte[] CreateProfile(CaptureFileMetadata metadata)
     {
-        if (!image.StartsWith("II*\0"u8))
+        var profile = new ExifProfile();
+        if (metadata.Source is { } source)
         {
-            throw new InvalidDataException("Expected the OpenCV little-endian TIFF encoding.");
+            profile.SetValue(ExifTag.ImageDescription, "Source: " + source);
+        }
+        profile.SetValue(ExifTag.Software, Software);
+        profile.SetValue(ExifTag.DateTime, metadata.CapturedAt.ToString("yyyy:MM:dd HH:mm:ss", CultureInfo.InvariantCulture));
+
+        if (metadata.Gps is { } point)
+        {
+            profile.SetValue(ExifTag.GPSVersionID, [2, 3, 0, 0]);
+            profile.SetValue(ExifTag.GPSLatitudeRef, point.Latitude < 0 ? "S" : "N");
+            profile.SetValue(ExifTag.GPSLatitude, ToDegreesMinutesSeconds(point.Latitude));
+            profile.SetValue(ExifTag.GPSLongitudeRef, point.Longitude < 0 ? "W" : "E");
+            profile.SetValue(ExifTag.GPSLongitude, ToDegreesMinutesSeconds(point.Longitude));
         }
 
-        var originalOffset = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(image[4..]));
-        var entryCount = BinaryPrimitives.ReadUInt16LittleEndian(image[originalOffset..]);
-        var entries = new List<byte[]>(entryCount);
-        var offset = originalOffset + 2;
-        for (var index = 0; index < entryCount; index++, offset += EntrySize)
+        return profile.ToByteArray() ?? throw new InvalidDataException("Could not serialize the capture EXIF profile.");
+    }
+
+    private static Rational[] ToDegreesMinutesSeconds(double coordinate)
+    {
+        const long perSecond = 1_000_000;
+        const long perMinute = 60 * perSecond;
+        const long perDegree = 60 * perMinute;
+        var absolute = (long)Math.Round(Math.Abs(coordinate) * perDegree);
+        var degrees = (uint)(absolute / perDegree);
+        var minutes = (uint)(absolute % perDegree / perMinute);
+        var seconds = (uint)(absolute % perMinute);
+        return [new Rational(degrees), new Rational(minutes), new Rational(seconds, 1_000_000)];
+    }
+
+    private static void WriteTiff(Stream destination, ReadOnlySpan<byte> image, Span<byte> exif)
+    {
+        if (!image.StartsWith("II*\0"u8) || !exif.StartsWith("II*\0"u8))
         {
-            var entry = image.Slice(offset, EntrySize);
-            if (BinaryPrimitives.ReadUInt16LittleEndian(entry) is not (0x010e or 0x0131 or 0x0132 or 0x8825))
-            {
-                entries.Add(entry.ToArray());
-            }
+            throw new InvalidDataException("Expected little-endian TIFF data.");
         }
 
-        var directoryOffset = checked((uint)(image.Length + (image.Length & 1)));
-        var next = BinaryPrimitives.ReadUInt32LittleEndian(image[offset..]);
+        var originalDirectory = (int)BinaryPrimitives.ReadUInt32LittleEndian(image[4..]);
+        var metadataDirectory = (int)BinaryPrimitives.ReadUInt32LittleEndian(exif[4..]);
+        var profileOffset = AlignToWord(image.Length);
+        var mergedDirectory = AlignToWord(profileOffset + exif.Length);
+        RebaseProfileDirectory(exif, metadataDirectory, (uint)profileOffset);
+
+        var original = ReadEntries(image, originalDirectory);
+        var metadataEntries = ReadEntries(exif, metadataDirectory);
+        var originalCount = BinaryPrimitives.ReadUInt16LittleEndian(image[originalDirectory..]);
+        var next = BinaryPrimitives.ReadUInt32LittleEndian(image[(originalDirectory + 2 + originalCount * EntrySize)..]);
+        foreach (var (tag, bytes) in metadataEntries)
+        {
+            original[tag] = bytes;
+        }
+
         destination.Write(image[..4]);
         using var writer = new BinaryWriter(destination, Encoding.ASCII, leaveOpen: true);
-        writer.Write(directoryOffset);
+        writer.Write((uint)mergedDirectory);
         destination.Write(image[TiffHeaderSize..]);
-        if ((image.Length & 1) != 0)
+        if (profileOffset != image.Length)
         {
             writer.Write((byte)0);
         }
-        WriteDirectory(writer, directoryOffset, entries, next, metadata);
-    }
-
-    private static void WriteDirectory(BinaryWriter writer, uint directoryOffset, List<byte[]> original, uint next,
-        CaptureFileMetadata metadata)
-    {
-        var values = new SortedDictionary<ushort, byte[]>
+        destination.Write(exif);
+        if (mergedDirectory != profileOffset + exif.Length)
         {
-            [0x0131] = Encoding.ASCII.GetBytes(Software + "\0"),
-            [0x0132] = Encoding.ASCII.GetBytes(metadata.CapturedAt.ToString("yyyy:MM:dd HH:mm:ss", CultureInfo.InvariantCulture) + "\0")
-        };
-        if (metadata.Source is { } source)
-        {
-            values[0x010e] = Encoding.ASCII.GetBytes("Source: " + source + "\0");
+            writer.Write((byte)0);
         }
-
-        var gps = metadata.Gps;
-        var count = original.Count + values.Count + (gps.HasValue ? 1 : 0);
-        var dataOffset = directoryOffset + (uint)(DirectoryOverhead + count * EntrySize);
-        var gpsOffset = dataOffset + (uint)values.Values.Sum(value => value.Length + (value.Length & 1));
-        using var entries = new MemoryStream();
-        using var entryWriter = new BinaryWriter(entries);
-        foreach (var (tag, value) in values)
-        {
-            WriteEntry(entryWriter, tag, 2, (uint)value.Length, dataOffset);
-            dataOffset += (uint)(value.Length + (value.Length & 1));
-        }
-        if (gps.HasValue)
-        {
-            WriteEntry(entryWriter, 0x8825, 4, 1, gpsOffset);
-        }
-        var extra = entries.ToArray();
-        for (var index = 0; index < extra.Length; index += EntrySize)
-        {
-            original.Add(extra.AsSpan(index, EntrySize).ToArray());
-        }
-
-        writer.Write((ushort)count);
-        foreach (var entry in original.OrderBy(entry => BinaryPrimitives.ReadUInt16LittleEndian(entry)))
+        writer.Write((ushort)original.Count);
+        foreach (var entry in original.Values)
         {
             writer.Write(entry);
         }
         writer.Write(next);
-        foreach (var value in values.Values)
-        {
-            writer.Write(value);
-            if ((value.Length & 1) != 0)
-            {
-                writer.Write((byte)0);
-            }
-        }
+    }
 
-        if (gps is { } point)
+    private static int AlignToWord(int size) => checked(size + (size & 1));
+
+    private static SortedDictionary<ushort, byte[]> ReadEntries(ReadOnlySpan<byte> tiff, int directory)
+    {
+        var entries = new SortedDictionary<ushort, byte[]>();
+        var count = BinaryPrimitives.ReadUInt16LittleEndian(tiff[directory..]);
+        for (var index = 0; index < count; index++)
         {
-            var rationalOffset = gpsOffset + DirectoryOverhead + 5 * EntrySize;
-            writer.Write((ushort)5);
-            WriteEntry(writer, 0, 1, 4, 0x00000302); // GPS version 2.3.0.0
-            WriteEntry(writer, 1, 2, 2, point.Latitude < 0 ? 'S' : 'N');
-            WriteEntry(writer, 2, 5, 3, rationalOffset);
-            WriteEntry(writer, 3, 2, 2, point.Longitude < 0 ? 'W' : 'E');
-            WriteEntry(writer, 4, 5, 3, rationalOffset + 24);
-            writer.Write(0u);
-            WriteCoordinate(writer, point.Latitude);
-            WriteCoordinate(writer, point.Longitude);
+            var entry = tiff.Slice(directory + 2 + index * EntrySize, EntrySize);
+            entries[BinaryPrimitives.ReadUInt16LittleEndian(entry)] = entry.ToArray();
+        }
+        return entries;
+    }
+
+    // The profile was serialized as its own TIFF. Only its offsets move when it is appended.
+    private static void RebaseProfileDirectory(Span<byte> exif, int directory, uint delta)
+    {
+        var count = BinaryPrimitives.ReadUInt16LittleEndian(exif[directory..]);
+        for (var index = 0; index < count; index++)
+        {
+            var entry = exif.Slice(directory + 2 + index * EntrySize, EntrySize);
+            var dataSize = BinaryPrimitives.ReadUInt16LittleEndian(entry[2..]) switch
+            {
+                1 or 2 => 1, // BYTE or ASCII
+                4 => 4,      // LONG
+                5 => 8,      // RATIONAL
+                _ => throw new InvalidDataException("Unexpected capture EXIF entry type.")
+            };
+            var components = BinaryPrimitives.ReadUInt32LittleEndian(entry[4..]);
+            var value = BinaryPrimitives.ReadUInt32LittleEndian(entry[8..]);
+            if (BinaryPrimitives.ReadUInt16LittleEndian(entry) == 0x8825)
+            {
+                RebaseProfileDirectory(exif, (int)value, delta);
+            }
+            else if (components * dataSize <= 4)
+            {
+                continue;
+            }
+            BinaryPrimitives.WriteUInt32LittleEndian(entry[8..], checked(value + delta));
         }
     }
 
@@ -218,26 +235,5 @@ internal static class CaptureImageMetadata
     {
         writer.Write((ushort)value);
         writer.Write((byte)(value >> 16));
-    }
-
-    private static void WriteEntry(BinaryWriter writer, ushort tag, ushort type, uint count, uint value)
-    {
-        writer.Write(tag);
-        writer.Write(type);
-        writer.Write(count);
-        writer.Write(value);
-    }
-
-    private static void WriteCoordinate(BinaryWriter writer, double coordinate)
-    {
-        var degrees = Math.Abs(coordinate);
-        var minutes = (degrees - Math.Floor(degrees)) * 60;
-        var seconds = (minutes - Math.Floor(minutes)) * 60;
-        writer.Write((uint)degrees);
-        writer.Write(1u);
-        writer.Write((uint)minutes);
-        writer.Write(1u);
-        writer.Write((uint)Math.Round(seconds * 1_000_000));
-        writer.Write(1_000_000u);
     }
 }

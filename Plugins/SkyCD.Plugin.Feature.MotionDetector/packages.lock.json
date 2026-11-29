@@ -61,6 +61,12 @@
         "resolved": "8.1.2",
         "contentHash": "Cgv4fV+993QUh+MFCnh5VPNNxJBDzOBqTdIYtOHE/joNCm+r9RQCfRjuVqGL0jQ3xihfeQMKLRAkKFLn6u3kIA=="
       },
+      "Magick.NET.Core": {
+        "type": "Direct",
+        "requested": "[15.1.1, )",
+        "resolved": "15.1.1",
+        "contentHash": "Jb8ph4BtzabDb9PRjXy1bWJVVZIelcOA1WicWzYgHhHeyzaKXbRgYdEq3DBQmFQgT/tw65oiyVTDee+SN1hX4Q=="
+      },
       "OpenCvSharp4": {
         "type": "Direct",
         "requested": "[4.13.0.20261107, )",
