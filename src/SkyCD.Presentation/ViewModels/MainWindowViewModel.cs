@@ -5220,18 +5220,31 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return toolsMenuItems;
     }
 
+    private static readonly HashSet<string> CatalogDescriptionCommands = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "skycd.gendesc.nfo",
+        "skycd.gendesc.description"
+    };
+
     // Plugin commands that wait on a dialog or on external work run uncancellable by timeout; they own their
     // progress reporting and cancel affordance, so the ordinary plugin budget would abort them mid-interaction.
     private static readonly HashSet<string> InteractivePluginCommands = new(StringComparer.OrdinalIgnoreCase)
     {
         "motion-detector.capture",
-        "skycd.gendesc.nfo",
-        "skycd.gendesc.description",
         "skycd.split"
     };
 
     internal async Task ExecutePluginMenuCommandAsync(string commandId)
     {
+        var isCatalogDescriptionCommand = CatalogDescriptionCommands.Contains(commandId);
+        var entryId = isCatalogDescriptionCommand
+            ? GetSelectedDescriptionFile()?.Id
+            : ActivePane == ActivePane.Tree ? SelectedTreeNode?.Key : SelectedBrowserItem?.Id ?? SelectedTreeNode?.Key;
+        if (isCatalogDescriptionCommand && string.IsNullOrWhiteSpace(entryId))
+        {
+            return;
+        }
+
         if (catalogFeatures?.GetEntryCommands().Any(command => command.AppliesTo is not null
             && command.CommandId.Equals(commandId, StringComparison.OrdinalIgnoreCase)) == true)
         {
@@ -5252,16 +5265,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 ActiveCatalogId = null,
                 SelectedNodeId = null,
-                Properties = (ActivePane == ActivePane.Tree
-                        ? SelectedTreeNode?.Key
-                        : SelectedBrowserItem?.Id ?? SelectedTreeNode?.Key) is { Length: > 0 } entryId
+                Properties = entryId is { Length: > 0 }
                     ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["EntryId"] = entryId }
                     : null,
                 HostApi = hostApi
             };
 
             var result = await menuExtensionManager.ExecuteAsync(commandId, context,
-                InteractivePluginCommands.Contains(commandId)
+                isCatalogDescriptionCommand || InteractivePluginCommands.Contains(commandId)
                     ? Timeout.InfiniteTimeSpan
                     : TimeSpan.FromSeconds(30), cancellation.Token);
 
@@ -5396,8 +5407,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             SetMenuEnabled(byKey, FilePluginMenuKey(contribution.CommandId), IsSaveAsEnabled);
         }
 
-        var localFileCommands = menuExtensionManager.GetMenuContributions("File")
-            .Where(contribution => contribution.RequiresLocalFile)
+        var fileContributions = menuExtensionManager.GetMenuContributions("File");
+        var localFileCommands = fileContributions
+            .Where(contribution => contribution.RequiresLocalFile && !CatalogDescriptionCommands.Contains(contribution.CommandId))
             .ToArray();
         if (localFileCommands.Length > 0)
         {
@@ -5416,6 +5428,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 SetMenuEnabled(byKey, FilePluginMenuKey(command.CommandId),
                     enabled && (!localFileCommands.Any(item => item.CommandId == command.CommandId) || IsSelectedLocalFile()));
             }
+        }
+
+        if (fileContributions.Any(contribution => CatalogDescriptionCommands.Contains(contribution.CommandId)))
+        {
+            var descriptionFileSelected = GetSelectedDescriptionFile() is not null;
+            foreach (var commandId in CatalogDescriptionCommands)
+                SetMenuEnabled(byKey, FilePluginMenuKey(commandId), descriptionFileSelected);
         }
 
         SetMenuItems(byKey, "edit_status", BuildStatusMenuItems());
@@ -5590,6 +5609,19 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             .GroupBy(entry => entry.Id, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
         return HasLocalSource(document, catalog);
+    }
+
+    private CatalogDocument? GetSelectedDescriptionFile()
+    {
+        if (ActivePane != ActivePane.Tree)
+        {
+            return GetSelectedBrowserItems() is [{ Type: CatalogDocumentType.File } file] ? file : null;
+        }
+
+        return SelectedTreeNode?.Key is { Length: > 0 } key
+            ? (catalogRepository?.Get(key) ?? inMemoryCatalogEntries?.FirstOrDefault(entry => entry.Id == key))
+                is { Type: CatalogDocumentType.File } fileInTree ? fileInTree : null
+            : null;
     }
 
     private CatalogEntry? GetSelectedCatalogEntry()

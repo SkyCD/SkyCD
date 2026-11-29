@@ -572,7 +572,6 @@ public sealed class AiDescriptionTests : IDisposable
         using var stack = new Stack();
         using var store = StoreOf(stack);
         var entry = Entry("entry", name: "entry.mkv");
-        entry.Properties["FullName"] = @"C:\media\entry.mkv";
         stack.Catalog.Save("entry", entry);
         var online = new FakeOnlineMetadataService(
             RunOf(Ok("imdb", null, ("Title", "The Film"), ("Genre", "Drama"))), "imdb");
