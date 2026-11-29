@@ -25,7 +25,7 @@
         <Project Path="Plugins/SkyCD.Plugin.Metadata.Imdb/SkyCD.Plugin.Metadata.Imdb.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Metadata.TvCom/SkyCD.Plugin.Metadata.TvCom.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Metadata.Wikipedia/SkyCD.Plugin.Metadata.Wikipedia.csproj"/>
-        <Project Path="Plugins/SkyCD.Plugin.Metadata.YamlToml/SkyCD.Plugin.Metadata.YamlToml.csproj"/>
+        <Project Path="Plugins/SkyCD.Plugin.Metadata.ConfigFiles/SkyCD.Plugin.Metadata.ConfigFiles.csproj"/>
     </Folder>
     <Folder Name="/src/">
         <Project Path="src/SkyCD.App/SkyCD.App.csproj"/>
@@ -69,7 +69,7 @@
         <Project Path="tests/SkyCD.Plugin.Metadata.Imdb.Tests/SkyCD.Plugin.Metadata.Imdb.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Metadata.TvCom.Tests/SkyCD.Plugin.Metadata.TvCom.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Metadata.Wikipedia.Tests/SkyCD.Plugin.Metadata.Wikipedia.Tests.csproj"/>
-        <Project Path="tests/SkyCD.Plugin.Metadata.YamlToml.Tests/SkyCD.Plugin.Metadata.YamlToml.Tests.csproj"/>
+        <Project Path="tests/SkyCD.Plugin.Metadata.ConfigFiles.Tests/SkyCD.Plugin.Metadata.ConfigFiles.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Runtime.Tests/SkyCD.Plugin.Runtime.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Storage.Tests/SkyCD.Plugin.Storage.Tests.csproj"/>
         <Project Path="tests/SkyCD.TestSupport.Tests/SkyCD.TestSupport.Tests.csproj"/>
