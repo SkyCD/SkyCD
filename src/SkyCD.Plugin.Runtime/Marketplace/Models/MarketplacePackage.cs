@@ -22,8 +22,11 @@ public sealed record MarketplacePackage
 
     public string? Publisher { get; init; }
 
-    /// <summary>Icon key declared by the publisher manifest, or <see langword="null"/> when none is given.</summary>
+    /// <summary>Icon key or relative artwork filename declared by the publisher manifest.</summary>
     public string? Icon { get; init; }
+
+    /// <summary>PNG frame retrieved from the publisher's plugin artwork.</summary>
+    public byte[]? IconPng { get; init; }
 
     /// <summary>Feed declared by the manifest, or <see langword="null"/> when the feed could not be used.</summary>
     public Uri? FeedUri { get; init; }

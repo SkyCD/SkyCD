@@ -16,14 +16,16 @@ namespace SkyCD.App.Marketplace;
 public sealed class PluginMarketplaceService(
     PluginCatalog catalog,
     IPluginPackageInstaller installer,
-    IPluginInstallStateSource installStates) : IPluginMarketplaceService
+    IPluginInstallStateSource installStates) : IPluginMarketplaceService, IDisposable
 {
+    private readonly MarketplacePluginArtwork artwork = new();
+
     public async Task<PluginCatalogSnapshot> LoadAsync(bool forceRefresh, CancellationToken cancellationToken)
     {
         var result = forceRefresh
             ? await catalog.RefreshAsync(cancellationToken).ConfigureAwait(false)
             : await catalog.GetCatalogAsync(cancellationToken).ConfigureAwait(false);
-        return result.Snapshot;
+        return await artwork.LoadAsync(result.Snapshot, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Applies the saved repository list and invalidates the published snapshot when it changed.</summary>
@@ -41,4 +43,6 @@ public sealed class PluginMarketplaceService(
     }
 
     public IReadOnlyDictionary<string, PluginInstallState> GetInstallStates() => installStates.GetInstallStates();
+
+    public void Dispose() => artwork.Dispose();
 }

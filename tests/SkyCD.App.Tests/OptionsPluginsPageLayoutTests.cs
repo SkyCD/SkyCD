@@ -217,11 +217,13 @@ public sealed class OptionsPluginsPageLayoutTests
             {
                 var bitmap = Assert.Single(slot.Descendants().OfType<XElement>(),
                     element => element.Name.LocalName == "Image");
-                Assert.Contains("IconKey", (string?)bitmap.Attribute("Source"));
-                Assert.Contains("HasBitmapIcon", (string?)bitmap.Attribute("IsVisible"));
+                Assert.Contains("PluginIconConverter", (string?)bitmap.Attribute("Source"));
+                Assert.Contains(".Source", (string?)bitmap.Attribute("IsVisible"));
+                Assert.Contains("IsNotNull", (string?)bitmap.Attribute("IsVisible"));
                 Assert.Contains("PluginGlyphConverter", (string?)glyph.Attribute("Kind"));
                 Assert.Contains("IconKey", (string?)glyph.Attribute("Kind"));
-                Assert.Contains("HasGlyphIcon", (string?)glyph.Attribute("IsVisible"));
+                Assert.Contains(".Source", (string?)glyph.Attribute("IsVisible"));
+                Assert.Contains("IsNull", (string?)glyph.Attribute("IsVisible"));
             }
         }
     }

@@ -3,7 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using SkyCD.App.Views;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Marketplace.Models;
 using SkyCD.Presentation.Marketplace;
@@ -15,6 +19,42 @@ namespace SkyCD.UI.Tests;
 
 public sealed class PluginMarketplaceOptionsTests
 {
+    [AvaloniaFact]
+    public async Task Browse_ShowsPublisherArtworkInRowAndDetails()
+    {
+        var package = Package("acme.one", "1.2.0") with
+        {
+            IconPng = Convert.FromBase64String(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")
+        };
+        var service = new FakeMarketplaceService { Snapshot = SnapshotAt(package) };
+        using var vm = CreateViewModel(service);
+        vm.SelectedSettingCategory = vm.SettingCategories.Single(category => category.Id == "plugins");
+        await vm.ShowMarketplacePluginsCommand.ExecuteAsync(null);
+        await vm.ToggleMarketplaceSectionCommand.ExecuteAsync(null);
+        vm.SelectedMarketplacePlugin = Assert.Single(vm.FilteredMarketplacePlugins);
+        var window = new OptionsWindow { DataContext = vm };
+        window.Show();
+        window.Width = 780;
+        window.Height = 620;
+
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var artwork = window.GetVisualDescendants().OfType<Image>().ToArray();
+            foreach (var name in new[] { "MarketplaceRowIcon", "MarketplaceDetailsIcon" })
+            {
+                var image = Assert.Single(artwork, candidate => candidate.Name == name);
+                Assert.NotNull(image.Source);
+                Assert.True(image.IsVisible);
+            }
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaFact]
     public async Task Load_MapsCatalogStatesAndFiltersByText()
     {
