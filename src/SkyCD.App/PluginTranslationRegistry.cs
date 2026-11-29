@@ -8,7 +8,7 @@ using SkyCD.Plugin.Runtime.Discovery;
 
 namespace SkyCD.App;
 
-/// <summary>Synchronizes enabled plugin catalogs while isolating provider failures.</summary>
+/// <summary>Synchronizes discovered plugin catalogs while isolating provider failures.</summary>
 public sealed class PluginTranslationRegistry(ILocalizationService localizer, ILogger<PluginTranslationRegistry> logger)
 {
     private readonly HashSet<string> registered = new(StringComparer.Ordinal);
