@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using FFmpeg.AutoGen.Abstractions;
-using FFmpeg.AutoGen.Bindings.DynamicallyLoaded;
 using OpenCvSharp;
 using SkyCD.Plugin.Feature.MotionDetector.Exceptions;
 
@@ -11,7 +10,6 @@ namespace SkyCD.Plugin.Feature.MotionDetector.Capture;
 /// <summary>Writes MPEG-4 video directly into an MP4 container using the bundled shared libraries.</summary>
 internal sealed unsafe class Mp4ClipWriter : IDisposable
 {
-    private static readonly Lazy<bool> Libraries = new(LoadLibraries);
     private readonly Mat resized = new();
     private readonly Mat yuv = new();
     private AVFormatContext* output;
@@ -25,7 +23,7 @@ internal sealed unsafe class Mp4ClipWriter : IDisposable
     {
         try
         {
-            _ = Libraries.Value;
+            BundledFfmpeg.EnsureLoaded();
             Open(path, size, fps, metadata);
         }
         catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException
@@ -39,22 +37,6 @@ internal sealed unsafe class Mp4ClipWriter : IDisposable
             Dispose();
             throw;
         }
-    }
-
-    private static bool LoadLibraries()
-    {
-        var folder = Path.Combine(Path.GetDirectoryName(typeof(Mp4ClipWriter).Assembly.Location)!, "mp4-codecs");
-        // Windows resolves dependent native modules by basename. Load package-local copies before the muxer.
-        if (OperatingSystem.IsWindows())
-        {
-            foreach (var library in new[] { "avutil-60.dll", "swresample-6.dll", "avcodec-62.dll", "avformat-62.dll" })
-            {
-                NativeLibrary.Load(Path.Combine(folder, library));
-            }
-        }
-        DynamicallyLoadedBindings.LibrariesPath = folder;
-        DynamicallyLoadedBindings.Initialize();
-        return true;
     }
 
     private void Open(string path, Size size, double fps, CaptureFileMetadata metadata)

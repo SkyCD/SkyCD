@@ -538,6 +538,21 @@ public sealed class MotionDetectorTests
         Assert.Equal(MatType.CV_8UC3, frame.Type());
     }
 
+    [Theory]
+    [InlineData("jpeg")]
+    [InlineData("mjpeg")]
+    [InlineData("mms")]
+    public void BundledUrlDecoder_ReadsLoopbackMedia(string transport)
+    {
+        Assert.True(NativeOpenCv.EnsureLoaded());
+        var location = StreamExamples.Resolve(new Uri($"skycd-demo://{transport}")).AbsoluteUri;
+        using var capture = UrlVideoCapture.TryOpen(location, CancellationToken.None);
+        Assert.NotNull(capture);
+        using var frame = new Mat();
+        Assert.True(capture.Read(frame, CancellationToken.None));
+        Assert.Equal(MatType.CV_8UC3, frame.Type());
+    }
+
     private static string CopySnapshotFixture(string directory)
     {
         using var fixture = typeof(StreamExamples).Assembly.GetManifestResourceStream(

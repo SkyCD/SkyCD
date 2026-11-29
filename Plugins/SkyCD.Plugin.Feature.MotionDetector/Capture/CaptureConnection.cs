@@ -23,8 +23,14 @@ internal sealed class CaptureConnection : IDisposable
         this.webcam = webcam;
     }
 
+    private CaptureConnection(UrlVideoCapture urlCapture)
+    {
+        this.urlCapture = urlCapture;
+    }
+
     private VideoCapture? Capture { get; }
     private readonly WebcamCapture? webcam;
+    private readonly UrlVideoCapture? urlCapture;
 
     private int disposed;
 
@@ -83,6 +89,17 @@ internal sealed class CaptureConnection : IDisposable
                 {
                     // FFmpeg exposes the HTTP and TCP variants as separate protocols.
                     var endpoint = location[(location.IndexOf(':') + 1)..];
+                    var networkCapture = UrlVideoCapture.TryOpen("mmsh:" + endpoint, cancellationToken);
+                    if (networkCapture is null && !cancellationToken.IsCancellationRequested)
+                    {
+                        networkCapture = UrlVideoCapture.TryOpen("mmst:" + endpoint, cancellationToken);
+                    }
+                    if (networkCapture is not null)
+                    {
+                        connection = new CaptureConnection(networkCapture);
+                        return true;
+                    }
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (!capture.Open("mmsh:" + endpoint, VideoCaptureAPIs.ANY) &&
                         !cancellationToken.IsCancellationRequested)
                     {
@@ -91,7 +108,12 @@ internal sealed class CaptureConnection : IDisposable
                 }
                 else
                 {
-                    // Let the video backend identify the container and codec from the stream.
+                    if (UrlVideoCapture.TryOpen(location, cancellationToken) is { } networkCapture)
+                    {
+                        connection = new CaptureConnection(networkCapture);
+                        return true;
+                    }
+                    cancellationToken.ThrowIfCancellationRequested();
                     capture.Open(location, VideoCaptureAPIs.ANY);
                 }
             }
@@ -138,7 +160,7 @@ internal sealed class CaptureConnection : IDisposable
     }
 
     public bool Read(Mat frame, CancellationToken cancellationToken) =>
-        webcam?.Read(frame, cancellationToken) ?? Capture!.Read(frame);
+        webcam?.Read(frame, cancellationToken) ?? urlCapture?.Read(frame, cancellationToken) ?? Capture!.Read(frame);
 
     /// <summary>Milliseconds between reads; a source that reports no usable frame rate is polled at 10 fps.</summary>
     public TimeSpan FrameInterval
@@ -150,7 +172,7 @@ internal sealed class CaptureConnection : IDisposable
                 return TimeSpan.Zero;
             }
 
-            var fps = Capture!.Fps;
+            var fps = urlCapture?.Fps ?? Capture!.Fps;
             if (!double.IsFinite(fps) || fps <= 0.5 || fps > 120)
             {
                 return TimeSpan.FromMilliseconds(100);
@@ -165,6 +187,7 @@ internal sealed class CaptureConnection : IDisposable
         if (Interlocked.Exchange(ref disposed, 1) == 0)
         {
             webcam?.Dispose();
+            urlCapture?.Dispose();
             Capture?.Dispose();
         }
     }

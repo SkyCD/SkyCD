@@ -5,7 +5,7 @@ source_dir=$1
 destination_dir=$2
 mkdir -p "$destination_dir"
 
-for library in libavutil.60.dylib libswresample.6.dylib libavcodec.62.dylib libavformat.62.dylib; do
+for library in libavutil.60.dylib libswresample.6.dylib libavcodec.62.dylib libavformat.62.dylib libswscale.9.dylib; do
     source="$source_dir/$library"
     destination="$destination_dir/$library"
     cp "$source" "$destination"

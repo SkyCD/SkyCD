@@ -95,7 +95,7 @@
               CopyToPublishDirectory="PreserveNewest"/>
     </ItemGroup>
     <ItemGroup Condition="$(OpenCvNativeRuntime.StartsWith('osx-'))">
-        <Mp4MacLibrary Include="libavutil.60.dylib;libswresample.6.dylib;libavcodec.62.dylib;libavformat.62.dylib"/>
+        <Mp4MacLibrary Include="libavutil.60.dylib;libswresample.6.dylib;libavcodec.62.dylib;libavformat.62.dylib;libswscale.9.dylib"/>
         <None Include="@(Mp4MacLibrary->'$(BaseIntermediateOutputPath)mp4-codecs/$(OpenCvNativeRuntime)/%(Identity)')"
               Link="mp4-codecs/%(Filename)%(Extension)"
               CopyToOutputDirectory="PreserveNewest"
@@ -110,9 +110,9 @@
               WorkingDirectory="$(MSBuildProjectDirectory)"/>
     </Target>
     <ItemGroup Condition="$(OpenCvNativeRuntime.StartsWith('win-')) Or $(OpenCvNativeRuntime.StartsWith('linux-'))">
-        <Mp4NativeLibrary Include="avutil-60.dll;swresample-6.dll;avcodec-62.dll;avformat-62.dll"
+        <Mp4NativeLibrary Include="avutil-60.dll;swresample-6.dll;avcodec-62.dll;avformat-62.dll;swscale-9.dll"
                          Condition="$(OpenCvNativeRuntime.StartsWith('win-'))"/>
-        <Mp4NativeLibrary Include="libavutil.so.60;libswresample.so.6;libavcodec.so.62;libavformat.so.62"
+        <Mp4NativeLibrary Include="libavutil.so.60;libswresample.so.6;libavcodec.so.62;libavformat.so.62;libswscale.so.9"
                          Condition="$(OpenCvNativeRuntime.StartsWith('linux-'))"/>
         <None Include="@(Mp4NativeLibrary->'$(NuGetPackageRoot)joshooaj.ffmpeg.lgpl.$(OpenCvNativeRuntime)/8.1.2/runtimes/$(OpenCvNativeRuntime)/native/%(Identity)')"
               Link="mp4-codecs/%(Filename)%(Extension)"

@@ -25,7 +25,7 @@ public sealed class OptionsPluginDetailAlignmentTests
         var window = Show(new OptionsWindow { DataContext = viewModel });
         try
         {
-            var tabs = Assert.Single(window.GetVisualDescendants().OfType<TabControl>(), tab => tab.ItemCount == 3);
+            var tabs = Assert.IsType<TabControl>(window.FindControl<TabControl>("InstalledPluginDetailTabs"));
             AssertTitleOnCardEdge(window, tabs, "SelectedPluginTitle");
             AssertHeaderAlignsWithContent(tabs);
         }
@@ -45,7 +45,7 @@ public sealed class OptionsPluginDetailAlignmentTests
             viewModel.IsMarketplaceBrowseSelected = true;
             Dispatcher.UIThread.RunJobs();
 
-            var tabs = Assert.Single(window.GetVisualDescendants().OfType<TabControl>(), tab => tab.ItemCount == 2);
+            var tabs = Assert.IsType<TabControl>(window.FindControl<TabControl>("MarketplacePluginDetailTabs"));
             AssertTitleOnCardEdge(window, tabs, "SelectedMarketplacePluginTitle");
             AssertHeaderAlignsWithContent(tabs);
         }
