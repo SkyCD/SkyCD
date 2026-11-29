@@ -61,7 +61,7 @@ public sealed class IndexWorkItemSequence
                 foreach (var item in set.Items)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    var mediaItem = new MediaItem(Path.GetExtension(item.Name), null, item.SizeBytes);
+                    var mediaItem = new MediaItem(Path.GetExtension(item.Name), ConfigFileContentType.Detect(item.Name), item.SizeBytes);
                     if (media.ResolveProviders(mediaItem, MediaProviderSelection.StandardMetadata).Count == 0)
                     {
                         continue;
