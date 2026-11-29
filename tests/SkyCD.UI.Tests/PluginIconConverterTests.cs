@@ -1,13 +1,17 @@
+using System;
 using System.Globalization;
 using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using IconPacks.Avalonia;
 using IconPacks.Avalonia.Lucide;
 using SkyCD.App.Converters;
 using SkyCD.App.Views;
+using SkyCD.Plugin.Runtime.Marketplace.Models;
+using SkyCD.Presentation.Marketplace;
 using SkyCD.Presentation.ViewModels;
 using Xunit;
 
@@ -15,6 +19,34 @@ namespace SkyCD.UI.Tests;
 
 public sealed class PluginIconConverterTests
 {
+    [AvaloniaTheory]
+    [InlineData("./icon.ico", true)]
+    [InlineData(null, true)]
+    [InlineData("Lucide:Archive", false)]
+    [InlineData(null, false)]
+    public void Convert_UsesPublisherArtworkWhenAvailable(string? icon, bool hasBitmap)
+    {
+        var item = new MarketplacePluginItem(new MarketplacePackage
+        {
+            PackageId = "Example.Plugin",
+            SourceUri = new Uri("https://example.com/plugins.json"),
+            Icon = icon,
+            IconPng = hasBitmap ? System.Convert.FromBase64String(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==") : null
+        });
+
+        var result = new PluginIconConverter().Convert(item, typeof(object), null, CultureInfo.InvariantCulture);
+
+        if (hasBitmap)
+        {
+            Assert.IsType<Bitmap>(result).Dispose();
+        }
+        else
+        {
+            Assert.Null(result);
+        }
+    }
+
     [AvaloniaFact]
     public void Convert_ResolvesExtensionIcon()
     {

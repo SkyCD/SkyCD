@@ -60,6 +60,13 @@ public sealed class HttpsPluginSourceFetcher : IPluginSourceFetcher, IDisposable
 
     public async Task<string> GetStringAsync(Uri address, long maxBytes, CancellationToken cancellationToken)
     {
+        var bytes = await GetBytesAsync(address, maxBytes, "application/json", cancellationToken).ConfigureAwait(false);
+        return Encoding.UTF8.GetString(bytes);
+    }
+
+    internal async Task<byte[]> GetBytesAsync(Uri address, long maxBytes, string mediaType,
+        CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(address);
         EnsureHttps(address);
 
@@ -72,7 +79,7 @@ public sealed class HttpsPluginSourceFetcher : IPluginSourceFetcher, IDisposable
             for (var hop = 0; ; hop++)
             {
                 using var request = new HttpRequestMessage(HttpMethod.Get, current);
-                request.Headers.Accept.ParseAdd("application/json");
+                request.Headers.Accept.ParseAdd(mediaType);
 
                 using var response = await client
                     .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
@@ -162,7 +169,7 @@ public sealed class HttpsPluginSourceFetcher : IPluginSourceFetcher, IDisposable
         return target;
     }
 
-    private static async Task<string> ReadBoundedAsync(HttpContent content, Uri address, long maxBytes,
+    private static async Task<byte[]> ReadBoundedAsync(HttpContent content, Uri address, long maxBytes,
         CancellationToken cancellationToken)
     {
         await using var stream = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
@@ -187,6 +194,6 @@ public sealed class HttpsPluginSourceFetcher : IPluginSourceFetcher, IDisposable
             buffer.Write(chunk, 0, read);
         }
 
-        return Encoding.UTF8.GetString(buffer.ToArray());
+        return buffer.ToArray();
     }
 }

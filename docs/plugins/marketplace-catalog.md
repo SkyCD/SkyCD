@@ -1,9 +1,9 @@
 # Plugin Marketplace: Catalog and Publisher Manifest
 
 ## Scope
-This document defines the two remote documents `SkyCD.Plugin.Runtime.Marketplace` reads before anything is
-downloaded: the URL-only catalog published by the `awesome-skycd` directory, and the versioned publisher
-manifest that each catalog entry points to. Package installation itself is documented with the installer
+This document defines the URL-only catalog published by the `awesome-skycd` directory and the versioned
+publisher manifest that each catalog entry points to. The marketplace can also display artwork hosted by
+the publisher. Package installation itself is documented with the installer
 (issue #803).
 
 Nothing in this flow executes plugin code or package scripts, and no package ID, version history or binary
@@ -82,11 +82,16 @@ appended after the catalog sources on every resolution:
 | `projectUrl` | no | Absolute HTTPS URL of the publisher's site. |
 | `packages[].id` | yes | NuGet package ID, published exactly as written here. |
 | `packages[].displayName` / `summary` / `license` / `projectUrl` | no | Display metadata; `license` is an SPDX expression or name. |
-| `packages[].icon` | no | Icon key shown in the browse row: `Lucide:<Name>` or `ext:<extension>`. Other values fall back to the neutral puzzle glyph; the client never treats this field as a local path. |
+| `packages[].icon` | no | Use a relative filename such as `./icon.ico` for an ICO published alongside the HTTPS manifest, `Lucide:<Name>` for a glyph, or `ext:<extension>` for a file-type icon. |
 | `packages[].releases[].version` | yes | NuGet package version (`MAJOR.MINOR.PATCH[-prerelease][+metadata]`). |
 | `packages[].releases[].minHostVersion` | yes | Lowest SkyCD host version that can load the plugin. |
 | `packages[].releases[].maxHostVersion` | no | Highest supported host version; must not be below the minimum. |
 | `packages[].releases[].platforms` | no | Runtime identifiers or platform prefixes (`win`, `linux`, `osx`, or `win-x64`). Empty means any platform. |
+
+Publishers using `./icon.ico` can publish the same ICO they embed in their plugin assembly. The ICO
+must contain a PNG frame and fit within 256 KiB. Official SkyCD repositories whose manifests omit the
+field use the plugin's own checked-in `src/<package-id>/Assets/icon.ico` on the main branch. If artwork
+cannot be loaded, the marketplace shows the neutral puzzle glyph.
 
 Validation rules:
 - The document is accepted whole or rejected whole; one invalid release never silently disappears.
