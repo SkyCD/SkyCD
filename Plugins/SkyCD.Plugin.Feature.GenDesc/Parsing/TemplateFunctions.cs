@@ -27,6 +27,8 @@ internal static class TemplateFunctions
 
     internal static bool IsKnown(string name) => KnownNames.Contains(name);
 
+    internal static IReadOnlyCollection<string> Names => KnownNames;
+
     public static bool Isset(TemplateContext context, object? name) => Has(context, name);
 
     public static bool Has(TemplateContext context, object? name) =>

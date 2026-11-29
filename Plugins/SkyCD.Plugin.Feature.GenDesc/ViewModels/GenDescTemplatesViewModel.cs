@@ -18,8 +18,8 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Plugin.Feature.GenDesc.ViewModels;
 
 /// <summary>
-/// Edits the GenDesc templates of one fixed kind: the template list, the header fields, the body with a live
-/// syntax view and preview, and import/export of individual template files.
+/// Edits the GenDesc templates of one fixed kind, including header fields, highlighted body text, preview,
+/// and import/export of individual template files.
 /// </summary>
 public sealed partial class GenDescTemplatesViewModel : ObservableObject
 {
