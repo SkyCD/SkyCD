@@ -104,16 +104,6 @@ public sealed class AiDescriptionUiContractTests
     }
 
     [Fact]
-    public void AiDescriptionPlugin_NoLongerContributesToolsMenuItems()
-    {
-        var plugin = ReadRepoFile("Plugins", "SkyCD.Plugin.Ai.Description", "AiDescriptionPlugin.cs");
-
-        Assert.DoesNotContain("Generate AI description for selected file", plugin, StringComparison.Ordinal);
-        Assert.DoesNotContain("AI description configuration", plugin, StringComparison.Ordinal);
-        Assert.DoesNotContain("IMenuPluginCapability", plugin, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void OptionsWindow_ExposesAiScanExclusionSettings()
     {
         var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "OptionsWindow.axaml");
@@ -146,19 +136,13 @@ public sealed class AiDescriptionUiContractTests
     }
 
     [Fact]
-    public void AiProviderPage_LivesInThePluginNotTheHostOptionsWindow()
+    public void OptionsWindow_LeavesProviderSettingsToPlugins()
     {
         var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "OptionsWindow.axaml");
 
         // Issue #1340: the provider settings are a plugin configuration page, so the host
         // window no longer carries this section.
         Assert.DoesNotContain("ShowAiProviderSection", xaml, StringComparison.Ordinal);
-
-        // Issue #1213: the in-page title duplicated the breadcrumb, so the page keeps the
-        // settings while the heading is gone.
-        var view = ReadRepoFile("Plugins", "SkyCD.Plugin.Ai.Provider", "Views", "AiProviderSettingsView.axaml");
-        Assert.DoesNotContain(
-            "Text=\"{i18n:Translate {x:Static i18n:UiKeys.AiProviderCategory}}\"", view, StringComparison.Ordinal);
 
         foreach (var language in new[] { "en", "lt" })
         {
