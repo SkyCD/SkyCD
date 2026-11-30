@@ -45,6 +45,9 @@ public sealed class GenDescOptionsTests
                 Assert.Same(editor, Assert.IsType<TabItem>(tabs.SelectedItem).Content);
                 window.UpdateLayout();
 
+                var tree = Assert.Single(view.GetVisualDescendants().OfType<TreeView>());
+                Assert.NotEmpty(tree.Items);
+                Assert.NotNull(tree.SelectedItem);
                 Assert.Contains(editor, window.GetVisualDescendants());
                 Assert.NotEmpty(editor.GetVisualChildren());
                 Assert.Equal(true, view.GetType().GetField("grammarApplied", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(view));

@@ -71,6 +71,35 @@ public class GenDescTemplatesViewModelTests
     }
 
     [Fact]
+    public void TreeGroupsTemplateVariantsUnderOneLanguageAndCreatesTemplatesInThatLanguage()
+    {
+        using var workspace = new TestWorkspace();
+        File.WriteAllText(Path.Combine(workspace.Root, "movie-lt-variant.tpl"),
+            "## id=movie-lt-variant\n## kind=description\n## category=movie\n## lang=lt\n## site=example\nVariant");
+        var viewModel = Create(workspace.Root);
+
+        var movies = Assert.Single(viewModel.TemplateTree, node => node.Category == "movie");
+        var lithuanian = Assert.Single(movies.Children, node => node.Language == "lt");
+        Assert.Contains(movies.Children, node => node.Language == "en");
+        Assert.Equal(2, lithuanian.Children.Count);
+
+        var variant = Assert.Single(lithuanian.Children, node => node.Template?.Id == "movie-lt-variant");
+        viewModel.SelectedTreeNode = variant;
+        Assert.Same(variant.Template, viewModel.SelectedTemplate);
+        Assert.Equal("Variant", viewModel.EditorBody);
+
+        viewModel.SelectedTreeNode = lithuanian;
+        viewModel.NewCommand.Execute(null);
+        viewModel.SaveCommand.Execute(null);
+
+        var saved = TemplateStore.Load(workspace.Root).Find("custom-template");
+        Assert.NotNull(saved);
+        Assert.Equal("movie", saved.Category);
+        Assert.Equal("lt", saved.Language);
+        Assert.Equal(saved, viewModel.SelectedTreeNode?.Template);
+    }
+
+    [Fact]
     public void NewTemplatesAreCreatedWithThePageKind()
     {
         using var workspace = new TestWorkspace();

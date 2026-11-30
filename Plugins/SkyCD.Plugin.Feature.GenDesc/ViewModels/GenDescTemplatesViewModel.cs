@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -28,12 +29,17 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
 {
     private static readonly Regex IdPattern = new("^[a-z0-9][a-z0-9._-]*$", RegexOptions.CultureInvariant);
     private static readonly GenDescFileType TemplateFileType = new("GenDesc templates", "*.tpl");
+    private static readonly Dictionary<string, string> LanguageNames =
+        CultureInfo.GetCultures(CultureTypes.NeutralCultures | CultureTypes.SpecificCultures)
+            .Where(culture => culture.Name.Length > 0)
+            .ToDictionary(culture => culture.Name, culture => culture.DisplayName, StringComparer.OrdinalIgnoreCase);
     private readonly string directory;
     private readonly string templateKind;
     private readonly IMimeTypeRegistry? mimeTypes;
     private bool applyingMimeChoices;
     private TemplateStore store;
     private bool suppressPreview;
+    private bool syncingTreeSelection;
 
     public GenDescTemplatesViewModel(string templateKind, string? directory = null, IMimeTypeRegistry? mimeTypes = null)
     {
@@ -126,6 +132,12 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
     public ObservableCollection<TemplateInfo> Templates { get; } = [];
 
     [ObservableProperty]
+    private IReadOnlyList<GenDescTemplateTreeNode> templateTree = [];
+
+    [ObservableProperty]
+    private GenDescTemplateTreeNode? selectedTreeNode;
+
+    [ObservableProperty]
     private TemplateInfo? selectedTemplate;
 
     [ObservableProperty]
@@ -169,6 +181,13 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
 
     partial void OnSelectedTemplateChanged(TemplateInfo? value)
     {
+        if (!syncingTreeSelection)
+        {
+            syncingTreeSelection = true;
+            SelectedTreeNode = FindTemplateNode(value);
+            syncingTreeSelection = false;
+        }
+
         if (value is null)
         {
             return;
@@ -189,16 +208,30 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
         UpdatePreview();
     }
 
+    partial void OnSelectedTreeNodeChanged(GenDescTemplateTreeNode? value)
+    {
+        if (syncingTreeSelection || value is null)
+        {
+            return;
+        }
+
+        syncingTreeSelection = true;
+        SelectedTemplate = value.Template;
+        syncingTreeSelection = false;
+    }
+
     partial void OnEditorBodyChanged(string value) => UpdatePreview();
 
     [RelayCommand]
     private void New()
     {
+        var section = SelectedTreeNode;
         SelectedTemplate = null;
+        SelectedTreeNode = null;
         var id = UniqueId("custom-template");
         EditorId = id;
-        EditorCategory = TemplateInfo.GeneralCategory;
-        EditorLanguage = "en";
+        EditorCategory = section?.Category ?? TemplateInfo.GeneralCategory;
+        EditorLanguage = section?.Language ?? "en";
         EditorSite = TemplateInfo.DefaultSite;
         EditorVersion = "1";
         EditorMime = string.Empty;
@@ -304,6 +337,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
             var template = TemplateInfo.Parse(content, Path.GetFileNameWithoutExtension(path), templateKind);
             suppressPreview = true;
             SelectedTemplate = null;
+            SelectedTreeNode = null;
             EditorId = template.Id;
             EditorCategory = template.Category;
             EditorLanguage = template.Language;
@@ -376,18 +410,56 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
             Templates.Add(template);
         }
 
-        SelectedTemplate = Templates.FirstOrDefault(template =>
-            string.Equals(template.Id, wantedId, StringComparison.OrdinalIgnoreCase));
-        if (SelectedTemplate is null && Templates.Count > 0)
-        {
-            SelectedTemplate = Templates[0];
-        }
+        var selected = Templates.FirstOrDefault(template =>
+            string.Equals(template.Id, wantedId, StringComparison.OrdinalIgnoreCase)) ?? Templates.FirstOrDefault();
+        TemplateTree = Templates
+            .GroupBy(template => template.Category, StringComparer.OrdinalIgnoreCase)
+            .Select(category => new GenDescTemplateTreeNode(
+                CategoryTitle(category.Key), category.Key, null,
+                category.GroupBy(template => template.Language, StringComparer.OrdinalIgnoreCase)
+                    .Select(BuildLanguageNode)
+                    .OrderBy(node => node.Title, StringComparer.CurrentCultureIgnoreCase)
+                    .ToArray(), IsExpanded: string.Equals(category.Key, selected?.Category, StringComparison.OrdinalIgnoreCase)))
+            .OrderBy(node => node.Title, StringComparer.CurrentCultureIgnoreCase)
+            .ToArray();
+
+        SelectedTemplate = selected;
+        SelectedTreeNode = FindTemplateNode(SelectedTemplate);
 
         if (store.LoadErrors.Count > 0)
         {
             ErrorText = LocalizationService.Current.Format(GenDescKeys.LoadErrors, store.LoadErrors.Count) +
                         " " + string.Join("; ", store.LoadErrors);
         }
+    }
+
+    private GenDescTemplateTreeNode? FindTemplateNode(TemplateInfo? template) =>
+        template is null ? null : TemplateTree.SelectMany(category => category.Children)
+            .SelectMany(language => language.Children.Count == 0 ? [language] : language.Children)
+            .FirstOrDefault(node => node.Template == template);
+
+    private static GenDescTemplateTreeNode BuildLanguageNode(IGrouping<string, TemplateInfo> group)
+    {
+        var templates = group.ToArray();
+        var language = group.Key;
+        var category = templates[0].Category;
+        var title = LanguageNames.GetValueOrDefault(language, language);
+        if (templates.Length == 1)
+        {
+            return new GenDescTemplateTreeNode(title, category, language, [], templates[0]);
+        }
+
+        var variants = templates.Select(template =>
+            new GenDescTemplateTreeNode(template.Id, category, language, [], template)).ToArray();
+        return new GenDescTemplateTreeNode(title, category, language, variants);
+    }
+
+    private static string CategoryTitle(string category)
+    {
+        var title = GenDescCategory.TitleFor(category);
+        return category != TemplateInfo.GeneralCategory && title == GenDescCategory.TitleFor(TemplateInfo.GeneralCategory)
+            ? category
+            : title;
     }
 
     private bool TryBuild(out TemplateInfo? template)

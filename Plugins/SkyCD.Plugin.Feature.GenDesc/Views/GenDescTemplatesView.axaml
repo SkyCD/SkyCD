@@ -2,7 +2,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
              xmlns:l="clr-namespace:SkyCD.Plugin.Feature.GenDesc.Localization"
-             xmlns:models="clr-namespace:SkyCD.Plugin.Feature.GenDesc.Models"
              xmlns:multiSelect="clr-namespace:SkyCD.UI.Controls.Selectors.MultiSelectDropdown;assembly=SkyCD.UI"
              xmlns:vm="clr-namespace:SkyCD.Plugin.Feature.GenDesc.ViewModels"
              xmlns:ae="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
@@ -25,7 +24,7 @@
                        VerticalAlignment="Center" />
         </Grid>
 
-        <Grid Grid.Row="1" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto"
+        <Grid Grid.Row="1" ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto"
               ColumnSpacing="{DynamicResource SkySpaceSm}"
               RowSpacing="{DynamicResource SkySpaceXs}">
             <StackPanel Grid.Row="0" Grid.Column="0" Spacing="{DynamicResource SkySpaceXxs}">
@@ -34,16 +33,11 @@
                          FontFamily="{DynamicResource SkyFontFamilyMono}" />
             </StackPanel>
             <StackPanel Grid.Row="0" Grid.Column="1" Spacing="{DynamicResource SkySpaceXxs}">
-                <TextBlock Text="{i18n:Translate {x:Static l:GenDescKeys.Language}}" />
-                <TextBox Text="{Binding EditorLanguage, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                         FontFamily="{DynamicResource SkyFontFamilyMono}" />
-            </StackPanel>
-            <StackPanel Grid.Row="1" Grid.Column="0" Spacing="{DynamicResource SkySpaceXxs}">
                 <TextBlock Text="{i18n:Translate {x:Static l:GenDescKeys.Site}}" />
                 <TextBox Text="{Binding EditorSite, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                          FontFamily="{DynamicResource SkyFontFamilyMono}" />
             </StackPanel>
-            <StackPanel Grid.Row="1" Grid.Column="1" Spacing="{DynamicResource SkySpaceXxs}">
+            <StackPanel Grid.Row="0" Grid.Column="2" Spacing="{DynamicResource SkySpaceXxs}">
                 <TextBlock Text="{i18n:Translate {x:Static l:GenDescKeys.MimeTypes}}" />
                 <multiSelect:MultiSelectDropdown ItemsSource="{Binding MimeChoices}"
                                                   PlaceholderText="{i18n:Translate {x:Static l:GenDescKeys.SearchMimeTypes}}"
@@ -52,7 +46,7 @@
                            IsVisible="{Binding HasLegacyExtensionFilter}" TextWrapping="Wrap"
                            Foreground="{DynamicResource ThemeForegroundLowBrush}" />
             </StackPanel>
-            <TextBlock Grid.Row="2" Grid.ColumnSpan="2"
+            <TextBlock Grid.Row="1" Grid.ColumnSpan="3"
                        Text="{i18n:Translate {x:Static l:GenDescKeys.CategoriesHint}}"
                        Foreground="{DynamicResource ThemeForegroundLowBrush}"
                        TextWrapping="Wrap"
@@ -76,21 +70,20 @@
                            Foreground="{DynamicResource ThemeForegroundLowBrush}"
                            TextWrapping="Wrap"
                            Margin="{DynamicResource SkyGapTopXs}" />
-                <ListBox ItemsSource="{Binding Templates}"
-                         SelectedItem="{Binding SelectedTemplate, Mode=TwoWay}"
-                         AutomationProperties.Name="{i18n:Translate {x:Static l:GenDescKeys.TemplateList}}">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate x:DataType="models:TemplateInfo">
-                            <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                                <TextBlock Text="{Binding DisplayName}" />
-                                <TextBlock Text="{Binding MimeTypes}"
-                                           FontSize="{DynamicResource SkyFontCaption}"
-                                           Foreground="{DynamicResource ThemeForegroundLowBrush}"
-                                           TextWrapping="Wrap" />
-                            </StackPanel>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+                <TreeView ItemsSource="{Binding TemplateTree}"
+                          SelectedItem="{Binding SelectedTreeNode, Mode=TwoWay}"
+                          AutomationProperties.Name="{i18n:Translate {x:Static l:GenDescKeys.TemplateList}}">
+                    <TreeView.Styles>
+                        <Style Selector="TreeViewItem" x:DataType="vm:GenDescTemplateTreeNode">
+                            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=OneWay}" />
+                        </Style>
+                    </TreeView.Styles>
+                    <TreeView.ItemTemplate>
+                        <TreeDataTemplate x:DataType="vm:GenDescTemplateTreeNode" ItemsSource="{Binding Children}">
+                            <TextBlock Text="{Binding Title}" ToolTip.Tip="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                        </TreeDataTemplate>
+                    </TreeView.ItemTemplate>
+                </TreeView>
             </DockPanel>
 
             <TabControl Grid.Column="1">
