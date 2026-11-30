@@ -10,6 +10,7 @@ using SkyCD.App.Converters;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Host.Menu;
+using SkyCD.Presentation.Catalog;
 using SkyCD.UI.Controls.Lists;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Menu;
@@ -1105,6 +1106,23 @@ public class MainWindowViewModelTests
         Assert.False(vm.IsDirtyDocument);
         Assert.Equal(@"C:\tmp\catalog.scd", vm.CurrentCatalogPath);
         Assert.Equal("Saved catalog as catalog.scd.", vm.StatusText);
+    }
+
+    [Fact]
+    public void CatalogApiPathFollowsSaveAsAndNewCatalog()
+    {
+        using var vm = CreateViewModel();
+        var state = new OpenCatalogState();
+        vm.AttachOpenCatalogState(state);
+        var api = new CatalogApiAdapter(state);
+
+        vm.CompleteSaveCatalogAs("catalog.scd");
+
+        Assert.Equal("catalog.scd", api.OpenedCatalogPath);
+
+        vm.CompleteNewCatalog();
+
+        Assert.Null(api.OpenedCatalogPath);
     }
 
     [Fact]

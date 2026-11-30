@@ -56,10 +56,8 @@ public sealed class SplitPluginTests
     [Fact]
     public async Task WithoutAnOpenCatalogTheCommandIsReported()
     {
-        var catalog = SampleCatalog();
-        catalog.OpenedCatalogPath = null;
         var host = new RecordingHostCommandApi();
-        var plugin = CreatePlugin(catalog);
+        var plugin = new SplitPlugin();
 
         await plugin.ExecuteMenuCommandAsync(SplitPlugin.SplitCommandId, Context(host));
 
@@ -105,10 +103,13 @@ public sealed class SplitPluginTests
         Assert.Equal(LocalizationService.Current.Get(SplitKeys.NoWritableFormat), Assert.Single(host.Messages));
     }
 
-    [Fact]
-    public async Task TheCommandShowsTheSplitFormInAHostOwnedWindow()
+    [Theory]
+    [InlineData("catalog.scd")]
+    [InlineData(null)]
+    public async Task APopulatedCatalogShowsTheSplitFormInAHostOwnedWindow(string? sourcePath)
     {
         var catalog = SampleCatalog();
+        catalog.OpenedCatalogPath = sourcePath;
         var host = new RecordingHostCommandApi();
         var dialogs = new RecordingDialogApi();
         var plugin = CreatePlugin(catalog);

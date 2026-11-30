@@ -68,8 +68,7 @@ public sealed class SplitPlugin : IMenuPluginCapability, ICatalogApiConsumer, IC
             return;
         }
 
-        var sourcePath = catalogApi?.OpenedCatalogPath;
-        if (catalogApi is null || string.IsNullOrWhiteSpace(sourcePath))
+        if (catalogApi is null)
         {
             await NotifyAsync(context, LocalizationService.Current.Get(SplitKeys.NoOpenCatalog),
                 cancellationToken);
@@ -83,6 +82,7 @@ public sealed class SplitPlugin : IMenuPluginCapability, ICatalogApiConsumer, IC
             return;
         }
 
+        var sourcePath = catalogApi.OpenedCatalogPath;
         var entries = await catalogApi.GetEntriesAsync(cancellationToken).ConfigureAwait(false);
         if (entries.Count == 0)
         {
@@ -102,9 +102,13 @@ public sealed class SplitPlugin : IMenuPluginCapability, ICatalogApiConsumer, IC
         }
 
         var viewModel = new SplitDialogViewModel(
-            Path.GetFileName(sourcePath),
+            string.IsNullOrWhiteSpace(sourcePath)
+                ? LocalizationService.Current.Get(SplitKeys.UnsavedCatalog)
+                : Path.GetFileName(sourcePath),
             entries.Count,
-            Path.GetDirectoryName(Path.GetFullPath(sourcePath)) ?? string.Empty,
+            string.IsNullOrWhiteSpace(sourcePath)
+                ? string.Empty
+                : Path.GetDirectoryName(Path.GetFullPath(sourcePath)) ?? string.Empty,
             formats,
             saveHost.ResolveRewritableFormatId(sourcePath),
             (request, progress, token) => new SplitPlanner(saveHost).SplitAsync(

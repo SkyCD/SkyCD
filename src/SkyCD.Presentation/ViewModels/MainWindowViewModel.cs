@@ -1718,6 +1718,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] private string? currentCatalogPath;
 
+    partial void OnCurrentCatalogPathChanged(string? value)
+    {
+        if (openCatalogState is { } state)
+        {
+            state.Path = value;
+        }
+    }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsDeleteEnabled))]
     private ActivePane activePane = ActivePane.Browser;
