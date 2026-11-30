@@ -8,6 +8,7 @@ using System.Threading;
 using Microsoft.Extensions.Logging;
 using SkyCD.Couchbase;
 using SkyCD.Couchbase.Repository;
+using SkyCD.GenDesc.Translation;
 using SkyCD.Plugin.Runtime.Collections;
 using SkyCD.Plugin.Runtime.Loading;
 using SkyCD.SDK.Capabilities;
@@ -84,6 +85,17 @@ public sealed class PluginManager(
         UpsertPluginDocuments(MapToPluginDocuments(discovery.Discovered));
         var descriptors = GetPluginDescriptors();
         plugins.Import(discovery.Discovered, descriptors);
+        var translator = plugins.FirstOrDefault(plugin => plugin.Id == IGenDescTranslator.ProviderId)
+            ?.Capabilities.OfType<IGenDescTranslator>().FirstOrDefault();
+        if (translator is not null)
+        {
+            foreach (var consumer in plugins.Where(plugin =>
+                         plugin.RequiredPluginIds.Contains(IGenDescTranslator.ProviderId, StringComparer.OrdinalIgnoreCase))
+                     .SelectMany(plugin => plugin.Capabilities).OfType<IGenDescTranslationConsumer>())
+            {
+                consumer.InitializeTranslation(translator);
+            }
+        }
         PluginsChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -241,7 +253,9 @@ public sealed class PluginManager(
             discoveredIds.Add(document.Id);
             if (existingById.TryGetValue(document.Id, out var existing))
             {
-                document.IsEnabled = (!existing.IsEnabled && !existing.IsAvailable) ? true : existing.IsEnabled;
+                document.IsEnabled = (!existing.IsEnabled && !existing.IsAvailable)
+                    ? document.IsEnabled
+                    : existing.IsEnabled;
             }
 
             pluginRepository.Save(document.Id, document);

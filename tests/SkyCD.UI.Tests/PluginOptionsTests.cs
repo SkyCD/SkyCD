@@ -42,6 +42,34 @@ namespace SkyCD.UI.Tests;
 
 public sealed class PluginOptionsTests : IDisposable
 {
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task EnablingAPluginWaitsForConfirmationBeforeEnablingItsDependency(bool accept)
+    {
+        using var vm = new OptionsDialogViewModel(["English"]);
+        var provider = new OptionsPluginItem("Google Translation", "test", "test", false, "provider");
+        var dependent = new OptionsPluginItem("GenDesc", "test", "test", false, "dependent")
+        {
+            RequiredPluginIds = ["provider"]
+        };
+        var response = new TaskCompletionSource<bool>();
+        vm.SetPlugins([dependent, provider]);
+        vm.SetPluginDependencyPrompt((title, _) =>
+        {
+            Assert.Equal("GenDesc", title);
+            return response.Task;
+        });
+
+        dependent.IsEnabled = true;
+        Assert.False(dependent.IsEnabled);
+        Assert.False(provider.IsEnabled);
+        response.SetResult(accept);
+        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+
+        Assert.Equal(accept, dependent.IsEnabled);
+        Assert.Equal(accept, provider.IsEnabled);
+    }
     private readonly TestWorkspace workspace = new();
     private readonly DatabaseManager database = new();
     private readonly PluginManager plugins;

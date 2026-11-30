@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
+using System.Threading;
+using SkyCD.GenDesc.Translation;
 using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.Plugin.Feature.GenDesc.Models;
 using SkyCD.Plugin.Feature.GenDesc.Parsing;
@@ -14,6 +16,37 @@ namespace SkyCD.Plugin.Feature.GenDesc.Tests;
 
 public class GenDescRendererTests
 {
+    [Fact]
+    public async Task TranslationSendsOnlyMarkedValuesAndNeverUsesThePreviewRenderer()
+    {
+        var template = Template("translator", TemplateInfo.DescriptionKind, "movie", "lt",
+            body: "{{ Title }}\n{{ Plot | translate }}\n{{ translate Plot }}");
+        var context = MovieContext(("Plot", "A short plot."));
+        var provider = new RecordingTranslator();
+
+        Assert.Contains("A short plot.", GenDescRenderer.Render(Store(template), context, template.Kind, "lt").Text);
+        Assert.Empty(provider.Values);
+
+        var result = await GenDescRenderer.RenderAsync(Store(template), context, template.Kind, "lt", null, provider);
+        Assert.Equal("Example Movie\nTrumpas siužetas.\nTrumpas siužetas.", result.Text);
+        Assert.Equal("A short plot.", Assert.Single(provider.Values));
+        Assert.Equal("lt", provider.Language);
+        Assert.Equal("A short plot.", context.Facts["Plot"]);
+    }
+
+    private sealed class RecordingTranslator : IGenDescTranslator
+    {
+        public IReadOnlyList<string> Values { get; private set; } = [];
+        public string? Language { get; private set; }
+
+        public Task<IReadOnlyList<string>> TranslateAsync(IReadOnlyList<string> values, string language,
+            CancellationToken cancellationToken)
+        {
+            Values = values;
+            Language = language;
+            return Task.FromResult<IReadOnlyList<string>>(["Trumpas siužetas."]);
+        }
+    }
     private static TemplateStore Store(params TemplateInfo[] templates) => new(templates);
 
     private static TemplateInfo Template(string id, string kind, string category, string language = "en",

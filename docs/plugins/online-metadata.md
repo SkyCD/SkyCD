@@ -97,3 +97,13 @@ Place each block directive on its own line. The preview assembles the NFO using
 the current drafts, and **Save** in Options persists the templates. The NFO
 preview uses DOS code page 437 and fits up to 80 columns without wrapping.
 Generated files retain their UTF-8 encoding.
+
+## Translating template values
+
+GenDesc requires the Google Translation plugin. If the provider is installed but disabled,
+Options asks whether to enable both plugins together. To authorize requests, configure
+the `SKYCD_GOOGLE_TRANSLATION_API_KEY` environment variable for the desktop or CLI process.
+
+Use `{{ Plot | translate }}` to translate a value into the selected template's language.
+Only marked values are sent during generation. The editor preview uses sample data and
+performs no Google requests. Lithuanian defaults mark plot and requirements text.

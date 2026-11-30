@@ -16,7 +16,7 @@ internal sealed class TemplateScope : ScriptObject
 {
     private readonly Dictionary<string, string> facts = new(StringComparer.OrdinalIgnoreCase);
 
-    public TemplateScope(DescriptionFacts facts)
+    public TemplateScope(DescriptionFacts facts, Func<string, string>? translate = null)
     {
         ArgumentNullException.ThrowIfNull(facts);
         foreach (var key in facts.Keys)
@@ -25,6 +25,7 @@ internal sealed class TemplateScope : ScriptObject
         }
 
         this.Import(typeof(TemplateFunctions), renamer: member => member.Name.ToLowerInvariant());
+        this.Import("translate", translate ?? (static text => text));
     }
 
     public override bool TryGetValue(TemplateContext? context, SourceSpan span, string member, out object value)

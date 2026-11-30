@@ -56,6 +56,8 @@ public sealed class DiscoveredPlugin
 
     public required IReadOnlyCollection<IPluginCapability> Capabilities { get; init; }
 
+    public IReadOnlyList<string> RequiredPluginIds { get; init; } = [];
+
     public void RegisterPluginServices(IRegistrator registrator)
     {
         ArgumentNullException.ThrowIfNull(registrator);
@@ -92,7 +94,7 @@ public sealed class DiscoveredPlugin
             PrimaryExtension = PrimaryExtension,
             IconPng = Icon is { Length: > 0 } ? Convert.ToBase64String(Icon) : null,
             AssemblyPath = FileName,
-            IsEnabled = true,
+            IsEnabled = RequiredPluginIds.Count == 0,
             IsAvailable = true,
             LastDiscoveredAt = DateTimeOffset.UtcNow
         };

@@ -90,6 +90,8 @@ public partial class MainWindow
         {
             DataContext = e.Dialog
         };
+        e.Dialog.SetPluginDependencyPrompt(async (title, message) =>
+            await QuestionDialog.AskAsync(dialog, new QuestionRequest(title, message)) == QuestionResult.Yes);
 
         void OnResetStatusVariantsRequested(object? sender, EventArgs args) =>
             _ = RunUiActionAsync(() => ResetStatusVariantsRequestedAsync(sender, dialog));
@@ -460,7 +462,11 @@ public partial class MainWindow
             sizeBytes: PluginFolderSize.TryComputeBytes(discovered?.AssemblyLocation),
             updateSource: ResolveUpdateSource(descriptor.Id, discovered, installStates),
             icon: discovered?.GetIconNearest(PluginDetailsIconSize) ?? persistedIcon,
-            listIcon: discovered?.GetIconNearest(PluginListIconSize) ?? persistedIcon);
+            listIcon: discovered?.GetIconNearest(PluginListIconSize) ?? persistedIcon)
+        {
+            IsAvailable = discovered is not null,
+            RequiredPluginIds = discovered?.RequiredPluginIds ?? []
+        };
     }
 
     private static string? ResolveCapabilityType(DiscoveredPlugin? plugin)

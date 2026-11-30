@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Formatting;
+using SkyCD.GenDesc.Translation;
 using SkyCD.Plugin.OnlineMetadata.Models;
 using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.Plugin.Feature.GenDesc.Models;
@@ -23,7 +25,63 @@ public static class GenDescRenderer
         DescriptionEntryFacts context,
         string kind,
         string? language = null,
-        string? templateId = null)
+        string? templateId = null) => RenderCore(store, context, kind, language, templateId, null);
+
+    public static async Task<GenDescResult> RenderAsync(TemplateStore store, DescriptionEntryFacts context,
+        string kind, string? language, string? templateId, IGenDescTranslator? translator,
+        CancellationToken cancellationToken = default)
+    {
+        var marked = new HashSet<string>(StringComparer.Ordinal);
+        var draft = RenderCore(store, context, kind, language, templateId, value =>
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                marked.Add(value);
+            }
+
+            return value;
+        });
+        if (marked.Count == 0)
+        {
+            return draft;
+        }
+
+        if (translator is null)
+        {
+            throw new GenDescGenerationException("the template requires an enabled Google Translation plugin");
+        }
+
+        var inputs = new List<string>(marked);
+        IReadOnlyList<string> outputs;
+        try
+        {
+            outputs = await translator.TranslateAsync(inputs, draft.Template.Language, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (InvalidOperationException exception)
+        {
+            throw new GenDescGenerationException(exception.Message);
+        }
+
+        if (outputs.Count != inputs.Count)
+        {
+            throw new GenDescGenerationException("the translation provider returned an unexpected number of results");
+        }
+
+        var translated = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (var index = 0; index < inputs.Count; index++)
+        {
+            translated.Add(inputs[index], outputs[index]);
+        }
+
+        return RenderCore(store, context, kind, language, draft.Template.Id, value =>
+            string.IsNullOrWhiteSpace(value) ? value :
+            translated.GetValueOrDefault(value) ??
+            throw new GenDescGenerationException("translation input changed when the template was rendered again"));
+    }
+
+    private static GenDescResult RenderCore(TemplateStore store, DescriptionEntryFacts context, string kind,
+        string? language, string? templateId, Func<string, string>? translate)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(context);
@@ -57,7 +115,7 @@ public static class GenDescRenderer
         var source = inheritsLayout
             ? NfoTemplateInheritance.Compose(template.Body, store.FindNfoLayout(template.Site)?.Body, template.Site)
             : template.Body;
-        var text = TemplateEngine.Compile(source).Render(facts, preserveLayout: inheritsLayout);
+        var text = TemplateEngine.Compile(source).Render(facts, preserveLayout: inheritsLayout, translate);
         if (string.IsNullOrWhiteSpace(text))
         {
             throw new GenDescGenerationException(

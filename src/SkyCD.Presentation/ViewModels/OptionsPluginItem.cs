@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace SkyCD.Presentation.ViewModels;
@@ -42,6 +43,8 @@ public sealed partial class OptionsPluginItem : ObservableObject
     }
 
     public string Id { get; }
+    public bool IsAvailable { get; init; } = true;
+    public IReadOnlyList<string> RequiredPluginIds { get; init; } = [];
 
     public string Name { get; }
 

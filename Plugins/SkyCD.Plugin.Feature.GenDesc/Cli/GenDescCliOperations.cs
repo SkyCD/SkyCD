@@ -4,6 +4,7 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
+using SkyCD.GenDesc.Translation;
 using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.Plugin.Feature.GenDesc.Models;
 using SkyCD.Plugin.Feature.GenDesc.Parsing;
@@ -34,10 +35,10 @@ internal static class GenDescCliOperations
         bool jsonOutput,
         TextWriter stdout,
         TextWriter stderr,
-        string? templateDirectory = null)
+        string? templateDirectory = null, IGenDescTranslator? translator = null)
     {
         var attempt = await RenderAsync(file, TemplateInfo.NfoKind, templateId, language, mimeType, facts,
-            stderr, templateDirectory);
+            stderr, templateDirectory, translator);
         if (attempt.ExitCode != GenDescCliExitCodes.Success)
         {
             return attempt.ExitCode;
@@ -98,10 +99,10 @@ internal static class GenDescCliOperations
         bool jsonOutput,
         TextWriter stdout,
         TextWriter stderr,
-        string? templateDirectory = null)
+        string? templateDirectory = null, IGenDescTranslator? translator = null)
     {
         var attempt = await RenderAsync(file, TemplateInfo.DescriptionKind, templateId, language, mimeType, facts,
-            stderr, templateDirectory);
+            stderr, templateDirectory, translator);
         if (attempt.ExitCode != GenDescCliExitCodes.Success)
         {
             return attempt.ExitCode;
@@ -136,7 +137,7 @@ internal static class GenDescCliOperations
         string? mimeType,
         IReadOnlyList<string>? facts,
         TextWriter stderr,
-        string? templateDirectory)
+        string? templateDirectory, IGenDescTranslator? translator)
     {
         if (string.IsNullOrWhiteSpace(file))
         {
@@ -188,8 +189,8 @@ internal static class GenDescCliOperations
         var mergedContext = new DescriptionEntryFacts(context.FileName, context.Extension, effectiveMime, merged);
         try
         {
-            var rendered = GenDescRenderer.Render(GenDescTemplatePaths.LoadAndSeed(templateDirectory), mergedContext,
-                kind, language, templateId);
+            var rendered = await GenDescRenderer.RenderAsync(GenDescTemplatePaths.LoadAndSeed(templateDirectory),
+                mergedContext, kind, language, templateId, translator);
             return new RenderAttempt(sourcePath, rendered.Text, rendered, GenDescCliExitCodes.Success);
         }
         catch (Exception exception) when (exception is GenDescGenerationException or TemplateSyntaxException

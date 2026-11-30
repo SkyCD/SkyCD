@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.GenDesc.Translation;
 using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.Plugin.Feature.GenDesc.Localization;
 using SkyCD.Plugin.Feature.GenDesc.Models;
@@ -24,7 +25,7 @@ namespace SkyCD.Plugin.Feature.GenDesc;
 /// template editors live in the Options dialog as two pages, one per output kind.
 /// </summary>
 public sealed class GenDescPlugin : IMenuPluginCapability, IDescriptionEntryFactsConsumer, IHostDialogConsumer,
-    ILocalizationPluginCapability
+    ILocalizationPluginCapability, IGenDescTranslationConsumer
 {
     private const string NfoCommandId = "skycd.gendesc.nfo";
     private const string DescriptionCommandId = "skycd.gendesc.description";
@@ -32,6 +33,9 @@ public sealed class GenDescPlugin : IMenuPluginCapability, IDescriptionEntryFact
 
     private IDescriptionEntryFactsApi? entryFacts;
     private IHostDialogApi? dialogApi;
+    private IGenDescTranslator? translator;
+
+    public void InitializeTranslation(IGenDescTranslator value) => translator = value;
 
     /// <summary>Overrides the user template directory in tests; production uses the shared default.</summary>
     internal string? TemplateDirectory { get; set; }
@@ -93,7 +97,8 @@ public sealed class GenDescPlugin : IMenuPluginCapability, IDescriptionEntryFact
         GenDescResult result;
         try
         {
-            result = GenDescRenderer.Render(GenDescTemplatePaths.LoadAndSeed(TemplateDirectory), entry, kind);
+            result = await GenDescRenderer.RenderAsync(GenDescTemplatePaths.LoadAndSeed(TemplateDirectory), entry,
+                kind, null, null, translator, cancellationToken);
         }
         catch (Exception exception) when (exception is GenDescGenerationException or TemplateSyntaxException
                                               or IOException or UnauthorizedAccessException)

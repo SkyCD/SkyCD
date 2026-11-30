@@ -468,6 +468,19 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
             }
 
             Plugins.Add(plugin);
+        }
+        foreach (var plugin in Plugins)
+        {
+            if (plugin.IsEnabled && plugin.RequiredPluginIds.Count > 0)
+            {
+                var dependencies = new List<OptionsPluginItem>();
+                if (CollectPluginDependencies(plugin, dependencies, new(StringComparer.OrdinalIgnoreCase)) is not null ||
+                    dependencies.Any(dependency => !dependency.IsEnabled))
+                {
+                    plugin.IsEnabled = false;
+                }
+            }
+
             plugin.PropertyChanged += OnPluginEnabledChanged;
         }
 

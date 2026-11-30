@@ -299,6 +299,9 @@ public static class TextKeys
     public const string PluginCatalogPartialFailure = "core.text.PluginCatalogPartialFailure";
     public const string PluginCatalogEmpty = "core.text.PluginCatalogEmpty";
     public const string PluginEnableAction = "core.text.PluginEnableAction";
+    public const string PluginDependencyUnavailable = "core.text.PluginDependencyUnavailable";
+    public const string PluginEnableDependencies = "core.text.PluginEnableDependencies";
+    public const string PluginDependencyInUse = "core.text.PluginDependencyInUse";
     public const string PluginDisableAction = "core.text.PluginDisableAction";
     public const string PluginUninstallAction = "core.text.PluginUninstallAction";
     public const string PluginEnabledActionToolTip = "core.text.PluginEnabledActionToolTip";
