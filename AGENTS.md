@@ -14,6 +14,7 @@
 11. After each code change, if the build fails, do not commit the changes.
 12. If possible, everytime write integration tests for new functionality
 13. Prefer custom exception types over generic exceptions where practical. Custom exceptions must keep predefined message templates, allow only parameter differences, and be defined one class per file.
+14. When the user asks for a fix, look for an existing GitHub issue. If none covers the fix, create one before implementing the fix.
 
 ## Project Structure (SkyCD)
 - `src/`: active v3 application code.

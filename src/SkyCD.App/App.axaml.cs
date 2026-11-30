@@ -256,7 +256,7 @@ public partial class App : Avalonia.Application
         var entryFactsApi = appServiceProvider.Resolve<DescriptionEntryFactsApi>();
         var mimeTypes = appServiceProvider.Resolve<MimeTypeRegistry>();
         var options = (AppOptionsDocumentRepository)appServiceProvider.Resolve<RepositoryManager>().For<AppOptionsDocument>();
-        mimeTypes.SetOverrides(options.GetOrCreateAppOptions().MimeTypeOverrides ?? []);
+        mimeTypes.SetOverrides(options.GetOrCreateAppOptions().MimeTypeMappings ?? []);
         mimeTypes.Refresh(pluginManager.AvailablePlugins.SelectMany(plugin => plugin.Capabilities));
         foreach (var consumer in pluginManager.AvailablePlugins.SelectMany(plugin => plugin.Capabilities)
                      .OfType<IMimeTypeRegistryConsumer>())

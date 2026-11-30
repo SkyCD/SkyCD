@@ -5,6 +5,7 @@ using System.Linq;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Threading;
+using SkyCD.Documents;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Media;
@@ -21,8 +22,20 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
 
     public IReadOnlyList<MimeTypeRegistration> GetMimeTypes() => GetMimeTypes(Volatile.Read(ref overrides));
 
-    public void SetOverrides(IReadOnlyDictionary<string, string[]> values) =>
-        Volatile.Write(ref overrides, new Dictionary<string, string[]>(values, StringComparer.OrdinalIgnoreCase));
+    public void SetOverrides(IEnumerable<MimeTypeMappingDocument> values) =>
+        Volatile.Write(ref overrides, ReadOverrides(values));
+
+    internal static Dictionary<string, string[]> ReadOverrides(IEnumerable<MimeTypeMappingDocument> values)
+    {
+        var result = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+        foreach (var value in values)
+        {
+            if (NormalizeMimeType(value.MimeType) is { } mimeType)
+                result[mimeType] = value.Extensions.ToArray();
+        }
+
+        return result;
+    }
 
     internal IReadOnlyList<MimeTypeRegistration> GetMimeTypes(IReadOnlyDictionary<string, string[]> values)
     {

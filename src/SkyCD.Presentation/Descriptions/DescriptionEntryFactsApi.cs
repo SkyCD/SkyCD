@@ -17,7 +17,7 @@ namespace SkyCD.Presentation.Descriptions;
 
 /// <summary>
 /// Resolves catalog entries into description entry facts. The plugin never touches the catalog or the media cache
-/// directly: entry eligibility, the local-source rule, MIME resolution and metadata merging live here.
+/// directly: entry eligibility, MIME resolution and metadata merging live here.
 /// </summary>
 public sealed class DescriptionEntryFactsApi(OpenCatalogState catalogState, MimeTypeRegistry? mimeTypes = null) : IDescriptionEntryFactsApi
 {
@@ -42,11 +42,6 @@ public sealed class DescriptionEntryFactsApi(OpenCatalogState catalogState, Mime
         }
 
         var catalog = repository.GetAll();
-        if (!IsLocalFile(entry, catalog))
-        {
-            return Task.FromResult<DescriptionEntryFacts?>(null);
-        }
-
         cancellationToken.ThrowIfCancellationRequested();
         var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var extension = Path.GetExtension(entry.Name);
@@ -117,30 +112,6 @@ public sealed class DescriptionEntryFactsApi(OpenCatalogState catalogState, Mime
                 AddFact(facts, "Metadata." + field.Key, text);
             }
         }
-    }
-
-    private static bool IsLocalFile(CatalogDocument entry, IReadOnlyList<CatalogDocument> catalog)
-    {
-        if (!entry.Properties.TryGetValue(SourcePathKey, out var path) || string.IsNullOrWhiteSpace(path?.ToString()))
-        {
-            return false;
-        }
-
-        var byId = catalog
-            .GroupBy(document => document.Id, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
-        var visited = new HashSet<string>(StringComparer.Ordinal) { entry.Id };
-        for (var parentId = entry.ParentId;
-             !string.IsNullOrWhiteSpace(parentId) && visited.Add(parentId) && byId.TryGetValue(parentId, out var parent);
-             parentId = parent.ParentId)
-        {
-            if (parent.Type == CatalogDocumentType.NetworkFolder)
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     private static void AddFact(Dictionary<string, string> facts, string key, string? value)

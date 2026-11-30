@@ -346,6 +346,7 @@ public static class UiKeys
     public const string Processed = "core.ui.Processed";
     public const string Skipped = "core.ui.Skipped";
     public const string Failed = "core.ui.Failed";
+    public const string UnexpectedActionError = "core.ui.UnexpectedActionError";
     public const string Discovered = "core.ui.Discovered";
     public const string Errors = "core.ui.Errors";
     public const string Warnings = "core.ui.Warnings";

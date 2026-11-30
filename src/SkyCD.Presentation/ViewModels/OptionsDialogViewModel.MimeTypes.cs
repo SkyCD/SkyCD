@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using SkyCD.Documents;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.UI.Localization;
 
@@ -37,14 +38,14 @@ public partial class OptionsDialogViewModel
         }
     }
 
-    public void SetMimeTypes(MimeTypeRegistry registry, IReadOnlyDictionary<string, string[]>? saved = null)
+    public void SetMimeTypes(MimeTypeRegistry registry, IEnumerable<MimeTypeMappingDocument>? saved = null)
     {
         var wasAvailable = mimeTypeRegistry is not null;
         mimeTypeRegistry = registry;
         if (saved is not null)
         {
             mimeTypeOverrides.Clear();
-            foreach (var (name, extensions) in saved) mimeTypeOverrides[name] = extensions;
+            foreach (var (name, extensions) in MimeTypeRegistry.ReadOverrides(saved)) mimeTypeOverrides[name] = extensions;
         }
         if (!wasAvailable)
         {
@@ -54,7 +55,8 @@ public partial class OptionsDialogViewModel
         OnPropertyChanged(nameof(FilteredMimeTypes));
     }
 
-    public Dictionary<string, string[]> GetMimeTypeOverrides() => new(mimeTypeOverrides, StringComparer.OrdinalIgnoreCase);
+    public List<MimeTypeMappingDocument> GetMimeTypeOverrides() => mimeTypeOverrides
+        .Select(entry => new MimeTypeMappingDocument { MimeType = entry.Key, Extensions = entry.Value.ToList() }).ToList();
 
     partial void OnMimeTypeFilterChanged(string value) => OnPropertyChanged(nameof(FilteredMimeTypes));
     partial void OnSelectedMimeTypeChanged(MimeTypeOptionRow? value) => RemoveMimeMappingCommand.NotifyCanExecuteChanged();
