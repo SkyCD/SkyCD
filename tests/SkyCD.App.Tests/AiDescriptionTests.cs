@@ -617,6 +617,55 @@ public sealed class AiDescriptionTests : IDisposable
         Assert.Equal("Office Olympics", Fields(store, "entry")["Title"]);
     }
 
+    [Theory]
+    [InlineData("unknown.epub", "skycd.ebook.metadata", "openlibrary", "9780140328721")]
+    [InlineData("unknown.flac", "skycd.audio.metadata", "musicbrainz", "An Artist")]
+    public async Task TaggedMedia_EnrichesAfterTheSourceFileIsGone(string filename, string schema, string source,
+        string queryEvidence)
+    {
+        using var stack = new Stack();
+        using var store = StoreOf(stack);
+        var entry = Entry("entry", filename);
+        stack.Catalog.Save(entry.Id, entry);
+        var fingerprint = MediaSourceFingerprint.ForCatalogEntry(entry);
+        var now = DateTimeOffset.UtcNow;
+        var tags = source == "openlibrary"
+            ? new Dictionary<string, string> { ["Identifier"] = "urn:isbn:978-0-14-032872-1" }
+            : new Dictionary<string, string> { ["Title"] = "A Track", ["Artist"] = "An Artist" };
+        var record = new MediaCacheRecord
+        {
+            Id = MediaCacheRecord.CreateId(fingerprint, "test.ebook", "1", "metadata", schema, 1),
+            EntryId = entry.Id,
+            Fingerprint = fingerprint,
+            PluginId = "test.ebook",
+            PluginVersion = "1",
+            Capability = "metadata",
+            SchemaId = schema,
+            SchemaVersion = 1,
+            State = MediaCacheRecordState.Captured,
+            CapturedAtUtc = now,
+            LastUsedAtUtc = now,
+            Metadata = tags.Select(tag => new MediaMetadataValueRecord
+            {
+                Key = tag.Key,
+                Text = tag.Value,
+                Type = MediaMetadataType.Text
+            }).ToList(),
+            SchemaFields = tags.Keys.Select(key =>
+                new MediaMetadataFieldRecord { Key = key, Type = MediaMetadataType.Text }).ToList()
+        };
+        store.Save(new MediaCachePayload(record.WithRecalculatedSizes()));
+        var online = new FakeOnlineMetadataService(
+            RunOf(Ok(source, null, ("Title", "Matched title"))), "imdb", "musicbrainz", "openlibrary");
+        var service = new AiDescriptionService(stack.Catalog, store, new FakeCapability(), onlineMetadata: online);
+
+        await service.GenerateAsync(entry.Id, regenerate: false, CancellationToken.None);
+
+        Assert.Equal([source], online.LastSourceIds);
+        Assert.Contains(queryEvidence, online.LastRequest!.Query);
+        Assert.Equal("Matched title", Fields(store, entry.Id)["Title"]);
+    }
+
     [Fact]
     public async Task AnimeId_RoutesToItsProviderUsingPersistedContentType()
     {

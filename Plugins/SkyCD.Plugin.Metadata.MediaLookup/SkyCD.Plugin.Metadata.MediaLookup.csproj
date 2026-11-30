@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>disable</ImplicitUsings>
+        <Company>SkyCD</Company>
+        <Authors>SkyCD</Authors>
+        <AssemblyTitle>Music and Book Lookup</AssemblyTitle>
+        <Description>Resolves embedded music and book metadata against MusicBrainz and Open Library.</Description>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]" />
+        <Compile Include="..\Shared\OnlineMetadata\Sources\*.cs" Link="Shared\Sources\%(Filename)%(Extension)" />
+        <Compile Include="..\Shared\OnlineMetadata\Models\TaggedMediaQuery.cs" Link="Shared\TaggedMediaQuery.cs" />
+        <InternalsVisibleTo Include="SkyCD.App.Tests" />
+    </ItemGroup>
+</Project>

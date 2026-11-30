@@ -5,7 +5,7 @@ Implements #738 and #951 on the capability contracts from #435 (`docs/plugins/me
 Assembly: [SkyCD.Plugin.Metadata.Markdown](https://github.com/SkyCD/SkyCD.Plugin.Metadata.Markdown) → plugin id `SkyCD.Plugin.Metadata.Markdown`.
 Tests: `tests/SkyCD.Plugin.Metadata.Markdown.Tests/`.
 
-This plugin is separate from `SkyCD.Plugin.FileFormat.Markdown`, which writes catalog exports and is write-only for
+This plugin is separate from `SkyCD.Plugin.FileFormat.Markdown.Export`, which writes catalog exports and is write-only for
 reading. The plugin claims only `.md`, `.markdown`, `.mdown` and `.mkd`
 (`text/markdown`, `text/x-markdown`). The text plugin claims the same extensions and provides the readable
 pane excerpt; the priority described under "Rendered page thumbnail" decides which page image wins.
