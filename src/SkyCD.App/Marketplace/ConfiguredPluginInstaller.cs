@@ -1,0 +1,143 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using SkyCD.Core.DependencyInjection.Registrators;
+using SkyCD.Core.Plugins.Installation;
+using SkyCD.Core.Versioning;
+using SkyCD.Documents.Repository;
+using SkyCD.Plugin.Runtime.Installation;
+
+namespace SkyCD.App.Marketplace;
+
+internal sealed class ConfiguredPluginInstaller(
+    AppOptionsDocumentRepository options,
+    HostVersionProvider hostVersion,
+    ILogger<PluginInstallService> logger)
+    : IPluginPackageInstaller, IPluginInstallStateSource, IPluginPackageUninstaller
+{
+    private readonly ConcurrentDictionary<string, PluginInstallService> installers =
+        new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+
+    private readonly PluginInstallService legacy = new(
+        PluginServiceRegistrator.CreatePluginInstallLayout(hostVersion), hostVersion.Current, logger);
+
+    public Task<PluginInstallResult> StageInstallAsync(PluginPackageRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
+        var folders = GetConfiguredFolders();
+        var path = GetConfiguredPath(folders);
+        PluginInstallService installer;
+        try
+        {
+            installer = ForPath(path);
+            foreach (var folder in folders)
+            {
+                new PluginInstallLayout(folder, installer.Layout.StagingRoot).EnsureStagingOutsidePluginRoot();
+            }
+
+            Directory.CreateDirectory(installer.Layout.PluginRoot);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
+                                             or ArgumentException or NotSupportedException)
+        {
+            logger.LogWarning(exception, "Could not create the configured plugin folder {PluginFolder}", path);
+            var message = $"Could not create the configured plugin folder '{path}'. {exception.Message}";
+            var state = PluginInstallState.NotInstalled(request.NormalizedPackageId) with
+            {
+                FailureReason = PluginInstallFailureReason.DestinationUnavailable,
+                Error = message
+            };
+            return Task.FromResult(PluginInstallResult.Failure(state.FailureReason, message, state));
+        }
+
+        return installer.StageInstallAsync(request, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<PluginInstallResult>> ApplyPendingAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var installer = TryGetConfiguredInstaller();
+        var results = new List<PluginInstallResult>(
+            await legacy.ApplyPendingAsync(cancellationToken).ConfigureAwait(false));
+        if (installer is not null && installer != legacy)
+        {
+            results.AddRange(await installer.ApplyPendingAsync(cancellationToken).ConfigureAwait(false));
+        }
+
+        return results;
+    }
+
+    public IReadOnlyDictionary<string, PluginInstallState> GetInstallStates()
+    {
+        var states = new Dictionary<string, PluginInstallState>(legacy.GetInstallStates(),
+            StringComparer.OrdinalIgnoreCase);
+        if (TryGetConfiguredInstaller() is { } installer && installer != legacy)
+        {
+            foreach (var (id, state) in installer.GetInstallStates())
+            {
+                states[id] = state;
+            }
+        }
+
+        return states;
+    }
+
+    public PluginInstallState GetInstallState(string pluginId) => ResolveOwner(pluginId).GetInstallState(pluginId);
+
+    public Task<PluginInstallResult> CancelPendingAsync(string pluginId, CancellationToken cancellationToken = default) =>
+        ResolveOwner(pluginId).CancelPendingAsync(pluginId, cancellationToken);
+
+    public Task<PluginInstallResult> UninstallAsync(string pluginId, CancellationToken cancellationToken = default) =>
+        ResolveOwner(pluginId).UninstallAsync(pluginId, cancellationToken);
+
+    private PluginInstallService ResolveOwner(string pluginId)
+    {
+        var installer = TryGetConfiguredInstaller();
+        return installer is not null &&
+               installer.GetInstallState(pluginId).Status != PluginInstallOperationStatus.NotInstalled
+            ? installer
+            : legacy;
+    }
+
+    private static string GetConfiguredPath(string[] folders) =>
+        folders.Length == 0 ? Path.Combine(AppContext.BaseDirectory, "Plugins") : folders[0];
+
+    private string[] GetConfiguredFolders() => (options.GetOrCreateAppOptions().PluginPath ?? string.Empty)
+        .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    private PluginInstallService? TryGetConfiguredInstaller()
+    {
+        try
+        {
+            return ForPath(GetConfiguredPath(GetConfiguredFolders()));
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or IOException)
+        {
+            return null;
+        }
+    }
+
+    private PluginInstallService ForPath(string path)
+    {
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        if (Path.GetDirectoryName(root) is null)
+        {
+            throw new ArgumentException("Choose a folder below the drive root so staged packages stay outside discovery.");
+        }
+
+        if (installers.Comparer.Equals(root, legacy.Layout.PluginRoot))
+        {
+            return legacy;
+        }
+
+        return installers.GetOrAdd(root, destination => new PluginInstallService(
+            new PluginInstallLayout(destination, Path.Combine(destination + ".skycd-staging",
+                hostVersion.Current.ToString())), hostVersion.Current, logger));
+    }
+}

@@ -17,11 +17,7 @@ public partial class MainWindow
     private void SyncPluginRuntimeState()
     {
         var options = appOptionsRepository.GetOrCreateAppOptions();
-        var resolvedPluginPath = PluginRuntimeSynchronizer.ResolveDiscoveryPath(options.PluginPath);
-        options.PluginPath = resolvedPluginPath;
-        SaveAppOptions(options);
-
-        fileFormatManager = pluginRuntimeSynchronizer.Synchronize(resolvedPluginPath);
+        fileFormatManager = pluginRuntimeSynchronizer.Synchronize(options.PluginPath);
         var descriptionManager = ServiceProvider.Resolve<DescriptionExtensionManager>();
         descriptionManager.SelectImplementation(options.AiDescriptionImplementation);
 
