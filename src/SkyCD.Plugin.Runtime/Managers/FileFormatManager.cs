@@ -58,6 +58,9 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
             .ToList();
     }
 
+    public IReadOnlyList<FileFormatDescriptor> GetRewritableFormats() =>
+        GetSaveFormats().Where(static format => format.CanRead).ToList();
+
     /// <summary>
     /// Write-only export formats (HTML, Markdown and any future exporter): writable formats that can
     /// never be read back, so they appear in File &gt; Export instead of the open list. Issue #1239.

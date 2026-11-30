@@ -18,6 +18,7 @@ public static class SplitKeys
     public const string Action = Prefix + "Action";
     public const string NoEntries = Prefix + "NoEntries";
     public const string NoOpenCatalog = Prefix + "NoOpenCatalog";
+    public const string UnsavedCatalog = Prefix + "UnsavedCatalog";
     public const string NoWritableFormat = Prefix + "NoWritableFormat";
     public const string HostUnavailable = Prefix + "HostUnavailable";
     public const string EntriesRequired = Prefix + "EntriesRequired";

@@ -1543,10 +1543,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private bool isSaveAsEnabled = true;
 
     /// <summary>Applies the file-format capabilities the host currently has loaded.</summary>
-    public void SetFileFormatAvailability(bool hasReadable, bool hasWritable)
+    public void SetFileFormatAvailability(bool hasReadable, bool hasWritable, bool? hasRewritable = null)
     {
+        hasRewritableFormat = hasRewritable ?? (hasReadable && hasWritable);
         IsOpenEnabled = hasReadable;
         IsSaveAsEnabled = hasWritable;
+        RefreshTopMenuState();
     }
 
     /// <summary>
@@ -1703,6 +1705,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(IsCatalogInteractionEnabled))]
     private bool isCatalogLoading;
 
+    partial void OnIsCatalogLoadingChanged(bool value) => RefreshTopMenuState();
+
     public bool IsStatusBarShown => IsStatusBarVisible || IsCatalogLoading;
     public bool IsCatalogInteractionEnabled => !IsCatalogLoading;
 
@@ -1717,6 +1721,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty] private CatalogDocument? clipboardItem;
 
     [ObservableProperty] private string? currentCatalogPath;
+
+    partial void OnCurrentCatalogPathChanged(string? value)
+    {
+        if (openCatalogState is { } state)
+        {
+            state.Path = value;
+        }
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsDeleteEnabled))]
@@ -3041,6 +3053,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         // record which no longer exists, and deleting that ghost afterwards has nothing authoritative to
         // snapshot — which is how undo ends up with a placeholder instead of the real subtree.
         DetachTreeNodesForRemovedDocuments(removedDocuments);
+        RefreshTopMenuState();
 
         IsDirtyDocument = true;
         StatusText = LocalizationService.Current.Format(
@@ -5172,7 +5185,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 Key = FilePluginMenuKey(commandId),
                 Header = contribution.Title,
                 Command = new RelayCommand(() => _ = ExecutePluginMenuCommandAsync(commandId)),
-                IsEnabled = !contribution.RequiresWritableFormat || IsSaveAsEnabled
+                IsEnabled = CanExecuteFilePluginContribution(contribution)
             });
         }
 
@@ -5181,6 +5194,26 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     private static string FilePluginMenuKey(string commandId) => "file_plugin_" + commandId;
+
+    private const string SplitPluginCommandId = "skycd.split";
+    private bool hasRewritableFormat = true;
+
+    private bool CanExecuteFilePluginContribution(MenuContribution contribution) =>
+        string.Equals(contribution.CommandId, SplitPluginCommandId, StringComparison.OrdinalIgnoreCase)
+            ? CanSplitCatalog()
+            : !contribution.RequiresWritableFormat || IsSaveAsEnabled;
+
+    private bool CanSplitCatalog()
+    {
+        if (isDisposed || IsCatalogLoading || !hasRewritableFormat)
+        {
+            return false;
+        }
+
+        IReadOnlyList<CatalogDocument>? entries = catalogRepository?.GetAll() ?? inMemoryCatalogEntries;
+        return entries is { Count: > 1 }
+            || (entries is { Count: 1 } && entries[0].Id != DropDestination.LibraryRootId);
+    }
 
     private IReadOnlyList<MainMenuItemViewModel> GetToolsMenuItems()
     {
@@ -5233,11 +5266,16 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private static readonly HashSet<string> InteractivePluginCommands = new(StringComparer.OrdinalIgnoreCase)
     {
         "motion-detector.capture",
-        "skycd.split"
+        SplitPluginCommandId
     };
 
     internal async Task ExecutePluginMenuCommandAsync(string commandId)
     {
+        if (string.Equals(commandId, SplitPluginCommandId, StringComparison.OrdinalIgnoreCase) && !CanSplitCatalog())
+        {
+            return;
+        }
+
         var isCatalogDescriptionCommand = CatalogDescriptionCommands.Contains(commandId);
         var entryId = isCatalogDescriptionCommand
             ? GetSelectedDescriptionFile()?.Id
@@ -5406,7 +5444,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         foreach (var contribution in menuExtensionManager.GetMenuContributions("File")
                      .Where(static contribution => contribution.RequiresWritableFormat))
         {
-            SetMenuEnabled(byKey, FilePluginMenuKey(contribution.CommandId), IsSaveAsEnabled);
+            SetMenuEnabled(byKey, FilePluginMenuKey(contribution.CommandId), CanExecuteFilePluginContribution(contribution));
         }
 
         var fileContributions = menuExtensionManager.GetMenuContributions("File");
