@@ -90,6 +90,25 @@ host service contracts implemented by the host, not by copied helper source.
   - `IDescriptionGenerationPlanner.GetPlan()` stays optional and provider-neutral: it discloses the
     configured provider and context limits without contacting it.
 
+## Metadata plugin priority
+
+Use assembly metadata to set one priority for the plugin:
+
+```csharp
+using System.Reflection;
+
+[assembly: AssemblyMetadata("SkyCD.Metadata.Priority", "100")]
+```
+
+Higher values run first for stream-based and local-path file metadata, media target
+metadata, online metadata, and indexing work-item providers. Description generation
+uses priority to choose the default implementation when no available implementation
+was selected. An explicit selection takes precedence.
+
+When the setting is absent or invalid, file and media-target metadata use their
+capability descriptor's priority. Online metadata, work-item providers and description
+generators default to zero. Equal priorities keep each pipeline's existing tie-breaker.
+
 ## Embedded Options configuration (SDK 2.0 migration, #828)
 
 `IPluginConfigurationCapability.CreatePageAsync(request, cancellationToken)` replaces the former

@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
-using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Plugins;
@@ -14,14 +12,10 @@ namespace SkyCD.Plugin.Host.Media;
 public sealed record OnlineMetadataProvider(string PluginId, string PluginVersion,
     IOnlineMetadataSourceCapability Capability)
 {
-    public int Priority { get; init; } = int.TryParse(ReadMetadata(Capability, "Priority"),
-        NumberStyles.Integer, CultureInfo.InvariantCulture, out var priority) ? priority : 0;
+    public int Priority { get; init; } = MetadataPluginPriority.Read(Capability) ?? 0;
 
-    public string? RequiredSourceId { get; init; } = ReadMetadata(Capability, "Requires");
-
-    private static string? ReadMetadata(IOnlineMetadataSourceCapability capability, string name) =>
-        capability?.GetType().Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-            .FirstOrDefault(attribute => attribute.Key == $"SkyCD.OnlineMetadata.{name}")?.Value;
+    public string? RequiredSourceId { get; init; } =
+        MetadataPluginPriority.ReadAssemblyMetadata(Capability, "SkyCD.OnlineMetadata.Requires");
 }
 
 /// <summary>

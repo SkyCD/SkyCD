@@ -19,7 +19,7 @@ every source can be installed, disabled, replaced and versioned on its own.
   failures are data, never exceptions; caller cancellation propagates.
 
 `OnlineMetadataExtensionManager` (host) aggregates enabled sources and resolves their
-prerequisites. Plugins can declare `SkyCD.OnlineMetadata.Priority` (integer, default zero)
+prerequisites. Plugins can declare `SkyCD.Metadata.Priority` (integer, default zero)
 and `SkyCD.OnlineMetadata.Requires` (a source ID) with assembly metadata. Higher priority
 runs first, with request order breaking ties. The manager merges facts with
 first-source-wins precedence, isolates

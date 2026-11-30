@@ -28,7 +28,8 @@ public sealed class IndexWorkItemSequence
     public IndexWorkItemSequence(MediaExtensionManager media, IEnumerable<IIndexWorkItemProvider> providers)
     {
         this.media = media ?? throw new ArgumentNullException(nameof(media));
-        this.providers = (providers ?? []).OrderBy(provider => provider.GetType().FullName, StringComparer.Ordinal)
+        this.providers = (providers ?? []).OrderByDescending(provider => MetadataPluginPriority.Read(provider) ?? 0)
+            .ThenBy(provider => provider.GetType().FullName, StringComparer.Ordinal)
             .ToArray();
     }
 
