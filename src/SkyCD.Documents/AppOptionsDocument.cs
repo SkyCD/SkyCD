@@ -9,6 +9,9 @@ public sealed class AppOptionsDocument
     public System.Collections.Generic.List<CustomPropertyDocument> CustomProperties { get; set; } = [];
     public System.Collections.Generic.List<MimeTypeMappingDocument> MimeTypeMappings { get; set; } = [];
 
+    // Null applies the built-in rules. An empty list means no fields are required for any file type.
+    public System.Collections.Generic.List<RequiredFieldRuleDocument>? RequiredFieldRules { get; set; }
+
     public const string DocumentId = "app-options";
 
     public WindowOptionsDocument Window { get; set; } = new();

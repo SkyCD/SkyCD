@@ -1,0 +1,87 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using SkyCD.Documents;
+
+namespace SkyCD.Presentation.MediaCache;
+
+public sealed class RequiredFieldRules
+{
+    private readonly Dictionary<string, string[]> rules = new(StringComparer.OrdinalIgnoreCase);
+    private readonly MimeTypeRegistry? mimeTypes;
+
+    public RequiredFieldRules(IEnumerable<RequiredFieldRuleDocument>? configured = null,
+        MimeTypeRegistry? mimeTypes = null)
+    {
+        this.mimeTypes = mimeTypes;
+        foreach (var rule in configured ?? CreateDefaults())
+        {
+            if (NormalizeFileType(rule.FileType) is { } type)
+            {
+                rules[type] = rule.Fields.Select(field => field.Trim())
+                    .Where(IsEditableField)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
+            }
+        }
+    }
+
+    public static List<RequiredFieldRuleDocument> CreateDefaults() =>
+    [
+        new() { FileType = "*/*", Fields = ["Description"] },
+        new() { FileType = "video/*", Fields = ["Title", "Genre", "Description"] },
+        new() { FileType = "audio/*", Fields = ["Title", "Artist", "Album", "Genre", "Description"] },
+        new() { FileType = "image/*", Fields = ["Title", "Description"] },
+        new() { FileType = "application/pdf", Fields = ["Title", "Author", "Description"] },
+        new() { FileType = "application/epub+zip", Fields = ["Title", "Author", "Description"] }
+    ];
+
+    public IReadOnlyList<string> ForFile(CatalogDocument entry)
+    {
+        entry.Properties.TryGetValue("ContentType", out var storedType);
+        var extension = Path.GetExtension(entry.Name);
+        var type = MimeTypeRegistry.NormalizeMimeType(storedType?.ToString()) ??
+            mimeTypes?.ResolveConfiguredExtension(extension) ??
+            FileMimeTypeResolver.FromExtension(extension) ??
+            mimeTypes?.ResolveExtension(extension);
+        if (type is not null)
+        {
+            if (rules.TryGetValue(type, out var fields))
+            {
+                return fields;
+            }
+
+            var separator = type.IndexOf('/');
+            if (separator > 0 && rules.TryGetValue(type[..separator] + "/*", out fields))
+            {
+                return fields;
+            }
+        }
+
+        return rules.TryGetValue("*/*", out var fallback) ? fallback : [];
+    }
+
+    internal static string? NormalizeFileType(string value)
+    {
+        var type = value.Trim();
+        if (type == "*/*")
+        {
+            return type;
+        }
+
+        if (type.EndsWith("/*", StringComparison.Ordinal))
+        {
+            var family = MimeTypeRegistry.NormalizeMimeType(type[..^1] + "octet-stream");
+            return family is null ? null : family[..family.IndexOf('/')] + "/*";
+        }
+
+        return MimeTypeRegistry.NormalizeMimeType(type);
+    }
+
+    internal static bool IsEditableField(string field) =>
+        !string.IsNullOrWhiteSpace(field) &&
+        !field.Equals("Status", StringComparison.OrdinalIgnoreCase) &&
+        !field.Equals("LocationId", StringComparison.OrdinalIgnoreCase) &&
+        (field.Equals("Title", StringComparison.OrdinalIgnoreCase) || MediaAnnotationPolicy.IsUserAnnotation(field));
+}

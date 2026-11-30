@@ -69,7 +69,7 @@ public sealed partial class MissingDataWindow : Window
             foreach (var field in fields)
             {
                 var labelText = MediaMetadataValueFormatter.ResolveLabel(field);
-                var input = new TextBox { AcceptsReturn = field == "Description" };
+                var input = new TextBox { AcceptsReturn = field.Equals("Description", StringComparison.OrdinalIgnoreCase) };
                 var label = new Label { Content = labelText, Target = input };
                 AutomationProperties.SetName(input, labelText);
                 Form.Children.Add(label);

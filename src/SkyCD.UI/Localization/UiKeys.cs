@@ -593,4 +593,10 @@ public static class UiKeys
     public const string MissingDataNext = "core.ui.MissingDataNext";
     public const string MissingDataFinish = "core.ui.MissingDataFinish";
     public const string MissingDataSaveFailed = "core.ui.MissingDataSaveFailed";
+
+    public const string FieldsByFileType = "core.ui.FieldsByFileType";
+    public const string RequiredFields = "core.ui.RequiredFields";
+    public const string RequiredFieldsDescription = "core.ui.RequiredFieldsDescription";
+    public const string ResetRequiredFields = "core.ui.ResetRequiredFields";
+    public const string InvalidRequiredFields = "core.ui.InvalidRequiredFields";
 }

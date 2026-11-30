@@ -1095,6 +1095,50 @@
                         </Border>
                     </Grid>
 
+                    <Grid Grid.Row="2" IsVisible="{Binding ShowRequiredFieldsSection}"
+                          RowDefinitions="Auto,Auto,*,Auto" RowSpacing="{DynamicResource SkySpaceSm}">
+                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.RequiredFieldsDescription}}" TextWrapping="Wrap" />
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}">
+                            <Button Content="{i18n:Translate {x:Static i18n:UiKeys.AddRule}}" Command="{Binding AddRequiredFieldRuleCommand}" />
+                            <Button Content="{i18n:Translate {x:Static i18n:UiKeys.ResetRequiredFields}}" Command="{Binding ResetRequiredFieldRulesCommand}" />
+                        </StackPanel>
+                        <Border Grid.Row="2" BorderBrush="{DynamicResource ThemeBorderLowBrush}" BorderThickness="1">
+                            <Grid RowDefinitions="Auto,*">
+                                <Grid ColumnDefinitions="*,2*" ColumnSpacing="{DynamicResource SkySpaceSm}" Margin="{DynamicResource SkyRowPadding}">
+                                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.MimeType}}" FontWeight="SemiBold" />
+                                    <TextBlock Grid.Column="1" Text="{i18n:Translate {x:Static i18n:UiKeys.RequiredFields}}" FontWeight="SemiBold" />
+                                </Grid>
+                                <ListBox Grid.Row="1" ItemsSource="{Binding RequiredFieldRows}"
+                                         SelectedItem="{Binding SelectedRequiredFieldRow}" AutoScrollToSelectedItem="True"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:RequiredFieldRuleRow">
+                                            <Grid ColumnDefinitions="*,2*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
+                                                <TextBox Text="{Binding FileType, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                         VerticalAlignment="Top"
+                                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.MimeType}}" />
+                                                <TextBox Grid.Column="1" AcceptsReturn="True" TextWrapping="Wrap"
+                                                         Text="{Binding FieldNames, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.RequiredFields}}" />
+                                                <Button Grid.Column="2" VerticalAlignment="Top"
+                                                        Content="{i18n:Translate {x:Static i18n:UiKeys.Remove}}"
+                                                        Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).RemoveRequiredFieldRuleCommand}"
+                                                        CommandParameter="{Binding}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </Grid>
+                        </Border>
+                        <Border Grid.Row="3" IsVisible="{Binding ShowRequiredFieldError}"
+                                Background="{DynamicResource SkyAlertErrorBackground}"
+                                BorderBrush="{DynamicResource SkyAlertErrorBorder}"
+                                BorderThickness="1" CornerRadius="{DynamicResource SkyCornerRadius}"
+                                Padding="{DynamicResource SkyControlPadding}">
+                            <TextBlock Text="{Binding RequiredFieldError}"
+                                       Foreground="{DynamicResource SkyAlertErrorForeground}" TextWrapping="Wrap" />
+                        </Border>
+                    </Grid>
                     <Grid Grid.Row="2"
                           IsVisible="{Binding ShowCustomPropertiesSection}"
                           RowDefinitions="Auto,*,Auto"
