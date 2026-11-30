@@ -575,4 +575,22 @@ public static class UiKeys
     public const string Separator = "core.ui.Separator";
     public const string RemoveToolbarButton = "core.ui.RemoveToolbarButton";
     public const string ResetToolbar = "core.ui.ResetToolbar";
+
+    public const string FillMissingData = "core.ui.FillMissingData";
+    public const string MissingDataWelcome = "core.ui.MissingDataWelcome";
+    public const string MissingDataIntro = "core.ui.MissingDataIntro";
+    public const string MissingDataAutomatic = "core.ui.MissingDataAutomatic";
+    public const string MissingDataRunning = "core.ui.MissingDataRunning";
+    public const string MissingDataUnavailable = "core.ui.MissingDataUnavailable";
+    public const string MissingDataAutomaticResult = "core.ui.MissingDataAutomaticResult";
+    public const string MissingDataAutomaticDone = "core.ui.MissingDataAutomaticDone";
+    public const string MissingDataNoFields = "core.ui.MissingDataNoFields";
+    public const string MissingDataComplete = "core.ui.MissingDataComplete";
+    public const string MissingDataSaved = "core.ui.MissingDataSaved";
+    public const string MissingDataRemaining = "core.ui.MissingDataRemaining";
+    public const string MissingDataStep = "core.ui.MissingDataStep";
+    public const string MissingDataBack = "core.ui.MissingDataBack";
+    public const string MissingDataNext = "core.ui.MissingDataNext";
+    public const string MissingDataFinish = "core.ui.MissingDataFinish";
+    public const string MissingDataSaveFailed = "core.ui.MissingDataSaveFailed";
 }

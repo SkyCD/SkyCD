@@ -4858,6 +4858,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         ExpandSelectionCommand.NotifyCanExecuteChanged();
         CollapseSelectionCommand.NotifyCanExecuteChanged();
         RefreshTopMenuState();
+        FillMissingDataCommand.NotifyCanExecuteChanged();
         ApplyBrowserItemStatusCommand.NotifyCanExecuteChanged();
         ToggleTagForEntriesCommand.NotifyCanExecuteChanged();
         RefreshTagsMenuItems();
@@ -4900,6 +4901,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             ExpandSelectionCommand.NotifyCanExecuteChanged();
             CollapseSelectionCommand.NotifyCanExecuteChanged();
             RefreshTopMenuState();
+            FillMissingDataCommand.NotifyCanExecuteChanged();
             ApplyBrowserItemStatusCommand.NotifyCanExecuteChanged();
             ToggleTagForEntriesCommand.NotifyCanExecuteChanged();
             RefreshTagsMenuItems();
@@ -5247,6 +5249,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 Header = LocalizationService.Current.Get(TextKeys.SaveCurrentSearchAsCollection),
                 Command = SaveCurrentSearchAsCollectionCommand
+            },
+            new MainMenuItemViewModel
+            {
+                Header = LocalizationService.Current.Get(UiKeys.FillMissingData),
+                Command = FillMissingDataCommand
             }
         };
 

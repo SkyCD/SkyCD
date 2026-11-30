@@ -118,7 +118,7 @@ public sealed class CatalogDescriptionService(CatalogDocumentRepository reposito
     /// An empty pass replaces earlier facts instead of leaving a description to render stale values.
     /// </summary>
     public void SaveOnlineMetadata(string entryId, string sourceFingerprint, OnlineMetadataRun run,
-        DateTimeOffset capturedAtUtc)
+        DateTimeOffset capturedAtUtc, bool preserveMissingFacts = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(entryId);
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceFingerprint);
@@ -146,6 +146,19 @@ public sealed class CatalogDescriptionService(CatalogDocumentRepository reposito
         if (urls.Length > 0)
         {
             values.Add(TextValue(OnlineMetadataSourceUrlsKey, string.Join(" ", urls)));
+        }
+
+        if (preserveMissingFacts)
+        {
+            var keys = values.Select(value => value.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var oldRecord in store.GetRecordsForEntry(entryId)
+                         .Where(record => IsOnlineMetadataRecord(record) && record.Fingerprint == sourceFingerprint &&
+                             record.State == MediaCacheRecordState.Captured)
+                         .OrderByDescending(record => record.CapturedAtUtc))
+            {
+                values.AddRange(oldRecord.Metadata.Where(value =>
+                    !string.IsNullOrWhiteSpace(value.Text) && keys.Add(value.Key)));
+            }
         }
 
         var record = new MediaCacheRecord
