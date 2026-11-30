@@ -8,7 +8,7 @@ using System.Threading;
 using Microsoft.Extensions.Logging;
 using SkyCD.Couchbase;
 using SkyCD.Couchbase.Repository;
-using SkyCD.GenDesc.Translation;
+using SkyCD.Translation.Contracts;
 using SkyCD.Plugin.Runtime.Collections;
 using SkyCD.Plugin.Runtime.Loading;
 using SkyCD.SDK.Capabilities;
@@ -102,13 +102,13 @@ public sealed class PluginManager(
         {
             consumer.InitializeAiTextGeneration(aiText);
         }
-        var translator = plugins.FirstOrDefault(plugin => plugin.Id == IGenDescTranslator.ProviderId)
-            ?.Capabilities.OfType<IGenDescTranslator>().FirstOrDefault();
+        var translator = plugins.FirstOrDefault(plugin => plugin.Id == ITranslator.ProviderId)
+            ?.Capabilities.OfType<ITranslator>().FirstOrDefault();
         if (translator is not null)
         {
             foreach (var consumer in plugins.Where(plugin =>
-                         plugin.RequiredPluginIds.Contains(IGenDescTranslator.ProviderId, StringComparer.OrdinalIgnoreCase))
-                     .SelectMany(plugin => plugin.Capabilities).OfType<IGenDescTranslationConsumer>())
+                         plugin.RequiredPluginIds.Contains(ITranslator.ProviderId, StringComparer.OrdinalIgnoreCase))
+                     .SelectMany(plugin => plugin.Capabilities).OfType<ITranslationConsumer>())
             {
                 consumer.InitializeTranslation(translator);
             }

@@ -4,7 +4,7 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
-using SkyCD.GenDesc.Translation;
+using SkyCD.Translation.Contracts;
 using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.Plugin.Feature.GenDesc.Models;
 using SkyCD.Plugin.Feature.GenDesc.Parsing;
@@ -35,7 +35,7 @@ internal static class GenDescCliOperations
         bool jsonOutput,
         TextWriter stdout,
         TextWriter stderr,
-        string? templateDirectory = null, IGenDescTranslator? translator = null)
+        string? templateDirectory = null, ITranslator? translator = null)
     {
         var attempt = await RenderAsync(file, TemplateInfo.NfoKind, templateId, language, mimeType, facts,
             stderr, templateDirectory, translator);
@@ -99,7 +99,7 @@ internal static class GenDescCliOperations
         bool jsonOutput,
         TextWriter stdout,
         TextWriter stderr,
-        string? templateDirectory = null, IGenDescTranslator? translator = null)
+        string? templateDirectory = null, ITranslator? translator = null)
     {
         var attempt = await RenderAsync(file, TemplateInfo.DescriptionKind, templateId, language, mimeType, facts,
             stderr, templateDirectory, translator);
@@ -137,7 +137,7 @@ internal static class GenDescCliOperations
         string? mimeType,
         IReadOnlyList<string>? facts,
         TextWriter stderr,
-        string? templateDirectory, IGenDescTranslator? translator)
+        string? templateDirectory, ITranslator? translator)
     {
         if (string.IsNullOrWhiteSpace(file))
         {

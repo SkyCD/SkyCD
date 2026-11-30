@@ -1,17 +1,17 @@
 using System;
 using System.Threading.Tasks;
 using CommandDotNet;
-using SkyCD.GenDesc.Translation;
+using SkyCD.Translation.Contracts;
 using SkyCD.SDK.Capabilities.Cli;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Cli;
 
 /// <summary>Prints the torrent-site description generated for a local file.</summary>
 [Command("description", Description = "Print a site description generated from a local file's facts.")]
-public sealed class GenDescDescriptionCommand : ICliPluginCapability, ISupportsJsonOutput, IGenDescTranslationConsumer
+public sealed class GenDescDescriptionCommand : ICliPluginCapability, ISupportsJsonOutput, ITranslationConsumer
 {
-    private IGenDescTranslator? translator;
-    void IGenDescTranslationConsumer.InitializeTranslation(IGenDescTranslator value) => translator = value;
+    private ITranslator? translator;
+    void ITranslationConsumer.InitializeTranslation(ITranslator value) => translator = value;
     public bool JsonOutput { get; set; }
 
     [DefaultCommand]

@@ -11,13 +11,15 @@ using System.Threading.Tasks;
 using CommandDotNet;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Couchbase;
-using SkyCD.GenDesc.Translation;
+using SkyCD.Translation.Contracts;
 using SkyCD.Plugin.Feature.Translation;
 using SkyCD.Plugin.Runtime.Documents;
+using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.AiText;
 using SkyCD.SDK.Capabilities.Cli;
+using SkyCD.SDK.Capabilities;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -54,6 +56,55 @@ public sealed class TranslationIntegrationTests
             Requests.Add(request);
             return Task.FromResult("Istorija");
         }
+    }
+
+    [Fact]
+    public async Task HostSuppliesTranslationToAnIndependentPluginThatDeclaresTheDependency()
+    {
+        using var workspace = new TestWorkspace();
+        using var database = new DatabaseManager();
+        database.Connect("default", workspace.CreateDirectory("state"));
+        var manager = new PluginManager(NullLogger<PluginManager>.Instance,
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
+            new RepositoryManager(database).For<PluginDocument>());
+        using var client = new HttpClient(new TranslationHandler("google",
+            "https://translation.googleapis.com/language/translate/v2"));
+        var provider = new TranslationPlugin(client, _ => "test-key");
+        var consumer = new TranslationConsumer();
+        var unrelated = new TranslationConsumer();
+        var discovery = new PluginDiscovery(
+        [
+            Plugin(ITranslator.ProviderId, provider),
+            Plugin("test.translation-consumer", consumer, [ITranslator.ProviderId]),
+            Plugin("test.undeclared-consumer", unrelated)
+        ], []);
+
+        manager.ApplyDiscovery(discovery);
+        Assert.Null(consumer.Translator);
+        manager.SavePluginEnabledStates([("test.translation-consumer", true)]);
+        manager.ApplyDiscovery(discovery);
+
+        Assert.Null(unrelated.Translator);
+        var translator = Assert.IsAssignableFrom<ITranslator>(consumer.Translator);
+        Assert.Equal("Istorija", Assert.Single(await translator.TranslateAsync(["Story"], "lt", CancellationToken.None)));
+
+        static DiscoveredPlugin Plugin(string id, IPluginCapability capability, string[]? dependencies = null) => new()
+        {
+            Id = id,
+            Name = id,
+            Version = new Version(1, 0),
+            MinHostVersion = new Version(3, 0),
+            FileName = id + ".dll",
+            Capabilities = [capability],
+            RequiredPluginIds = dependencies ?? []
+        };
+    }
+
+    private sealed class TranslationConsumer : ITranslationConsumer, IPluginCapability
+    {
+        public ITranslator? Translator { get; private set; }
+
+        public void InitializeTranslation(ITranslator translator) => Translator = translator;
     }
 
     [Theory]
@@ -94,14 +145,14 @@ public sealed class TranslationIntegrationTests
 
         CopyPlugin(typeof(TranslationPlugin), "Translation");
         manager.Discover(pluginRoot, new Version(3, 0, 0));
-        manager.SavePluginEnabledStates([(IGenDescTranslator.ProviderId, false)]);
+        manager.SavePluginEnabledStates([(ITranslator.ProviderId, false)]);
         manager.Discover(pluginRoot, new Version(3, 0, 0));
         Assert.DoesNotContain(manager.Plugins, plugin => plugin.Id == "skycd.ai-gendesc");
 
-        manager.SavePluginEnabledStates([(IGenDescTranslator.ProviderId, true)]);
+        manager.SavePluginEnabledStates([(ITranslator.ProviderId, true)]);
         manager.Discover(pluginRoot, new Version(3, 0, 0));
-        var provider = Assert.Single(manager.Plugins, plugin => plugin.Id == IGenDescTranslator.ProviderId);
-        Assert.Single(provider.Capabilities.OfType<IGenDescTranslator>());
+        var provider = Assert.Single(manager.Plugins, plugin => plugin.Id == ITranslator.ProviderId);
+        Assert.Single(provider.Capabilities.OfType<ITranslator>());
         var generator = Assert.Single(manager.Plugins, plugin => plugin.Id == "skycd.ai-gendesc");
         Assert.NotEmpty(generator.Capabilities.OfType<ICliPluginCapability>());
         var group = Assert.Single(generator.Capabilities.OfType<ICliPluginCapability>(),
@@ -113,7 +164,7 @@ public sealed class TranslationIntegrationTests
             var path = type.Assembly.Location;
             var target = Directory.CreateDirectory(Path.Combine(pluginRoot, folder));
             File.Copy(path, Path.Combine(target.FullName, Path.GetFileName(path)));
-            var contract = typeof(IGenDescTranslator).Assembly.Location;
+            var contract = typeof(ITranslator).Assembly.Location;
             File.Copy(contract, Path.Combine(target.FullName, Path.GetFileName(contract)));
         }
     }

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.GenDesc.Translation;
+using SkyCD.Translation.Contracts;
 using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.Plugin.Feature.GenDesc.Localization;
 using SkyCD.Plugin.Feature.GenDesc.Models;
@@ -25,7 +25,7 @@ namespace SkyCD.Plugin.Feature.GenDesc;
 /// template editors live in the Options dialog as two pages, one per output kind.
 /// </summary>
 public sealed class GenDescPlugin : IMenuPluginCapability, IDescriptionEntryFactsConsumer, IHostDialogConsumer,
-    ILocalizationPluginCapability, IGenDescTranslationConsumer
+    ILocalizationPluginCapability, ITranslationConsumer
 {
     private const string NfoCommandId = "skycd.gendesc.nfo";
     private const string DescriptionCommandId = "skycd.gendesc.description";
@@ -33,9 +33,9 @@ public sealed class GenDescPlugin : IMenuPluginCapability, IDescriptionEntryFact
 
     private IDescriptionEntryFactsApi? entryFacts;
     private IHostDialogApi? dialogApi;
-    private IGenDescTranslator? translator;
+    private ITranslator? translator;
 
-    public void InitializeTranslation(IGenDescTranslator value) => translator = value;
+    public void InitializeTranslation(ITranslator value) => translator = value;
 
     /// <summary>Overrides the user template directory in tests; production uses the shared default.</summary>
     internal string? TemplateDirectory { get; set; }

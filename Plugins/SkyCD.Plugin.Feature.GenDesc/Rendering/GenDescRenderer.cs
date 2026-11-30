@@ -5,7 +5,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Formatting;
-using SkyCD.GenDesc.Translation;
+using SkyCD.Translation.Contracts;
 using SkyCD.Plugin.OnlineMetadata.Models;
 using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.Plugin.Feature.GenDesc.Models;
@@ -28,7 +28,7 @@ public static class GenDescRenderer
         string? templateId = null) => RenderCore(store, context, kind, language, templateId, null);
 
     public static async Task<GenDescResult> RenderAsync(TemplateStore store, DescriptionEntryFacts context,
-        string kind, string? language, string? templateId, IGenDescTranslator? translator,
+        string kind, string? language, string? templateId, ITranslator? translator,
         CancellationToken cancellationToken = default)
     {
         var marked = new HashSet<string>(StringComparer.Ordinal);
