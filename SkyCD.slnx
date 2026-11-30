@@ -1,8 +1,8 @@
 <Solution>
     <Folder Name="/Plugins/">
-        <Project Path="Plugins/SkyCD.Plugin.Accounts.Core/SkyCD.Plugin.Accounts.Core.csproj"/>
-        <Project Path="Plugins/SkyCD.Plugin.Accounts.JetBrains/SkyCD.Plugin.Accounts.JetBrains.csproj"/>
-        <Project Path="Plugins/SkyCD.Plugin.Accounts.Microsoft365/SkyCD.Plugin.Accounts.Microsoft365.csproj"/>
+        <Project Path="Plugins/SkyCD.Plugin.InternetSource.Core/SkyCD.Plugin.InternetSource.Core.csproj"/>
+        <Project Path="Plugins/SkyCD.Plugin.InternetSource.JetBrains/SkyCD.Plugin.InternetSource.JetBrains.csproj"/>
+        <Project Path="Plugins/SkyCD.Plugin.InternetSource.Microsoft365/SkyCD.Plugin.InternetSource.Microsoft365.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Feature.GenDesc/SkyCD.Plugin.Feature.GenDesc.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Feature.Loans/SkyCD.Plugin.Feature.Loans.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Feature.Locations/SkyCD.Plugin.Feature.Locations.csproj"/>
@@ -44,7 +44,7 @@
         <Project Path="tests/SkyCD.Couchbase.Tests/SkyCD.Couchbase.Tests.csproj"/>
         <Project Path="tests/SkyCD.Formatting.Tests/SkyCD.Formatting.Tests.csproj"/>
         <Project Path="tests/SkyCD.Logging.Tests/SkyCD.Logging.Tests.csproj"/>
-        <Project Path="tests/SkyCD.Plugin.Accounts.Core.Tests/SkyCD.Plugin.Accounts.Core.Tests.csproj"/>
+        <Project Path="tests/SkyCD.Plugin.InternetSource.Core.Tests/SkyCD.Plugin.InternetSource.Core.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Feature.GenDesc.Tests/SkyCD.Plugin.Feature.GenDesc.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Feature.Loans.Tests/SkyCD.Plugin.Feature.Loans.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Feature.Locations.Tests/SkyCD.Plugin.Feature.Locations.Tests.csproj"/>

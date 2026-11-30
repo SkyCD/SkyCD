@@ -534,7 +534,7 @@ ui.AiProviderLoadError: "Provider settings could not be loaded: {0}"
 ui.AiProviderSaveError: "Provider settings could not be saved: {0}"
 ui.NoPluginDescription: "No description available"
 
-ui.InternetProtocol: "Protocol"
+ui.InternetProtocol: "Source"
 ui.InternetHost: "Host"
 ui.InternetPath: "Remote folder"
 ui.InternetSharePath: "Share and folder"

@@ -1,6 +1,6 @@
 # Ownership and account CLI commands
 
-The `SkyCD.Plugin.Accounts.Core` plugin exposes ownership and account features through
+The `SkyCD.Plugin.InternetSource.Core` plugin exposes ownership and account features through
 the existing SkyCD CLI. Commands are plugin-defined (`ICliPluginCapability`) and
 discovered like any other plugin capability; no changes to the host command tree
 were needed. Global `--json` output is honoured through the `ISupportsJsonOutput`
@@ -9,11 +9,16 @@ of human-readable text.
 
 ## Account provider plugins
 
-`SkyCD.Plugin.Accounts.Core` supplies the shared CLI and store. Providers are separate
-assemblies, such as `SkyCD.Plugin.Accounts.Core.JetBrains` and
-`SkyCD.Plugin.Accounts.Core.Microsoft365`. Install the shared plugin and the desired
+`SkyCD.Plugin.InternetSource.Core` supplies the shared CLI and store. Providers are separate
+assemblies, such as `SkyCD.Plugin.InternetSource.JetBrains` and
+`SkyCD.Plugin.InternetSource.Microsoft365`. Enabled account sessions appear in
+**Add to list → From Internet** alongside the built-in protocols. The renamed
+assemblies retain their original plugin IDs. Install the shared plugin and the desired
 provider assemblies in the configured plugin directory. Disabled or unavailable
 plugins do not participate in sync.
+
+For a manual upgrade, replace the old Accounts plugin assemblies with the
+InternetSource assemblies.
 
 A provider implements `IAccountSyncProvider : IPluginCapability` from
 `SkyCD.SDK.Capabilities.Accounts`. Its public implementation must
@@ -93,7 +98,7 @@ stored — only product, seat, date and note metadata.
 
 ## JetBrains connector
 
-`SkyCD.Plugin.Accounts.Core.JetBrains` implements `IOAuthClient`,
+`SkyCD.Plugin.InternetSource.JetBrains` implements `IOAuthClient`,
 `IAccountConnector` and `IOwnershipProvider`, so a single discovered capability
 provides the JetBrains-specific connection and ownership behavior. The desktop
 host consumes it through `IAccountSession`; launching an installed IDE stays a
@@ -124,7 +129,7 @@ Endpoints are public-native-client defaults and can be overridden with
 
 ## Microsoft 365 connector
 
-`SkyCD.Plugin.Accounts.Core.Microsoft365` implements the same `IOAuthClient`,
+`SkyCD.Plugin.InternetSource.Microsoft365` implements the same `IOAuthClient`,
 `IAccountConnector` and `IOwnershipProvider` capabilities. It signs in through
 the Microsoft identity platform, reads company subscriptions
 from Microsoft Graph, and detects classic Office applications installed through

@@ -8,10 +8,12 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;
 
-/// <summary>One discovered account connector managed from the Add To List From account section.</summary>
+/// <summary>One discovered account connector managed from the Add To List From Internet section.</summary>
 public partial class AccountConnectorItemViewModel : ObservableObject
 {
     private readonly IAccountSession session;
+
+    internal IAccountSession Session => session;
 
     /// <summary>Raised after Connect, Sync or Sign out left this connector in a new state.</summary>
     public event EventHandler? StatusChanged;

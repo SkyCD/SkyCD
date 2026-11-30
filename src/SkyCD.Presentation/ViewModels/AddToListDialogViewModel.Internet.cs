@@ -19,6 +19,45 @@ public partial class AddToListDialogViewModel
     private RemoteLocation? internetLocation;
 
     public IReadOnlyCollection<string> InternetProtocols => AvailableInternetProtocols;
+    private static readonly IReadOnlyList<AddToListInternetSource> ProtocolSources =
+        AvailableInternetProtocols.Select(protocol => new AddToListInternetSource(protocol, protocol)).ToArray();
+
+    private AddToListInternetSource? selectedAccountSource;
+
+    public IReadOnlyList<AddToListInternetSource> InternetSources { get; private set; } = ProtocolSources;
+
+    public AddToListInternetSource SelectedInternetSource
+    {
+        get => selectedAccountSource is { } source && IsSourceFromAccount
+            ? source
+            : ProtocolSources.FirstOrDefault(source => source.Protocol == InternetProtocol) ?? ProtocolSources[0];
+        set
+        {
+            if (value is null || value == SelectedInternetSource)
+            {
+                return;
+            }
+
+            selectedAccountSource = value.Connector is null ? null : value;
+            if (value.Protocol is { } protocol)
+            {
+                InternetProtocol = protocol;
+                SourceMode = AddToListSourceMode.Internet;
+            }
+            else
+            {
+                SourceMode = AddToListSourceMode.FromAccount;
+            }
+
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(VisibleAccountConnectors));
+            ApplyAccountChoices(accountChoices);
+        }
+    }
+
+    public IEnumerable<AccountConnectorItemViewModel> VisibleAccountConnectors =>
+        selectedAccountSource?.Connector is { } connector ? [connector] : AvailableAccountConnectors;
+
     public LoginDialogViewModel InternetCredentials { get; } = new();
 
     [ObservableProperty] private string internetProtocol = "ftp";
@@ -108,6 +147,12 @@ public partial class AddToListDialogViewModel
             return UiKeys.InternetShareRequired;
         }
 
+        if (IsSourceFromAccount)
+        {
+            selectedAccountSource = null;
+            SourceMode = AddToListSourceMode.Internet;
+        }
+
         InternetProtocol = location.Scheme;
         InternetHost = location.Host;
         var authority = authorityUrl[(schemeEnd + 3)..];
@@ -131,6 +176,7 @@ public partial class AddToListDialogViewModel
     partial void OnInternetProtocolChanged(string value)
     {
         InternetCredentials.SetProtocol(value);
+        OnPropertyChanged(nameof(SelectedInternetSource));
         OnPropertyChanged(nameof(SuggestedInternetPort));
         OnPropertyChanged(nameof(IsSmbInternetProtocol));
         UpdateInternetLocation();

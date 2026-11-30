@@ -252,7 +252,7 @@ public sealed class AddToListWindowLayoutTests
             .Where(button => button.Classes.Contains("source"))
             .ToList();
 
-        Assert.Equal(6, buttons.Count);
+        Assert.Equal(5, buttons.Count);
         var previousBottom = panelBounds.Top;
         foreach (var button in buttons)
         {

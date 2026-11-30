@@ -533,7 +533,7 @@ ui.AiProviderLoadError: "Nepavyko įkelti tiekėjo nustatymų: {0}"
 ui.AiProviderSaveError: "Nepavyko išsaugoti tiekėjo nustatymų: {0}"
 ui.NoPluginDescription: "Aprašymo nėra"
 
-ui.InternetProtocol: "Protokolas"
+ui.InternetProtocol: "Šaltinis"
 ui.InternetHost: "Serveris"
 ui.InternetPath: "Nuotolinis aplankas"
 ui.InternetSharePath: "Bendrinamas išteklius ir aplankas"
