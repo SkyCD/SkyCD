@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using SkyCD.Plugin.InternetSource.Smb.Sources;
 using SkyCD.Presentation.Scanning;
 using SkyCD.UI.Localization;
 using Xunit;

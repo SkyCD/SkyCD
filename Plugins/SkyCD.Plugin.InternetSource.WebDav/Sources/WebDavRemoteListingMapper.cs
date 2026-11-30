@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
 
-namespace SkyCD.Presentation.Scanning;
+using SkyCD.Presentation.Scanning;
+using global::WebDav;
+
+namespace SkyCD.Plugin.InternetSource.WebDav.Sources;
 
 /// <summary>
 /// Maps WebDAV multistatus resources onto the catalog's <see cref="RemoteEntry"/> (#625).
@@ -11,7 +14,7 @@ namespace SkyCD.Presentation.Scanning;
 public static class WebDavRemoteListingMapper
 {
     public static IReadOnlyList<RemoteEntry> Map(
-        IEnumerable<WebDav.WebDavResource?>? resources,
+        IEnumerable<WebDavResource?>? resources,
         string directoryPath,
         Uri requestUri)
     {
@@ -39,7 +42,7 @@ public static class WebDavRemoteListingMapper
     /// protocol self/parent records, and anything that is not a direct member of the listed
     /// collection (Depth: 1 members are the collection path plus one segment).
     /// </summary>
-    public static RemoteEntry? MapItem(WebDav.WebDavResource? resource, string directoryPath, Uri requestUri)
+    public static RemoteEntry? MapItem(WebDavResource? resource, string directoryPath, Uri requestUri)
     {
         if (resource is null || string.IsNullOrWhiteSpace(resource.Uri))
         {
@@ -111,7 +114,7 @@ public static class WebDavRemoteListingMapper
     }
 
     /// <summary>The resource timestamp normalized to UTC, or null when the server did not report one.</summary>
-    private static DateTime? ModifiedUtc(WebDav.WebDavResource resource)
+    private static DateTime? ModifiedUtc(WebDavResource resource)
     {
         var modified = resource.LastModifiedDate;
         if (modified is null || modified == DateTime.MinValue)

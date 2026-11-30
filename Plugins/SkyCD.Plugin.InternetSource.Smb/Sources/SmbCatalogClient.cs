@@ -7,7 +7,9 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using SkyCD.Presentation.Operations;
 
-namespace SkyCD.Presentation.Scanning;
+using SkyCD.Presentation.Scanning;
+
+namespace SkyCD.Plugin.InternetSource.Smb.Sources;
 
 /// <summary>
 /// Establishes a catalog session over a Windows SMB share (#626). Addresses are normalized to

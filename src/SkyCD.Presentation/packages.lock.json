@@ -42,12 +42,6 @@
         "resolved": "3.0.0-alpha.6",
         "contentHash": "FHRoUo5jDJPenLcXRkUOPhzN+oXe7FwPIYvQGX96YvuDKJ7RMaxtiCPkPn4leVAH//VVuTWz9aqk1q8TNSpokQ=="
       },
-      "WebDav.Client": {
-        "type": "Direct",
-        "requested": "[2.9.0, )",
-        "resolved": "2.9.0",
-        "contentHash": "GLhd1tQAJeuVO1sj3Wm/dkg0GEVWxk+XGl6rdegMSMHenZuOaWQw4PifWDsjNEC1dtV1/C8JJfK0qfdkM+VIgA=="
-      },
       "Ace4896.DBus.Services.Secrets": {
         "type": "Transitive",
         "resolved": "1.6.0",

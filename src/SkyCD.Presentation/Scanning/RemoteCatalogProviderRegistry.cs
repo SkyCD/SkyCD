@@ -8,14 +8,7 @@ public sealed class RemoteCatalogProviderRegistry
 {
     private readonly Dictionary<string, IRemoteCatalogConnector> providers = new(StringComparer.OrdinalIgnoreCase);
 
-    private static readonly IRemoteCatalogConnector[] BuiltInConnectors =
-    [
-        new SmbCatalogConnector(),
-        new WebDavCatalogConnector("webdav", 80),
-        new WebDavCatalogConnector("webdavs", 443),
-    ];
-
-    private static volatile RemoteCatalogProviderRegistry current = new(BuiltInConnectors);
+    private static volatile RemoteCatalogProviderRegistry current = new([]);
 
     public static RemoteCatalogProviderRegistry Default => current;
 
@@ -24,12 +17,9 @@ public sealed class RemoteCatalogProviderRegistry
 
     internal static RemoteCatalogProviderRegistry ForEnabledProviders(IEnumerable<IRemoteCatalogConnectorProvider> enabledProviders)
     {
-        var builtInSchemes = BuiltInConnectors.Select(connector => connector.Scheme)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var connectors = enabledProviders.SelectMany(provider => provider.Connectors)
-            .Where(connector => !builtInSchemes.Contains(connector.Scheme))
             .DistinctBy(connector => connector.Scheme, StringComparer.OrdinalIgnoreCase);
-        return new RemoteCatalogProviderRegistry(connectors.Concat(BuiltInConnectors));
+        return new RemoteCatalogProviderRegistry(connectors);
     }
 
     public RemoteCatalogProviderRegistry(IEnumerable<IRemoteCatalogConnector> connectors)
@@ -42,8 +32,8 @@ public sealed class RemoteCatalogProviderRegistry
 
     public IReadOnlyCollection<string> Schemes => providers.Keys;
 
+    public IRemoteCatalogConnector? Find(string scheme) => providers.GetValueOrDefault(scheme);
+
     public IRemoteCatalogConnector Get(string scheme) =>
-        providers.TryGetValue(scheme, out var provider)
-            ? provider
-            : throw new RemoteSchemeNotSupportedException(scheme);
+        Find(scheme) ?? throw new RemoteSchemeNotSupportedException(scheme);
 }

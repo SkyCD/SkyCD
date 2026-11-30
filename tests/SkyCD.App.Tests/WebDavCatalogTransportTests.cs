@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Plugin.InternetSource.WebDav.Sources;
 using SkyCD.Presentation.Scanning;
 using SkyCD.UI.Localization;
 using Xunit;

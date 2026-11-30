@@ -5,6 +5,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Presentation.Accounts;
+using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Accounts;
 using SkyCD.UI.Localization;
@@ -14,6 +15,24 @@ namespace SkyCD.App.Tests;
 
 public class PerCatalogAddToListTests
 {
+    [Fact]
+    public async Task InternetSourcePickerSupportsAccountOnlyAndEmptyRegistries()
+    {
+        var registry = RemoteCatalogProviderRegistry.ForEnabledProviders([]);
+        using var noSources = new AddToListDialogViewModel(internetProviders: registry);
+        noSources.SelectSourceCommand.Execute("Internet");
+        Assert.False(noSources.HasInternetSources);
+        Assert.False(noSources.IsInternetSourceSection);
+
+        using var accountOnly = new AddToListDialogViewModel(
+            accountSessions: [new FakeAccountSession(ConnectedStatus())], internetProviders: registry);
+        await accountOnly.RefreshAccountsAsync();
+        accountOnly.SelectSourceCommand.Execute("Internet");
+        Assert.True(accountOnly.IsSourceFromAccount);
+        Assert.Equal("JetBrains", accountOnly.SelectedInternetSource?.DisplayName);
+        Assert.True(accountOnly.CanConfirm);
+    }
+
     private sealed class FakeAccountSession(AccountSessionStatus status) : IAccountSession
     {
         public Task<AccountConnectionResult> ConnectAsync(CancellationToken cancellationToken = default) =>

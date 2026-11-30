@@ -2,6 +2,8 @@
     <Folder Name="/Plugins/">
         <Project Path="Plugins/SkyCD.Plugin.InternetSource.Core/SkyCD.Plugin.InternetSource.Core.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.InternetSource.Ftp/SkyCD.Plugin.InternetSource.Ftp.csproj"/>
+        <Project Path="Plugins/SkyCD.Plugin.InternetSource.Smb/SkyCD.Plugin.InternetSource.Smb.csproj"/>
+        <Project Path="Plugins/SkyCD.Plugin.InternetSource.WebDav/SkyCD.Plugin.InternetSource.WebDav.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.InternetSource.JetBrains/SkyCD.Plugin.InternetSource.JetBrains.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.InternetSource.Microsoft365/SkyCD.Plugin.InternetSource.Microsoft365.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Feature.GenDesc/SkyCD.Plugin.Feature.GenDesc.csproj"/>
