@@ -1,0 +1,68 @@
+using System;
+using SkyCD.Documents;
+using SkyCD.Documents.Enum;
+using SkyCD.Presentation.Accounts;
+
+namespace SkyCD.Presentation.Scanning;
+
+public static class InternetSourceRefreshSettings
+{
+    public const string EnabledKey = "InternetSourceKeepUpdated";
+    public const string IntervalKey = "InternetSourceSyncMinutes";
+    public const string AddressKey = "InternetSourceAddress";
+    public const string OwnerKey = "InternetSourceRootId";
+    public const string EntryNameKey = "InternetSourceEntryName";
+    public const string AnonymousKey = "InternetSourceAnonymous";
+    public const string LastAttemptKey = "InternetSourceLastSyncAttempt";
+    public const string ErrorKey = "InternetSourceSyncError";
+    public const int DefaultIntervalMinutes = 60;
+    public const decimal MaximumIntervalMinutes = 10080;
+
+    public static bool IsAccount(CatalogDocument document) =>
+        document.Type == CatalogDocumentType.Folder &&
+        document.Properties.TryGetValue(CatalogAccountReader.ProviderKey, out var provider) &&
+        provider is string { Length: > 0 } &&
+        document.Properties.TryGetValue(CatalogAccountReader.KeyKey, out var account) &&
+        account is string { Length: > 0 };
+
+    public static bool SupportsRefresh(CatalogDocument document) =>
+        IsAccount(document) || ReadAddress(document) is not null;
+
+    public static string? ReadAddress(CatalogDocument document)
+    {
+        if (document.Type != CatalogDocumentType.NetworkFolder)
+        {
+            return null;
+        }
+
+        return document.Properties.TryGetValue(AddressKey, out var address) ? address as string : null;
+    }
+
+    public static bool IsEnabled(CatalogDocument document) =>
+        document.Properties.TryGetValue(EnabledKey, out var value) && value is bool enabled
+            ? enabled
+            : IsAccount(document);
+
+    public static int ReadInterval(CatalogDocument document) =>
+        document.Properties.TryGetValue(IntervalKey, out var value) &&
+        int.TryParse(Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture), out var minutes) &&
+        minutes >= 1 && minutes <= MaximumIntervalMinutes ? minutes : DefaultIntervalMinutes;
+
+    public static bool IsDue(CatalogDocument document, DateTimeOffset now)
+    {
+        if (!SupportsRefresh(document) || !IsEnabled(document))
+        {
+            return false;
+        }
+
+        document.Properties.TryGetValue(LastAttemptKey, out var attempt);
+        if (attempt is null && IsAccount(document))
+        {
+            document.Properties.TryGetValue(CatalogAccountReader.LastSyncKey, out attempt);
+        }
+        var lastAttempt = DateTimeOffset.TryParse(attempt as string, out var timestamp)
+            ? timestamp
+            : (DateTimeOffset?)null;
+        return lastAttempt is null || now - lastAttempt >= TimeSpan.FromMinutes(ReadInterval(document));
+    }
+}

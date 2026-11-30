@@ -9,6 +9,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
+using SkyCD.App.InternetSources;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
@@ -315,6 +316,15 @@ public partial class MainWindow
                     return;
                 }
                 var scannedDocuments = scanResult.Documents;
+                try
+                {
+                    await InternetSourceRefreshService.SaveConnectionAsync(scannedDocuments, scanOptions, progressVm.CancellationToken);
+                }
+                catch (Exception) when (!progressVm.CancellationToken.IsCancellationRequested)
+                {
+                    scannedDocuments[0].Properties[InternetSourceRefreshSettings.ErrorKey] =
+                        LocalizationService.Current.Get(UiKeys.InternetSourceSignInRequired);
+                }
 
                 progressVm.ReportStage(LocalizationService.Current.Get(TextKeys.PreparingDatabaseForModifications), stagePercentage: 100, overallPercentage: 80);
                 progressVm.ReportInfo(LocalizationService.Current.Get(TextKeys.PreparingDatabaseForModifications));

@@ -35,6 +35,11 @@ public static class UiKeys
     public const string FromMedia = "core.ui.FromMedia";
     public const string FromFolder = "core.ui.FromFolder";
     public const string InternetProtocol = "core.ui.InternetProtocol";
+    public const string InternetSourceKeepUpdated = "core.ui.InternetSourceKeepUpdated";
+    public const string InternetSourceSyncNow = "core.ui.InternetSourceSyncNow";
+    public const string InternetSourceSyncEvery = "core.ui.InternetSourceSyncEvery";
+    public const string InternetSourceSignInRequired = "core.ui.InternetSourceSignInRequired";
+    public const string InternetSourceRefreshFailed = "core.ui.InternetSourceRefreshFailed";
     public const string InternetHost = "core.ui.InternetHost";
     public const string InternetPath = "core.ui.InternetPath";
     public const string InternetSharePath = "core.ui.InternetSharePath";

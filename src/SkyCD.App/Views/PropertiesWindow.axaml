@@ -6,6 +6,7 @@
         xmlns:rt="clr-namespace:SkyCD.UI.Controls.RichText;assembly=SkyCD.UI"
         xmlns:rating="clr-namespace:SkyCD.UI.Controls.Rating;assembly=SkyCD.UI"
         xmlns:converters="clr-namespace:SkyCD.App.Converters"
+        xmlns:scanning="clr-namespace:SkyCD.Presentation.Scanning;assembly=SkyCD.Presentation"
         x:Class="SkyCD.App.Views.PropertiesWindow"
         x:DataType="vm:PropertiesDialogViewModel"
         Width="411"
@@ -201,6 +202,17 @@
                         </DataTemplate>
                     </cp:PropertiesList.ValueCellTemplate>
                 </cp:PropertiesList>
+            </TabItem>
+            <TabItem Header="{i18n:Translate {x:Static i18n:UiKeys.FromInternet}}" IsVisible="{Binding HasInternetSourceSettings}">
+                <StackPanel Spacing="{DynamicResource SkySpaceXs}">
+                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.InternetSourceSyncEvery}}" />
+                    <NumericUpDown Value="{Binding InternetSourceSyncMinutes}"
+                                   Minimum="1" Maximum="{x:Static scanning:InternetSourceRefreshSettings.MaximumIntervalMinutes}"
+                                   Increment="1" FormatString="0"
+                                   AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.InternetSourceSyncEvery}}" />
+                    <TextBlock Text="{Binding InternetSourceSyncError}" TextWrapping="Wrap"
+                               Foreground="{DynamicResource SkyErrorForeground}" />
+                </StackPanel>
             </TabItem>
         </TabControl>
 

@@ -1113,7 +1113,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         foreach (var entry in entries)
         {
-            entry.SetDecoration(null, null, null, attention: false);
+            entry.Properties.TryGetValue(InternetSourceRefreshSettings.ErrorKey, out var error);
+            entry.SetDecoration(error is string ? "!" : null, null, error as string, attention: error is string);
         }
 
         if (catalogFeatures is null || entries.Count == 0)
@@ -2226,6 +2227,16 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             ? SelectedTreeNode?.Key
             : SelectedBrowserItem?.Id ?? SelectedTreeNode?.Key;
 
+        if (selectedId is not null && GetInternetSource(selectedId) is { } source)
+        {
+            dialog.InternetSourceSyncMinutes = InternetSourceRefreshSettings.ReadInterval(source);
+            dialog.HasInternetSourceSettings = true;
+            if (source.Properties.TryGetValue(InternetSourceRefreshSettings.ErrorKey, out var refreshError))
+            {
+                dialog.InternetSourceSyncError = refreshError as string;
+            }
+        }
+
         PropertiesRequested?.Invoke(this, new PropertiesDialogRequestedEventArgs
         {
             Dialog = dialog,
@@ -2249,6 +2260,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                             foreach (var property in dialog.CustomProperties)
                             {
                                 document.Properties[property.Name] = properties[property.Name];
+                            }
+                            if (dialog.HasInternetSourceSettings)
+                            {
+                                document.Properties[InternetSourceRefreshSettings.IntervalKey] = (int)dialog.InternetSourceSyncMinutes;
                             }
                             if (comments.Length > 0 || document.Properties.ContainsKey("Comment"))
                             {
@@ -5617,6 +5632,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             },
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Refresh), Command = RefreshCommand },
             ..BuildCapturePauseMenu(SelectedBrowserItem?.Id),
+            ..BuildInternetSourceMenu(SelectedBrowserItem?.Id),
             Separator(),
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Add), HotKey = "F2", InputGesture = "F2", Command = AddItemCommand },
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Rename), Command = RenameItemCommand, CommandParameter = "list" },
@@ -5818,6 +5834,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             },
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Refresh), Command = RefreshCommand },
             ..BuildCapturePauseMenu(SelectedTreeNode?.Key),
+            ..BuildInternetSourceMenu(SelectedTreeNode?.Key),
             Separator(),
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Add), HotKey = "F2", InputGesture = "F2", Command = AddItemCommand },
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Rename), Command = RenameItemCommand, CommandParameter = "tree" },

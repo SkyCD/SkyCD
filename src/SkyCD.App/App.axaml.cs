@@ -11,6 +11,7 @@ using Avalonia.Threading;
 using DryIoc;
 using Microsoft.Extensions.Logging;
 using SkyCD.App.Icons;
+using SkyCD.App.InternetSources;
 using SkyCD.App.Views;
 using SkyCD.App.Marketplace;
 using SkyCD.App.Mcp;
@@ -380,9 +381,15 @@ public partial class App : Avalonia.Application
         {
             registrator.Register<IMediaDriveProvider, SystemMediaDriveProvider>(Reuse.Singleton);
             registrator.Register<McpServerHost>(Reuse.Singleton);
+            registrator.RegisterDelegate<InternetSourceRefreshService>(static resolver =>
+                new InternetSourceRefreshService(
+                    static () => ((Avalonia.Application.Current?.ApplicationLifetime as
+                        IClassicDesktopStyleApplicationLifetime)?.MainWindow as MainWindow)?.ActiveInternetSourceCatalog,
+                    resolver.Resolve<PluginManager>(), resolver.Resolve<RepositoryManager>(),
+                    resolver.Resolve<ILogger<InternetSourceRefreshService>>()), Reuse.Singleton);
             registrator.RegisterDelegate<AppBackgroundServiceHost>(static resolver =>
                 new AppBackgroundServiceHost(
-                    [resolver.Resolve<McpServerHost>()],
+                    [resolver.Resolve<McpServerHost>(), resolver.Resolve<InternetSourceRefreshService>()],
                     resolver.Resolve<ILogger<AppBackgroundServiceHost>>()), Reuse.Singleton);
             registrator.Register<PluginTranslationRegistry>(Reuse.Singleton);
             registrator.Register<PluginMarketplaceService>(Reuse.Singleton);
