@@ -54,11 +54,11 @@ public static class TemplateEngine
         internal CompiledTemplate(Template template) => this.template = template;
 
         /// <summary>Renders the template and normalizes blank lines left by conditional blocks.</summary>
-        public string Render(DescriptionFacts facts, bool preserveLayout = false)
+        public string Render(DescriptionFacts facts, bool preserveLayout = false, Func<string, string>? translate = null)
         {
             ArgumentNullException.ThrowIfNull(facts);
             var context = new TemplateContext();
-            context.PushGlobal(new TemplateScope(facts));
+            context.PushGlobal(new TemplateScope(facts, translate));
             string rendered;
             try
             {

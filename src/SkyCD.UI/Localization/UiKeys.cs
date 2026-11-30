@@ -570,8 +570,4 @@ public static class UiKeys
     public const string Separator = "core.ui.Separator";
     public const string RemoveToolbarButton = "core.ui.RemoveToolbarButton";
     public const string ResetToolbar = "core.ui.ResetToolbar";
-    public const string ExportDialogTitle = "core.ui.ExportDialogTitle";
-    public const string ExportFormat = "core.ui.ExportFormat";
-    public const string ExportAction = "core.ui.ExportAction";
-    public const string ExportNoFormat = "core.ui.ExportNoFormat";
 }

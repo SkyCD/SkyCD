@@ -31,18 +31,36 @@ public sealed class DiscoveredPluginCollection : List<DiscoveredPlugin>
             .Where(static descriptor => !string.IsNullOrWhiteSpace(descriptor.Id))
             .ToDictionary(static descriptor => descriptor.Id, StringComparer.OrdinalIgnoreCase);
 
-        foreach (var plugin in discovered)
+        var enabled = discovered.Where(plugin =>
+                !descriptorsById.TryGetValue(plugin.Id, out var descriptor) ||
+                (descriptor.IsEnabled && descriptor.IsAvailable))
+            .ToDictionary(plugin => plugin.Id, StringComparer.OrdinalIgnoreCase);
+        var results = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        var visiting = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var plugin in enabled.Values)
         {
-            if (!descriptorsById.TryGetValue(plugin.Id, out var descriptor))
+            if (CanActivate(plugin.Id))
             {
                 Add(plugin);
-                continue;
+            }
+        }
+
+        bool CanActivate(string id)
+        {
+            if (results.TryGetValue(id, out var result))
+            {
+                return result;
             }
 
-            if (descriptor.IsEnabled && descriptor.IsAvailable)
+            if (!enabled.TryGetValue(id, out var candidate) || !visiting.Add(id))
             {
-                Add(plugin);
+                return false;
             }
+
+            result = candidate.RequiredPluginIds.All(CanActivate);
+            visiting.Remove(id);
+            results[id] = result;
+            return result;
         }
     }
 }

@@ -11,6 +11,7 @@
     <ItemGroup>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]" />
         <ProjectReference Include="../../src/SkyCD.UI/SkyCD.UI.csproj" />
+        <ProjectReference Include="../../src/SkyCD.Translation.Contracts/SkyCD.Translation.Contracts.csproj" />
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="Avalonia" Version="12.1.6" />

@@ -45,9 +45,106 @@ public partial class OptionsDialogViewModel
             ?? SettingCategories[0];
     }
 
-    private void OnPluginEnabledChanged(object? sender, PropertyChangedEventArgs e)
+    private Func<string, string, Task<bool>>? pluginDependencyPrompt;
+    private bool applyingPluginDependencies;
+
+    public void SetPluginDependencyPrompt(Func<string, string, Task<bool>> prompt) =>
+        pluginDependencyPrompt = prompt;
+
+    private async void OnPluginEnabledChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(OptionsPluginItem.IsEnabled)) RefreshCategoriesPreservingSelection();
+        if (e.PropertyName != nameof(OptionsPluginItem.IsEnabled) || sender is not OptionsPluginItem plugin)
+        {
+            return;
+        }
+
+        if (!applyingPluginDependencies && !plugin.IsEnabled &&
+            Plugins.FirstOrDefault(item => item.IsEnabled && item.RequiredPluginIds.Contains(
+                plugin.Id, StringComparer.OrdinalIgnoreCase)) is { } dependent)
+        {
+            applyingPluginDependencies = true;
+            plugin.IsEnabled = true;
+            applyingPluginDependencies = false;
+            PluginActionAlertMessage = LocalizationService.Current.Format(
+                TextKeys.PluginDependencyInUse, plugin.Name, dependent.Name);
+            return;
+        }
+
+        if (applyingPluginDependencies || !plugin.IsEnabled || plugin.RequiredPluginIds.Count == 0)
+        {
+            RefreshCategoriesPreservingSelection();
+            return;
+        }
+
+        var dependencies = new List<OptionsPluginItem>();
+        var unavailable = CollectPluginDependencies(plugin, dependencies, new(StringComparer.OrdinalIgnoreCase));
+        var disabled = dependencies.Where(item => !item.IsEnabled).Distinct().ToArray();
+        if (unavailable is null && disabled.Length == 0)
+        {
+            RefreshCategoriesPreservingSelection();
+            return;
+        }
+
+        plugin.IsEnabled = false;
+        var localization = LocalizationService.Current;
+        if (unavailable is not null)
+        {
+            PluginActionAlertMessage = localization.Format(TextKeys.PluginDependencyUnavailable, plugin.Name, unavailable);
+            return;
+        }
+
+        if (pluginDependencyPrompt is null || !await pluginDependencyPrompt(plugin.Name,
+                localization.Format(TextKeys.PluginEnableDependencies, plugin.Name,
+                    string.Join(", ", disabled.Select(item => item.Name)))) || disposed || !Plugins.Contains(plugin))
+        {
+            return;
+        }
+
+        applyingPluginDependencies = true;
+        try
+        {
+            foreach (var dependency in disabled)
+            {
+                dependency.IsEnabled = true;
+            }
+
+            plugin.IsEnabled = true;
+            PluginActionAlertMessage = string.Empty;
+        }
+        finally
+        {
+            applyingPluginDependencies = false;
+        }
+    }
+
+    private string? CollectPluginDependencies(OptionsPluginItem plugin, List<OptionsPluginItem> dependencies,
+        HashSet<string> visiting)
+    {
+        if (!visiting.Add(plugin.Id))
+        {
+            return plugin.Name;
+        }
+
+        foreach (var id in plugin.RequiredPluginIds)
+        {
+            var dependency = Plugins.FirstOrDefault(item => item.IsAvailable &&
+                string.Equals(item.Id, id, StringComparison.OrdinalIgnoreCase));
+            if (dependency is null)
+            {
+                return id;
+            }
+
+            var unavailable = CollectPluginDependencies(dependency, dependencies, visiting);
+            if (unavailable is not null)
+            {
+                return unavailable;
+            }
+
+            dependencies.Add(dependency);
+        }
+
+        visiting.Remove(plugin.Id);
+        return null;
     }
 
     private void RefreshCategoriesPreservingSelection(string? selectedId = null)

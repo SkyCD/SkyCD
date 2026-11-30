@@ -26,16 +26,10 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         return BuildFilters(GetSaveFormats());
     }
 
-    /// <summary>
-    /// Save filters limited to one export format, so the export target picker cannot leave the
-    /// format chosen in the export dialog.
-    /// </summary>
-    public FileFormatFilterCollection GetExportFiltersFor(string formatId)
+    public FileFormatFilterCollection GetExportFilters(out IReadOnlyList<FileFormatDescriptor> formats)
     {
-        var format = GetExportFormats()
-            .FirstOrDefault(candidate =>
-                candidate.FormatId.Equals(formatId, StringComparison.OrdinalIgnoreCase));
-        return BuildFilters(format is null ? [] : [format]);
+        formats = GetExportFormats();
+        return BuildFilters(formats);
     }
 
     public IReadOnlyList<FileFormatDescriptor> GetOpenFormats()
@@ -62,17 +56,37 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         GetSaveFormats().Where(static format => format.CanRead).ToList();
 
     /// <summary>
-    /// Write-only export formats (HTML, Markdown and any future exporter): writable formats that can
-    /// never be read back, so they appear in File &gt; Export instead of the open list. Issue #1239.
+    /// Write-only export formats. Legacy binary SCD is a catalog save format whose reader is
+    /// provided by a separate capability.
     /// </summary>
     public IReadOnlyList<FileFormatDescriptor> GetExportFormats()
     {
         return fileFormatProviders
             .Select(static capability => capability.SupportedFormat)
-            .Where(static format => format.CanWrite && !format.CanRead)
+            .Where(static format => format.CanWrite && !format.CanRead &&
+                !format.FormatId.Equals("legacy-scd-binary", StringComparison.OrdinalIgnoreCase))
             .DistinctBy(static format => format.FormatId, StringComparer.OrdinalIgnoreCase)
             .OrderBy(static format => format.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ToList();
+    }
+
+    public string ResolveExportFormatId(string path, string? selectedFormatId)
+    {
+        var matches = GetExportFormats()
+            .Where(format => format.Extensions.Any(extension => MatchesExtension(path, extension)))
+            .ToList();
+        var selected = matches.FirstOrDefault(format =>
+            format.FormatId.Equals(selectedFormatId, StringComparison.OrdinalIgnoreCase));
+        if (selected is not null)
+        {
+            return selected.FormatId;
+        }
+
+        // Some storage providers omit the selected type. The filename is enough only
+        // when one exporter handles the extension.
+        return selectedFormatId is null && matches.Count == 1
+            ? matches[0].FormatId
+            : throw new UnsupportedFileFormatException(path);
     }
 
     public IFileFormatPluginCapability GetInstanceFor(string fileName)

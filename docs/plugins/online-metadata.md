@@ -124,3 +124,14 @@ Place each block directive on its own line. The preview assembles the NFO using
 the current drafts, and **Save** in Options persists the templates. The NFO
 preview uses DOS code page 437 and fits up to 80 columns without wrapping.
 Generated files retain their UTF-8 encoding.
+
+## Translating template values
+
+GenDesc requires the Translation plugin. If the plugin is installed but disabled, Options
+asks whether to enable both plugins together. Choose Google Cloud Translation, DeepL API Free,
+DeepL API Pro or Microsoft Translator on the **Translations** Options page. The page shows
+the environment variable to configure for the selected provider.
+
+Use `{{ Plot | translate }}` to translate a value into the selected template's language.
+Only marked values are sent during generation. The editor preview uses sample data and
+performs no Google requests. Lithuanian defaults mark plot and requirements text.

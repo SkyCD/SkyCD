@@ -3,12 +3,16 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Xml.Linq;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.FileFormat.Html.Export;
 using SkyCD.Plugin.FileFormat.Json;
+using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.FileFormat.Markdown.Export;
+using SkyCD.Plugin.FileFormat.Xml.Export;
+using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.FileFormats;
 using Xunit;
@@ -19,31 +23,52 @@ namespace SkyCD.App.Tests;
 public sealed class ExportFormatTests
 {
     [Fact]
-    public void GetExportFormats_ListsOnlyWriteOnlyExporters()
+    public void GetExportFilters_ExcludesCatalogSaveFormats()
     {
         var manager = new FileFormatManager(
-            [new JsonCatalogPlugin(), new HtmlCatalogExportPlugin(), new MarkdownCatalogExportPlugin()]);
+            [new JsonCatalogPlugin(), new LegacyScdBinaryPlugin(),
+                new HtmlCatalogExportPlugin(), new MarkdownCatalogExportPlugin()]);
 
-        var exports = manager.GetExportFormats();
+        var filters = manager.GetExportFilters(out var exports);
 
-        Assert.Equal(["skycd-html", "skycd-md"],
-            exports.Select(format => format.FormatId).OrderBy(id => id, StringComparer.Ordinal));
-        Assert.DoesNotContain(exports, format => format.CanRead);
-        Assert.All(exports, format => Assert.True(format.CanWrite));
+        Assert.Equal(["skycd-html", "skycd-md"], exports.Select(format => format.FormatId));
+        Assert.Equal(["*.html", "*.md"], filters.Select(filter => filter.Patterns![0]));
+        Assert.Contains(manager.GetSaveFormats(), format => format.FormatId == "legacy-scd-binary");
     }
 
-    [Fact]
-    public void GetExportFiltersFor_LimitsThePickerToTheChosenFormat()
+    [Theory]
+    [InlineData("skycd-xml-catalog", "Broken_X_Database")]
+    [InlineData("skycd-xml-list", "ItemList")]
+    public async Task ExportingXmlUsesTheFormatSelectedInThePicker(string formatId, string rootName)
     {
-        var manager = new FileFormatManager(
-            [new JsonCatalogPlugin(), new HtmlCatalogExportPlugin(), new MarkdownCatalogExportPlugin()]);
+        var service = new CatalogSaveService(new FileFormatManager(
+            [new XmlCatalogExportPlugin(), new XmlListExportPlugin()]));
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("export.xml");
 
-        var filters = manager.GetExportFiltersFor("skycd-md");
+        var saved = await service.ExportAsync(target, formatId, BuildDocuments(), [], _ => Task.FromResult(true));
 
-        var single = Assert.Single(filters);
-        Assert.Contains("*.md", single.Patterns ?? []);
-        Assert.Empty(manager.GetExportFiltersFor("skycd-json"));
-        Assert.Empty(manager.GetExportFiltersFor("unknown-format"));
+        Assert.True(saved);
+        Assert.Equal(rootName, XDocument.Load(target).Root?.Name.LocalName);
+    }
+
+    [Theory]
+    [InlineData("export.scd", "skycd-html")]
+    [InlineData("export.scd", null)]
+    [InlineData("export.xml", null)]
+    public async Task InvalidOrAmbiguousExportTargetIsLeftUntouched(string fileName, string? selectedFormatId)
+    {
+        var service = new CatalogSaveService(new FileFormatManager(
+            [new LegacyScdBinaryPlugin(), new HtmlCatalogExportPlugin(),
+                new XmlCatalogExportPlugin(), new XmlListExportPlugin()]));
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath(fileName);
+        await File.WriteAllTextAsync(target, "original");
+
+        await Assert.ThrowsAsync<UnsupportedFileFormatException>(async () =>
+            await service.ExportAsync(target, selectedFormatId, BuildDocuments(), [], _ => Task.FromResult(true)));
+
+        Assert.Equal("original", await File.ReadAllTextAsync(target));
     }
 
     [Fact]
@@ -54,7 +79,7 @@ public sealed class ExportFormatTests
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath("export.html");
         var preview = default(CatalogSavePreview);
-        var saved = await service.SaveAsync(target, BuildDocuments(), [], assessed =>
+        var saved = await service.ExportAsync(target, null, BuildDocuments(), [], assessed =>
         {
             preview = assessed;
             return Task.FromResult(true);
@@ -75,7 +100,7 @@ public sealed class ExportFormatTests
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath("export.html");
         await File.WriteAllTextAsync(target, "original");
-        var saved = await service.SaveAsync(target, BuildDocuments(), [],
+        var saved = await service.ExportAsync(target, "skycd-html", BuildDocuments(), [],
             _ => Task.FromResult(false));
 
         Assert.False(saved);

@@ -47,6 +47,10 @@ public sealed class DiscoveredPluginFactory
             IconFrames = PluginIconResolver.ReadFrames(assembly),
             FileName = metadata.FileName,
             AssemblyLocation = assembly.Location,
+            RequiredPluginIds = assembly.GetCustomAttributes<RequiredPluginAttribute>()
+                .Select(attribute => attribute.PluginId)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray(),
             Capabilities = capabilities
         };
     }

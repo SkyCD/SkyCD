@@ -193,8 +193,8 @@ internal static class BuiltInTemplates
             ])
     ];
 
-    private static readonly IReadOnlyList<TemplateInfo> Catalog = CreateCatalog();
-    private static readonly IReadOnlyDictionary<string, TemplateInfo> BeforeBlockIndent = Catalog
+    private static readonly IReadOnlyList<TemplateInfo> BeforeTranslation = CreateCatalog();
+    private static readonly IReadOnlyDictionary<string, TemplateInfo> BeforeBlockIndent = BeforeTranslation
         .Where(template => template.IsNfo || template.Kind == TemplateInfo.NfoLayoutKind)
         .Select(template => template with
         {
@@ -202,6 +202,14 @@ internal static class BuiltInTemplates
                 .Replace("\n  {{ block ", "\n{{ block ", StringComparison.Ordinal)
         })
         .ToDictionary(template => template.Id, StringComparer.OrdinalIgnoreCase);
+    private static readonly IReadOnlyList<TemplateInfo> Catalog = BeforeTranslation.Select(template =>
+        template.Language == "lt"
+            ? template with
+            {
+                Body = template.Body.Replace("{{ Plot }}", "{{ Plot | translate }}", StringComparison.Ordinal)
+                    .Replace("{{ Requirements }}", "{{ Requirements | translate }}", StringComparison.Ordinal)
+            }
+            : template).ToArray();
     private static readonly IReadOnlyDictionary<string, TemplateInfo> LegacyNfos = Categories
         .SelectMany(category => new[]
         {
@@ -212,9 +220,10 @@ internal static class BuiltInTemplates
 
     public static IReadOnlyList<TemplateInfo> All() => Catalog;
 
-    internal static bool IsUntouchedLegacyNfo(TemplateInfo template) =>
+    internal static bool IsUntouchedOlderTemplate(TemplateInfo template) =>
         (LegacyNfos.TryGetValue(template.Id, out var legacy) && template == legacy) ||
-        (BeforeBlockIndent.TryGetValue(template.Id, out var unindented) && template == unindented);
+        (BeforeBlockIndent.TryGetValue(template.Id, out var unindented) && template == unindented) ||
+        template.Language == "lt" && BeforeTranslation.Contains(template) && !Catalog.Contains(template);
 
     private static IReadOnlyList<TemplateInfo> CreateCatalog()
     {

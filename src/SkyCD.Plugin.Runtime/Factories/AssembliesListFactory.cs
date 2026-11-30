@@ -130,7 +130,10 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
         // paths listed here, so a top-level-only set hides every capability below the root.
         foreach (var candidate in Directory.GetFiles(directory, "*.dll", SearchOption.AllDirectories))
         {
-            AddIfFile(paths, Path.GetFullPath(candidate));
+            if (!PluginLoadContext.IsSharedHostAssembly(Path.GetFileNameWithoutExtension(candidate)))
+            {
+                AddIfFile(paths, Path.GetFullPath(candidate));
+            }
         }
 
         return new PathAssemblyResolver(paths);
