@@ -101,6 +101,28 @@ public class TemplateStoreTests
     }
 
     [Fact]
+    public void SeedingUpgradesUntouchedNfosAndKeepsEditedTemplates()
+    {
+        using var workspace = new TestWorkspace();
+        var builtIns = TemplateStore.Load(null);
+        var layout = builtIns.FindNfoLayout(TemplateInfo.DefaultSite)!;
+        var bundled = builtIns.Find("default-nfo-movie")!;
+        var legacy = bundled with
+        {
+            Body = NfoTemplateInheritance.Compose(bundled.Body, layout.Body, bundled.Site).TrimEnd('\n')
+        };
+        var edited = builtIns.Find("default-nfo-tv")! with { Body = "A custom NFO" };
+        var oldPath = workspace.CreateFile(legacy.Id + ".tpl", System.Text.Encoding.UTF8.GetBytes(legacy.ToFileContent()));
+        var editedPath = workspace.CreateFile(edited.Id + ".tpl", System.Text.Encoding.UTF8.GetBytes(edited.ToFileContent()));
+
+        var store = GenDescTemplatePaths.LoadAndSeed(workspace.Root);
+
+        Assert.Equal(bundled, store.Find(bundled.Id));
+        Assert.Equal(bundled.ToFileContent(), File.ReadAllText(oldPath));
+        Assert.Equal(edited.ToFileContent(), File.ReadAllText(editedPath));
+    }
+
+    [Fact]
     public void ExplicitIdWinsOnlyWhenTheKindMatches()
     {
         var store = new TemplateStore(

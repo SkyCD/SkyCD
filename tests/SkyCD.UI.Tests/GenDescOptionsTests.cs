@@ -62,6 +62,9 @@ public sealed class GenDescOptionsTests
                 var treeScroll = Assert.Single(tree.GetVisualDescendants().OfType<ScrollViewer>());
                 Assert.True(treeScroll.Extent.Height > treeScroll.Viewport.Height);
                 Assert.Contains(editor, window.GetVisualDescendants());
+                Assert.IsType<Border>(editor.GetVisualParent());
+                var mimeTypes = Assert.IsAssignableFrom<Control>(view.FindControl<Control>("TemplateMimeTypes"));
+                Assert.True(mimeTypes.IsEffectivelyVisible);
                 Assert.True(preview.IsEffectivelyVisible);
                 Assert.True(preview.TranslatePoint(default, view)!.Value.Y > editor.TranslatePoint(default, view)!.Value.Y);
                 Assert.NotEmpty(editor.GetVisualChildren());

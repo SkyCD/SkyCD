@@ -63,14 +63,17 @@ public class BuiltInTemplatesTests
             {
                 Assert.DoesNotContain("[b]", template.Body);
                 Assert.DoesNotContain("[i]", template.Body);
-                Assert.Contains(new string('-', 60), template.Body);
+                Assert.True(NfoTemplateInheritance.UsesLayout(template.Body));
             }
-            else
+            else if (template.Kind == TemplateInfo.DescriptionKind)
             {
                 Assert.Contains("[b]", template.Body);
                 Assert.Contains("[i]", template.Body);
             }
         }
+
+        var layout = Assert.Single(BuiltInTemplates.All(), template => template.Kind == TemplateInfo.NfoLayoutKind);
+        Assert.Contains(new string('-', 60), layout.Body);
     }
 
     [Fact]
@@ -79,7 +82,7 @@ public class BuiltInTemplatesTests
         var template = BuiltInTemplates.All().Single(candidate => candidate.Id == "default-nfo-movie");
         var facts = SampleMovieFacts();
 
-        var lines = TemplateEngine.Render(template.Body, facts).Split('\n');
+        var lines = RenderNfo(template, facts).Split('\n');
 
         Assert.Equal("Example Movie (2024)", lines[0]);
         Assert.Equal(new string('-', 60), lines[1]);
@@ -102,12 +105,18 @@ public class BuiltInTemplatesTests
         facts.Force("Title", "Bare Movie");
         facts.Force("FileName", "Bare.Movie.mkv");
 
-        var rendered = TemplateEngine.Render(template.Body, facts);
+        var rendered = RenderNfo(template, facts);
 
         Assert.DoesNotContain("Year:", rendered);
         Assert.DoesNotContain("Genre:", rendered);
         Assert.Contains("File: Bare.Movie.mkv", rendered);
         Assert.DoesNotContain("\n\n\n", rendered);
+    }
+
+    private static string RenderNfo(TemplateInfo template, DescriptionFacts facts)
+    {
+        var layout = BuiltInTemplates.All().Single(candidate => candidate.Id == BuiltInTemplates.DefaultLayoutId);
+        return TemplateEngine.Render(NfoTemplateInheritance.Compose(template.Body, layout.Body, template.Site), facts);
     }
 
     [Fact]

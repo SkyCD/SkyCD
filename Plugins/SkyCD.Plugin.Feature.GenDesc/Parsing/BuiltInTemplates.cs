@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using SkyCD.Plugin.Feature.GenDesc.Models;
 
@@ -12,6 +13,9 @@ namespace SkyCD.Plugin.Feature.GenDesc.Parsing;
 /// </summary>
 internal static class BuiltInTemplates
 {
+    internal const string DefaultLayoutId = "default-nfo-layout";
+    private const string TitleLine = "{{ default(\"Title\", Name) }}{{ if Year }} ({{ Year }}){{ end }}";
+    private static readonly string NfoHeader = TitleLine + "\n" + new string('-', 60) + "\n\n";
     private sealed record Field(string Key, string English, string Lithuanian, bool List = false, bool Paragraph = false);
 
     private sealed record Category(string Key, string Name, string Mime, string Extensions, Field[] Fields);
@@ -189,19 +193,42 @@ internal static class BuiltInTemplates
             ])
     ];
 
-    public static IReadOnlyList<TemplateInfo> All()
+    private static readonly IReadOnlyList<TemplateInfo> Catalog = CreateCatalog();
+    private static readonly IReadOnlyDictionary<string, TemplateInfo> LegacyNfos = Categories
+        .SelectMany(category => new[]
+        {
+            Create(TemplateInfo.NfoKind, category, "en", lithuanian: false),
+            Create(TemplateInfo.NfoKind, category, "lt", lithuanian: true)
+        })
+        .ToDictionary(template => template.Id, StringComparer.OrdinalIgnoreCase);
+
+    public static IReadOnlyList<TemplateInfo> All() => Catalog;
+
+    internal static bool IsUntouchedLegacyNfo(TemplateInfo template) =>
+        LegacyNfos.TryGetValue(template.Id, out var legacy) && template == legacy;
+
+    private static IReadOnlyList<TemplateInfo> CreateCatalog()
     {
         var templates = new List<TemplateInfo>();
         foreach (var category in Categories)
         {
-            templates.Add(Create(TemplateInfo.NfoKind, category, "en", lithuanian: false));
+            templates.Add(InheritLayout(Create(TemplateInfo.NfoKind, category, "en", lithuanian: false)));
             templates.Add(Create(TemplateInfo.DescriptionKind, category, "en", lithuanian: false));
-            templates.Add(Create(TemplateInfo.NfoKind, category, "lt", lithuanian: true));
+            templates.Add(InheritLayout(Create(TemplateInfo.NfoKind, category, "lt", lithuanian: true)));
             templates.Add(Create(TemplateInfo.DescriptionKind, category, "lt", lithuanian: true));
         }
 
+        templates.Add(new TemplateInfo(DefaultLayoutId, TemplateInfo.NfoLayoutKind, TemplateInfo.GeneralCategory,
+            "en", TemplateInfo.DefaultSite, "1", string.Empty, string.Empty,
+            "{{ block header }}\n" + NfoHeader + "{{ endblock }}\n" +
+            "{{ block body }}\n{{ endblock }}\n{{ block footer }}\n{{ endblock }}"));
         return templates;
     }
+
+    private static TemplateInfo InheritLayout(TemplateInfo template) => template with
+    {
+        Body = "{{ extends }}\n{{ block body }}\n" + template.Body[NfoHeader.Length..] + "\n{{ endblock }}"
+    };
 
     private static TemplateInfo Create(string kind, Category category, string language, bool lithuanian)
     {
@@ -223,9 +250,7 @@ internal static class BuiltInTemplates
         var bbCode = !string.Equals(kind, TemplateInfo.NfoKind, StringComparison.Ordinal);
         var builder = new StringBuilder();
         builder.Append(bbCode ? "[b]" : string.Empty);
-        builder.Append("{{ default(\"Title\", Name) }}");
-        builder.Append("{{ if Year }} ({{ Year }}){{ end }}");
-        builder.Append(bbCode ? "[/b]\n\n" : "\n" + new string('-', 60) + "\n\n");
+        builder.Append(bbCode ? TitleLine + "[/b]\n\n" : NfoHeader);
 
         foreach (var field in category.Fields)
         {
