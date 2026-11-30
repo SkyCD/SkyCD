@@ -1,13 +1,16 @@
-using Avalonia;
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace SkyCD.Presentation.ViewModels;
 
-/// <summary>One Options sidebar row: a non-selectable group header or a selectable category.</summary>
-public sealed record OptionsSidebarEntry(string Title, OptionsSettingCategory? Category, int Depth = 0)
+public sealed partial class OptionsSidebarEntry(
+    string title, OptionsSettingCategory? category, OptionsSidebarEntry? parent = null) : ObservableObject
 {
-    public bool IsGroupHeader => Category is null;
+    [ObservableProperty] private bool isExpanded = true;
 
-    public Thickness RowMargin => IsGroupHeader
-        ? new Thickness(8, 8, 8, 2)
-        : new Thickness(Depth > 0 ? 24 : 8, 5, 8, 5);
+    public string Title { get; } = title;
+    public OptionsSettingCategory? Category { get; } = category;
+    public OptionsSidebarEntry? Parent { get; } = parent;
+    public int Depth => Parent is null ? 0 : 1;
+    public bool IsGroupHeader => Category is null;
+    public bool IsChild => Parent is not null;
 }

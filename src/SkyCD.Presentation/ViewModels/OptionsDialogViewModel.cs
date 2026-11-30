@@ -149,6 +149,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
     [ObservableProperty] private OptionsSidebarEntry? selectedSidebarEntry;
 
     private bool isSynchronizingSidebarSelection;
+    private readonly Dictionary<string, OptionsSidebarEntry> sidebarGroups = new(StringComparer.OrdinalIgnoreCase);
 
     [ObservableProperty] private int mcpPort = 8765;
 
@@ -737,6 +738,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         if (isSynchronizingSidebarSelection || value is null) return;
         if (value.IsGroupHeader)
         {
+            value.IsExpanded = true;
             var firstChild = SidebarEntries
                 .SkipWhile(entry => !ReferenceEquals(entry, value))
                 .Skip(1)
@@ -762,6 +764,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
             ? null
             : SidebarEntries.FirstOrDefault(item => item.Category is { } candidate && candidate.Id == category.Id);
         if (ReferenceEquals(entry, SelectedSidebarEntry)) return;
+        if (entry?.Parent is { } parent) parent.IsExpanded = true;
         isSynchronizingSidebarSelection = true;
         try { SelectedSidebarEntry = entry; } finally { isSynchronizingSidebarSelection = false; }
     }
@@ -836,10 +839,24 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
             if (category.Group is { } group)
             {
                 if (!emittedGroups.Add(group)) continue;
-                entries.Add(new OptionsSidebarEntry(group, null));
+                OptionsSidebarEntry header;
+                if (!string.IsNullOrWhiteSpace(SettingsSearchText))
+                {
+                    header = new OptionsSidebarEntry(group, null);
+                }
+                else if (sidebarGroups.TryGetValue(group, out var existingHeader))
+                {
+                    header = existingHeader;
+                }
+                else
+                {
+                    header = new OptionsSidebarEntry(group, null);
+                    sidebarGroups.Add(group, header);
+                }
+                entries.Add(header);
                 entries.AddRange(FilteredSettingCategories
                     .Where(child => string.Equals(child.Group, group, StringComparison.OrdinalIgnoreCase))
-                    .Select(child => new OptionsSidebarEntry(child.Title, child, Depth: 1)));
+                    .Select(child => new OptionsSidebarEntry(child.Title, child, header)));
             }
             else
             {

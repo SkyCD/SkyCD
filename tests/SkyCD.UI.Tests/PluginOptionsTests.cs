@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -293,6 +294,45 @@ public sealed class PluginOptionsTests : IDisposable
         vm.SettingsSearchText = "Metadata";
         Assert.Empty(vm.SidebarEntries);
         Assert.Null(vm.SelectedSidebarEntry);
+    }
+
+    [AvaloniaFact]
+    public void Sidebar_GroupTogglesExpandAndCollapseIndependently()
+    {
+        using var vm = CreateViewModel();
+        var groups = vm.SidebarEntries.Where(entry => entry.IsGroupHeader).Take(2).ToArray();
+        Assert.Equal(2, groups.Length);
+        var window = new OptionsWindow { DataContext = vm };
+        window.Show();
+        try
+        {
+            var list = window.FindControl<ListBox>("SettingsCategoriesList")!;
+            var selected = vm.SelectedSettingCategory;
+            ClickGroup(groups[0]);
+            Assert.False(groups[0].IsExpanded);
+            Assert.True(groups[1].IsExpanded);
+            ClickGroup(groups[1]);
+            Assert.False(groups[0].IsExpanded);
+            Assert.False(groups[1].IsExpanded);
+            ClickGroup(groups[0]);
+            Assert.True(groups[0].IsExpanded);
+            Assert.False(groups[1].IsExpanded);
+            Assert.Same(selected, vm.SelectedSettingCategory);
+
+            void ClickGroup(OptionsSidebarEntry group)
+            {
+                var index = vm.SidebarEntries.IndexOf(group);
+                list.ScrollIntoView(index);
+                Dispatcher.UIThread.RunJobs();
+                var container = Assert.IsType<ListBoxItem>(list.ContainerFromIndex(index));
+                var toggle = Assert.Single(container.GetVisualDescendants().OfType<ToggleButton>());
+                var point = toggle.TranslatePoint(new Rect(toggle.Bounds.Size).Center, window)!.Value;
+                window.MouseDown(point, MouseButton.Left);
+                window.MouseUp(point, MouseButton.Left);
+                Dispatcher.UIThread.RunJobs();
+            }
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]
