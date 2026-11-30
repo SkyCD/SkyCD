@@ -48,7 +48,7 @@ public static class GenDescRenderer
 
         if (translator is null)
         {
-            throw new GenDescGenerationException("the template requires an enabled Google Translation plugin");
+            throw new GenDescGenerationException("the template requires an enabled Translation plugin");
         }
 
         var inputs = new List<string>(marked);

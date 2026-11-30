@@ -901,11 +901,12 @@
           "SkyCD.UI": "[1.0.0, )"
         }
       },
-      "skycd.plugin.feature.googletranslation": {
+      "skycd.plugin.feature.translation": {
         "type": "Project",
         "dependencies": {
           "SkyCD.GenDesc.Translation": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.4, 3.0.0-alpha.4]"
+          "SkyCD.SDK": "[3.0.0-alpha.4, 3.0.0-alpha.4]",
+          "SkyCD.UI": "[1.0.0, )"
         }
       },
       "skycd.plugin.host": {

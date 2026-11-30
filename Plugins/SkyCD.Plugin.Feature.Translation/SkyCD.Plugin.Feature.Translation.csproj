@@ -4,12 +4,13 @@
         <Nullable>enable</Nullable>
         <Company>SkyCD</Company>
         <Authors>SkyCD</Authors>
-        <AssemblyTitle>Google Translation</AssemblyTitle>
-        <Description>Translates selected GenDesc template values using Google Cloud Translation.</Description>
+        <AssemblyTitle>Translation</AssemblyTitle>
+        <Description>Translates selected GenDesc template values with a configurable translation provider.</Description>
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]" />
         <ProjectReference Include="../../src/SkyCD.GenDesc.Translation/SkyCD.GenDesc.Translation.csproj" />
+        <ProjectReference Include="../../src/SkyCD.UI/SkyCD.UI.csproj" />
         <InternalsVisibleTo Include="SkyCD.Plugin.Feature.GenDesc.Tests" />
     </ItemGroup>
 </Project>

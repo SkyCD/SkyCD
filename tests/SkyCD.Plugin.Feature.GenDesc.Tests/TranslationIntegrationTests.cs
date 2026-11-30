@@ -11,7 +11,7 @@ using CommandDotNet;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Couchbase;
 using SkyCD.GenDesc.Translation;
-using SkyCD.Plugin.Feature.GoogleTranslation;
+using SkyCD.Plugin.Feature.Translation;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
@@ -21,13 +21,18 @@ using Xunit;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Tests;
 
-public sealed class GoogleTranslationIntegrationTests
+public sealed class TranslationIntegrationTests
 {
-    [Fact]
-    public async Task ProviderSendsPlainTextAsAnAuthenticatedPost()
+    [Theory]
+    [InlineData("google", "https://translation.googleapis.com/language/translate/v2")]
+    [InlineData("deepl-free", "https://api-free.deepl.com/v2/translate")]
+    [InlineData("deepl-pro", "https://api.deepl.com/v2/translate")]
+    [InlineData("azure", "https://api.cognitive.microsofttranslator.com/translate?api-version=3.0&to=lt")]
+    public async Task ProviderSendsPlainTextAsAnAuthenticatedPost(string backend, string endpoint)
     {
-        using var client = new HttpClient(new GoogleHandler());
-        var provider = new GoogleTranslationPlugin(client, () => "test-key");
+        using var client = new HttpClient(new TranslationHandler(backend, endpoint));
+        var provider = new TranslationPlugin(client, _ => "test-key");
+        provider.ApplySettings(new System.Collections.Generic.Dictionary<string, string?> { ["backend"] = backend });
 
         var result = await provider.TranslateAsync(["Story"], "lt", CancellationToken.None);
 
@@ -54,7 +59,7 @@ public sealed class GoogleTranslationIntegrationTests
         manager.Discover(pluginRoot, new Version(3, 0, 0));
         Assert.DoesNotContain(manager.Plugins, plugin => plugin.Id == "skycd.ai-gendesc");
 
-        CopyPlugin(typeof(GoogleTranslationPlugin), "GoogleTranslation");
+        CopyPlugin(typeof(TranslationPlugin), "Translation");
         manager.Discover(pluginRoot, new Version(3, 0, 0));
         manager.SavePluginEnabledStates([(IGenDescTranslator.ProviderId, false)]);
         manager.Discover(pluginRoot, new Version(3, 0, 0));
@@ -80,21 +85,41 @@ public sealed class GoogleTranslationIntegrationTests
         }
     }
 
-    private sealed class GoogleHandler : HttpMessageHandler
+    private sealed class TranslationHandler(string backend, string endpoint) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
             Assert.Equal(HttpMethod.Post, request.Method);
-            Assert.Equal("https://translation.googleapis.com/language/translate/v2", request.RequestUri!.AbsoluteUri);
-            Assert.Equal("test-key", Assert.Single(request.Headers.GetValues("x-goog-api-key")));
+            Assert.Equal(endpoint, request.RequestUri!.AbsoluteUri);
             using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
-            Assert.Equal("lt", body.RootElement.GetProperty("target").GetString());
-            Assert.Equal("text", body.RootElement.GetProperty("format").GetString());
-            Assert.Equal("Story", body.RootElement.GetProperty("q")[0].GetString());
+            var root = body.RootElement;
+            string response;
+            switch (backend)
+            {
+                case "azure":
+                    Assert.Equal("test-key", Assert.Single(request.Headers.GetValues("Ocp-Apim-Subscription-Key")));
+                    Assert.Equal("Story", root[0].GetProperty("Text").GetString());
+                    response = """[{"translations":[{"text":"Istorija","to":"lt"}]}]""";
+                    break;
+                case "deepl-free":
+                case "deepl-pro":
+                    Assert.Equal("DeepL-Auth-Key test-key", Assert.Single(request.Headers.GetValues("Authorization")));
+                    Assert.Equal("LT", root.GetProperty("target_lang").GetString());
+                    Assert.Equal("Story", root.GetProperty("text")[0].GetString());
+                    response = """{"translations":[{"text":"Istorija"}]}""";
+                    break;
+                default:
+                    Assert.Equal("test-key", Assert.Single(request.Headers.GetValues("x-goog-api-key")));
+                    Assert.Equal("lt", root.GetProperty("target").GetString());
+                    Assert.Equal("text", root.GetProperty("format").GetString());
+                    Assert.Equal("Story", root.GetProperty("q")[0].GetString());
+                    response = """{"data":{"translations":[{"translatedText":"Istorija"}]}}""";
+                    break;
+            }
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent("""{"data":{"translations":[{"translatedText":"Istorija"}]}}""")
+                Content = new StringContent(response)
             };
         }
     }

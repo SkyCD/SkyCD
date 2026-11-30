@@ -6,7 +6,7 @@ namespace SkyCD.GenDesc.Translation;
 
 public interface IGenDescTranslator
 {
-    public const string ProviderId = "skycd.google-translation";
+    public const string ProviderId = "skycd.translation";
 
     Task<IReadOnlyList<string>> TranslateAsync(IReadOnlyList<string> values, string language,
         CancellationToken cancellationToken);

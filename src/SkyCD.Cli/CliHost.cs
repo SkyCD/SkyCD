@@ -25,6 +25,7 @@ using SkyCD.SDK.Capabilities.Accounts;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Plugin.Runtime.Discovery;
+using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Core.Versioning;
@@ -119,6 +120,7 @@ public sealed class CliHost(
                 var hostVersionProvider = ServiceProvider.Resolve<HostVersionProvider>();
                 pluginManager.Discover(pluginPath ?? string.Empty, hostVersionProvider.Current);
                 ServiceProvider.ReregisterPluginsService();
+                ServiceProvider.Resolve<PluginConfigurationManager>().RefreshConsumers();
             }
 
             discoveredPlugins = pluginManager.Plugins.ToArray();
