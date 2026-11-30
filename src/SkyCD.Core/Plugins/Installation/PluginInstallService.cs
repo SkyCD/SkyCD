@@ -68,14 +68,27 @@ public sealed class PluginInstallService(
             return IdempotentResult(existingPending);
         }
 
-        store.CleanStaging(ProtectedStagingDirectories());
+        string operationDirectory;
+        try
+        {
+            lock (stagingGate)
+            {
+                store.CleanStaging(ProtectedStagingDirectories());
+                operationDirectory = layout.CreateOperationStagingDirectory();
+                activeOperationDirectories.Add(operationDirectory);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return StagingStorageFailure(requestedId, exception);
+        }
 
-        var operationDirectory = layout.CreateOperationStagingDirectory();
-        MarkOperationActive(operationDirectory);
+        var pluginId = requestedId;
         try
         {
             var plan = await stager.PrepareAsync(request, operationDirectory, cancellationToken)
                 .ConfigureAwait(false);
+            pluginId = plan.Entry.PluginId;
 
             // Two package ids can resolve to the same plugin id; the second lock keeps staging serialized per
             // identity so a pending marker is never written concurrently.
@@ -143,8 +156,12 @@ public sealed class PluginInstallService(
             PluginInstallStore.TryDeleteDirectory(operationDirectory);
             logger.LogWarning("Rejected plugin package {PackageId} {Version}: {Reason}",
                 request.NormalizedPackageId, request.NormalizedVersion, exception.Reason);
-            var pluginId = store.TryReadPending(requestedId)?.PluginId ?? requestedId;
             return Failure(exception.Reason, exception.Message, pluginId);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            PluginInstallStore.TryDeleteDirectory(operationDirectory);
+            return StagingStorageFailure(pluginId, exception);
         }
         catch (OperationCanceledException)
         {
@@ -154,7 +171,6 @@ public sealed class PluginInstallService(
                 throw;
             }
 
-            var pluginId = store.TryReadPending(requestedId)?.PluginId ?? requestedId;
             return Failure(PluginInstallFailureReason.DownloadFailed, "The package download timed out.", pluginId);
         }
         finally
@@ -182,7 +198,11 @@ public sealed class PluginInstallService(
             }
 
             PruneBackups();
-            store.CleanStaging(ProtectedStagingDirectories());
+            lock (stagingGate)
+            {
+                store.CleanStaging(ProtectedStagingDirectories());
+            }
+
             return results;
         }
         finally
@@ -729,20 +749,8 @@ public sealed class PluginInstallService(
             .Where(static pending => pending?.StagedPath is not null)
             .Select(static pending => pending!.StagedPath!)
             .ToList();
-        lock (stagingGate)
-        {
-            protectedDirectories.AddRange(activeOperationDirectories);
-        }
-
+        protectedDirectories.AddRange(activeOperationDirectories);
         return protectedDirectories;
-    }
-
-    private void MarkOperationActive(string operationDirectory)
-    {
-        lock (stagingGate)
-        {
-            activeOperationDirectories.Add(operationDirectory);
-        }
     }
 
     private void UnmarkOperationActive(string operationDirectory)
@@ -765,6 +773,14 @@ public sealed class PluginInstallService(
 
     private PluginInstallResult Failure(PluginInstallFailureReason reason, string message, string pluginId) =>
         Failure(reason, message, pluginId, store.TryReadPending(pluginId));
+
+    private PluginInstallResult StagingStorageFailure(string pluginId, Exception exception)
+    {
+        logger.LogWarning(exception, "Could not stage plugin {PluginId} in {StagingRoot}", pluginId, layout.StagingRoot);
+        return Failure(PluginInstallFailureReason.DestinationUnavailable,
+            $"Plugin '{pluginId}' could not be staged. Check that SkyCD can read and write its plugin folders.",
+            pluginId);
+    }
 
     private PluginInstallResult Failure(PluginInstallFailureReason reason, string message, string pluginId,
         PluginInstallOperation? pending)

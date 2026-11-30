@@ -80,6 +80,43 @@ public sealed class PluginStagedInstallTests : IDisposable
     }
 
     [Fact]
+    public async Task Install_IgnoresAnObstructedLegacyTemporaryMarker()
+    {
+        var feed = new FakeNuGetFeed();
+        feed.AddPackage(PackageId, "1.0.0", Package(PluginId, "1.0.0"));
+        var installer = CreateInstaller(feed);
+        var pendingPath = installer.Layout.ResolvePendingPath(PluginId);
+        Directory.CreateDirectory(pendingPath + ".tmp");
+
+        var result = await installer.StageInstallAsync(Request("1.0.0"));
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.True(File.Exists(pendingPath));
+    }
+
+    [Fact]
+    public async Task Install_ReturnsStorageFailureAndCleansUpWhenPendingMarkerCannotBeWritten()
+    {
+        var feed = new FakeNuGetFeed();
+        feed.AddPackage(PackageId, "1.0.0", Package(PluginId, "1.0.0"));
+        var installer = CreateInstaller(feed);
+        var pendingPath = installer.Layout.ResolvePendingPath(PluginId);
+        Directory.CreateDirectory(pendingPath);
+
+        var result = await installer.StageInstallAsync(Request("1.0.0"));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(PluginInstallFailureReason.DestinationUnavailable, result.FailureReason);
+        Assert.Empty(OperationStagingDirectories(installer));
+        Assert.Empty(Directory.EnumerateFiles(Path.GetDirectoryName(pendingPath)!));
+
+        Directory.Delete(pendingPath);
+        var retry = await installer.StageInstallAsync(Request("1.0.0"));
+
+        Assert.True(retry.IsSuccess, retry.Message);
+    }
+
+    [Fact]
     public async Task FreshInstall_StagesOutsideDiscovery_AndActivatesOnlyOnRestart()
     {
         var feed = new FakeNuGetFeed();
