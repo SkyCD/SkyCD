@@ -1048,9 +1048,13 @@
 
                     <Grid Grid.Row="2" IsVisible="{Binding ShowMimeTypesSection}"
                           RowDefinitions="Auto,*" RowSpacing="{DynamicResource SkySpaceSm}">
-                        <TextBox Text="{Binding MimeTypeFilter, UpdateSourceTrigger=PropertyChanged}"
-                                 PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.SearchMimeTypes}}"
-                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SearchMimeTypes}}" />
+                        <StackPanel Spacing="{DynamicResource SkySpaceXs}">
+                            <TextBox Text="{Binding MimeTypeFilter, UpdateSourceTrigger=PropertyChanged}"
+                                     PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.SearchMimeTypes}}"
+                                     AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SearchMimeTypes}}" />
+                            <CheckBox IsChecked="{Binding IncludeMimeTypesWithoutExtensions}"
+                                      Content="{i18n:Translate {x:Static i18n:UiKeys.IncludeMimeTypesWithoutExtensions}}" />
+                        </StackPanel>
                         <Border Grid.Row="1" BorderBrush="{DynamicResource ThemeBorderLowBrush}" BorderThickness="1">
                             <Grid RowDefinitions="Auto,*">
                                 <Border BorderBrush="{DynamicResource ThemeBorderLowBrush}" BorderThickness="0,0,0,1"

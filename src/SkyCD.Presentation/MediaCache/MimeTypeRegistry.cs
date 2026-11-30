@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -96,6 +97,19 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
                 ? list.EnumerateArray().Select(value => NormalizeExtension(value.GetString())).OfType<string>()
                 : [];
             types[entry.Name] = extensions.ToHashSet(StringComparer.Ordinal);
+        }
+
+        // Pinned Debian media-types 13.0.0 snapshot. Its public-domain mappings augment mime-db.
+        using var debianStream = typeof(MimeTypeRegistry).Assembly.GetManifestResourceStream(
+            "SkyCD.Presentation.MediaCache.debian-mime.types")!;
+        using var debian = new StreamReader(debianStream);
+        while (debian.ReadLine() is { } line)
+        {
+            var fields = line.Split('#', 2)[0].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            if (fields.Length > 1)
+            {
+                AddDescriptor(types, [fields[0]], fields.Skip(1));
+            }
         }
 
         foreach (var entry in FileMimeTypeResolver.RegisteredExtensions)

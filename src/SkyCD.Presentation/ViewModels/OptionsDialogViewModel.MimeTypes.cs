@@ -12,6 +12,7 @@ public partial class OptionsDialogViewModel
     private IMimeTypeRegistry? mimeTypeRegistry;
 
     [ObservableProperty] private string mimeTypeFilter = string.Empty;
+    [ObservableProperty] private bool includeMimeTypesWithoutExtensions;
 
     public bool ShowMimeTypesSection => CurrentCategory.Id == MimeTypesCategoryId && IsCurrentCategoryVisibleInSearch;
 
@@ -21,6 +22,7 @@ public partial class OptionsDialogViewModel
         {
             var query = MimeTypeFilter.Trim();
             return (mimeTypeRegistry?.GetMimeTypes() ?? [])
+                .Where(item => IncludeMimeTypesWithoutExtensions || item.Extensions.Count > 0)
                 .Where(item => item.MimeType.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                     item.Extensions.Any(extension => extension.Contains(query, StringComparison.OrdinalIgnoreCase)))
                 .Select(item => new MimeTypeOptionRow(item.MimeType, string.Join(", ", item.Extensions)))
@@ -41,4 +43,5 @@ public partial class OptionsDialogViewModel
     }
 
     partial void OnMimeTypeFilterChanged(string value) => OnPropertyChanged(nameof(FilteredMimeTypes));
+    partial void OnIncludeMimeTypesWithoutExtensionsChanged(bool value) => OnPropertyChanged(nameof(FilteredMimeTypes));
 }

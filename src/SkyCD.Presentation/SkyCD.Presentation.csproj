@@ -27,6 +27,7 @@
     </PropertyGroup>
     <ItemGroup>
         <EmbeddedResource Include="MediaCache/mime-db.json" />
+        <EmbeddedResource Include="MediaCache/debian-mime.types" />
     </ItemGroup>
     <ItemGroup>
         <!-- Test seam: FTPS certificate trust policy injection (see FtpCatalogConnector). -->

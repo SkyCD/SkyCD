@@ -22,12 +22,17 @@ public sealed class OptionsMimeTypesTests
         registry.Refresh([new MetadataPlugin()]);
         var types = registry.GetMimeTypes();
         Assert.Contains(types, row => row.MimeType == "image/jpeg" && row.Extensions.Contains(".jpeg"));
+        Assert.Contains(types, row => row.MimeType == "application/a2l" && row.Extensions.Contains(".a2l"));
         Assert.Contains(types, row => row.MimeType == "application/vnd.skycd.test" && row.Extensions.SequenceEqual([".scdmeta"]));
         Assert.DoesNotContain(types, row => row.MimeType.Contains('*'));
         Assert.Equal(types.Count, types.Select(row => row.MimeType).Distinct().Count());
 
         using var model = new OptionsDialogViewModel(["English"]);
         model.SetMimeTypes(registry);
+        Assert.DoesNotContain(model.FilteredMimeTypes, row => row.MimeType == "application/at+jwt");
+        model.IncludeMimeTypesWithoutExtensions = true;
+        Assert.Contains(model.FilteredMimeTypes, row => row.MimeType == "application/at+jwt" && row.Extensions.Length == 0);
+        model.IncludeMimeTypesWithoutExtensions = false;
         model.RestoreSettingCategory("mime-types", 0);
         var window = new OptionsWindow { DataContext = model };
         window.Show();
