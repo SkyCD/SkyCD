@@ -11,7 +11,12 @@ namespace SkyCD.UI.Dialogs;
 /// <summary>Displays a question using the shared SkyCD dialog layout.</summary>
 public partial class QuestionDialog : Window
 {
-    public QuestionDialog(QuestionRequest request)
+    public QuestionDialog(QuestionRequest request) : this(request, null)
+    {
+    }
+
+    /// <summary>Labels an OK/Cancel action explicitly and defaults to Cancel.</summary>
+    public QuestionDialog(QuestionRequest request, string? actionLabel)
     {
         ArgumentNullException.ThrowIfNull(request);
         InitializeComponent();
@@ -38,7 +43,8 @@ public partial class QuestionDialog : Window
             _ => throw new ArgumentOutOfRangeException(nameof(request))
         };
 
-        var safeDefault = request.Buttons == QuestionButtons.SaveAnywayCancel;
+        var hasCustomAction = request.Buttons == QuestionButtons.OkCancel && actionLabel is not null;
+        var safeDefault = hasCustomAction || request.Buttons == QuestionButtons.SaveAnywayCancel;
         var defaultResult = buttons[safeDefault ? 1 : 0].Result;
         var cancelResult = request.Buttons == QuestionButtons.YesNo ? QuestionResult.No : QuestionResult.Cancel;
         AddHandler(KeyDownEvent, (_, args) =>
@@ -53,7 +59,9 @@ public partial class QuestionDialog : Window
         {
             var button = new Button
             {
-                Content = LocalizationService.Current.Get(label),
+                Content = hasCustomAction && result == QuestionResult.Ok
+                    ? actionLabel
+                    : LocalizationService.Current.Get(label),
                 IsDefault = result == defaultResult,
                 IsCancel = result == cancelResult
             };

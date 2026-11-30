@@ -201,7 +201,7 @@ public sealed class PluginMarketplaceOptionsTests
     }
 
     [AvaloniaFact]
-    public async Task Request_ShowsConfirmationWithPublisherAndSourceBeforeDownloading()
+    public async Task Request_WaitsForConfirmationAndDoesNotStageWhenCanceled()
     {
         var service = new FakeMarketplaceService
         {
@@ -211,17 +211,22 @@ public sealed class PluginMarketplaceOptionsTests
         await vm.ShowMarketplacePluginsCommand.ExecuteAsync(null);
         var item = vm.FilteredMarketplacePlugins.Single();
 
-        vm.RequestMarketplaceInstallCommand.Execute(item);
+        var confirmation = new TaskCompletionSource<bool>();
+        vm.ConfirmMarketplaceInstallAsync = requestedItem =>
+        {
+            Assert.Same(item, requestedItem);
+            Assert.Contains("Acme Publishing", requestedItem.Publisher);
+            Assert.Contains("publisher.example", requestedItem.SourceLabel);
+            return confirmation.Task;
+        };
 
-        Assert.True(vm.IsInstallConfirmationVisible);
-        Assert.Equal(item, vm.SelectedMarketplacePlugin);
-        Assert.Contains("acme.one", vm.ConfirmationPrompt);
-        Assert.Contains("Acme Publishing", vm.ConfirmationPrompt);
-        Assert.Contains("publisher.example", item.SourceLabel);
+        var install = vm.RequestMarketplaceInstallCommand.ExecuteAsync(item);
+
+        Assert.Same(item, vm.SelectedMarketplacePlugin);
         Assert.Empty(service.StagedReleases);
 
-        vm.CancelMarketplaceInstallCommand.Execute(null);
-        Assert.False(vm.IsInstallConfirmationVisible);
+        confirmation.SetResult(false);
+        await install;
         Assert.Empty(service.StagedReleases);
     }
 
@@ -235,20 +240,16 @@ public sealed class PluginMarketplaceOptionsTests
         await vm.ShowMarketplacePluginsCommand.ExecuteAsync(null);
         var plugin = vm.FilteredMarketplacePlugins.Single();
 
-        vm.RequestMarketplaceInstallCommand.Execute(plugin);
-        await vm.ConfirmMarketplaceInstallCommand.ExecuteAsync(null);
+        await vm.RequestMarketplaceInstallCommand.ExecuteAsync(plugin);
 
         Assert.Single(service.StagedReleases);
         Assert.Equal(item.BestRelease!.Version.Normalized, service.StagedReleases[0].Version.Normalized);
-        Assert.False(vm.IsInstallConfirmationVisible);
         Assert.Equal(MarketplacePluginItemState.RestartRequired, plugin.State);
         Assert.False(plugin.CanInstallOrUpdate);
         Assert.True(plugin.HasStatusMessage);
         Assert.Contains("restart", plugin.StatusMessage, StringComparison.OrdinalIgnoreCase);
 
-        vm.RequestMarketplaceInstallCommand.Execute(plugin);
-        Assert.False(vm.IsInstallConfirmationVisible);
-        await vm.ConfirmMarketplaceInstallCommand.ExecuteAsync(null);
+        await vm.RequestMarketplaceInstallCommand.ExecuteAsync(plugin);
         Assert.Single(service.StagedReleases);
     }
 
@@ -268,17 +269,14 @@ public sealed class PluginMarketplaceOptionsTests
         await vm.ShowMarketplacePluginsCommand.ExecuteAsync(null);
         var plugin = vm.FilteredMarketplacePlugins.Single();
 
-        vm.RequestMarketplaceInstallCommand.Execute(plugin);
-        await vm.ConfirmMarketplaceInstallCommand.ExecuteAsync(null);
+        await vm.RequestMarketplaceInstallCommand.ExecuteAsync(plugin);
 
         Assert.True(plugin.HasError);
         Assert.Contains("download failed", plugin.ErrorMessage);
         Assert.True(plugin.ShowRetryAction);
         Assert.Contains("1.0.0", plugin.StatusMessage);
 
-        vm.RequestMarketplaceInstallCommand.Execute(plugin);
-        Assert.True(vm.IsInstallConfirmationVisible);
-        await vm.ConfirmMarketplaceInstallCommand.ExecuteAsync(null);
+        await vm.RequestMarketplaceInstallCommand.ExecuteAsync(plugin);
         Assert.Equal(2, service.StagedReleases.Count);
     }
 
@@ -330,6 +328,7 @@ public sealed class PluginMarketplaceOptionsTests
     {
         var vm = new OptionsDialogViewModel(["English"]);
         vm.SetPluginMarketplace(service);
+        vm.ConfirmMarketplaceInstallAsync = _ => Task.FromResult(true);
         return vm;
     }
 
