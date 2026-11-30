@@ -121,7 +121,9 @@ public partial class MainWindow
             bool? accepted = false;
             try
             {
-                accepted = await dialog.ShowDialog<bool?>(owner ?? this);
+                var dialogOwner = owner ?? this;
+                dialog.FitToOwnerScreen(dialogOwner);
+                accepted = await dialog.ShowDialog<bool?>(dialogOwner);
             }
             finally
             {

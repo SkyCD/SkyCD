@@ -25,7 +25,8 @@ public partial class OptionsWindow : Window
     {
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
-        Opened += OnOpened;
+        Width = TargetWidth;
+        Height = TargetHeight;
         Opened += OnLoadPages;
         Closed += (_, _) =>
         {
@@ -147,18 +148,16 @@ public partial class OptionsWindow : Window
             await page.LoadAsync();
     }
 
-    private void OnOpened(object? sender, EventArgs e)
+    internal void FitToOwnerScreen(Window owner)
     {
-        var screens = Screens;
-        var screen = screens.ScreenFromVisual(this) ?? screens.Primary;
+        var screens = owner.Screens;
+        var screen = screens.ScreenFromVisual(owner) ?? screens.Primary;
         if (screen is null)
         {
-            Width = TargetWidth;
-            Height = TargetHeight;
             return;
         }
 
-        var scaling = RenderScaling <= 0 ? 1 : RenderScaling;
+        var scaling = screen.Scaling > 0 ? screen.Scaling : 1;
         var maxWidth = (screen.WorkingArea.Width / scaling) * ScreenUsageFactor;
         var maxHeight = (screen.WorkingArea.Height / scaling) * ScreenUsageFactor;
 
