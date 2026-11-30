@@ -23,8 +23,9 @@
         <Project Path="Plugins/SkyCD.Plugin.Metadata.AniDb/SkyCD.Plugin.Metadata.AniDb.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Metadata.AnimeNewsNetwork/SkyCD.Plugin.Metadata.AnimeNewsNetwork.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Metadata.Imdb/SkyCD.Plugin.Metadata.Imdb.csproj"/>
-        <Project Path="Plugins/SkyCD.Plugin.Metadata.OpenSubtitles/SkyCD.Plugin.Metadata.OpenSubtitles.csproj"/>
+        <Project Path="Plugins/SkyCD.Plugin.Metadata.TvCom/SkyCD.Plugin.Metadata.TvCom.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Metadata.Wikipedia/SkyCD.Plugin.Metadata.Wikipedia.csproj"/>
+        <Project Path="Plugins/SkyCD.Plugin.Metadata.OpenSubtitles/SkyCD.Plugin.Metadata.OpenSubtitles.csproj"/>
     </Folder>
     <Folder Name="/src/">
         <Project Path="src/SkyCD.App/SkyCD.App.csproj"/>
@@ -66,6 +67,7 @@
         <Project Path="tests/SkyCD.Plugin.Metadata.AniDb.Tests/SkyCD.Plugin.Metadata.AniDb.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Metadata.AnimeNewsNetwork.Tests/SkyCD.Plugin.Metadata.AnimeNewsNetwork.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Metadata.Imdb.Tests/SkyCD.Plugin.Metadata.Imdb.Tests.csproj"/>
+        <Project Path="tests/SkyCD.Plugin.Metadata.TvCom.Tests/SkyCD.Plugin.Metadata.TvCom.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Metadata.Wikipedia.Tests/SkyCD.Plugin.Metadata.Wikipedia.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Runtime.Tests/SkyCD.Plugin.Runtime.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Storage.Tests/SkyCD.Plugin.Storage.Tests.csproj"/>
