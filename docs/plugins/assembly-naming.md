@@ -29,7 +29,7 @@ Feature / domain roles — what the plugin adds to the application when it is no
 | Kind | Meaning |
 | --- | --- |
 | `Feature` | User-facing catalog tools and workflows that hang off a host surface (menu, modal, embedded window) but are features in their own right, such as motion-capture import or the web browser. |
-| `Accounts` | Account sync, ownership and connectors. |
+| `InternetSource` | Internet-backed catalog sources, including account connectors. |
 | `Ai` | Description generation implementations and providers. |
 | `Volume` | Media metadata that only applies to mounted volumes and optical data discs, implemented through `IMediaTargetMetadataCapability` with a volume-only `Supports`. |
 | `Sample` | Sample plugins. `<Subject>` names the capability it demonstrates (`Sample.Menu`, `Sample.Modal`, `Sample.Config`). |
@@ -94,8 +94,9 @@ is [`Feature.WebBrowser`](https://github.com/SkyCD/SkyCD.Plugin.Feature.WebBrows
 | `SkyCD.Plugin.WebBrowser` | `SkyCD.Plugin.Feature.WebBrowser` | User-facing tool window. |
 | `SkyCD.Plugin.AiDescription` | `SkyCD.Plugin.Ai.Description` | Description implementation. |
 | `SkyCD.Plugin.AiProvider` | `SkyCD.Plugin.Ai.Provider` | Provider settings and planner. |
-| `SkyCD.Plugin.Accounts` | `SkyCD.Plugin.Accounts.Core` | Core account commands. |
-| `SkyCD.Plugin.Accounts.JetBrains` | `SkyCD.Plugin.Accounts.JetBrains` | Already conforms. |
+| `SkyCD.Plugin.Accounts.Core` | `SkyCD.Plugin.InternetSource.Core` | Core account commands. |
+| `SkyCD.Plugin.Accounts.JetBrains` | `SkyCD.Plugin.InternetSource.JetBrains` | JetBrains source. |
+| `SkyCD.Plugin.Accounts.Microsoft365` | `SkyCD.Plugin.InternetSource.Microsoft365` | Microsoft 365 source. |
 | `SkyCD.Plugin.Sample.Configuration` | `SkyCD.Plugin.Sample.Config` | Sample of the config capability. |
 | `SkyCD.Plugin.Sample.Menu` | `SkyCD.Plugin.Sample.Menu` | Sample of the menu surface. |
 

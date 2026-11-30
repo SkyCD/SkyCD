@@ -118,6 +118,8 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     public bool IsSourceFolder => SourceMode == AddToListSourceMode.Folder;
 
+    public bool IsInternetSourceSection => IsSourceInternet || IsSourceFromAccount;
+
     public bool IsSourceInternet => SourceMode == AddToListSourceMode.Internet;
 
     public bool IsSourceTitleOnly => SourceMode == AddToListSourceMode.TitleOnly;
@@ -500,14 +502,31 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
             }
         }
 
+        connectedAccountSources = liveByProvider.Values
+            .Where(live => live.Status.IsConnected)
+            .Select(live => new AddToListAccountChoice(live.Session, live.Status, AccountCatalogBuilder.BuildPlan(live.Status)))
+            .ToArray();
         ApplyAccountChoices(choices);
     }
 
-    private void ApplyAccountChoices(List<AddToListAccountChoice> choices)
+    private IReadOnlyList<AddToListAccountChoice> accountChoices = [];
+    private IReadOnlyList<AddToListAccountChoice> connectedAccountSources = [];
+
+    private void ApplyAccountChoices(IReadOnlyList<AddToListAccountChoice> choices)
     {
+        accountChoices = choices;
+        var session = IsSourceFromAccount ? selectedAccountSource?.Connector?.Session : null;
+        var visibleChoices = choices.AsEnumerable();
+        if (session is not null)
+        {
+            visibleChoices = visibleChoices.Concat(connectedAccountSources)
+                .Where(choice => ReferenceEquals(choice.Session, session))
+                .DistinctBy(choice => choice.Plan.FolderId, StringComparer.Ordinal);
+        }
+
         var previousFolderId = SelectedAccount?.Plan.FolderId;
         AccountChoices.Clear();
-        foreach (var choice in choices.OrderBy(choice => choice.Name, StringComparer.CurrentCultureIgnoreCase))
+        foreach (var choice in visibleChoices.OrderBy(choice => choice.Name, StringComparer.CurrentCultureIgnoreCase))
         {
             AccountChoices.Add(choice);
         }
@@ -551,6 +570,16 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         }
 
         OnPropertyChanged(nameof(AvailableAccountConnectors));
+        var previousSession = selectedAccountSource?.Connector?.Session;
+        InternetSources = ProtocolSources.Concat(AvailableAccountConnectors
+            .OrderBy(connector => connector.ProviderName, StringComparer.CurrentCultureIgnoreCase)
+            .Select(connector => new AddToListInternetSource(connector.ProviderName, Connector: connector)))
+            .ToArray();
+        selectedAccountSource = InternetSources.FirstOrDefault(source =>
+            source.Connector is { } connector && ReferenceEquals(connector.Session, previousSession));
+        OnPropertyChanged(nameof(InternetSources));
+        OnPropertyChanged(nameof(SelectedInternetSource));
+        OnPropertyChanged(nameof(VisibleAccountConnectors));
     }
 
     /// <summary>A connector signed in, synced or signed out, so the picker follows its new state.</summary>
@@ -721,7 +750,9 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
             return;
         }
 
-        SourceMode = mode;
+        SourceMode = mode == AddToListSourceMode.Internet && selectedAccountSource is not null
+            ? AddToListSourceMode.FromAccount
+            : mode;
     }
 
     [RelayCommand]
@@ -929,6 +960,8 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsSourceMedia));
         OnPropertyChanged(nameof(IsSourceFolder));
         OnPropertyChanged(nameof(IsSourceInternet));
+        OnPropertyChanged(nameof(IsInternetSourceSection));
+        OnPropertyChanged(nameof(SelectedInternetSource));
         OnPropertyChanged(nameof(IsSourceTitleOnly));
         OnPropertyChanged(nameof(IsSourceFromAccount));
         OnPropertyChanged(nameof(IsSourceCapture));

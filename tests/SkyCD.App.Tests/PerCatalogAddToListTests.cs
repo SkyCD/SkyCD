@@ -79,6 +79,32 @@ public class PerCatalogAddToListTests
     }
 
     [Fact]
+    public async Task InternetSourcePicker_OffersConnectedProviderInAnEmptyCatalog()
+    {
+        using var vm = new AddToListDialogViewModel(
+            initialSourceMode: AddToListSourceMode.Internet,
+            accountSessions: [new FakeAccountSession(ConnectedStatus())]);
+        vm.SetCatalogAccountFolders([]);
+        await vm.RefreshAccountsAsync();
+
+        var source = Assert.Single(vm.InternetSources, source => source.DisplayName == "JetBrains");
+        Assert.Contains(vm.InternetSources, source => source.Protocol == "sftp");
+        vm.SelectedInternetSource = source;
+
+        Assert.True(vm.IsInternetSourceSection);
+        Assert.True(vm.IsSourceFromAccount);
+        Assert.Same(source.Connector, Assert.Single(vm.VisibleAccountConnectors));
+        Assert.Equal("jetbrains", vm.SelectedAccount?.Plan.ProviderId);
+        Assert.True(vm.CanConfirm);
+
+        vm.SelectedInternetSource = Assert.Single(vm.InternetSources, source => source.Protocol == "sftp");
+
+        Assert.True(vm.IsSourceInternet);
+        Assert.Equal("sftp", vm.InternetProtocol);
+        Assert.Null(vm.SelectedAccount);
+    }
+
+    [Fact]
     public async Task CatalogWithFolder_ShowsConnectedChoice()
     {
         using var vm = new AddToListDialogViewModel(accountSessions: [new FakeAccountSession(ConnectedStatus())])

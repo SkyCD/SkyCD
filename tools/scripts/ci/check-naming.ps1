@@ -29,7 +29,7 @@ $allowedKinds = @(
     "Preview",
     "Config",
     "Feature",
-    "Accounts",
+    "InternetSource",
     "Ai",
     "Volume",
     "Sample"
