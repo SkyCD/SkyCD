@@ -51,6 +51,15 @@ public class GenDescRendererTests
     }
 
     [Fact]
+    public void VersionComesFromFileMetadataRatherThanTheTemplateRevision()
+    {
+        var store = Store(Template("version", TemplateInfo.DescriptionKind, "movie", body: "{{ Version }}"));
+        var result = GenDescRenderer.Render(store, MovieContext(("Version", "5.4.3")), TemplateInfo.DescriptionKind, "en");
+        Assert.Equal("5.4.3", result.Text);
+        Assert.Equal("1", result.Template.Version);
+    }
+
+    [Fact]
     public void LocalIdentityFactsWinOverHostValues()
     {
         var store = Store(Template("identity", TemplateInfo.DescriptionKind, "movie",

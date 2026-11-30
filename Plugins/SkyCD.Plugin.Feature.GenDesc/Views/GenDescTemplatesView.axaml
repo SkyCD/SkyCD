@@ -25,35 +25,25 @@
                        VerticalAlignment="Center" />
         </Grid>
 
-        <Grid Grid.Row="1" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto"
+        <Grid Grid.Row="1" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto"
               ColumnSpacing="{DynamicResource SkySpaceSm}"
               RowSpacing="{DynamicResource SkySpaceXs}">
             <StackPanel Grid.Row="0" Grid.Column="0" Spacing="{DynamicResource SkySpaceXxs}">
-                <TextBlock Text="{i18n:Translate {x:Static l:GenDescKeys.Id}}" />
-                <TextBox Text="{Binding EditorId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                         FontFamily="{DynamicResource SkyFontFamilyMono}" />
-            </StackPanel>
-            <StackPanel Grid.Row="0" Grid.Column="1" Spacing="{DynamicResource SkySpaceXxs}">
                 <TextBlock Text="{i18n:Translate {x:Static l:GenDescKeys.Category}}" />
                 <TextBox Text="{Binding EditorCategory, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                          FontFamily="{DynamicResource SkyFontFamilyMono}" />
             </StackPanel>
-            <StackPanel Grid.Row="1" Grid.Column="0" Spacing="{DynamicResource SkySpaceXxs}">
+            <StackPanel Grid.Row="0" Grid.Column="1" Spacing="{DynamicResource SkySpaceXxs}">
                 <TextBlock Text="{i18n:Translate {x:Static l:GenDescKeys.Language}}" />
                 <TextBox Text="{Binding EditorLanguage, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                          FontFamily="{DynamicResource SkyFontFamilyMono}" />
             </StackPanel>
-            <StackPanel Grid.Row="1" Grid.Column="1" Spacing="{DynamicResource SkySpaceXxs}">
+            <StackPanel Grid.Row="1" Grid.Column="0" Spacing="{DynamicResource SkySpaceXxs}">
                 <TextBlock Text="{i18n:Translate {x:Static l:GenDescKeys.Site}}" />
                 <TextBox Text="{Binding EditorSite, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                          FontFamily="{DynamicResource SkyFontFamilyMono}" />
             </StackPanel>
-            <StackPanel Grid.Row="2" Grid.Column="0" Spacing="{DynamicResource SkySpaceXxs}">
-                <TextBlock Text="{i18n:Translate {x:Static l:GenDescKeys.Version}}" />
-                <TextBox Text="{Binding EditorVersion, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                         FontFamily="{DynamicResource SkyFontFamilyMono}" />
-            </StackPanel>
-            <StackPanel Grid.Row="2" Grid.Column="1" Spacing="{DynamicResource SkySpaceXxs}">
+            <StackPanel Grid.Row="1" Grid.Column="1" Spacing="{DynamicResource SkySpaceXxs}">
                 <TextBlock Text="{i18n:Translate {x:Static l:GenDescKeys.MimeTypes}}" />
                 <multiSelect:MultiSelectDropdown ItemsSource="{Binding MimeChoices}"
                                                   PlaceholderText="{i18n:Translate {x:Static l:GenDescKeys.SearchMimeTypes}}"
@@ -62,7 +52,7 @@
                            IsVisible="{Binding HasLegacyExtensionFilter}" TextWrapping="Wrap"
                            Foreground="{DynamicResource ThemeForegroundLowBrush}" />
             </StackPanel>
-            <TextBlock Grid.Row="3" Grid.ColumnSpan="2"
+            <TextBlock Grid.Row="2" Grid.ColumnSpan="2"
                        Text="{i18n:Translate {x:Static l:GenDescKeys.CategoriesHint}}"
                        Foreground="{DynamicResource ThemeForegroundLowBrush}"
                        TextWrapping="Wrap"
