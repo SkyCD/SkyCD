@@ -15,6 +15,44 @@ namespace SkyCD.UI.Tests;
 public sealed class MultiSelectDropdownTests
 {
     [AvaloniaFact]
+    public void GroupedChoicesKeepSelectionFirstAndPreserveSearchWhenToggled()
+    {
+        var audio = new MultiSelectOptionItem { Label = "audio/mpeg" };
+        var image = new MultiSelectOptionItem { Label = "image/png", IsSelected = true };
+        var dropdown = new MultiSelectDropdown { GroupSelections = true, ItemsSource = [audio, image] };
+        var window = new Window { Content = dropdown };
+        window.Show();
+
+        try
+        {
+            var search = dropdown.FindControl<TextBox>("InlineSearchTextBox")!;
+            var list = dropdown.FindControl<ListBox>("ItemsListBox")!;
+            search.Focus();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Collection(list.Items,
+                row => Assert.IsType<SelectionSectionHeader>(row),
+                row => Assert.Same(image, row),
+                row => Assert.IsType<SelectionSectionHeader>(row),
+                row => Assert.Same(audio, row));
+
+            search.Text = "audio";
+            Dispatcher.UIThread.RunJobs();
+            list.SelectedItem = audio;
+            list.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
+
+            Assert.True(audio.IsSelected);
+            Assert.Equal("audio", search.Text);
+            Assert.Equal(2, list.ItemCount);
+            Assert.Same(audio, list.Items[1]);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void IconChoicesHideLabelsAndRemainSearchableAccessibleAndSelectable()
     {
         var star = new MultiSelectOptionItem { Label = "Star" };

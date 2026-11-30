@@ -29,6 +29,9 @@ public partial class MultiSelectDropdown : UserControl
     public static readonly StyledProperty<bool> IsSingleSelectProperty =
         AvaloniaProperty.Register<MultiSelectDropdown, bool>(nameof(IsSingleSelect));
 
+    public static readonly StyledProperty<bool> GroupSelectionsProperty =
+        AvaloniaProperty.Register<MultiSelectDropdown, bool>(nameof(GroupSelections));
+
     public static readonly StyledProperty<IDataTemplate?> ItemPreviewTemplateProperty =
         AvaloniaProperty.Register<MultiSelectDropdown, IDataTemplate?>(nameof(ItemPreviewTemplate));
 
@@ -54,7 +57,7 @@ public partial class MultiSelectDropdown : UserControl
     ];
 
     private const int FallbackIconColumnCount = 10;
-    private readonly ObservableCollection<MultiSelectOptionItem> filteredItems = [];
+    private readonly ObservableCollection<object> filteredItems = [];
     private readonly ObservableCollection<IconCategoryItem> iconCategories = [];
     private readonly ObservableCollection<IconTileRow> iconRows = [];
     private IReadOnlyList<string>? iconCatalogSource;
@@ -109,6 +112,12 @@ public partial class MultiSelectDropdown : UserControl
         set => SetValue(IsSingleSelectProperty, value);
     }
 
+    public bool GroupSelections
+    {
+        get => GetValue(GroupSelectionsProperty);
+        set => SetValue(GroupSelectionsProperty, value);
+    }
+
     public IDataTemplate? ItemPreviewTemplate
     {
         get => GetValue(ItemPreviewTemplateProperty);
@@ -152,6 +161,13 @@ public partial class MultiSelectDropdown : UserControl
         if (change.Property == ItemsSourceProperty)
         {
             RebindItems();
+            return;
+        }
+
+        if (change.Property == GroupSelectionsProperty)
+        {
+            RefreshFilteredItems();
+            RefreshSelectedItemsView();
             return;
         }
 
@@ -246,6 +262,11 @@ public partial class MultiSelectDropdown : UserControl
         if (e.PropertyName == nameof(MultiSelectOptionItem.IsSelected) ||
             e.PropertyName == nameof(MultiSelectOptionItem.Label))
         {
+            if (GroupSelections)
+            {
+                RefreshFilteredItems();
+            }
+
             RefreshSelectedItemsView();
         }
     }
@@ -354,18 +375,7 @@ public partial class MultiSelectDropdown : UserControl
 
         if (e.Key == Key.Down || e.Key == Key.Up)
         {
-            var targetIndex = e.Key == Key.Up
-                ? Math.Max(0, ItemsListBox.ItemCount - 1)
-                : 0;
-            if (ItemsListBox.SelectedIndex < 0)
-            {
-                ItemsListBox.SelectedIndex = targetIndex;
-            }
-            else
-            {
-                MoveSelection(e.Key);
-            }
-
+            MoveSelection(e.Key);
             Dispatcher.UIThread.Post(() => ItemsListBox.Focus(), DispatcherPriority.Input);
             e.Handled = true;
             return;
@@ -379,7 +389,7 @@ public partial class MultiSelectDropdown : UserControl
     {
         if (ItemsListBox.SelectedIndex < 0 && filteredItems.Count > 0)
         {
-            ItemsListBox.SelectedIndex = 0;
+            MoveSelection(Key.Down);
         }
     }
 
@@ -391,18 +401,39 @@ public partial class MultiSelectDropdown : UserControl
             return;
         }
 
+        var highlighted = ItemsListBox.SelectedItem as MultiSelectOptionItem;
+        var matches = (ItemsSource ?? []).Where(item =>
+            searchText.Length == 0 || item.Label.Contains(searchText, StringComparison.OrdinalIgnoreCase));
         filteredItems.Clear();
-        var search = searchText;
-        var items = ItemsSource ?? [];
-
-        foreach (var item in items)
+        if (GroupSelections)
         {
-            if (string.IsNullOrWhiteSpace(search) ||
-                item.Label.Contains(search, StringComparison.OrdinalIgnoreCase))
-            {
-                filteredItems.Add(item);
-            }
+            var sections = matches.ToLookup(item => item.IsSelected);
+            AddSection(UiKeys.MultiSelectSelected, sections[true]);
+            AddSection(UiKeys.MultiSelectAvailable, sections[false]);
+            ItemsListBox.SelectedItem = filteredItems.Contains(highlighted!) ? highlighted : null;
+            return;
         }
+
+        foreach (var item in matches)
+        {
+            filteredItems.Add(item);
+        }
+    }
+
+    private void AddSection(string titleKey, IEnumerable<MultiSelectOptionItem> options)
+    {
+        using var enumerator = options.GetEnumerator();
+        if (!enumerator.MoveNext())
+        {
+            return;
+        }
+
+        filteredItems.Add(new SelectionSectionHeader(LocalizationService.Current.Get(titleKey)));
+        do
+        {
+            filteredItems.Add(enumerator.Current);
+        }
+        while (enumerator.MoveNext());
     }
 
     // Issue #1214: the sheet holds every pack in one scrolling list. Rows of tiles keep the sheet
@@ -766,6 +797,20 @@ public partial class MultiSelectDropdown : UserControl
         var summary = selected.Length > 0
             ? string.Join(", ", selected.Select(static item => item.Label))
             : PlaceholderText ?? string.Empty;
+        if (GroupSelections)
+        {
+            ToolTip.SetTip(InlineSearchTextBox, selected.Length > 0 && !DropdownPopup.IsOpen ? summary : null);
+            if (DropdownPopup.IsOpen)
+            {
+                return;
+            }
+
+            if (selected.Length > 1)
+            {
+                summary = LocalizationService.Current.Format(UiKeys.MultiSelectSelectedCount, selected.Length);
+            }
+        }
+
         suppressInlineTextProcessing = true;
         InlineSearchTextBox.Text = summary;
         suppressInlineTextProcessing = false;
@@ -784,6 +829,10 @@ public partial class MultiSelectDropdown : UserControl
     {
         if (!IsIconPicker)
         {
+            if (GroupSelections)
+            {
+                ToolTip.SetTip(InlineSearchTextBox, null);
+            }
             return;
         }
 
@@ -981,10 +1030,18 @@ public partial class MultiSelectDropdown : UserControl
             ItemsListBox.SelectedItem = null;
             e.Handled = true;
         }
+        else if (element is ListBoxItem { DataContext: SelectionSectionHeader })
+        {
+            e.Handled = true;
+        }
     }
 
     private void OnItemCheckBoxPointerPressed(object? sender, PointerPressedEventArgs e)
     {
+        if (GroupSelections && sender is CheckBox { DataContext: MultiSelectOptionItem item })
+        {
+            item.IsSelected = !item.IsSelected;
+        }
         e.Handled = true;
     }
 
@@ -1059,15 +1116,15 @@ public partial class MultiSelectDropdown : UserControl
             current = directionKey == Key.Up ? ItemsListBox.ItemCount : -1;
         }
 
-        var next = directionKey == Key.Down
-            ? Math.Min(ItemsListBox.ItemCount - 1, current + 1)
-            : Math.Max(0, current - 1);
-
-        ItemsListBox.SelectedIndex = next;
-        var selectedItem = ItemsListBox.SelectedItem;
-        if (selectedItem is not null)
+        var step = directionKey == Key.Down ? 1 : -1;
+        for (var index = current + step; index >= 0 && index < filteredItems.Count; index += step)
         {
-            ItemsListBox.ScrollIntoView(selectedItem);
+            if (filteredItems[index] is MultiSelectOptionItem item)
+            {
+                ItemsListBox.SelectedIndex = index;
+                ItemsListBox.ScrollIntoView(item);
+                return;
+            }
         }
     }
 

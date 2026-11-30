@@ -1,8 +1,14 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:converters="clr-namespace:SkyCD.App.Converters">
 
     <Styles.Resources>
         <ResourceDictionary>
+            <converters:LanguageFlagImageConverter x:Key="TreeLanguageFlagImageConverter" />
+            <DataTemplate x:Key="GenDescLanguageFlagTemplate" x:DataType="x:String">
+                <Image Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}"
+                       Source="{Binding ., Converter={StaticResource TreeLanguageFlagImageConverter}}" />
+            </DataTemplate>
             <ResourceDictionary.ThemeDictionaries>
                 <!-- Light Theme Resources -->
                 <ResourceDictionary x:Key="Light">

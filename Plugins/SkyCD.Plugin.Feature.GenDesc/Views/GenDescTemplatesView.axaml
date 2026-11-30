@@ -18,7 +18,7 @@
     <Grid RowDefinitions="Auto,*,Auto" RowSpacing="{DynamicResource SkySpaceSm}">
         <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
             <TextBlock Text="{i18n:Translate {x:Static l:GenDescKeys.MimeTypes}}" />
-            <multiSelect:MultiSelectDropdown ItemsSource="{Binding MimeChoices}"
+            <multiSelect:MultiSelectDropdown ItemsSource="{Binding MimeChoices}" GroupSelections="True"
                                               PlaceholderText="{i18n:Translate {x:Static l:GenDescKeys.SearchMimeTypes}}"
                                               AutomationProperties.Name="{i18n:Translate {x:Static l:GenDescKeys.MimeTypes}}" />
         </StackPanel>
