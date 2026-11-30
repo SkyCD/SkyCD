@@ -32,6 +32,8 @@ using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.UI.Controls.Lists;
 using SkyCD.UI.Localization;
+using SkyCD.UI.Dialogs;
+using SkyCD.SDK.Capabilities.Ui;
 
 namespace SkyCD.App.Views;
 
@@ -59,6 +61,7 @@ public partial class MainWindow : Window
     private MainWindowViewModel? subscribedViewModel;
     internal MainWindowViewModel? ActiveCaptureViewModel => System.Threading.Volatile.Read(ref subscribedViewModel);
     private bool isCompletingConfirmedClose;
+    private bool isActionErrorDialogOpen;
     private bool isSessionStateLoaded;
     private bool isWindowPlacementDeferred;
     private readonly CatalogFileActions catalogFiles;
@@ -399,12 +402,40 @@ public partial class MainWindow : Window
             // Start on the UI thread immediately so Closing and routed events can set their flags synchronously.
             await action();
         }
+        catch (OperationCanceledException)
+        {
+            // Cancellation is an expected outcome for interactive actions.
+        }
         catch (Exception exception)
         {
             logger.LogError(exception, "Main window action {Handler} failed.", handler);
+            var message = exception.GetBaseException().Message;
             if (DataContext is MainWindowViewModel vm)
             {
-                vm.StatusText = $"{LocalizationService.Current.Get(UiKeys.Failed)}: {exception.GetBaseException().Message}";
+                vm.StatusText = $"{LocalizationService.Current.Get(UiKeys.Failed)}: {message}";
+            }
+
+            if (IsVisible && !isActionErrorDialogOpen)
+            {
+                isActionErrorDialogOpen = true;
+                try
+                {
+                    Window owner = this;
+                    while (owner.OwnedWindows.LastOrDefault(window => window.IsVisible) is { } child)
+                    {
+                        owner = child;
+                    }
+
+                    var localization = LocalizationService.Current;
+                    await QuestionDialog.AskAsync(owner, new QuestionRequest(
+                        localization.Get(UiKeys.Failed), localization.Get(UiKeys.UnexpectedActionError),
+                        QuestionButtons.Ok, [message]));
+                }
+                catch (Exception dialogError)
+                {
+                    logger.LogError(dialogError, "Could not show the error dialog for {Handler}.", handler);
+                }
+                finally { isActionErrorDialogOpen = false; }
             }
         }
     }
