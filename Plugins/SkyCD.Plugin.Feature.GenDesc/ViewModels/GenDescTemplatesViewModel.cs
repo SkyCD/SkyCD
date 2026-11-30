@@ -40,6 +40,8 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
     private TemplateStore store;
     private bool suppressPreview;
     private bool syncingTreeSelection;
+    private readonly Dictionary<string, TemplateInfo> drafts = new(StringComparer.OrdinalIgnoreCase);
+    private TemplateInfo? editorBaseline;
 
     public GenDescTemplatesViewModel(string templateKind, string? directory = null, IMimeTypeRegistry? mimeTypes = null)
     {
@@ -171,6 +173,12 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
             return;
         }
 
+        CaptureDraft();
+        LoadEditor(drafts.GetValueOrDefault(value.Id, value), value);
+    }
+
+    private void LoadEditor(TemplateInfo value, TemplateInfo? baseline)
+    {
         suppressPreview = true;
         EditorId = value.Id;
         EditorCategory = value.Category;
@@ -180,6 +188,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
         EditorMime = value.MimeTypes;
         EditorExtensions = value.Extensions;
         EditorBody = value.Body;
+        editorBaseline = baseline;
         suppressPreview = false;
         StatusText = string.Empty;
         ErrorText = string.Empty;
@@ -204,6 +213,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
     private void New()
     {
         var section = SelectedTreeNode;
+        CaptureDraft();
         SelectedTemplate = null;
         SelectedTreeNode = null;
         var id = UniqueId("custom-template");
@@ -214,6 +224,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
         EditorVersion = "1";
         EditorMime = string.Empty;
         EditorExtensions = string.Empty;
+        editorBaseline = null;
         EditorBody = "[b]{{ default(\"Title\", Name) }}{{ if Year }} ({{ Year }}){{ end }}[/b]\n\n{{ if has(\"Plot\") }}{{ Plot }}{{ end }}\n";
         StatusText = string.Empty;
         ErrorText = string.Empty;
@@ -229,6 +240,8 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
             return;
         }
 
+        CaptureDraft();
+        template = ReadEditor();
         SelectedTemplate = null;
         EditorId = UniqueId(template.Id + "-copy");
         EditorCategory = template.Category;
@@ -237,6 +250,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
         EditorVersion = template.Version;
         EditorMime = template.MimeTypes;
         EditorExtensions = template.Extensions;
+        editorBaseline = null;
         EditorBody = template.Body;
         StatusText = string.Empty;
         ErrorText = string.Empty;
@@ -255,6 +269,10 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
         try
         {
             store.Delete(template);
+            drafts.Remove(template.Id);
+            EditorId = string.Empty;
+            editorBaseline = null;
+            SelectedTemplate = null;
             RefreshList();
             StatusText = LocalizationService.Current.Get(GenDescKeys.Deleted);
         }
@@ -265,23 +283,56 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void Save()
+    private void Save() => SaveDrafts();
+
+    internal bool SaveDrafts()
     {
-        if (!TryBuild(out var template))
+        CaptureDraft();
+        if (drafts.Count == 0)
         {
-            return;
+            return true;
+        }
+
+        var pending = new List<TemplateInfo>(drafts.Count);
+        foreach (var draft in drafts.Values)
+        {
+            if (!TryValidate(draft, out var template))
+            {
+                var error = ErrorText;
+                if (draft.Id != EditorId)
+                {
+                    var original = store.Find(draft.Id);
+                    SelectedTemplate = original;
+                    LoadEditor(draft, original);
+                }
+
+                ErrorText = error;
+                return false;
+            }
+
+            pending.Add(template!);
         }
 
         try
         {
-            store.Save(template!);
-            ErrorText = string.Empty;
-            RefreshList(template!.Id);
+            foreach (var template in pending)
+            {
+                store.Save(template);
+            }
+
+            var activeId = EditorId;
+            drafts.Clear();
+            EditorId = string.Empty;
+            editorBaseline = null;
+            SelectedTemplate = null;
+            RefreshList(activeId);
             StatusText = LocalizationService.Current.Get(GenDescKeys.Saved);
+            return true;
         }
         catch (Exception exception) when (exception is TemplateStorageException or IOException or UnauthorizedAccessException)
         {
             ErrorText = exception.Message;
+            return false;
         }
     }
 
@@ -289,9 +340,14 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
     private void Reload()
     {
         store = GenDescTemplatePaths.LoadAndSeed(directory);
+        var activeId = EditorId;
+        drafts.Clear();
+        EditorId = string.Empty;
+        editorBaseline = null;
+        SelectedTemplate = null;
         StatusText = string.Empty;
         ErrorText = string.Empty;
-        RefreshList();
+        RefreshList(activeId);
     }
 
     public async Task ImportAsync(IGenDescFilePicker? picker)
@@ -313,21 +369,12 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
         {
             var content = await File.ReadAllTextAsync(path);
             var template = TemplateInfo.Parse(content, Path.GetFileNameWithoutExtension(path), templateKind);
-            suppressPreview = true;
+            CaptureDraft();
             SelectedTemplate = null;
             SelectedTreeNode = null;
-            EditorId = template.Id;
-            EditorCategory = template.Category;
-            EditorLanguage = template.Language;
-            EditorSite = template.Site;
-            EditorVersion = template.Version;
-            EditorMime = template.MimeTypes;
-            EditorExtensions = template.Extensions;
-            EditorBody = template.Body;
-            suppressPreview = false;
+            LoadEditor(template, null);
             StatusText = LocalizationService.Current.Format(GenDescKeys.Imported, path);
             ErrorText = string.Empty;
-            UpdatePreview();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or TemplateSyntaxException)
         {
@@ -443,31 +490,62 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
             : title;
     }
 
-    private bool TryBuild(out TemplateInfo? template)
+    private TemplateInfo ReadEditor() => new(
+        EditorId,
+        templateKind,
+        EditorCategory,
+        EditorLanguage,
+        EditorSite,
+        EditorVersion,
+        EditorMime,
+        EditorExtensions,
+        EditorBody);
+
+    private void CaptureDraft()
+    {
+        if (EditorId.Length == 0)
+        {
+            return;
+        }
+
+        var draft = ReadEditor();
+        if (draft == editorBaseline)
+        {
+            drafts.Remove(draft.Id);
+        }
+        else
+        {
+            drafts[draft.Id] = draft;
+        }
+    }
+
+    private bool TryBuild(out TemplateInfo? template) => TryValidate(ReadEditor(), out template);
+
+    private bool TryValidate(TemplateInfo draft, out TemplateInfo? template)
     {
         template = null;
         ErrorText = string.Empty;
-        var id = EditorId.Trim().ToLowerInvariant();
+        var id = draft.Id.Trim().ToLowerInvariant();
         if (!IdPattern.IsMatch(id))
         {
             ErrorText = LocalizationService.Current.Get(GenDescKeys.InvalidId);
             return false;
         }
 
-        if (string.IsNullOrWhiteSpace(EditorBody))
+        if (string.IsNullOrWhiteSpace(draft.Body))
         {
             ErrorText = LocalizationService.Current.Get(GenDescKeys.EmptyBody);
             return false;
         }
 
-        var mimeError = ValidateMimeTypes(EditorMime);
+        var mimeError = ValidateMimeTypes(draft.MimeTypes);
         if (mimeError is not null)
         {
             ErrorText = mimeError;
             return false;
         }
 
-        var extensionError = ValidateExtensions(EditorExtensions);
+        var extensionError = ValidateExtensions(draft.Extensions);
         if (extensionError is not null)
         {
             ErrorText = extensionError;
@@ -478,7 +556,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
         {
             // Scriban reports unknown helpers at render time, so trial-render with empty facts to reject
             // them here instead of failing the first real generation or preview.
-            TemplateEngine.Compile(EditorBody).Render(new DescriptionFacts());
+            TemplateEngine.Compile(draft.Body).Render(new DescriptionFacts());
         }
         catch (TemplateSyntaxException exception)
         {
@@ -489,13 +567,13 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
         template = new TemplateInfo(
             id,
             templateKind,
-            string.IsNullOrWhiteSpace(EditorCategory) ? TemplateInfo.GeneralCategory : EditorCategory.Trim().ToLowerInvariant(),
-            string.IsNullOrWhiteSpace(EditorLanguage) ? "en" : EditorLanguage.Trim().ToLowerInvariant(),
-            string.IsNullOrWhiteSpace(EditorSite) ? TemplateInfo.DefaultSite : EditorSite.Trim().ToLowerInvariant(),
-            string.IsNullOrWhiteSpace(EditorVersion) ? "1" : EditorVersion.Trim(),
-            NormalizeTokens(EditorMime),
-            NormalizeTokens(NormalizeExtensionDots(EditorExtensions)),
-            EditorBody);
+            string.IsNullOrWhiteSpace(draft.Category) ? TemplateInfo.GeneralCategory : draft.Category.Trim().ToLowerInvariant(),
+            string.IsNullOrWhiteSpace(draft.Language) ? "en" : draft.Language.Trim().ToLowerInvariant(),
+            string.IsNullOrWhiteSpace(draft.Site) ? TemplateInfo.DefaultSite : draft.Site.Trim().ToLowerInvariant(),
+            string.IsNullOrWhiteSpace(draft.Version) ? "1" : draft.Version.Trim(),
+            NormalizeTokens(draft.MimeTypes),
+            NormalizeTokens(NormalizeExtensionDots(draft.Extensions)),
+            draft.Body);
         return true;
     }
 
@@ -544,7 +622,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
     {
         var id = candidate;
         var suffix = 2;
-        while (store.Find(id) is not null || Templates.Any(template =>
+        while (store.Find(id) is not null || drafts.ContainsKey(id) || Templates.Any(template =>
                    string.Equals(template.Id, id, StringComparison.OrdinalIgnoreCase)))
         {
             id = candidate + "-" + suffix++;

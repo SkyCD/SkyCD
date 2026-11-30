@@ -141,6 +141,30 @@ public class GenDescTemplatesViewModelTests
     }
 
     [Fact]
+    public void SavingValidatesAndPersistsEditsAcrossTemplateSelections()
+    {
+        using var workspace = new TestWorkspace();
+        var viewModel = Create(workspace.Root);
+        var first = viewModel.SelectedTemplate!;
+        var second = viewModel.Templates.First(template => template.Id != first.Id);
+
+        viewModel.EditorBody = "{{ if Year }}unclosed";
+        viewModel.SelectedTemplate = second;
+        viewModel.EditorBody = "{{ Year }}";
+
+        Assert.False(viewModel.SaveDrafts());
+        Assert.Equal(first.Id, viewModel.SelectedTemplate?.Id);
+        Assert.Equal(second.Body, TemplateStore.Load(workspace.Root).Find(second.Id)!.Body);
+
+        viewModel.EditorBody = "{{ Title }}";
+        Assert.True(viewModel.SaveDrafts());
+
+        var saved = TemplateStore.Load(workspace.Root);
+        Assert.Equal("{{ Title }}", saved.Find(first.Id)!.Body);
+        Assert.Equal("{{ Year }}", saved.Find(second.Id)!.Body);
+    }
+
+    [Fact]
     public void InvalidIdentifiersAreRejected()
     {
         using var workspace = new TestWorkspace();
