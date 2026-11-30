@@ -6,6 +6,8 @@ using System.Linq;
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
+using NuGet.Packaging;
+using NuGet.Packaging.Core;
 using SkyCD.PackagePaths;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Installation.Exceptions;
@@ -180,12 +182,28 @@ internal sealed class PluginPackageInspector
             throw new PluginArchiveCorruptException(packageId, "the manifest could not be read");
         }
 
-        var metadata = document.Root is { } root && root.Name.LocalName == "package"
-            ? root.Elements().FirstOrDefault(static element => element.Name.LocalName == "metadata")
-            : null;
+        if (document.Root?.Name.LocalName != "package")
+        {
+            throw new PluginArchiveCorruptException(packageId, "the manifest has no package root");
+        }
 
-        var id = metadata?.Elements().FirstOrDefault(static element => element.Name.LocalName == "id")?.Value;
-        var version = metadata?.Elements().FirstOrDefault(static element => element.Name.LocalName == "version")?.Value;
+        string? id;
+        string? version;
+        try
+        {
+            var manifest = new NuspecReader(document);
+            id = manifest.GetId();
+            version = manifest.GetVersion()?.ToNormalizedString();
+        }
+        catch (Exception exception) when (exception is PackagingException or ArgumentException or FormatException)
+        {
+            throw new PluginArchiveCorruptException(packageId, "the manifest contains invalid package metadata");
+        }
+
+        if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(version))
+        {
+            throw new PluginArchiveCorruptException(packageId, "the manifest does not declare an id and version");
+        }
 
         // The plugin entry assembly is declared in the optional <files> section (a sibling of <metadata>) as a
         // 'lib/<tfm>/<file>' source with an empty target, so it keeps its package-relative path. Older packages
@@ -202,14 +220,9 @@ internal sealed class PluginPackageInspector
             .OrderByDescending(fileName => fileName.Equals(packageId + ".dll", StringComparison.OrdinalIgnoreCase))
             .FirstOrDefault();
 
-        if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(version))
-        {
-            throw new PluginArchiveCorruptException(packageId, "the manifest does not declare an id and version");
-        }
-
         return new PluginPackageManifest(
-            PackageIdentity.Normalize(id),
-            PackageIdentity.Normalize(version),
+            id,
+            version,
             string.IsNullOrWhiteSpace(entryAssembly) ? null : entryAssembly.Trim());
     }
 
