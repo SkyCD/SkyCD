@@ -5,8 +5,10 @@ namespace SkyCD.Plugin.Feature.GenDesc.ViewModels;
 
 public sealed record GenDescTemplateTreeNode(
     string Title,
-    string Category,
+    string Site,
+    string? Category,
     string? Language,
     IReadOnlyList<GenDescTemplateTreeNode> Children,
     TemplateInfo? Template = null,
-    bool IsExpanded = true);
+    bool IsExpanded = true,
+    string? LanguageFlag = null);

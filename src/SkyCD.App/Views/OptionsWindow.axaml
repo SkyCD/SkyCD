@@ -54,6 +54,10 @@
         <converters:PluginBitmapConverter x:Key="PluginBitmapConverter" />
         <converters:IconGlyphToSymbolConverter x:Key="IconGlyphToSymbolConverter" />
         <converters:LanguageFlagImageConverter x:Key="LanguageFlagImageConverter" />
+        <DataTemplate x:Key="GenDescLanguageFlagTemplate" x:DataType="x:String">
+            <Image Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}"
+                   Source="{Binding ., Converter={StaticResource LanguageFlagImageConverter}}" />
+        </DataTemplate>
         <converters:StatusBadgeIconConverter x:Key="StatusBadgeIconConverter" />
         <converters:StatusIconTileConverter x:Key="StatusIconTileConverter" />
         <converters:ToolbarIconConverter x:Key="ToolbarIconConverter" />

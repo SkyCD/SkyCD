@@ -162,7 +162,7 @@
     <GridLength x:Key="SkyAdvancedFindLabelWidth">150</GridLength>
     <GridLength x:Key="SkyRemoteCredentialsLabelWidth">130</GridLength>
     <GridLength x:Key="SkyContactsLabelWidth">200</GridLength>
-    <GridLength x:Key="SkyGenDescTemplateLabelWidth">260</GridLength>
+    <GridLength x:Key="SkyGenDescTemplateTreeWidth">220</GridLength>
 
     <!--
         Fixed alert, status and chrome colors (issue #1206). These stay invariant across

@@ -30,11 +30,11 @@ public class BuiltInTemplatesTests
     }
 
     [Fact]
-    public void MovieAndTvAlsoShipLithuanianTemplates()
+    public void EveryCategoryHasALithuanianTemplateOfBothKinds()
     {
         var templates = BuiltInTemplates.All();
 
-        foreach (var category in new[] { "movie", "tv" })
+        foreach (var category in Categories)
         {
             foreach (var kind in new[] { TemplateInfo.NfoKind, TemplateInfo.DescriptionKind })
             {

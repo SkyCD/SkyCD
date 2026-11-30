@@ -71,16 +71,21 @@ public class GenDescTemplatesViewModelTests
     }
 
     [Fact]
-    public void TreeGroupsTemplateVariantsUnderOneLanguageAndCreatesTemplatesInThatLanguage()
+    public void TreeGroupsVariantsBySiteCategoryAndLanguageAndCreatesTemplatesInThatBranch()
     {
         using var workspace = new TestWorkspace();
         File.WriteAllText(Path.Combine(workspace.Root, "movie-lt-variant.tpl"),
-            "## id=movie-lt-variant\n## kind=description\n## category=movie\n## lang=lt\n## site=example\nVariant");
+            "## id=movie-lt-variant\n## kind=description\n## category=movie\n## lang=lt\nVariant");
+        File.WriteAllText(Path.Combine(workspace.Root, "example-movie-lt.tpl"),
+            "## id=example-movie-lt\n## kind=description\n## category=movie\n## lang=lt\n## site=example\nExample");
         var viewModel = Create(workspace.Root);
 
-        var movies = Assert.Single(viewModel.TemplateTree, node => node.Category == "movie");
+        var defaults = Assert.Single(viewModel.TemplateTree, node => node.Site == TemplateInfo.DefaultSite);
+        var movies = Assert.Single(defaults.Children, node => node.Category == "movie");
         var lithuanian = Assert.Single(movies.Children, node => node.Language == "lt");
-        Assert.Contains(movies.Children, node => node.Language == "en");
+        Assert.Equal("🇱🇹", lithuanian.LanguageFlag);
+        var english = Assert.Single(movies.Children, node => node.Language == "en");
+        Assert.Equal("🇬🇧", english.LanguageFlag);
         Assert.Equal(2, lithuanian.Children.Count);
 
         var variant = Assert.Single(lithuanian.Children, node => node.Template?.Id == "movie-lt-variant");
@@ -88,7 +93,9 @@ public class GenDescTemplatesViewModelTests
         Assert.Same(variant.Template, viewModel.SelectedTemplate);
         Assert.Equal("Variant", viewModel.EditorBody);
 
-        viewModel.SelectedTreeNode = lithuanian;
+        var example = Assert.Single(viewModel.TemplateTree, node => node.Site == "example");
+        viewModel.SelectedTreeNode = Assert.Single(Assert.Single(example.Children).Children);
+        Assert.Equal("Example", viewModel.EditorBody);
         viewModel.NewCommand.Execute(null);
         viewModel.SaveCommand.Execute(null);
 
@@ -96,6 +103,7 @@ public class GenDescTemplatesViewModelTests
         Assert.NotNull(saved);
         Assert.Equal("movie", saved.Category);
         Assert.Equal("lt", saved.Language);
+        Assert.Equal("example", saved.Site);
         Assert.Equal(saved, viewModel.SelectedTreeNode?.Template);
     }
 
@@ -207,19 +215,6 @@ public class GenDescTemplatesViewModelTests
 
         Assert.Equal(string.Empty, viewModel.PreviewText);
         Assert.Contains("was not found", viewModel.PreviewError);
-    }
-
-    [Fact]
-    public void InsertingATokenAppendsItAsABlock()
-    {
-        using var workspace = new TestWorkspace();
-        var viewModel = Create(workspace.Root);
-        viewModel.EditorBody = string.Empty;
-        viewModel.SelectedToken = "Year";
-
-        viewModel.InsertTokenCommand.Execute(null);
-
-        Assert.Equal("{{ Year }}\n", viewModel.EditorBody);
     }
 
     [Fact]
