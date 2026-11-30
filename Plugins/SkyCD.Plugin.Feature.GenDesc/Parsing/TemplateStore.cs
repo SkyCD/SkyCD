@@ -69,7 +69,7 @@ public sealed class TemplateStore
                 {
                     var content = File.ReadAllText(file);
                     var template = TemplateInfo.Parse(content, Path.GetFileNameWithoutExtension(file));
-                    if (!BuiltInTemplates.IsUntouchedLegacyNfo(template))
+                    if (!BuiltInTemplates.IsUntouchedOlderTemplate(template))
                     {
                         templates.Add(template);
                     }
@@ -102,8 +102,8 @@ public sealed class TemplateStore
             var path = Path.Combine(userDirectory, template.Id + ".tpl");
             if (File.Exists(path))
             {
-                if ((template.IsNfo || template.Kind == TemplateInfo.NfoLayoutKind) &&
-                    BuiltInTemplates.IsUntouchedLegacyNfo(TemplateInfo.Parse(File.ReadAllText(path), template.Id)))
+                if ((template.IsNfo || template.Kind == TemplateInfo.NfoLayoutKind || template.Language == "lt") &&
+                    BuiltInTemplates.IsUntouchedOlderTemplate(TemplateInfo.Parse(File.ReadAllText(path), template.Id)))
                 {
                     File.WriteAllText(path, template.ToFileContent());
                 }

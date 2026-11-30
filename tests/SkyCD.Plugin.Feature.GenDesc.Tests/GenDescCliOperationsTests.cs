@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using System.Threading.Tasks;
+using CommandDotNet;
 using SkyCD.Plugin.Feature.GenDesc.Cli;
 using SkyCD.TestSupport;
 using Xunit;
@@ -9,6 +10,14 @@ namespace SkyCD.Plugin.Feature.GenDesc.Tests;
 
 public class GenDescCliOperationsTests
 {
+    [Theory]
+    [InlineData("description")]
+    [InlineData("nfo")]
+    public void TranslationWiringDoesNotInterfereWithCliHelp(string command)
+    {
+        Assert.Equal(0, new AppRunner<GenDescCliCommand>().Run([command, "--help"]));
+    }
+
     private static string Templates(TestWorkspace workspace) => workspace.GetPath("templates");
 
     private static string Source(TestWorkspace workspace, string name = "Movie.mkv") =>
