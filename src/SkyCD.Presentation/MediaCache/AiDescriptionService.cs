@@ -125,7 +125,8 @@ public sealed class AiDescriptionService
         string entryId,
         bool regenerate,
         CancellationToken cancellationToken,
-        bool attachOriginalFile = false)
+        bool attachOriginalFile = false,
+        bool fillMissingData = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(entryId);
         cancellationToken.ThrowIfCancellationRequested();
@@ -156,7 +157,14 @@ public sealed class AiDescriptionService
         if (onlineMetadata is { SourceIds.Count: > 0 } sources)
         {
             context = await CaptureOnlineMetadataAsync(descriptions, entryId, context, sources, attachOriginalFile,
-                options, cancellationToken).ConfigureAwait(false);
+                options, cancellationToken, fillMissingData).ConfigureAwait(false);
+        }
+
+        if (fillMissingData && (Read(entryId).HasText ||
+            (entry?.Properties.TryGetValue("Description", out var existing) == true &&
+                !string.IsNullOrWhiteSpace(existing?.ToString()))))
+        {
+            return new AiDescriptionGenerationOutcome(Read(entryId), Skipped: true);
         }
 
         var description = await capability!
@@ -173,7 +181,7 @@ public sealed class AiDescriptionService
     /// </summary>
     private async Task<DescriptionContext> CaptureOnlineMetadataAsync(CatalogDescriptionService descriptions,
         string entryId, DescriptionContext context, IOnlineMetadataService sources, bool attachOriginalFile,
-        DescriptionContextOptions options, CancellationToken cancellationToken)
+        DescriptionContextOptions options, CancellationToken cancellationToken, bool fillMissingData)
     {
         var entry = repository.Get(entryId);
         if (entry is null)
@@ -238,7 +246,7 @@ public sealed class AiDescriptionService
 
         await FlushGeneralSourcesAsync().ConfigureAwait(false);
         var run = new OnlineMetadataRun(facts, results);
-        descriptions.SaveOnlineMetadata(entryId, context.SourceFingerprint, run, DateTimeOffset.UtcNow);
+        descriptions.SaveOnlineMetadata(entryId, context.SourceFingerprint, run, DateTimeOffset.UtcNow, preserveMissingFacts: fillMissingData);
         return attachOriginalFile
             ? descriptions.BuildOriginal(entryId, options)
             : descriptions.Build(entryId, options);
@@ -289,7 +297,8 @@ public sealed class AiDescriptionService
         bool regenerate,
         IProgress<AiDescriptionBatchProgress>? progress,
         CancellationToken cancellationToken,
-        bool attachOriginalFiles = false)
+        bool attachOriginalFiles = false,
+        bool fillMissingData = false)
     {
         ArgumentNullException.ThrowIfNull(entryIds);
         var ids = entryIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToArray();
@@ -315,7 +324,8 @@ public sealed class AiDescriptionService
             {
                 await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
                 acquired = true;
-                var outcome = await GenerateAsync(entryId, regenerate, cancellationToken, attachOriginalFiles).ConfigureAwait(false);
+                var outcome = await GenerateAsync(entryId, regenerate, cancellationToken, attachOriginalFiles, fillMissingData)
+                    .ConfigureAwait(false);
                 results[index] = new AiDescriptionBatchItemResult(entryId, ResolveName(entryId),
                     outcome.Skipped ? AiDescriptionBatchItemOutcome.Skipped : AiDescriptionBatchItemOutcome.Generated);
             }

@@ -66,6 +66,59 @@ public sealed class AiDescriptionTests : IDisposable
         return entry;
     }
 
+    [Fact]
+    public void MissingDataEditorShowsAndSavesOnlyBlankFileFields()
+    {
+        using var stack = new Stack();
+        using var store = MediaCacheStore.Create();
+        var movie = Entry("movie", "movie.mkv");
+        movie.Properties["Genre"] = "Drama";
+        stack.Catalog.Save(movie.Id, movie);
+        var editor = new MissingDataEditor(stack.Catalog, store);
+
+        Assert.Equal(new[] { "Title", "Description" }, editor.GetMissingFields(movie.Id));
+        editor.Save(movie.Id, new Dictionary<string, string?>
+        {
+            ["Title"] = "  Film title  ",
+            ["Genre"] = "Comedy",
+            ["Description"] = " ",
+            ["FullName"] = "unexpected"
+        });
+
+        var saved = Assert.IsType<CatalogDocument>(stack.Catalog.Get(movie.Id));
+        Assert.Equal("Film title", saved.Properties["Title"]);
+        Assert.Equal("Drama", saved.Properties["Genre"]);
+        Assert.False(saved.Properties.ContainsKey("FullName"));
+        Assert.Equal(new[] { "Description" }, editor.GetMissingFields(movie.Id));
+        Assert.Contains(MediaEntryMetadataProjection.Project(saved, []), field =>
+            field.Key == "Title" && Equals(field.Value, "Film title"));
+    }
+
+    [Fact]
+    public void MissingDataPluginPassKeepsOlderFactsForBlankAndOmittedFields()
+    {
+        using var stack = new Stack();
+        using var store = MediaCacheStore.Create();
+        var movie = Entry("movie", "movie.mkv");
+        stack.Catalog.Save(movie.Id, movie);
+        var descriptions = new CatalogDescriptionService(stack.Catalog, store);
+        var fingerprint = descriptions.Build(movie.Id, new()).SourceFingerprint;
+        var now = DateTimeOffset.UtcNow;
+
+        descriptions.SaveOnlineMetadata(movie.Id, fingerprint, new OnlineMetadataRun(
+            new Dictionary<string, string> { ["Title"] = "Earlier title", ["Genre"] = "Drama" }, []), now);
+        descriptions.SaveOnlineMetadata(movie.Id, fingerprint, new OnlineMetadataRun(
+            new Dictionary<string, string> { ["title"] = " ", ["Director"] = "New director" }, []),
+            now.AddSeconds(1), preserveMissingFacts: true);
+
+        var record = Assert.Single(store.GetRecordsForEntry(movie.Id));
+        Assert.Equal("Earlier title", CatalogDescriptionService.ReadValue(record, "Title"));
+        Assert.Equal("Drama", CatalogDescriptionService.ReadValue(record, "Genre"));
+        Assert.Equal("New director", CatalogDescriptionService.ReadValue(record, "Director"));
+        var editor = new MissingDataEditor(stack.Catalog, store);
+        Assert.Equal(new[] { "Description" }, editor.GetMissingFields(movie.Id));
+    }
+
     private static void SaveDescription(Stack stack, IMediaCacheStore store, string entryId, string text,
         string destination = "local-inference")
     {

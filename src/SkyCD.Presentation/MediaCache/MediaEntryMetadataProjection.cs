@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Documents;
+using SkyCD.Documents.Enum;
 
 namespace SkyCD.Presentation.MediaCache;
 
@@ -92,7 +93,9 @@ public static class MediaEntryMetadataProjection
         {
             foreach (var (key, value) in entry.Properties)
             {
-                if (value is null || !MediaAnnotationPolicy.IsUserAnnotation(key))
+                var isFileTitle = entry.Type == CatalogDocumentType.File &&
+                    string.Equals(key, "Title", StringComparison.OrdinalIgnoreCase);
+                if (value is null || (!isFileTitle && !MediaAnnotationPolicy.IsUserAnnotation(key)))
                 {
                     continue;
                 }

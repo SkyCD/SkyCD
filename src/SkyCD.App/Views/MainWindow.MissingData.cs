@@ -1,0 +1,17 @@
+using SkyCD.Documents;
+using SkyCD.Presentation.MediaCache;
+using SkyCD.Presentation.ViewModels;
+
+namespace SkyCD.App.Views;
+
+public partial class MainWindow
+{
+    private void OnFillMissingDataRequested(CatalogDocument[] files, MissingDataEditor editor,
+        AiDescriptionService? descriptions) =>
+        _ = RunUiActionAsync(async () =>
+        {
+            var viewModel = DataContext as MainWindowViewModel;
+            await new MissingDataWindow(files, editor, descriptions).ShowDialog(this);
+            viewModel?.RefreshMissingData();
+        });
+}
