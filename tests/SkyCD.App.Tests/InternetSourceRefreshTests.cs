@@ -1,0 +1,93 @@
+using System;
+using System.Linq;
+using SkyCD.Documents;
+using SkyCD.Documents.Collections;
+using SkyCD.Documents.Enum;
+using SkyCD.Presentation.Accounts;
+using SkyCD.Presentation.Scanning;
+using SkyCD.Presentation.ViewModels;
+using Xunit;
+
+namespace SkyCD.App.Tests;
+
+public sealed class InternetSourceRefreshTests
+{
+    [Fact]
+    public void DefaultsAndIntervalsArePerSource()
+    {
+        var now = DateTimeOffset.Parse("2026-11-30T12:00:00Z");
+        var account = new CatalogDocument
+        {
+            Type = CatalogDocumentType.Folder,
+            Properties = new PropertiesCollection
+            {
+                [CatalogAccountReader.ProviderKey] = "jetbrains",
+                [CatalogAccountReader.KeyKey] = "default",
+                [CatalogAccountReader.LastSyncKey] = now.AddMinutes(-10).ToString("O"),
+                [InternetSourceRefreshSettings.IntervalKey] = 15L
+            }
+        };
+        var remote = MakeRemoteRoot();
+
+        Assert.True(InternetSourceRefreshSettings.IsEnabled(account));
+        Assert.False(InternetSourceRefreshSettings.IsEnabled(remote));
+        Assert.False(InternetSourceRefreshSettings.IsDue(account, now));
+        Assert.True(InternetSourceRefreshSettings.IsDue(account, now.AddMinutes(5)));
+
+        account.Properties[InternetSourceRefreshSettings.EnabledKey] = false;
+        Assert.False(InternetSourceRefreshSettings.IsDue(account, now.AddHours(1)));
+    }
+
+    [Fact]
+    public void RefreshPreservesTheRootAndReconcilesOnlySourceOwnedEntries()
+    {
+        var source = MakeRemoteRoot();
+        var original = RemoteFile("old-id", "keep", source.Id, 5);
+        original.Properties["Comment"] = "Saved note";
+        var removed = RemoteFile("stale-id", "remove", source.Id, 5);
+        var manual = new CatalogDocument { Id = "manual-id", Name = "Manual", ParentId = source.Id };
+        using var catalog = MainWindowViewModel.CreateForInMemoryCatalog([source, original, removed, manual]);
+        var attempt = DateTimeOffset.Parse("2026-11-30T12:00:00Z");
+
+        catalog.CompleteInternetSourceRefresh(source, attempt, null, "Connection failed");
+        Assert.Equal(4, catalog.GetAllCatalogEntries().Count);
+        Assert.Equal("Connection failed", catalog.GetInternetSource(source.Id)?.Properties[InternetSourceRefreshSettings.ErrorKey]);
+
+        catalog.CompleteInternetSourceRefresh(source, attempt.AddMinutes(1),
+        [
+            new CatalogDocument { Id = "new-root", Name = "Scanned", Type = CatalogDocumentType.NetworkFolder },
+            RemoteFile("new-id", "keep", "new-root", 12),
+            RemoteFile("added-id", "add", "new-root", 8)
+        ], null);
+
+        var saved = catalog.GetAllCatalogEntries().ToDictionary(document => document.Id);
+        Assert.Equal("Saved folder", saved[source.Id].Name);
+        Assert.False(saved[source.Id].Properties.ContainsKey(InternetSourceRefreshSettings.ErrorKey));
+        Assert.Equal(12, saved[original.Id].Size);
+        Assert.Equal("Saved note", saved[original.Id].Properties["Comment"]);
+        Assert.Equal(source.Id, saved["added-id"].ParentId);
+        Assert.Contains(manual.Id, saved.Keys);
+        Assert.DoesNotContain(removed.Id, saved.Keys);
+    }
+
+    private static CatalogDocument MakeRemoteRoot() => new()
+    {
+        Id = "source-id",
+        Name = "Saved folder",
+        Type = CatalogDocumentType.NetworkFolder,
+        Properties = new PropertiesCollection
+        {
+            [InternetSourceRefreshSettings.AddressKey] = "sftp://example.invalid/files",
+            [InternetSourceRefreshSettings.OwnerKey] = "source-owner"
+        }
+    };
+
+    private static CatalogDocument RemoteFile(string id, string name, string parent, long size) => new()
+    {
+        Id = id,
+        Name = name,
+        ParentId = parent,
+        Size = size,
+        Properties = new PropertiesCollection { [InternetSourceRefreshSettings.OwnerKey] = "source-owner" }
+    };
+}

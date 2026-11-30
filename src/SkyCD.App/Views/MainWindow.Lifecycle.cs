@@ -63,6 +63,7 @@ public partial class MainWindow
         RefreshMcpStatusIndicator();
 
         isSessionStateLoaded = true;
+        StartInternetSourceRefresh();
     }
 
     private void OnClosing(object? sender, WindowClosingEventArgs e) =>

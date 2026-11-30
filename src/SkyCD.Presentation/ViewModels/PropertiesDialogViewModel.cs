@@ -19,6 +19,10 @@ namespace SkyCD.Presentation.ViewModels;
 
 public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
 {
+    [ObservableProperty] private bool hasInternetSourceSettings;
+    [ObservableProperty] private decimal internetSourceSyncMinutes;
+    [ObservableProperty] private string? internetSourceSyncError;
+
     private const string DescriptionPropertyKey = "Description";
     private const string SizePropertyKey = "Size";
 

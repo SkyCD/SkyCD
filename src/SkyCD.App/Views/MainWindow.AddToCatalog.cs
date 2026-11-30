@@ -315,6 +315,15 @@ public partial class MainWindow
                     return;
                 }
                 var scannedDocuments = scanResult.Documents;
+                try
+                {
+                    await SaveInternetSourceConnectionAsync(scannedDocuments, scanOptions, progressVm.CancellationToken);
+                }
+                catch (Exception) when (!progressVm.CancellationToken.IsCancellationRequested)
+                {
+                    scannedDocuments[0].Properties[InternetSourceRefreshSettings.ErrorKey] =
+                        LocalizationService.Current.Get(UiKeys.InternetSourceSignInRequired);
+                }
 
                 progressVm.ReportStage(LocalizationService.Current.Get(TextKeys.PreparingDatabaseForModifications), stagePercentage: 100, overallPercentage: 80);
                 progressVm.ReportInfo(LocalizationService.Current.Get(TextKeys.PreparingDatabaseForModifications));

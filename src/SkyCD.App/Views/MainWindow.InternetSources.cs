@@ -1,0 +1,248 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Threading;
+using SkyCD.Core.DependencyInjection;
+using SkyCD.Core.OAuth;
+using SkyCD.Documents;
+using SkyCD.Plugin.Host.Media;
+using SkyCD.Presentation.Accounts;
+using SkyCD.Presentation.Operations;
+using SkyCD.Presentation.Scanning;
+using SkyCD.Presentation.ViewModels;
+using SkyCD.SDK.Capabilities.Accounts;
+using SkyCD.UI.Localization;
+
+namespace SkyCD.App.Views;
+
+public partial class MainWindow
+{
+    private readonly DispatcherTimer internetSourceTimer = new() { Interval = TimeSpan.FromSeconds(15) };
+    private readonly CancellationTokenSource internetSourceLifetime = new();
+    private bool refreshingInternetSources;
+
+    private void StartInternetSourceRefresh()
+    {
+        internetSourceTimer.Tick += (_, _) => _ = RunUiActionAsync(() => RefreshInternetSourcesAsync());
+        internetSourceTimer.Start();
+    }
+
+    private void OnInternetSourceRefreshRequested(string id) =>
+        _ = RunUiActionAsync(() => RefreshInternetSourcesAsync(id));
+
+    private async Task RefreshInternetSourcesAsync(string? requestedId = null)
+    {
+        if (refreshingInternetSources || internetSourceLifetime.IsCancellationRequested ||
+            DataContext is not MainWindowViewModel { IsCatalogLoading: false } vm)
+        {
+            return;
+        }
+
+        refreshingInternetSources = true;
+        var cancellationToken = internetSourceLifetime.Token;
+        var catalogPath = vm.CurrentCatalogPath;
+        bool IsSameCatalog() => !cancellationToken.IsCancellationRequested && ReferenceEquals(DataContext, vm) &&
+            !vm.IsCatalogLoading && vm.CurrentCatalogPath == catalogPath;
+
+        try
+        {
+            var candidates = requestedId is null
+                ? vm.GetAllCatalogEntries().Where(folder => InternetSourceRefreshSettings.IsDue(folder, DateTimeOffset.UtcNow))
+                    .Select(folder => folder.Id).ToArray()
+                : [requestedId];
+            foreach (var id in candidates)
+            {
+                if (!IsSameCatalog())
+                {
+                    break;
+                }
+
+                if (vm.GetInternetSource(id) is not { } folder ||
+                    (requestedId is null && !InternetSourceRefreshSettings.IsDue(folder, DateTimeOffset.UtcNow)))
+                {
+                    continue;
+                }
+
+                var attempt = DateTimeOffset.UtcNow;
+                IReadOnlyList<CatalogDocument>? result = null;
+                string? error;
+                try
+                {
+                    result = InternetSourceRefreshSettings.IsAccount(folder)
+                        ? await ReadRefreshedAccountAsync(folder, cancellationToken)
+                        : await ReadRefreshedRemoteAsync(folder, cancellationToken);
+                    error = result is null ? LocalizationService.Current.Get(UiKeys.InternetSourceSignInRequired) : null;
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    break;
+                }
+                catch
+                {
+                    error = LocalizationService.Current.Get(UiKeys.InternetSourceRefreshFailed);
+                }
+
+                if (IsSameCatalog())
+                {
+                    vm.CompleteInternetSourceRefresh(folder, attempt, result, error);
+                    if (requestedId is not null && error is not null)
+                    {
+                        vm.StatusText = error;
+                    }
+                }
+            }
+        }
+        finally
+        {
+            refreshingInternetSources = false;
+        }
+    }
+
+    private async Task<IReadOnlyList<CatalogDocument>?> ReadRefreshedAccountAsync(
+        CatalogDocument folder, CancellationToken cancellationToken)
+    {
+        var account = CatalogAccountReader.ReadAccountFolders([folder]).Single();
+        foreach (var session in pluginManager.GetCapabilities<IAccountSession>())
+        {
+            AccountSessionStatus status;
+            try
+            {
+                status = await session.GetStatusAsync(cancellationToken);
+            }
+            catch (Exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                continue;
+            }
+            if (!MatchesAccount(status))
+            {
+                continue;
+            }
+
+            await session.SyncAsync(cancellationToken);
+            status = await session.GetStatusAsync(cancellationToken);
+            return MatchesAccount(status)
+                ? AccountCatalogBuilder.BuildDocuments(AccountCatalogBuilder.BuildPlan(status), folder.ParentId)
+                : null;
+        }
+
+        return null;
+
+        bool MatchesAccount(AccountSessionStatus status) => status.IsConnected &&
+            string.Equals(status.ProviderId, account.ProviderId, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(status.AccountId, account.AccountKey, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task<IReadOnlyList<CatalogDocument>?> ReadRefreshedRemoteAsync(
+        CatalogDocument folder, CancellationToken cancellationToken)
+    {
+        if (!folder.Properties.TryGetValue(InternetSourceRefreshSettings.OwnerKey, out var ownerValue) ||
+            ownerValue is not string owner || InternetSourceRefreshSettings.ReadAddress(folder) is not { } address)
+        {
+            return null;
+        }
+
+        var anonymous = folder.Properties.TryGetValue(InternetSourceRefreshSettings.AnonymousKey, out var value) && value is true;
+        var credentials = await ReadInternetSourceCredentialsAsync(owner, address, anonymous, cancellationToken);
+        if (credentials is null)
+        {
+            return null;
+        }
+
+        var options = new RemoteScanOptions(address, credentials.Username, credentials.Password, anonymous,
+            folder.Name, folder.ParentId, folder.Properties.ContainsKey("URL"), BuildScanTraversalOptions(ScanSourceProfile.Network),
+            credentials.AuthMethod, credentials.KeyFilePath, credentials.KeyFilePassphrase, credentials.Domain);
+        var scanner = new RemoteCatalogScanner(ServiceProvider.Resolve<IMediaTargetMetadataProvider>());
+        var result = await Task.Run(() => scanner.ScanDetailed(options, cancellationToken: cancellationToken), cancellationToken);
+        if (result.Statistics.Failed > 0)
+        {
+            throw new InvalidOperationException(LocalizationService.Current.Get(UiKeys.InternetSourceRefreshFailed));
+        }
+
+        foreach (var document in result.Documents)
+        {
+            document.Properties[InternetSourceRefreshSettings.OwnerKey] = owner;
+            document.Properties[InternetSourceRefreshSettings.EntryNameKey] = document.Name;
+        }
+
+        return result.Documents;
+    }
+
+    private static async Task SaveInternetSourceConnectionAsync(IReadOnlyList<CatalogDocument> documents,
+        RemoteScanOptions options, CancellationToken cancellationToken)
+    {
+        var root = documents[0];
+        var location = RemoteLocation.Parse(options.Address);
+        var tls = location.TlsMode.ToString().ToLowerInvariant();
+        var address = location.Scheme is "ftp" or "ftps" ? $"{location.PublicUrl}?tls={tls}" : location.PublicUrl;
+        root.Properties[InternetSourceRefreshSettings.AddressKey] = address;
+        root.Properties[InternetSourceRefreshSettings.AnonymousKey] = options.Anonymous;
+        foreach (var document in documents)
+        {
+            document.Properties[InternetSourceRefreshSettings.OwnerKey] = root.Id;
+            document.Properties[InternetSourceRefreshSettings.EntryNameKey] = document.Name;
+        }
+
+        var path = InternetSourceCredentialsPath(root.Id);
+        var temporary = path + ".tmp";
+        var purpose = InternetSourceCredentialsPurpose(root.Id, address);
+        var credentials = new RemoteCredentials(options.Username, options.Password, false, options.AuthMethod,
+            options.KeyFilePath, options.KeyFilePassphrase, options.Domain);
+        var plaintext = JsonSerializer.SerializeToUtf8Bytes(credentials);
+        try
+        {
+            var encrypted = options.Anonymous
+                ? SHA256.HashData(purpose)
+                : await Task.Run(() => OAuthDataProtectorFactory.Create().Protect(plaintext, purpose), cancellationToken);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            await File.WriteAllBytesAsync(temporary, encrypted, cancellationToken);
+            File.Move(temporary, path, overwrite: true);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(plaintext);
+            File.Delete(temporary);
+        }
+    }
+
+    private static async Task<RemoteCredentials?> ReadInternetSourceCredentialsAsync(
+        string owner, string address, bool anonymous, CancellationToken cancellationToken)
+    {
+        var path = InternetSourceCredentialsPath(owner);
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        var encrypted = await File.ReadAllBytesAsync(path, cancellationToken);
+        var purpose = InternetSourceCredentialsPurpose(owner, address);
+        if (anonymous)
+        {
+            return encrypted.AsSpan().SequenceEqual(SHA256.HashData(purpose))
+                ? new RemoteCredentials(null, null, true)
+                : null;
+        }
+
+        var plaintext = await Task.Run(() => OAuthDataProtectorFactory.Create().Unprotect(encrypted, purpose), cancellationToken);
+        try
+        {
+            return JsonSerializer.Deserialize<RemoteCredentials>(plaintext);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(plaintext);
+        }
+    }
+
+    private static byte[] InternetSourceCredentialsPurpose(string owner, string address) =>
+        Encoding.UTF8.GetBytes($"SkyCD.InternetSource:{owner}:{address}");
+
+    private static string InternetSourceCredentialsPath(string owner) =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SkyCD", "InternetSources",
+            Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(owner))) + ".credential");
+}

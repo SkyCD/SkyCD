@@ -123,6 +123,9 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             PluginFailure.Reported -= OnPluginFailure;
+            internetSourceTimer.Stop();
+            internetSourceLifetime.Cancel();
+            internetSourceLifetime.Dispose();
             subscribedViewModel?.Dispose();
         };
     }
@@ -159,6 +162,7 @@ public partial class MainWindow : Window
         if (subscribedViewModel is not null)
         {
             subscribedViewModel.AddToListRequested -= OnAddToListRequested;
+            subscribedViewModel.InternetSourceRefreshRequested -= OnInternetSourceRefreshRequested;
             subscribedViewModel.NewCatalogRequested -= OnNewCatalogRequested;
             subscribedViewModel.OpenCatalogRequested -= OnOpenCatalogRequested;
             subscribedViewModel.SaveCatalogAsRequested -= OnSaveCatalogAsRequested;
@@ -187,6 +191,7 @@ public partial class MainWindow : Window
         if (subscribedViewModel is not null)
         {
             subscribedViewModel.AddToListRequested += OnAddToListRequested;
+            subscribedViewModel.InternetSourceRefreshRequested += OnInternetSourceRefreshRequested;
             subscribedViewModel.NewCatalogRequested += OnNewCatalogRequested;
             subscribedViewModel.OpenCatalogRequested += OnOpenCatalogRequested;
             subscribedViewModel.SaveCatalogAsRequested += OnSaveCatalogAsRequested;

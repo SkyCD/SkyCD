@@ -1,0 +1,212 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Avalonia.Controls;
+using CommunityToolkit.Mvvm.Input;
+using SkyCD.Couchbase;
+using SkyCD.Documents;
+using SkyCD.Documents.Collections;
+using SkyCD.Presentation.Accounts;
+using SkyCD.Presentation.Scanning;
+using SkyCD.UI.Localization;
+
+namespace SkyCD.Presentation.ViewModels;
+
+public partial class MainWindowViewModel
+{
+    public event Action<string>? InternetSourceRefreshRequested;
+
+    public CatalogDocument? GetInternetSource(string id) =>
+        !isDisposed && !IsCatalogLoading && FindCatalogDocument(id) is { } document &&
+        InternetSourceRefreshSettings.SupportsRefresh(document) ? document : null;
+
+    [RelayCommand]
+    private void ToggleInternetSourceRefresh(string id)
+    {
+        if (GetInternetSource(id) is not { } folder)
+        {
+            return;
+        }
+
+        folder.Properties[InternetSourceRefreshSettings.EnabledKey] = !InternetSourceRefreshSettings.IsEnabled(folder);
+        PersistAccountDocument(folder);
+        IsDirtyDocument = true;
+        RefreshFeatureContextMenus();
+    }
+
+    [RelayCommand]
+    private void RefreshInternetSource(string id) => InternetSourceRefreshRequested?.Invoke(id);
+
+    private IEnumerable<MainMenuItemViewModel> BuildInternetSourceMenu(string? id)
+    {
+        if (id is null || GetInternetSource(id) is not { } folder)
+        {
+            yield break;
+        }
+
+        yield return Separator();
+        yield return new MainMenuItemViewModel
+        {
+            Header = LocalizationService.Current.Get(UiKeys.InternetSourceKeepUpdated),
+            ToggleType = MenuItemToggleType.CheckBox,
+            IsChecked = InternetSourceRefreshSettings.IsEnabled(folder),
+            Command = ToggleInternetSourceRefreshCommand,
+            CommandParameter = id
+        };
+        yield return new MainMenuItemViewModel
+        {
+            Header = LocalizationService.Current.Get(UiKeys.InternetSourceSyncNow),
+            Command = RefreshInternetSourceCommand,
+            CommandParameter = id
+        };
+    }
+
+    public void CompleteInternetSourceRefresh(
+        CatalogDocument source, DateTimeOffset attemptedAt, IReadOnlyList<CatalogDocument>? documents, string? error)
+    {
+        if (GetInternetSource(source.Id) is not { } folder ||
+            !Equals(folder.Properties.GetValueOrDefault(InternetSourceRefreshSettings.OwnerKey),
+                source.Properties.GetValueOrDefault(InternetSourceRefreshSettings.OwnerKey)) ||
+            !Equals(folder.Properties.GetValueOrDefault(CatalogAccountReader.ProviderKey),
+                source.Properties.GetValueOrDefault(CatalogAccountReader.ProviderKey)) ||
+            !Equals(folder.Properties.GetValueOrDefault(CatalogAccountReader.KeyKey),
+                source.Properties.GetValueOrDefault(CatalogAccountReader.KeyKey)))
+        {
+            return;
+        }
+
+        var repository = catalogRepository;
+        void Apply()
+        {
+            if (documents is { Count: > 0 })
+            {
+                folder = ReplaceInternetSourceContents(folder, documents);
+            }
+
+            folder.Properties[InternetSourceRefreshSettings.LastAttemptKey] = attemptedAt.ToString("O", CultureInfo.InvariantCulture);
+            if (error is null)
+            {
+                folder.Properties.Remove(InternetSourceRefreshSettings.ErrorKey);
+            }
+            else
+            {
+                folder.Properties[InternetSourceRefreshSettings.ErrorKey] = error;
+            }
+
+            PersistAccountDocument(folder);
+        }
+
+        if (repository is null)
+        {
+            Apply();
+        }
+        else
+        {
+            DatabaseGate.InBatch(repository.Collection.Database, Apply);
+        }
+
+        IsDirtyDocument = true;
+        RefreshTreeNodes();
+        RefreshBrowserItemsForSelection();
+    }
+
+    private CatalogDocument ReplaceInternetSourceContents(CatalogDocument root, IReadOnlyList<CatalogDocument> incoming)
+    {
+        var entries = GetAllCatalogEntries();
+        var existingIds = entries.Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
+        var byParent = entries.Where(item => item.ParentId is not null)
+            .ToLookup(item => item.ParentId!, StringComparer.Ordinal);
+        var account = InternetSourceRefreshSettings.IsAccount(root);
+        root.Properties.TryGetValue(InternetSourceRefreshSettings.OwnerKey, out var rootOwner);
+        var incomingRoot = incoming[0];
+        var incomingByParent = incoming.Skip(1).Where(item => item.ParentId is not null)
+            .ToLookup(item => item.ParentId!, StringComparer.Ordinal);
+
+        const string recordKey = "AccountRecordId";
+        bool IsOwned(CatalogDocument item) => account
+            ? item.Properties.ContainsKey(recordKey) &&
+              Equals(item.Properties.GetValueOrDefault(CatalogAccountReader.ProviderKey), root.Properties.GetValueOrDefault(CatalogAccountReader.ProviderKey)) &&
+              Equals(item.Properties.GetValueOrDefault(CatalogAccountReader.KeyKey), root.Properties.GetValueOrDefault(CatalogAccountReader.KeyKey))
+            : rootOwner is not null && item.Properties.TryGetValue(InternetSourceRefreshSettings.OwnerKey, out var owner) &&
+              Equals(owner, rootOwner);
+        string SourceKey(CatalogDocument item) => item.Properties.GetValueOrDefault(
+            account ? recordKey : InternetSourceRefreshSettings.EntryNameKey) as string ?? item.Name;
+
+        bool RemoveIfOwned(CatalogDocument item)
+        {
+            if (!IsOwned(item))
+            {
+                return false;
+            }
+
+            var allChildrenRemoved = true;
+            foreach (var child in byParent[item.Id])
+            {
+                allChildrenRemoved &= RemoveIfOwned(child);
+            }
+
+            if (allChildrenRemoved)
+            {
+                if (catalogRepository is { } repository)
+                {
+                    using var stored = repository.Collection.GetDocument(item.Id);
+                    if (stored is not null)
+                    {
+                        repository.Collection.Delete(stored);
+                    }
+                }
+
+                inMemoryCatalogEntries?.RemoveAll(entry => entry.Id == item.Id);
+            }
+
+            return allChildrenRemoved;
+        }
+
+        void UpdateChildren(string incomingParent, string currentParent)
+        {
+            var existing = byParent[currentParent].Where(IsOwned).ToLookup(SourceKey, StringComparer.Ordinal);
+            var retained = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var item in incomingByParent[incomingParent])
+            {
+                var match = existing[SourceKey(item)].OrderByDescending(candidate => candidate.Id == item.Id)
+                    .FirstOrDefault(candidate => candidate.Type == item.Type && !retained.Contains(candidate.Id));
+                var childId = match?.Id ?? (existingIds.Add(item.Id) ? item.Id : Guid.NewGuid().ToString("N"));
+                retained.Add(childId);
+                PersistAccountDocument(CopyInternetSourceDocument(item, match, childId, currentParent));
+                UpdateChildren(item.Id, childId);
+            }
+
+            foreach (var old in existing.SelectMany(group => group).Where(item => !retained.Contains(item.Id)))
+            {
+                RemoveIfOwned(old);
+            }
+        }
+
+        UpdateChildren(incomingRoot.Id, root.Id);
+        return CopyInternetSourceDocument(incomingRoot, root, root.Id, root.ParentId);
+    }
+
+    private static CatalogDocument CopyInternetSourceDocument(CatalogDocument incoming, CatalogDocument? previous,
+        string id, string? parentId)
+    {
+        var properties = previous is null ? new PropertiesCollection() : new PropertiesCollection(previous.Properties);
+        foreach (var property in incoming.Properties)
+        {
+            properties[property.Key] = property.Value;
+        }
+
+        return new CatalogDocument
+        {
+            Id = id,
+            Name = previous?.Name ?? incoming.Name,
+            ParentId = parentId,
+            Type = incoming.Type,
+            Size = incoming.Size,
+            ChildrenCount = incoming.ChildrenCount,
+            ContentsState = incoming.ContentsState,
+            Status = previous?.Status ?? incoming.Status,
+            Properties = properties
+        };
+    }
+}
