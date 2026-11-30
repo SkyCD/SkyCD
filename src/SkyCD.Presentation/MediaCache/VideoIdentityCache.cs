@@ -1,17 +1,20 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
+using SkyCD.SDK.Capabilities.Media;
 
 namespace SkyCD.Presentation.MediaCache;
 
 internal static class VideoIdentityCache
 {
     internal const string Capability = "video-identity";
+    internal const string IdentitySourceId = "opensubtitles";
     private const string Schema = "skycd.video-identity.opensubtitles";
     private const string MatchKey = "Match";
     private static readonly Regex EpisodePattern = new(
@@ -20,15 +23,27 @@ internal static class VideoIdentityCache
 
     internal static bool IsEpisode(string title) => EpisodePattern.IsMatch(title);
 
-    internal static async Task<OpenSubtitlesVideoLookup.VideoMatch?> ResolveAsync(IMediaCacheStore store,
-        CatalogDocument entry, string fingerprint, CancellationToken cancellationToken)
+    internal static async Task<VideoMatch?> ResolveAsync(IMediaCacheStore store,
+        CatalogDocument entry, string fingerprint, IOnlineMetadataService sources, TimeSpan timeout,
+        CancellationToken cancellationToken)
     {
         var existing = ReadMatch(store.GetRecord(RecordId(fingerprint)));
         if (existing is not null) return existing;
 
-        if (!entry.Properties.TryGetValue(VideoScanEvidence.HashProperty, out var hash)) return null;
-        var match = await OpenSubtitlesVideoLookup.FindAsync(hash?.ToString(), cancellationToken).ConfigureAwait(false);
-        if (match is null) return null;
+        if (!sources.SourceIds.Contains(IdentitySourceId, StringComparer.OrdinalIgnoreCase) ||
+            !entry.Properties.TryGetValue(VideoScanEvidence.HashProperty, out var hash) ||
+            hash?.ToString() is not { Length: 16 } releaseHash)
+        {
+            return null;
+        }
+        var run = await sources.FetchAsync([IdentitySourceId], new OnlineMetadataRequest(releaseHash, null, null),
+            timeout, cancellationToken).ConfigureAwait(false);
+        if (ReadId(run.Facts, "ImdbId") is not { } episodeOrMovieId ||
+            !run.Facts.TryGetValue("Title", out var title) || string.IsNullOrWhiteSpace(title))
+        {
+            return null;
+        }
+        var match = new VideoMatch(episodeOrMovieId, ReadId(run.Facts, "SeriesImdbId"), title);
 
         var now = DateTimeOffset.UtcNow;
         var value = CatalogDescriptionService.TextValue(MatchKey, JsonSerializer.Serialize(match));
@@ -90,7 +105,11 @@ internal static class VideoIdentityCache
     private static string RecordId(string fingerprint) =>
         MediaCacheRecord.CreateId(fingerprint, MediaCacheRecord.HostPluginId, "1", Capability, Schema, 1);
 
-    private static OpenSubtitlesVideoLookup.VideoMatch? ReadMatch(MediaCacheRecord? record)
+    private static int? ReadId(IReadOnlyDictionary<string, string> facts, string name) =>
+        facts.TryGetValue(name, out var value) &&
+        int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0 ? id : null;
+
+    private static VideoMatch? ReadMatch(MediaCacheRecord? record)
     {
         if (record is not { State: MediaCacheRecordState.Captured } ||
             CatalogDescriptionService.ReadValue(record, MatchKey) is not { } cached)
@@ -100,11 +119,13 @@ internal static class VideoIdentityCache
 
         try
         {
-            return JsonSerializer.Deserialize<OpenSubtitlesVideoLookup.VideoMatch>(cached);
+            return JsonSerializer.Deserialize<VideoMatch>(cached);
         }
         catch (JsonException)
         {
             return null;
         }
     }
+
+    internal sealed record VideoMatch(int ImdbId, int? SeriesImdbId, string Title);
 }

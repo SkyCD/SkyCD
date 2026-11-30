@@ -9,7 +9,7 @@ every source can be installed, disabled, replaced and versioned on its own.
 
 `IOnlineMetadataSourceCapability` (namespace `SkyCD.SDK.Capabilities.Media`) exposes:
 
-- a stable `SourceId` (`wikipedia`, `imdb`, `anidb`, `ann`, `tvcom`), shared with saved
+- a stable `SourceId` (`opensubtitles`, `wikipedia`, `imdb`, `anidb`, `ann`), shared with saved
   generator settings and template variables;
 - a `DisplayName` for diagnostics;
 - the `KnownHosts` it owns, so a pasted URL can be attributed to the right source;
@@ -18,8 +18,11 @@ every source can be installed, disabled, replaced and versioned on its own.
   and the fetched URL or `OnlineMetadataResult.Failure` with a sanitized reason. Ordinary
   failures are data, never exceptions; caller cancellation propagates.
 
-`OnlineMetadataExtensionManager` (host) aggregates every enabled source. It merges facts
-from the requested sources in priority order with first-source-wins precedence, isolates
+`OnlineMetadataExtensionManager` (host) aggregates enabled sources and resolves their
+prerequisites. Plugins can declare `SkyCD.OnlineMetadata.Priority` (integer, default zero)
+and `SkyCD.OnlineMetadata.Requires` (a source ID) with assembly metadata. Higher priority
+runs first, with request order breaking ties. The manager merges facts with
+first-source-wins precedence, isolates
 each lookup with a per-source timeout, and records per-source outcomes for provenance. A
 source that fails or times out contributes no facts and never blocks the others. Discovery
 and registration read only assembly metadata and capability properties; no source performs
@@ -34,28 +37,29 @@ and plugin discovery never contact a source.
 Local file scans record a MIME type from supported file signatures or the extension. They
 also record an OpenSubtitles hash for videos at least 128 KiB long. This lets a later
 description pass identify the video while the disc is offline. A same-name XML `.nfo`
-sidecar can supply an IMDb, AniDB, or Anime News Network ID during the scan. Set
-`SKYCD_OPENSUBTITLES_API_KEY` in the application environment to enable hash lookups.
-SkyCD accepts only hash-confirmed results that agree on the IMDb IDs and caches the result
+sidecar can supply an IMDb, AniDB, or Anime News Network ID during the scan. Configure
+the API key on the OpenSubtitles page in Options to enable hash lookups.
+The OpenSubtitles plugin runs before web enrichment. SkyCD accepts only hash-confirmed
+results that agree on the IMDb IDs and caches the result
 by entry fingerprint. Two independently identified neighboring episodes with the same
 filename series stem can supply a series ID when the current episode has no direct match.
 The series ID does not establish the current episode ID.
 
-The built-in web description sources are routed only for video files. AniDB and Anime
+The four built-in web description sources require the OpenSubtitles plugin to be enabled.
+They apply only to video files. AniDB and Anime
 News Network require a catalog property containing the respective provider ID
 (`AniDbId` or `AnimeNewsNetworkId`). IMDb requires a resolved ID. An unresolved episode
-skips Wikipedia title lookup. Automatic TV.com lookup is disabled because
-the original service closed.
+skips Wikipedia title lookup.
 
 ## Source plugins
 
 | Plugin | Source id | Hosts | Facts |
 | --- | --- | --- | --- |
+| `SkyCD.Plugin.Metadata.OpenSubtitles` | `opensubtitles` | `opensubtitles.com` | Release-hash identity with IMDb title and optional series ID |
 | `SkyCD.Plugin.Metadata.Wikipedia` | `wikipedia` | `wikipedia.org` | JSON REST summary or action-API extract: title, plot, image, description-as-genre |
 | `SkyCD.Plugin.Metadata.Imdb` | `imdb` | `imdb.com` | JSON-LD/Open Graph: title, genre, year, runtime, director, cast, rating, original title |
 | `SkyCD.Plugin.Metadata.AniDb` | `anidb` | `anidb.net`, `anidb.info` | meta/JSON-LD plus infobox: type, episodes, runtime, studio, staff, synopsis |
 | `SkyCD.Plugin.Metadata.AnimeNewsNetwork` | `ann` | `animenewsnetwork.com` | meta/JSON-LD plus profile table: type, episodes, runtime, studio, staff, synopsis |
-| `SkyCD.Plugin.Metadata.TvCom` | `tvcom` | `tv.com`, `cbs.com` | meta/JSON-LD with heading and summary fallbacks: genre, year, episodes, cast |
 
 A pasted URL on an owned host is fetched directly; otherwise the source's search endpoint is
 queried with the entry title. HTML parsing uses AngleSharp (MIT), the same parser the

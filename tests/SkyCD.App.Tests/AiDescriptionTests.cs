@@ -582,13 +582,39 @@ public sealed class AiDescriptionTests : IDisposable
         var entry = Entry("entry", name);
         entry.Properties["ContentType"] = contentType;
         stack.Catalog.Save("entry", entry);
-        var online = new FakeOnlineMetadataService(RunOf(), "anidb", "ann", "imdb", "tvcom", "wikipedia");
+        var online = new FakeOnlineMetadataService(RunOf(), "anidb", "ann", "imdb", "wikipedia");
         var service = new AiDescriptionService(stack.Catalog, store, new FakeCapability(), onlineMetadata: online);
 
         var outcome = await service.GenerateAsync("entry", regenerate: false, CancellationToken.None);
 
         Assert.False(outcome.Skipped);
         Assert.Equal(0, online.Calls);
+    }
+
+    [Fact]
+    public async Task OpenSubtitles_RunsBeforeEnrichmentAndSuppliesTheEpisodeId()
+    {
+        using var stack = new Stack();
+        using var store = StoreOf(stack);
+        var entry = Entry("entry", "The.Office.S02E03.mkv");
+        entry.Properties["OpenSubtitlesHash"] = "0000000066919f93";
+        stack.Catalog.Save("entry", entry);
+        var order = new List<string>();
+        var online = new FakeOnlineMetadataService((requested, _) =>
+        {
+            var source = Assert.Single(requested);
+            order.Add(source);
+            return Task.FromResult(source == "opensubtitles"
+                ? RunOf(Ok(source, null, ("ImdbId", "665202"), ("SeriesImdbId", "386676"), ("Title", "The Office")))
+                : RunOf(Ok(source, null, ("Title", "Office Olympics"))));
+        }, "imdb", "opensubtitles");
+        var service = new AiDescriptionService(stack.Catalog, store, new FakeCapability(), onlineMetadata: online);
+
+        await service.GenerateAsync("entry", regenerate: false, CancellationToken.None);
+
+        Assert.Equal(["opensubtitles", "imdb"], order);
+        Assert.Equal("https://www.imdb.com/title/tt0665202/", online.LastRequest!.Url);
+        Assert.Equal("Office Olympics", Fields(store, "entry")["Title"]);
     }
 
     [Fact]
@@ -600,7 +626,7 @@ public sealed class AiDescriptionTests : IDisposable
         entry.Properties["ContentType"] = "video/x-msvideo";
         entry.Properties["AniDbId"] = "123";
         stack.Catalog.Save("entry", entry);
-        var online = new FakeOnlineMetadataService(RunOf(), "anidb", "ann", "imdb", "tvcom", "wikipedia");
+        var online = new FakeOnlineMetadataService(RunOf(), "anidb", "ann", "imdb", "wikipedia");
         var service = new AiDescriptionService(stack.Catalog, store, new FakeCapability(), onlineMetadata: online);
 
         await service.GenerateAsync("entry", regenerate: false, CancellationToken.None);

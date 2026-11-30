@@ -5,7 +5,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace SkyCD.Presentation.MediaCache;
+namespace SkyCD.Plugin.Metadata.OpenSubtitles.Sources;
 
 internal static class OpenSubtitlesVideoLookup
 {
@@ -14,9 +14,8 @@ internal static class OpenSubtitlesVideoLookup
         Timeout = TimeSpan.FromSeconds(10)
     };
 
-    internal static async Task<VideoMatch?> FindAsync(string? hash, CancellationToken cancellationToken)
+    internal static async Task<VideoMatch?> FindAsync(string? hash, string? key, CancellationToken cancellationToken)
     {
-        var key = Environment.GetEnvironmentVariable("SKYCD_OPENSUBTITLES_API_KEY");
         if (string.IsNullOrWhiteSpace(key) || hash is not { Length: 16 } ||
             !ulong.TryParse(hash, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out _))
         {

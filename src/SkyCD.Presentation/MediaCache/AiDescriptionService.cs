@@ -186,7 +186,8 @@ public sealed class AiDescriptionService
             FileMimeTypeResolver.Resolve(entry)?.StartsWith("video/", StringComparison.OrdinalIgnoreCase) == true;
         var hasEpisodeNumber = VideoIdentityCache.IsEpisode(entry.Name);
         var match = isVideo
-            ? await VideoIdentityCache.ResolveAsync(store, entry, context.SourceFingerprint, cancellationToken)
+            ? await VideoIdentityCache.ResolveAsync(store, entry, context.SourceFingerprint, sources,
+                onlineMetadataTimeout, cancellationToken)
                 .ConfigureAwait(false)
             : null;
         var imdbId = match?.ImdbId ?? (isVideo ? ReadPositiveId("ImdbId") : null) ?? (isVideo && hasEpisodeNumber
@@ -216,7 +217,7 @@ public sealed class AiDescriptionService
                 case "wikipedia" when isVideo && !hasEpisodeNumber && match?.SeriesImdbId is null:
                     generalSources.Add(source);
                     break;
-                case "anidb" or "ann" or "tvcom" or "imdb" or "wikipedia":
+                case VideoIdentityCache.IdentitySourceId or "anidb" or "ann" or "imdb" or "wikipedia" or "tvcom":
                     break;
                 default:
                     generalSources.Add(source);

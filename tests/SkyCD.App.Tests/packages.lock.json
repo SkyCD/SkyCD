@@ -1480,6 +1480,13 @@
           "SkyCD.SDK": "[3.0.0-alpha.3, 3.0.0-alpha.3]"
         }
       },
+      "skycd.plugin.metadata.opensubtitles": {
+        "type": "Project",
+        "dependencies": {
+          "Avalonia": "[12.1.6, )",
+          "SkyCD.SDK": "[3.0.0-alpha.3, 3.0.0-alpha.3]"
+        }
+      },
       "skycd.plugin.runtime": {
         "type": "Project",
         "dependencies": {
