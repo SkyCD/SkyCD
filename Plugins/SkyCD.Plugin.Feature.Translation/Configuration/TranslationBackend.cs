@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -6,6 +7,7 @@ namespace SkyCD.Plugin.Feature.Translation.Configuration;
 internal sealed record TranslationBackend(string Id, string Name, string KeyVariable, string Setup)
 {
     public const string Setting = "backend";
+    public const string AiPrefix = "ai:";
 
     public static IReadOnlyList<TranslationBackend> All { get; } =
     [
@@ -18,7 +20,9 @@ internal sealed record TranslationBackend(string Id, string Name, string KeyVari
     ];
 
     public static TranslationBackend FromSettings(IReadOnlyDictionary<string, string?> settings) =>
-        All.FirstOrDefault(backend => backend.Id == settings.GetValueOrDefault(Setting)) ?? All[0];
+        settings.GetValueOrDefault(Setting) is { } id && id.StartsWith(AiPrefix, StringComparison.Ordinal)
+            ? new(id, "Unavailable AI backend", "", "Enable and configure this model or ACP agent in Plugins.")
+            : All.FirstOrDefault(backend => backend.Id == settings.GetValueOrDefault(Setting)) ?? All[0];
 
     public override string ToString() => Name;
 }

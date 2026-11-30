@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -16,6 +17,7 @@ using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
+using SkyCD.SDK.Capabilities.AiText;
 using SkyCD.SDK.Capabilities.Cli;
 using SkyCD.SDK.Capabilities;
 using SkyCD.TestSupport;
@@ -25,6 +27,37 @@ namespace SkyCD.Plugin.Feature.GenDesc.Tests;
 
 public sealed class TranslationIntegrationTests
 {
+    [Fact]
+    public async Task SelectedAiBackendReceivesOnlyTheSuppliedTranslationValues()
+    {
+        using var client = new HttpClient();
+        var provider = new TranslationPlugin(client, _ => throw new InvalidOperationException("Unexpected cloud request."));
+        var aiText = new RecordingAiText();
+        provider.InitializeAiTextGeneration(aiText);
+        provider.ApplySettings(new Dictionary<string, string?> { ["backend"] = "ai:provider/model" });
+
+        var result = await provider.TranslateAsync(["Story"], "lt", CancellationToken.None);
+
+        Assert.Equal("Istorija", Assert.Single(result));
+        var request = Assert.Single(aiText.Requests);
+        Assert.Equal("provider/model", request.TargetId);
+        Assert.Equal("Story", request.Input);
+        Assert.Contains("Lithuanian", request.Instructions);
+    }
+
+    private sealed class RecordingAiText : IAiTextGenerationApi
+    {
+        public List<AiTextRequest> Requests { get; } = [];
+
+        public IReadOnlyList<AiTextTarget> GetTargets() => [];
+
+        public Task<string> GenerateTextAsync(AiTextRequest request, CancellationToken cancellationToken = default)
+        {
+            Requests.Add(request);
+            return Task.FromResult("Istorija");
+        }
+    }
+
     [Fact]
     public async Task HostSuppliesTranslationToAnIndependentPluginThatDeclaresTheDependency()
     {

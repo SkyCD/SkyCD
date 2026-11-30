@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Json;
@@ -10,15 +11,19 @@ using SkyCD.Translation.Contracts;
 using SkyCD.Plugin.Feature.Translation.Configuration;
 using SkyCD.Plugin.Feature.Translation.Exceptions;
 using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.Capabilities.AiText;
 
 namespace SkyCD.Plugin.Feature.Translation;
 
-public sealed class TranslationPlugin : IPluginSettingsConsumer, ITranslator
+public sealed class TranslationPlugin : IPluginSettingsConsumer, ITranslator, IAiTextGenerationConsumer
 {
     private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(20) };
     private readonly HttpClient client;
     private readonly Func<string, string?> getEnvironmentVariable;
     private volatile TranslationBackend backend = TranslationBackend.All[0];
+    private IAiTextGenerationApi? aiText;
+
+    public void InitializeAiTextGeneration(IAiTextGenerationApi api) => aiText = api;
 
     public TranslationPlugin() : this(Client, Environment.GetEnvironmentVariable) { }
 
@@ -40,6 +45,12 @@ public sealed class TranslationPlugin : IPluginSettingsConsumer, ITranslator
         }
 
         var selected = backend;
+        if (selected.Id.StartsWith(TranslationBackend.AiPrefix, StringComparison.Ordinal))
+        {
+            return await TranslateWithAiAsync(selected.Id[TranslationBackend.AiPrefix.Length..], values, language,
+                cancellationToken).ConfigureAwait(false);
+        }
+
         var key = getEnvironmentVariable(selected.KeyVariable);
         if (string.IsNullOrWhiteSpace(key))
         {
@@ -85,6 +96,28 @@ public sealed class TranslationPlugin : IPluginSettingsConsumer, ITranslator
             {
                 throw new TranslationRequestException("the service request did not complete successfully", exception);
             }
+        }
+
+        return translated;
+    }
+
+    private async Task<IReadOnlyList<string>> TranslateWithAiAsync(string targetId, IReadOnlyList<string> values,
+        string language, CancellationToken cancellationToken)
+    {
+        var api = aiText ?? throw new TranslationRequestException("the selected AI backend is unavailable");
+        var targetLanguage = CultureInfo.GetCultureInfo(language).EnglishName;
+        var instructions = $"Translate the supplied plain text to {targetLanguage}. Return only the translation.";
+        var translated = new List<string>(values.Count);
+        foreach (var value in values)
+        {
+            var result = await api.GenerateTextAsync(new AiTextRequest(targetId, instructions, value),
+                cancellationToken).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(result))
+            {
+                throw new TranslationRequestException("the selected AI backend returned an empty result");
+            }
+
+            translated.Add(result);
         }
 
         return translated;

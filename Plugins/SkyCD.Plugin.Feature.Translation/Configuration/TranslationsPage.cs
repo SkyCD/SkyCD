@@ -1,15 +1,21 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Media;
+using SkyCD.SDK.Capabilities.AiText;
 using SkyCD.SDK.Capabilities.Configuration;
 
 namespace SkyCD.Plugin.Feature.Translation.Configuration;
 
-public sealed class TranslationsPage : IPluginConfigurationCapability
+public sealed class TranslationsPage : IPluginConfigurationCapability, IAiTextGenerationConsumer
 {
+    private IAiTextGenerationApi? aiText;
+
+    public void InitializeAiTextGeneration(IAiTextGenerationApi api) => aiText = api;
+
     public IReadOnlyList<PluginConfigurationDescriptor> Configurations { get; } =
         [new("translations", "Translations")];
 
@@ -20,9 +26,24 @@ public sealed class TranslationsPage : IPluginConfigurationCapability
         var selected = TranslationBackend.FromSettings(request.CurrentSettings);
         return Task.FromResult(new PluginConfigurationPage(() =>
         {
-            var picker = new ComboBox { ItemsSource = TranslationBackend.All, SelectedItem = selected };
+            var backends = TranslationBackend.All.Concat((aiText?.GetTargets() ?? []).Select(target =>
+                new TranslationBackend(TranslationBackend.AiPrefix + target.Id, target.DisplayName, "",
+                    target.ProcessingDestination))).ToList();
+            var available = backends.Find(backend => backend.Id == selected.Id);
+            if (available is null)
+            {
+                backends.Add(selected);
+            }
+            else
+            {
+                selected = available;
+            }
+
+            var picker = new ComboBox { ItemsSource = backends, SelectedItem = selected };
             var details = new TextBlock { TextWrapping = TextWrapping.Wrap };
-            void UpdateDetails() => details.Text = $"{selected.Setup} Set {selected.KeyVariable} for SkyCD.";
+            void UpdateDetails() => details.Text = string.IsNullOrEmpty(selected.KeyVariable)
+                ? selected.Setup
+                : $"{selected.Setup} Set {selected.KeyVariable} for SkyCD.";
             picker.SelectionChanged += (_, _) =>
             {
                 if (picker.SelectedItem is TranslationBackend backend)
