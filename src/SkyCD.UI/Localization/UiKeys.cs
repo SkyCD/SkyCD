@@ -521,6 +521,7 @@ public static class UiKeys
     public const string SaveScanErrorsToComments = "core.ui.SaveScanErrorsToComments";
     public const string ScanCompletionHeader = "core.ui.ScanCompletionHeader";
     public const string ScanCompletionPage = "core.ui.ScanCompletionPage";
+    public const string EventsGroup = "core.ui.EventsGroup";
     public const string EjectMediaAfterScan = "core.ui.EjectMediaAfterScan";
     public const string ActivateMainWindowAfterScan = "core.ui.ActivateMainWindowAfterScan";
     public const string PlaySoundAfterScan = "core.ui.PlaySoundAfterScan";
