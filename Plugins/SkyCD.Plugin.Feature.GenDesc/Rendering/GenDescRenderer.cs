@@ -53,7 +53,11 @@ public static class GenDescRenderer
         var template = store.Select(kind, context.MimeType, context.Extension, category.Key, languageKey, templateId)
             ?? throw new GenDescGenerationException($"no {TemplateInfo.NormalizeKind(kind)} template is available");
 
-        var text = TemplateEngine.Render(template.Body, facts);
+        var inheritsLayout = template.IsNfo && NfoTemplateInheritance.UsesLayout(template.Body);
+        var source = inheritsLayout
+            ? NfoTemplateInheritance.Compose(template.Body, store.FindNfoLayout(template.Site)?.Body, template.Site)
+            : template.Body;
+        var text = TemplateEngine.Compile(source).Render(facts, preserveLayout: inheritsLayout);
         if (string.IsNullOrWhiteSpace(text))
         {
             throw new GenDescGenerationException(

@@ -51,4 +51,7 @@ public static class GenDescKeys
     public const string NoPicker = Prefix + "NoPicker";
     public const string LoadErrors = Prefix + "LoadErrors";
     public const string PreviewFailed = Prefix + "PreviewFailed";
+    public const string SiteLayout = Prefix + "SiteLayout";
+    public const string SiteLayoutHint = Prefix + "SiteLayoutHint";
+    public const string NfoPreviewLimited = Prefix + "NfoPreviewLimited";
 }

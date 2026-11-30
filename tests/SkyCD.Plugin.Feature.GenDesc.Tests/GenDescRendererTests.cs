@@ -51,6 +51,41 @@ public class GenDescRendererTests
     }
 
     [Fact]
+    public void NfoOverridesNamedBlocksAndPreservesTheSiteLayout()
+    {
+        const string layout = "╔ SITE ╗  \n\n\n{{ block details }}\n  Base {{ Title }}\n{{ endblock }}\n{{ block footer }}\n╚══════╝\n{{ endblock }}";
+        const string body = "{{ extends }}\n{{ block details }}\n{{ parent() }}  Child\n{{ endblock }}";
+        var baseTemplate = Template("site-layout", TemplateInfo.NfoLayoutKind, "other", body: layout);
+        var child = Template("nfo", TemplateInfo.NfoKind, "movie", body: body);
+        var standalone = Template("standalone", TemplateInfo.NfoKind, "movie", body: "Standalone");
+        var store = Store(baseTemplate, child, standalone);
+
+        Assert.Equal("╔ SITE ╗  \n\n\n  Base Example Movie\n  Child\n╚══════╝\n",
+            GenDescRenderer.Render(store, MovieContext(), TemplateInfo.NfoKind, "en", child.Id).Text);
+        Assert.Equal("Standalone",
+            GenDescRenderer.Render(store, MovieContext(), TemplateInfo.NfoKind, "en", standalone.Id).Text);
+    }
+
+    [Theory]
+    [InlineData("{{ extends }}\n{{ block missing }}\nValue\n{{ endblock }}", "not declared")]
+    [InlineData("{{ extends }}\n{{ block body }}\nValue", "missing endblock")]
+    public void InvalidOverridesReportTheBlockProblem(string body, string message)
+    {
+        var exception = Assert.Throws<TemplateSyntaxException>(() =>
+            NfoTemplateInheritance.Compose(body, NfoTemplateInheritance.StarterLayout, "default"));
+        Assert.Contains(message, exception.Message);
+    }
+
+    [Fact]
+    public void NfoPreviewPreservesDosArtAndEnforces80Columns()
+    {
+        var preview = NfoPreview.Format("╔═╗\t🙂" + new string('x', 90));
+        Assert.True(preview.WasLimited);
+        Assert.Equal(80, preview.Text.Length);
+        Assert.StartsWith("╔═╗     ?", preview.Text);
+    }
+
+    [Fact]
     public void VersionComesFromFileMetadataRatherThanTheTemplateRevision()
     {
         var store = Store(Template("version", TemplateInfo.DescriptionKind, "movie", body: "{{ Version }}"));

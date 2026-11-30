@@ -28,12 +28,12 @@
                     }
                 },
                 {
-                    "match": "\\b(if|else|end|for|in)\\b",
+                    "match": "\\b(if|else|end|for|in|extends|block|endblock)\\b",
                     "name": "keyword.control.gendesc"
                 },
                 {
                     "comment": "Whitelisted GenDesc helper called as a function",
-                    "match": "\\b(has|isset|get|default|count|join|len|trim|upper|lower|capitalize|titlecase|slug|cut|truncate|substr|replace|regexreplace|contains|pad|padleft|padright|filesize|date|nl|br|newline|twriteline|b|i|u|s|quote|code|spoiler|color|url|year)\\b(?=\\s*\\()",
+                    "match": "\\b(has|isset|get|default|count|join|len|trim|upper|lower|capitalize|titlecase|slug|cut|truncate|substr|replace|regexreplace|contains|pad|padleft|padright|filesize|date|nl|br|newline|twriteline|b|i|u|s|quote|code|spoiler|color|url|year|parent)\\b(?=\\s*\\()",
                     "name": "entity.name.function.gendesc"
                 },
                 {

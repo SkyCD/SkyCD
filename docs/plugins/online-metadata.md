@@ -66,3 +66,34 @@ Because facts are captured before generation, disabling a source plugin changes 
 cache can contain but never affects an `.nfo` or description rendered from facts that are
 already stored; generation runs offline from local data. A source that fails or times out
 contributes no facts and never blocks the description pass.
+
+## Shared NFO layouts
+
+In **Options → GenDesc templates → Info files**, select a site to edit its base NFO.
+Use named blocks for anything a category or language may override.
+
+```text
+{{ block header }}
+{{ Title }}
+{{ endblock }}
+
+{{ block details }}
+{{ FileName }}
+{{ endblock }}
+```
+
+On a category's language template, put `{{ extends }}` on the first nonblank line
+to use that site's base. Define only the blocks you want to change. Use
+`{{ parent() }}` inside a block to insert its base content.
+
+```text
+{{ extends }}
+{{ block details }}
+{{ parent() }}Runtime: {{ Runtime }}
+{{ endblock }}
+```
+
+Place each block directive on its own line. The preview assembles the NFO using
+the current drafts, and **Save** in Options persists the templates. The NFO
+preview uses DOS code page 437 and fits up to 80 columns without wrapping.
+Generated files retain their UTF-8 encoding.

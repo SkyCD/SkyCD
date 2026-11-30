@@ -54,7 +54,7 @@ public static class TemplateEngine
         internal CompiledTemplate(Template template) => this.template = template;
 
         /// <summary>Renders the template and normalizes blank lines left by conditional blocks.</summary>
-        public string Render(DescriptionFacts facts)
+        public string Render(DescriptionFacts facts, bool preserveLayout = false)
         {
             ArgumentNullException.ThrowIfNull(facts);
             var context = new TemplateContext();
@@ -69,7 +69,7 @@ public static class TemplateEngine
                 throw new TemplateSyntaxException(exception.Message);
             }
 
-            return TemplateOutput.Normalize(rendered);
+            return preserveLayout ? rendered : TemplateOutput.Normalize(rendered);
         }
     }
 

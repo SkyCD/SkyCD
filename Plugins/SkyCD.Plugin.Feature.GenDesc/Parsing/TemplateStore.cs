@@ -47,6 +47,10 @@ public sealed class TemplateStore
     public TemplateInfo? Find(string? id) =>
         !string.IsNullOrWhiteSpace(id) && byId.TryGetValue(id, out var template) ? template : null;
 
+    internal TemplateInfo? FindNfoLayout(string site) =>
+        ForKind(TemplateInfo.NfoLayoutKind).FirstOrDefault(template =>
+            string.Equals(template.Site, site, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>
     /// Loads the built-ins overlaid with every <c>*.tpl</c> file in <paramref name="userDirectory"/>. A
     /// missing directory is not an error; an unreadable file is reported and skipped.

@@ -52,7 +52,10 @@ internal static class GenDescLocalization
         ["ui.MissingSelection"] = "Select a template first.",
         ["ui.NoPicker"] = "No file picker is available here.",
         ["ui.LoadErrors"] = "{0} template file(s) could not be read.",
-        ["ui.PreviewFailed"] = "Preview: {0}"
+        ["ui.PreviewFailed"] = "Preview: {0}",
+        ["ui.SiteLayout"] = "Site base template",
+        ["ui.SiteLayoutHint"] = "Define named blocks here. Start a child template with {{ extends }} to override them.",
+        ["ui.NfoPreviewLimited"] = "Preview limited to DOS characters and 80 columns."
     };
 
     private static readonly Dictionary<string, string> Lithuanian = new()
@@ -101,7 +104,10 @@ internal static class GenDescLocalization
         ["ui.MissingSelection"] = "Pirmiausia pasirinkite šabloną.",
         ["ui.NoPicker"] = "Čia failų pasirinkimas nepasiekiamas.",
         ["ui.LoadErrors"] = "Nepavyko perskaityti {0} šablono failų.",
-        ["ui.PreviewFailed"] = "Peržiūra: {0}"
+        ["ui.PreviewFailed"] = "Peržiūra: {0}",
+        ["ui.SiteLayout"] = "Svetainės bazinis šablonas",
+        ["ui.SiteLayoutHint"] = "Čia apibrėžkite vardinius blokus. Norėdami juos pakeisti, antrinį šabloną pradėkite eilute {{ extends }}.",
+        ["ui.NfoPreviewLimited"] = "Peržiūroje rodomi DOS simboliai ir iki 80 stulpelių."
     };
 
     public static IReadOnlyDictionary<string, string> Translations => new Dictionary<string, string>

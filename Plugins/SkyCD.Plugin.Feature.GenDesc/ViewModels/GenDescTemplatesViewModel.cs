@@ -13,6 +13,7 @@ using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.Plugin.Feature.GenDesc.Localization;
 using SkyCD.Plugin.Feature.GenDesc.Models;
 using SkyCD.Plugin.Feature.GenDesc.Parsing;
+using SkyCD.Plugin.Feature.GenDesc.Rendering;
 using SkyCD.Plugin.Feature.GenDesc.Views;
 using SkyCD.Plugin.OnlineMetadata.Models;
 using SkyCD.SDK.Capabilities.Media;
@@ -111,6 +112,13 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
     }
 
     public string TemplateDirectory => directory;
+    public bool IsNfoPage => templateKind == TemplateInfo.NfoKind;
+
+    [ObservableProperty]
+    private bool isEditingSiteLayout;
+
+    [ObservableProperty]
+    private bool isNfoPreviewLimited;
 
     public ObservableCollection<TemplateInfo> Templates { get; } = [];
 
@@ -187,6 +195,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
         EditorVersion = value.Version;
         EditorMime = value.MimeTypes;
         EditorExtensions = value.Extensions;
+        IsEditingSiteLayout = value.Kind == TemplateInfo.NfoLayoutKind;
         EditorBody = value.Body;
         editorBaseline = baseline;
         suppressPreview = false;
@@ -205,6 +214,22 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
         syncingTreeSelection = true;
         SelectedTemplate = value.Template;
         syncingTreeSelection = false;
+
+        if (IsNfoPage && value.Category is null)
+        {
+            CaptureDraft();
+            var layout = FindSiteLayout(value.Site);
+            var baseline = store.FindNfoLayout(value.Site);
+            if (layout is null)
+            {
+                layout = new TemplateInfo(UniqueId("site-layout"), TemplateInfo.NfoLayoutKind,
+                    TemplateInfo.GeneralCategory, "en", value.Site, "1", string.Empty, string.Empty,
+                    NfoTemplateInheritance.StarterLayout);
+                baseline = layout;
+            }
+
+            LoadEditor(layout, baseline);
+        }
     }
 
     partial void OnEditorBodyChanged(string value) => UpdatePreview();
@@ -225,7 +250,10 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
         EditorMime = string.Empty;
         EditorExtensions = string.Empty;
         editorBaseline = null;
-        EditorBody = "[b]{{ default(\"Title\", Name) }}{{ if Year }} ({{ Year }}){{ end }}[/b]\n\n{{ if has(\"Plot\") }}{{ Plot }}{{ end }}\n";
+        IsEditingSiteLayout = false;
+        EditorBody = IsNfoPage
+            ? "{{ default(\"Title\", Name) }}{{ if Year }} ({{ Year }}){{ end }}\n\n{{ if has(\"Plot\") }}{{ Plot }}{{ end }}\n"
+            : "[b]{{ default(\"Title\", Name) }}{{ if Year }} ({{ Year }}){{ end }}[/b]\n\n{{ if has(\"Plot\") }}{{ Plot }}{{ end }}\n";
         StatusText = string.Empty;
         ErrorText = string.Empty;
         UpdatePreview();
@@ -302,8 +330,15 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
                 if (draft.Id != EditorId)
                 {
                     var original = store.Find(draft.Id);
-                    SelectedTemplate = original;
-                    LoadEditor(draft, original);
+                    if (draft.Kind == TemplateInfo.NfoLayoutKind)
+                    {
+                        SelectedTreeNode = TemplateTree.FirstOrDefault(node => node.Site == draft.Site);
+                    }
+                    else
+                    {
+                        SelectedTemplate = original;
+                        LoadEditor(draft, original);
+                    }
                 }
 
                 ErrorText = error;
@@ -313,6 +348,22 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
             pending.Add(template!);
         }
 
+        var changedSites = pending.Where(template => template.Kind == TemplateInfo.NfoLayoutKind)
+            .Select(template => template.Site).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (changedSites.Count > 0)
+        {
+            foreach (var child in store.ForKind(TemplateInfo.NfoKind).Where(template =>
+                         changedSites.Contains(template.Site) && !drafts.ContainsKey(template.Id) &&
+                         NfoTemplateInheritance.UsesLayout(template.Body)))
+            {
+                if (!TryValidate(child, out _))
+                {
+                    ErrorText = child.Id + ": " + ErrorText;
+                    return false;
+                }
+            }
+        }
+
         try
         {
             foreach (var template in pending)
@@ -320,12 +371,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
                 store.Save(template);
             }
 
-            var activeId = EditorId;
-            drafts.Clear();
-            EditorId = string.Empty;
-            editorBaseline = null;
-            SelectedTemplate = null;
-            RefreshList(activeId);
+            ResetEditorFromStore();
             StatusText = LocalizationService.Current.Get(GenDescKeys.Saved);
             return true;
         }
@@ -340,7 +386,13 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
     private void Reload()
     {
         store = GenDescTemplatePaths.LoadAndSeed(directory);
+        ResetEditorFromStore();
+    }
+
+    private void ResetEditorFromStore()
+    {
         var activeId = EditorId;
+        var activeSiteLayout = IsEditingSiteLayout ? EditorSite : null;
         drafts.Clear();
         EditorId = string.Empty;
         editorBaseline = null;
@@ -348,6 +400,11 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
         StatusText = string.Empty;
         ErrorText = string.Empty;
         RefreshList(activeId);
+        if (activeSiteLayout is not null)
+        {
+            SelectedTreeNode = TemplateTree.FirstOrDefault(node =>
+                string.Equals(node.Site, activeSiteLayout, StringComparison.OrdinalIgnoreCase));
+        }
     }
 
     public async Task ImportAsync(IGenDescFilePicker? picker)
@@ -372,7 +429,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
             CaptureDraft();
             SelectedTemplate = null;
             SelectedTreeNode = null;
-            LoadEditor(template, null);
+            LoadEditor(template with { Kind = templateKind }, null);
             StatusText = LocalizationService.Current.Format(GenDescKeys.Imported, path);
             ErrorText = string.Empty;
         }
@@ -492,7 +549,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
 
     private TemplateInfo ReadEditor() => new(
         EditorId,
-        templateKind,
+        IsEditingSiteLayout ? TemplateInfo.NfoLayoutKind : templateKind,
         EditorCategory,
         EditorLanguage,
         EditorSite,
@@ -520,6 +577,26 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
     }
 
     private bool TryBuild(out TemplateInfo? template) => TryValidate(ReadEditor(), out template);
+
+    private TemplateInfo? FindSiteLayout(string site) =>
+        drafts.Values.FirstOrDefault(draft => draft.Kind == TemplateInfo.NfoLayoutKind &&
+            string.Equals(site, draft.Site, StringComparison.OrdinalIgnoreCase))
+        ?? store.FindNfoLayout(site);
+
+    private (string Source, bool PreserveLayout) GetRenderSource(TemplateInfo template)
+    {
+        if (template.Kind == TemplateInfo.NfoLayoutKind)
+        {
+            return (NfoTemplateInheritance.RenderBaseSource(template.Body), true);
+        }
+
+        if (template.IsNfo && NfoTemplateInheritance.UsesLayout(template.Body))
+        {
+            return (NfoTemplateInheritance.Compose(template.Body, FindSiteLayout(template.Site)?.Body, template.Site), true);
+        }
+
+        return (template.Body, false);
+    }
 
     private bool TryValidate(TemplateInfo draft, out TemplateInfo? template)
     {
@@ -556,7 +633,8 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
         {
             // Scriban reports unknown helpers at render time, so trial-render with empty facts to reject
             // them here instead of failing the first real generation or preview.
-            TemplateEngine.Compile(draft.Body).Render(new DescriptionFacts());
+            var (source, preserveLayout) = GetRenderSource(draft);
+            TemplateEngine.Compile(source).Render(new DescriptionFacts(), preserveLayout);
         }
         catch (TemplateSyntaxException exception)
         {
@@ -566,7 +644,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
 
         template = new TemplateInfo(
             id,
-            templateKind,
+            draft.Kind,
             string.IsNullOrWhiteSpace(draft.Category) ? TemplateInfo.GeneralCategory : draft.Category.Trim().ToLowerInvariant(),
             string.IsNullOrWhiteSpace(draft.Language) ? "en" : draft.Language.Trim().ToLowerInvariant(),
             string.IsNullOrWhiteSpace(draft.Site) ? TemplateInfo.DefaultSite : draft.Site.Trim().ToLowerInvariant(),
@@ -586,12 +664,22 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
 
         try
         {
-            PreviewText = TemplateEngine.Render(EditorBody, SampleFacts());
+            var (source, preserveLayout) = GetRenderSource(ReadEditor());
+            var rendered = TemplateEngine.Compile(source).Render(SampleFacts(), preserveLayout);
+            if (IsNfoPage)
+            {
+                (PreviewText, IsNfoPreviewLimited) = NfoPreview.Format(rendered);
+            }
+            else
+            {
+                PreviewText = rendered;
+            }
             PreviewError = string.Empty;
         }
         catch (TemplateSyntaxException exception)
         {
             PreviewText = string.Empty;
+            IsNfoPreviewLimited = false;
             PreviewError = LocalizationService.Current.Format(GenDescKeys.PreviewFailed, exception.Message);
         }
     }
