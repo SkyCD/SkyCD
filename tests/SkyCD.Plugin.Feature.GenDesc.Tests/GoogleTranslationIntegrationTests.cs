@@ -3,9 +3,11 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Reflection;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using CommandDotNet;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Couchbase;
 using SkyCD.GenDesc.Translation;
@@ -64,6 +66,9 @@ public sealed class GoogleTranslationIntegrationTests
         Assert.Single(provider.Capabilities.OfType<IGenDescTranslator>());
         var generator = Assert.Single(manager.Plugins, plugin => plugin.Id == "skycd.ai-gendesc");
         Assert.NotEmpty(generator.Capabilities.OfType<ICliPluginCapability>());
+        var group = Assert.Single(generator.Capabilities.OfType<ICliPluginCapability>(),
+            command => command.GetType().Name == "GenDescCliCommand");
+        Assert.NotNull(group.GetType().GetProperty("Description")!.GetCustomAttribute<SubcommandAttribute>());
 
         void CopyPlugin(Type type, string folder)
         {

@@ -13,9 +13,9 @@ public sealed class GenDescCliCommand : ICliPluginCapability, IGenDescTranslatio
 
     [Subcommand] public GenDescDescriptionCommand Description { get; } = new();
 
-    public void InitializeTranslation(IGenDescTranslator translator)
+    void IGenDescTranslationConsumer.InitializeTranslation(IGenDescTranslator translator)
     {
-        Nfo.InitializeTranslation(translator);
-        Description.InitializeTranslation(translator);
+        ((IGenDescTranslationConsumer)Nfo).InitializeTranslation(translator);
+        ((IGenDescTranslationConsumer)Description).InitializeTranslation(translator);
     }
 }

@@ -11,7 +11,7 @@ namespace SkyCD.Plugin.Feature.GenDesc.Cli;
 public sealed class GenDescNfoCommand : ICliPluginCapability, ISupportsJsonOutput, IGenDescTranslationConsumer
 {
     private IGenDescTranslator? translator;
-    public void InitializeTranslation(IGenDescTranslator value) => translator = value;
+    void IGenDescTranslationConsumer.InitializeTranslation(IGenDescTranslator value) => translator = value;
     public bool JsonOutput { get; set; }
 
     [DefaultCommand]
