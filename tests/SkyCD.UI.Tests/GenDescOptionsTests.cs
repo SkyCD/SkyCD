@@ -66,6 +66,9 @@ public sealed class GenDescOptionsTests
                     KeyModifiers = KeyModifiers.Control
                 });
                 Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(),
+                    label => label.Text == "Title" && label.IsEffectivelyVisible && label.Bounds.Height > 0);
                 textArea.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
                 Assert.Equal("{{ Title }}", body.GetValue(viewModel));
 

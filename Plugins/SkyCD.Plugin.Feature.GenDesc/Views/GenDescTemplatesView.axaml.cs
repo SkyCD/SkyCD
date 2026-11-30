@@ -163,12 +163,17 @@ public partial class GenDescTemplatesView : UserControl
 
         var prefix = beforeCaret[start..].ToString();
         if (!CompletionNames.Any(name => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) ||
-            editor.FindResource(typeof(CompletionList)) is not ControlTheme theme)
+            editor.FindResource(typeof(CompletionList)) is not ControlTheme theme ||
+            editor.FindResource(typeof(CompletionListBox)) is not ControlTheme listBoxTheme)
         {
             return;
         }
 
-        var popup = new CompletionWindow(editor.TextArea) { StartOffset = start };
+        var popup = new CompletionWindow(editor.TextArea)
+        {
+            StartOffset = start,
+            ShouldUseOverlayLayer = true
+        };
         // The completion popup has its own resource scope. Use the editor's local Simple theme.
         popup.CompletionList.Theme = theme;
         foreach (var suggestion in CompletionNames)
@@ -179,6 +184,7 @@ public partial class GenDescTemplatesView : UserControl
         popup.Closed += (_, _) => completion = null;
         popup.Show();
         popup.CompletionList.ApplyTemplate();
+        popup.CompletionList.ListBox.Theme = listBoxTheme;
         popup.CompletionList.SelectItem(prefix);
     }
 
