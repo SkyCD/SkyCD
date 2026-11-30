@@ -1,3 +1,8 @@
+NuGet.Versioning
+Copyright (c) .NET Foundation and Contributors
+https://github.com/NuGet/NuGet.Client
+License: Apache License 2.0 (full text below)
+
 OfficeIMO.Email, OfficeIMO.Core, and OfficeIMO.Rtf
 Copyright (c) 2022 Evotec
 https://github.com/EvotecIT/OfficeIMO

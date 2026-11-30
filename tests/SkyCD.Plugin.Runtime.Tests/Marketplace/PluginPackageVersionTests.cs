@@ -40,6 +40,26 @@ public sealed class PluginPackageVersionTests
     }
 
     [Fact]
+    public void LegacyVersionKeepsOriginalTextAndNormalizesForCache()
+    {
+        var version = PluginPackageVersion.Parse(" 01.02.003.0-Beta.2+sha.abc ");
+
+        Assert.Equal("01.02.003.0-Beta.2+sha.abc", version.Original);
+        Assert.Equal("1.2.3-Beta.2", version.Normalized);
+        Assert.Equal("1.2.3.4", PluginPackageVersion.Parse("1.2.3.4").Normalized);
+    }
+
+    [Fact]
+    public void PrereleaseIdentityUsesNuGetCaseInsensitiveComparison()
+    {
+        var left = PluginPackageVersion.Parse("1.0.0-Beta");
+        var right = PluginPackageVersion.Parse("1.0.0-beta");
+
+        Assert.Equal(left, right);
+        Assert.Equal(left.GetHashCode(), right.GetHashCode());
+    }
+
+    [Fact]
     public void StableOutranksItsPrerelease()
     {
         var stable = PluginPackageVersion.Parse("2.0.0");
