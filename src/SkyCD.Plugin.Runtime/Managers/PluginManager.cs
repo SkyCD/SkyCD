@@ -12,6 +12,8 @@ using SkyCD.GenDesc.Translation;
 using SkyCD.Plugin.Runtime.Collections;
 using SkyCD.Plugin.Runtime.Loading;
 using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.Capabilities.Ai;
+using SkyCD.SDK.Capabilities.AiText;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
@@ -29,6 +31,7 @@ public sealed class PluginManager(
 {
     private readonly DiscoveredPluginCollection plugins = [];
     private IReadOnlyCollection<DiscoveredPlugin> availablePlugins = [];
+    private volatile DiscoveredPlugin[] aiTextPlugins = [];
     private IReadOnlyCollection<PluginLoadContext> previousContexts = [];
 
     public IReadOnlyCollection<DiscoveredPlugin> Plugins => plugins;
@@ -85,6 +88,20 @@ public sealed class PluginManager(
         UpsertPluginDocuments(MapToPluginDocuments(discovery.Discovered));
         var descriptors = GetPluginDescriptors();
         plugins.Import(discovery.Discovered, descriptors);
+        aiTextPlugins = plugins.ToArray();
+        var aiText = new PluginAiTextGenerationApi(() => aiTextPlugins, logger);
+        var ai = new PluginAiGenerationApi(() => aiTextPlugins, logger);
+        foreach (var consumer in availablePlugins.SelectMany(plugin => plugin.Capabilities)
+                     .OfType<IAiGenerationConsumer>())
+        {
+            consumer.InitializeAiGeneration(ai);
+        }
+
+        foreach (var consumer in availablePlugins.SelectMany(plugin => plugin.Capabilities)
+                     .OfType<IAiTextGenerationConsumer>())
+        {
+            consumer.InitializeAiTextGeneration(aiText);
+        }
         var translator = plugins.FirstOrDefault(plugin => plugin.Id == IGenDescTranslator.ProviderId)
             ?.Capabilities.OfType<IGenDescTranslator>().FirstOrDefault();
         if (translator is not null)
