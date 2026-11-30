@@ -1,11 +1,14 @@
 using SkyCD.UI.Localization;
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using SkyCD.Presentation.Marketplace;
 using SkyCD.Presentation.ViewModels;
@@ -20,10 +23,18 @@ public partial class OptionsWindow : Window
     private const double TargetHeight = 768;
     private const double ScreenUsageFactor = 0.9;
     private bool hasOpened;
+    private readonly Dictionary<string, Control> settingPages = new(StringComparer.Ordinal);
 
     public OptionsWindow()
     {
         InitializeComponent();
+        foreach (var page in this.GetLogicalDescendants().OfType<Control>())
+        {
+            if (page.Tag is string tag && tag.StartsWith("options:", StringComparison.Ordinal))
+            {
+                settingPages.Add(tag["options:".Length..], page);
+            }
+        }
         DataContextChanged += OnDataContextChanged;
         Width = TargetWidth;
         Height = TargetHeight;
@@ -51,7 +62,46 @@ public partial class OptionsWindow : Window
             vm.PropertyChanged += OnViewModelPropertyChanged;
             vm.ConfirmMarketplaceInstallAsync = ConfirmMarketplaceInstallAsync;
             vm.CollectionsPage?.WatchCatalogChanges(action => Dispatcher.UIThread.Post(action));
+            vm.SetSettingLabelSearch(MatchesSettingLabel);
         }
+    }
+
+    private bool MatchesSettingLabel(string pageId, string query) =>
+        query.Length > 0 && settingPages.TryGetValue(pageId, out var page) &&
+        page.GetLogicalDescendants().OfType<Control>().Any(control => IsSettingMatch(control, query));
+
+    private static bool IsSettingMatch(Control control, string query)
+    {
+        var text = control switch
+        {
+            TextBlock label => label.Text,
+            CheckBox { Content: string label } => label,
+            RadioButton { Content: string label } => label,
+            Button { Content: string label } => label,
+            _ => null
+        };
+        return query.Length > 0 && text?.Contains(query, StringComparison.CurrentCultureIgnoreCase) == true;
+    }
+
+    private void HighlightSettingMatches()
+    {
+        if (DataContext is not OptionsDialogViewModel vm) return;
+
+        var query = vm.SettingsSearchText.Trim();
+        Control? firstMatch = null;
+        foreach (var page in settingPages.Values)
+        {
+            foreach (var control in page.GetLogicalDescendants().OfType<Control>())
+            {
+                var match = IsSettingMatch(control, query);
+                control.Classes.Set("optionsSearchMatch", match);
+                if (match && control.IsEffectivelyVisible)
+                {
+                    firstMatch ??= control;
+                }
+            }
+        }
+        firstMatch?.BringIntoView();
     }
 
     private async Task<bool> ConfirmMarketplaceInstallAsync(MarketplacePluginItem item)
@@ -68,6 +118,11 @@ public partial class OptionsWindow : Window
 
     private async void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(OptionsDialogViewModel.SettingsSearchText) or nameof(OptionsDialogViewModel.CurrentCategoryPath))
+        {
+            Dispatcher.UIThread.Post(HighlightSettingMatches, DispatcherPriority.Background);
+        }
+
         if (sender is OptionsDialogViewModel vm &&
             e.PropertyName == nameof(OptionsDialogViewModel.DialogAccepted) &&
             vm.DialogAccepted)
@@ -139,6 +194,7 @@ public partial class OptionsWindow : Window
     private async void OnLoadPages(object? sender, EventArgs e)
     {
         hasOpened = true;
+        HighlightSettingMatches();
         await LoadPluginPageIfVisibleAsync();
     }
 

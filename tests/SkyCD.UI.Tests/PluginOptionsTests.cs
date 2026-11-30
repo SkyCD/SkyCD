@@ -298,6 +298,31 @@ public sealed class PluginOptionsTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void SettingsSearch_FindsIndividualLabelsAndClearsHighlights()
+    {
+        using var vm = CreateViewModel();
+        var window = new OptionsWindow { DataContext = vm };
+        window.Show();
+        try
+        {
+            var label = LocalizationService.Current.Get(UiKeys.ShowStatusIcon);
+            vm.SettingsSearchText = label;
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal("mcp", vm.SelectedSettingCategory?.Id);
+            var match = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(),
+                control => control.IsEffectivelyVisible && control.Text == label);
+            Assert.Contains("optionsSearchMatch", match.Classes);
+
+            vm.SettingsSearchText = string.Empty;
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.DoesNotContain("optionsSearchMatch", match.Classes);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void Sidebar_GroupTogglesExpandAndCollapseIndependently()
     {
         using var vm = CreateViewModel();

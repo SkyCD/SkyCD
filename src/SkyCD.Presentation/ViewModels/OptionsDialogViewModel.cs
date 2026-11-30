@@ -126,6 +126,18 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<OptionsSettingCategory> FilteredSettingCategories { get; } = [];
     public ObservableCollection<OptionsSidebarEntry> SidebarEntries { get; } = [];
+
+    public void SetSettingLabelSearch(Func<string, string, bool> matchesSettingLabel)
+    {
+        this.matchesSettingLabel = matchesSettingLabel;
+        if (!string.IsNullOrWhiteSpace(SettingsSearchText))
+        {
+            RefreshFilteredCategories();
+            NotifySettingsVisibilityChanged();
+        }
+    }
+
+    private Func<string, string, bool>? matchesSettingLabel;
     public ObservableCollection<StatusVariantItemViewModel> StatusVariants { get; } = [];
 
     [ObservableProperty] private string pluginPath = string.Empty;
@@ -678,7 +690,8 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
 
     private bool MatchesCategorySearch(OptionsSettingCategory category)
     {
-        if (MatchesSearch(category.Title))
+        if (MatchesSearch(category.Title) ||
+            matchesSettingLabel?.Invoke(category.Id, SettingsSearchText.Trim()) == true)
         {
             return true;
         }

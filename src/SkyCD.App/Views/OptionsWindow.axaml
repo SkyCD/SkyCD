@@ -43,6 +43,12 @@
         <Style Selector="Button.pluginLink.alignRight">
             <Setter Property="HorizontalAlignment" Value="Right" />
         </Style>
+        <Style Selector="TextBlock.optionsSearchMatch">
+            <Setter Property="TextDecorations" Value="Underline" />
+        </Style>
+        <Style Selector="ContentControl.optionsSearchMatch">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeAccentBrush}" />
+        </Style>
     </Window.Styles>
 
     <Window.Resources>
@@ -68,20 +74,24 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <Border BorderBrush="{DynamicResource ThemeBorderLowBrush}"
-                    BorderThickness="1"
-                    CornerRadius="{DynamicResource SkyCornerRadius}"
-                    Padding="{DynamicResource SkyInsetSm}"
-                    Grid.RowSpan="2">
-                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="{DynamicResource SkySpaceSm}">
+                    BorderThickness="0,0,1,0"
+                    Padding="{DynamicResource SkyInsetXs}">
+                <Grid RowDefinitions="Auto,*" RowSpacing="{DynamicResource SkySpaceXs}">
                     <search:SearchTextBox PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.Search}}"
                                                  Text="{Binding SettingsSearchText, UpdateSourceTrigger=PropertyChanged}" />
 
                     <ListBox Grid.Row="1"
                              x:Name="SettingsCategoriesList"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             Padding="0"
                              ItemsSource="{Binding SidebarEntries}"
                              SelectedItem="{Binding SelectedSidebarEntry}">
                         <ListBox.Styles>
                             <Style Selector="ListBoxItem">
+                                <Setter Property="Padding" Value="{DynamicResource SkyInsetXs}" />
+                                <Setter Property="MinHeight" Value="0" />
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                                 <Setter Property="Focusable" Value="{ReflectionBinding !IsGroupHeader}" />
                                 <Setter Property="IsVisible" Value="{ReflectionBinding Parent.IsExpanded, FallbackValue=True}" />
                             </Style>
@@ -90,7 +100,6 @@
                             </Style>
                             <Style Selector="ListBoxItem TextBlock.sidebarGroup">
                                 <Setter Property="FontWeight" Value="SemiBold" />
-                                <Setter Property="Opacity" Value="0.7" />
                             </Style>
                         </ListBox.Styles>
                         <ListBox.ItemTemplate>
@@ -98,12 +107,21 @@
                                 <Panel>
                                     <ToggleButton IsVisible="{Binding IsGroupHeader}"
                                                   IsChecked="{Binding IsExpanded, Mode=TwoWay}"
+                                                  AutomationProperties.Name="{Binding Title}"
                                                   HorizontalAlignment="Stretch"
                                                   HorizontalContentAlignment="Stretch"
-                                                  Padding="{DynamicResource SkyInsetXs}">
+                                                  Padding="0">
+                                        <ToggleButton.Template>
+                                            <ControlTemplate>
+                                                <ContentPresenter Background="Transparent"
+                                                                  Content="{TemplateBinding Content}" />
+                                            </ControlTemplate>
+                                        </ToggleButton.Template>
                                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceXs}">
-                                            <TextBlock Text="▾" IsVisible="{Binding IsExpanded}" />
-                                            <TextBlock Text="▸" IsVisible="{Binding !IsExpanded}" />
+                                            <Panel Width="{DynamicResource SkyIconSize}">
+                                                <TextBlock Text="⌄" IsVisible="{Binding IsExpanded}" />
+                                                <TextBlock Text="›" IsVisible="{Binding !IsExpanded}" />
+                                            </Panel>
                                             <TextBlock Grid.Column="1" Text="{Binding Title}" Classes.sidebarGroup="True"
                                                        TextWrapping="Wrap" />
                                         </Grid>
@@ -114,11 +132,6 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
-
-                    <TextBlock Grid.Row="2"
-                               Foreground="{DynamicResource ThemeForegroundLowBrush}"
-                               FontSize="{DynamicResource SkyFontCaption}"
-                               Text="{i18n:Translate {x:Static i18n:UiKeys.NavigateCategoriesHint}}" />
                 </Grid>
             </Border>
 
@@ -131,13 +144,11 @@
                       RowSpacing="{DynamicResource SkySpaceSm}">
                     <TextBlock FontSize="{DynamicResource SkyFontSubtitle}" FontWeight="SemiBold"
                                TextWrapping="Wrap">
-                        <Run Text="{i18n:Translate {x:Static i18n:UiKeys.Tools}}" />
-                        <Run Text="  >  " />
                         <Run Text="{Binding CurrentCategoryPath}" />
                     </TextBlock>
 
                 <Grid Grid.Row="2"
-                      IsVisible="{Binding ShowPluginListSection}"
+                      Tag="options:plugins" IsVisible="{Binding ShowPluginListSection}"
                       RowDefinitions="Auto,*"
                       RowSpacing="{DynamicResource SkySpaceSm}">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
@@ -715,7 +726,7 @@
                     </Grid>
 
                     <StackPanel Grid.Row="2"
-                                IsVisible="{Binding ShowLanguageSection}"
+                                Tag="options:language" IsVisible="{Binding ShowLanguageSection}"
                                 Spacing="{DynamicResource SkySpaceSm}">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                             <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.ApplicationSettings}}" FontSize="{DynamicResource SkyFontBody}" />
@@ -745,7 +756,7 @@
                     </StackPanel>
 
                     <StackPanel Grid.Row="2"
-                                IsVisible="{Binding ShowMcpSection}"
+                                Tag="options:mcp" IsVisible="{Binding ShowMcpSection}"
                                 Spacing="{DynamicResource SkySpaceSm}">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                             <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.McpServerSettings}}" FontSize="{DynamicResource SkyFontBody}" />
@@ -816,7 +827,7 @@
                     </StackPanel>
 
                     <Grid Grid.Row="2"
-                          IsVisible="{Binding ShowPluginsSettingsSection}"
+                          Tag="options:plugins-settings" IsVisible="{Binding ShowPluginsSettingsSection}"
                           RowDefinitions="Auto,Auto,*"
                           RowSpacing="{DynamicResource SkySpaceSm}">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
@@ -939,7 +950,7 @@
                     </Grid>
 
                     <Grid Grid.Row="2"
-                          IsVisible="{Binding ShowStatusesSection}"
+                          Tag="options:statuses" IsVisible="{Binding ShowStatusesSection}"
                           RowDefinitions="Auto,*,Auto"
                           RowSpacing="{DynamicResource SkySpaceSm}">
                         <StackPanel Orientation="Horizontal"
@@ -1038,7 +1049,7 @@
                         </Border>
                     </Grid>
 
-                    <Grid Grid.Row="2" IsVisible="{Binding ShowMimeTypesSection}"
+                    <Grid Grid.Row="2" Tag="options:mime-types" IsVisible="{Binding ShowMimeTypesSection}"
                           RowDefinitions="Auto,Auto,*" RowSpacing="{DynamicResource SkySpaceSm}">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
                             <TextBox Text="{Binding MimeTypeFilter, UpdateSourceTrigger=PropertyChanged}"
@@ -1095,8 +1106,8 @@
                         </Border>
                     </Grid>
 
-                    <Grid Grid.Row="2" IsVisible="{Binding ShowRequiredFieldsSection}"
-                          RowDefinitions="Auto,Auto,*,Auto" RowSpacing="{DynamicResource SkySpaceSm}">
+                    <Grid Grid.Row="2" Tag="options:required-fields" IsVisible="{Binding ShowRequiredFieldsSection}"
+                          RowDefinitions="Auto,Auto,*" RowSpacing="{DynamicResource SkySpaceXs}">
                         <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.RequiredFieldsDescription}}" TextWrapping="Wrap" />
                         <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}">
                             <Button Content="{i18n:Translate {x:Static i18n:UiKeys.AddRule}}" Command="{Binding AddRequiredFieldRuleCommand}" />
@@ -1140,7 +1151,7 @@
                         </Border>
                     </Grid>
                     <Grid Grid.Row="2"
-                          IsVisible="{Binding ShowCustomPropertiesSection}"
+                          Tag="options:custom-properties" IsVisible="{Binding ShowCustomPropertiesSection}"
                           RowDefinitions="Auto,*,Auto"
                           RowSpacing="{DynamicResource SkySpaceSm}">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
@@ -1210,7 +1221,7 @@
                         </Border>
                     </Grid>
                     <Grid Grid.Row="2"
-                          IsVisible="{Binding ShowCollectionsSection}"
+                          Tag="options:collections" IsVisible="{Binding ShowCollectionsSection}"
                           RowDefinitions="Auto,*,Auto"
                           RowSpacing="{DynamicResource SkySpaceSm}">
                         <StackPanel Spacing="{DynamicResource SkySpaceXs}">
@@ -1493,7 +1504,7 @@
                                    TextWrapping="Wrap" />
                     </Grid>
                     <Grid Grid.Row="2"
-                          IsVisible="{Binding ShowScanSection}"
+                          Tag="options:scan" IsVisible="{Binding ShowScanSection}"
                           RowDefinitions="*">
                         <ScrollViewer x:Name="ScanSettingsScrollViewer"
                                       VerticalScrollBarVisibility="Auto"
@@ -1595,7 +1606,7 @@
                         </ScrollViewer>
                     </Grid>
                     <Grid Grid.Row="2"
-                          IsVisible="{Binding ShowScanRulesSection}"
+                          Tag="options:scan-rules" IsVisible="{Binding ShowScanRulesSection}"
                           RowDefinitions="Auto,*,Auto"
                           RowSpacing="{DynamicResource SkySpaceSm}">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
@@ -1680,7 +1691,7 @@
                         </Border>
                     </Grid>
                     <Grid Grid.Row="2"
-                          IsVisible="{Binding ShowScanCompletionSection}"
+                          Tag="options:scan-completion" IsVisible="{Binding ShowScanCompletionSection}"
                           RowDefinitions="*">
                         <ScrollViewer x:Name="ScanCompletionScrollViewer"
                                       VerticalScrollBarVisibility="Auto"
@@ -1704,7 +1715,7 @@
                         </ScrollViewer>
                     </Grid>
                     <Grid Grid.Row="2"
-                          IsVisible="{Binding ShowDetailsColumnsSection}"
+                          Tag="options:details-columns" IsVisible="{Binding ShowDetailsColumnsSection}"
                           RowDefinitions="Auto,Auto,*"
                           RowSpacing="{DynamicResource SkySpaceSm}">
                         <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.DetailsColumnsDescription}}"
@@ -1756,7 +1767,7 @@
                         </Border>
                     </Grid>
                     <Grid Grid.Row="2"
-                          IsVisible="{Binding ShowToolbarSection}"
+                          Tag="options:toolbar" IsVisible="{Binding ShowToolbarSection}"
                           RowDefinitions="Auto,*"
                           RowSpacing="{DynamicResource SkySpaceSm}">
                         <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.CustomizeToolbarHint}}"
@@ -1852,7 +1863,7 @@
                         </Grid>
                     </Grid>
                     <Grid Grid.Row="2"
-                          IsVisible="{Binding ShowAiDescriptionSection}"
+                          Tag="options:ai-description" IsVisible="{Binding ShowAiDescriptionSection}"
                           RowDefinitions="Auto,Auto,*,Auto"
                           RowSpacing="{DynamicResource SkySpaceSm}">
                         <ScrollViewer x:Name="AiDescriptionSettingsScrollViewer"
@@ -1969,7 +1980,7 @@
                         </Border>
                     </Grid>
                     <Grid Grid.Row="2"
-                          IsVisible="{Binding ShowMcpToolsSection}"
+                          Tag="options:mcp-tools" IsVisible="{Binding ShowMcpToolsSection}"
                           RowDefinitions="Auto,Auto,*"
                           RowSpacing="{DynamicResource SkySpaceSm}">
                         <search:SearchTextBox PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.SearchMcpTools}}"
