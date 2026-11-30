@@ -259,7 +259,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         : CurrentCategory.Title;
     public OptionsPluginPage? SelectedPluginPage => CurrentCategory.PluginPage;
     public bool ShowPluginSettingsSection =>
-        SelectedPluginPage is not null && IsCurrentCategoryVisibleInSearch && !IsMarketplaceBrowseSelected;
+        SelectedPluginPage is not null && IsCurrentCategoryVisibleInSearch;
 
     public bool IsCurrentCategoryVisibleInSearch =>
         string.IsNullOrWhiteSpace(SettingsSearchText) || FilteredSettingCategories.Any(category => category.Id == CurrentCategory.Id);

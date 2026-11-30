@@ -24,7 +24,9 @@ using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
+using SkyCD.Plugin.Runtime.Marketplace.Models;
 using SkyCD.Plugin.Sample.Config;
+using SkyCD.Presentation.Marketplace;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
 using SkyCD.UI.Localization;
@@ -75,6 +77,38 @@ public sealed class PluginOptionsTests : IDisposable
 
     private static OptionsSettingCategory TestCategory(OptionsDialogViewModel vm) =>
         vm.SettingCategories.Single(category => category.PluginPage?.Registration.PluginId == TestPluginId);
+
+    [AvaloniaFact]
+    public async Task ReturningFromPluginSettingsShowsThePreviouslyOpenedPluginPage()
+    {
+        using var vm = CreateViewModel();
+        var category = TestCategory(vm);
+        vm.SelectedSettingCategory = category;
+        var page = category.PluginPage!;
+        await page.LoadAsync();
+        Assert.NotNull(page.Content);
+
+        vm.RestoreSettingCategory("plugins-settings", 0);
+        Assert.True(vm.ShowPluginsSettingsSection);
+        // The catalog refresh from Settings can select its first Marketplace result.
+        vm.SelectedMarketplacePlugin = new MarketplacePluginItem(new MarketplacePackage
+        {
+            SourceUri = new Uri("https://example.com/plugins.json"),
+            PackageId = "test.plugin",
+            DisplayName = "Test plugin",
+            Publisher = "Test publisher"
+        }, null);
+        Assert.True(vm.IsMarketplaceBrowseSelected);
+
+        vm.SelectedSidebarEntry = vm.SidebarEntries.Single(entry => entry.Category?.Id == category.Id);
+
+        Assert.Same(page, vm.SelectedPluginPage);
+        Assert.True(vm.ShowPluginSettingsSection);
+        Assert.False(vm.ShowNoSearchResults);
+
+        vm.RestoreSettingCategory("plugins", 0);
+        Assert.True(vm.ShowMarketplaceSection);
+    }
 
     [AvaloniaFact]
     public async Task PluginWithItsOwnScrollViewerGetsABoundedViewport()
