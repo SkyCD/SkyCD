@@ -148,7 +148,7 @@ public static class PluginEntryScanner
     internal static bool IsCandidatePluginAssemblyPath(string fullPath)
     {
         var fileName = Path.GetFileName(fullPath);
-        if (string.Equals(fileName, "SkyCD.SDK.dll", StringComparison.OrdinalIgnoreCase))
+        if (PluginLoadContext.IsSharedHostAssembly(Path.GetFileNameWithoutExtension(fileName)))
         {
             return false;
         }

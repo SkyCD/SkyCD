@@ -75,6 +75,8 @@ public sealed class GoogleTranslationIntegrationTests
             var path = type.Assembly.Location;
             var target = Directory.CreateDirectory(Path.Combine(pluginRoot, folder));
             File.Copy(path, Path.Combine(target.FullName, Path.GetFileName(path)));
+            var contract = typeof(IGenDescTranslator).Assembly.Location;
+            File.Copy(contract, Path.Combine(target.FullName, Path.GetFileName(contract)));
         }
     }
 
