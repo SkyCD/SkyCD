@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using System.Threading;
-using SkyCD.GenDesc.Translation;
+using SkyCD.Translation.Contracts;
 using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.Plugin.Feature.GenDesc.Models;
 using SkyCD.Plugin.Feature.GenDesc.Parsing;
@@ -34,7 +34,7 @@ public class GenDescRendererTests
         Assert.Equal("A short plot.", context.Facts["Plot"]);
     }
 
-    private sealed class RecordingTranslator : IGenDescTranslator
+    private sealed class RecordingTranslator : ITranslator
     {
         public IReadOnlyList<string> Values { get; private set; } = [];
         public string? Language { get; private set; }

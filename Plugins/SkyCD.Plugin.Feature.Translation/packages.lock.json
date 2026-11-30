@@ -499,7 +499,7 @@
           "Humanizer.Core": "[3.0.10, )"
         }
       },
-      "skycd.gendesc.translation": {
+      "skycd.translation.contracts": {
         "type": "Project"
       },
       "skycd.ui": {
