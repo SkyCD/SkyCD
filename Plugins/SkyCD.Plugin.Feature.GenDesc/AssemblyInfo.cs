@@ -1,5 +1,5 @@
 using SkyCD.SDK.Lifecycle;
-using SkyCD.GenDesc.Translation;
+using SkyCD.Translation.Contracts;
 
 [assembly: PluginId("skycd.ai-gendesc")]
-[assembly: RequiredPlugin(IGenDescTranslator.ProviderId)]
+[assembly: RequiredPlugin(ITranslator.ProviderId)]

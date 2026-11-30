@@ -1,17 +1,17 @@
 using System;
 using System.Threading.Tasks;
 using CommandDotNet;
-using SkyCD.GenDesc.Translation;
+using SkyCD.Translation.Contracts;
 using SkyCD.SDK.Capabilities.Cli;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Cli;
 
 /// <summary>Generates an .nfo file for a local file using the matching template.</summary>
 [Command("nfo", Description = "Write an .nfo file generated from a local file's facts.")]
-public sealed class GenDescNfoCommand : ICliPluginCapability, ISupportsJsonOutput, IGenDescTranslationConsumer
+public sealed class GenDescNfoCommand : ICliPluginCapability, ISupportsJsonOutput, ITranslationConsumer
 {
-    private IGenDescTranslator? translator;
-    void IGenDescTranslationConsumer.InitializeTranslation(IGenDescTranslator value) => translator = value;
+    private ITranslator? translator;
+    void ITranslationConsumer.InitializeTranslation(ITranslator value) => translator = value;
     public bool JsonOutput { get; set; }
 
     [DefaultCommand]

@@ -25,7 +25,7 @@ public sealed class PluginLoadContext : AssemblyLoadContext
     {
         "SkyCD.SDK",
         "SkyCD.UI",
-        "SkyCD.GenDesc.Translation",
+        "SkyCD.Translation.Contracts",
         "CommandDotNet",
         "Avalonia",
         "Avalonia.Base",

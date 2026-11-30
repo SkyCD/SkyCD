@@ -1,4 +1,4 @@
-using SkyCD.GenDesc.Translation;
+using SkyCD.Translation.Contracts;
 using SkyCD.SDK.Lifecycle;
 
-[assembly: PluginId(IGenDescTranslator.ProviderId)]
+[assembly: PluginId(ITranslator.ProviderId)]

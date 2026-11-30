@@ -6,14 +6,14 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.GenDesc.Translation;
+using SkyCD.Translation.Contracts;
 using SkyCD.Plugin.Feature.Translation.Configuration;
 using SkyCD.Plugin.Feature.Translation.Exceptions;
 using SkyCD.SDK.Capabilities.Configuration;
 
 namespace SkyCD.Plugin.Feature.Translation;
 
-public sealed class TranslationPlugin : IPluginSettingsConsumer, IGenDescTranslator
+public sealed class TranslationPlugin : IPluginSettingsConsumer, ITranslator
 {
     private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(20) };
     private readonly HttpClient client;
