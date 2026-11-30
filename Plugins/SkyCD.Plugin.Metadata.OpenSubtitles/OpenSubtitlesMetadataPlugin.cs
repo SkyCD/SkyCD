@@ -38,7 +38,7 @@ public sealed class OpenSubtitlesMetadataPlugin : IOnlineMetadataSourceCapabilit
             {
                 Text = settings.ReadKey(),
                 PasswordChar = '●',
-                Watermark = "OpenSubtitles API key"
+                PlaceholderText = "OpenSubtitles API key"
             },
             token =>
             {

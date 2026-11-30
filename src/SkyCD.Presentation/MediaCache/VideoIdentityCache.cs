@@ -36,7 +36,7 @@ internal static class VideoIdentityCache
         {
             return null;
         }
-        var run = await sources.FetchAsync([IdentitySourceId], new OnlineMetadataRequest(releaseHash, null, null),
+        var run = await sources.FetchAsync([IdentitySourceId], new OnlineMetadataRequest(releaseHash, null, "en"),
             timeout, cancellationToken).ConfigureAwait(false);
         if (ReadId(run.Facts, "ImdbId") is not { } episodeOrMovieId ||
             !run.Facts.TryGetValue("Title", out var title) || string.IsNullOrWhiteSpace(title))
