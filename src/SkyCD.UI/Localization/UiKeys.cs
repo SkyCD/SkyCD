@@ -146,6 +146,9 @@ public static class UiKeys
     public const string InstallingAcpAgent = "core.ui.InstallingAcpAgent";
     public const string UseAcpAgent = "core.ui.UseAcpAgent";
     public const string AcpAgentSelected = "core.ui.AcpAgentSelected";
+    public const string MultiSelectSelected = "core.ui.MultiSelectSelected";
+    public const string MultiSelectAvailable = "core.ui.MultiSelectAvailable";
+    public const string MultiSelectSelectedCount = "core.ui.MultiSelectSelectedCount";
     public const string InstallAcpAgent = "core.ui.InstallAcpAgent";
     public const string UpdateAcpAgent = "core.ui.UpdateAcpAgent";
     public const string UninstallAcpAgent = "core.ui.UninstallAcpAgent";

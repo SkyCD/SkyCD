@@ -46,6 +46,7 @@
             <StackPanel Grid.Row="1" Grid.Column="1" Spacing="{DynamicResource SkySpaceXxs}">
                 <TextBlock Text="{i18n:Translate {x:Static l:GenDescKeys.MimeTypes}}" />
                 <multiSelect:MultiSelectDropdown ItemsSource="{Binding MimeChoices}"
+                                                  GroupSelections="True"
                                                   PlaceholderText="{i18n:Translate {x:Static l:GenDescKeys.SearchMimeTypes}}"
                                                   AutomationProperties.Name="{i18n:Translate {x:Static l:GenDescKeys.MimeTypes}}" />
                 <TextBlock Text="{i18n:Translate {x:Static l:GenDescKeys.LegacyExtensionFilter}}"

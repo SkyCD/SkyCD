@@ -9,8 +9,8 @@
         <Border BorderBrush="{DynamicResource SkyDropdownFieldBorder}"
                 BorderThickness="1"
                 CornerRadius="{DynamicResource SkyCornerRadius}"
-                Padding="{DynamicResource SkyRowPadding}"
-                Height="32">
+                Padding="{DynamicResource SkyGapXXs}"
+                MinHeight="32">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
                 <TextBox x:Name="InlineSearchTextBox"
                          Background="Transparent"
@@ -74,8 +74,13 @@
                                 <Setter Property="Background" Value="{DynamicResource ThemeBorderHighBrush}" />
                             </Style>
                         </ListBox.Styles>
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
+                        <ListBox.DataTemplates>
+                            <DataTemplate DataType="multiSelect:SelectionSectionHeader">
+                                <TextBlock Text="{Binding Label}" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ThemeForegroundLowBrush}"
+                                           Padding="{DynamicResource SkyControlPadding}" />
+                            </DataTemplate>
+                            <DataTemplate DataType="multiSelect:MultiSelectOptionItem">
                                 <Border Padding="{DynamicResource SkyControlPadding}"
                                         CornerRadius="{DynamicResource SkyCornerRadiusSmall}">
                                     <Border.Styles>
@@ -101,7 +106,7 @@
                                     </Grid>
                                 </Border>
                             </DataTemplate>
-                        </ListBox.ItemTemplate>
+                        </ListBox.DataTemplates>
                     </ListBox>
 
                     <!--
