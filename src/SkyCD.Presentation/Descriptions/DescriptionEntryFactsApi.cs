@@ -19,7 +19,7 @@ namespace SkyCD.Presentation.Descriptions;
 /// Resolves catalog entries into description entry facts. The plugin never touches the catalog or the media cache
 /// directly: entry eligibility, MIME resolution and metadata merging live here.
 /// </summary>
-public sealed class DescriptionEntryFactsApi(OpenCatalogState catalogState) : IDescriptionEntryFactsApi
+public sealed class DescriptionEntryFactsApi(OpenCatalogState catalogState, MimeTypeRegistry? mimeTypes = null) : IDescriptionEntryFactsApi
 {
     private const string SourcePathKey = "FullName";
 
@@ -44,7 +44,9 @@ public sealed class DescriptionEntryFactsApi(OpenCatalogState catalogState) : ID
         var catalog = repository.GetAll();
         cancellationToken.ThrowIfCancellationRequested();
         var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        AddBaseFacts(entry, facts);
+        var extension = Path.GetExtension(entry.Name);
+        var mimeType = FileMimeTypeResolver.Resolve(entry) ?? mimeTypes?.ResolveExtension(extension);
+        AddBaseFacts(entry, facts, extension, mimeType);
         foreach (var property in entry.Properties)
         {
             AddFact(facts, property.Key, property.Value?.ToString());
@@ -52,15 +54,14 @@ public sealed class DescriptionEntryFactsApi(OpenCatalogState catalogState) : ID
 
         AddMediaFacts(entry, catalog, repository.Collection?.Database, facts);
 
-        var extension = Path.GetExtension(entry.Name);
         return Task.FromResult<DescriptionEntryFacts?>(new DescriptionEntryFacts(
             entry.Name,
             extension.Length == 0 ? string.Empty : extension.ToLowerInvariant(),
-            FileMimeTypeResolver.Resolve(entry) ?? string.Empty,
+            mimeType ?? string.Empty,
             facts));
     }
 
-    private static void AddBaseFacts(CatalogDocument entry, Dictionary<string, string> facts)
+    private static void AddBaseFacts(CatalogDocument entry, Dictionary<string, string> facts, string extension, string? mimeType)
     {
         var baseName = Path.GetFileNameWithoutExtension(entry.Name);
         if (baseName.Length == 0)
@@ -72,9 +73,8 @@ public sealed class DescriptionEntryFactsApi(OpenCatalogState catalogState) : ID
         AddFact(facts, "Title", baseName);
         AddFact(facts, "FileName", entry.Name);
         AddFact(facts, "File", entry.Name);
-        var extension = Path.GetExtension(entry.Name);
         AddFact(facts, "Extension", extension.Length == 0 ? string.Empty : extension.ToLowerInvariant());
-        AddFact(facts, "MimeType", FileMimeTypeResolver.Resolve(entry));
+        AddFact(facts, "MimeType", mimeType);
         AddFact(facts, "SizeBytes", entry.Size.ToString(CultureInfo.InvariantCulture));
         AddFact(facts, "Size", SizeFormatting.FormatBytesInvariant(entry.Size));
         if (entry.Properties.TryGetValue(SourcePathKey, out var path) && path?.ToString() is { Length: > 0 } fullName)

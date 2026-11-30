@@ -1,10 +1,12 @@
 using System.IO;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Feature.GenDesc.Localization;
 using SkyCD.Plugin.Feature.GenDesc.Models;
 using SkyCD.Plugin.Feature.GenDesc.Parsing;
 using SkyCD.Plugin.Feature.GenDesc.ViewModels;
+using SkyCD.SDK.Capabilities.Media;
 using SkyCD.TestSupport;
 using SkyCD.UI.Localization;
 using Xunit;
@@ -18,6 +20,37 @@ public class GenDescTemplatesViewModelTests
     private static GenDescTemplatesViewModel Create(string directory,
         string templateKind = TemplateInfo.DescriptionKind) =>
         new(templateKind, directory);
+
+    [Fact]
+    public void LegacyExtensionFilterIsPreservedUntilTheMimeSelectionChanges()
+    {
+        using var workspace = new TestWorkspace();
+        File.WriteAllText(Path.Combine(workspace.Root, "legacy-mime.tpl"),
+            "## id=legacy-mime\n## kind=description\n## ext=.mkv .unknown\n{{ Title }}");
+        var viewModel = new GenDescTemplatesViewModel(TemplateInfo.DescriptionKind, workspace.Root, new TestMimeRegistry());
+        viewModel.SelectedTemplate = viewModel.Templates.Single(template => template.Id == "legacy-mime");
+        Assert.True(viewModel.HasLegacyExtensionFilter);
+        Assert.True(viewModel.MimeChoices.Single(choice => choice.Label == "video/x-matroska").IsSelected);
+        viewModel.EditorBody = "{{ Year }}";
+        viewModel.SaveCommand.Execute(null);
+
+        var preserved = TemplateStore.Load(workspace.Root).Find("legacy-mime")!;
+        Assert.Equal(new[] { ".mkv", ".unknown" }, preserved.ExtensionList);
+        Assert.Empty(preserved.MimeList);
+
+        viewModel.MimeChoices.Single(choice => choice.Label == "video/mp4").IsSelected = true;
+        viewModel.SaveCommand.Execute(null);
+
+        var converted = TemplateStore.Load(workspace.Root).Find("legacy-mime")!;
+        Assert.Empty(converted.ExtensionList);
+        Assert.Equal(new[] { "video/mp4", "video/x-matroska" }, converted.MimeList);
+    }
+
+    private sealed class TestMimeRegistry : IMimeTypeRegistry
+    {
+        public IReadOnlyList<MimeTypeRegistration> GetMimeTypes() =>
+            [new("video/mp4", [".mp4"]), new("video/x-matroska", [".mkv"])];
+    }
 
     [Fact]
     public void PageListsOnlyItsKindsTemplates()

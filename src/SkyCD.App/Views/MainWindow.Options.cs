@@ -31,6 +31,7 @@ public partial class MainWindow
 {
     /// <summary>Serializes discovery passes: the runtime manager is not safe for concurrent scans.</summary>
     private readonly SemaphoreSlim pluginScanGate = new(1, 1);
+    private readonly MimeTypeRegistry mimeTypeRegistry;
 
     private void OnOptionsRequested(object? sender, OptionsDialogRequestedEventArgs e) =>
         _ = RunUiActionAsync(() => OptionsRequestedAsync(e));
@@ -52,6 +53,7 @@ public partial class MainWindow
         e.Dialog.IsMcpStatusIconVisible = options.IsMcpStatusIconVisible;
         e.Dialog.SetStatusVariants(statusVariantRepository.GetOrdered());
         e.Dialog.SetCustomProperties(options.CustomProperties);
+        e.Dialog.SetMimeTypes(mimeTypeRegistry, options.MimeTypeMappings ?? []);
         e.Dialog.SetDetailsColumns(DataContext is MainWindowViewModel mainViewModel
             ? mainViewModel.GetDetailsColumnSettings()
             : options.Browser.DetailsColumns);
@@ -131,6 +133,7 @@ public partial class MainWindow
                 var repositorySources = e.Dialog.GetPluginRepositories();
 
                 options.CustomProperties = e.Dialog.GetCustomProperties();
+                options.MimeTypeMappings = e.Dialog.GetMimeTypeOverrides();
                 options.PluginPath = e.Dialog.PluginPath;
                 options.PluginRepositorySources = repositorySources.Count == 0 ? null : repositorySources.ToList();
                 options.IsMcpServerEnabled = e.Dialog.IsMcpServerEnabled;
@@ -151,6 +154,7 @@ public partial class MainWindow
 
                 SaveScanOptionsFromDialog(e.Dialog, options);
                 SaveAppOptions(options);
+                mimeTypeRegistry.SetOverrides(options.MimeTypeMappings);
                 await ApplyPluginRepositorySourcesAsync(repositorySources);
                 statusVariantRepository.ReplaceAll(e.Dialog.GetStatusVariants());
                 scanExclusionRuleRepository.ReplaceAll(e.Dialog.GetScanExclusionRules());
@@ -403,6 +407,7 @@ public partial class MainWindow
 
                 dialogVm.SetPlugins(plugins);
                 dialogVm.SetPluginConfigurations(configurationManager, PluginConfigurationTimeout);
+                dialogVm.SetMimeTypes(mimeTypeRegistry);
             }
             finally
             {

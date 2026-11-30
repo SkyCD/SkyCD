@@ -1,0 +1,173 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net.Http.Headers;
+using System.Text.Json;
+using System.Threading;
+using SkyCD.Documents;
+using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Plugins;
+
+namespace SkyCD.Presentation.MediaCache;
+
+/// <summary>Combines the bundled media types with formats advertised by compatible plugins.</summary>
+public sealed class MimeTypeRegistry : IMimeTypeRegistry
+{
+    private static readonly Lazy<IReadOnlyList<MimeTypeRegistration>> Defaults = new(ReadDefaults);
+    private IReadOnlyList<MimeTypeRegistration> snapshot = Defaults.Value;
+    private IReadOnlyDictionary<string, string[]> overrides = new Dictionary<string, string[]>();
+
+    public IReadOnlyList<MimeTypeRegistration> GetMimeTypes() => GetMimeTypes(Volatile.Read(ref overrides));
+
+    public void SetOverrides(IEnumerable<MimeTypeMappingDocument> values) =>
+        Volatile.Write(ref overrides, ReadOverrides(values));
+
+    internal static Dictionary<string, string[]> ReadOverrides(IEnumerable<MimeTypeMappingDocument> values)
+    {
+        var result = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+        foreach (var value in values)
+        {
+            if (NormalizeMimeType(value.MimeType) is { } mimeType)
+                result[mimeType] = value.Extensions.ToArray();
+        }
+
+        return result;
+    }
+
+    internal IReadOnlyList<MimeTypeRegistration> GetMimeTypes(IReadOnlyDictionary<string, string[]> values)
+    {
+        var discovered = Volatile.Read(ref snapshot);
+        if (values.Count == 0) return discovered;
+
+        var types = discovered.ToDictionary(row => row.MimeType, row => row.Extensions.ToHashSet(StringComparer.Ordinal),
+            StringComparer.Ordinal);
+        foreach (var (name, extensions) in values)
+        {
+            if (NormalizeMimeType(name) is not { } normalized) continue;
+            if (extensions.Length == 0) types.Remove(normalized);
+            else types[normalized] = extensions.Select(NormalizeExtension).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        }
+
+        return Freeze(types);
+    }
+
+    public void Refresh(IEnumerable<IPluginCapability> capabilities)
+    {
+        var types = Defaults.Value.ToDictionary(row => row.MimeType,
+            row => row.Extensions.ToHashSet(StringComparer.Ordinal), StringComparer.Ordinal);
+        foreach (var capability in capabilities)
+        {
+            try
+            {
+                switch (capability)
+                {
+                    case IFileFormatPluginCapability file:
+                        var format = file.SupportedFormat;
+                        AddDescriptor(types, format.MimeTypes, format.Extensions);
+                        break;
+                    case IMediaMetadataCapability metadata:
+                        AddMediaDescriptor(types, metadata.Descriptor);
+                        break;
+                    case IMediaPreviewCapability preview:
+                        AddMediaDescriptor(types, preview.Descriptor);
+                        break;
+                    case ILocalMediaPreviewCapability localPreview:
+                        AddMediaDescriptor(types, localPreview.Descriptor);
+                        break;
+                }
+            }
+            catch (Exception exception)
+            {
+                PluginFailure.Publish(capability.GetType(), "mime-types", exception);
+            }
+        }
+
+        Volatile.Write(ref snapshot, Freeze(types));
+    }
+
+    public string? ResolveExtension(string? extension)
+    {
+        var normalized = NormalizeExtension(extension);
+        return normalized is null ? null : GetMimeTypes()
+            .FirstOrDefault(row => row.Extensions.Contains(normalized, StringComparer.Ordinal))?.MimeType;
+    }
+
+    private static void AddMediaDescriptor(Dictionary<string, HashSet<string>> types, MediaDescriptor descriptor) =>
+        AddDescriptor(types, descriptor.ContentTypes, descriptor.Extensions);
+
+    private static void AddDescriptor(Dictionary<string, HashSet<string>> types,
+        IEnumerable<string> mimeTypes, IEnumerable<string> extensions)
+    {
+        var names = mimeTypes.Select(NormalizeMimeType).OfType<string>().Distinct(StringComparer.Ordinal).ToArray();
+        var suffixes = extensions.Select(NormalizeExtension).OfType<string>().Distinct(StringComparer.Ordinal).ToArray();
+        foreach (var name in names)
+        {
+            types.TryAdd(name, new HashSet<string>(StringComparer.Ordinal));
+        }
+
+        foreach (var suffix in suffixes)
+        {
+            var knownTypes = names.Where(name => types[name].Contains(suffix)).ToArray();
+            foreach (var name in knownTypes.Length > 0 ? knownTypes : names)
+            {
+                types[name].Add(suffix);
+            }
+        }
+    }
+
+    private static IReadOnlyList<MimeTypeRegistration> ReadDefaults()
+    {
+        // Pinned snapshot from https://github.com/jshttp/mime-db/releases/tag/v1.54.0 (MIT).
+        using var stream = typeof(MimeTypeRegistry).Assembly.GetManifestResourceStream(
+            "SkyCD.Presentation.MediaCache.mime-db.json")!;
+        using var catalog = JsonDocument.Parse(stream);
+        var types = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        foreach (var entry in catalog.RootElement.EnumerateObject())
+        {
+            var extensions = entry.Value.TryGetProperty("extensions", out var list)
+                ? list.EnumerateArray().Select(value => NormalizeExtension(value.GetString())).OfType<string>()
+                : [];
+            types[entry.Name] = extensions.ToHashSet(StringComparer.Ordinal);
+        }
+
+        // Pinned Debian media-types 13.0.0 snapshot. Its public-domain mappings augment mime-db.
+        using var debianStream = typeof(MimeTypeRegistry).Assembly.GetManifestResourceStream(
+            "SkyCD.Presentation.MediaCache.debian-mime.types")!;
+        using var debian = new StreamReader(debianStream);
+        while (debian.ReadLine() is { } line)
+        {
+            var fields = line.Split('#', 2)[0].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            if (fields.Length > 1)
+            {
+                AddDescriptor(types, [fields[0]], fields.Skip(1));
+            }
+        }
+
+        foreach (var entry in FileMimeTypeResolver.RegisteredExtensions)
+        {
+            AddDescriptor(types, [entry.Value], [entry.Key]);
+        }
+
+        return Freeze(types.Where(row => row.Value.Count > 0));
+    }
+
+    private static IReadOnlyList<MimeTypeRegistration> Freeze(IEnumerable<KeyValuePair<string, HashSet<string>>> types) =>
+        Array.AsReadOnly(types.OrderBy(row => row.Key, StringComparer.Ordinal)
+            .Select(row => new MimeTypeRegistration(row.Key, Array.AsReadOnly(row.Value.Order(StringComparer.Ordinal).ToArray())))
+            .ToArray());
+
+    internal static string? NormalizeMimeType(string? value) =>
+        MediaTypeHeaderValue.TryParse(value, out var parsed) && parsed.MediaType is { } mime && !mime.Contains('*')
+            ? mime.ToLowerInvariant()
+            : null;
+
+    internal static string? NormalizeExtension(string? value)
+    {
+        var suffix = value?.Trim().TrimStart('.');
+        return string.IsNullOrEmpty(suffix) || suffix.Any(character => !char.IsAsciiLetterOrDigit(character) &&
+            character is not ('.' or '-' or '_' or '+')) ? null : "." + suffix.ToLowerInvariant();
+    }
+}

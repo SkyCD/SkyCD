@@ -48,7 +48,11 @@ public partial class GenDescTemplatesView : UserControl
             };
             editor.TextArea.AddHandler(KeyDownEvent, OnEditorKeyDown, RoutingStrategies.Tunnel);
         }
-        AttachedToVisualTree += (_, _) => ApplyPreview();
+        AttachedToVisualTree += (_, _) =>
+        {
+            observed?.RefreshMimeChoices();
+            ApplyPreview();
+        };
         DetachedFromVisualTree += (_, _) => completion?.Close();
         DataContextChanged += (_, _) => ObserveViewModel();
     }

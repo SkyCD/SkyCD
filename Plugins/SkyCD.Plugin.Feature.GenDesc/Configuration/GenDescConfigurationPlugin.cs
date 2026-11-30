@@ -9,6 +9,7 @@ using SkyCD.Plugin.Feature.GenDesc.Models;
 using SkyCD.Plugin.Feature.GenDesc.ViewModels;
 using SkyCD.Plugin.Feature.GenDesc.Views;
 using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.Capabilities.Media;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Configuration;
@@ -17,8 +18,11 @@ namespace SkyCD.Plugin.Feature.GenDesc.Configuration;
 /// Contributes the two GenDesc template pages to Options: info files and torrent-site post descriptions.
 /// Templates are edited and stored by the page itself, so accepting a draft leaves plugin settings unchanged.
 /// </summary>
-public sealed class GenDescConfigurationPlugin : IPluginConfigurationCapability
+public sealed class GenDescConfigurationPlugin : IPluginConfigurationCapability, IMimeTypeRegistryConsumer
 {
+    private IMimeTypeRegistry? mimeTypes;
+
+    public void InitializeMimeTypeRegistry(IMimeTypeRegistry registry) => mimeTypes = registry;
     internal const string InfoFilesConfigurationId = "gendesc-info-files";
     internal const string PostDescriptionsConfigurationId = "gendesc-post-descriptions";
 
@@ -64,7 +68,7 @@ public sealed class GenDescConfigurationPlugin : IPluginConfigurationCapability
     /// <summary>Creates the template editor for the given configuration id, or null for an unknown id.</summary>
     internal GenDescTemplatesViewModel? CreateTemplatesViewModel(string configurationId) =>
         TemplateKind(configurationId) is { } kind
-            ? new GenDescTemplatesViewModel(kind, TemplateDirectory)
+            ? new GenDescTemplatesViewModel(kind, TemplateDirectory, mimeTypes)
             : null;
 
     private static string? TemplateKind(string configurationId) =>

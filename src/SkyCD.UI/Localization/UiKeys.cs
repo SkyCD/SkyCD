@@ -317,6 +317,11 @@ public static class UiKeys
     public const string PluginImportWarnings = "core.ui.PluginImportWarnings";
 
     public const string CustomProperties = "core.ui.CustomProperties";
+    public const string MimeTypes = "core.ui.MimeTypes";
+    public const string FileExtensions = "core.ui.FileExtensions";
+    public const string SearchMimeTypes = "core.ui.SearchMimeTypes";
+    public const string ResetMimeMappings = "core.ui.ResetMimeMappings";
+    public const string InvalidMimeMapping = "core.ui.InvalidMimeMapping";
     public const string CustomPropertiesDescription = "core.ui.CustomPropertiesDescription";
     public const string PropertyName = "core.ui.PropertyName";
     public const string DefaultValue = "core.ui.DefaultValue";
