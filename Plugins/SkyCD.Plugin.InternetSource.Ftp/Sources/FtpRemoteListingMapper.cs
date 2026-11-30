@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Globalization;
 using FluentFTP;
 
-namespace SkyCD.Presentation.Scanning;
+using SkyCD.Presentation.Scanning;
+
+namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 
 /// <summary>
 /// Maps FluentFTP listing items onto the catalog's <see cref="RemoteEntry"/> (#580).

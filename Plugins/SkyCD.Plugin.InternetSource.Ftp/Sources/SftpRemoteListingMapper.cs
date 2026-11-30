@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Text;
 using Renci.SshNet.Sftp;
 
-namespace SkyCD.Presentation.Scanning;
+using SkyCD.Presentation.Scanning;
+
+namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 
 /// <summary>
 /// Maps SSH.NET listing items onto the catalog's <see cref="RemoteEntry"/>.

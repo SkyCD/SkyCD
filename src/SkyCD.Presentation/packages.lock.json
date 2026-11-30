@@ -30,12 +30,6 @@
           "SerialQueue": "2.1.0"
         }
       },
-      "FluentFTP": {
-        "type": "Direct",
-        "requested": "[55.1.0, )",
-        "resolved": "55.1.0",
-        "contentHash": "RXA6WEaziJiSt/lrOxbpxfkOyTY1YaeQiCKzsVoQQxEwcoI0dtoTzGiqS47mrqq3zBuETMwaVjI7FLTCcJC80w=="
-      },
       "Microsoft.Extensions.Localization.Abstractions": {
         "type": "Direct",
         "requested": "[11.0.0, )",
@@ -47,16 +41,6 @@
         "requested": "[3.0.0-alpha.6, 3.0.0-alpha.6]",
         "resolved": "3.0.0-alpha.6",
         "contentHash": "FHRoUo5jDJPenLcXRkUOPhzN+oXe7FwPIYvQGX96YvuDKJ7RMaxtiCPkPn4leVAH//VVuTWz9aqk1q8TNSpokQ=="
-      },
-      "SSH.NET": {
-        "type": "Direct",
-        "requested": "[2026.0.1, )",
-        "resolved": "2026.0.1",
-        "contentHash": "74/nnq/n7EZLGLsUTt4aEE+/iet3B6ahi2iFfXgRXb6rNAvxsxLwbhLZ6lzITfAEB1vkmuAI3gXxOp2HcUMa2g==",
-        "dependencies": {
-          "BouncyCastle.Cryptography": "2.7.0",
-          "Microsoft.Extensions.Logging.Abstractions": "8.0.3"
-        }
       },
       "WebDav.Client": {
         "type": "Direct",
@@ -87,11 +71,6 @@
         "type": "Transitive",
         "resolved": "12.1.6",
         "contentHash": "55fcjPpzkzPaSSMczUjpKHKWcuJo6dJHHkLXgT8nMP80ijYASzdPdf86173R7CqPitw8E8nJ229Jqpu/EyUVow=="
-      },
-      "BouncyCastle.Cryptography": {
-        "type": "Transitive",
-        "resolved": "2.7.0",
-        "contentHash": "U+12df8UEWHgBi04YVf/Lgi2dy3SItlIYvHjjEVa/BngCQIzDCDRBk50DDByCfDvSbe5pRNFr3b7UrVK2kMcLw=="
       },
       "Couchbase.Lite.Support.NetDesktop": {
         "type": "Transitive",

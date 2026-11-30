@@ -33,6 +33,12 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     {
         this.driveProvider = driveProvider ?? new SystemMediaDriveProvider();
         this.accountSessions = accountSessions ?? [];
+        InternetProviders = RemoteCatalogProviderRegistry.Default;
+        InternetProtocols = InternetProviders.Schemes.Where(scheme => scheme != "smb" || OperatingSystem.IsWindows()).ToArray();
+        ProtocolSources = InternetProtocols.Select(protocol => new AddToListInternetSource(protocol, protocol)).ToArray();
+        InternetSources = ProtocolSources;
+        internetProtocol = InternetProtocols.First();
+        InternetCredentials = new LoginDialogViewModel(InternetProviders.Get(internetProtocol));
         this.driveProvider.DrivesChanged += OnDrivesChanged;
         foreach (var option in locationOptions ?? [])
         {

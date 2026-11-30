@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -11,17 +12,28 @@ namespace SkyCD.Presentation.ViewModels;
 
 public partial class LoginDialogViewModel : ObservableObject
 {
-    private readonly SftpHostKeyService hostKeys;
-    private IRemoteCatalogConnector provider = RemoteCatalogProviderRegistry.Default.Get("ftp");
+    private readonly SftpHostKeyService? hostKeyOverride;
+    private IRemoteCatalogConnector provider;
+    private SftpHostKeyService? HostKeys => hostKeyOverride ?? (provider as ISftpHostKeyProvider)?.HostKeys;
     private RemoteLocation? location;
     private SftpHostKeyInfo? presentedHostKey;
 
-    public LoginDialogViewModel() : this(SftpHostKeyService.Default)
+    public LoginDialogViewModel() : this(DefaultConnector())
     {
     }
 
-    public LoginDialogViewModel(SftpHostKeyService hostKeys) =>
-        this.hostKeys = hostKeys ?? throw new ArgumentNullException(nameof(hostKeys));
+    internal LoginDialogViewModel(IRemoteCatalogConnector provider, SftpHostKeyService? hostKeys = null)
+    {
+        this.provider = provider;
+        hostKeyOverride = hostKeys;
+        TlsModeIndex = (int)provider.DefaultTlsMode;
+    }
+
+    private static IRemoteCatalogConnector DefaultConnector()
+    {
+        var registry = RemoteCatalogProviderRegistry.Default;
+        return registry.Get(registry.Schemes.First(scheme => scheme != "smb" || OperatingSystem.IsWindows()));
+    }
 
     public bool CanConfirm => provider.CanConfirmCredentials(
         new RemoteCredentials(Username, Password, UseAnonymous, AuthMethod, KeyFilePath, KeyFilePassphrase, Domain));
@@ -136,9 +148,8 @@ public partial class LoginDialogViewModel : ObservableObject
     {
         registry ??= RemoteCatalogProviderRegistry.Default;
         var location = RemoteLocation.Parse(address, registry);
-        var viewModel = new LoginDialogViewModel(hostKeys ?? SftpHostKeyService.Default)
+        var viewModel = new LoginDialogViewModel(registry.Get(location.Scheme), hostKeys)
         {
-            provider = registry.Get(location.Scheme),
             location = location,
             Port = location.Port,
             TlsModeIndex = (int)location.TlsMode,
@@ -157,9 +168,9 @@ public partial class LoginDialogViewModel : ObservableObject
         return viewModel;
     }
 
-    internal void SetProtocol(string scheme)
+    internal void SetProtocol(IRemoteCatalogConnector connector)
     {
-        provider = RemoteCatalogProviderRegistry.Default.Get(scheme);
+        provider = connector;
         SetLocation(null);
         TlsModeIndex = (int)provider.DefaultTlsMode;
         AuthMethodIndex = 0;
@@ -199,12 +210,12 @@ public partial class LoginDialogViewModel : ObservableObject
         DialogAccepted = true;
     }
 
-    private bool CanCheckHostKey() => IsSftp && location is not null && Port is >= 1 and <= 65535;
+    private bool CanCheckHostKey() => IsSftp && HostKeys is not null && location is not null && Port is >= 1 and <= 65535;
 
     [RelayCommand(CanExecute = nameof(CanCheckHostKey))]
     private async Task CheckHostKeyAsync()
     {
-        if (!CanCheckHostKey() || location is null)
+        if (!CanCheckHostKey() || location is null || HostKeys is not { } hostKeys)
         {
             return;
         }
@@ -246,7 +257,7 @@ public partial class LoginDialogViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanTrustHostKey))]
     private void TrustHostKey()
     {
-        if (location is null || presentedHostKey is null)
+        if (location is null || presentedHostKey is null || HostKeys is not { } hostKeys)
         {
             return;
         }
@@ -264,7 +275,7 @@ public partial class LoginDialogViewModel : ObservableObject
             return;
         }
 
-        var record = hostKeys.Find(location.Host, Port);
+        var record = HostKeys?.Find(location.Host, Port);
         if (record is null)
         {
             HostKeyFingerprint = null;

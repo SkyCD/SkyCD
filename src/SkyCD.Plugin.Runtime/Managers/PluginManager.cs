@@ -33,6 +33,7 @@ public sealed class PluginManager(
     private IReadOnlyCollection<DiscoveredPlugin> availablePlugins = [];
     private volatile DiscoveredPlugin[] aiTextPlugins = [];
     private IReadOnlyCollection<PluginLoadContext> previousContexts = [];
+    private readonly HashSet<Assembly> bundledAssemblies = [];
 
     public IReadOnlyCollection<DiscoveredPlugin> Plugins => plugins;
 
@@ -40,6 +41,8 @@ public sealed class PluginManager(
     public IReadOnlyCollection<DiscoveredPlugin> AvailablePlugins => availablePlugins;
 
     public event EventHandler? PluginsChanged;
+
+    public void RegisterBundledAssembly(Assembly assembly) => bundledAssemblies.Add(assembly);
 
     /// <summary>Returns compatible discovered plugins, including disabled plugins, with the requested capability.</summary>
     public IReadOnlyList<string> GetAvailablePluginIds<TCapability>()
@@ -205,7 +208,7 @@ public sealed class PluginManager(
         var assemblies = assembliesListFactory.BuildFromPaths(directories, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
 
-        foreach (var assembly in assemblies)
+        foreach (var assembly in bundledAssemblies.Concat(assemblies).Distinct())
         {
             cancellationToken.ThrowIfCancellationRequested();
             var plugin = DiscoverFromAssembly(assembly, hostVersion);

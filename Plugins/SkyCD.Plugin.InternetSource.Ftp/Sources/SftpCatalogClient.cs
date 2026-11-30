@@ -7,7 +7,9 @@ using Renci.SshNet.Common;
 using Renci.SshNet.Sftp;
 using SkyCD.Presentation.Operations;
 
-namespace SkyCD.Presentation.Scanning;
+using SkyCD.Presentation.Scanning;
+
+namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 
 /// <summary>
 /// Establishes a catalog session on top of a <see cref="Renci.SshNet.SftpClient"/>.
@@ -15,16 +17,59 @@ namespace SkyCD.Presentation.Scanning;
 /// maps the negotiated state onto the catalog session contract and onto the SkyCD exception
 /// semantics, and enforces host-key trust through <see cref="SftpHostKeyService"/>.
 /// </summary>
-public sealed class SftpCatalogConnector : IRemoteCatalogConnector
+public sealed class SftpCatalogConnector : IRemoteCatalogConnector, ISftpHostKeyProvider
 {
     private readonly SftpHostKeyService hostKeys;
 
-    public SftpCatalogConnector() : this(SftpHostKeyService.Default)
+    public SftpCatalogConnector() : this(new SftpHostKeyService(SftpHostKeyStore.Default, ProbeServer))
     {
     }
 
     public SftpCatalogConnector(SftpHostKeyService hostKeys) =>
         this.hostKeys = hostKeys ?? throw new ArgumentNullException(nameof(hostKeys));
+
+    internal static SftpHostKeyInfo ProbeServer(string host, int port, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        SftpHostKeyInfo? presented = null;
+        using var client = new SftpClient(new PasswordConnectionInfo(host, port, "skycd-hostkey-probe", string.Empty)
+        {
+            Timeout = TimeSpan.FromSeconds(SftpCatalogConnector.ConnectTimeoutSeconds),
+        })
+        {
+            OperationTimeout = TimeSpan.FromSeconds(SftpCatalogConnector.TransferTimeoutSeconds),
+        };
+
+        client.HostKeyReceived += (_, e) =>
+        {
+            presented = new SftpHostKeyInfo(SftpHostKeyInfo.FormatFingerprint(e.FingerPrintSHA256), e.HostKeyName);
+            e.CanTrust = true;
+        };
+
+        try
+        {
+            client.Connect();
+            client.Disconnect();
+        }
+        catch (SshAuthenticationException) when (presented is not null)
+        {
+            // The probe only needs the key exchange; a rejected probe login is expected.
+        }
+        catch (SshException) when (presented is not null)
+        {
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new RemoteConnectionException("sftp", $"{host}:{port}", ex);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return presented ?? throw new RemoteConnectionException("sftp", $"{host}:{port}");
+    }
+
+    public SftpHostKeyService HostKeys => hostKeys;
 
     public string Scheme => "sftp";
 

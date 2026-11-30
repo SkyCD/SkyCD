@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Threading;
 using FxSsh;
+using SkyCD.Plugin.InternetSource.Ftp.Sources;
 using SkyCD.Presentation.Scanning;
 using SkyCD.TestSupport;
 using Xunit;
@@ -41,7 +42,7 @@ public sealed class SftpCatalogTransportTests
         public TempHostKeys()
         {
             Store = new SftpHostKeyStore(workspace.GetPath("sftp-known-hosts.json"));
-            Service = new SftpHostKeyService(Store);
+            Service = new SftpHostKeyService(Store, SftpCatalogConnector.ProbeServer);
         }
 
         public SftpHostKeyStore Store { get; }

@@ -13,18 +13,15 @@ namespace SkyCD.Presentation.ViewModels;
 
 public partial class AddToListDialogViewModel
 {
-    private static readonly RemoteCatalogProviderRegistry InternetProviders = RemoteCatalogProviderRegistry.Default;
-    private static readonly IReadOnlyCollection<string> AvailableInternetProtocols = Array.AsReadOnly(
-        InternetProviders.Schemes.Where(scheme => scheme != "smb" || OperatingSystem.IsWindows()).ToArray());
+    private readonly RemoteCatalogProviderRegistry InternetProviders;
     private RemoteLocation? internetLocation;
 
-    public IReadOnlyCollection<string> InternetProtocols => AvailableInternetProtocols;
-    private static readonly IReadOnlyList<AddToListInternetSource> ProtocolSources =
-        AvailableInternetProtocols.Select(protocol => new AddToListInternetSource(protocol, protocol)).ToArray();
+    public IReadOnlyCollection<string> InternetProtocols { get; }
+    private IReadOnlyList<AddToListInternetSource> ProtocolSources { get; }
 
     private AddToListInternetSource? selectedAccountSource;
 
-    public IReadOnlyList<AddToListInternetSource> InternetSources { get; private set; } = ProtocolSources;
+    public IReadOnlyList<AddToListInternetSource> InternetSources { get; private set; }
 
     public AddToListInternetSource SelectedInternetSource
     {
@@ -58,9 +55,9 @@ public partial class AddToListDialogViewModel
     public IEnumerable<AccountConnectorItemViewModel> VisibleAccountConnectors =>
         selectedAccountSource?.Connector is { } connector ? [connector] : AvailableAccountConnectors;
 
-    public LoginDialogViewModel InternetCredentials { get; } = new();
+    public LoginDialogViewModel InternetCredentials { get; }
 
-    [ObservableProperty] private string internetProtocol = "ftp";
+    [ObservableProperty] private string internetProtocol;
 
     [ObservableProperty] private string internetHost = string.Empty;
 
@@ -175,7 +172,7 @@ public partial class AddToListDialogViewModel
 
     partial void OnInternetProtocolChanged(string value)
     {
-        InternetCredentials.SetProtocol(value);
+        InternetCredentials.SetProtocol(InternetProviders.Get(value));
         OnPropertyChanged(nameof(SelectedInternetSource));
         OnPropertyChanged(nameof(SuggestedInternetPort));
         OnPropertyChanged(nameof(IsSmbInternetProtocol));
