@@ -10,7 +10,13 @@ namespace SkyCD.Plugin.Host.Media;
 
 /// <summary>One online metadata source supplied by an enabled plugin.</summary>
 public sealed record OnlineMetadataProvider(string PluginId, string PluginVersion,
-    IOnlineMetadataSourceCapability Capability);
+    IOnlineMetadataSourceCapability Capability)
+{
+    public int Priority { get; init; } = MetadataPluginPriority.Read(Capability) ?? 0;
+
+    public string? RequiredSourceId { get; init; } =
+        MetadataPluginPriority.ReadAssemblyMetadata(Capability, "SkyCD.OnlineMetadata.Requires");
+}
 
 /// <summary>
 /// Host facade over every enabled online metadata source. Description generators depend on this aggregate
@@ -24,13 +30,30 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
     public OnlineMetadataExtensionManager(IEnumerable<OnlineMetadataProvider> providers)
     {
         ArgumentNullException.ThrowIfNull(providers);
-        this.providers = providers
+        var available = providers
             .Where(static provider => provider.Capability is not null)
             .Where(static provider => !string.IsNullOrWhiteSpace(provider.Capability.SourceId))
-            .OrderBy(static provider => provider.PluginId, StringComparer.Ordinal)
+            .OrderByDescending(static provider => provider.Priority)
+            .ThenBy(static provider => provider.PluginId, StringComparer.Ordinal)
             .ThenBy(static provider => provider.Capability.GetType().FullName, StringComparer.Ordinal)
             .DistinctBy(static provider => provider.Capability.SourceId, StringComparer.OrdinalIgnoreCase)
             .ToArray();
+        var admitted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var provider in available.Where(static provider => provider.RequiredSourceId is null))
+            admitted.Add(provider.Capability.SourceId);
+
+        bool changed;
+        do
+        {
+            changed = false;
+            foreach (var provider in available)
+            {
+                if (provider.RequiredSourceId is { } required && admitted.Contains(required))
+                    changed |= admitted.Add(provider.Capability.SourceId);
+            }
+        } while (changed);
+
+        this.providers = available.Where(provider => admitted.Contains(provider.Capability.SourceId)).ToArray();
     }
 
     /// <summary>True when at least one online metadata source is installed and enabled.</summary>
@@ -57,12 +80,13 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
         var merged = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var results = new List<OnlineMetadataResult>();
 
-        foreach (var sourceId in sourceIds)
+        var selected = sourceIds
+            .Select(sourceId => providers.FirstOrDefault(candidate =>
+                string.Equals(candidate.Capability.SourceId, sourceId, StringComparison.OrdinalIgnoreCase)))
+            .OfType<OnlineMetadataProvider>()
+            .OrderByDescending(static provider => provider.Priority);
+        foreach (var provider in selected)
         {
-            var provider = providers.FirstOrDefault(candidate =>
-                string.Equals(candidate.Capability.SourceId, sourceId, StringComparison.OrdinalIgnoreCase));
-            if (provider is null) continue;
-
             using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeoutSource.CancelAfter(timeout);
             try

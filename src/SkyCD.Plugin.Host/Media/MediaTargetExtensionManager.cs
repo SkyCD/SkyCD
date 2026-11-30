@@ -8,7 +8,10 @@ using SkyCD.SDK.Capabilities.Media;
 
 namespace SkyCD.Plugin.Host.Media;
 
-public sealed record MediaTargetProvider(string PluginId, string PluginVersion, IMediaTargetMetadataCapability Capability);
+public sealed record MediaTargetProvider(string PluginId, string PluginVersion, IMediaTargetMetadataCapability Capability)
+{
+    public int? PriorityOverride { get; init; } = MetadataPluginPriority.Read(Capability);
+}
 
 /// <summary>
 /// Runs only providers supplied by the existing enabled/compatible plugin pipeline. Each provider receives
@@ -98,7 +101,8 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                candidates.Add((provider, provider.Capability.Descriptor.Priority));
+                var descriptor = provider.Capability.Descriptor;
+                candidates.Add((provider, provider.PriorityOverride ?? descriptor.Priority));
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {

@@ -47,7 +47,7 @@ public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
         }
         if (!string.IsNullOrWhiteSpace(request.Query))
             return $"https://{language}.wikipedia.org/w/api.php?action=query&format=json&redirects=1" +
-                   $"&prop=extracts|pageimages&exintro&explaintext&piprop=thumbnail&pithumbsize=640&titles={UrlHelpers.Encode(request.Query.Trim())}";
+                   $"&prop=extracts|pageimages|pageprops&ppprop=disambiguation&exintro&explaintext&piprop=thumbnail&pithumbsize=640&titles={UrlHelpers.Encode(request.Query.Trim())}";
         return null;
     }
 
