@@ -69,6 +69,24 @@ public class FilePluginMenuTests
     private static MainMenuItemViewModel MenuItem(MainWindowViewModel vm, string key) =>
         vm.FileMenuItems.Single(item => item.Key == key);
 
+    [Theory]
+    [InlineData("unknown.txt", "files", "unknown")]
+    [InlineData("remote.bin", "nas", "remote")]
+    [InlineData("subfolder", "files", null)]
+    public async Task GenDescUsesTheSelectedCatalogFileWithoutRequiringItsSource(string name, string folder, string? entryId)
+    {
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(Catalog());
+        var plugin = new FileMenuPlugin(commandPrefix: "skycd.gendesc");
+        vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
+        vm.SelectedTreeNode = vm.TreeNodes[0].Children.Single(node => node.Key == folder);
+        vm.SelectedBrowserItem = vm.BrowserItems.Single(item => item.Name == name);
+
+        Assert.Equal(entryId is not null, MenuItem(vm, "file_plugin_skycd.gendesc.nfo").IsEnabled);
+        Assert.Equal(entryId is not null, MenuItem(vm, "file_plugin_skycd.gendesc.description").IsEnabled);
+        await vm.ExecutePluginMenuCommandAsync("skycd.gendesc.nfo");
+        Assert.Equal(entryId, plugin.LastEntryId);
+    }
+
     private static IReadOnlyList<CatalogDocument> Catalog()
     {
         static PropertiesCollection Path(string value) =>
@@ -156,15 +174,22 @@ public class FilePluginMenuTests
         ];
     }
 
-    private sealed class FileMenuPlugin(bool requiresLocalFile = true) : IMenuPluginCapability
+    private sealed class FileMenuPlugin(bool requiresLocalFile = true, string commandPrefix = "demo") : IMenuPluginCapability
     {
+        public string? LastEntryId { get; private set; }
+
         public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
         [
-            new MenuContribution("demo.nfo", "Generate .nfo...", "File", 10, requiresLocalFile),
-            new MenuContribution("demo.description", "Generate description...", "File", 20, requiresLocalFile)
+            new MenuContribution(commandPrefix + ".nfo", "Generate .nfo...", "File", 10, requiresLocalFile),
+            new MenuContribution(commandPrefix + ".description", "Generate description...", "File", 20, requiresLocalFile)
         ];
 
         public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
-            CancellationToken cancellationToken = default) => Task.CompletedTask;
+            CancellationToken cancellationToken = default)
+        {
+            LastEntryId = context.Properties is not null && context.Properties.TryGetValue("EntryId", out var entryId)
+                ? entryId : null;
+            return Task.CompletedTask;
+        }
     }
 }
