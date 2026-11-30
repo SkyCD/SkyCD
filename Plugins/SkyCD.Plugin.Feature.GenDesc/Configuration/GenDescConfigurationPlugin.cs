@@ -16,7 +16,7 @@ namespace SkyCD.Plugin.Feature.GenDesc.Configuration;
 
 /// <summary>
 /// Contributes the two GenDesc template pages to Options: info files and torrent-site post descriptions.
-/// Templates are edited and stored by the page itself, so accepting a draft leaves plugin settings unchanged.
+/// Accepting an Options page saves its templates to the template store.
 /// </summary>
 public sealed class GenDescConfigurationPlugin : IPluginConfigurationCapability, IMimeTypeRegistryConsumer
 {
@@ -56,10 +56,13 @@ public sealed class GenDescConfigurationPlugin : IPluginConfigurationCapability,
             token =>
             {
                 token.ThrowIfCancellationRequested();
+                var saved = viewModel?.SaveDrafts() == true;
                 return Task.FromResult(new PluginConfigurationResult
                 {
-                    Success = viewModel is not null,
-                    Error = viewModel is null ? $"Unsupported configuration '{request.ConfigurationId}'." : null,
+                    Success = saved,
+                    Error = viewModel is null
+                        ? $"Unsupported configuration '{request.ConfigurationId}'."
+                        : saved ? null : viewModel.ErrorText,
                     Settings = request.CurrentSettings
                 });
             }));

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Text;
 using SkyCD.Plugin.Feature.GenDesc.Models;
 
@@ -197,11 +196,6 @@ internal static class BuiltInTemplates
         {
             templates.Add(Create(TemplateInfo.NfoKind, category, "en", lithuanian: false));
             templates.Add(Create(TemplateInfo.DescriptionKind, category, "en", lithuanian: false));
-        }
-
-        foreach (var key in new[] { "movie", "tv" })
-        {
-            var category = Categories.First(candidate => candidate.Key == key);
             templates.Add(Create(TemplateInfo.NfoKind, category, "lt", lithuanian: true));
             templates.Add(Create(TemplateInfo.DescriptionKind, category, "lt", lithuanian: true));
         }

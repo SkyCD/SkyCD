@@ -71,6 +71,43 @@ public class GenDescTemplatesViewModelTests
     }
 
     [Fact]
+    public void TreeGroupsVariantsBySiteCategoryAndLanguageAndCreatesTemplatesInThatBranch()
+    {
+        using var workspace = new TestWorkspace();
+        File.WriteAllText(Path.Combine(workspace.Root, "movie-lt-variant.tpl"),
+            "## id=movie-lt-variant\n## kind=description\n## category=movie\n## lang=lt\nVariant");
+        File.WriteAllText(Path.Combine(workspace.Root, "example-movie-lt.tpl"),
+            "## id=example-movie-lt\n## kind=description\n## category=movie\n## lang=lt\n## site=example\nExample");
+        var viewModel = Create(workspace.Root);
+
+        var defaults = Assert.Single(viewModel.TemplateTree, node => node.Site == TemplateInfo.DefaultSite);
+        var movies = Assert.Single(defaults.Children, node => node.Category == "movie");
+        var lithuanian = Assert.Single(movies.Children, node => node.Language == "lt");
+        Assert.Equal("🇱🇹", lithuanian.LanguageFlag);
+        var english = Assert.Single(movies.Children, node => node.Language == "en");
+        Assert.Equal("🇬🇧", english.LanguageFlag);
+        Assert.Equal(2, lithuanian.Children.Count);
+
+        var variant = Assert.Single(lithuanian.Children, node => node.Template?.Id == "movie-lt-variant");
+        viewModel.SelectedTreeNode = variant;
+        Assert.Same(variant.Template, viewModel.SelectedTemplate);
+        Assert.Equal("Variant", viewModel.EditorBody);
+
+        var example = Assert.Single(viewModel.TemplateTree, node => node.Site == "example");
+        viewModel.SelectedTreeNode = Assert.Single(Assert.Single(example.Children).Children);
+        Assert.Equal("Example", viewModel.EditorBody);
+        viewModel.NewCommand.Execute(null);
+        viewModel.SaveCommand.Execute(null);
+
+        var saved = TemplateStore.Load(workspace.Root).Find("custom-template");
+        Assert.NotNull(saved);
+        Assert.Equal("movie", saved.Category);
+        Assert.Equal("lt", saved.Language);
+        Assert.Equal("example", saved.Site);
+        Assert.Equal(saved, viewModel.SelectedTreeNode?.Template);
+    }
+
+    [Fact]
     public void NewTemplatesAreCreatedWithThePageKind()
     {
         using var workspace = new TestWorkspace();
@@ -101,6 +138,30 @@ public class GenDescTemplatesViewModelTests
         Assert.True(File.Exists(path));
         Assert.Equal("custom-template", viewModel.SelectedTemplate!.Id);
         Assert.Equal("{{ Title }}", TemplateStore.Load(workspace.Root).Find("custom-template")!.Body);
+    }
+
+    [Fact]
+    public void SavingValidatesAndPersistsEditsAcrossTemplateSelections()
+    {
+        using var workspace = new TestWorkspace();
+        var viewModel = Create(workspace.Root);
+        var first = viewModel.SelectedTemplate!;
+        var second = viewModel.Templates.First(template => template.Id != first.Id);
+
+        viewModel.EditorBody = "{{ if Year }}unclosed";
+        viewModel.SelectedTemplate = second;
+        viewModel.EditorBody = "{{ Year }}";
+
+        Assert.False(viewModel.SaveDrafts());
+        Assert.Equal(first.Id, viewModel.SelectedTemplate?.Id);
+        Assert.Equal(second.Body, TemplateStore.Load(workspace.Root).Find(second.Id)!.Body);
+
+        viewModel.EditorBody = "{{ Title }}";
+        Assert.True(viewModel.SaveDrafts());
+
+        var saved = TemplateStore.Load(workspace.Root);
+        Assert.Equal("{{ Title }}", saved.Find(first.Id)!.Body);
+        Assert.Equal("{{ Year }}", saved.Find(second.Id)!.Body);
     }
 
     [Fact]
@@ -178,19 +239,6 @@ public class GenDescTemplatesViewModelTests
 
         Assert.Equal(string.Empty, viewModel.PreviewText);
         Assert.Contains("was not found", viewModel.PreviewError);
-    }
-
-    [Fact]
-    public void InsertingATokenAppendsItAsABlock()
-    {
-        using var workspace = new TestWorkspace();
-        var viewModel = Create(workspace.Root);
-        viewModel.EditorBody = string.Empty;
-        viewModel.SelectedToken = "Year";
-
-        viewModel.InsertTokenCommand.Execute(null);
-
-        Assert.Equal("{{ Year }}\n", viewModel.EditorBody);
     }
 
     [Fact]

@@ -3,7 +3,9 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -35,17 +37,33 @@ public sealed class GenDescOptionsTests
                 .SetValue(capability, workspace.Root);
             using var page = await capability.CreatePageAsync(new PluginConfigurationRequest { ConfigurationId = configurationId });
             var view = Assert.IsAssignableFrom<UserControl>(page.Content);
-            var window = new Window { Content = view };
+            Assert.Equal(ScrollBarVisibility.Disabled, ScrollViewer.GetVerticalScrollBarVisibility(view));
+            var window = new Window { Content = view, Width = 720, Height = 440 };
             try
             {
                 window.Show();
-                var tabs = Assert.Single(view.GetVisualDescendants().OfType<TabControl>());
                 var editor = Assert.IsAssignableFrom<Control>(view.FindControl<Control>("TemplateEditor"));
-                Assert.Equal(2, tabs.Items.Count);
-                Assert.Same(editor, Assert.IsType<TabItem>(tabs.SelectedItem).Content);
+                var preview = Assert.IsType<TextBox>(view.FindControl<TextBox>("TemplatePreview"));
+                Assert.Empty(view.GetVisualDescendants().OfType<TabControl>());
                 window.UpdateLayout();
 
+                var tree = Assert.Single(view.GetVisualDescendants().OfType<TreeView>());
+                Assert.NotEmpty(tree.Items);
+                Assert.NotNull(tree.SelectedItem);
+                Assert.Equal(ScrollBarVisibility.Auto, ScrollViewer.GetVerticalScrollBarVisibility(tree));
+                var treeHeight = tree.Bounds.Height;
+                foreach (var item in tree.GetVisualDescendants().OfType<TreeViewItem>().ToArray())
+                {
+                    item.IsExpanded = true;
+                }
+
+                window.UpdateLayout();
+                Assert.Equal(treeHeight, tree.Bounds.Height);
+                var treeScroll = Assert.Single(tree.GetVisualDescendants().OfType<ScrollViewer>());
+                Assert.True(treeScroll.Extent.Height > treeScroll.Viewport.Height);
                 Assert.Contains(editor, window.GetVisualDescendants());
+                Assert.True(preview.IsEffectivelyVisible);
+                Assert.True(preview.TranslatePoint(default, view)!.Value.Y > editor.TranslatePoint(default, view)!.Value.Y);
                 Assert.NotEmpty(editor.GetVisualChildren());
                 Assert.Equal(true, view.GetType().GetField("grammarApplied", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(view));
                 var editorType = editor.GetType();
@@ -85,6 +103,13 @@ public sealed class GenDescOptionsTests
                 }
                 textArea.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
                 Assert.Equal("{{ Year }}", body.GetValue(viewModel));
+                Assert.Equal("2024", preview.Text);
+
+                var editorId = Assert.IsType<string>(viewModel.GetType().GetProperty("EditorId")!.GetValue(viewModel));
+                var file = Path.Combine(workspace.Root, editorId + ".tpl");
+                Assert.DoesNotContain("{{ Year }}", File.ReadAllText(file).Split('\n').Last());
+                Assert.True((await page.AcceptAsync(default)).Success);
+                Assert.EndsWith("{{ Year }}", File.ReadAllText(file));
             }
             finally { window.Close(); }
         }
