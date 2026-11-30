@@ -66,7 +66,9 @@
                       ItemContainerTheme="{StaticResource AppMenuItemTheme}" />
         </Menu>
 
-        <ct:ClassicToolbar x:Name="MainToolbar" DockPanel.Dock="Top" />
+        <WrapPanel x:Name="TopToolbarDock" DockPanel.Dock="Top">
+            <ct:ClassicToolbar x:Name="MainToolbar" />
+        </WrapPanel>
 
         <cs:StatusBar x:Name="MainStatusBar"
                       DockPanel.Dock="Bottom"
@@ -76,6 +78,8 @@
                       ProgressText="{Binding ProgressText}"
                       IsProgressVisible="{Binding IsProgressVisible}"
                       ProgressValue="{Binding ProgressValue}" />
+
+        <WrapPanel x:Name="BottomToolbarDock" DockPanel.Dock="Bottom" />
 
         <Grid x:Name="MainLayoutGrid" RowDefinitions="*" IsEnabled="{Binding IsCatalogInteractionEnabled}">
             <Grid.ColumnDefinitions>

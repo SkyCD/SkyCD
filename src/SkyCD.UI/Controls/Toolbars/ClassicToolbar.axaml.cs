@@ -15,6 +15,8 @@ public partial class ClassicToolbar : UserControl
 
     public AvaloniaList<IClassicToolbarItem> Items { get; }
 
+    public Control DragHandle => this.FindControl<Control>("Grip")!;
+
     /// <summary>
     /// Updates the checked state of the hosted button for <paramref name="commandId"/> in place, so a toggle
     /// changed from a menu item or a shortcut is reflected without rebuilding the whole toolbar.

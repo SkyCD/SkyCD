@@ -12,25 +12,26 @@
             MinHeight="25">
         <DockPanel LastChildFill="True">
             <!-- Legacy ToolStrip Grip Handle -->
-            <Rectangle DockPanel.Dock="Left"
-                       Width="3"
-                       Height="14"
-                       VerticalAlignment="Center"
-                       Margin="{DynamicResource SkyGapXXs}"
-                       IsHitTestVisible="False">
-                <Rectangle.Fill>
-                    <DrawingBrush TileMode="Tile"
-                                  SourceRect="0,0,3,4"
-                                  DestinationRect="0,0,3,4">
-                        <DrawingBrush.Drawing>
-                            <DrawingGroup>
-                                <GeometryDrawing Brush="{DynamicResource ThemeBorderMidBrush}"
-                                                 Geometry="M 0,0 L 2,0 L 2,2 L 0,2 Z" />
-                            </DrawingGroup>
-                        </DrawingBrush.Drawing>
-                    </DrawingBrush>
-                </Rectangle.Fill>
-            </Rectangle>
+            <Border x:Name="Grip" DockPanel.Dock="Left" Background="Transparent" Cursor="SizeAll">
+                <Rectangle Width="3"
+                           Height="14"
+                           VerticalAlignment="Center"
+                           Margin="{DynamicResource SkyGapXXs}"
+                           IsHitTestVisible="False">
+                    <Rectangle.Fill>
+                        <DrawingBrush TileMode="Tile"
+                                      SourceRect="0,0,3,4"
+                                      DestinationRect="0,0,3,4">
+                            <DrawingBrush.Drawing>
+                                <DrawingGroup>
+                                    <GeometryDrawing Brush="{DynamicResource ThemeBorderMidBrush}"
+                                                     Geometry="M 0,0 L 2,0 L 2,2 L 0,2 Z" />
+                                </DrawingGroup>
+                            </DrawingBrush.Drawing>
+                        </DrawingBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+            </Border>
             <ItemsControl ItemsSource="{Binding Items, ElementName=Root}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>

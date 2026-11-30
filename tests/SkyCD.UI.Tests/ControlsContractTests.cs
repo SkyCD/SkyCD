@@ -605,7 +605,9 @@ public class ControlsContractTests
             Assert.Equal(25, border.Height);
 
             var dockPanel = Assert.IsType<DockPanel>(border.Child);
-            var grip = Assert.IsType<Avalonia.Controls.Shapes.Rectangle>(dockPanel.Children[0]);
+            var dragHandle = Assert.IsType<Border>(dockPanel.Children[0]);
+            Assert.Same(toolbar.DragHandle, dragHandle);
+            var grip = Assert.IsType<Avalonia.Controls.Shapes.Rectangle>(dragHandle.Child);
             Assert.Equal(3, grip.Width);
             Assert.Equal(14, grip.Height);
             var drawingBrush = Assert.IsType<Avalonia.Media.DrawingBrush>(grip.Fill);

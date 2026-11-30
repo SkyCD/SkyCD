@@ -19,6 +19,9 @@ public partial class MainWindowViewModel
     private readonly Dictionary<string, List<ToolbarItemDocument>> pluginToolbarLayouts = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<AsyncRelayCommand> toolbarPluginCommands = [];
     private string? selectedToolbarId;
+    private readonly HashSet<string> visibleToolbarIds = new(StringComparer.OrdinalIgnoreCase) { FileToolbarId };
+    private readonly List<string> topToolbarIds = [];
+    private readonly List<string> bottomToolbarIds = [];
 
     public IReadOnlyList<ToolbarContribution> PluginToolbars =>
         (catalogFeatures?.GetToolbars() ?? [])
@@ -27,18 +30,46 @@ public partial class MainWindowViewModel
         .ToArray();
 
     private ToolbarContribution? ActivePluginToolbar =>
-        PluginToolbars.FirstOrDefault(toolbar => toolbar.Id.Equals(selectedToolbarId, StringComparison.OrdinalIgnoreCase));
+        FindPluginToolbar(selectedToolbarId);
+
+    private ToolbarContribution? FindPluginToolbar(string? id) =>
+        PluginToolbars.FirstOrDefault(toolbar => toolbar.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
 
     public string ActiveToolbarId => ActivePluginToolbar?.Id ?? FileToolbarId;
 
     public IReadOnlyList<ToolbarItemDocument> DefaultToolbarEntries =>
         ActivePluginToolbar is { } toolbar ? PluginDefaultLayout(toolbar) : ToolbarLayout.CreateDefault();
 
-    public IReadOnlyList<ToolbarItemDocument> ToolbarEntries =>
-        ActivePluginToolbar is { } toolbar
+    public IReadOnlyList<ToolbarItemDocument> ToolbarEntries => GetToolbarEntries(ActiveToolbarId);
+
+    public IReadOnlyList<ToolbarItemDocument> GetToolbarEntries(string id) =>
+        FindPluginToolbar(id) is { } toolbar
             ? ToolbarLayout.Normalize(pluginToolbarLayouts.GetValueOrDefault(toolbar.Id),
                 toolbar.Buttons.Select(button => button.CommandId).ToArray(), PluginDefaultLayout(toolbar))
             : toolbarEntries;
+
+    public bool IsToolbarVisible(string id) => visibleToolbarIds.Contains(id);
+
+    public IReadOnlyList<string> GetDockedToolbarIds(bool bottom)
+    {
+        var available = new[] { FileToolbarId }.Concat(PluginToolbars.Select(toolbar => toolbar.Id)).ToArray();
+        var ordered = bottom
+            ? bottomToolbarIds
+            : topToolbarIds.Concat(available.Except(bottomToolbarIds, StringComparer.OrdinalIgnoreCase));
+        return ordered.Intersect(available, StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    public void MoveToolbar(string id, bool bottom, string? beforeId)
+    {
+        topToolbarIds.AddRange(GetDockedToolbarIds(bottom: false).Except(topToolbarIds, StringComparer.OrdinalIgnoreCase));
+        topToolbarIds.RemoveAll(item => StringComparer.OrdinalIgnoreCase.Equals(item, id));
+        bottomToolbarIds.RemoveAll(item => StringComparer.OrdinalIgnoreCase.Equals(item, id));
+        var destination = bottom ? bottomToolbarIds : topToolbarIds;
+        var index = destination.FindIndex(item => StringComparer.OrdinalIgnoreCase.Equals(item, beforeId));
+        destination.Insert(index < 0 ? destination.Count : index, id);
+        RaiseToolbarItemsChanged();
+        ToolbarLayoutChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     private static IReadOnlyList<ToolbarItemDocument> PluginDefaultLayout(ToolbarContribution toolbar) =>
         toolbar.Buttons.Select(button => ToolbarItemDocument.Command(button.CommandId)).ToArray();
@@ -49,10 +80,23 @@ public partial class MainWindowViewModel
         {
             Header = title,
             ToggleType = MenuItemToggleType.CheckBox,
-            IsChecked = id == ActiveToolbarId,
+            IsChecked = IsToolbarVisible(id),
             Command = new RelayCommand(() =>
             {
-                selectedToolbarId = id;
+                if (visibleToolbarIds.Add(id))
+                {
+                    selectedToolbarId = id;
+                }
+                else
+                {
+                    visibleToolbarIds.Remove(id);
+                    if (StringComparer.OrdinalIgnoreCase.Equals(id, selectedToolbarId))
+                    {
+                        selectedToolbarId = GetDockedToolbarIds(bottom: false)
+                            .Concat(GetDockedToolbarIds(bottom: true)).FirstOrDefault(IsToolbarVisible);
+                    }
+                }
+
                 RefreshToolbarMenu();
                 RaiseToolbarItemsChanged();
                 ToolbarLayoutChanged?.Invoke(this, EventArgs.Empty);
@@ -93,6 +137,9 @@ public partial class MainWindowViewModel
     {
         options.Toolbar = toolbarEntries.ToList();
         options.ActiveToolbarId = selectedToolbarId;
+        options.VisibleToolbarIds = visibleToolbarIds.ToList();
+        options.TopToolbarIds = topToolbarIds.ToList();
+        options.BottomToolbarIds = bottomToolbarIds.ToList();
         options.PluginToolbarLayouts = pluginToolbarLayouts.Select(pair => new PluginToolbarLayoutDocument
         {
             ToolbarId = pair.Key,
@@ -116,10 +163,17 @@ public partial class MainWindowViewModel
 
     /// <summary>Restores the saved layout without persisting it back, used when a window takes over the view model.</summary>
     public void LoadToolbarLayout(IEnumerable<ToolbarItemDocument>? layout,
-        string? toolbarId = null, IReadOnlyList<PluginToolbarLayoutDocument>? layouts = null)
+        string? toolbarId = null, IReadOnlyList<PluginToolbarLayoutDocument>? layouts = null,
+        IReadOnlyList<string>? visibleIds = null, IReadOnlyList<string>? topIds = null, IReadOnlyList<string>? bottomIds = null)
     {
         toolbarEntries = ToolbarLayout.Normalize(layout, ToolbarCommandIds.All);
         selectedToolbarId = toolbarId;
+        visibleToolbarIds.Clear();
+        visibleToolbarIds.UnionWith(visibleIds ?? [ActiveToolbarId]);
+        topToolbarIds.Clear();
+        topToolbarIds.AddRange(topIds ?? []);
+        bottomToolbarIds.Clear();
+        bottomToolbarIds.AddRange(bottomIds ?? []);
         pluginToolbarLayouts.Clear();
         if (layouts is not null)
         {
@@ -176,7 +230,10 @@ public partial class MainWindowViewModel
     /// carries an icon so a toolbar button never falls back to text only.
     /// </summary>
     public IReadOnlyList<ToolbarCommandDescriptor> ToolbarCommands(bool trackSelection = false) =>
-        ActivePluginToolbar is { } toolbar ? BuildPluginToolbarCommands(toolbar, trackSelection) : FileToolbarCommands();
+        GetToolbarCommands(ActiveToolbarId, trackSelection);
+
+    public IReadOnlyList<ToolbarCommandDescriptor> GetToolbarCommands(string id, bool trackSelection = false) =>
+        FindPluginToolbar(id) is { } toolbar ? BuildPluginToolbarCommands(toolbar, trackSelection) : FileToolbarCommands();
 
     private IReadOnlyList<ToolbarCommandDescriptor> BuildPluginToolbarCommands(ToolbarContribution toolbar, bool trackSelection)
     {
