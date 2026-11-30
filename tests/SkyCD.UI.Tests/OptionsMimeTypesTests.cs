@@ -19,7 +19,8 @@ public sealed class OptionsMimeTypesTests
     public void DisplaysPublicAndPluginTypesAndFiltersByExtension()
     {
         var registry = new MimeTypeRegistry();
-        registry.Refresh([new MetadataPlugin()]);
+        Assert.All(registry.GetMimeTypes(), row => Assert.NotEmpty(row.Extensions));
+        registry.Refresh([new MetadataPlugin(), new MetadataPlugin(withExtension: false)]);
         var types = registry.GetMimeTypes();
         Assert.Contains(types, row => row.MimeType == "image/jpeg" && row.Extensions.Contains(".jpeg"));
         Assert.Contains(types, row => row.MimeType == "application/a2l" && row.Extensions.Contains(".a2l"));
@@ -29,9 +30,10 @@ public sealed class OptionsMimeTypesTests
 
         using var model = new OptionsDialogViewModel(["English"]);
         model.SetMimeTypes(registry);
-        Assert.DoesNotContain(model.FilteredMimeTypes, row => row.MimeType == "application/at+jwt");
+        Assert.DoesNotContain(types, row => row.MimeType == "application/at+jwt");
+        Assert.DoesNotContain(model.FilteredMimeTypes, row => row.MimeType == "application/vnd.skycd.extensionless");
         model.IncludeMimeTypesWithoutExtensions = true;
-        Assert.Contains(model.FilteredMimeTypes, row => row.MimeType == "application/at+jwt" && row.Extensions.Length == 0);
+        Assert.Contains(model.FilteredMimeTypes, row => row.MimeType == "application/vnd.skycd.extensionless" && row.Extensions.Length == 0);
         model.IncludeMimeTypesWithoutExtensions = false;
         model.RestoreSettingCategory("mime-types", 0);
         var window = new OptionsWindow { DataContext = model };
@@ -50,10 +52,11 @@ public sealed class OptionsMimeTypesTests
         finally { window.Close(); }
     }
 
-    private sealed class MetadataPlugin : IMediaMetadataCapability
+    private sealed class MetadataPlugin(bool withExtension = true) : IMediaMetadataCapability
     {
-        public MediaDescriptor Descriptor { get; } = new(["SCDMETA", ".scdmeta", "*"],
-            ["APPLICATION/VND.SKYCD.TEST", "video/*"], new("test", 1, []));
+        public MediaDescriptor Descriptor { get; } = withExtension
+            ? new(["SCDMETA", ".scdmeta", "*"], ["APPLICATION/VND.SKYCD.TEST", "video/*"], new("test", 1, []))
+            : new([], ["application/vnd.skycd.extensionless"], new("test", 1, []));
 
         public Task<MediaExtractionResult> ExtractAsync(MediaItem item, IMediaSource source,
             IProgress<MediaProgress>? progress, CancellationToken cancellationToken) => throw new NotSupportedException();

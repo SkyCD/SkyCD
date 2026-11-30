@@ -117,10 +117,10 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
             AddDescriptor(types, [entry.Value], [entry.Key]);
         }
 
-        return Freeze(types);
+        return Freeze(types.Where(row => row.Value.Count > 0));
     }
 
-    private static IReadOnlyList<MimeTypeRegistration> Freeze(Dictionary<string, HashSet<string>> types) =>
+    private static IReadOnlyList<MimeTypeRegistration> Freeze(IEnumerable<KeyValuePair<string, HashSet<string>>> types) =>
         Array.AsReadOnly(types.OrderBy(row => row.Key, StringComparer.Ordinal)
             .Select(row => new MimeTypeRegistration(row.Key, Array.AsReadOnly(row.Value.Order(StringComparer.Ordinal).ToArray())))
             .ToArray());
