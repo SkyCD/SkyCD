@@ -23,6 +23,7 @@ public sealed record TemplateInfo(
     public const string DefaultSite = "default";
     public const string HeaderPrefix = "## ";
     public const string NfoKind = "nfo";
+    internal const string NfoLayoutKind = "nfo-layout";
     public const string DescriptionKind = "description";
     public const string GeneralCategory = "other";
 
@@ -123,8 +124,12 @@ public sealed record TemplateInfo(
     /// <summary>A stable display name used by the options page and CLI listings.</summary>
     public string DisplayName => $"{Id} ({Category}, {Language})";
 
-    public static string NormalizeKind(string? kind) =>
-        string.Equals(kind?.Trim(), NfoKind, StringComparison.OrdinalIgnoreCase) ? NfoKind : DescriptionKind;
+    public static string NormalizeKind(string? kind) => kind?.Trim().ToLowerInvariant() switch
+    {
+        NfoKind => NfoKind,
+        NfoLayoutKind => NfoLayoutKind,
+        _ => DescriptionKind
+    };
 
     private static string NormalizeKey(string? value) =>
         string.IsNullOrWhiteSpace(value) ? string.Empty : value.Trim().ToLowerInvariant();

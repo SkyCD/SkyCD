@@ -14,9 +14,16 @@
         <Style Selector="Grid.language">
             <Setter Property="Margin" Value="{DynamicResource SkyGenDescLanguageIndentAdjustment}" />
         </Style>
+        <Style Selector="TextBox.nfo-preview">
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+        </Style>
+        <Style Selector="TextBox#TemplatePreview:not(.nfo-preview)">
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
     </UserControl.Styles>
     <Grid RowDefinitions="Auto,*,Auto" RowSpacing="{DynamicResource SkySpaceSm}">
-        <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
+        <StackPanel Spacing="{DynamicResource SkySpaceXxs}" IsVisible="{Binding !IsEditingSiteLayout}">
             <TextBlock Text="{i18n:Translate {x:Static l:GenDescKeys.MimeTypes}}" />
             <multiSelect:MultiSelectDropdown ItemsSource="{Binding MimeChoices}" GroupSelections="True"
                                               PlaceholderText="{i18n:Translate {x:Static l:GenDescKeys.SearchMimeTypes}}"
@@ -63,8 +70,15 @@
 
             <Grid Grid.Column="1" RowDefinitions="*,Auto,*">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" FontWeight="SemiBold" Margin="{DynamicResource SkyGapBottomXs}"
-                               Text="{i18n:Translate {x:Static l:GenDescKeys.Body}}" />
+                    <StackPanel DockPanel.Dock="Top" Margin="{DynamicResource SkyGapBottomXs}">
+                        <TextBlock FontWeight="SemiBold" IsVisible="{Binding !IsEditingSiteLayout}"
+                                   Text="{i18n:Translate {x:Static l:GenDescKeys.Body}}" />
+                        <TextBlock FontWeight="SemiBold" IsVisible="{Binding IsEditingSiteLayout}"
+                                   Text="{i18n:Translate {x:Static l:GenDescKeys.SiteLayout}}" />
+                        <TextBlock IsVisible="{Binding IsEditingSiteLayout}" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource ThemeForegroundLowBrush}"
+                                   Text="{i18n:Translate {x:Static l:GenDescKeys.SiteLayoutHint}}" />
+                    </StackPanel>
                     <ae:TextEditor Name="TemplateEditor"
                                    ShowLineNumbers="False"
                                    WordWrap="False"
@@ -80,11 +94,14 @@
                     <TextBlock DockPanel.Dock="Top" Text="{Binding PreviewError}"
                                IsVisible="{Binding PreviewError, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
                                Foreground="{DynamicResource ThemeForegroundLowBrush}" TextWrapping="Wrap" />
+                    <TextBlock DockPanel.Dock="Top" IsVisible="{Binding IsNfoPreviewLimited}"
+                               Text="{i18n:Translate {x:Static l:GenDescKeys.NfoPreviewLimited}}"
+                               Foreground="{DynamicResource ThemeForegroundLowBrush}" TextWrapping="Wrap" />
                     <TextBox Name="TemplatePreview" Text="{Binding PreviewText}"
+                             Classes.nfo-preview="{Binding IsNfoPage}"
                              AutomationProperties.Name="{i18n:Translate {x:Static l:GenDescKeys.Preview}}"
                              IsReadOnly="True"
                              AcceptsReturn="True"
-                             TextWrapping="Wrap"
                              ScrollViewer.VerticalScrollBarVisibility="Auto"
                              FontFamily="{DynamicResource SkyFontFamilyMono}" />
                 </DockPanel>

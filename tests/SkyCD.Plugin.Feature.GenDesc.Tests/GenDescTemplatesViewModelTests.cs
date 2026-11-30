@@ -141,6 +141,25 @@ public class GenDescTemplatesViewModelTests
     }
 
     [Fact]
+    public void SelectingAnNfoSiteEditsItsBaseAndChildPreviewUsesTheUnsavedLayout()
+    {
+        using var workspace = new TestWorkspace();
+        var viewModel = Create(workspace.Root, TemplateInfo.NfoKind);
+        var child = viewModel.SelectedTemplate!;
+        viewModel.SelectedTreeNode = Assert.Single(viewModel.TemplateTree);
+        Assert.True(viewModel.IsEditingSiteLayout);
+        viewModel.EditorBody = "Site\n{{ block body }}\nDefault\n{{ endblock }}";
+        viewModel.SelectedTemplate = child;
+        viewModel.EditorBody = "{{ extends }}\n{{ block body }}\n{{ parent() }}Example\n{{ endblock }}";
+
+        Assert.Equal("Site\nDefault\nExample\n", viewModel.PreviewText);
+        Assert.True(viewModel.SaveDrafts());
+        var saved = TemplateStore.Load(workspace.Root);
+        Assert.NotNull(saved.FindNfoLayout(child.Site));
+        Assert.StartsWith("{{ extends }}", saved.Find(child.Id)!.Body);
+    }
+
+    [Fact]
     public void SavingValidatesAndPersistsEditsAcrossTemplateSelections()
     {
         using var workspace = new TestWorkspace();

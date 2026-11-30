@@ -1,15 +1,19 @@
 using System;
 using System.ComponentModel;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using AvaloniaEdit;
 using AvaloniaEdit.CodeCompletion;
 using AvaloniaEdit.TextMate;
 using SkyCD.Plugin.Feature.GenDesc.Parsing;
+using SkyCD.Plugin.Feature.GenDesc.Rendering;
 using SkyCD.Plugin.Feature.GenDesc.ViewModels;
 using TextMateSharp.Grammars;
 
@@ -22,8 +26,13 @@ public partial class GenDescTemplatesView : UserControl
          "Extension", "MimeType", "SizeBytes", "Size", "Category", "CategoryTitle", "LastWriteTime",
          "if", "else", "end", "for", "in", "true", "false", "null"])
         .Order(StringComparer.OrdinalIgnoreCase).ToArray();
+    private static readonly string[] NfoCompletionNames = CompletionNames
+        .Concat(["extends", "block", "endblock", "parent"])
+        .Order(StringComparer.OrdinalIgnoreCase).ToArray();
 
     private readonly TextEditor? editor;
+    private readonly TextBox? preview;
+    private double normalPreviewFontSize;
     private TextMate.Installation? installation;
     private RegistryOptions? registryOptions;
     private GenDescTemplatesViewModel? observed;
@@ -35,6 +44,18 @@ public partial class GenDescTemplatesView : UserControl
     {
         InitializeComponent();
         editor = this.FindControl<TextEditor>("TemplateEditor");
+        preview = this.FindControl<TextBox>("TemplatePreview");
+        if (preview is not null)
+        {
+            preview.SizeChanged += (_, _) => FitNfoPreview();
+            preview.AddHandler(ScrollViewer.ScrollChangedEvent, (_, args) =>
+            {
+                if (args.ViewportDelta.X != 0)
+                {
+                    FitNfoPreview();
+                }
+            });
+        }
         if (editor is not null)
         {
             editor.TextChanged += OnEditorTextChanged;
@@ -52,6 +73,7 @@ public partial class GenDescTemplatesView : UserControl
         {
             observed?.RefreshMimeChoices();
             ApplyPreview();
+            FitNfoPreview();
         };
         DetachedFromVisualTree += (_, _) => completion?.Close();
         DataContextChanged += (_, _) => ObserveViewModel();
@@ -71,6 +93,36 @@ public partial class GenDescTemplatesView : UserControl
         }
 
         SyncText();
+        FitNfoPreview();
+    }
+
+    private void FitNfoPreview()
+    {
+        if (preview is null || observed?.IsNfoPage != true || preview.Bounds.Width <= 0)
+        {
+            return;
+        }
+
+        if (normalPreviewFontSize <= 0)
+        {
+            normalPreviewFontSize = preview.FontSize;
+        }
+
+        var scroller = preview.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+        var width = preview.Bounds.Width - preview.Padding.Left - preview.Padding.Right -
+            preview.BorderThickness.Left - preview.BorderThickness.Right;
+        if (scroller is { Viewport.Width: > 0 })
+        {
+            width = Math.Min(width, scroller.Viewport.Width);
+        }
+
+        var line = new FormattedText(new string('M', NfoPreview.Columns), CultureInfo.InvariantCulture,
+            FlowDirection.LeftToRight, new Typeface(preview.FontFamily), normalPreviewFontSize, Brushes.Black);
+        if (width > 0 && line.Width > 0)
+        {
+            var fitted = Math.Max(1, Math.Floor(normalPreviewFontSize * width / line.Width * 10) / 10);
+            preview.FontSize = Math.Min(normalPreviewFontSize, fitted);
+        }
     }
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
@@ -166,7 +218,8 @@ public partial class GenDescTemplatesView : UserControl
         }
 
         var prefix = beforeCaret[start..].ToString();
-        if (!CompletionNames.Any(name => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) ||
+        var suggestions = observed?.IsNfoPage == true ? NfoCompletionNames : CompletionNames;
+        if (!suggestions.Any(name => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) ||
             editor.FindResource(typeof(CompletionList)) is not ControlTheme theme ||
             editor.FindResource(typeof(CompletionListBox)) is not ControlTheme listBoxTheme)
         {
@@ -180,7 +233,7 @@ public partial class GenDescTemplatesView : UserControl
         };
         // The completion popup has its own resource scope. Use the editor's local Simple theme.
         popup.CompletionList.Theme = theme;
-        foreach (var suggestion in CompletionNames)
+        foreach (var suggestion in suggestions)
         {
             popup.CompletionList.CompletionData.Add(new GenDescCompletionData(suggestion));
         }
