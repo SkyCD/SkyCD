@@ -1,7 +1,17 @@
-NuGet.Versioning
+NuGet.Common, NuGet.Configuration, NuGet.Frameworks, NuGet.Packaging, and NuGet.Versioning
 Copyright (c) .NET Foundation and Contributors
 https://github.com/NuGet/NuGet.Client
 License: Apache License 2.0 (full text below)
+
+Newtonsoft.Json
+Copyright (c) James Newton-King
+https://github.com/JamesNK/Newtonsoft.Json
+License: MIT (full text below)
+
+System.Security.Cryptography.Pkcs
+Copyright (c) .NET Foundation and Contributors
+https://github.com/dotnet/runtime
+License: MIT (full text below)
 
 OfficeIMO.Email, OfficeIMO.Core, and OfficeIMO.Rtf
 Copyright (c) 2022 Evotec

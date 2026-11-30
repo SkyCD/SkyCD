@@ -56,14 +56,17 @@ public sealed class PluginStagedInstallTests : IDisposable
         workspace.Dispose();
     }
 
-    [Fact]
-    public async Task Install_SelectsPackageNamedAssemblyWhenDependencyAppearsFirst()
+    [Theory]
+    [InlineData("", "1.0.0")]
+    [InlineData(" xmlns=\"http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd\"", "1.0.0.0+build.1")]
+    [InlineData("", "invalid")]
+    public async Task Install_ReadsNuGetManifestAndSelectsPackageNamedAssembly(string packageNamespace, string version)
     {
         using var buffer = new MemoryStream();
         using (var archive = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
         {
             PluginPackageFixtures.WriteEntry(archive, $"{PackageId}.nuspec",
-                $"<package><metadata><id>{PackageId}</id><version>1.0.0</version></metadata></package>");
+                $"<package{packageNamespace}><metadata><id>{PackageId}</id><version>{version}</version></metadata></package>");
             PluginPackageFixtures.WriteEntry(archive, "lib/net10.0/Dependency.dll",
                 File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "SkyCD.SDK.dll")));
             PluginPackageFixtures.WriteEntry(archive, $"lib/net10.0/{PackageId}.dll",
@@ -76,7 +79,15 @@ public sealed class PluginStagedInstallTests : IDisposable
 
         var result = await installer.StageInstallAsync(Request("1.0.0"));
 
-        Assert.True(result.IsSuccess, result.Message);
+        if (version == "invalid")
+        {
+            Assert.False(result.IsSuccess);
+            Assert.Equal(PluginInstallFailureReason.ArchiveCorrupt, result.FailureReason);
+        }
+        else
+        {
+            Assert.True(result.IsSuccess, result.Message);
+        }
     }
 
     [Fact]
