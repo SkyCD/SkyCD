@@ -155,17 +155,6 @@
                     </cp:PropertiesList.ValueCellTemplate>
                 </cp:PropertiesList>
             </TabItem>
-            <TabItem Header="{i18n:Translate {x:Static i18n:UiKeys.FromInternet}}" IsVisible="{Binding HasInternetSourceSettings}">
-                <StackPanel Spacing="{DynamicResource SkySpaceXs}">
-                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.InternetSourceSyncEvery}}" />
-                    <NumericUpDown Value="{Binding InternetSourceSyncMinutes}"
-                                   Minimum="1" Maximum="{x:Static scanning:InternetSourceRefreshSettings.MaximumIntervalMinutes}"
-                                   Increment="1" FormatString="0"
-                                   AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.InternetSourceSyncEvery}}" />
-                    <TextBlock Text="{Binding InternetSourceSyncError}" TextWrapping="Wrap"
-                               Foreground="{DynamicResource SkyErrorForeground}" />
-                </StackPanel>
-            </TabItem>
             <TabItem Header="{i18n:Translate {x:Static i18n:UiKeys.Tags}}" IsVisible="{Binding HasTagsTab}">
                 <ScrollViewer>
                     <ItemsControl ItemsSource="{Binding TagAssignments}">
@@ -213,6 +202,17 @@
                         </DataTemplate>
                     </cp:PropertiesList.ValueCellTemplate>
                 </cp:PropertiesList>
+            </TabItem>
+            <TabItem Header="{i18n:Translate {x:Static i18n:UiKeys.FromInternet}}" IsVisible="{Binding HasInternetSourceSettings}">
+                <StackPanel Spacing="{DynamicResource SkySpaceXs}">
+                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.InternetSourceSyncEvery}}" />
+                    <NumericUpDown Value="{Binding InternetSourceSyncMinutes}"
+                                   Minimum="1" Maximum="{x:Static scanning:InternetSourceRefreshSettings.MaximumIntervalMinutes}"
+                                   Increment="1" FormatString="0"
+                                   AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.InternetSourceSyncEvery}}" />
+                    <TextBlock Text="{Binding InternetSourceSyncError}" TextWrapping="Wrap"
+                               Foreground="{DynamicResource SkyErrorForeground}" />
+                </StackPanel>
             </TabItem>
         </TabControl>
 
