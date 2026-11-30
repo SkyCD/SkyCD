@@ -8,10 +8,15 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
+using Microsoft.Extensions.Logging;
+using SkyCD.Core.BackgroundServices;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.OAuth;
+using SkyCD.Couchbase;
 using SkyCD.Documents;
+using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Host.Media;
+using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Accounts;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Scanning;
@@ -19,35 +24,74 @@ using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Accounts;
 using SkyCD.UI.Localization;
 
-namespace SkyCD.App.Views;
+namespace SkyCD.App.InternetSources;
 
-public partial class MainWindow
+public sealed class InternetSourceRefreshService(
+    Func<MainWindowViewModel?> activeCatalog,
+    PluginManager pluginManager,
+    RepositoryManager repositories,
+    ILogger<InternetSourceRefreshService> logger) : IAppBackgroundService
 {
-    private readonly DispatcherTimer internetSourceTimer = new() { Interval = TimeSpan.FromSeconds(15) };
-    private readonly CancellationTokenSource internetSourceLifetime = new();
-    private bool refreshingInternetSources;
+    private readonly CancellationTokenSource lifetime = new();
+    private readonly SemaphoreSlim refreshGate = new(1);
+    private Task? schedule;
 
-    private void StartInternetSourceRefresh()
+    public Task StartAsync(CancellationToken cancellationToken)
     {
-        internetSourceTimer.Tick += (_, _) => _ = RunUiActionAsync(() => RefreshInternetSourcesAsync());
-        internetSourceTimer.Start();
+        cancellationToken.ThrowIfCancellationRequested();
+        schedule = RunScheduleAsync(lifetime.Token);
+        return Task.CompletedTask;
     }
 
-    private void OnInternetSourceRefreshRequested(string id) =>
-        _ = RunUiActionAsync(() => RefreshInternetSourcesAsync(id));
-
-    private async Task RefreshInternetSourcesAsync(string? requestedId = null)
+    public async Task StopAsync(CancellationToken cancellationToken)
     {
-        if (refreshingInternetSources || internetSourceLifetime.IsCancellationRequested ||
-            DataContext is not MainWindowViewModel { IsCatalogLoading: false } vm)
+        await lifetime.CancelAsync().ConfigureAwait(false);
+        if (schedule is { } running)
+        {
+            await running.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await refreshGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        refreshGate.Release();
+        lifetime.Dispose();
+    }
+
+    private async Task RunScheduleAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
+            {
+                try
+                {
+                    await Dispatcher.UIThread.InvokeAsync<Task>(() => RefreshAsync(),
+                        DispatcherPriority.Background, cancellationToken).GetTask().Unwrap().ConfigureAwait(false);
+                }
+                catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+                {
+                    logger.LogWarning(exception, "Scheduled Internet source refresh failed.");
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Normal shutdown.
+        }
+    }
+
+    public async Task RefreshAsync(string? requestedId = null)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        if (schedule is null || lifetime.IsCancellationRequested ||
+            activeCatalog() is not { IsCatalogLoading: false } vm || !refreshGate.Wait(0))
         {
             return;
         }
 
-        refreshingInternetSources = true;
-        var cancellationToken = internetSourceLifetime.Token;
+        var cancellationToken = lifetime.Token;
         var catalogPath = vm.CurrentCatalogPath;
-        bool IsSameCatalog() => !cancellationToken.IsCancellationRequested && ReferenceEquals(DataContext, vm) &&
+        bool IsSameCatalog() => !cancellationToken.IsCancellationRequested && ReferenceEquals(activeCatalog(), vm) &&
             !vm.IsCatalogLoading && vm.CurrentCatalogPath == catalogPath;
 
         try
@@ -100,7 +144,7 @@ public partial class MainWindow
         }
         finally
         {
-            refreshingInternetSources = false;
+            refreshGate.Release();
         }
     }
 
@@ -154,8 +198,12 @@ public partial class MainWindow
             return null;
         }
 
+        var settings = (AppOptionsDocumentRepository)repositories.For<AppOptionsDocument>();
+        var exclusions = (ScanExclusionRuleDocumentRepository)repositories.For<ScanExclusionRuleDocument>();
+        var traversal = ScanSettingsApplicator.BuildTraversalOptions(settings.GetOrCreateAppOptions(),
+            exclusions.GetOrdered(), ScanSourceProfile.Network);
         var options = new RemoteScanOptions(address, credentials.Username, credentials.Password, anonymous,
-            folder.Name, folder.ParentId, folder.Properties.ContainsKey("URL"), BuildScanTraversalOptions(ScanSourceProfile.Network),
+            folder.Name, folder.ParentId, folder.Properties.ContainsKey("URL"), traversal,
             credentials.AuthMethod, credentials.KeyFilePath, credentials.KeyFilePassphrase, credentials.Domain);
         var scanner = new RemoteCatalogScanner(ServiceProvider.Resolve<IMediaTargetMetadataProvider>());
         var result = await Task.Run(() => scanner.ScanDetailed(options, cancellationToken: cancellationToken), cancellationToken);
@@ -173,7 +221,7 @@ public partial class MainWindow
         return result.Documents;
     }
 
-    private static async Task SaveInternetSourceConnectionAsync(IReadOnlyList<CatalogDocument> documents,
+    internal static async Task SaveConnectionAsync(IReadOnlyList<CatalogDocument> documents,
         RemoteScanOptions options, CancellationToken cancellationToken)
     {
         var root = documents[0];

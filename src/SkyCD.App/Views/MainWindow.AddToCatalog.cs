@@ -9,6 +9,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
+using SkyCD.App.InternetSources;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
@@ -317,7 +318,7 @@ public partial class MainWindow
                 var scannedDocuments = scanResult.Documents;
                 try
                 {
-                    await SaveInternetSourceConnectionAsync(scannedDocuments, scanOptions, progressVm.CancellationToken);
+                    await InternetSourceRefreshService.SaveConnectionAsync(scannedDocuments, scanOptions, progressVm.CancellationToken);
                 }
                 catch (Exception) when (!progressVm.CancellationToken.IsCancellationRequested)
                 {

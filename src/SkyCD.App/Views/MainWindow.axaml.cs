@@ -13,6 +13,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Microsoft.Extensions.Logging;
+using SkyCD.App.InternetSources;
 using SkyCD.App.Marketplace;
 using SkyCD.App.Plugins;
 using SkyCD.Core.DependencyInjection;
@@ -42,6 +43,7 @@ public partial class MainWindow : Window
     private static readonly TimeSpan PluginConfigurationTimeout = TimeSpan.FromMinutes(5);
     private readonly RepositoryManager repositoryManager;
     private readonly AppOptionsDocumentRepository appOptionsRepository;
+    private readonly InternetSourceRefreshService internetSourceRefreshService;
     private readonly CatalogDocumentRepository catalogRepository;
     private readonly StatusVariantDocumentRepository statusVariantRepository;
     private readonly ScanExclusionRuleDocumentRepository scanExclusionRuleRepository;
@@ -60,6 +62,8 @@ public partial class MainWindow : Window
     private FileFormatManager fileFormatManager;
     private MainWindowViewModel? subscribedViewModel;
     internal MainWindowViewModel? ActiveCaptureViewModel => System.Threading.Volatile.Read(ref subscribedViewModel);
+    internal MainWindowViewModel? ActiveInternetSourceCatalog =>
+        isSessionStateLoaded && IsVisible ? subscribedViewModel : null;
     private bool isCompletingConfirmedClose;
     private bool isActionErrorDialogOpen;
     private bool isSessionStateLoaded;
@@ -82,6 +86,7 @@ public partial class MainWindow : Window
         IPluginPackageUninstaller pluginUninstaller,
         OpenCatalogState openCatalogState,
         MimeTypeRegistry mimeTypeRegistry,
+        InternetSourceRefreshService internetSourceRefreshService,
         IMediaDriveProvider? mediaDriveProvider = null)
     {
         this.repositoryManager = repositoryManager;
@@ -89,6 +94,7 @@ public partial class MainWindow : Window
         this.pluginUninstaller = pluginUninstaller;
         this.openCatalogState = openCatalogState;
         this.mimeTypeRegistry = mimeTypeRegistry;
+        this.internetSourceRefreshService = internetSourceRefreshService;
         this.mediaDriveProvider = mediaDriveProvider ?? new SystemMediaDriveProvider();
         appOptionsRepository = (AppOptionsDocumentRepository)repositoryManager.For<AppOptionsDocument>();
         catalogRepository = (CatalogDocumentRepository)repositoryManager.For<CatalogDocument>();
@@ -123,12 +129,12 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             PluginFailure.Reported -= OnPluginFailure;
-            internetSourceTimer.Stop();
-            internetSourceLifetime.Cancel();
-            internetSourceLifetime.Dispose();
             subscribedViewModel?.Dispose();
         };
     }
+
+    private void OnInternetSourceRefreshRequested(string id) =>
+        _ = RunUiActionAsync(() => internetSourceRefreshService.RefreshAsync(id));
 
     private void OnPluginFailure(PluginFailure failure)
     {
