@@ -182,8 +182,14 @@ public sealed class AiDescriptionService
         }
 
         var title = Path.GetFileNameWithoutExtension(entry.Name);
+        var contentType = FileMimeTypeResolver.Resolve(entry);
         var isVideo = entry.Type == CatalogDocumentType.File &&
-            FileMimeTypeResolver.Resolve(entry)?.StartsWith("video/", StringComparison.OrdinalIgnoreCase) == true;
+            contentType?.StartsWith("video/", StringComparison.OrdinalIgnoreCase) == true;
+        var taggedLookup = sources.SourceIds.Any(source =>
+            source.Equals(TaggedMediaLookup.MusicSource, StringComparison.OrdinalIgnoreCase) ||
+            source.Equals(TaggedMediaLookup.BookSource, StringComparison.OrdinalIgnoreCase))
+            ? TaggedMediaLookup.Resolve(store, entry, context.SourceFingerprint, contentType)
+            : null;
         var hasEpisodeNumber = VideoIdentityCache.IsEpisode(entry.Name);
         var match = isVideo
             ? await VideoIdentityCache.ResolveAsync(store, entry, context.SourceFingerprint, sources,
@@ -217,6 +223,11 @@ public sealed class AiDescriptionService
                 case "wikipedia" when isVideo && !hasEpisodeNumber && match?.SeriesImdbId is null:
                     generalSources.Add(source);
                     break;
+                case TaggedMediaLookup.MusicSource or TaggedMediaLookup.BookSource:
+                    if (taggedLookup is { } lookup && source.Equals(lookup.Source, StringComparison.OrdinalIgnoreCase))
+                        await FetchSourceAsync(source, new OnlineMetadataRequest(lookup.Query, null, language))
+                            .ConfigureAwait(false);
+                    break;
                 case VideoIdentityCache.IdentitySourceId or "anidb" or "ann" or "imdb" or "wikipedia" or "tvcom":
                     break;
                 default:
@@ -238,10 +249,13 @@ public sealed class AiDescriptionService
             int.TryParse(value?.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0
                 ? id : null;
 
-        async Task FetchDirectAsync(string source, string url)
+        Task FetchDirectAsync(string source, string url) =>
+            FetchSourceAsync(source, new OnlineMetadataRequest(null, url, language));
+
+        async Task FetchSourceAsync(string source, OnlineMetadataRequest request)
         {
             await FlushGeneralSourcesAsync().ConfigureAwait(false);
-            Merge(await sources.FetchAsync([source], new OnlineMetadataRequest(null, url, language),
+            Merge(await sources.FetchAsync([source], request,
                 onlineMetadataTimeout, cancellationToken).ConfigureAwait(false));
         }
 

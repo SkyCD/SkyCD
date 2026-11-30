@@ -115,6 +115,10 @@ public static class FileMimeTypeResolver
         [".odp"] = "application/vnd.oasis.opendocument.presentation",
         [".rtf"] = "application/rtf",
         [".epub"] = "application/epub+zip",
+        [".mobi"] = "application/x-mobipocket-ebook",
+        [".azw"] = "application/vnd.amazon.ebook",
+        [".azw3"] = "application/vnd.amazon.ebook",
+        [".fb2"] = "application/x-fictionbook+xml",
 
         // Fonts.
         [".ttf"] = "font/ttf",

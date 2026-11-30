@@ -21,6 +21,7 @@
         <Project Path="Plugins/SkyCD.Plugin.Metadata.AniDb/SkyCD.Plugin.Metadata.AniDb.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Metadata.AnimeNewsNetwork/SkyCD.Plugin.Metadata.AnimeNewsNetwork.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Metadata.Imdb/SkyCD.Plugin.Metadata.Imdb.csproj"/>
+        <Project Path="Plugins/SkyCD.Plugin.Metadata.MediaLookup/SkyCD.Plugin.Metadata.MediaLookup.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Metadata.Wikipedia/SkyCD.Plugin.Metadata.Wikipedia.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Metadata.OpenSubtitles/SkyCD.Plugin.Metadata.OpenSubtitles.csproj"/>
     </Folder>

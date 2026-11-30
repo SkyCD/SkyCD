@@ -26,6 +26,7 @@
         <Nullable>enable</Nullable>
     </PropertyGroup>
     <ItemGroup>
+        <Compile Include="..\..\Plugins\Shared\OnlineMetadata\Models\TaggedMediaQuery.cs" Link="MediaCache\TaggedMediaQuery.cs" />
         <EmbeddedResource Include="MediaCache/mime-db.json" />
         <EmbeddedResource Include="MediaCache/debian-mime.types" />
     </ItemGroup>

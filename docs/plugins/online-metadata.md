@@ -51,10 +51,18 @@ News Network require a catalog property containing the respective provider ID
 (`AniDbId` or `AnimeNewsNetworkId`). IMDb requires a resolved ID. An unresolved episode
 skips Wikipedia title lookup.
 
+The Music and Book Lookup plugin uses current cataloged file metadata. MusicBrainz
+looks up a recording ID when the extractor supplies one and otherwise requires a
+unique exact title and artist match. Open Library looks up a checksum-valid ISBN
+or requires a unique exact title and author match. Only the necessary public lookup
+terms are sent. The source file can be disconnected once its metadata is cached.
+
 ## Source plugins
 
 | Plugin | Source id | Hosts | Facts |
 | --- | --- | --- | --- |
+| `SkyCD.Plugin.Metadata.MediaLookup` | `musicbrainz` | `musicbrainz.org` | Track title, artist, recording ID |
+| `SkyCD.Plugin.Metadata.MediaLookup` | `openlibrary` | `openlibrary.org` | Book title, authors, matched ISBN |
 | `SkyCD.Plugin.Metadata.OpenSubtitles` | `opensubtitles` | `opensubtitles.com` | Release-hash identity with IMDb title and optional series ID |
 | `SkyCD.Plugin.Metadata.Wikipedia` | `wikipedia` | `wikipedia.org` | JSON REST summary or action-API extract: title, plot, image, description-as-genre |
 | `SkyCD.Plugin.Metadata.Imdb` | `imdb` | `imdb.com` | JSON-LD/Open Graph: title, genre, year, runtime, director, cast, rating, original title |
