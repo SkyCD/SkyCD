@@ -53,6 +53,7 @@ public partial class MainWindow
         e.Dialog.IsMcpStatusIconVisible = options.IsMcpStatusIconVisible;
         e.Dialog.SetStatusVariants(statusVariantRepository.GetOrdered());
         e.Dialog.SetCustomProperties(options.CustomProperties);
+        e.Dialog.SetRequiredFieldRules(options.RequiredFieldRules);
         e.Dialog.SetMimeTypes(mimeTypeRegistry, options.MimeTypeMappings ?? []);
         e.Dialog.SetDetailsColumns(DataContext is MainWindowViewModel mainViewModel
             ? mainViewModel.GetDetailsColumnSettings()
@@ -137,6 +138,7 @@ public partial class MainWindow
                 var repositorySources = e.Dialog.GetPluginRepositories();
 
                 options.CustomProperties = e.Dialog.GetCustomProperties();
+                options.RequiredFieldRules = e.Dialog.GetRequiredFieldRules();
                 options.MimeTypeMappings = e.Dialog.GetMimeTypeOverrides();
                 options.PluginPath = e.Dialog.PluginPath;
                 options.PluginRepositorySources = repositorySources.Count == 0 ? null : repositorySources.ToList();

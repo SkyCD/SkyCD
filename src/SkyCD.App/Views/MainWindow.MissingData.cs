@@ -11,7 +11,8 @@ public partial class MainWindow
         _ = RunUiActionAsync(async () =>
         {
             var viewModel = DataContext as MainWindowViewModel;
-            await new MissingDataWindow(files, editor, descriptions).ShowDialog(this);
+            var rules = new RequiredFieldRules(LoadAppOptions().RequiredFieldRules, mimeTypeRegistry);
+            await new MissingDataWindow(files, editor.WithRules(rules), descriptions).ShowDialog(this);
             viewModel?.RefreshMissingData();
         });
 }

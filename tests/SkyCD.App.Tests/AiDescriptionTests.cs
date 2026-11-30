@@ -119,6 +119,52 @@ public sealed class AiDescriptionTests : IDisposable
         Assert.Equal(new[] { "Description" }, editor.GetMissingFields(movie.Id));
     }
 
+    [Fact]
+    public void SavedRequiredRulesUseTheMostSpecificTypeAndAllowAnEmptyOverride()
+    {
+        using var stack = new Stack();
+        using var store = MediaCacheStore.Create();
+        var optionsRepository = (AppOptionsDocumentRepository)stack.Container.Resolve<RepositoryManager>()
+            .For<AppOptionsDocument>();
+        var options = optionsRepository.GetOrCreateAppOptions();
+        options.RequiredFieldRules =
+        [
+            new() { FileType = "*/*", Fields = ["Description"] },
+            new() { FileType = "video/*", Fields = ["Title"] },
+            new() { FileType = "video/mp4", Fields = ["Collection owner"] },
+            new() { FileType = "audio/*", Fields = [] },
+            new() { FileType = "application/x-home-video", Fields = ["Archive shelf"] }
+        ];
+        optionsRepository.Save(AppOptionsDocument.DocumentId, options);
+
+        var restored = optionsRepository.GetOrCreateAppOptions();
+        var registry = new MimeTypeRegistry();
+        registry.SetOverrides([new() { MimeType = "application/x-home-video", Extensions = [".avi"] }]);
+        var editor = new MissingDataEditor(stack.Catalog, store, new RequiredFieldRules(restored.RequiredFieldRules, registry));
+        var mp4 = Entry("mp4", "clip.mp4");
+        var mkv = Entry("mkv", "clip.mkv");
+        var audio = Entry("audio", "song.mp3");
+        var unknown = Entry("unknown", "item");
+        var remapped = Entry("remapped", "clip.avi");
+        var storedType = Entry("stored-type", "old.avi");
+        storedType.Properties["ContentType"] = "VIDEO/MP4; profile=example";
+        foreach (var item in new[] { mp4, mkv, audio, unknown, remapped, storedType })
+        {
+            stack.Catalog.Save(item.Id, item);
+        }
+
+        Assert.Equal(new[] { "Collection owner" }, editor.GetMissingFields(mp4.Id));
+        Assert.Equal(new[] { "Title" }, editor.GetMissingFields(mkv.Id));
+        Assert.Empty(editor.GetMissingFields(audio.Id));
+        Assert.Equal(new[] { "Description" }, editor.GetMissingFields(unknown.Id));
+        Assert.Equal(new[] { "Archive shelf" }, editor.GetMissingFields(remapped.Id));
+        Assert.Equal(new[] { "Collection owner" }, editor.GetMissingFields(storedType.Id));
+
+        editor.Save(mp4.Id, new Dictionary<string, string?> { ["Collection owner"] = "Alex" });
+        Assert.Equal("Alex", stack.Catalog.Get(mp4.Id)!.Properties["Collection owner"]);
+        Assert.Empty(editor.GetMissingFields(mp4.Id));
+    }
+
     private static void SaveDescription(Stack stack, IMediaCacheStore store, string entryId, string text,
         string destination = "local-inference")
     {

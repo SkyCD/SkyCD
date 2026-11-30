@@ -95,6 +95,16 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
             .FirstOrDefault(row => row.Extensions.Contains(normalized, StringComparer.Ordinal))?.MimeType;
     }
 
+    internal string? ResolveConfiguredExtension(string extension)
+    {
+        var normalized = NormalizeExtension(extension);
+        return normalized is null ? null : Volatile.Read(ref overrides)
+            .Where(mapping => mapping.Value.Any(suffix => NormalizeExtension(suffix) == normalized))
+            .Select(mapping => mapping.Key)
+            .Order(StringComparer.Ordinal)
+            .FirstOrDefault();
+    }
+
     private static void AddMediaDescriptor(Dictionary<string, HashSet<string>> types, MediaDescriptor descriptor) =>
         AddDescriptor(types, descriptor.ContentTypes, descriptor.Extensions);
 

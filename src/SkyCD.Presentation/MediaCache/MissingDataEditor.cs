@@ -6,8 +6,13 @@ using SkyCD.Documents.Repository;
 
 namespace SkyCD.Presentation.MediaCache;
 
-public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMediaCacheStore store)
+public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMediaCacheStore store,
+    RequiredFieldRules? fieldRules = null)
 {
+    private readonly RequiredFieldRules requiredFields = fieldRules ?? new();
+
+    public MissingDataEditor WithRules(RequiredFieldRules rules) => new(repository, store, rules);
+
     public IReadOnlyList<string> GetMissingFields(string entryId)
     {
         var entry = repository.Get(entryId);
@@ -30,17 +35,7 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMed
             populated.Add("Description");
         }
 
-        var mimeType = FileMimeTypeResolver.Resolve(entry);
-        string[] fields = mimeType?.Split('/')[0].ToLowerInvariant() switch
-        {
-            "video" => ["Title", "Genre", "Description"],
-            "audio" => ["Title", "Artist", "Album", "Genre", "Description"],
-            "image" => ["Title", "Description"],
-            _ when mimeType is "application/pdf" or "application/epub+zip" =>
-                ["Title", "Author", "Description"],
-            _ => ["Description"]
-        };
-        return fields.Where(field => !populated.Contains(field)).ToArray();
+        return requiredFields.ForFile(entry).Where(field => !populated.Contains(field)).ToArray();
     }
 
     public void Save(string entryId, IReadOnlyDictionary<string, string?> values)

@@ -197,6 +197,8 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
                     CollectionsCategoryIndex));
             }
 
+            categories.Add(new(RequiredFieldsCategoryId, LocalizationService.Current.Get(UiKeys.FieldsByFileType)));
+
             var scanGroup = LocalizationService.Current.Get(UiKeys.ScanExclusions);
             categories.AddRange(
             [
@@ -311,7 +313,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         ShowPluginInfoSection ||
         ShowLanguageSection ||
         ShowMcpSection ||
-        ShowStatusesSection || ShowCustomPropertiesSection || ShowMimeTypesSection || ShowScanSection ||
+        ShowStatusesSection || ShowCustomPropertiesSection || ShowRequiredFieldsSection || ShowMimeTypesSection || ShowScanSection ||
         ShowScanRulesSection || ShowScanCompletionSection ||
         ShowDetailsColumnsSection || ShowToolbarSection ||
         ShowAiDescriptionSection || ShowMcpToolsSection ||
@@ -403,6 +405,11 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
             return;
         }
         CustomPropertyAlertMessage = string.Empty;
+        if (!ValidateRequiredFieldRules())
+        {
+            return;
+        }
+
         if (StatusVariants.Any(static status => string.IsNullOrWhiteSpace(status.IconGlyph)))
         {
             StatusAlertMessage = LocalizationService.Current.Get(TextKeys.AllStatusItemsMustHaveAnIconSelected);
@@ -886,6 +893,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ShowStatusesSection));
         OnPropertyChanged(nameof(ShowCustomPropertiesSection));
         OnPropertyChanged(nameof(ShowMimeTypesSection));
+        OnPropertyChanged(nameof(ShowRequiredFieldsSection));
         OnPropertyChanged(nameof(IsCollectionsCategorySelected));
         OnPropertyChanged(nameof(ShowCollectionsSection));
         OnPropertyChanged(nameof(IsDetailsColumnsCategorySelected));
