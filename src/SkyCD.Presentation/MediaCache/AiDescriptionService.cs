@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents.Repository;
+using SkyCD.Documents.Enum;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Presentation.MediaCache.Exceptions;
 
@@ -167,7 +168,7 @@ public sealed class AiDescriptionService
     }
 
     /// <summary>
-    /// Queries every enabled source with the entry title and stores the merged facts before generation, so the
+    /// Queries applicable enabled sources and stores the merged facts before generation, so the
     /// generator sees them as context parts and description templates can render them from the cache afterwards.
     /// </summary>
     private async Task<DescriptionContext> CaptureOnlineMetadataAsync(CatalogDescriptionService descriptions,
@@ -181,14 +182,81 @@ public sealed class AiDescriptionService
         }
 
         var title = Path.GetFileNameWithoutExtension(entry.Name);
-        var request = new OnlineMetadataRequest(string.IsNullOrWhiteSpace(title) ? entry.Name : title, null,
-            ResolveLookupLanguage());
-        var run = await sources.FetchAsync(sources.SourceIds, request, onlineMetadataTimeout, cancellationToken)
-            .ConfigureAwait(false);
+        var isVideo = entry.Type == CatalogDocumentType.File &&
+            FileMimeTypeResolver.Resolve(entry)?.StartsWith("video/", StringComparison.OrdinalIgnoreCase) == true;
+        var hasEpisodeNumber = VideoIdentityCache.IsEpisode(entry.Name);
+        var match = isVideo
+            ? await VideoIdentityCache.ResolveAsync(store, entry, context.SourceFingerprint, cancellationToken)
+                .ConfigureAwait(false)
+            : null;
+        var imdbId = match?.ImdbId ?? (isVideo ? ReadPositiveId("ImdbId") : null) ?? (isVideo && hasEpisodeNumber
+            ? VideoIdentityCache.FindNeighborSeries(store, entry, repository.GetAll())
+            : null);
+        var language = ResolveLookupLanguage();
+        var query = match?.Title ?? (string.IsNullOrWhiteSpace(title) ? entry.Name : title);
+        var generalSources = new List<string>();
+        var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var results = new List<OnlineMetadataResult>();
+        foreach (var source in sources.SourceIds)
+        {
+            switch (source.ToLowerInvariant())
+            {
+                case "anidb" when isVideo && ReadPositiveId("AniDbId") is { } aid:
+                    await FetchDirectAsync(source, $"https://anidb.net/anime/{aid}").ConfigureAwait(false);
+                    break;
+                case "ann" when isVideo && ReadPositiveId("AnimeNewsNetworkId") is { } annId:
+                    await FetchDirectAsync(source, $"https://www.animenewsnetwork.com/encyclopedia/anime.php?id={annId}")
+                        .ConfigureAwait(false);
+                    break;
+                case "imdb" when imdbId is not null:
+                    await FetchDirectAsync(source,
+                        $"https://www.imdb.com/title/tt{imdbId.Value.ToString("D7", CultureInfo.InvariantCulture)}/")
+                        .ConfigureAwait(false);
+                    break;
+                case "wikipedia" when isVideo && !hasEpisodeNumber && match?.SeriesImdbId is null:
+                    generalSources.Add(source);
+                    break;
+                case "anidb" or "ann" or "tvcom" or "imdb" or "wikipedia":
+                    break;
+                default:
+                    generalSources.Add(source);
+                    break;
+            }
+        }
+
+        await FlushGeneralSourcesAsync().ConfigureAwait(false);
+        var run = new OnlineMetadataRun(facts, results);
         descriptions.SaveOnlineMetadata(entryId, context.SourceFingerprint, run, DateTimeOffset.UtcNow);
         return attachOriginalFile
             ? descriptions.BuildOriginal(entryId, options)
             : descriptions.Build(entryId, options);
+
+        int? ReadPositiveId(string key) => ReadId(key) ?? ReadId("Scanned" + key);
+
+        int? ReadId(string key) => entry.Properties.TryGetValue(key, out var value) &&
+            int.TryParse(value?.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0
+                ? id : null;
+
+        async Task FetchDirectAsync(string source, string url)
+        {
+            await FlushGeneralSourcesAsync().ConfigureAwait(false);
+            Merge(await sources.FetchAsync([source], new OnlineMetadataRequest(null, url, language),
+                onlineMetadataTimeout, cancellationToken).ConfigureAwait(false));
+        }
+
+        async Task FlushGeneralSourcesAsync()
+        {
+            if (generalSources.Count == 0) return;
+            Merge(await sources.FetchAsync(generalSources.ToArray(), new OnlineMetadataRequest(query, null, language),
+                onlineMetadataTimeout, cancellationToken).ConfigureAwait(false));
+            generalSources.Clear();
+        }
+
+        void Merge(OnlineMetadataRun metadata)
+        {
+            foreach (var (key, value) in metadata.Facts) facts.TryAdd(key, value);
+            results.AddRange(metadata.Results);
+        }
     }
 
     private static string ResolveLookupLanguage()

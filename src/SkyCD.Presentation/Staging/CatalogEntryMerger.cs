@@ -135,9 +135,13 @@ public sealed class CatalogEntryMerger
         {
             foreach (var (key, value) in existingProps)
             {
-                // SizeKnown describes the measured size, not user data: a rescan that produced a size must
-                // clear an earlier unknown marker instead of inheriting it.
-                if (string.Equals(key, CatalogDocument.SizeKnownPropertyKey, StringComparison.OrdinalIgnoreCase))
+                // Scan evidence is refreshed with the source, including when it is no longer available.
+                if (string.Equals(key, CatalogDocument.SizeKnownPropertyKey, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(key, SkyCD.Presentation.MediaCache.VideoScanEvidence.HashProperty,
+                        StringComparison.OrdinalIgnoreCase) ||
+                    key.Equals("ScannedImdbId", StringComparison.OrdinalIgnoreCase) ||
+                    key.Equals("ScannedAniDbId", StringComparison.OrdinalIgnoreCase) ||
+                    key.Equals("ScannedAnimeNewsNetworkId", StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }
