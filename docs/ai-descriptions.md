@@ -1,5 +1,9 @@
 # ACP-generated file descriptions
 
+Install [Agent Description Generation](https://github.com/SkyCD/SkyCD.Plugin.Ai.Description)
+or [OpenAI-Compatible Description Provider](https://github.com/SkyCD/SkyCD.Plugin.Ai.Provider)
+from the SkyCD Marketplace. Existing plugin settings are reused after installation.
+
 The separate `skycd.ai-description` plugin implements an explicit
 generated-metadata capability using the existing media schema and durable cache
 infrastructure. Generation is offered per item from the Properties dialog; there
