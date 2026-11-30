@@ -21,14 +21,33 @@ public sealed class CatalogSaveService(FileFormatManager formats)
     /// Assesses loss for the target path, asks for confirmation when anything would be lost, and only
     /// then writes. Declining leaves the target file untouched.
     /// </summary>
-    public async Task<bool> SaveAsync(
+    public Task<bool> SaveAsync(
         string path,
         IReadOnlyList<CatalogDocument> documents,
         IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
         Func<CatalogSavePreview, Task<bool>> confirmLoss,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        WriteAsync(formats.ResolveFormatId(null, path, forWrite: true), path, documents, catalogScopeItems,
+            confirmLoss, cancellationToken);
+
+    public Task<bool> ExportAsync(
+        string path,
+        string? selectedFormatId,
+        IReadOnlyList<CatalogDocument> documents,
+        IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
+        Func<CatalogSavePreview, Task<bool>> confirmLoss,
+        CancellationToken cancellationToken = default) =>
+        WriteAsync(formats.ResolveExportFormatId(path, selectedFormatId), path, documents, catalogScopeItems,
+            confirmLoss, cancellationToken);
+
+    private async Task<bool> WriteAsync(
+        string formatId,
+        string path,
+        IReadOnlyList<CatalogDocument> documents,
+        IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
+        Func<CatalogSavePreview, Task<bool>> confirmLoss,
+        CancellationToken cancellationToken)
     {
-        var formatId = formats.ResolveFormatId(null, path, forWrite: true);
         var rows = CatalogSaveSnapshot.BuildRows(documents);
         var entries = CatalogSaveSnapshot.BuildEntries(documents);
 

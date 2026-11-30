@@ -17,7 +17,6 @@ using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Presentation.Catalog;
-using SkyCD.Presentation.Catalog.Export;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Media;
@@ -276,39 +275,25 @@ public partial class MainWindow
         public async Task ExportCatalogAsync(MainWindowViewModel vm)
         {
             window.EnsureFileFormatProvidersLoaded();
-            var formats = window.fileFormatManager.GetExportFormats()
-                .Select(static format => new ExportFormatOption(
-                    format.FormatId,
-                    format.DisplayName,
-                    format.Extensions.Select(static extension => extension.Trim().TrimStart('.'))
-                        .FirstOrDefault(static extension => !string.IsNullOrWhiteSpace(extension)) ?? "dat",
-                    format.Extensions.ToArray()))
-                .ToList();
-            if (formats.Count == 0)
+            var manager = window.fileFormatManager;
+            var filters = manager.GetExportFilters(out var formats);
+            if (filters.Count == 0)
             {
                 vm.StatusText = LocalizationService.Current.Get(
                     TextKeys.FailedToExportCatalogNoExportFormatCheckPluginSettings);
                 return;
             }
 
-            var dialogViewModel = new ExportDialogViewModel(formats);
-            var dialog = new ExportWindow { DataContext = dialogViewModel };
-            await dialog.ShowDialog(window);
-            if (dialogViewModel.AcceptedFormat is not { } selected)
-            {
-                return;
-            }
-
             var options = new FilePickerSaveOptions
             {
                 Title = LocalizationService.Current.Get(TextKeys.ExportCatalog),
-                SuggestedFileName = $"catalog.{selected.DefaultExtension}",
-                DefaultExtension = selected.DefaultExtension,
-                FileTypeChoices = window.fileFormatManager.GetExportFiltersFor(selected.FormatId)
-                    .ToFilePickerTypes(allSupportedFilesLabel: null, allFilesLabel: PickerLocalizer["AllFiles"].Value)
+                SuggestedFileName = "catalog",
+                DefaultExtension = formats[0].Extensions.FirstOrDefault()?.Trim().TrimStart('.'),
+                FileTypeChoices = filters,
+                ShowOverwritePrompt = true
             };
-            var file = await window.StorageProvider.SaveFilePickerAsync(options);
-            var targetPath = file?.TryGetLocalPath();
+            var result = await window.StorageProvider.SaveFilePickerWithResultAsync(options);
+            var targetPath = result.File?.TryGetLocalPath();
             if (string.IsNullOrWhiteSpace(targetPath))
             {
                 return;
@@ -316,14 +301,16 @@ public partial class MainWindow
 
             try
             {
+                var selectedIndex = result.SelectedFileType is { } fileType ? filters.IndexOf(fileType) : -1;
                 var scopeItems = CatalogScopeDataService.Collect(
                     window.virtualCollectionRepository.GetOrdered(),
                     window.statusVariantRepository.GetOrdered(),
                     window.scanExclusionRuleRepository.GetOrdered(),
                     window.aiScanExclusionRepository.GetOrdered(),
                     window.pluginManager.GetCapabilities<ICatalogAuxiliaryDataProvider>());
-                var saved = await new CatalogSaveService(window.fileFormatManager).SaveAsync(
+                var saved = await new CatalogSaveService(manager).ExportAsync(
                     targetPath,
+                    selectedIndex >= 0 ? formats[selectedIndex].FormatId : null,
                     vm.GetAllCatalogEntries(),
                     scopeItems,
                     preview => ConfirmSaveDataLossAsync(window, preview.FormatDisplayName,
