@@ -966,6 +966,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
+        // The direct collection delete bypasses the repository's snapshot invalidation.
+        repository.InvalidateSnapshot();
         await Task.Run(() => CatalogSizeMaintenance.RecalculateAncestors(repository, [changedParent]),
             cancellationToken).ConfigureAwait(false);
 

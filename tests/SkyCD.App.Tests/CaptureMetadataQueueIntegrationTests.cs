@@ -210,6 +210,7 @@ public sealed class CaptureMetadataQueueIntegrationTests : IDisposable
             [ICaptureCatalogPlacement.SourceIdProperty] = "capture-1"
         };
         await viewModel.ImportSourceFilesAsync([file with { Properties = properties }]);
+        Assert.Contains(context.Catalog.GetAll(), entry => entry.Name == file.Name);
 
         var host = new SourceFactoryHostApi(() => viewModel);
         await host.RemoveExpiredCaptureAsync("capture-1", file.Folder, null, expiredPath, CancellationToken.None);
