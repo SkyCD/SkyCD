@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using SkyCD.Presentation.Operations;
+using SkyCD.Plugin.InternetSource.Ftp.Sources;
 using SkyCD.Presentation.Scanning;
 using Xunit;
 

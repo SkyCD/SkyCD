@@ -1,6 +1,8 @@
 using System;
 
-namespace SkyCD.Presentation.Scanning;
+using SkyCD.Presentation.Scanning;
+
+namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 
 internal static class FtpCredentials
 {

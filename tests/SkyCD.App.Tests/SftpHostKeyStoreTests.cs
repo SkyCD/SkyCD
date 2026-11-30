@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using SkyCD.Plugin.InternetSource.Ftp.Sources;
 using SkyCD.Presentation.Scanning;
 using SkyCD.TestSupport;
 using Xunit;
@@ -71,7 +72,7 @@ public sealed class SftpHostKeyStoreTests : IDisposable
     [Fact]
     public void Evaluate_UnknownTrustedAndChangedFollowTheStore()
     {
-        var service = new SftpHostKeyService(new SftpHostKeyStore(storePath));
+        var service = new SftpHostKeyService(new SftpHostKeyStore(storePath), SftpCatalogConnector.ProbeServer);
 
         Assert.Equal(SftpHostKeyState.Unknown, service.Evaluate("example.com", 22, "SHA256:abc"));
 

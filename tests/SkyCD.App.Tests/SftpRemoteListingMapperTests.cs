@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Renci.SshNet.Sftp;
+using SkyCD.Plugin.InternetSource.Ftp.Sources;
 using SkyCD.Presentation.Scanning;
 using Xunit;
 

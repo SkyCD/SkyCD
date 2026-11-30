@@ -6,7 +6,9 @@ using FluentFTP;
 using FluentFTP.Exceptions;
 using SkyCD.Presentation.Operations;
 
-namespace SkyCD.Presentation.Scanning;
+using SkyCD.Presentation.Scanning;
+
+namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 
 /// <summary>
 /// Establishes a catalog session on top of a <see cref="FluentFTP.FtpClient"/> (#580).

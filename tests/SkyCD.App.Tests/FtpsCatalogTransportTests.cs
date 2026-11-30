@@ -6,6 +6,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Threading;
 using FluentFTP;
 using SkyCD.Presentation.Operations;
+using SkyCD.Plugin.InternetSource.Ftp.Sources;
 using SkyCD.Presentation.Scanning;
 using SkyCD.TestSupport;
 using SkyCD.UI.Localization;

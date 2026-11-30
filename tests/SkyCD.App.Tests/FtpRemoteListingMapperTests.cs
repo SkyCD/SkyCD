@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using FluentFTP;
+using SkyCD.Plugin.InternetSource.Ftp.Sources;
 using SkyCD.Presentation.Scanning;
 using Xunit;
 

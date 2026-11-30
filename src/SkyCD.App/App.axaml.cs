@@ -43,6 +43,7 @@ using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Host.Menu;
+using SkyCD.Plugin.InternetSource.Ftp;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.UI.Localization;
 
@@ -193,6 +194,9 @@ public partial class App : Avalonia.Application
         var options = appOptionsRepository.GetOrCreateAppOptions();
         var pluginPath = options.PluginPath;
         var pluginManager = ServiceProvider.Resolve<PluginManager>();
+        pluginManager.RegisterBundledAssembly(typeof(FtpInternetSource).Assembly);
+        pluginManager.PluginsChanged += (_, _) => RemoteCatalogProviderRegistry.SetEnabledProviders(
+            pluginManager.GetCapabilities<IRemoteCatalogConnectorProvider>());
         var translations = appServiceProvider!.Resolve<PluginTranslationRegistry>();
         // Options can show a plugin as soon as it is enabled in the draft, before the runtime activates it.
         pluginManager.PluginsChanged += (_, _) => translations.Refresh(pluginManager.AvailablePlugins);
@@ -204,10 +208,7 @@ public partial class App : Avalonia.Application
             .GetAwaiter()
             .GetResult();
 
-        if (!string.IsNullOrWhiteSpace(pluginPath) && Directory.Exists(pluginPath))
-        {
-            pluginManager.Discover(pluginPath, hostVersionProvider.Current);
-        }
+        pluginManager.Discover(pluginPath, hostVersionProvider.Current);
 
         ServiceProvider.ReregisterPluginsService();
         InitializePluginConsumers(pluginManager);
