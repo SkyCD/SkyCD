@@ -1714,9 +1714,47 @@ public class MainWindowViewModelTests
 
         Assert.False(Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_skycd.split").IsEnabled);
 
-        vm.SetFileFormatAvailability(hasReadable: true, hasWritable: true);
+        vm.SetFileFormatAvailability(hasReadable: true, hasWritable: true, hasRewritable: false);
+
+        Assert.True(vm.IsSaveAsEnabled);
+        Assert.False(Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_skycd.split").IsEnabled);
+
+        vm.SetFileFormatAvailability(hasReadable: true, hasWritable: true, hasRewritable: true);
 
         Assert.True(Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_skycd.split").IsEnabled);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("empty.scd")]
+    public void FileMenu_SplitIsDisabledForAnEmptyCatalog(string? path)
+    {
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(
+            [new CatalogDocument { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder }]);
+        vm.CurrentCatalogPath = path;
+        var contribution = new MenuContribution("skycd.split", "Split", "File", 140, RequiresWritableFormat: true);
+        vm.RefreshPluginMenuServices(new MenuExtensionManager([new StubMenuPlugin(contribution)]));
+
+        Assert.False(Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_skycd.split").IsEnabled);
+    }
+
+    [Fact]
+    public void FileMenu_SplitTracksCatalogLoadingAndNewCatalog()
+    {
+        using var vm = CreateViewModel();
+        var contribution = new MenuContribution("skycd.split", "Split", "File", 140, RequiresWritableFormat: true);
+        vm.RefreshPluginMenuServices(new MenuExtensionManager([new StubMenuPlugin(contribution)]));
+        var split = Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_skycd.split");
+        Assert.True(split.IsEnabled);
+
+        vm.BeginCatalogLoad();
+        Assert.False(split.IsEnabled);
+
+        vm.EndCatalogLoad();
+        Assert.True(split.IsEnabled);
+
+        vm.CompleteNewCatalog();
+        Assert.False(split.IsEnabled);
     }
 
     [Fact]

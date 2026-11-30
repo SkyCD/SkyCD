@@ -77,10 +77,14 @@ public sealed class SplitPluginTests
         Assert.Equal(LocalizationService.Current.Get(SplitKeys.HostUnavailable), Assert.Single(host.Messages));
     }
 
-    [Fact]
-    public async Task AnEmptyCatalogIsReported()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnEmptyCatalogIsReported(bool hasLibraryRoot)
     {
-        var catalog = new TestCatalog([]);
+        var catalog = new TestCatalog(hasLibraryRoot
+            ? [new CatalogDocument { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder }]
+            : []);
         var host = new RecordingHostCommandApi();
         var plugin = CreatePlugin(catalog);
 
