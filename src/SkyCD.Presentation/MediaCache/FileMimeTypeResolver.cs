@@ -123,6 +123,8 @@ public static class FileMimeTypeResolver
         [".woff2"] = "font/woff2"
     };
 
+    internal static IReadOnlyDictionary<string, string> RegisteredExtensions => MimeTypesByExtension;
+
     /// <summary>Resolves the MIME type of a catalog entry from its stored content type or file extension.</summary>
     public static string? Resolve(CatalogDocument entry)
     {

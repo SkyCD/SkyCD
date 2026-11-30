@@ -185,6 +185,11 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
                 new("custom-properties", LocalizationService.Current.Get(UiKeys.CustomProperties), 4)
             ];
 
+            if (mimeTypeRegistry is not null)
+            {
+                categories.Add(new(MimeTypesCategoryId, LocalizationService.Current.Get(UiKeys.MimeTypes)));
+            }
+
             if (CollectionsPage is not null)
             {
                 categories.Add(new(CollectionsCategoryId, LocalizationService.Current.Get(UiKeys.Collections),
@@ -306,7 +311,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         ShowPluginInfoSection ||
         ShowLanguageSection ||
         ShowMcpSection ||
-        ShowStatusesSection || ShowCustomPropertiesSection || ShowScanSection ||
+        ShowStatusesSection || ShowCustomPropertiesSection || ShowMimeTypesSection || ShowScanSection ||
         ShowScanRulesSection || ShowScanCompletionSection ||
         ShowDetailsColumnsSection || ShowToolbarSection ||
         ShowAiDescriptionSection || ShowMcpToolsSection ||
@@ -851,6 +856,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ShowMcpSection));
         OnPropertyChanged(nameof(ShowStatusesSection));
         OnPropertyChanged(nameof(ShowCustomPropertiesSection));
+        OnPropertyChanged(nameof(ShowMimeTypesSection));
         OnPropertyChanged(nameof(IsCollectionsCategorySelected));
         OnPropertyChanged(nameof(ShowCollectionsSection));
         OnPropertyChanged(nameof(IsDetailsColumnsCategorySelected));

@@ -23,7 +23,11 @@ public partial class GenDescTemplatesView : UserControl
     {
         InitializeComponent();
         editor = this.FindControl<TextEditor>("HighlightedEditor");
-        AttachedToVisualTree += (_, _) => ApplyPreview();
+        AttachedToVisualTree += (_, _) =>
+        {
+            observed?.RefreshMimeChoices();
+            ApplyPreview();
+        };
         DataContextChanged += (_, _) => ObserveViewModel();
     }
 

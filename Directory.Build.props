@@ -2,7 +2,7 @@
     <PropertyGroup>
         <!-- Keep the assembly file name identical to the project name so it can never silently diverge. -->
         <AssemblyName>$(MSBuildProjectName)</AssemblyName>
-        <SkyCdSdkVersion>3.0.0-alpha.2</SkyCdSdkVersion>
+        <SkyCdSdkVersion>3.0.0-alpha.3</SkyCdSdkVersion>
         <!-- Emit packages.lock.json for every project so the Trivy license scan can read resolved dependencies. -->
         <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
         <!--
@@ -14,5 +14,9 @@
         <DefaultItemExcludes>$(DefaultItemExcludes);obj-*/**</DefaultItemExcludes>
         <!-- Tests run in an English build, so localized package resources are pure output bulk (#1319). -->
         <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    </PropertyGroup>
+    <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Tests')) or '$(MSBuildProjectName)' == 'SkyCD.TestSupport'">
+        <!-- Test fixtures still pin SDK alpha.2. The additive alpha.3 API runs those binaries against the host SDK. -->
+        <MSBuildWarningsNotAsErrors>$(MSBuildWarningsNotAsErrors);NU1608</MSBuildWarningsNotAsErrors>
     </PropertyGroup>
 </Project>

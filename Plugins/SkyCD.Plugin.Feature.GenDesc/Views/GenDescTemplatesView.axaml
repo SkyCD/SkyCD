@@ -3,6 +3,7 @@
              xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
              xmlns:l="clr-namespace:SkyCD.Plugin.Feature.GenDesc.Localization"
              xmlns:models="clr-namespace:SkyCD.Plugin.Feature.GenDesc.Models"
+             xmlns:multiSelect="clr-namespace:SkyCD.UI.Controls.Selectors.MultiSelectDropdown;assembly=SkyCD.UI"
              xmlns:vm="clr-namespace:SkyCD.Plugin.Feature.GenDesc.ViewModels"
              xmlns:ae="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
              x:Class="SkyCD.Plugin.Feature.GenDesc.Views.GenDescTemplatesView"
@@ -54,15 +55,14 @@
             </StackPanel>
             <StackPanel Grid.Row="2" Grid.Column="1" Spacing="{DynamicResource SkySpaceXxs}">
                 <TextBlock Text="{i18n:Translate {x:Static l:GenDescKeys.MimeTypes}}" />
-                <TextBox Text="{Binding EditorMime, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                         FontFamily="{DynamicResource SkyFontFamilyMono}" />
+                <multiSelect:MultiSelectDropdown ItemsSource="{Binding MimeChoices}"
+                                                  PlaceholderText="{i18n:Translate {x:Static l:GenDescKeys.SearchMimeTypes}}"
+                                                  AutomationProperties.Name="{i18n:Translate {x:Static l:GenDescKeys.MimeTypes}}" />
+                <TextBlock Text="{i18n:Translate {x:Static l:GenDescKeys.LegacyExtensionFilter}}"
+                           IsVisible="{Binding HasLegacyExtensionFilter}" TextWrapping="Wrap"
+                           Foreground="{DynamicResource ThemeForegroundLowBrush}" />
             </StackPanel>
-            <StackPanel Grid.Row="3" Grid.Column="0" Spacing="{DynamicResource SkySpaceXxs}">
-                <TextBlock Text="{i18n:Translate {x:Static l:GenDescKeys.Extensions}}" />
-                <TextBox Text="{Binding EditorExtensions, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                         FontFamily="{DynamicResource SkyFontFamilyMono}" />
-            </StackPanel>
-            <TextBlock Grid.Row="3" Grid.Column="1"
+            <TextBlock Grid.Row="3" Grid.ColumnSpan="2"
                        Text="{i18n:Translate {x:Static l:GenDescKeys.CategoriesHint}}"
                        Foreground="{DynamicResource ThemeForegroundLowBrush}"
                        TextWrapping="Wrap"

@@ -1,0 +1,56 @@
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
+using SkyCD.App.Views;
+using SkyCD.Presentation.MediaCache;
+using SkyCD.Presentation.ViewModels;
+using SkyCD.SDK.Capabilities.Media;
+using Xunit;
+
+namespace SkyCD.UI.Tests;
+
+public sealed class OptionsMimeTypesTests
+{
+    [AvaloniaFact]
+    public void DisplaysPublicAndPluginTypesAndFiltersByExtension()
+    {
+        var registry = new MimeTypeRegistry();
+        registry.Refresh([new MetadataPlugin()]);
+        var types = registry.GetMimeTypes();
+        Assert.Contains(types, row => row.MimeType == "image/jpeg" && row.Extensions.Contains(".jpeg"));
+        Assert.Contains(types, row => row.MimeType == "application/vnd.skycd.test" && row.Extensions.SequenceEqual([".scdmeta"]));
+        Assert.DoesNotContain(types, row => row.MimeType.Contains('*'));
+        Assert.Equal(types.Count, types.Select(row => row.MimeType).Distinct().Count());
+
+        using var model = new OptionsDialogViewModel(["English"]);
+        model.SetMimeTypes(registry);
+        model.RestoreSettingCategory("mime-types", 0);
+        var window = new OptionsWindow { DataContext = model };
+        window.Show();
+        try
+        {
+            model.MimeTypeFilter = ".SCDMETA";
+            window.UpdateLayout();
+            Assert.True(model.ShowMimeTypesSection);
+            Assert.False(model.ShowNoSearchResults);
+            var visibleText = window.GetVisualDescendants().OfType<TextBlock>()
+                .Where(text => text.IsEffectivelyVisible).Select(text => text.Text).ToArray();
+            Assert.Contains("application/vnd.skycd.test", visibleText);
+            Assert.Contains(".scdmeta", visibleText);
+        }
+        finally { window.Close(); }
+    }
+
+    private sealed class MetadataPlugin : IMediaMetadataCapability
+    {
+        public MediaDescriptor Descriptor { get; } = new(["SCDMETA", ".scdmeta", "*"],
+            ["APPLICATION/VND.SKYCD.TEST", "video/*"], new("test", 1, []));
+
+        public Task<MediaExtractionResult> ExtractAsync(MediaItem item, IMediaSource source,
+            IProgress<MediaProgress>? progress, CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+}

@@ -31,6 +31,8 @@ public static class GenDescKeys
     public const string Site = Prefix + "Site";
     public const string Version = Prefix + "Version";
     public const string MimeTypes = Prefix + "MimeTypes";
+    public const string SearchMimeTypes = Prefix + "SearchMimeTypes";
+    public const string LegacyExtensionFilter = Prefix + "LegacyExtensionFilter";
     public const string Extensions = Prefix + "Extensions";
     public const string Body = Prefix + "Body";
     public const string Highlighted = Prefix + "Highlighted";

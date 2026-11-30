@@ -36,6 +36,7 @@ using SkyCD.Core.Versioning;
 using SkyCD.Presentation.Sources;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Descriptions;
+using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.Plugin.Host.Catalog;
@@ -253,6 +254,14 @@ public partial class App : Avalonia.Application
         var dialogApi = new AvaloniaHostDialogApi(() =>
             (Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow);
         var entryFactsApi = appServiceProvider.Resolve<DescriptionEntryFactsApi>();
+        var mimeTypes = appServiceProvider.Resolve<MimeTypeRegistry>();
+        mimeTypes.Refresh(pluginManager.AvailablePlugins.SelectMany(plugin => plugin.Capabilities));
+        foreach (var consumer in pluginManager.AvailablePlugins.SelectMany(plugin => plugin.Capabilities)
+                     .OfType<IMimeTypeRegistryConsumer>())
+        {
+            try { consumer.InitializeMimeTypeRegistry(mimeTypes); }
+            catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "mime-types", exception); }
+        }
         var onlineMetadata = ServiceProvider.Resolve<OnlineMetadataExtensionManager>();
         var captureHost = new SourceFactoryHostApi(() =>
             (desktopLifetime?.MainWindow as MainWindow)?.ActiveCaptureViewModel
@@ -378,6 +387,7 @@ public partial class App : Avalonia.Application
             registrator.Register<OpenCatalogState>(Reuse.Singleton);
             registrator.Register<CatalogApiAdapter>(Reuse.Singleton);
             registrator.Register<DescriptionEntryFactsApi>(Reuse.Singleton);
+            registrator.Register<MimeTypeRegistry>(Reuse.Singleton);
             registrator.Register<LocationApiAdapter>(Reuse.Singleton);
             registrator.Register<PluginStorageApiFactory>(Reuse.Singleton);
             registrator.Register<PluginRuntimeSynchronizer>(Reuse.Singleton);

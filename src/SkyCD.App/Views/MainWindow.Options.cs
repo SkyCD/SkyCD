@@ -52,6 +52,7 @@ public partial class MainWindow
         e.Dialog.IsMcpStatusIconVisible = options.IsMcpStatusIconVisible;
         e.Dialog.SetStatusVariants(statusVariantRepository.GetOrdered());
         e.Dialog.SetCustomProperties(options.CustomProperties);
+        e.Dialog.SetMimeTypes(ServiceProvider.Resolve<MimeTypeRegistry>());
         e.Dialog.SetDetailsColumns(DataContext is MainWindowViewModel mainViewModel
             ? mainViewModel.GetDetailsColumnSettings()
             : options.Browser.DetailsColumns);
@@ -403,6 +404,7 @@ public partial class MainWindow
 
                 dialogVm.SetPlugins(plugins);
                 dialogVm.SetPluginConfigurations(configurationManager, PluginConfigurationTimeout);
+                dialogVm.SetMimeTypes(ServiceProvider.Resolve<MimeTypeRegistry>());
             }
             finally
             {

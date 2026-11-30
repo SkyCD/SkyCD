@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -13,6 +14,8 @@ using SkyCD.Plugin.Feature.GenDesc.Models;
 using SkyCD.Plugin.Feature.GenDesc.Parsing;
 using SkyCD.Plugin.Feature.GenDesc.Views;
 using SkyCD.Plugin.OnlineMetadata.Models;
+using SkyCD.SDK.Capabilities.Media;
+using SkyCD.UI.Controls.Selectors.MultiSelectDropdown;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Plugin.Feature.GenDesc.ViewModels;
@@ -27,13 +30,16 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
     private static readonly GenDescFileType TemplateFileType = new("GenDesc templates", "*.tpl");
     private readonly string directory;
     private readonly string templateKind;
+    private readonly IMimeTypeRegistry? mimeTypes;
+    private bool applyingMimeChoices;
     private TemplateStore store;
     private bool suppressPreview;
 
-    public GenDescTemplatesViewModel(string templateKind, string? directory = null)
+    public GenDescTemplatesViewModel(string templateKind, string? directory = null, IMimeTypeRegistry? mimeTypes = null)
     {
         this.templateKind = TemplateInfo.NormalizeKind(templateKind);
         this.directory = directory ?? GenDescTemplatePaths.DefaultDirectory;
+        this.mimeTypes = mimeTypes;
         Tokens =
         [
             "Title ?? Name",
@@ -52,9 +58,68 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
         selectedToken = Tokens[0];
         store = GenDescTemplatePaths.LoadAndSeed(directory);
         RefreshList();
+        RefreshMimeChoices();
     }
 
     public IReadOnlyList<string> Tokens { get; }
+
+    [ObservableProperty] private IReadOnlyList<MultiSelectOptionItem> mimeChoices = [];
+
+    public bool HasLegacyExtensionFilter => !string.IsNullOrWhiteSpace(EditorExtensions);
+
+    internal void RefreshMimeChoices()
+    {
+        if (applyingMimeChoices)
+        {
+            return;
+        }
+
+        var registered = mimeTypes?.GetMimeTypes() ?? [];
+        var selected = SplitTokens(EditorMime).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (selected.Count == 0 && HasLegacyExtensionFilter)
+        {
+            var suffixes = SplitTokens(EditorExtensions).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            selected.UnionWith(registered.Where(row => row.Extensions.Any(suffixes.Contains)).Select(row => row.MimeType));
+        }
+
+        var available = registered.Select(row => row.MimeType)
+            .Concat(registered.Select(row => row.MimeType[..row.MimeType.IndexOf('/')] + "/*"))
+            .Concat(selected).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase);
+        foreach (var choice in MimeChoices)
+        {
+            choice.PropertyChanged -= OnMimeChoiceChanged;
+        }
+
+        MimeChoices = available.Select(label => new MultiSelectOptionItem { Label = label, IsSelected = selected.Contains(label) }).ToArray();
+        foreach (var choice in MimeChoices)
+        {
+            choice.PropertyChanged += OnMimeChoiceChanged;
+        }
+    }
+
+    partial void OnEditorMimeChanged(string value) => RefreshMimeChoices();
+
+    partial void OnEditorExtensionsChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasLegacyExtensionFilter));
+        RefreshMimeChoices();
+    }
+
+    private void OnMimeChoiceChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(MultiSelectOptionItem.IsSelected))
+        {
+            return;
+        }
+
+        applyingMimeChoices = true;
+        try
+        {
+            EditorMime = string.Join(' ', MimeChoices.Where(choice => choice.IsSelected).Select(choice => choice.Label));
+            EditorExtensions = string.Empty;
+        }
+        finally { applyingMimeChoices = false; }
+    }
 
     public string TemplateDirectory => directory;
 
