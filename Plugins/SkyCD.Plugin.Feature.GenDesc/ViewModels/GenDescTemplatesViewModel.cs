@@ -115,6 +115,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
     public bool IsNfoPage => templateKind == TemplateInfo.NfoKind;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EditorBreadcrumb))]
     private bool isEditingSiteLayout;
 
     [ObservableProperty]
@@ -135,13 +136,21 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
     private string editorId = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EditorBreadcrumb))]
     private string editorCategory = TemplateInfo.GeneralCategory;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EditorBreadcrumb))]
     private string editorLanguage = "en";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EditorBreadcrumb))]
     private string editorSite = TemplateInfo.DefaultSite;
+
+    public string EditorBreadcrumb => IsEditingSiteLayout
+        ? EditorSite
+        : string.Join(" › ", EditorSite, CategoryTitle(EditorCategory),
+            LanguageNames.GetValueOrDefault(EditorLanguage, EditorLanguage));
 
     [ObservableProperty]
     private string editorVersion = "1";
@@ -495,7 +504,8 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
                         IsExpanded: string.Equals(site.Key, selected?.Site, StringComparison.OrdinalIgnoreCase) &&
                             string.Equals(category.Key, selected?.Category, StringComparison.OrdinalIgnoreCase)))
                     .OrderBy(node => node.Title, StringComparer.CurrentCultureIgnoreCase)
-                    .ToArray(), IsExpanded: string.Equals(site.Key, selected?.Site, StringComparison.OrdinalIgnoreCase)))
+                    .ToArray(), IsExpanded: string.Equals(site.Key, selected?.Site, StringComparison.OrdinalIgnoreCase),
+                IsSiteLayout: IsNfoPage))
             .OrderByDescending(node => node.Site == TemplateInfo.DefaultSite)
             .ThenBy(node => node.Title, StringComparer.CurrentCultureIgnoreCase)
             .ToArray();

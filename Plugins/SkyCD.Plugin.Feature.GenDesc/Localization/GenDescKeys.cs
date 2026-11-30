@@ -39,6 +39,9 @@ public static class GenDescKeys
     public const string Export = Prefix + "Export";
     public const string Save = Prefix + "Save";
     public const string Reload = Prefix + "Reload";
+    public const string TemplateActions = Prefix + "TemplateActions";
+    public const string ConfirmDelete = Prefix + "ConfirmDelete";
+    public const string ConfirmDiscard = Prefix + "ConfirmDiscard";
     public const string Saved = Prefix + "Saved";
     public const string Deleted = Prefix + "Deleted";
     public const string Imported = Prefix + "Imported";

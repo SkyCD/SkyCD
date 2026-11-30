@@ -42,6 +42,12 @@
                            FontWeight="SemiBold"
                            ToolTip.Tip="{Binding TemplateDirectory}"
                            Margin="{DynamicResource SkyGapBottomXs}" />
+                <WrapPanel DockPanel.Dock="Top" ItemSpacing="{DynamicResource SkySpaceXs}"
+                           LineSpacing="{DynamicResource SkySpaceXs}" Margin="{DynamicResource SkyGapBottomXs}">
+                    <Button Content="{i18n:Translate {x:Static l:GenDescKeys.New}}" Command="{Binding NewCommand}"
+                            ToolTip.Tip="{i18n:Translate {x:Static l:GenDescKeys.OptionsHint}}" />
+                    <Button Content="{i18n:Translate {x:Static l:GenDescKeys.Import}}" Click="OnImportClick" />
+                </WrapPanel>
                 <TreeView ItemsSource="{Binding TemplateTree}"
                           SelectedItem="{Binding SelectedTreeNode, Mode=TwoWay}"
                           ScrollViewer.VerticalScrollBarVisibility="Auto"
@@ -54,7 +60,7 @@
                     </TreeView.Styles>
                     <TreeView.ItemTemplate>
                         <TreeDataTemplate x:DataType="vm:GenDescTemplateTreeNode" ItemsSource="{Binding Children}">
-                            <Grid ColumnDefinitions="Auto,*" ToolTip.Tip="{Binding Title}"
+                            <Grid ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Title}"
                                   Classes.language="{Binding LanguageFlag, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}">
                                 <ContentControl Content="{Binding LanguageFlag}"
                                                 ContentTemplate="{DynamicResource GenDescLanguageFlagTemplate}"
@@ -63,6 +69,12 @@
                                                 VerticalAlignment="Center" />
                                 <TextBlock Grid.Column="1" Text="{Binding Title}"
                                            VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <Button Grid.Column="2" Content="⋯" IsVisible="{Binding HasActions}"
+                                        Background="Transparent" BorderThickness="0"
+                                        Padding="{DynamicResource SkyGapXXs}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static l:GenDescKeys.TemplateActions}}"
+                                        ToolTip.Tip="{i18n:Translate {x:Static l:GenDescKeys.TemplateActions}}"
+                                        Click="OnTemplateActionsClick" />
                             </Grid>
                         </TreeDataTemplate>
                     </TreeView.ItemTemplate>
@@ -72,6 +84,12 @@
             <Grid Grid.Column="1" RowDefinitions="*,Auto,*">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Top" Margin="{DynamicResource SkyGapBottomXs}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Click="OnDiscardClick"
+                                    Content="{i18n:Translate {x:Static l:GenDescKeys.Reload}}" />
+                            <TextBlock Text="{Binding EditorBreadcrumb}" ToolTip.Tip="{Binding EditorBreadcrumb}"
+                                       FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
                         <TextBlock FontWeight="SemiBold" IsVisible="{Binding !IsEditingSiteLayout}"
                                    Text="{i18n:Translate {x:Static l:GenDescKeys.Body}}" />
                         <TextBlock FontWeight="SemiBold" IsVisible="{Binding IsEditingSiteLayout}"
@@ -113,16 +131,6 @@
         </Grid>
 
         <StackPanel Grid.Row="2" Spacing="{DynamicResource SkySpaceXs}">
-            <WrapPanel HorizontalAlignment="Right" ItemSpacing="{DynamicResource SkySpaceSm}"
-                       LineSpacing="{DynamicResource SkySpaceXs}">
-                <Button Content="{i18n:Translate {x:Static l:GenDescKeys.New}}" Command="{Binding NewCommand}"
-                        ToolTip.Tip="{i18n:Translate {x:Static l:GenDescKeys.OptionsHint}}" />
-                <Button Content="{i18n:Translate {x:Static l:GenDescKeys.Duplicate}}" Command="{Binding DuplicateCommand}" />
-                <Button Content="{i18n:Translate {x:Static l:GenDescKeys.Delete}}" Command="{Binding DeleteCommand}" />
-                <Button Content="{i18n:Translate {x:Static l:GenDescKeys.Import}}" Click="OnImportClick" />
-                <Button Content="{i18n:Translate {x:Static l:GenDescKeys.Export}}" Click="OnExportClick" />
-                <Button Content="{i18n:Translate {x:Static l:GenDescKeys.Reload}}" Command="{Binding ReloadCommand}" />
-            </WrapPanel>
             <TextBlock Text="{Binding StatusText}"
                        IsVisible="{Binding StatusText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
                        Foreground="{DynamicResource ThemeForegroundLowBrush}"
