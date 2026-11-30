@@ -78,12 +78,14 @@ public partial class MainWindow : Window
         PluginMarketplaceService pluginMarketplaceService,
         IPluginPackageUninstaller pluginUninstaller,
         OpenCatalogState openCatalogState,
+        MimeTypeRegistry mimeTypeRegistry,
         IMediaDriveProvider? mediaDriveProvider = null)
     {
         this.repositoryManager = repositoryManager;
         this.pluginMarketplaceService = pluginMarketplaceService;
         this.pluginUninstaller = pluginUninstaller;
         this.openCatalogState = openCatalogState;
+        this.mimeTypeRegistry = mimeTypeRegistry;
         this.mediaDriveProvider = mediaDriveProvider ?? new SystemMediaDriveProvider();
         appOptionsRepository = (AppOptionsDocumentRepository)repositoryManager.For<AppOptionsDocument>();
         catalogRepository = (CatalogDocumentRepository)repositoryManager.For<CatalogDocument>();

@@ -31,6 +31,7 @@ public partial class MainWindow
 {
     /// <summary>Serializes discovery passes: the runtime manager is not safe for concurrent scans.</summary>
     private readonly SemaphoreSlim pluginScanGate = new(1, 1);
+    private readonly MimeTypeRegistry mimeTypeRegistry;
 
     private void OnOptionsRequested(object? sender, OptionsDialogRequestedEventArgs e) =>
         _ = RunUiActionAsync(() => OptionsRequestedAsync(e));
@@ -52,7 +53,7 @@ public partial class MainWindow
         e.Dialog.IsMcpStatusIconVisible = options.IsMcpStatusIconVisible;
         e.Dialog.SetStatusVariants(statusVariantRepository.GetOrdered());
         e.Dialog.SetCustomProperties(options.CustomProperties);
-        e.Dialog.SetMimeTypes(ServiceProvider.Resolve<MimeTypeRegistry>());
+        e.Dialog.SetMimeTypes(mimeTypeRegistry);
         e.Dialog.SetDetailsColumns(DataContext is MainWindowViewModel mainViewModel
             ? mainViewModel.GetDetailsColumnSettings()
             : options.Browser.DetailsColumns);
@@ -404,7 +405,7 @@ public partial class MainWindow
 
                 dialogVm.SetPlugins(plugins);
                 dialogVm.SetPluginConfigurations(configurationManager, PluginConfigurationTimeout);
-                dialogVm.SetMimeTypes(ServiceProvider.Resolve<MimeTypeRegistry>());
+                dialogVm.SetMimeTypes(mimeTypeRegistry);
             }
             finally
             {
