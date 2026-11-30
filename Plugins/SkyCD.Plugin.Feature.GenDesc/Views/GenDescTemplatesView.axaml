@@ -23,9 +23,10 @@
         </Style>
     </UserControl.Styles>
     <Grid RowDefinitions="Auto,*,Auto" RowSpacing="{DynamicResource SkySpaceSm}">
-        <StackPanel Spacing="{DynamicResource SkySpaceXxs}" IsVisible="{Binding !IsEditingSiteLayout}">
+        <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
             <TextBlock Text="{i18n:Translate {x:Static l:GenDescKeys.MimeTypes}}" />
-            <multiSelect:MultiSelectDropdown ItemsSource="{Binding MimeChoices}" GroupSelections="True"
+            <multiSelect:MultiSelectDropdown x:Name="TemplateMimeTypes" ItemsSource="{Binding MimeChoices}" GroupSelections="True"
+                                              IsEnabled="{Binding !IsEditingSiteLayout}"
                                               PlaceholderText="{i18n:Translate {x:Static l:GenDescKeys.SearchMimeTypes}}"
                                               AutomationProperties.Name="{i18n:Translate {x:Static l:GenDescKeys.MimeTypes}}" />
         </StackPanel>
@@ -79,11 +80,14 @@
                                    Foreground="{DynamicResource ThemeForegroundLowBrush}"
                                    Text="{i18n:Translate {x:Static l:GenDescKeys.SiteLayoutHint}}" />
                     </StackPanel>
-                    <ae:TextEditor Name="TemplateEditor"
-                                   ShowLineNumbers="False"
-                                   WordWrap="False"
-                                   AutomationProperties.Name="{i18n:Translate {x:Static l:GenDescKeys.Body}}"
-                                   FontFamily="{DynamicResource SkyFontFamilyMono}" />
+                    <Border BorderBrush="{DynamicResource ThemeBorderMidBrush}" BorderThickness="1"
+                            CornerRadius="{DynamicResource SkyCornerRadius}">
+                        <ae:TextEditor Name="TemplateEditor"
+                                       ShowLineNumbers="False"
+                                       WordWrap="False"
+                                       AutomationProperties.Name="{i18n:Translate {x:Static l:GenDescKeys.Body}}"
+                                       FontFamily="{DynamicResource SkyFontFamilyMono}" />
+                    </Border>
                 </DockPanel>
                 <GridSplitter Grid.Row="1" Height="{DynamicResource SkySpaceSm}"
                               HorizontalAlignment="Stretch" ResizeDirection="Rows"

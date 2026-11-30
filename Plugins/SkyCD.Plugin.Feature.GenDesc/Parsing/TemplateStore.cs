@@ -48,8 +48,10 @@ public sealed class TemplateStore
         !string.IsNullOrWhiteSpace(id) && byId.TryGetValue(id, out var template) ? template : null;
 
     internal TemplateInfo? FindNfoLayout(string site) =>
-        ForKind(TemplateInfo.NfoLayoutKind).FirstOrDefault(template =>
-            string.Equals(template.Site, site, StringComparison.OrdinalIgnoreCase));
+        ForKind(TemplateInfo.NfoLayoutKind)
+            .Where(template => string.Equals(template.Site, site, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(template => template.Id == BuiltInTemplates.DefaultLayoutId)
+            .FirstOrDefault();
 
     /// <summary>
     /// Loads the built-ins overlaid with every <c>*.tpl</c> file in <paramref name="userDirectory"/>. A
@@ -66,7 +68,11 @@ public sealed class TemplateStore
                 try
                 {
                     var content = File.ReadAllText(file);
-                    templates.Add(TemplateInfo.Parse(content, Path.GetFileNameWithoutExtension(file)));
+                    var template = TemplateInfo.Parse(content, Path.GetFileNameWithoutExtension(file));
+                    if (!BuiltInTemplates.IsUntouchedLegacyNfo(template))
+                    {
+                        templates.Add(template);
+                    }
                 }
                 catch (TemplateSyntaxException exception)
                 {
@@ -94,7 +100,15 @@ public sealed class TemplateStore
         foreach (var template in Templates.Where(template => template.Id.StartsWith("default-", StringComparison.OrdinalIgnoreCase)))
         {
             var path = Path.Combine(userDirectory, template.Id + ".tpl");
-            if (File.Exists(path)) continue;
+            if (File.Exists(path))
+            {
+                if (template.IsNfo && NfoTemplateInheritance.UsesLayout(template.Body) &&
+                    BuiltInTemplates.IsUntouchedLegacyNfo(TemplateInfo.Parse(File.ReadAllText(path), template.Id)))
+                {
+                    File.WriteAllText(path, template.ToFileContent());
+                }
+                continue;
+            }
             File.WriteAllText(path, template.ToFileContent());
             written++;
         }
