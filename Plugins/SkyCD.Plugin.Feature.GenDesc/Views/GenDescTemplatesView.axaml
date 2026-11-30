@@ -95,17 +95,7 @@
 
             <TabControl Grid.Column="1">
                 <TabItem Header="{i18n:Translate {x:Static l:GenDescKeys.Body}}">
-                    <TextBox Text="{Binding EditorBody, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                             AcceptsReturn="True"
-                             TextWrapping="NoWrap"
-                             ScrollViewer.VerticalScrollBarVisibility="Auto"
-                             ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                             FontFamily="{DynamicResource SkyFontFamilyMono}"
-                             Margin="{DynamicResource SkyGapTopXs}" />
-                </TabItem>
-                <TabItem Header="{i18n:Translate {x:Static l:GenDescKeys.Highlighted}}">
-                    <ae:TextEditor Name="HighlightedEditor"
-                                   IsReadOnly="True"
+                    <ae:TextEditor Name="TemplateEditor"
                                    ShowLineNumbers="False"
                                    WordWrap="False"
                                    FontFamily="{DynamicResource SkyFontFamilyMono}"

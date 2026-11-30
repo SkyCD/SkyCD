@@ -33,7 +33,6 @@ public static class GenDescKeys
     public const string MimeTypes = Prefix + "MimeTypes";
     public const string Extensions = Prefix + "Extensions";
     public const string Body = Prefix + "Body";
-    public const string Highlighted = Prefix + "Highlighted";
     public const string Preview = Prefix + "Preview";
     public const string Tokens = Prefix + "Tokens";
     public const string InsertToken = Prefix + "InsertToken";
