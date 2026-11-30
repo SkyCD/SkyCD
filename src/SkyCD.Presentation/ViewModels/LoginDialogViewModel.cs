@@ -13,7 +13,7 @@ namespace SkyCD.Presentation.ViewModels;
 public partial class LoginDialogViewModel : ObservableObject
 {
     private readonly SftpHostKeyService? hostKeyOverride;
-    private IRemoteCatalogConnector provider;
+    private IRemoteCatalogConnector? provider;
     private SftpHostKeyService? HostKeys => hostKeyOverride ?? (provider as ISftpHostKeyProvider)?.HostKeys;
     private RemoteLocation? location;
     private SftpHostKeyInfo? presentedHostKey;
@@ -22,31 +22,33 @@ public partial class LoginDialogViewModel : ObservableObject
     {
     }
 
-    internal LoginDialogViewModel(IRemoteCatalogConnector provider, SftpHostKeyService? hostKeys = null)
+    internal LoginDialogViewModel(IRemoteCatalogConnector? provider, SftpHostKeyService? hostKeys = null)
     {
         this.provider = provider;
         hostKeyOverride = hostKeys;
-        TlsModeIndex = (int)provider.DefaultTlsMode;
+        TlsModeIndex = (int)(provider?.DefaultTlsMode ?? RemoteTlsMode.Off);
     }
 
-    private static IRemoteCatalogConnector DefaultConnector()
+    private static IRemoteCatalogConnector? DefaultConnector()
     {
         var registry = RemoteCatalogProviderRegistry.Default;
-        return registry.Get(registry.Schemes.First(scheme => scheme != "smb" || OperatingSystem.IsWindows()));
+        return registry.Schemes.FirstOrDefault(scheme => scheme != "smb" || OperatingSystem.IsWindows()) is { } scheme
+            ? registry.Get(scheme)
+            : null;
     }
 
-    public bool CanConfirm => provider.CanConfirmCredentials(
-        new RemoteCredentials(Username, Password, UseAnonymous, AuthMethod, KeyFilePath, KeyFilePassphrase, Domain));
+    public bool CanConfirm => provider?.CanConfirmCredentials(
+        new RemoteCredentials(Username, Password, UseAnonymous, AuthMethod, KeyFilePath, KeyFilePassphrase, Domain)) == true;
 
     public bool IsCredentialEntryEnabled => !UseAnonymous;
 
-    public bool IsSftp => string.Equals(provider.Scheme, "sftp", StringComparison.OrdinalIgnoreCase);
+    public bool IsSftp => string.Equals(provider?.Scheme, "sftp", StringComparison.OrdinalIgnoreCase);
 
-    public bool IsSmb => string.Equals(provider.Scheme, "smb", StringComparison.OrdinalIgnoreCase);
+    public bool IsSmb => string.Equals(provider?.Scheme, "smb", StringComparison.OrdinalIgnoreCase);
 
     public bool IsFtp =>
-        string.Equals(provider.Scheme, "ftp", StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(provider.Scheme, "ftps", StringComparison.OrdinalIgnoreCase);
+        string.Equals(provider?.Scheme, "ftp", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(provider?.Scheme, "ftps", StringComparison.OrdinalIgnoreCase);
 
     public bool IsAnonymousAvailable => IsFtp;
 
@@ -95,7 +97,7 @@ public partial class LoginDialogViewModel : ObservableObject
     {
         get
         {
-            if (location is null)
+            if (location is null || provider is null)
             {
                 return string.Empty;
             }
@@ -168,11 +170,11 @@ public partial class LoginDialogViewModel : ObservableObject
         return viewModel;
     }
 
-    internal void SetProtocol(IRemoteCatalogConnector connector)
+    internal void SetProtocol(IRemoteCatalogConnector? connector)
     {
         provider = connector;
         SetLocation(null);
-        TlsModeIndex = (int)provider.DefaultTlsMode;
+        TlsModeIndex = (int)(provider?.DefaultTlsMode ?? RemoteTlsMode.Off);
         AuthMethodIndex = 0;
         UseAnonymous = false;
         Domain = string.Empty;
@@ -191,7 +193,7 @@ public partial class LoginDialogViewModel : ObservableObject
     {
         var endpointChanged = location?.Host != value?.Host || location?.Port != value?.Port;
         location = value;
-        Port = value?.Port ?? provider.DefaultPort;
+        Port = value?.Port ?? provider?.DefaultPort ?? 0;
         if (endpointChanged)
         {
             presentedHostKey = null;

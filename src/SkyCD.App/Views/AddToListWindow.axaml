@@ -108,6 +108,7 @@
                 </Button>
                 <Button Classes="source"
                         Classes.selected="{Binding IsInternetSourceSection}"
+                        IsEnabled="{Binding HasInternetSources}"
                         Command="{Binding SelectSourceCommand}"
                         CommandParameter="Internet">
                     <StackPanel Spacing="{DynamicResource SkySpaceXs}" HorizontalAlignment="Center">

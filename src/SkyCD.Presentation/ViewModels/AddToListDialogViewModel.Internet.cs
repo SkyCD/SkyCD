@@ -22,12 +22,13 @@ public partial class AddToListDialogViewModel
     private AddToListInternetSource? selectedAccountSource;
 
     public IReadOnlyList<AddToListInternetSource> InternetSources { get; private set; }
+    public bool HasInternetSources => InternetSources.Count > 0;
 
-    public AddToListInternetSource SelectedInternetSource
+    public AddToListInternetSource? SelectedInternetSource
     {
         get => selectedAccountSource is { } source && IsSourceFromAccount
             ? source
-            : ProtocolSources.FirstOrDefault(source => source.Protocol == InternetProtocol) ?? ProtocolSources[0];
+            : ProtocolSources.FirstOrDefault(source => source.Protocol == InternetProtocol);
         set
         {
             if (value is null || value == SelectedInternetSource)
@@ -75,7 +76,7 @@ public partial class AddToListDialogViewModel
 
     private int DefaultInternetPort => InternetCredentials.IsFtp
         ? InternetCredentials.TlsMode == RemoteTlsMode.Implicit ? 990 : 21
-        : InternetProviders.Get(InternetProtocol).DefaultPort;
+        : InternetProviders.Find(InternetProtocol)?.DefaultPort ?? 0;
 
     public RemoteScanOptions CreateInternetScanOptions(
         string? targetParentId,
@@ -172,7 +173,7 @@ public partial class AddToListDialogViewModel
 
     partial void OnInternetProtocolChanged(string value)
     {
-        InternetCredentials.SetProtocol(InternetProviders.Get(value));
+        InternetCredentials.SetProtocol(InternetProviders.Find(value));
         OnPropertyChanged(nameof(SelectedInternetSource));
         OnPropertyChanged(nameof(SuggestedInternetPort));
         OnPropertyChanged(nameof(IsSmbInternetProtocol));
@@ -251,7 +252,8 @@ public partial class AddToListDialogViewModel
     {
         internetLocation = null;
         var host = InternetHost.Trim();
-        if (Uri.CheckHostName(host) != UriHostNameType.Unknown && TryGetInternetPort(out var port))
+        if (InternetProviders.Find(InternetProtocol) is not null &&
+            Uri.CheckHostName(host) != UriHostNameType.Unknown && TryGetInternetPort(out var port))
         {
             var path = RemoteLocation.EscapePath(InternetPath.TrimStart('/'));
             try
@@ -274,7 +276,7 @@ public partial class AddToListDialogViewModel
         if (string.IsNullOrEmpty(InternetPort))
         {
             port = DefaultInternetPort;
-            return true;
+            return port > 0;
         }
 
         return int.TryParse(InternetPort, NumberStyles.None, CultureInfo.InvariantCulture, out port) &&

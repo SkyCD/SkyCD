@@ -1,6 +1,8 @@
 using System;
 
-namespace SkyCD.Presentation.Scanning;
+using SkyCD.Presentation.Scanning;
+
+namespace SkyCD.Plugin.InternetSource.Smb.Sources;
 
 /// <summary>
 /// Converts between the seam's path model (<c>/share/folder</c>) and Windows UNC paths

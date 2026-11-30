@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 
-namespace SkyCD.Presentation.Scanning;
+using SkyCD.Presentation.Scanning;
+
+namespace SkyCD.Plugin.InternetSource.Smb.Sources;
 
 /// <summary>
 /// Maps <see cref="ScanFileSystemEntry"/> items read from an SMB share onto the catalog's

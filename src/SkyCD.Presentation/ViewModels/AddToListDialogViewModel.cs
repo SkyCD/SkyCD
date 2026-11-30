@@ -29,16 +29,17 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         AddToListSourceMode initialSourceMode = AddToListSourceMode.Media,
         IReadOnlyList<LocationItemViewModel>? locationOptions = null,
         IReadOnlyList<IAccountSession>? accountSessions = null,
-        IReadOnlyList<ISourceFactoryPluginCapability>? captureProviders = null)
+        IReadOnlyList<ISourceFactoryPluginCapability>? captureProviders = null,
+        RemoteCatalogProviderRegistry? internetProviders = null)
     {
         this.driveProvider = driveProvider ?? new SystemMediaDriveProvider();
         this.accountSessions = accountSessions ?? [];
-        InternetProviders = RemoteCatalogProviderRegistry.Default;
+        InternetProviders = internetProviders ?? RemoteCatalogProviderRegistry.Default;
         InternetProtocols = InternetProviders.Schemes.Where(scheme => scheme != "smb" || OperatingSystem.IsWindows()).ToArray();
         ProtocolSources = InternetProtocols.Select(protocol => new AddToListInternetSource(protocol, protocol)).ToArray();
         InternetSources = ProtocolSources;
-        internetProtocol = InternetProtocols.First();
-        InternetCredentials = new LoginDialogViewModel(InternetProviders.Get(internetProtocol));
+        internetProtocol = InternetProtocols.FirstOrDefault() ?? string.Empty;
+        InternetCredentials = new LoginDialogViewModel(InternetProviders.Find(internetProtocol));
         this.driveProvider.DrivesChanged += OnDrivesChanged;
         foreach (var option in locationOptions ?? [])
         {
@@ -584,6 +585,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         selectedAccountSource = InternetSources.FirstOrDefault(source =>
             source.Connector is { } connector && ReferenceEquals(connector.Session, previousSession));
         OnPropertyChanged(nameof(InternetSources));
+        OnPropertyChanged(nameof(HasInternetSources));
         OnPropertyChanged(nameof(SelectedInternetSource));
         OnPropertyChanged(nameof(VisibleAccountConnectors));
     }
@@ -753,6 +755,17 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
         if (mode == AddToListSourceMode.CaptureSource && !HasCaptureProviders)
         {
+            return;
+        }
+
+        if (mode == AddToListSourceMode.Internet && ProtocolSources.Count == 0)
+        {
+            if (InternetSources.FirstOrDefault() is { } first)
+            {
+                SelectedInternetSource = selectedAccountSource ?? first;
+                SourceMode = AddToListSourceMode.FromAccount;
+            }
+
             return;
         }
 

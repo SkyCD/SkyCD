@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using SkyCD.Plugin.InternetSource.Smb.Sources;
 using SkyCD.Presentation.Scanning;
 using Xunit;
 

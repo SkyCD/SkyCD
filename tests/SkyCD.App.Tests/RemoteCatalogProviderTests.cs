@@ -7,6 +7,10 @@ using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.InternetSource.Ftp;
 using SkyCD.Plugin.InternetSource.Ftp.Sources;
 using SkyCD.Plugin.Runtime.Factories;
+using SkyCD.Plugin.InternetSource.Smb;
+using SkyCD.Plugin.InternetSource.Smb.Sources;
+using SkyCD.Plugin.InternetSource.WebDav;
+using SkyCD.Plugin.InternetSource.WebDav.Sources;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Media;
@@ -29,11 +33,26 @@ public sealed class RemoteCatalogProviderTests
     }
 
     [Fact]
-    public void RegistryKeepsWebDavAndSmbWhenTheFtpPluginIsDisabled()
+    public void RegistryUsesOnlyEnabledTransportPlugins()
     {
-        var registry = RemoteCatalogProviderRegistry.ForEnabledProviders([]);
+        var registry = RemoteCatalogProviderRegistry.ForEnabledProviders([new SmbInternetSource(), new WebDavInternetSource()]);
         Assert.Equal(["smb", "webdav", "webdavs"], registry.Schemes);
         Assert.Throws<RemoteSchemeNotSupportedException>(() => RemoteLocation.Parse("sftp://example.test", registry));
+
+        var webDavOnly = RemoteCatalogProviderRegistry.ForEnabledProviders([new WebDavInternetSource()]);
+        Assert.Equal(["webdav", "webdavs"], webDavOnly.Schemes);
+        Assert.Empty(RemoteCatalogProviderRegistry.ForEnabledProviders([]).Schemes);
+    }
+
+    [Theory]
+    [InlineData(typeof(SmbInternetSource), "SkyCD.Plugin.InternetSource.Smb", "smb")]
+    [InlineData(typeof(WebDavInternetSource), "SkyCD.Plugin.InternetSource.WebDav", "webdav", "webdavs")]
+    public void PluginDiscoveryAdvertisesExpectedSchemes(Type capability, string id, params string[] schemes)
+    {
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(capability.Assembly);
+        Assert.Equal(id, plugin.Id);
+        var provider = Assert.Single(plugin.Capabilities.OfType<IRemoteCatalogConnectorProvider>());
+        Assert.Equal(schemes, provider.Connectors.Select(connector => connector.Scheme));
     }
 
     [Theory]

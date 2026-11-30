@@ -1344,6 +1344,8 @@
           "SkyCD.Plugin.Feature.Locations": "[1.0.0, )",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.Plugin.InternetSource.Ftp": "[1.0.0, )",
+          "SkyCD.Plugin.InternetSource.Smb": "[1.0.0, )",
+          "SkyCD.Plugin.InternetSource.WebDav": "[1.0.0, )",
           "SkyCD.Presentation": "[1.0.0, )",
           "SkyCD.Resource.Icons.LlmBackends": "[0.2.0, )",
           "SkyCD.UI": "[1.0.0, )"
@@ -1448,6 +1450,21 @@
           "SkyCD.SDK": "[3.0.0-alpha.6, 3.0.0-alpha.6]"
         }
       },
+      "skycd.plugin.internetsource.smb": {
+        "type": "Project",
+        "dependencies": {
+          "SkyCD.Presentation": "[1.0.0, )",
+          "SkyCD.SDK": "[3.0.0-alpha.6, 3.0.0-alpha.6]"
+        }
+      },
+      "skycd.plugin.internetsource.webdav": {
+        "type": "Project",
+        "dependencies": {
+          "SkyCD.Presentation": "[1.0.0, )",
+          "SkyCD.SDK": "[3.0.0-alpha.6, 3.0.0-alpha.6]",
+          "WebDav.Client": "[2.9.0, )"
+        }
+      },
       "skycd.plugin.runtime": {
         "type": "Project",
         "dependencies": {
@@ -1483,8 +1500,7 @@
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.Plugin.Runtime": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.6, 3.0.0-alpha.6]",
-          "SkyCD.UI": "[1.0.0, )",
-          "WebDav.Client": "[2.9.0, )"
+          "SkyCD.UI": "[1.0.0, )"
         }
       },
       "skycd.testsupport": {

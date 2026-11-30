@@ -4,12 +4,14 @@ using System.Net;
 using System.Net.Http;
 using System.Threading;
 using SkyCD.Presentation.Operations;
-using WebDav;
+using global::WebDav;
 
-namespace SkyCD.Presentation.Scanning;
+using SkyCD.Presentation.Scanning;
+
+namespace SkyCD.Plugin.InternetSource.WebDav.Sources;
 
 /// <summary>
-/// Establishes a catalog session on top of a <see cref="WebDav.WebDavClient"/> (#625).
+/// Establishes a catalog session on top of a <see cref="WebDavClient"/> (#625).
 /// The HTTP transport, redirects and the Basic/Digest authentication handshake belong to
 /// <see cref="HttpClientHandler"/>; the 207 Multi-Status parsing belongs to WebDav.Client.
 /// This class only builds the request URIs, maps the responses onto the catalog session
