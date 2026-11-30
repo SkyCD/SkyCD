@@ -87,6 +87,38 @@ public sealed class QuestionDialogTests
     }
 
     [AvaloniaFact]
+    public async Task CustomInstallActionUsesCancelAsTheKeyboardDefault()
+    {
+        var owner = new Window();
+        owner.Show();
+        try
+        {
+            var request = new QuestionRequest("Plugins", "Install Example?", QuestionButtons.OkCancel);
+            var dialog = new QuestionDialog(request, "Install");
+            var decision = dialog.ShowDialog<QuestionResult?>(owner);
+            Dispatcher.UIThread.RunJobs();
+
+            var buttons = dialog.FindControl<UniformGrid>("Actions")!.Children.Cast<Button>().ToArray();
+            Assert.Equal("Install", buttons[0].Content);
+            Assert.False(buttons[0].IsDefault);
+            Assert.True(buttons[1].IsDefault);
+            dialog.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(decision.IsCompleted);
+            Assert.Equal(QuestionResult.Cancel, await decision);
+
+            var dismissed = new QuestionDialog(request, "Install");
+            var dismissal = dismissed.ShowDialog<QuestionResult?>(owner);
+            dismissed.Close();
+            Assert.Null(await dismissal);
+        }
+        finally
+        {
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void ShowsDetailsOnlyWhenProvided()
     {
         var plain = new QuestionDialog(new QuestionRequest("Title", "Question?"));
