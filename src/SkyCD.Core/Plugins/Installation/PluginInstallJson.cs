@@ -28,9 +28,23 @@ internal static class PluginInstallJson
             Directory.CreateDirectory(directory);
         }
 
-        var temporaryPath = path + ".tmp";
-        File.WriteAllText(temporaryPath, JsonSerializer.Serialize(value, Options));
-        File.Move(temporaryPath, path, overwrite: true);
+        var temporaryPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllText(temporaryPath, JsonSerializer.Serialize(value, Options));
+            File.Move(temporaryPath, path, overwrite: true);
+        }
+        finally
+        {
+            try
+            {
+                File.Delete(temporaryPath);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // Preserve the original write error if the temporary file cannot be removed.
+            }
+        }
     }
 
     /// <summary>Reads a document, returning <c>null</c> when it is missing, oversized or malformed.</summary>

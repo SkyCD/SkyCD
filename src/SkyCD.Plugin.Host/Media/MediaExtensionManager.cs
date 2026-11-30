@@ -13,7 +13,10 @@ using SkyCD.SDK.Capabilities.Media;
 
 namespace SkyCD.Plugin.Host.Media;
 
-public sealed record MediaProvider(string PluginId, string PluginVersion, IPluginCapability Capability);
+public sealed record MediaProvider(string PluginId, string PluginVersion, IPluginCapability Capability)
+{
+    public int? PriorityOverride { get; init; } = MetadataPluginPriority.Read(Capability);
+}
 
 /// <summary>Runs only providers supplied by the existing enabled/compatible plugin pipeline.</summary>
 public sealed class MediaExtensionManager
@@ -71,13 +74,9 @@ public sealed class MediaExtensionManager
         ApplySettings();
 
         var results = new List<(int Priority, MediaProviderResult Result)>();
-        foreach (var provider in OrderedProviders())
+        foreach (var (provider, descriptor) in ResolveProviders(item, selection, cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!IsSelected(provider, item, selection))
-            {
-                continue;
-            }
 
             if (provider.Capability is IMediaPreviewAvailability { PreviewUnavailableReason: { } reason })
             {
@@ -93,7 +92,7 @@ public sealed class MediaExtensionManager
 
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(effective.TimeoutMilliseconds);
-            var operation = RunAsync(provider, item, openSource, progress, timeout.Token, effective, selection,
+            var operation = RunAsync(provider, descriptor, item, openSource, progress, timeout.Token, effective, selection,
                 sourcePath);
 
             try
@@ -135,21 +134,15 @@ public sealed class MediaExtensionManager
 
         var revisions = SettingsRevisions(ApplySettings());
         var identities = new List<MediaProviderIdentity>();
-        foreach (var provider in OrderedProviders())
+        foreach (var (provider, descriptor) in ResolveProviders(item, selection, CancellationToken.None))
         {
-            var descriptor = ResolveDescriptor(provider.Capability);
-            if (descriptor is null || !IsSelected(provider, item, selection))
-            {
-                continue;
-            }
-
             identities.Add(new MediaProviderIdentity(
                 provider.PluginId,
                 provider.PluginVersion,
                 provider.Capability.GetType().FullName!,
                 descriptor.Schema.Id,
                 descriptor.Schema.Version,
-                descriptor.Priority,
+                EffectivePriority(provider, descriptor),
                 descriptor.Schema.Fields,
                 revisions.TryGetValue(provider.PluginId, out var revision) ? revision : string.Empty));
         }
@@ -223,9 +216,41 @@ public sealed class MediaExtensionManager
         return revisions;
     }
 
-    private IEnumerable<MediaProvider> OrderedProviders() => providers
-        .OrderBy(p => p.PluginId, StringComparer.Ordinal)
-        .ThenBy(p => p.Capability.GetType().FullName, StringComparer.Ordinal);
+    private IEnumerable<(MediaProvider Provider, MediaDescriptor Descriptor)> ResolveProviders(
+        MediaItem item, MediaProviderSelection selection, CancellationToken cancellationToken)
+    {
+        var candidates = new List<(MediaProvider Provider, MediaDescriptor Descriptor)>();
+        foreach (var provider in providers)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                if (ResolveDescriptor(provider.Capability) is { } descriptor &&
+                    IsSelected(provider, descriptor, item, selection))
+                {
+                    candidates.Add((provider, descriptor));
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                PluginFailure.Publish(provider.Capability.GetType(), "media-descriptor", exception);
+            }
+        }
+
+        return candidates
+            .OrderByDescending(candidate => IsMetadataProvider(candidate.Provider)
+                ? EffectivePriority(candidate.Provider, candidate.Descriptor)
+                : 0)
+            .ThenBy(static candidate => candidate.Provider.PluginId, StringComparer.Ordinal)
+            .ThenBy(static candidate => candidate.Provider.Capability.GetType().FullName, StringComparer.Ordinal);
+    }
+
+    private static int EffectivePriority(MediaProvider provider, MediaDescriptor descriptor) =>
+        IsMetadataProvider(provider) ? provider.PriorityOverride ?? descriptor.Priority : descriptor.Priority;
 
     private static MediaDescriptor? ResolveDescriptor(IPluginCapability capability) => capability switch
     {
@@ -239,7 +264,7 @@ public sealed class MediaExtensionManager
     private static bool IsMetadataProvider(MediaProvider provider) =>
         provider.Capability is IMediaMetadataCapability or ILocalMediaMetadataCapability;
 
-    private async Task<(int Priority, MediaProviderResult Result)?> RunAsync(MediaProvider provider,
+    private async Task<(int Priority, MediaProviderResult Result)?> RunAsync(MediaProvider provider, MediaDescriptor descriptor,
         MediaItem item, Func<CancellationToken, Task<Stream>> openSource,
         IProgress<MediaProgress>? progress, CancellationToken token, MediaExecutionLimits limits,
         MediaProviderSelection selection, string? sourcePath)
@@ -255,8 +280,6 @@ public sealed class MediaExtensionManager
             // from bypassing the concurrency limit.
             return await Task.Run(async () =>
             {
-                var descriptor = ResolveDescriptor(provider.Capability);
-                if (descriptor is null || !Matches(descriptor, item)) return null;
                 ValidateSchema(descriptor.Schema);
                 MediaExtractionResult? extraction = null;
                 MediaPreviewResult? artifacts = null;
@@ -323,7 +346,7 @@ public sealed class MediaExtensionManager
                         if (releaseStream) await stream.DisposeAsync();
                     }
                 }
-                return ((int Priority, MediaProviderResult Result)?)(descriptor.Priority,
+                return ((int Priority, MediaProviderResult Result)?)(EffectivePriority(provider, descriptor),
                     new MediaProviderResult(provider.PluginId, provider.PluginVersion,
                         provider.Capability.GetType().FullName!,
                         descriptor.Schema with { Fields = descriptor.Schema.Fields.ToArray() }, extraction, artifacts, false, false));
@@ -338,10 +361,10 @@ public sealed class MediaExtensionManager
         descriptor.Extensions.Contains(item.Extension, StringComparer.OrdinalIgnoreCase) ||
         (item.ContentType is not null && descriptor.ContentTypes.Contains(item.ContentType, StringComparer.OrdinalIgnoreCase));
 
-    private static bool IsSelected(MediaProvider provider, MediaItem item, MediaProviderSelection selection)
+    private static bool IsSelected(MediaProvider provider, MediaDescriptor descriptor, MediaItem item,
+        MediaProviderSelection selection)
     {
-        var descriptor = ResolveDescriptor(provider.Capability);
-        if (descriptor is null || !Matches(descriptor, item))
+        if (!Matches(descriptor, item))
         {
             return false;
         }

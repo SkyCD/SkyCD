@@ -720,9 +720,6 @@
           "Humanizer.Core": "[3.0.10, )"
         }
       },
-      "skycd.translation.contracts": {
-        "type": "Project"
-      },
       "skycd.logging": {
         "type": "Project",
         "dependencies": {
@@ -737,6 +734,9 @@
         "dependencies": {
           "SkyCD.SDK": "[3.0.0-alpha.6, 3.0.0-alpha.6]"
         }
+      },
+      "skycd.translation.contracts": {
+        "type": "Project"
       },
       "skycd.ui": {
         "type": "Project",

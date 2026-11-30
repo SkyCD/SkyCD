@@ -132,7 +132,8 @@ public sealed class AiDescriptionTests : IDisposable
         private readonly Func<IReadOnlyList<string>, CancellationToken, Task<OnlineMetadataRun>> fetch;
 
         public FakeOnlineMetadataService(OnlineMetadataRun run, params string[] sourceIds)
-            : this((_, _) => Task.FromResult(run), sourceIds)
+            : this((requested, _) => Task.FromResult(RunOf(run.Results
+                .Where(result => requested.Contains(result.SourceId)).ToArray())), sourceIds)
         {
         }
 
@@ -467,7 +468,9 @@ public sealed class AiDescriptionTests : IDisposable
     {
         using var stack = new Stack();
         using var store = StoreOf(stack);
-        stack.Catalog.Save("entry", Entry("entry", name: "entry.mkv"));
+        var entry = Entry("entry", name: "entry.mkv");
+        entry.Properties["ScannedImdbId"] = "665202";
+        stack.Catalog.Save("entry", entry);
         DescriptionContext? observed = null;
         var capability = new FakeCapability((context, _) =>
         {
@@ -487,7 +490,8 @@ public sealed class AiDescriptionTests : IDisposable
             && part.Text == "Title: The Film");
         Assert.Equal("entry", online.LastRequest!.Query);
         Assert.False(string.IsNullOrWhiteSpace(online.LastRequest.Language));
-        Assert.Equal(["imdb", "wikipedia"], online.LastSourceIds);
+        Assert.Equal(["wikipedia"], online.LastSourceIds);
+        Assert.Equal(2, online.Calls);
         Assert.Equal(AiDescriptionService.DefaultOnlineMetadataTimeout, online.LastTimeout);
 
         var fields = Fields(store, "entry");
@@ -507,7 +511,9 @@ public sealed class AiDescriptionTests : IDisposable
     {
         using var stack = new Stack();
         using var store = StoreOf(stack);
-        stack.Catalog.Save("entry", Entry("entry"));
+        var entry = Entry("entry", name: "entry.mkv");
+        entry.Properties["ScannedImdbId"] = "665202";
+        stack.Catalog.Save("entry", entry);
         var capability = new FakeCapability();
         var online = new FakeOnlineMetadataService(RunOf(
             OnlineMetadataResult.Failure("imdb", "https://www.imdb.test/title/1", "site down"),
@@ -554,8 +560,8 @@ public sealed class AiDescriptionTests : IDisposable
     {
         using var stack = new Stack();
         using var store = StoreOf(stack);
-        stack.Catalog.Save("entry", Entry("entry"));
-        var online = new FakeOnlineMetadataService(RunOf(Ok("imdb", null, ("Title", "The Film"))), "imdb");
+        stack.Catalog.Save("entry", Entry("entry", name: "entry.mkv"));
+        var online = new FakeOnlineMetadataService(RunOf(Ok("wikipedia", null, ("Title", "The Film"))), "wikipedia");
         var service = new AiDescriptionService(stack.Catalog, store, new FakeCapability(), onlineMetadata: online);
 
         var first = await service.GenerateAsync("entry", regenerate: false, CancellationToken.None);
@@ -566,12 +572,125 @@ public sealed class AiDescriptionTests : IDisposable
         Assert.Equal(1, online.Calls);
     }
 
+    [Theory]
+    [InlineData("application/pdf", "entry.mkv")]
+    [InlineData("video/x-matroska", "The.Office.S02E03.mkv")]
+    public async Task BuiltInSources_SkipNonVideoAndUnidentifiedEpisodes(string contentType, string name)
+    {
+        using var stack = new Stack();
+        using var store = StoreOf(stack);
+        var entry = Entry("entry", name);
+        entry.Properties["ContentType"] = contentType;
+        stack.Catalog.Save("entry", entry);
+        var online = new FakeOnlineMetadataService(RunOf(), "anidb", "ann", "imdb", "wikipedia");
+        var service = new AiDescriptionService(stack.Catalog, store, new FakeCapability(), onlineMetadata: online);
+
+        var outcome = await service.GenerateAsync("entry", regenerate: false, CancellationToken.None);
+
+        Assert.False(outcome.Skipped);
+        Assert.Equal(0, online.Calls);
+    }
+
+    [Fact]
+    public async Task OpenSubtitles_RunsBeforeEnrichmentAndSuppliesTheEpisodeId()
+    {
+        using var stack = new Stack();
+        using var store = StoreOf(stack);
+        var entry = Entry("entry", "The.Office.S02E03.mkv");
+        entry.Properties["OpenSubtitlesHash"] = "0000000066919f93";
+        stack.Catalog.Save("entry", entry);
+        var order = new List<string>();
+        var online = new FakeOnlineMetadataService((requested, _) =>
+        {
+            var source = Assert.Single(requested);
+            order.Add(source);
+            return Task.FromResult(source == "opensubtitles"
+                ? RunOf(Ok(source, null, ("ImdbId", "665202"), ("SeriesImdbId", "386676"), ("Title", "The Office")))
+                : RunOf(Ok(source, null, ("Title", "Office Olympics"))));
+        }, "imdb", "opensubtitles");
+        var service = new AiDescriptionService(stack.Catalog, store, new FakeCapability(), onlineMetadata: online);
+
+        await service.GenerateAsync("entry", regenerate: false, CancellationToken.None);
+
+        Assert.Equal(["opensubtitles", "imdb"], order);
+        Assert.Equal("https://www.imdb.com/title/tt0665202/", online.LastRequest!.Url);
+        Assert.Equal("Office Olympics", Fields(store, "entry")["Title"]);
+    }
+
+    [Theory]
+    [InlineData("unknown.epub", "skycd.ebook.metadata", "openlibrary", "9780140328721")]
+    [InlineData("unknown.flac", "skycd.audio.metadata", "musicbrainz", "An Artist")]
+    public async Task TaggedMedia_EnrichesAfterTheSourceFileIsGone(string filename, string schema, string source,
+        string queryEvidence)
+    {
+        using var stack = new Stack();
+        using var store = StoreOf(stack);
+        var entry = Entry("entry", filename);
+        stack.Catalog.Save(entry.Id, entry);
+        var fingerprint = MediaSourceFingerprint.ForCatalogEntry(entry);
+        var now = DateTimeOffset.UtcNow;
+        var tags = source == "openlibrary"
+            ? new Dictionary<string, string> { ["Identifier"] = "urn:isbn:978-0-14-032872-1" }
+            : new Dictionary<string, string> { ["Title"] = "A Track", ["Artist"] = "An Artist" };
+        var record = new MediaCacheRecord
+        {
+            Id = MediaCacheRecord.CreateId(fingerprint, "test.ebook", "1", "metadata", schema, 1),
+            EntryId = entry.Id,
+            Fingerprint = fingerprint,
+            PluginId = "test.ebook",
+            PluginVersion = "1",
+            Capability = "metadata",
+            SchemaId = schema,
+            SchemaVersion = 1,
+            State = MediaCacheRecordState.Captured,
+            CapturedAtUtc = now,
+            LastUsedAtUtc = now,
+            Metadata = tags.Select(tag => new MediaMetadataValueRecord
+            {
+                Key = tag.Key,
+                Text = tag.Value,
+                Type = MediaMetadataType.Text
+            }).ToList(),
+            SchemaFields = tags.Keys.Select(key =>
+                new MediaMetadataFieldRecord { Key = key, Type = MediaMetadataType.Text }).ToList()
+        };
+        store.Save(new MediaCachePayload(record.WithRecalculatedSizes()));
+        var online = new FakeOnlineMetadataService(
+            RunOf(Ok(source, null, ("Title", "Matched title"))), "imdb", "musicbrainz", "openlibrary");
+        var service = new AiDescriptionService(stack.Catalog, store, new FakeCapability(), onlineMetadata: online);
+
+        await service.GenerateAsync(entry.Id, regenerate: false, CancellationToken.None);
+
+        Assert.Equal([source], online.LastSourceIds);
+        Assert.Contains(queryEvidence, online.LastRequest!.Query);
+        Assert.Equal("Matched title", Fields(store, entry.Id)["Title"]);
+    }
+
+    [Fact]
+    public async Task AnimeId_RoutesToItsProviderUsingPersistedContentType()
+    {
+        using var stack = new Stack();
+        using var store = StoreOf(stack);
+        var entry = Entry("entry", "Series.S01E01");
+        entry.Properties["ContentType"] = "video/x-msvideo";
+        entry.Properties["AniDbId"] = "123";
+        stack.Catalog.Save("entry", entry);
+        var online = new FakeOnlineMetadataService(RunOf(), "anidb", "ann", "imdb", "wikipedia");
+        var service = new AiDescriptionService(stack.Catalog, store, new FakeCapability(), onlineMetadata: online);
+
+        await service.GenerateAsync("entry", regenerate: false, CancellationToken.None);
+
+        Assert.Equal(["anidb"], online.LastSourceIds);
+        Assert.Equal("https://anidb.net/anime/123", online.LastRequest!.Url);
+    }
+
     [Fact]
     public async Task CapturedOnlineFacts_AreVisibleToDescriptionEntryFacts()
     {
         using var stack = new Stack();
         using var store = StoreOf(stack);
         var entry = Entry("entry", name: "entry.mkv");
+        entry.Properties["ScannedImdbId"] = "665202";
         stack.Catalog.Save("entry", entry);
         var online = new FakeOnlineMetadataService(
             RunOf(Ok("imdb", null, ("Title", "The Film"), ("Genre", "Drama"))), "imdb");

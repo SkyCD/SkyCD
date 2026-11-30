@@ -9,7 +9,7 @@ every source can be installed, disabled, replaced and versioned on its own.
 
 `IOnlineMetadataSourceCapability` (namespace `SkyCD.SDK.Capabilities.Media`) exposes:
 
-- a stable `SourceId` (`wikipedia`, `imdb`, `anidb`, `ann`, `tvcom`), shared with saved
+- a stable `SourceId` (`wikipedia`, `imdb`, `anidb`, `ann`), shared with saved
   generator settings and template variables;
 - a `DisplayName` for diagnostics;
 - the `KnownHosts` it owns, so a pasted URL can be attributed to the right source;
@@ -18,29 +18,56 @@ every source can be installed, disabled, replaced and versioned on its own.
   and the fetched URL or `OnlineMetadataResult.Failure` with a sanitized reason. Ordinary
   failures are data, never exceptions; caller cancellation propagates.
 
-`OnlineMetadataExtensionManager` (host) aggregates every enabled source. It merges facts
-from the requested sources in priority order with first-source-wins precedence, isolates
+`OnlineMetadataExtensionManager` (host) aggregates enabled sources and resolves their
+prerequisites. Plugins can declare `SkyCD.Metadata.Priority` (integer, default zero)
+and `SkyCD.OnlineMetadata.Requires` (a source ID) with assembly metadata. Higher priority
+runs first, with request order breaking ties. The manager merges facts with
+first-source-wins precedence, isolates
 each lookup with a per-source timeout, and records per-source outcomes for provenance. A
 source that fails or times out contributes no facts and never blocks the others. Discovery
 and registration read only assembly metadata and capability properties; no source performs
 network access until a generation pass explicitly asks for it.
 
-The AI description pass captures facts host-side. When a generation actually runs and at
-least one source is enabled, `AiDescriptionService` asks the aggregate for the entry title
-and the application language, stores the merged facts as a host-owned media-cache record
-keyed by the entry fingerprint, and adds them to the generator context as `online-metadata`
-parts. Reading a stored description, skipping an unchanged entry and plugin discovery never
-contact a source.
+The AI description pass captures facts host-side. When generation runs, `AiDescriptionService`
+selects enabled sources, looks up the entry in the application language, and stores the merged
+facts as a host-owned media-cache record keyed by the entry fingerprint. The generator receives
+the facts as `online-metadata` parts. Reading a stored description, skipping an unchanged entry
+and plugin discovery never contact a source.
+
+Local file scans record a MIME type from supported file signatures or the extension. They
+also record an OpenSubtitles hash for videos at least 128 KiB long. This lets a later
+description pass identify the video while the disc is offline. A same-name XML `.nfo`
+sidecar can supply an IMDb, AniDB, or Anime News Network ID during the scan. Configure
+the API key on the OpenSubtitles page in Options to enable hash lookups.
+The OpenSubtitles plugin runs before web enrichment. SkyCD accepts only hash-confirmed
+results that agree on the IMDb IDs and caches the result
+by entry fingerprint. Two independently identified neighboring episodes with the same
+filename series stem can supply a series ID when the current episode has no direct match.
+The series ID does not establish the current episode ID.
+
+The four built-in web description sources require the OpenSubtitles plugin to be enabled.
+They apply only to video files. AniDB and Anime
+News Network require a catalog property containing the respective provider ID
+(`AniDbId` or `AnimeNewsNetworkId`). IMDb requires a resolved ID. An unresolved episode
+skips Wikipedia title lookup.
+
+The Music and Book Lookup plugin uses current cataloged file metadata. MusicBrainz
+looks up a recording ID when the extractor supplies one and otherwise requires a
+unique exact title and artist match. Open Library looks up a checksum-valid ISBN
+or requires a unique exact title and author match. Only the necessary public lookup
+terms are sent. The source file can be disconnected once its metadata is cached.
 
 ## Source plugins
 
 | Plugin | Source id | Hosts | Facts |
 | --- | --- | --- | --- |
+| `SkyCD.Plugin.Metadata.MediaLookup` | `musicbrainz` | `musicbrainz.org` | Track title, artist, recording ID |
+| `SkyCD.Plugin.Metadata.MediaLookup` | `openlibrary` | `openlibrary.org` | Book title, authors, matched ISBN |
+| `SkyCD.Plugin.Metadata.OpenSubtitles` | `opensubtitles` | `opensubtitles.com` | Release-hash identity with IMDb title and optional series ID |
 | `SkyCD.Plugin.Metadata.Wikipedia` | `wikipedia` | `wikipedia.org` | JSON REST summary or action-API extract: title, plot, image, description-as-genre |
 | `SkyCD.Plugin.Metadata.Imdb` | `imdb` | `imdb.com` | JSON-LD/Open Graph: title, genre, year, runtime, director, cast, rating, original title |
 | `SkyCD.Plugin.Metadata.AniDb` | `anidb` | `anidb.net`, `anidb.info` | meta/JSON-LD plus infobox: type, episodes, runtime, studio, staff, synopsis |
 | `SkyCD.Plugin.Metadata.AnimeNewsNetwork` | `ann` | `animenewsnetwork.com` | meta/JSON-LD plus profile table: type, episodes, runtime, studio, staff, synopsis |
-| `SkyCD.Plugin.Metadata.TvCom` | `tvcom` | `tv.com`, `cbs.com` | meta/JSON-LD with heading and summary fallbacks: genre, year, episodes, cast |
 
 A pasted URL on an owned host is fetched directly; otherwise the source's search endpoint is
 queried with the entry title. HTML parsing uses AngleSharp (MIT), the same parser the

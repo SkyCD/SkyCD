@@ -81,6 +81,26 @@ public class OnlineMetadataExtensionManagerTests
     }
 
     [Fact]
+    public async Task PrerequisiteMustBeEnabledAndHigherPriorityRunsFirst()
+    {
+        var metadata = Provider("imdb", Succeeds("imdb", null, "Title", "IMDb")) with
+        {
+            RequiredSourceId = "opensubtitles"
+        };
+        var identity = Provider("opensubtitles", Succeeds("opensubtitles", null, "Title", "OpenSubtitles")) with
+        {
+            Priority = 100
+        };
+        Assert.Empty(new OnlineMetadataExtensionManager([metadata]).SourceIds);
+
+        var manager = new OnlineMetadataExtensionManager([metadata, identity]);
+        var run = await manager.FetchAsync(["imdb", "opensubtitles"], Request(), LookupTimeout, CancellationToken.None);
+
+        Assert.Equal(["opensubtitles", "imdb"], manager.SourceIds);
+        Assert.Equal(["opensubtitles", "imdb"], run.Results.Select(result => result.SourceId));
+    }
+
+    [Fact]
     public async Task AFailingSourceDoesNotBlockTheOthers()
     {
         var bad = new StubSource("bad", (_, _) => throw new HttpRequestException("boom"));

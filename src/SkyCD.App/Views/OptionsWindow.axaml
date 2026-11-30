@@ -557,28 +557,6 @@
                                            TextWrapping="Wrap" />
                             </StackPanel>
                             <StackPanel Grid.Row="1" Spacing="{DynamicResource SkySpaceSm}">
-                                <Border IsVisible="{Binding IsInstallConfirmationVisible}"
-                                        BorderBrush="{DynamicResource ThemeBorderLowBrush}"
-                                        BorderThickness="1"
-                                        CornerRadius="{DynamicResource SkyCornerRadius}"
-                                        Padding="{DynamicResource SkyInsetSm}">
-                                    <StackPanel Spacing="{DynamicResource SkySpaceSm}">
-                                        <TextBlock Text="{Binding ConfirmationPrompt}"
-                                                   FontWeight="SemiBold"
-                                                   TextWrapping="Wrap" />
-                                        <TextBlock Text="{i18n:Translate {x:Static i18n:TextKeys.PluginRunsCodeNotice}}"
-                                                   Classes="caption"
-                                                   TextWrapping="Wrap" />
-                                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}">
-                                            <Button Content="{Binding SelectedMarketplacePlugin.PrimaryActionLabel}"
-                                                    MinWidth="90"
-                                                    Command="{Binding ConfirmMarketplaceInstallCommand}" />
-                                            <Button Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
-                                                    MinWidth="90"
-                                                    Command="{Binding CancelMarketplaceInstallCommand}" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Border>
                                 <ProgressBar Height="3"
                                              IsIndeterminate="True"
                                              IsVisible="{Binding SelectedMarketplacePlugin.IsBusy}" />

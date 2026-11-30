@@ -17,7 +17,7 @@ namespace SkyCD.App.Tests;
 public sealed class PluginToolbarTests
 {
     [Fact]
-    public async Task SwitchingRestoresLayoutAndUpdatesSelectionAwareCommands()
+    public async Task IndependentToolbarsRestoreVisibilityPlacementAndSelectionAwareCommands()
     {
         var plugin = new TestFeature();
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(
@@ -35,7 +35,7 @@ public sealed class PluginToolbarTests
 
         toolbarMenu.Items[1].Command!.Execute(null);
         Assert.All(toolbarMenu.Items, item => Assert.Equal(MenuItemToggleType.CheckBox, item.ToggleType));
-        Assert.Same(toolbarMenu.Items[1], Assert.Single(toolbarMenu.Items, item => item.IsChecked));
+        Assert.All(toolbarMenu.Items, item => Assert.True(item.IsChecked));
         Assert.Equal(TestFeature.CommandId, Assert.Single(vm.ToolbarEntries).CommandId);
 
         var button = Assert.Single(vm.ToolbarCommands(trackSelection: true));
@@ -59,14 +59,25 @@ public sealed class PluginToolbarTests
         Assert.Equal(0, plugin.Executions);
 
         vm.ApplyToolbarLayout([]);
+        vm.MoveToolbar(TestFeature.ToolbarId, bottom: true, beforeId: null);
         var options = new AppOptionsDocument();
         vm.SaveToolbarSettings(options);
         toolbarMenu.Items[0].Command!.Execute(null);
-        Assert.Equal(MainWindowViewModel.FileToolbarId, vm.ActiveToolbarId);
+        Assert.Same(toolbarMenu.Items[1], Assert.Single(toolbarMenu.Items, item => item.IsChecked));
+        toolbarMenu.Items[1].Command!.Execute(null);
+        Assert.All(toolbarMenu.Items, item => Assert.False(item.IsChecked));
 
-        vm.LoadToolbarLayout(options.Toolbar, options.ActiveToolbarId, options.PluginToolbarLayouts);
+        vm.LoadToolbarLayout(options.Toolbar, options.ActiveToolbarId, options.PluginToolbarLayouts,
+            options.VisibleToolbarIds, options.TopToolbarIds, options.BottomToolbarIds);
         Assert.Equal(TestFeature.ToolbarId, vm.ActiveToolbarId);
         Assert.Empty(vm.ToolbarEntries);
+        Assert.All(toolbarMenu.Items, item => Assert.True(item.IsChecked));
+        Assert.Equal(MainWindowViewModel.FileToolbarId, Assert.Single(vm.GetDockedToolbarIds(bottom: false)));
+        Assert.Equal(TestFeature.ToolbarId, Assert.Single(vm.GetDockedToolbarIds(bottom: true)));
+
+        vm.MoveToolbar(TestFeature.ToolbarId, bottom: false, beforeId: MainWindowViewModel.FileToolbarId);
+        Assert.Equal([TestFeature.ToolbarId, MainWindowViewModel.FileToolbarId], vm.GetDockedToolbarIds(bottom: false));
+        Assert.Empty(vm.GetDockedToolbarIds(bottom: true));
     }
 
     private sealed class TestFeature : ICatalogFeaturePluginCapability

@@ -46,23 +46,25 @@ public sealed class OptionsDialogViewModelScanPagesTests
     }
 
     [Fact]
-    public void ScanCompletion_IsTopLevelAndKeepsItsBreadcrumb()
+    public void ScanCompletion_IsChildOfEventsAndShowsItsBreadcrumb()
     {
         var vm = new OptionsDialogViewModel(["English"]);
+        var eventsGroup = LocalizationService.Current.Get(UiKeys.EventsGroup);
         var header = vm.SidebarEntries.Single(entry => entry.IsGroupHeader &&
-            entry.Title == LocalizationService.Current.Get(UiKeys.ScanExclusions));
-        var completion = vm.SidebarEntries[vm.SidebarEntries.IndexOf(header) + 3];
+            entry.Title == eventsGroup);
+        var completion = vm.SidebarEntries[vm.SidebarEntries.IndexOf(header) + 1];
 
         Assert.False(completion.IsGroupHeader);
-        Assert.Equal(0, completion.Depth);
+        Assert.Equal(1, completion.Depth);
         Assert.Equal(OptionsDialogViewModel.ScanCompletionCategoryId, completion.Category?.Id);
-        Assert.Null(completion.Category?.Group);
+        Assert.Equal(eventsGroup, completion.Category?.Group);
 
         vm.SelectedSidebarEntry = completion;
 
         Assert.Equal(OptionsDialogViewModel.ScanCompletionCategoryIndex,
             vm.SelectedSettingCategory?.BuiltInIndex);
-        Assert.Equal(LocalizationService.Current.Get(UiKeys.ScanCompletionPage), vm.CurrentCategoryPath);
+        Assert.Equal($"{eventsGroup}  >  {LocalizationService.Current.Get(UiKeys.ScanCompletionPage)}",
+            vm.CurrentCategoryPath);
         Assert.True(vm.ShowScanCompletionSection);
     }
 

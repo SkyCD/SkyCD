@@ -30,9 +30,7 @@ public sealed class CatalogSaveHostApi(
     /// <inheritdoc />
     public IReadOnlyList<FileFormatDescriptor> GetRewritableFormats()
     {
-        return formats().GetSaveFormats()
-            .Where(static format => format.CanRead)
-            .ToList();
+        return formats().GetRewritableFormats();
     }
 
     /// <inheritdoc />

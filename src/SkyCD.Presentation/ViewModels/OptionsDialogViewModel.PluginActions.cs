@@ -165,7 +165,6 @@ public partial class OptionsDialogViewModel
             return;
         }
 
-        IsInstallConfirmationVisible = false;
         pendingUninstallPluginId = pluginId;
         pendingUninstallPluginName = displayName;
         PluginActionAlertMessage = string.Empty;

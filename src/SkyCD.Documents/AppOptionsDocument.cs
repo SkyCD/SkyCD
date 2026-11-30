@@ -25,6 +25,13 @@ public sealed class AppOptionsDocument
 
     public string? ActiveToolbarId { get; set; }
 
+    /// <summary>Null denotes legacy settings that stored only the selected toolbar.</summary>
+    public System.Collections.Generic.List<string>? VisibleToolbarIds { get; set; }
+
+    public System.Collections.Generic.List<string> TopToolbarIds { get; set; } = [];
+
+    public System.Collections.Generic.List<string> BottomToolbarIds { get; set; } = [];
+
     public System.Collections.Generic.List<PluginToolbarLayoutDocument> PluginToolbarLayouts { get; set; } = [];
 
     public string PluginPath { get; set; } = string.Empty;

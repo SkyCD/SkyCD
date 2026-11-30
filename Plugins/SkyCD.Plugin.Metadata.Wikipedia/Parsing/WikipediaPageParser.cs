@@ -27,6 +27,7 @@ internal static class WikipediaPageParser
 
         if (root.TryGetProperty("extract", out var summaryExtract))
         {
+            if (String(root, "type") == "disambiguation") return;
             facts.Set("Title", String(root, "title"));
             facts.Set("Genre", String(root, "description"));
             facts.Set("Plot", summaryExtract.ToString());
@@ -41,6 +42,9 @@ internal static class WikipediaPageParser
 
         var page = pages.EnumerateObject().FirstOrDefault();
         if (page.Value.ValueKind != JsonValueKind.Object) return;
+        if (page.Value.TryGetProperty("missing", out _) || page.Value.TryGetProperty("invalid", out _) ||
+            (page.Value.TryGetProperty("pageprops", out var props) && props.ValueKind == JsonValueKind.Object &&
+             props.TryGetProperty("disambiguation", out _))) return;
 
         if (page.Value.TryGetProperty("title", out var title) &&
             !title.ToString().StartsWith("No title", StringComparison.OrdinalIgnoreCase))

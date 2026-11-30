@@ -7,7 +7,10 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using SkyCD.Presentation.Marketplace;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.SDK.Capabilities.Ui;
+using SkyCD.UI.Dialogs;
 
 namespace SkyCD.App.Views;
 
@@ -45,8 +48,21 @@ public partial class OptionsWindow : Window
         {
             vm.PropertyChanged -= OnViewModelPropertyChanged;
             vm.PropertyChanged += OnViewModelPropertyChanged;
+            vm.ConfirmMarketplaceInstallAsync = ConfirmMarketplaceInstallAsync;
             vm.CollectionsPage?.WatchCatalogChanges(action => Dispatcher.UIThread.Post(action));
         }
+    }
+
+    private async Task<bool> ConfirmMarketplaceInstallAsync(MarketplacePluginItem item)
+    {
+        var localization = LocalizationService.Current;
+        var request = new QuestionRequest(
+            localization.Get(UiKeys.Plugins),
+            localization.Format(TextKeys.PluginInstallConfirmation, item.Title, item.Publisher),
+            QuestionButtons.OkCancel,
+            Details: [item.SourceLabel, localization.Get(TextKeys.PluginRunsCodeNotice)]);
+        var dialog = new QuestionDialog(request, item.PrimaryActionLabel);
+        return await dialog.ShowDialog<QuestionResult?>(this) == QuestionResult.Ok;
     }
 
     private async void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)

@@ -22,6 +22,27 @@ public sealed class FolderCatalogScannerTests : IDisposable
     public void Dispose() => workspace.Dispose();
 
     [Fact]
+    public void Scan_StoresDetectedContentTypeAndVideoHash()
+    {
+        var video = new byte[128 * 1024];
+        "RIFF\0\0\0\0AVI "u8.CopyTo(video);
+        File.WriteAllBytes(Path.Combine(testDirectory, "episode"), video);
+        File.WriteAllText(Path.Combine(testDirectory, "episode.nfo"),
+            """<episodedetails><uniqueid type="imdb">tt0665202</uniqueid></episodedetails>""");
+        File.WriteAllBytes(Path.Combine(testDirectory, "document.mkv"), "%PDF-1.7"u8.ToArray());
+
+        var documents = new FolderCatalogScanner().Scan(new FolderScanOptions(testDirectory));
+
+        var episode = Assert.Single(documents, doc => doc.Name == "episode");
+        Assert.Equal("video/x-msvideo", episode.Properties["ContentType"]);
+        Assert.Equal("0000000066919f93", episode.Properties["OpenSubtitlesHash"]);
+        Assert.Equal("665202", episode.Properties["ScannedImdbId"]);
+        var document = Assert.Single(documents, doc => doc.Name == "document.mkv");
+        Assert.Equal("application/pdf", document.Properties["ContentType"]);
+        Assert.False(document.Properties.ContainsKey("OpenSubtitlesHash"));
+    }
+
+    [Fact]
     public void Scan_NonExistentFolder_ThrowsDirectoryToScanNotFoundException()
     {
         var scanner = new FolderCatalogScanner();

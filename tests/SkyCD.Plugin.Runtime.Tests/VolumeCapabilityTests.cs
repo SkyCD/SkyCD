@@ -125,6 +125,19 @@ public sealed class VolumeCapabilityTests
     }
 
     [Fact]
+    public void PluginPriorityOverridesTheTargetDescriptor()
+    {
+        var manager = new MediaTargetExtensionManager([
+            new MediaTargetProvider("a", "1", new FakeVolumeCapability { Priority = 10 }),
+            new MediaTargetProvider("z", "1", new FakeVolumeCapability { Priority = -10 })
+            {
+                PriorityOverride = 20
+            }]);
+
+        Assert.Equal(["z", "a"], Capture(manager).Select(capture => capture.PluginId));
+    }
+
+    [Fact]
     public async Task CallerCancellation_IsObserved()
     {
         using var cancellation = new CancellationTokenSource();

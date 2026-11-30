@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
+using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Operations;
 
 namespace SkyCD.Presentation.Scanning;
@@ -290,6 +291,11 @@ internal sealed class FileSystemCatalogTraverser
                 if (includeExtendedInfo)
                 {
                     PopulateFileProperties(fileProperties, entry);
+                }
+
+                if (context.FileSystem is RealScanFileSystem && !entry.IsLinkOrReparsePoint)
+                {
+                    VideoScanEvidence.Capture(entry.FullPath, entry.Length, fileProperties);
                 }
 
                 var fileDoc = new CatalogDocument

@@ -8,13 +8,13 @@ using System.Runtime.Versioning;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Plugin.FileFormat.Access;
+using SkyCD.Plugin.FileFormat.Access.Export;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
 using UCanAccess.File;
 using Xunit;
-using SkyCD.Plugin.FileFormat.Access.Models;
+using SkyCD.Plugin.FileFormat.Access.Export.Models;
 using SkyCD.TestSupport;
 
 namespace SkyCD.App.Tests;

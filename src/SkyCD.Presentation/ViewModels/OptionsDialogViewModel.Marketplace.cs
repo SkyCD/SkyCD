@@ -39,7 +39,7 @@ public partial class OptionsDialogViewModel
 
     [ObservableProperty] private MarketplacePluginItem? selectedMarketplacePlugin;
 
-    [ObservableProperty] private bool isInstallConfirmationVisible;
+    public Func<MarketplacePluginItem, Task<bool>>? ConfirmMarketplaceInstallAsync { get; set; }
 
     public bool HasSelectedMarketplacePlugin => SelectedMarketplacePlugin is not null;
 
@@ -49,10 +49,6 @@ public partial class OptionsDialogViewModel
 
     public bool HasSelectedMarketplaceProjectUrl =>
         ExternalLinkLauncher.IsLaunchable(SelectedMarketplacePlugin?.ProjectUrl);
-
-    public string ConfirmationPrompt => SelectedMarketplacePlugin is { } item
-        ? LocalizationService.Current.Format(TextKeys.PluginInstallConfirmation, item.Title, item.Publisher)
-        : string.Empty;
 
     public bool ShowPluginViewSwitcher => IsPluginsCategorySelected && IsCurrentCategoryVisibleInSearch;
 
@@ -113,44 +109,31 @@ public partial class OptionsDialogViewModel
         await LoadMarketplaceAsync(forceRefresh: true);
     }
 
-    /// <summary>First click shows publisher, source and the code-execution warning; nothing is downloaded yet.</summary>
     [RelayCommand]
-    private void RequestMarketplaceInstall(MarketplacePluginItem? item)
+    private async Task RequestMarketplaceInstallAsync(MarketplacePluginItem? item)
     {
-        if (item is null || !item.CanInstallOrUpdate)
+        if (marketplaceService is null || marketplaceLifetime is null ||
+            ConfirmMarketplaceInstallAsync is not { } confirm || item is null || !item.CanInstallOrUpdate)
         {
             return;
         }
 
         SelectedMarketplacePlugin = item;
-        IsInstallConfirmationVisible = true;
-    }
-
-    [RelayCommand]
-    private void CancelMarketplaceInstall()
-    {
-        IsInstallConfirmationVisible = false;
-    }
-
-    [RelayCommand]
-    private async Task ConfirmMarketplaceInstallAsync()
-    {
-        if (marketplaceService is null || SelectedMarketplacePlugin is not { } item || !item.CanInstallOrUpdate)
+        var cancellationToken = marketplaceLifetime.Token;
+        if (!await confirm(item) || cancellationToken.IsCancellationRequested || !item.CanInstallOrUpdate)
         {
-            IsInstallConfirmationVisible = false;
             return;
         }
 
-        IsInstallConfirmationVisible = false;
         item.BeginInstall();
         try
         {
             var result = await marketplaceService.StageInstallAsync(
                 item.Release!,
-                marketplaceLifetime?.Token ?? CancellationToken.None);
+                cancellationToken);
             item.ApplyResult(result);
         }
-        catch (OperationCanceledException) when (marketplaceLifetime?.IsCancellationRequested == true)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
         }
         catch (Exception exception)
@@ -296,11 +279,9 @@ public partial class OptionsDialogViewModel
 
     partial void OnSelectedMarketplacePluginChanged(MarketplacePluginItem? value)
     {
-        IsInstallConfirmationVisible = false;
         OnPropertyChanged(nameof(HasSelectedMarketplacePlugin));
         OnPropertyChanged(nameof(ShowMarketplacePluginSummaryEmptyState));
         OnPropertyChanged(nameof(HasSelectedMarketplaceProjectUrl));
-        OnPropertyChanged(nameof(ConfirmationPrompt));
         OpenSelectedMarketplaceProjectUrlCommand.NotifyCanExecuteChanged();
         if (value is not null) IsMarketplaceBrowseSelected = true;
     }

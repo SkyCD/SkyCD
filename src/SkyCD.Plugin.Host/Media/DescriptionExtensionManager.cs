@@ -21,7 +21,8 @@ public sealed class DescriptionExtensionManager
     public DescriptionExtensionManager(IEnumerable<IDescriptionGeneratorCapability> capabilities)
     {
         ArgumentNullException.ThrowIfNull(capabilities);
-        this.capabilities = capabilities.ToArray();
+        this.capabilities = capabilities.OrderByDescending(capability => MetadataPluginPriority.Read(capability) ?? 0)
+            .ToArray();
         Capability = this.capabilities.FirstOrDefault();
     }
 

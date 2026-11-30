@@ -119,6 +119,7 @@ public partial class MainWindow
                 return;
             }
 
+            newCatalog.AttachOpenCatalogState(window.openCatalogState);
             window.DataContext = newCatalog;
         }
 

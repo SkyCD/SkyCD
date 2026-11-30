@@ -19,17 +19,19 @@
     <ItemGroup>
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.LegacySkyCD\SkyCD.Plugin.FileFormat.LegacySkyCD.csproj" />
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.Csv\SkyCD.Plugin.FileFormat.Csv.csproj" />
-        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.Access\SkyCD.Plugin.FileFormat.Access.csproj" />
+        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.Access.Export\SkyCD.Plugin.FileFormat.Access.Export.csproj" />
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.Json\SkyCD.Plugin.FileFormat.Json.csproj" />
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.Xml\SkyCD.Plugin.FileFormat.Xml.csproj" />
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.Yaml\SkyCD.Plugin.FileFormat.Yaml.csproj" />
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.Toml\SkyCD.Plugin.FileFormat.Toml.csproj" />
         <PackageReference Include="SkyCD.Plugin.FileFormat.Playlist" Version="[0.1.0]" />
         <PackageReference Include="SkyCD.Plugin.FileFormat.Tar" Version="[0.1.0]" />
-        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.Html\SkyCD.Plugin.FileFormat.Html.csproj" />
-        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.Markdown\SkyCD.Plugin.FileFormat.Markdown.csproj" />
-        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.PlainText\SkyCD.Plugin.FileFormat.PlainText.csproj" />
-        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.XmlExport\SkyCD.Plugin.FileFormat.XmlExport.csproj" />
+        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.Html.Export\SkyCD.Plugin.FileFormat.Html.Export.csproj" />
+        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.Markdown.Export\SkyCD.Plugin.FileFormat.Markdown.Export.csproj" />
+        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.PlainText.Export\SkyCD.Plugin.FileFormat.PlainText.Export.csproj" />
+        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.Xml.Export\SkyCD.Plugin.FileFormat.Xml.Export.csproj" />
+        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Metadata.OpenSubtitles\SkyCD.Plugin.Metadata.OpenSubtitles.csproj" />
+        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Metadata.MediaLookup\SkyCD.Plugin.Metadata.MediaLookup.csproj" />
         <PackageReference Include="SkyCD.Plugin.FileFormat.WinCatalog" Version="[0.1.0]" />
         <PackageReference Include="SkyCD.Plugin.FileFormat.Katalog" Version="[0.1.0]" />
         <ProjectReference Include="..\..\src\SkyCD.App\SkyCD.App.csproj" />

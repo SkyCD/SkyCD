@@ -79,6 +79,7 @@ public sealed class CatalogDescriptionService(CatalogDocumentRepository reposito
         if (options.Filename) Text("filename", entry.Name);
         foreach (var record in store.GetRecordsForEntry(entryId)
             .Where(record => record.PluginId != PluginId && !IsOnlineMetadataRecord(record) &&
+                (record.PluginId != MediaCacheRecord.HostPluginId || record.Capability != VideoIdentityCache.Capability) &&
                 record.Fingerprint == fingerprint && record.State == MediaCacheRecordState.Captured)
             .OrderBy(record => record.Id, StringComparer.Ordinal))
         {
@@ -197,7 +198,7 @@ public sealed class CatalogDescriptionService(CatalogDocumentRepository reposito
         }
     }
 
-    private static MediaMetadataValueRecord TextValue(string key, string value) =>
+    internal static MediaMetadataValueRecord TextValue(string key, string value) =>
         new() { Key = key, Type = MediaMetadataType.Text, Text = value };
 
     public void Save(DescriptionContext context, GeneratedDescription description)

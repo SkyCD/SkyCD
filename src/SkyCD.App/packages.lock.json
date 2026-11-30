@@ -1106,9 +1106,6 @@
           "Humanizer.Core": "[3.0.10, )"
         }
       },
-      "skycd.translation.contracts": {
-        "type": "Project"
-      },
       "skycd.logging": {
         "type": "Project",
         "dependencies": {
@@ -1161,10 +1158,10 @@
           "Microsoft.Extensions.Logging.EventLog": "[11.0.0, )",
           "SkyCD.Couchbase": "[1.0.0, )",
           "SkyCD.Documents": "[1.0.0, )",
-          "SkyCD.Translation.Contracts": "[1.0.0, )",
           "SkyCD.Logging": "[1.0.0, )",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.6, 3.0.0-alpha.6]",
+          "SkyCD.Translation.Contracts": "[1.0.0, )",
           "System.Reflection.MetadataLoadContext": "[10.0.15, )"
         }
       },
@@ -1187,6 +1184,9 @@
           "SkyCD.UI": "[1.0.0, )",
           "WebDav.Client": "[2.9.0, )"
         }
+      },
+      "skycd.translation.contracts": {
+        "type": "Project"
       },
       "skycd.ui": {
         "type": "Project",
