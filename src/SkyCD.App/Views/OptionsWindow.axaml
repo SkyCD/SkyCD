@@ -1047,15 +1047,38 @@
                     </Grid>
 
                     <Grid Grid.Row="2" IsVisible="{Binding ShowMimeTypesSection}"
-                          RowDefinitions="Auto,*" RowSpacing="{DynamicResource SkySpaceSm}">
-                        <StackPanel Spacing="{DynamicResource SkySpaceXs}">
+                          RowDefinitions="Auto,Auto,*" RowSpacing="{DynamicResource SkySpaceSm}">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
                             <TextBox Text="{Binding MimeTypeFilter, UpdateSourceTrigger=PropertyChanged}"
                                      PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.SearchMimeTypes}}"
                                      AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SearchMimeTypes}}" />
-                            <CheckBox IsChecked="{Binding IncludeMimeTypesWithoutExtensions}"
-                                      Content="{i18n:Translate {x:Static i18n:UiKeys.IncludeMimeTypesWithoutExtensions}}" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource SkySpaceXs}">
+                                <Button Content="↺" Command="{Binding ResetMimeMappingsCommand}"
+                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.ResetMimeMappings}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.ResetMimeMappings}}" />
+                                <Button Content="+" Command="{Binding BeginAddMimeMappingCommand}"
+                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddMimeType}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AddMimeType}}" />
+                                <Button Content="−" Command="{Binding RemoveMimeMappingCommand}"
+                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.RemoveMimeType}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.RemoveMimeType}}" />
+                            </StackPanel>
+                        </Grid>
+                        <StackPanel Grid.Row="1" IsVisible="{Binding IsAddingMimeType}" Spacing="{DynamicResource SkySpaceXs}">
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
+                                <TextBox Text="{Binding NewMimeType}" PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.MimeType}}"
+                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.MimeType}}" />
+                                <TextBox Grid.Column="1" Text="{Binding NewMimeExtensions}"
+                                         PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.FileExtensions}}"
+                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.FileExtensions}}" />
+                            </Grid>
+                            <TextBlock Text="{Binding MimeEditError}" TextWrapping="Wrap" />
+                            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceXs}">
+                                <Button Content="{i18n:Translate {x:Static i18n:UiKeys.Ok}}" Command="{Binding ApplyMimeMappingCommand}" />
+                                <Button Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}" Command="{Binding CancelMimeMappingCommand}" />
+                            </StackPanel>
                         </StackPanel>
-                        <Border Grid.Row="1" BorderBrush="{DynamicResource ThemeBorderLowBrush}" BorderThickness="1">
+                        <Border Grid.Row="2" BorderBrush="{DynamicResource ThemeBorderLowBrush}" BorderThickness="1">
                             <Grid RowDefinitions="Auto,*">
                                 <Border BorderBrush="{DynamicResource ThemeBorderLowBrush}" BorderThickness="0,0,0,1"
                                         Padding="{DynamicResource SkyRowPadding}">
@@ -1065,6 +1088,7 @@
                                     </Grid>
                                 </Border>
                                 <ListBox Grid.Row="1" ItemsSource="{Binding FilteredMimeTypes}"
+                                         SelectedItem="{Binding SelectedMimeType, Mode=TwoWay}"
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="vm:MimeTypeOptionRow">

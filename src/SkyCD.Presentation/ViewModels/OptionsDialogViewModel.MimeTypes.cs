@@ -2,17 +2,24 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
-using SkyCD.SDK.Capabilities.Media;
+using CommunityToolkit.Mvvm.Input;
+using SkyCD.Presentation.MediaCache;
+using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;
 
 public partial class OptionsDialogViewModel
 {
     private const string MimeTypesCategoryId = "mime-types";
-    private IMimeTypeRegistry? mimeTypeRegistry;
+    private MimeTypeRegistry? mimeTypeRegistry;
+    private readonly Dictionary<string, string[]> mimeTypeOverrides = new(StringComparer.OrdinalIgnoreCase);
 
     [ObservableProperty] private string mimeTypeFilter = string.Empty;
-    [ObservableProperty] private bool includeMimeTypesWithoutExtensions;
+    [ObservableProperty] private MimeTypeOptionRow? selectedMimeType;
+    [ObservableProperty] private bool isAddingMimeType;
+    [ObservableProperty] private string newMimeType = string.Empty;
+    [ObservableProperty] private string newMimeExtensions = string.Empty;
+    [ObservableProperty] private string mimeEditError = string.Empty;
 
     public bool ShowMimeTypesSection => CurrentCategory.Id == MimeTypesCategoryId && IsCurrentCategoryVisibleInSearch;
 
@@ -21,8 +28,8 @@ public partial class OptionsDialogViewModel
         get
         {
             var query = MimeTypeFilter.Trim();
-            return (mimeTypeRegistry?.GetMimeTypes() ?? [])
-                .Where(item => IncludeMimeTypesWithoutExtensions || item.Extensions.Count > 0)
+            return (mimeTypeRegistry?.GetMimeTypes(mimeTypeOverrides) ?? [])
+                .Where(item => item.Extensions.Count > 0)
                 .Where(item => item.MimeType.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                     item.Extensions.Any(extension => extension.Contains(query, StringComparison.OrdinalIgnoreCase)))
                 .Select(item => new MimeTypeOptionRow(item.MimeType, string.Join(", ", item.Extensions)))
@@ -30,10 +37,15 @@ public partial class OptionsDialogViewModel
         }
     }
 
-    public void SetMimeTypes(IMimeTypeRegistry registry)
+    public void SetMimeTypes(MimeTypeRegistry registry, IReadOnlyDictionary<string, string[]>? saved = null)
     {
         var wasAvailable = mimeTypeRegistry is not null;
         mimeTypeRegistry = registry;
+        if (saved is not null)
+        {
+            mimeTypeOverrides.Clear();
+            foreach (var (name, extensions) in saved) mimeTypeOverrides[name] = extensions;
+        }
         if (!wasAvailable)
         {
             RefreshCategoriesPreservingSelection();
@@ -42,6 +54,62 @@ public partial class OptionsDialogViewModel
         OnPropertyChanged(nameof(FilteredMimeTypes));
     }
 
+    public Dictionary<string, string[]> GetMimeTypeOverrides() => new(mimeTypeOverrides, StringComparer.OrdinalIgnoreCase);
+
     partial void OnMimeTypeFilterChanged(string value) => OnPropertyChanged(nameof(FilteredMimeTypes));
-    partial void OnIncludeMimeTypesWithoutExtensionsChanged(bool value) => OnPropertyChanged(nameof(FilteredMimeTypes));
+    partial void OnSelectedMimeTypeChanged(MimeTypeOptionRow? value) => RemoveMimeMappingCommand.NotifyCanExecuteChanged();
+
+    [RelayCommand]
+    private void BeginAddMimeMapping()
+    {
+        NewMimeType = string.Empty;
+        NewMimeExtensions = string.Empty;
+        MimeEditError = string.Empty;
+        IsAddingMimeType = true;
+    }
+
+    [RelayCommand]
+    private void ApplyMimeMapping()
+    {
+        var name = MimeTypeRegistry.NormalizeMimeType(NewMimeType);
+        var extensions = NewMimeExtensions.Split([',', ';', ' ', '\t'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(MimeTypeRegistry.NormalizeExtension).ToArray();
+        if (name is null || extensions.Length == 0 || extensions.Any(extension => extension is null))
+        {
+            MimeEditError = LocalizationService.Current.Get(UiKeys.InvalidMimeMapping);
+            return;
+        }
+
+        mimeTypeOverrides[name] = extensions.OfType<string>().Distinct(StringComparer.Ordinal).ToArray();
+        CancelMimeMapping();
+        OnPropertyChanged(nameof(FilteredMimeTypes));
+        SelectedMimeType = FilteredMimeTypes.FirstOrDefault(row => row.MimeType == name);
+    }
+
+    [RelayCommand]
+    private void CancelMimeMapping()
+    {
+        IsAddingMimeType = false;
+        MimeEditError = string.Empty;
+    }
+
+    private bool CanRemoveMimeMapping() => SelectedMimeType is not null;
+
+    [RelayCommand(CanExecute = nameof(CanRemoveMimeMapping))]
+    private void RemoveMimeMapping()
+    {
+        if (SelectedMimeType is not { } selected) return;
+        mimeTypeOverrides[selected.MimeType] = [];
+        SelectedMimeType = null;
+        OnPropertyChanged(nameof(FilteredMimeTypes));
+    }
+
+    [RelayCommand]
+    private void ResetMimeMappings()
+    {
+        mimeTypeOverrides.Clear();
+        SelectedMimeType = null;
+        CancelMimeMapping();
+        OnPropertyChanged(nameof(FilteredMimeTypes));
+    }
 }

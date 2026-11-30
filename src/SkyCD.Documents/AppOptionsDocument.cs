@@ -7,6 +7,7 @@ namespace SkyCD.Documents;
 public sealed class AppOptionsDocument
 {
     public System.Collections.Generic.List<CustomPropertyDocument> CustomProperties { get; set; } = [];
+    public System.Collections.Generic.Dictionary<string, string[]> MimeTypeOverrides { get; set; } = [];
 
     public const string DocumentId = "app-options";
 

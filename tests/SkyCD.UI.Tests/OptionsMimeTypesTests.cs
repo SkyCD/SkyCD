@@ -32,9 +32,6 @@ public sealed class OptionsMimeTypesTests
         model.SetMimeTypes(registry);
         Assert.DoesNotContain(types, row => row.MimeType == "application/at+jwt");
         Assert.DoesNotContain(model.FilteredMimeTypes, row => row.MimeType == "application/vnd.skycd.extensionless");
-        model.IncludeMimeTypesWithoutExtensions = true;
-        Assert.Contains(model.FilteredMimeTypes, row => row.MimeType == "application/vnd.skycd.extensionless" && row.Extensions.Length == 0);
-        model.IncludeMimeTypesWithoutExtensions = false;
         model.RestoreSettingCategory("mime-types", 0);
         var window = new OptionsWindow { DataContext = model };
         window.Show();
@@ -50,6 +47,29 @@ public sealed class OptionsMimeTypesTests
             Assert.Contains(".scdmeta", visibleText);
         }
         finally { window.Close(); }
+    }
+
+    [Fact]
+    public void MappingChangesAreStagedUntilSavedAndCanBeReset()
+    {
+        var registry = new MimeTypeRegistry();
+        using var model = new OptionsDialogViewModel(["English"]);
+        model.SetMimeTypes(registry);
+        model.BeginAddMimeMappingCommand.Execute(null);
+        model.NewMimeType = "APPLICATION/VND.SKYCD.CUSTOM";
+        model.NewMimeExtensions = ".one, TWO, .one";
+        model.ApplyMimeMappingCommand.Execute(null);
+        Assert.NotNull(model.SelectedMimeType);
+        Assert.DoesNotContain(registry.GetMimeTypes(), row => row.MimeType == "application/vnd.skycd.custom");
+        registry.SetOverrides(model.GetMimeTypeOverrides());
+        Assert.Equal("application/vnd.skycd.custom", registry.ResolveExtension(".two"));
+
+        model.SelectedMimeType = model.FilteredMimeTypes.Single(row => row.MimeType == "image/jpeg");
+        model.RemoveMimeMappingCommand.Execute(null);
+        Assert.DoesNotContain(model.FilteredMimeTypes, row => row.MimeType == "image/jpeg");
+        model.ResetMimeMappingsCommand.Execute(null);
+        Assert.Empty(model.GetMimeTypeOverrides());
+        Assert.Contains(model.FilteredMimeTypes, row => row.MimeType == "image/jpeg");
     }
 
     private sealed class MetadataPlugin(bool withExtension = true) : IMediaMetadataCapability

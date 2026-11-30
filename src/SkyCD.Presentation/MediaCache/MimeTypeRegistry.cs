@@ -17,8 +17,29 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
 {
     private static readonly Lazy<IReadOnlyList<MimeTypeRegistration>> Defaults = new(ReadDefaults);
     private IReadOnlyList<MimeTypeRegistration> snapshot = Defaults.Value;
+    private IReadOnlyDictionary<string, string[]> overrides = new Dictionary<string, string[]>();
 
-    public IReadOnlyList<MimeTypeRegistration> GetMimeTypes() => Volatile.Read(ref snapshot);
+    public IReadOnlyList<MimeTypeRegistration> GetMimeTypes() => GetMimeTypes(Volatile.Read(ref overrides));
+
+    public void SetOverrides(IReadOnlyDictionary<string, string[]> values) =>
+        Volatile.Write(ref overrides, new Dictionary<string, string[]>(values, StringComparer.OrdinalIgnoreCase));
+
+    internal IReadOnlyList<MimeTypeRegistration> GetMimeTypes(IReadOnlyDictionary<string, string[]> values)
+    {
+        var discovered = Volatile.Read(ref snapshot);
+        if (values.Count == 0) return discovered;
+
+        var types = discovered.ToDictionary(row => row.MimeType, row => row.Extensions.ToHashSet(StringComparer.Ordinal),
+            StringComparer.Ordinal);
+        foreach (var (name, extensions) in values)
+        {
+            if (NormalizeMimeType(name) is not { } normalized) continue;
+            if (extensions.Length == 0) types.Remove(normalized);
+            else types[normalized] = extensions.Select(NormalizeExtension).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        }
+
+        return Freeze(types);
+    }
 
     public void Refresh(IEnumerable<IPluginCapability> capabilities)
     {
@@ -125,12 +146,12 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
             .Select(row => new MimeTypeRegistration(row.Key, Array.AsReadOnly(row.Value.Order(StringComparer.Ordinal).ToArray())))
             .ToArray());
 
-    private static string? NormalizeMimeType(string? value) =>
+    internal static string? NormalizeMimeType(string? value) =>
         MediaTypeHeaderValue.TryParse(value, out var parsed) && parsed.MediaType is { } mime && !mime.Contains('*')
             ? mime.ToLowerInvariant()
             : null;
 
-    private static string? NormalizeExtension(string? value)
+    internal static string? NormalizeExtension(string? value)
     {
         var suffix = value?.Trim().TrimStart('.');
         return string.IsNullOrEmpty(suffix) || suffix.Any(character => !char.IsAsciiLetterOrDigit(character) &&
