@@ -33,6 +33,7 @@ using SkyCD.SDK.Capabilities.Options;
 using SkyCD.SDK.Capabilities.Storage;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.Core.DependencyInjection.Registrators;
+using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.Versioning;
 using SkyCD.Presentation.Sources;
 using SkyCD.Presentation.Catalog;
@@ -209,11 +210,12 @@ public partial class App : Avalonia.Application
 
         // Staged catalog installs and updates become visible to assembly discovery only here, before the scan.
         PluginServiceRegistrator.ApplyPendingOperationsBeforeDiscoveryAsync(
-                ServiceProvider.Resolve<IPluginPackageInstaller>())
+                appServiceProvider!.Resolve<IPluginPackageInstaller>())
             .GetAwaiter()
             .GetResult();
 
-        pluginManager.Discover(pluginPath, hostVersionProvider.Current);
+        pluginManager.Discover(PluginRuntimeSynchronizer.IncludeLegacyMarketplaceFolder(pluginPath),
+            hostVersionProvider.Current);
 
         ServiceProvider.ReregisterPluginsService();
         InitializePluginConsumers(pluginManager);
@@ -397,6 +399,19 @@ public partial class App : Avalonia.Application
                     [resolver.Resolve<McpServerHost>(), resolver.Resolve<InternetSourceRefreshService>()],
                     resolver.Resolve<ILogger<AppBackgroundServiceHost>>()), Reuse.Singleton);
             registrator.Register<PluginTranslationRegistry>(Reuse.Singleton);
+            registrator.RegisterDelegate<ConfiguredPluginInstaller>(static resolver => new ConfiguredPluginInstaller(
+                (AppOptionsDocumentRepository)resolver.Resolve<RepositoryManager>().For<AppOptionsDocument>(),
+                resolver.Resolve<HostVersionProvider>(),
+                resolver.Resolve<ILogger<PluginInstallService>>()), Reuse.Singleton);
+            registrator.RegisterDelegate<IPluginPackageInstaller>(
+                static resolver => resolver.Resolve<ConfiguredPluginInstaller>(), Reuse.Singleton,
+                ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+            registrator.RegisterDelegate<IPluginInstallStateSource>(
+                static resolver => resolver.Resolve<ConfiguredPluginInstaller>(), Reuse.Singleton,
+                ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+            registrator.RegisterDelegate<IPluginPackageUninstaller>(
+                static resolver => resolver.Resolve<ConfiguredPluginInstaller>(), Reuse.Singleton,
+                ifAlreadyRegistered: IfAlreadyRegistered.Replace);
             registrator.Register<PluginMarketplaceService>(Reuse.Singleton);
             registrator.Register<OpenCatalogState>(Reuse.Singleton);
             registrator.Register<CatalogApiAdapter>(Reuse.Singleton);

@@ -9,6 +9,7 @@ using Avalonia.Platform.Storage;
 using DryIoc;
 using Microsoft.Extensions.Logging;
 using SkyCD.App.Icons;
+using SkyCD.App.Plugins;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Plugin.Host.Media;
@@ -389,7 +390,9 @@ public partial class MainWindow
                 // The tree walk and metadata reads are the slow part and leave live plugin state alone;
                 // the swap below stays on the UI thread with the list it rebuilds.
                 var discovery = await Task.Run(
-                    () => pluginManager.BuildDiscovery(pluginPath, hostVersionProvider.Current, cancellationToken),
+                    () => pluginManager.BuildDiscovery(
+                        PluginRuntimeSynchronizer.IncludeLegacyMarketplaceFolder(pluginPath),
+                        hostVersionProvider.Current, cancellationToken),
                     cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 pluginManager.ApplyDiscovery(discovery);

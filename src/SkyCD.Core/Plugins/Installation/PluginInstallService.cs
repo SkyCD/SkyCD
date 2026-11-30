@@ -778,7 +778,7 @@ public sealed class PluginInstallService(
     {
         logger.LogWarning(exception, "Could not stage plugin {PluginId} in {StagingRoot}", pluginId, layout.StagingRoot);
         return Failure(PluginInstallFailureReason.DestinationUnavailable,
-            $"Plugin '{pluginId}' could not be staged. Check that SkyCD can read and write its plugin folders.",
+            $"Plugin '{pluginId}' could not be staged in '{layout.StagingRoot}'. {exception.Message}",
             pluginId);
     }
 

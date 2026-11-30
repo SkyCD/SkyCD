@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
@@ -40,7 +41,8 @@ public sealed class PluginRuntimeSynchronizer(
     /// <summary>Re-discovers plugins from the configured folder and rebuilds the plugin runtime services.</summary>
     public FileFormatManager Synchronize(string? configuredPluginPath)
     {
-        pluginManager.Discover(ResolveDiscoveryPath(configuredPluginPath), hostVersionProvider.Current);
+        pluginManager.Discover(IncludeLegacyMarketplaceFolder(ResolveDiscoveryPath(configuredPluginPath)),
+            hostVersionProvider.Current);
 
         ReinjectHostApis();
         return ServiceProvider.Resolve<FileFormatManager>();
@@ -96,7 +98,9 @@ public sealed class PluginRuntimeSynchronizer(
     /// <summary>Configured plugin folder when it exists, otherwise the first host default that does.</summary>
     public static string ResolveDiscoveryPath(string? configuredPath)
     {
-        if (!string.IsNullOrWhiteSpace(configuredPath) && Directory.Exists(configuredPath))
+        if (!string.IsNullOrWhiteSpace(configuredPath) && configuredPath
+                .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Any(Directory.Exists))
         {
             return configuredPath;
         }
@@ -115,5 +119,13 @@ public sealed class PluginRuntimeSynchronizer(
         }
 
         return configuredPath ?? string.Empty;
+    }
+
+    internal static string IncludeLegacyMarketplaceFolder(string? configuredPath)
+    {
+        var legacy = PluginServiceRegistrator.CreatePluginInstallLayout().PluginRoot;
+        return Directory.Exists(legacy)
+            ? string.Join(Path.PathSeparator, configuredPath, legacy)
+            : configuredPath ?? string.Empty;
     }
 }
