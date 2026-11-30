@@ -9,7 +9,7 @@ every source can be installed, disabled, replaced and versioned on its own.
 
 `IOnlineMetadataSourceCapability` (namespace `SkyCD.SDK.Capabilities.Media`) exposes:
 
-- a stable `SourceId` (`wikipedia`, `imdb`, `anidb`, `ann`, `tvcom`), shared with saved
+- a stable `SourceId` (`wikipedia`, `imdb`, `anidb`, `ann`), shared with saved
   generator settings and template variables;
 - a `DisplayName` for diagnostics;
 - the `KnownHosts` it owns, so a pasted URL can be attributed to the right source;
@@ -40,7 +40,6 @@ contact a source.
 | `SkyCD.Plugin.Metadata.Imdb` | `imdb` | `imdb.com` | JSON-LD/Open Graph: title, genre, year, runtime, director, cast, rating, original title |
 | `SkyCD.Plugin.Metadata.AniDb` | `anidb` | `anidb.net`, `anidb.info` | meta/JSON-LD plus infobox: type, episodes, runtime, studio, staff, synopsis |
 | `SkyCD.Plugin.Metadata.AnimeNewsNetwork` | `ann` | `animenewsnetwork.com` | meta/JSON-LD plus profile table: type, episodes, runtime, studio, staff, synopsis |
-| `SkyCD.Plugin.Metadata.TvCom` | `tvcom` | `tv.com`, `cbs.com` | meta/JSON-LD with heading and summary fallbacks: genre, year, episodes, cast |
 
 A pasted URL on an owned host is fetched directly; otherwise the source's search endpoint is
 queried with the entry title. HTML parsing uses AngleSharp (MIT), the same parser the
