@@ -22,6 +22,28 @@ public class GenDescTemplatesViewModelTests
         new(templateKind, directory);
 
     [Fact]
+    public void CategoryMimeEditsApplyToEveryLanguageInThatSiteAndCategory()
+    {
+        using var workspace = new TestWorkspace();
+        var viewModel = new GenDescTemplatesViewModel(TemplateInfo.DescriptionKind, workspace.Root, new TestMimeRegistry());
+        var site = Assert.Single(viewModel.TemplateTree);
+        viewModel.SelectedTreeNode = Assert.Single(site.Children, node => node.Category == "movie");
+        Assert.True(viewModel.IsEditingCategory);
+
+        viewModel.CategoryMimeSearch = "matroska";
+        var matroska = Assert.Single(viewModel.VisibleCategoryMimeChoices);
+        Assert.True(matroska.IsSelected);
+        matroska.IsSelected = false;
+        Assert.True(viewModel.SaveDrafts());
+
+        var templates = TemplateStore.Load(workspace.Root).ForKind(TemplateInfo.DescriptionKind);
+        Assert.All(templates.Where(template => template.Category == "movie"),
+            template => Assert.DoesNotContain("video/x-matroska", template.MimeList));
+        Assert.All(templates.Where(template => template.Category == "tv"),
+            template => Assert.Contains("video/x-matroska", template.MimeList));
+    }
+
+    [Fact]
     public void LegacyExtensionFilterIsPreservedUntilTheMimeSelectionChanges()
     {
         using var workspace = new TestWorkspace();

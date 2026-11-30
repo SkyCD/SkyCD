@@ -102,7 +102,7 @@ public sealed class TemplateStore
             var path = Path.Combine(userDirectory, template.Id + ".tpl");
             if (File.Exists(path))
             {
-                if (template.IsNfo && NfoTemplateInheritance.UsesLayout(template.Body) &&
+                if ((template.IsNfo || template.Kind == TemplateInfo.NfoLayoutKind) &&
                     BuiltInTemplates.IsUntouchedLegacyNfo(TemplateInfo.Parse(File.ReadAllText(path), template.Id)))
                 {
                     File.WriteAllText(path, template.ToFileContent());

@@ -64,7 +64,15 @@ public sealed class GenDescOptionsTests
                 Assert.Contains(editor, window.GetVisualDescendants());
                 Assert.IsType<Border>(editor.GetVisualParent());
                 var mimeTypes = Assert.IsAssignableFrom<Control>(view.FindControl<Control>("TemplateMimeTypes"));
+                Assert.False(mimeTypes.IsEffectivelyVisible);
+                var selectedTemplate = tree.SelectedItem;
+                var site = Assert.Single(tree.Items);
+                var category = Assert.IsAssignableFrom<System.Collections.IEnumerable>(
+                    site!.GetType().GetProperty("Children")!.GetValue(site)).Cast<object>().First();
+                tree.SelectedItem = category;
                 Assert.True(mimeTypes.IsEffectivelyVisible);
+                Assert.False(editor.IsEffectivelyVisible);
+                tree.SelectedItem = selectedTemplate;
                 Assert.True(preview.IsEffectivelyVisible);
                 Assert.True(preview.TranslatePoint(default, view)!.Value.Y > editor.TranslatePoint(default, view)!.Value.Y);
                 Assert.NotEmpty(editor.GetVisualChildren());

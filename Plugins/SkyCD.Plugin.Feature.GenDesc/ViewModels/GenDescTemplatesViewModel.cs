@@ -55,6 +55,64 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
     }
 
     [ObservableProperty] private IReadOnlyList<MultiSelectOptionItem> mimeChoices = [];
+    [ObservableProperty] private IReadOnlyList<MultiSelectOptionItem> visibleCategoryMimeChoices = [];
+    [ObservableProperty] private string categoryMimeSearch = string.Empty;
+    private IReadOnlyList<MultiSelectOptionItem> categoryMimeChoices = [];
+
+    partial void OnCategoryMimeSearchChanged(string value) =>
+        VisibleCategoryMimeChoices = categoryMimeChoices.Where(item =>
+            item.Label.Contains(value.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
+
+    private IEnumerable<TemplateInfo> TemplatesInCategory(GenDescTemplateTreeNode category) =>
+        Templates.Where(template => template.Site == category.Site && template.Category == category.Category)
+            .Select(template => drafts.GetValueOrDefault(template.Id, template));
+
+    private void LoadCategoryMimeChoices(GenDescTemplateTreeNode category)
+    {
+        foreach (var choice in categoryMimeChoices)
+        {
+            choice.PropertyChanged -= OnCategoryMimeChoiceChanged;
+        }
+
+        var registered = mimeTypes?.GetMimeTypes() ?? [];
+        var templates = TemplatesInCategory(category).ToArray();
+        var selected = templates.SelectMany(template => template.MimeList).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var extensions = templates.Where(template => template.MimeList.Count == 0)
+            .SelectMany(template => template.ExtensionList).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        selected.UnionWith(registered.Where(row => row.Extensions.Any(extensions.Contains)).Select(row => row.MimeType));
+        categoryMimeChoices = registered.Select(row => row.MimeType)
+            .Concat(registered.Select(row => row.MimeType[..row.MimeType.IndexOf('/')] + "/*"))
+            .Concat(selected).Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(selected.Contains).ThenBy(label => label, StringComparer.OrdinalIgnoreCase)
+            .Select(label => new MultiSelectOptionItem { Label = label, IsSelected = selected.Contains(label) }).ToArray();
+        foreach (var choice in categoryMimeChoices)
+        {
+            choice.PropertyChanged += OnCategoryMimeChoiceChanged;
+        }
+
+        OnCategoryMimeSearchChanged(CategoryMimeSearch);
+    }
+
+    private void OnCategoryMimeChoiceChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(MultiSelectOptionItem.IsSelected) || SelectedTreeNode is not { IsCategory: true } category)
+        {
+            return;
+        }
+
+        var selected = string.Join(' ', categoryMimeChoices.Where(item => item.IsSelected).Select(item => item.Label));
+        foreach (var template in TemplatesInCategory(category).ToArray())
+        {
+            drafts[template.Id] = template with { MimeTypes = selected, Extensions = string.Empty };
+            if (template.Id == EditorId)
+            {
+                EditorMime = selected;
+                EditorExtensions = string.Empty;
+            }
+        }
+
+        StatusText = LocalizationService.Current.Get(GenDescKeys.DraftPending);
+    }
 
     public bool HasLegacyExtensionFilter => !string.IsNullOrWhiteSpace(EditorExtensions);
 
@@ -115,6 +173,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
     public bool IsNfoPage => templateKind == TemplateInfo.NfoKind;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EditorBreadcrumb))]
     private bool isEditingSiteLayout;
 
     [ObservableProperty]
@@ -126,22 +185,35 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
     private IReadOnlyList<GenDescTemplateTreeNode> templateTree = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEditingCategory))]
     private GenDescTemplateTreeNode? selectedTreeNode;
+
+    public bool IsEditingCategory => SelectedTreeNode?.IsCategory == true;
 
     [ObservableProperty]
     private TemplateInfo? selectedTemplate;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EditorBreadcrumb))]
     private string editorId = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EditorBreadcrumb))]
     private string editorCategory = TemplateInfo.GeneralCategory;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EditorBreadcrumb))]
     private string editorLanguage = "en";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EditorBreadcrumb))]
     private string editorSite = TemplateInfo.DefaultSite;
+
+    public string EditorBreadcrumb => IsEditingSiteLayout
+        ? EditorSite
+        : string.Join(" › ", EditorSite, CategoryTitle(EditorCategory),
+            LanguageNames.GetValueOrDefault(EditorLanguage, EditorLanguage)) +
+            (EditorId.Length > 0 && store.Find(EditorId) is null ? " › " + EditorId : string.Empty);
 
     [ObservableProperty]
     private string editorVersion = "1";
@@ -215,6 +287,16 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
         SelectedTemplate = value.Template;
         syncingTreeSelection = false;
 
+        if (value.IsCategory)
+        {
+            CaptureDraft();
+            CategoryMimeSearch = string.Empty;
+            LoadCategoryMimeChoices(value);
+            StatusText = string.Empty;
+            ErrorText = string.Empty;
+            return;
+        }
+
         if (IsNfoPage && value.Category is null)
         {
             CaptureDraft();
@@ -247,14 +329,16 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
         EditorLanguage = section?.Language ?? "en";
         EditorSite = section?.Site ?? TemplateInfo.DefaultSite;
         EditorVersion = "1";
-        EditorMime = string.Empty;
+        EditorMime = section is { IsCategory: true }
+            ? string.Join(' ', categoryMimeChoices.Where(choice => choice.IsSelected).Select(choice => choice.Label))
+            : string.Empty;
         EditorExtensions = string.Empty;
         editorBaseline = null;
         IsEditingSiteLayout = false;
         EditorBody = IsNfoPage
             ? "{{ default(\"Title\", Name) }}{{ if Year }} ({{ Year }}){{ end }}\n\n{{ if has(\"Plot\") }}{{ Plot }}{{ end }}\n"
             : "[b]{{ default(\"Title\", Name) }}{{ if Year }} ({{ Year }}){{ end }}[/b]\n\n{{ if has(\"Plot\") }}{{ Plot }}{{ end }}\n";
-        StatusText = string.Empty;
+        StatusText = LocalizationService.Current.Get(GenDescKeys.DraftPending);
         ErrorText = string.Empty;
         UpdatePreview();
     }
@@ -280,7 +364,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
         EditorExtensions = template.Extensions;
         editorBaseline = null;
         EditorBody = template.Body;
-        StatusText = string.Empty;
+        StatusText = LocalizationService.Current.Get(GenDescKeys.DraftPending);
         ErrorText = string.Empty;
         UpdatePreview();
     }
@@ -495,7 +579,8 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
                         IsExpanded: string.Equals(site.Key, selected?.Site, StringComparison.OrdinalIgnoreCase) &&
                             string.Equals(category.Key, selected?.Category, StringComparison.OrdinalIgnoreCase)))
                     .OrderBy(node => node.Title, StringComparer.CurrentCultureIgnoreCase)
-                    .ToArray(), IsExpanded: string.Equals(site.Key, selected?.Site, StringComparison.OrdinalIgnoreCase)))
+                    .ToArray(), IsExpanded: string.Equals(site.Key, selected?.Site, StringComparison.OrdinalIgnoreCase),
+                IsSiteLayout: IsNfoPage))
             .OrderByDescending(node => node.Site == TemplateInfo.DefaultSite)
             .ThenBy(node => node.Title, StringComparer.CurrentCultureIgnoreCase)
             .ToArray();

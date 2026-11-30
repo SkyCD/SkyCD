@@ -11,4 +11,10 @@ public sealed record GenDescTemplateTreeNode(
     IReadOnlyList<GenDescTemplateTreeNode> Children,
     TemplateInfo? Template = null,
     bool IsExpanded = true,
-    string? LanguageFlag = null);
+    string? LanguageFlag = null,
+    bool IsSiteLayout = false)
+{
+    public bool HasActions => Template is not null || IsSiteLayout;
+    public bool IsCategory => Category is not null && Language is null;
+    public bool IsTemplate => Template is not null;
+}

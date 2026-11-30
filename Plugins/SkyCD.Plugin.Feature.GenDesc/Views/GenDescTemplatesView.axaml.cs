@@ -13,8 +13,11 @@ using AvaloniaEdit;
 using AvaloniaEdit.CodeCompletion;
 using AvaloniaEdit.TextMate;
 using SkyCD.Plugin.Feature.GenDesc.Parsing;
+using SkyCD.Plugin.Feature.GenDesc.Localization;
 using SkyCD.Plugin.Feature.GenDesc.Rendering;
 using SkyCD.Plugin.Feature.GenDesc.ViewModels;
+using SkyCD.UI.Controls.Dialogs;
+using SkyCD.UI.Localization;
 using TextMateSharp.Grammars;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Views;
@@ -248,8 +251,69 @@ public partial class GenDescTemplatesView : UserControl
     private async void OnImportClick(object? sender, RoutedEventArgs e) =>
         await InvokeAsync(viewModel => viewModel.ImportAsync(CreatePicker()));
 
-    private async void OnExportClick(object? sender, RoutedEventArgs e) =>
-        await InvokeAsync(viewModel => viewModel.ExportAsync(CreatePicker()));
+    private void OnNewClick(object? sender, RoutedEventArgs e)
+    {
+        observed?.NewCommand.Execute(null);
+        editor?.TextArea.Focus();
+    }
+
+    private void OnTemplateActionsClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: GenDescTemplateTreeNode node } button ||
+            observed is not { } viewModel)
+        {
+            return;
+        }
+
+        var menu = new MenuFlyout();
+        if (node.Template is not null)
+        {
+            var duplicate = new MenuItem { Header = LocalizationService.Current.Get(GenDescKeys.Duplicate) };
+            duplicate.Click += (_, _) =>
+            {
+                viewModel.SelectedTreeNode = node;
+                viewModel.DuplicateCommand.Execute(null);
+                editor?.TextArea.Focus();
+            };
+            menu.Items.Add(duplicate);
+        }
+
+        var export = new MenuItem { Header = LocalizationService.Current.Get(GenDescKeys.Export) };
+        export.Click += async (_, _) =>
+        {
+            viewModel.SelectedTreeNode = node;
+            await viewModel.ExportAsync(CreatePicker());
+        };
+        menu.Items.Add(export);
+
+        if (node.Template is not null)
+        {
+            var delete = new MenuItem { Header = LocalizationService.Current.Get(GenDescKeys.Delete) };
+            delete.Click += async (_, _) =>
+            {
+                if (TopLevel.GetTopLevel(this) is Window owner &&
+                    await QuestionDialog.ShowAsync(owner, LocalizationService.Current.Get(GenDescKeys.Delete),
+                        LocalizationService.Current.Format(GenDescKeys.ConfirmDelete, node.Title)))
+                {
+                    viewModel.SelectedTreeNode = node;
+                    viewModel.DeleteCommand.Execute(null);
+                }
+            };
+            menu.Items.Add(delete);
+        }
+
+        menu.ShowAt(button);
+    }
+
+    private async void OnDiscardClick(object? sender, RoutedEventArgs e)
+    {
+        if (observed is { } viewModel && TopLevel.GetTopLevel(this) is Window owner &&
+            await QuestionDialog.ShowAsync(owner, LocalizationService.Current.Get(GenDescKeys.Reload),
+                LocalizationService.Current.Get(GenDescKeys.ConfirmDiscard)))
+        {
+            viewModel.ReloadCommand.Execute(null);
+        }
+    }
 
     private IGenDescFilePicker? CreatePicker() =>
         TopLevel.GetTopLevel(this) is { } topLevel ? new AvaloniaGenDescFilePicker(topLevel) : null;

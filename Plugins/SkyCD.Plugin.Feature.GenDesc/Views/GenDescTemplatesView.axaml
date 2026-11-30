@@ -3,7 +3,8 @@
              xmlns:converters="using:Avalonia.Data.Converters"
              xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
              xmlns:l="clr-namespace:SkyCD.Plugin.Feature.GenDesc.Localization"
-             xmlns:multiSelect="clr-namespace:SkyCD.UI.Controls.Selectors.MultiSelectDropdown;assembly=SkyCD.UI"
+             xmlns:iconPacks="https://github.com/MahApps/IconPacks.Avalonia"
+             xmlns:lucide="clr-namespace:IconPacks.Avalonia.Lucide;assembly=IconPacks.Avalonia.Lucide"
              xmlns:vm="clr-namespace:SkyCD.Plugin.Feature.GenDesc.ViewModels"
              xmlns:ae="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
              x:Class="SkyCD.Plugin.Feature.GenDesc.Views.GenDescTemplatesView"
@@ -22,19 +23,12 @@
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
     </UserControl.Styles>
-    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="{DynamicResource SkySpaceSm}">
-        <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-            <TextBlock Text="{i18n:Translate {x:Static l:GenDescKeys.MimeTypes}}" />
-            <multiSelect:MultiSelectDropdown x:Name="TemplateMimeTypes" ItemsSource="{Binding MimeChoices}" GroupSelections="True"
-                                              IsEnabled="{Binding !IsEditingSiteLayout}"
-                                              PlaceholderText="{i18n:Translate {x:Static l:GenDescKeys.SearchMimeTypes}}"
-                                              AutomationProperties.Name="{i18n:Translate {x:Static l:GenDescKeys.MimeTypes}}" />
-        </StackPanel>
-
-        <Grid Grid.Row="1" ColumnSpacing="{DynamicResource SkySpaceMd}">
+    <Grid RowDefinitions="*,Auto" RowSpacing="{DynamicResource SkySpaceSm}">
+        <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="{DynamicResource SkyGenDescTemplateTreeWidth}" />
-                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="{DynamicResource SkyGenDescTemplateTreeWidth}" MinWidth="120" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" MinWidth="160" />
             </Grid.ColumnDefinitions>
             <DockPanel Grid.Column="0">
                 <TextBlock DockPanel.Dock="Top"
@@ -42,6 +36,12 @@
                            FontWeight="SemiBold"
                            ToolTip.Tip="{Binding TemplateDirectory}"
                            Margin="{DynamicResource SkyGapBottomXs}" />
+                <WrapPanel DockPanel.Dock="Top" ItemSpacing="{DynamicResource SkySpaceXs}"
+                           LineSpacing="{DynamicResource SkySpaceXs}" Margin="{DynamicResource SkyGapBottomXs}">
+                    <Button Content="{i18n:Translate {x:Static l:GenDescKeys.New}}" Click="OnNewClick"
+                            ToolTip.Tip="{i18n:Translate {x:Static l:GenDescKeys.OptionsHint}}" />
+                    <Button Content="{i18n:Translate {x:Static l:GenDescKeys.Import}}" Click="OnImportClick" />
+                </WrapPanel>
                 <TreeView ItemsSource="{Binding TemplateTree}"
                           SelectedItem="{Binding SelectedTreeNode, Mode=TwoWay}"
                           ScrollViewer.VerticalScrollBarVisibility="Auto"
@@ -54,24 +54,65 @@
                     </TreeView.Styles>
                     <TreeView.ItemTemplate>
                         <TreeDataTemplate x:DataType="vm:GenDescTemplateTreeNode" ItemsSource="{Binding Children}">
-                            <Grid ColumnDefinitions="Auto,*" ToolTip.Tip="{Binding Title}"
+                            <Grid ColumnDefinitions="Auto,Auto,*,Auto" ToolTip.Tip="{Binding Title}"
                                   Classes.language="{Binding LanguageFlag, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}">
-                                <ContentControl Content="{Binding LanguageFlag}"
+                                <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Folder}"
+                                                           IsVisible="{Binding IsCategory}"
+                                                           Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}"
+                                                           Margin="{DynamicResource SkyGapXXs}" VerticalAlignment="Center" />
+                                <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.FileCode}"
+                                                           IsVisible="{Binding IsTemplate}"
+                                                           Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}"
+                                                           Margin="{DynamicResource SkyGapXXs}" VerticalAlignment="Center" />
+                                <ContentControl Grid.Column="1" Content="{Binding LanguageFlag}"
                                                 ContentTemplate="{DynamicResource GenDescLanguageFlagTemplate}"
                                                 IsVisible="{Binding LanguageFlag, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
                                                 Margin="{DynamicResource SkyGapXXs}"
                                                 VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="1" Text="{Binding Title}"
+                                <TextBlock Grid.Column="2" Text="{Binding Title}"
                                            VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <Button Grid.Column="3" Content="⋯" IsVisible="{Binding HasActions}"
+                                        Background="Transparent" BorderThickness="0"
+                                        Padding="{DynamicResource SkyGapXXs}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static l:GenDescKeys.TemplateActions}}"
+                                        ToolTip.Tip="{i18n:Translate {x:Static l:GenDescKeys.TemplateActions}}"
+                                        Click="OnTemplateActionsClick" />
                             </Grid>
                         </TreeDataTemplate>
                     </TreeView.ItemTemplate>
                 </TreeView>
             </DockPanel>
 
-            <Grid Grid.Column="1" RowDefinitions="*,Auto,*">
+            <GridSplitter Grid.Column="1" Width="{DynamicResource SkySpaceSm}"
+                          VerticalAlignment="Stretch" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
+                          Background="{DynamicResource ThemeBorderMidBrush}" />
+            <Grid Grid.Column="2" IsVisible="{Binding IsEditingCategory}"
+                  RowDefinitions="Auto,Auto,*" RowSpacing="{DynamicResource SkySpaceXs}"
+                  Margin="{DynamicResource SkyGapXXs}">
+                <StackPanel>
+                    <TextBlock Text="{i18n:Translate {x:Static l:GenDescKeys.MimeTypes}}" FontWeight="SemiBold" />
+                    <TextBlock Text="{i18n:Translate {x:Static l:GenDescKeys.CategoryMimeHint}}" TextWrapping="Wrap" />
+                </StackPanel>
+                <TextBox Grid.Row="1" Text="{Binding CategoryMimeSearch, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         PlaceholderText="{i18n:Translate {x:Static l:GenDescKeys.SearchMimeTypes}}" />
+                <ListBox Grid.Row="2" x:Name="TemplateMimeTypes" ItemsSource="{Binding VisibleCategoryMimeChoices}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <CheckBox Content="{Binding Label}" IsChecked="{Binding IsSelected, Mode=TwoWay}" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+            <Grid Grid.Column="2" IsVisible="{Binding !IsEditingCategory}" RowDefinitions="*,Auto,*"
+                  Margin="{DynamicResource SkyGapXXs}">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Top" Margin="{DynamicResource SkyGapBottomXs}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Click="OnDiscardClick"
+                                    Content="{i18n:Translate {x:Static l:GenDescKeys.Reload}}" />
+                            <TextBlock Text="{Binding EditorBreadcrumb}" ToolTip.Tip="{Binding EditorBreadcrumb}"
+                                       FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
                         <TextBlock FontWeight="SemiBold" IsVisible="{Binding !IsEditingSiteLayout}"
                                    Text="{i18n:Translate {x:Static l:GenDescKeys.Body}}" />
                         <TextBlock FontWeight="SemiBold" IsVisible="{Binding IsEditingSiteLayout}"
@@ -91,7 +132,7 @@
                 </DockPanel>
                 <GridSplitter Grid.Row="1" Height="{DynamicResource SkySpaceSm}"
                               HorizontalAlignment="Stretch" ResizeDirection="Rows"
-                              Background="{DynamicResource ThemeControlMidBrush}" />
+                              Background="{DynamicResource ThemeBorderMidBrush}" />
                 <DockPanel Grid.Row="2">
                     <TextBlock DockPanel.Dock="Top" FontWeight="SemiBold" Margin="{DynamicResource SkyGapYXs}"
                                Text="{i18n:Translate {x:Static l:GenDescKeys.Preview}}" />
@@ -112,17 +153,7 @@
             </Grid>
         </Grid>
 
-        <StackPanel Grid.Row="2" Spacing="{DynamicResource SkySpaceXs}">
-            <WrapPanel HorizontalAlignment="Right" ItemSpacing="{DynamicResource SkySpaceSm}"
-                       LineSpacing="{DynamicResource SkySpaceXs}">
-                <Button Content="{i18n:Translate {x:Static l:GenDescKeys.New}}" Command="{Binding NewCommand}"
-                        ToolTip.Tip="{i18n:Translate {x:Static l:GenDescKeys.OptionsHint}}" />
-                <Button Content="{i18n:Translate {x:Static l:GenDescKeys.Duplicate}}" Command="{Binding DuplicateCommand}" />
-                <Button Content="{i18n:Translate {x:Static l:GenDescKeys.Delete}}" Command="{Binding DeleteCommand}" />
-                <Button Content="{i18n:Translate {x:Static l:GenDescKeys.Import}}" Click="OnImportClick" />
-                <Button Content="{i18n:Translate {x:Static l:GenDescKeys.Export}}" Click="OnExportClick" />
-                <Button Content="{i18n:Translate {x:Static l:GenDescKeys.Reload}}" Command="{Binding ReloadCommand}" />
-            </WrapPanel>
+        <StackPanel Grid.Row="1" Spacing="{DynamicResource SkySpaceXs}">
             <TextBlock Text="{Binding StatusText}"
                        IsVisible="{Binding StatusText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
                        Foreground="{DynamicResource ThemeForegroundLowBrush}"
