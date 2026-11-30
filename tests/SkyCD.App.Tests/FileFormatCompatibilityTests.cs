@@ -171,7 +171,7 @@ public sealed class FileFormatCompatibilityTests
         new SkyCD.Plugin.FileFormat.Playlist.Pls.PlsCatalogPlugin(),
         new SkyCD.Plugin.FileFormat.Playlist.Xspf.XspfCatalogPlugin(),
         new SkyCD.Plugin.FileFormat.Tar.TarArchiveIndexPlugin(),
-        new SkyCD.Plugin.FileFormat.Html.HtmlCatalogExportPlugin(),
-        new SkyCD.Plugin.FileFormat.Markdown.MarkdownCatalogExportPlugin()
+        new SkyCD.Plugin.FileFormat.Html.Export.HtmlCatalogExportPlugin(),
+        new SkyCD.Plugin.FileFormat.Markdown.Export.MarkdownCatalogExportPlugin()
     ];
 }

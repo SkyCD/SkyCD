@@ -37,6 +37,9 @@ Feature / domain roles — what the plugin adds to the application when it is no
 `<Subject>` is the format, product, brand or feature the plugin handles (`Zip`, `EBook`, `Audio`,
 `WinCatalog`, `MotionDetector`, `Tar`). It can be a generation marker plus format (`Legacy.Scd`).
 `<Variant>` distinguishes supplementary assemblies of the same subject (`Xml`, `Csv`, `Native`).
+Use `.Export` for file-format assemblies dedicated to export, for example
+`SkyCD.Plugin.FileFormat.Html.Export` and `SkyCD.Plugin.FileFormat.Xml.Export`.
+Assemblies that also read or save catalogs keep their format name.
 
 ## Multi-capability assemblies
 
