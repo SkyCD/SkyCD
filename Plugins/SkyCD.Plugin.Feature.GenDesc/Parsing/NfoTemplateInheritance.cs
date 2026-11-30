@@ -9,7 +9,7 @@ namespace SkyCD.Plugin.Feature.GenDesc.Parsing;
 
 internal static partial class NfoTemplateInheritance
 {
-    internal const string StarterLayout = "{{ block header }}\n{{ Title }}\n{{ endblock }}\n\n{{ block body }}\n{{ endblock }}\n";
+    internal const string StarterLayout = "  {{ block header }}\n{{ Title }}\n{{ endblock }}\n\n  {{ block body }}\n{{ endblock }}\n";
 
     public static bool UsesLayout(string source) => ExtendsDirective().IsMatch(source);
 

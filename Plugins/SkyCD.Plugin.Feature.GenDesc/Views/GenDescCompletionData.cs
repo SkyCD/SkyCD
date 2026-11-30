@@ -1,4 +1,5 @@
 using System;
+using Avalonia.Controls;
 using Avalonia.Media;
 using AvaloniaEdit.CodeCompletion;
 using AvaloniaEdit.Document;
@@ -10,7 +11,21 @@ internal sealed class GenDescCompletionData(string text) : ICompletionData
 {
     public IImage? Image => null;
     public string Text => text;
-    public object Content => Text;
+    public object Content
+    {
+        get
+        {
+            if (text is not ("if" or "else" or "end" or "for" or "in" or "true" or "false" or "null" or
+                "extends" or "block" or "endblock" or "parent"))
+            {
+                return text;
+            }
+
+            var label = new TextBlock { Text = text };
+            label.Bind(TextBlock.ForegroundProperty, label.GetResourceObservable("ThemeAccentBrush"));
+            return label;
+        }
+    }
     public object? Description => null;
     public double Priority => 0;
 

@@ -15,4 +15,6 @@ public sealed record GenDescTemplateTreeNode(
     bool IsSiteLayout = false)
 {
     public bool HasActions => Template is not null || IsSiteLayout;
+    public bool IsCategory => Category is not null && Language is null;
+    public bool IsTemplate => Template is not null;
 }

@@ -251,6 +251,12 @@ public partial class GenDescTemplatesView : UserControl
     private async void OnImportClick(object? sender, RoutedEventArgs e) =>
         await InvokeAsync(viewModel => viewModel.ImportAsync(CreatePicker()));
 
+    private void OnNewClick(object? sender, RoutedEventArgs e)
+    {
+        observed?.NewCommand.Execute(null);
+        editor?.TextArea.Focus();
+    }
+
     private void OnTemplateActionsClick(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button { DataContext: GenDescTemplateTreeNode node } button ||
@@ -267,6 +273,7 @@ public partial class GenDescTemplatesView : UserControl
             {
                 viewModel.SelectedTreeNode = node;
                 viewModel.DuplicateCommand.Execute(null);
+                editor?.TextArea.Focus();
             };
             menu.Items.Add(duplicate);
         }

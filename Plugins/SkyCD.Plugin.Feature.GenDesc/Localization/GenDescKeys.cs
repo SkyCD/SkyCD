@@ -42,6 +42,8 @@ public static class GenDescKeys
     public const string TemplateActions = Prefix + "TemplateActions";
     public const string ConfirmDelete = Prefix + "ConfirmDelete";
     public const string ConfirmDiscard = Prefix + "ConfirmDiscard";
+    public const string DraftPending = Prefix + "DraftPending";
+    public const string CategoryMimeHint = Prefix + "CategoryMimeHint";
     public const string Saved = Prefix + "Saved";
     public const string Deleted = Prefix + "Deleted";
     public const string Imported = Prefix + "Imported";

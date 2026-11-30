@@ -194,6 +194,14 @@ internal static class BuiltInTemplates
     ];
 
     private static readonly IReadOnlyList<TemplateInfo> Catalog = CreateCatalog();
+    private static readonly IReadOnlyDictionary<string, TemplateInfo> BeforeBlockIndent = Catalog
+        .Where(template => template.IsNfo || template.Kind == TemplateInfo.NfoLayoutKind)
+        .Select(template => template with
+        {
+            Body = (template.Body.StartsWith("  {{ block ", StringComparison.Ordinal) ? template.Body[2..] : template.Body)
+                .Replace("\n  {{ block ", "\n{{ block ", StringComparison.Ordinal)
+        })
+        .ToDictionary(template => template.Id, StringComparer.OrdinalIgnoreCase);
     private static readonly IReadOnlyDictionary<string, TemplateInfo> LegacyNfos = Categories
         .SelectMany(category => new[]
         {
@@ -205,7 +213,8 @@ internal static class BuiltInTemplates
     public static IReadOnlyList<TemplateInfo> All() => Catalog;
 
     internal static bool IsUntouchedLegacyNfo(TemplateInfo template) =>
-        LegacyNfos.TryGetValue(template.Id, out var legacy) && template == legacy;
+        (LegacyNfos.TryGetValue(template.Id, out var legacy) && template == legacy) ||
+        (BeforeBlockIndent.TryGetValue(template.Id, out var unindented) && template == unindented);
 
     private static IReadOnlyList<TemplateInfo> CreateCatalog()
     {
@@ -220,14 +229,14 @@ internal static class BuiltInTemplates
 
         templates.Add(new TemplateInfo(DefaultLayoutId, TemplateInfo.NfoLayoutKind, TemplateInfo.GeneralCategory,
             "en", TemplateInfo.DefaultSite, "1", string.Empty, string.Empty,
-            "{{ block header }}\n" + NfoHeader + "{{ endblock }}\n" +
-            "{{ block body }}\n{{ endblock }}\n{{ block footer }}\n{{ endblock }}"));
+            "  {{ block header }}\n" + NfoHeader + "{{ endblock }}\n" +
+            "  {{ block body }}\n{{ endblock }}\n  {{ block footer }}\n{{ endblock }}"));
         return templates;
     }
 
     private static TemplateInfo InheritLayout(TemplateInfo template) => template with
     {
-        Body = "{{ extends }}\n{{ block body }}\n" + template.Body[NfoHeader.Length..] + "\n{{ endblock }}"
+        Body = "{{ extends }}\n  {{ block body }}\n" + template.Body[NfoHeader.Length..] + "\n{{ endblock }}"
     };
 
     private static TemplateInfo Create(string kind, Category category, string language, bool lithuanian)
