@@ -3468,6 +3468,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 catalogRepository.Save(stored.Id, stored.WithName(newName));
                 undoManager?.RecordRename(stored, stored.Name, newName);
             });
+            UpdateUndoRedoState();
             return true;
         }
 
