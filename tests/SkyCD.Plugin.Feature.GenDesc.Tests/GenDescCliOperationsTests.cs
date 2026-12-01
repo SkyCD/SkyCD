@@ -56,6 +56,42 @@ public class GenDescCliOperationsTests
         Assert.True(File.Exists(target));
     }
 
+    [Theory]
+    [InlineData("Release.nfo", false)]
+    [InlineData("Release.nfo", true)]
+    [InlineData("Release.NFO", true)]
+    public async Task InferredOutputCannotOverwriteTheSourceNfo(string fileName, bool force)
+    {
+        using var workspace = new TestWorkspace();
+        var source = workspace.GetPath(fileName);
+        await File.WriteAllTextAsync(source, "handwritten NFO");
+        var stderr = new StringWriter();
+
+        var exit = await GenDescCliOperations.GenerateNfoAsync(source, null, null, "en", null, null,
+            force, false, new StringWriter(), stderr, Templates(workspace));
+
+        Assert.Equal(GenDescCliExitCodes.CommandFailed, exit);
+        Assert.Contains("Specify a different output path", stderr.ToString());
+        Assert.DoesNotContain("--force", stderr.ToString());
+        Assert.Equal("handwritten NFO", await File.ReadAllTextAsync(source));
+    }
+
+    [Fact]
+    public async Task SourceNfoCanBeRenderedToADifferentOutput()
+    {
+        using var workspace = new TestWorkspace();
+        var source = workspace.GetPath("Release.nfo");
+        var target = workspace.GetPath("Generated.nfo");
+        await File.WriteAllTextAsync(source, "handwritten NFO");
+
+        var exit = await GenDescCliOperations.GenerateNfoAsync(source, target, null, "en", null, null,
+            false, false, new StringWriter(), new StringWriter(), Templates(workspace));
+
+        Assert.Equal(GenDescCliExitCodes.Success, exit);
+        Assert.True(File.Exists(target));
+        Assert.Equal("handwritten NFO", await File.ReadAllTextAsync(source));
+    }
+
     [Fact]
     public async Task ExistingOutputRequiresForce()
     {
