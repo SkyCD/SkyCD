@@ -249,6 +249,9 @@ public sealed class TagManagementViewTests : IDisposable
     public void ManagerDialog_ShowItemsUsesSearchContractAndNavigates()
     {
         var fixture = CreateFixture();
+        var sciFiNoir = fixture.Service.CreateTag("SciFi Noir");
+        fixture.Service.AssignTags(["odyssey"], [sciFiNoir.Id]);
+        fixture.Service.AssignTags(["interstellar"], [sciFiNoir.Id]);
         CatalogDocument? navigated = null;
         var dialog = new TagsDialogViewModel(
             fixture.Service,
@@ -264,6 +267,7 @@ public sealed class TagManagementViewTests : IDisposable
 
         var match = Assert.Single(dialog.FilterResults);
         Assert.Equal("interstellar", match.Document.Id);
+        Assert.Equal(LocalizationService.Current.Format(TextKeys.TagFilterMatchCount, 1, "SciFi"), dialog.StatusText);
 
         dialog.SelectedResult = match;
         Dispatcher.UIThread.RunJobs();
