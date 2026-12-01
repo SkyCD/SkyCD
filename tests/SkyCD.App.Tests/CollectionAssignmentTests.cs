@@ -18,6 +18,7 @@ using SkyCD.Presentation.Staging;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.TestSupport;
+using SkyCD.UI.Localization;
 using System.Security.Cryptography;
 using System.Threading;
 using Xunit;
@@ -308,6 +309,46 @@ public sealed class CollectionAssignmentTests : IDisposable
     }
 
     [Fact]
+    public void DynamicCollectionsResolveCurrentContributedFieldsOnEveryEvaluation()
+    {
+        using var stack = CreateStack();
+        stack.Catalog.Save("loaned", Entry("loaned"));
+        stack.Catalog.Save("available", Entry("available"));
+
+        var activeLoanId = "loaned";
+        var field = new ContributedSearchFieldDefinition("loans.active", "Active Loans",
+            document => document.Id == activeLoanId);
+        var enabled = true;
+        var service = new VirtualCollectionService(stack.Catalog, stack.Collections,
+            contributedFieldsFactory: () => enabled ? [field] : []);
+        var predicate = new AdvancedCatalogPredicate
+        {
+            Field = AdvancedCatalogField.Contributed,
+            Key = field.Key,
+            Operator = AdvancedCatalogOperator.IsPresent
+        };
+        var present = new AdvancedCatalogQuery { Root = new CatalogQueryGroup { Predicates = [predicate] } };
+        var missing = present with
+        {
+            Root = new CatalogQueryGroup
+            {
+                Predicates = [predicate with { Operator = AdvancedCatalogOperator.IsMissing }]
+            }
+        };
+        var loaned = service.CreateDynamicCollection("Loaned", present);
+        var available = service.CreateDynamicCollection("Available", missing);
+
+        Assert.Equal("loaned", Assert.Single(service.ResolveEntries(loaned.Id, out _)).Id);
+        Assert.Equal("available", Assert.Single(service.ResolveEntries(available.Id, out _)).Id);
+
+        activeLoanId = "available";
+        Assert.Equal("available", Assert.Single(service.ResolveEntries(loaned.Id, out _)).Id);
+
+        enabled = false;
+        Assert.Empty(service.ResolveEntries(loaned.Id, out _));
+    }
+
+    [Fact]
     public void DynamicQuery_RoundTripsThroughJsonAndSurvivesRestart()
     {
         var query = NameContainsQuery("concert");
@@ -568,6 +609,56 @@ public sealed class CollectionAssignmentTests : IDisposable
     }
 
     [Fact]
+    public async Task SavedSizeSearch_LoadsAndEditsAnExactNumericCriterion()
+    {
+        using var stack = CreateStack();
+        stack.Catalog.Save("lower", new CatalogDocument
+        {
+            Id = "lower",
+            Name = "lower",
+            Type = CatalogDocumentType.File,
+            Size = 9_007_199_254_740_992
+        });
+        stack.Catalog.Save("higher", new CatalogDocument
+        {
+            Id = "higher",
+            Name = "higher",
+            Type = CatalogDocumentType.File,
+            Size = 9_007_199_254_740_993
+        });
+        var collection = stack.Service.CreateDynamicCollection("Exact size", new AdvancedCatalogQuery
+        {
+            Root = new CatalogQueryGroup
+            {
+                Predicates =
+                [
+                    new AdvancedCatalogPredicate
+                    {
+                        Field = AdvancedCatalogField.SizeBytes,
+                        Operator = AdvancedCatalogOperator.Equals,
+                        Value = 9_007_199_254_740_993.0m
+                    }
+                ]
+            }
+        });
+
+        Assert.Equal("higher", Assert.Single(stack.Service.ResolveEntries(collection.Id, out _)).Id);
+
+        using var finder = new AdvancedCatalogFindDialogViewModel(
+            stack.Catalog.GetAll(), savedSearchService: stack.Service);
+        finder.SelectedSavedSearch = collection;
+        finder.LoadSavedSearchCommand.Execute(null);
+        var filter = Assert.Single(finder.Filters);
+        Assert.Equal("9007199254740993.0", filter.ValueText);
+        await finder.SearchAsync();
+        Assert.Equal("higher", Assert.Single(finder.Results).Document.Id);
+
+        filter.ValueText = "9007199254740992 B";
+        finder.UpdateSavedSearchCommand.Execute(null);
+        Assert.Equal("lower", Assert.Single(stack.Service.ResolveEntries(collection.Id, out _)).Id);
+    }
+
+    [Fact]
     public void SavedSearch_MissingScopeDoesNotWidenResults()
     {
         using var stack = CreateStack();
@@ -583,7 +674,8 @@ public sealed class CollectionAssignmentTests : IDisposable
     public async Task SaveCurrentSearchAsCollection_RedoRestoresOriginalDynamicCollection()
     {
         using var stack = CreateStack();
-        stack.Catalog.Save("file", Entry("file"));
+        stack.Catalog.Save("library", new CatalogDocument { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder });
+        stack.Catalog.Save("file", Entry("file", "library"));
         using var viewModel = new MainWindowViewModel(stack.Container.Resolve<RepositoryManager>());
         viewModel.QuickFindQuery = "file";
 
@@ -621,6 +713,128 @@ public sealed class CollectionAssignmentTests : IDisposable
         Assert.Equal(VirtualCollectionKind.Dynamic, restored.Kind);
         Assert.Equal(saved.SavedQueryJson, restored.SavedQueryJson);
         Assert.Equal("file", Assert.Single(stack.Service.ResolveEntries(created.Id, out _)).Id);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SaveCurrentSearchAsCollection_ReopensTheSavedSearchAndKeepsUnrelatedCollections(bool nameTaken)
+    {
+        using var stack = CreateStack();
+        using var viewModel = new MainWindowViewModel(stack.Container.Resolve<RepositoryManager>());
+        viewModel.QuickFindQuery = "Trips";
+        var defaultName = LocalizationService.Current.Format(TextKeys.SavedSearchCollectionName, "Trips");
+        var existing = nameTaken ? stack.Service.CreateCollection(defaultName) : null;
+        OptionsDialogRequestedEventArgs? request = null;
+        viewModel.OptionsRequested += (_, args) => request = args;
+
+        viewModel.SaveCurrentSearchAsCollectionCommand.Execute(null);
+
+        var collection = Assert.Single(stack.Service.GetCollections(), item => item.Kind == VirtualCollectionKind.Dynamic);
+        Assert.Equal(nameTaken ? $"{defaultName} 2" : defaultName, collection.Name);
+        Assert.Equal(collection.Id, request?.Dialog.CollectionsPage?.SelectedCollection?.Id);
+        Assert.True(viewModel.IsDirtyDocument);
+        viewModel.IsDirtyDocument = false;
+        request = null;
+
+        viewModel.SaveCurrentSearchAsCollectionCommand.Execute(null);
+
+        Assert.Equal(collection.Id, request?.Dialog.CollectionsPage?.SelectedCollection?.Id);
+        Assert.Equal(collection.Id, Assert.Single(stack.Service.GetCollections(),
+            item => item.Kind == VirtualCollectionKind.Dynamic).Id);
+        Assert.False(viewModel.IsDirtyDocument);
+
+        await viewModel.UndoCommand.ExecuteAsync(null);
+
+        Assert.DoesNotContain(stack.Service.GetCollections(), item => item.Kind == VirtualCollectionKind.Dynamic);
+        Assert.Equal(existing?.Id, stack.Collections.FindByName(defaultName)?.Id);
+    }
+
+    [Fact]
+    public async Task SavedQuickFind_ReusesTheLiveScopePathAndContributedFieldMatches()
+    {
+        using var stack = CreateStack();
+        foreach (var (id, name, parentId) in new[]
+                 {
+                     ("library", "Library", (string?)null),
+                     ("trips", "Trips", "library"),
+                     ("events", "Events", "library"),
+                     ("archive", "Archive", "trips")
+                 })
+        {
+            stack.Catalog.Save(id, new CatalogDocument
+            {
+                Id = id,
+                Name = name,
+                ParentId = parentId,
+                Type = CatalogDocumentType.Folder
+            });
+        }
+
+        foreach (var (id, parentId) in new[] { ("local", "trips"), ("sibling", "events"), ("nested", "archive") })
+        {
+            stack.Catalog.Save(id, new CatalogDocument
+            {
+                Id = id,
+                Name = "sunset.jpg",
+                ParentId = parentId,
+                Type = CatalogDocumentType.File
+            });
+        }
+
+        using (var store = new CouchbaseMediaCacheStore(stack.Catalog.Collection.Database))
+        {
+            var record = new MediaCacheRecord
+            {
+                Id = MediaCacheRecord.CreateId("sibling-fingerprint", "demo.metadata", "1.0", "Metadata", null, 0),
+                EntryId = "sibling",
+                Fingerprint = "sibling-fingerprint",
+                PluginId = "demo.metadata",
+                PluginVersion = "1.0",
+                Capability = "Metadata",
+                Metadata = [new MediaMetadataValueRecord { Key = "Comments", Type = MediaMetadataType.Text, Text = "lake panorama" }]
+            };
+            store.Save(new MediaCachePayload(record.WithRecalculatedSizes()));
+        }
+
+        using var viewModel = new MainWindowViewModel(stack.Container.Resolve<RepositoryManager>());
+        viewModel.SelectedTreeNode = Assert.Single(viewModel.TreeNodes.Single(node => node.Key == "library").Children,
+            node => node.Key == "trips");
+        OptionsDialogRequestedEventArgs? request = null;
+        viewModel.OptionsRequested += (_, args) => request = args;
+
+        await AssertSavedMatchesAsync("sunset", wholeCatalog: false, ["local"]);
+        await AssertSavedMatchesAsync("Trips /", wholeCatalog: true, ["archive", "local", "nested"]);
+        await AssertSavedMatchesAsync("lake panorama", wholeCatalog: true, ["sibling"]);
+
+        async Task AssertSavedMatchesAsync(string text, bool wholeCatalog, string[] expectedIds)
+        {
+            viewModel.SearchWholeCatalog = wholeCatalog;
+            viewModel.QuickFindQuery = text;
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            while (!ReadLiveIds().SequenceEqual(expectedIds))
+            {
+                await Task.Delay(10, timeout.Token);
+            }
+
+            request = null;
+            viewModel.SaveCurrentSearchAsCollectionCommand.Execute(null);
+
+            Assert.NotNull(request);
+            var page = Assert.IsType<CollectionsDialogViewModel>(request.Dialog.CollectionsPage);
+            Assert.Equal(expectedIds, page.Members.Select(member => member.Id).Order(StringComparer.Ordinal));
+
+            using var advanced = viewModel.CreateAdvancedCatalogFindDialogViewModel();
+            advanced.SelectedSavedSearch = Assert.Single(advanced.SavedSearches, search => search.Id == page.SelectedCollection?.Id);
+            advanced.LoadSavedSearchCommand.Execute(null);
+            await advanced.SearchAsync();
+            Assert.Equal(expectedIds, advanced.Results.Select(result => result.Document.Id).Order(StringComparer.Ordinal));
+
+            string[] ReadLiveIds() => (wholeCatalog
+                    ? viewModel.QuickFindResults.Select(result => result.Document.Id)
+                    : viewModel.VisibleBrowserItems.Select(item => item.Id))
+                .Order(StringComparer.Ordinal).ToArray();
+        }
     }
 
     [Fact]

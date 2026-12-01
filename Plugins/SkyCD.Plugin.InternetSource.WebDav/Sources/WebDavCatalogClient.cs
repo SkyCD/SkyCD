@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Threading;
@@ -265,6 +266,7 @@ internal sealed class WebDavRemoteSession : IRemoteCatalogSession
 
         var requestUri = WebDavCatalogConnector.RequestUri(location, normalized);
         Uri responseUri;
+        IReadOnlySet<string> failedResourceHrefs;
         PropfindResponse response;
         try
         {
@@ -278,6 +280,7 @@ internal sealed class WebDavRemoteSession : IRemoteCatalogSession
                     CancellationToken = cancellationToken,
                 }).GetAwaiter().GetResult();
                 responseUri = responseUriHandler.ResponseUri ?? requestUri;
+                failedResourceHrefs = responseUriHandler.FailedResourceHrefs;
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -304,7 +307,9 @@ internal sealed class WebDavRemoteSession : IRemoteCatalogSession
             ? normalized
             : WebDavRemoteListingMapper.DecodePath(responseUri)
                 ?? throw WebDavCatalogConnector.MalformedListing(normalized, location);
-        return WebDavRemoteListingMapper.Map(response.Resources, responsePath, responseUri);
+        var successfulResources = response.Resources.Where(resource =>
+            resource?.Uri is not { } href || !failedResourceHrefs.Contains(href.Trim()));
+        return WebDavRemoteListingMapper.Map(successfulResources, responsePath, responseUri);
     }
 
     public void Dispose() => client.Dispose();
