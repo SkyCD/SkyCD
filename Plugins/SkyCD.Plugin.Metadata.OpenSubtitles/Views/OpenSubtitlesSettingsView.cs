@@ -3,6 +3,8 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using SkyCD.Plugin.Metadata.OpenSubtitles.Configuration;
+using SkyCD.UI.Localization;
 
 namespace SkyCD.Plugin.Metadata.OpenSubtitles.Views;
 
@@ -13,19 +15,19 @@ internal sealed class OpenSubtitlesSettingsView : StackPanel
         VerticalAlignment = VerticalAlignment.Top;
         Bind(SpacingProperty, this.GetResourceObservable("SkySpaceSm"));
 
-        var label = new TextBlock { Text = "OpenSubtitles API key" };
+        var label = new TextBlock();
+        label.Bind(TextBlock.TextProperty, TranslateExtension.CreateBinding(OpenSubtitlesSettingsText.ApiKey));
         AutomationProperties.SetLabeledBy(apiKey, label);
         Children.Add(label);
         Children.Add(apiKey);
-        Children.Add(new TextBlock
+        var instructions = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        instructions.Bind(TextBlock.TextProperty, TranslateExtension.CreateBinding(OpenSubtitlesSettingsText.Instructions));
+        Children.Add(instructions);
+        var link = new HyperlinkButton
         {
-            Text = "Sign in or create an OpenSubtitles account, then create an API consumer. Copy its API key, paste it above, and click Save.",
-            TextWrapping = TextWrapping.Wrap
-        });
-        Children.Add(new HyperlinkButton
-        {
-            Content = "OpenSubtitles API Consumers",
             NavigateUri = new Uri("https://www.opensubtitles.com/consumers")
-        });
+        };
+        link.Bind(ContentControl.ContentProperty, TranslateExtension.CreateBinding(OpenSubtitlesSettingsText.ApiConsumers));
+        Children.Add(link);
     }
 }

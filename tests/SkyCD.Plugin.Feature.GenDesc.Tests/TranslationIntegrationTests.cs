@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -13,6 +14,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Couchbase;
 using SkyCD.Translation.Contracts;
 using SkyCD.Plugin.Feature.Translation;
+using SkyCD.Plugin.Feature.Translation.Configuration;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Factories;
@@ -21,12 +23,34 @@ using SkyCD.SDK.Capabilities.AiText;
 using SkyCD.SDK.Capabilities.Cli;
 using SkyCD.SDK.Capabilities;
 using SkyCD.TestSupport;
+using SkyCD.UI.Localization;
 using Xunit;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Tests;
 
 public sealed class TranslationIntegrationTests
 {
+    [Fact]
+    public void TranslationsPage_ProvidesSettingsTextForBothApplicationLanguages()
+    {
+        var service = new LocalizationService();
+        service.Register("plugins." + ITranslator.ProviderId, new TranslationsPage());
+
+        var english = CultureInfo.GetCultureInfo("en");
+        var lithuanian = CultureInfo.GetCultureInfo("lt-LT");
+        Assert.Equal("Translations", service.Get(TranslationSettingsText.Title, english));
+        Assert.Equal("Vertimai", service.Get(TranslationSettingsText.Title, lithuanian));
+        Assert.Equal("Teikėjas", service.Get(TranslationSettingsText.Provider, lithuanian));
+        Assert.Equal("API raktas", service.Get(TranslationSettingsText.ApiKey, lithuanian));
+        Assert.Equal("Regionas", service.Get(TranslationSettingsText.Region, lithuanian));
+        foreach (var backend in TranslationBackend.All)
+        {
+            var key = Assert.IsType<string>(backend.SetupKey);
+            Assert.NotEqual(key, service.Get(key, english));
+            Assert.NotEqual(service.Get(key, english), service.Get(key, lithuanian));
+        }
+    }
+
     [Fact]
     public async Task SelectedAiBackendReceivesOnlyTheSuppliedTranslationValues()
     {
