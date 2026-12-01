@@ -90,10 +90,11 @@ public sealed class ScanTraversalResilienceTests : IDisposable
         CreateDirectoryLink(alias, target);
         var scannerFileSystem = new RealScanFileSystem();
 
+        var directEntry = scannerFileSystem.GetDirectoryEntry(child);
         var entry = scannerFileSystem.GetDirectoryEntry(Path.Combine(alias, "Child"));
 
         Assert.False(entry.IsLinkOrReparsePoint);
-        Assert.Equal(child, entry.VisitedIdentity);
+        Assert.Equal(directEntry.VisitedIdentity, entry.VisitedIdentity);
         Assert.Equal(Path.Combine(alias, "Child"), entry.FullPath);
     }
 
