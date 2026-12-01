@@ -393,6 +393,29 @@ public sealed class CliHostTests
     }
 
     [Theory]
+    [InlineData("42")]
+    [InlineData("[42]")]
+    [InlineData("{}")]
+    public async Task Open_InvalidJsonCatalogPayload_ReturnsFailure(string payload)
+    {
+        using var workspace = new TestWorkspace();
+        var inputPath = Path.Combine(workspace.Root, "catalog.json");
+        await File.WriteAllTextAsync(inputPath, $$"""
+                                                 {"schemaVersion":"skycd.catalog.v1","payload":{{payload}}}
+                                                 """);
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var host = new CliHost(output, error);
+
+        var result = await host.TryRunAsync(["open", inputPath]);
+
+        Assert.True(result.Handled);
+        Assert.Equal(CliExitCodes.CommandFailed, result.ExitCode);
+        Assert.DoesNotContain("Opened", output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Invalid JSON catalog payload", error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task Open_PreservesLiteralJsonOperandAfterOptionsEnd(bool jsonOutput)
