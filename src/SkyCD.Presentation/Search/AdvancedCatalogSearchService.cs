@@ -49,6 +49,18 @@ public static class AdvancedCatalogSearchService
         out int totalMatches,
         IReadOnlyList<ContributedSearchFieldDefinition>? contributedFields = null)
     {
+        var ordered = SearchAll(index, query, metadataLookup, cancellationToken, contributedFields);
+        totalMatches = ordered.Count;
+        return ordered.Skip(query.Skip).Take(query.Take).ToArray();
+    }
+
+    internal static IReadOnlyList<CatalogFindResult> SearchAll(
+        CatalogSearchIndex index,
+        AdvancedCatalogQuery query,
+        MetadataLookup? metadataLookup = null,
+        CancellationToken cancellationToken = default,
+        IReadOnlyList<ContributedSearchFieldDefinition>? contributedFields = null)
+    {
         ArgumentNullException.ThrowIfNull(index);
         ArgumentNullException.ThrowIfNull(query);
         Validate(query);
@@ -89,18 +101,8 @@ public static class AdvancedCatalogSearchService
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        totalMatches = matches.Count;
-        var ordered = AdvancedCatalogFindDialogViewModel.SortMatches(
+        return AdvancedCatalogFindDialogViewModel.SortMatches(
             matches.Select(match => match.Result).ToArray(), query.SortKey, query.SortDescending);
-
-        var take = Math.Clamp(query.Take <= 0 ? 200 : query.Take, 1, MaxTake);
-        var skip = Math.Max(0, query.Skip);
-        if (skip >= ordered.Count)
-        {
-            return [];
-        }
-
-        return ordered.Skip(skip).Take(take).ToArray();
     }
 
     public static void Validate(AdvancedCatalogQuery query)
@@ -331,6 +333,16 @@ public static class AdvancedCatalogSearchService
         if (predicate.Operator == AdvancedCatalogOperator.IsPresent)
         {
             return true;
+        }
+
+        // Custom property text retains its literal spelling for text and equality operators.
+        // Explicit ordering operators still support numeric and date values stored as strings.
+        if (predicate.Field == AdvancedCatalogField.CustomProperty && raw is string text &&
+            predicate.Operator is AdvancedCatalogOperator.Contains or AdvancedCatalogOperator.Equals
+                or AdvancedCatalogOperator.NotEquals or AdvancedCatalogOperator.StartsWith
+                or AdvancedCatalogOperator.EndsWith or AdvancedCatalogOperator.OneOf)
+        {
+            return MatchText(text, predicate);
         }
 
         if (TryGetInstant(raw, out var instant))
@@ -689,7 +701,7 @@ public static class AdvancedCatalogSearchService
     }
 
     /// <summary>
-    /// Classifies file entries by (size, normalized hash) across the full scope, then
+    /// Classifies file entries with known sizes by (size, normalized hash) across the full scope, then
     /// filters to duplicates (groups of 2+) or uniques (singletons). Classification is
     /// performed on all file entries before any predicate filtering, so a name filter
     /// cannot hide the other member of a duplicate group.
@@ -708,7 +720,7 @@ public static class AdvancedCatalogSearchService
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (document.Type != CatalogDocumentType.File)
+            if (document.Type != CatalogDocumentType.File || !document.HasKnownSize)
             {
                 continue;
             }

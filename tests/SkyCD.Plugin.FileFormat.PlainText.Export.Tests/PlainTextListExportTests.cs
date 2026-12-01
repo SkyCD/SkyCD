@@ -124,6 +124,23 @@ public class PlainTextListExportTests
         Assert.Equal("xxxxxxxxx…  a b c d   ", lines[2]);
     }
 
+    [Theory]
+    [InlineData(118, "\U0001F600", false)]
+    [InlineData(117, "\U0001F600", true)]
+    [InlineData(118, "e\u0301", false)]
+    public async Task FixedWidth_TruncatesAtCompleteTextElements(int prefixLength, string element, bool fits)
+    {
+        var prefix = new string('a', prefixLength);
+        var text = await ExportToStringAsync(CreateService(), new PlainTextListExportRequest
+        {
+            Rows = [Row(prefix + element + ".txt", "D", "file", 1, null, null, "D")],
+            Columns = ["Name", "Disk"]
+        });
+
+        var expectedName = prefix + (fits ? element : string.Empty) + "…";
+        Assert.Equal(expectedName.PadRight(120) + "  D   ", SplitLines(text)[2]);
+    }
+
     [Fact]
     public async Task GroupedRows_SeparateGroupsWithBlankLines()
     {
@@ -197,6 +214,32 @@ public class PlainTextListExportTests
             Payload = new PlainTextListExportRequest { Rows = Rows(), EncodingName = "ebcdic" }
         }));
         Assert.Contains("encoding", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task LegacyEncodingRejectsUnrepresentableNamesAndUtf8PreservesThem()
+    {
+        var service = CreateService();
+        var request = new PlainTextListExportRequest
+        {
+            Columns = ["Name"],
+            EncodingName = "windows-1252",
+            Rows = [Row("café.txt", "D", "file", 1, null, null, "D"), Row("東京.txt", "D", "file", 1, null, null, "D")]
+        };
+        await using var target = new MemoryStream();
+
+        var exception = await Assert.ThrowsAsync<FileFormatWriteFailedException>(() => service.WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "skycd-txt-list",
+            Target = target,
+            Payload = request
+        }));
+        Assert.Contains("cannot represent", exception.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("UTF-8", exception.Message);
+
+        var text = await ExportToStringAsync(service, request with { EncodingName = "utf-8" });
+        Assert.Contains("café.txt", text);
+        Assert.Contains("東京.txt", text);
     }
 
     [Fact]

@@ -4,14 +4,21 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.Plugins;
+using SkyCD.Couchbase;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.Versioning;
+using SkyCD.Plugin.Feature.Loans;
+using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Plugin.Runtime.Documents;
+using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
 using Xunit;
+using PluginConfiguration = SkyCD.Plugin.Runtime.Configuration;
 
 namespace SkyCD.App.Tests;
 
@@ -24,22 +31,93 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
     private const string PluginAssemblyFileName = "SkyCD.Plugin.FileFormat.Json.dll";
 
     private readonly TestWorkspace workspace = new();
-    private readonly PluginManager pluginManager = ServiceProvider.Resolve<PluginManager>();
+    private readonly DatabaseManager databaseManager = new();
+    private readonly PluginManager originalManager = ServiceProvider.Resolve<PluginManager>();
+    private readonly PluginConfiguration.PluginConfigurationManager originalConfigurationManager =
+        ServiceProvider.Resolve<PluginConfiguration.PluginConfigurationManager>();
+    private readonly PluginManager pluginManager;
 
     private string pluginFolder => workspace.Root;
 
+    public PluginFileFormatAvailabilityTests()
+    {
+        databaseManager.Connect("default", workspace.CreateDirectory("plugin-state"));
+        var repositories = new RepositoryManager(databaseManager);
+        pluginManager = new PluginManager(NullLogger<PluginManager>.Instance,
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance),
+            new DiscoveredPluginFactory(), repositories.For<PluginDocument>());
+        var configurationStore = new PluginConfiguration.PluginConfigurationStore(repositories.For<PluginConfigurationDocument>());
+        // The synchronizer refreshes the global plugin services, so register this test's managers there.
+        ServiceProvider.RegisterInstance(pluginManager);
+        ServiceProvider.RegisterInstance(new PluginConfiguration.PluginConfigurationManager(pluginManager, configurationStore));
+        ServiceProvider.ReregisterPluginsService();
+    }
+
     public void Dispose()
     {
-        // The plugin manager is process-wide; leave it without enabled plugins for the other tests.
-        pluginManager.SavePluginEnabledStates(pluginManager.AvailablePlugins
-            .Select(static plugin => (plugin.Id, IsEnabled: false))
-            .ToArray());
-        // Discover an empty directory so the collectible context that mapped the copied plugin
-        // is unloaded. Windows otherwise denies deletion of that dll.
+        // Unload the copied DLL before removing the workspace on Windows.
         var empty = workspace.CreateDirectory("empty");
         pluginManager.Discover(empty, ServiceProvider.Resolve<HostVersionProvider>().Current);
+        ServiceProvider.RegisterInstance(originalManager);
+        ServiceProvider.RegisterInstance(originalConfigurationManager);
+        ServiceProvider.ReregisterPluginsService();
+        databaseManager.Dispose();
         DeleteDirectory(pluginFolder);
         workspace.Dispose();
+    }
+
+    [Fact]
+    public void StartupDiscovery_FindsFileFormatPluginWhenConfiguredFolderIsMissing()
+    {
+        var fallbackFolder = workspace.CreateDirectory("Plugins");
+        CopyPluginAssembly(fallbackFolder);
+        var originalDirectory = Directory.GetCurrentDirectory();
+        try
+        {
+            Directory.SetCurrentDirectory(workspace.Root);
+            CreateSynchronizer().DiscoverPlugins(Path.Combine(pluginFolder, "missing"));
+
+            Assert.Contains(pluginManager.AvailablePlugins, plugin => plugin.Id == "SkyCD.Plugin.Json");
+        }
+        finally
+        {
+            Directory.SetCurrentDirectory(originalDirectory);
+        }
+    }
+
+    [Fact]
+    public void OptionsDiscovery_KeepsLoansContactsAvailableWhenConfiguredFolderIsMissing()
+    {
+        const string pluginId = "skycd.loans";
+        var fallbackFolder = workspace.CreateDirectory("Plugins");
+        var loansAssemblyPath = typeof(LoansPlugin).Assembly.Location;
+        File.Copy(loansAssemblyPath, Path.Combine(fallbackFolder, Path.GetFileName(loansAssemblyPath)));
+        var missingFolder = Path.Combine(pluginFolder, "missing");
+        var synchronizer = CreateSynchronizer();
+        var originalDirectory = Directory.GetCurrentDirectory();
+        try
+        {
+            Directory.SetCurrentDirectory(workspace.Root);
+            synchronizer.DiscoverPlugins(missingFolder);
+            pluginManager.SavePluginEnabledStates([(pluginId, true)]);
+
+            pluginManager.ApplyDiscovery(synchronizer.BuildDiscovery(missingFolder));
+
+            using var options = new OptionsDialogViewModel(["English"]);
+            options.SetPlugins(pluginManager.GetPluginDescriptors().Select(plugin => new OptionsPluginItem(
+                plugin.Name, "test", "test", id: plugin.Id, isEnabled: plugin.IsEnabled)));
+            options.SetPluginConfigurations(ServiceProvider.Resolve<PluginConfigurationManager>(), TimeSpan.FromSeconds(1));
+            var categoryId = OptionsPluginPage.GetCategoryId(pluginId, "contacts");
+            options.RestoreSettingCategory(categoryId, legacyTabIndex: 0);
+            options.SettingsSearchText = "Contacts";
+
+            Assert.Equal(categoryId, options.SelectedSettingCategory?.Id);
+            Assert.Contains(options.FilteredSettingCategories, category => category.Id == categoryId);
+        }
+        finally
+        {
+            Directory.SetCurrentDirectory(originalDirectory);
+        }
     }
 
     [Fact]

@@ -209,6 +209,7 @@ public static class UiKeys
     public const string PluginScanInProgress = "core.ui.PluginScanInProgress";
     public const string Browse = "core.ui.Browse";
     public const string BrowseCatalog = "core.ui.BrowseCatalog";
+    public const string CatalogRoot = "core.ui.CatalogRoot";
     public const string Plugins = "core.ui.Plugins";
     public const string FilterPlugins = "core.ui.FilterPlugins";
     public const string FilterMarketplacePlugins = "core.ui.FilterMarketplacePlugins";
@@ -462,6 +463,11 @@ public static class UiKeys
     public const string MatchMode = "core.ui.MatchMode";
     public const string SortBy = "core.ui.SortBy";
     public const string SortDescending = "core.ui.SortDescending";
+    public const string AdvancedFindDuplicateMode = "core.ui.AdvancedFindDuplicateMode";
+    public const string AdvancedFindComparisonAlgorithm = "core.ui.AdvancedFindComparisonAlgorithm";
+    public const string AdvancedFindAllFiles = "core.ui.AdvancedFindAllFiles";
+    public const string AdvancedFindDuplicates = "core.ui.AdvancedFindDuplicates";
+    public const string AdvancedFindUniques = "core.ui.AdvancedFindUniques";
     public const string SortAscendingAction = "core.ui.SortAscendingAction";
     public const string SortDescendingAction = "core.ui.SortDescendingAction";
     public const string PreviousPage = "core.ui.PreviousPage";

@@ -1,17 +1,25 @@
 using System;
+using System.IO;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using SkyCD.Plugin.Metadata.OpenSubtitles.Configuration;
+using SkyCD.UI.Configuration;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Plugin.Metadata.OpenSubtitles.Views;
 
-internal sealed class OpenSubtitlesSettingsView : StackPanel
+internal sealed class OpenSubtitlesSettingsView : StackPanel, IDeferredPluginSettings
 {
-    public OpenSubtitlesSettingsView(TextBox apiKey)
+    private readonly OpenSubtitlesSettings settings;
+    private readonly TextBox apiKey;
+    private string? preparedKey;
+
+    public OpenSubtitlesSettingsView(OpenSubtitlesSettings settings)
     {
+        this.settings = settings;
+        apiKey = new TextBox { Text = settings.ReadKey(), PasswordChar = '●' };
         VerticalAlignment = VerticalAlignment.Top;
         Bind(SpacingProperty, this.GetResourceObservable("SkySpaceSm"));
 
@@ -29,5 +37,23 @@ internal sealed class OpenSubtitlesSettingsView : StackPanel
         };
         link.Bind(ContentControl.ContentProperty, TranslateExtension.CreateBinding(OpenSubtitlesSettingsText.ApiConsumers));
         Children.Add(link);
+    }
+
+    internal void PrepareSettings() => preparedKey = apiKey.Text?.Trim() ?? string.Empty;
+
+    public string? CommitPreparedSettings()
+    {
+        if (preparedKey is null) return null;
+
+        try
+        {
+            settings.WriteKey(preparedKey);
+            preparedKey = null;
+            return null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return LocalizationService.Current.Get(OpenSubtitlesSettingsText.SaveFailed);
+        }
     }
 }

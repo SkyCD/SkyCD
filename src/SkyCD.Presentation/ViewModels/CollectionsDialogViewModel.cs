@@ -422,7 +422,7 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
         try
         {
             var created = service.CreateCollection(name);
-            undoManager?.RecordCollectionCreated(collectionRepository, created.Id, created.Name);
+            undoManager?.RecordCollectionCreated(collectionRepository, created);
             NewCollectionName = string.Empty;
             StatusText = LocalizationService.Current.Format(TextKeys.CollectionCreated, created.Name);
             RefreshCollections();
@@ -448,7 +448,7 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
         try
         {
             var created = service.CreateCollectionWithDefaultName(LocalizationService.Current.Get(UiKeys.NewCollection));
-            undoManager?.RecordCollectionCreated(collectionRepository, created.Id, created.Name);
+            undoManager?.RecordCollectionCreated(collectionRepository, created);
             StatusText = LocalizationService.Current.Format(TextKeys.CollectionCreated, created.Name);
             RefreshCollections();
             SelectCollection(created.Id);
@@ -618,6 +618,11 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
         }
 
         var removed = service.PruneDeletedReferences(SelectedCollection.Id);
+        if (removed > 0)
+        {
+            undoManager?.History.InvalidateSavedRevision();
+        }
+
         StatusText = LocalizationService.Current.Format(TextKeys.CollectionCleaned, removed);
         RefreshCollections();
         SelectCollection(SelectedCollection.Id);
@@ -729,12 +734,10 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
 
         var oldIds = service.GetEntryIds(current.Id);
         service.AddEntries(current.Id, ids);
-        undoManager?.RecordCollectionEntriesChanged(
-            collectionRepository,
-            current.Id,
-            oldIds,
-            service.GetEntryIds(current.Id));
-        StatusText = LocalizationService.Current.Format(TextKeys.CollectionAddedTo, current.Name, ids.Count);
+        var newIds = service.GetEntryIds(current.Id);
+        undoManager?.RecordCollectionEntriesChanged(collectionRepository, current.Id, oldIds, newIds);
+        var addedCount = newIds.Except(oldIds, StringComparer.Ordinal).Count();
+        StatusText = LocalizationService.Current.Format(TextKeys.CollectionAddedTo, current.Name, addedCount);
         RefreshCollections();
         SelectCollection(current.Id);
         Changed();

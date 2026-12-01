@@ -141,6 +141,56 @@ public sealed class WebDavCatalogTransportTests
     }
 
     [Fact]
+    public void Scan_IncludesFilesWithLiteralBackslashesAndCountsTheirBytes()
+    {
+        var listing = ListingBody
+            .Replace("file%20one.txt", "with%5Cbackslash.txt", StringComparison.Ordinal)
+            .Replace("sub/", "nested%5Ccollection/", StringComparison.Ordinal);
+        var nestedSelf = SelfResponse.Replace("/pub/docs/", "/pub/docs/nested%5Ccollection/", StringComparison.Ordinal);
+        using var handler = new FakeWebDavHandler(request =>
+        {
+            if (request.RequestUri!.AbsolutePath == "/pub/docs/nested%5Ccollection/")
+            {
+                // Serve an empty collection here so traversal verifies the exact follow-up URI.
+                return Multistatus($"<D:multistatus xmlns:D=\"DAV:\">{nestedSelf}</D:multistatus>");
+            }
+
+            return request.RequestUri.AbsolutePath == "/pub/docs/" ? Multistatus(listing) : Status(HttpStatusCode.NotFound);
+        });
+        var scanner = new RemoteCatalogScanner(Connector(handler));
+
+        var result = scanner.ScanDetailed(new RemoteScanOptions("webdav://127.0.0.1:2121/pub/docs",
+            username: null, password: null, anonymous: true, mediaName: null, targetParentId: null,
+            includeExtendedInfo: true));
+
+        var file = Assert.Single(result.Documents, entry => entry.Name == @"with\backslash.txt");
+        Assert.Equal(42, file.Size);
+        Assert.Equal(@"/pub/docs/with\backslash.txt", file.Properties["FullName"]);
+        Assert.Equal(42, result.Documents[0].Size);
+        Assert.Contains(result.Documents, entry => entry.Name == @"nested\collection");
+        Assert.Contains(handler.RequestLines, request => request.Contains("/nested%5Ccollection/", StringComparison.Ordinal));
+        Assert.Equal(0, result.Statistics.Failed);
+    }
+
+    [Fact]
+    public void ListDirectory_SpaceOnlyName_PreservesNamePathAndMetadata()
+    {
+        using var handler = new FakeWebDavHandler(_ =>
+            Multistatus(ListingBody.Replace("file%20one.txt", "%20", StringComparison.Ordinal)));
+        var connector = Connector(handler);
+
+        using var session = connector.Connect(Location(2121), Credentials(), CancellationToken.None);
+        var entries = session.ListDirectory("/pub/docs");
+
+        var file = Assert.Single(entries, entry => !entry.IsDirectory);
+        Assert.Equal(" ", file.Name);
+        Assert.Equal("/pub/docs/ ", file.FullName);
+        Assert.Equal(42, file.Size);
+        Assert.Equal(new DateTime(2024, 5, 6, 7, 8, 9, DateTimeKind.Utc), file.ModifiedUtc);
+        Assert.Equal(2, entries.Count);
+    }
+
+    [Fact]
     public void ListDirectory_RedirectedCollection_UsesTheFinalRequestUri()
     {
         using var handler = new FakeWebDavHandler(request =>
@@ -180,6 +230,31 @@ public sealed class WebDavCatalogTransportTests
         session.ListDirectory("/pub/docs/sub");
 
         Assert.Contains("http://127.0.0.1:2121/pub/docs/sub/", handler.RequestLines[^1], StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("percent%2520", "percent%20")]
+    [InlineData("percent%252F", "percent%2F")]
+    [InlineData("with%20space", "with space")]
+    public void ListDirectory_ChildCollection_RoundTripsItsEscapedPath(string escapedName, string name)
+    {
+        var childPath = $"/pub/docs/{escapedName}/";
+        var childResponse = SelfResponse.Replace("/pub/docs/", childPath, StringComparison.Ordinal);
+        using var handler = new FakeWebDavHandler(request => request.RequestUri!.AbsolutePath switch
+        {
+            "/pub/docs/" => Multistatus($"<D:multistatus xmlns:D=\"DAV:\">{SelfResponse}{childResponse}</D:multistatus>"),
+            var path when path == childPath => Multistatus($"<D:multistatus xmlns:D=\"DAV:\">{childResponse}</D:multistatus>"),
+            _ => Status(HttpStatusCode.NotFound)
+        });
+        var connector = Connector(handler);
+
+        using var session = connector.Connect(Location(2121), Credentials(), CancellationToken.None);
+        var child = Assert.Single(session.ListDirectory("/pub/docs"));
+
+        Assert.True(child.IsDirectory);
+        Assert.Equal(name, child.Name);
+        Assert.Equal($"/pub/docs/{name}", child.FullName);
+        Assert.Empty(session.ListDirectory(child.FullName));
     }
 
     // ------------------------------------------------------------------ authentication

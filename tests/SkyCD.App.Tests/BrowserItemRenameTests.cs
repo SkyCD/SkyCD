@@ -228,6 +228,48 @@ public sealed class BrowserItemRenamePersistenceTests : IDisposable
 
     public void Dispose() => sandbox.Dispose();
 
+    [Theory]
+    [InlineData(true, " Movies")]
+    [InlineData(false, " Interstellar.mkv")]
+    public void ConfirmUnchangedInlineRename_PreservesStoredName(bool renameInTree, string originalName)
+    {
+        using var provider = new Container();
+        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        var repositories = provider.Resolve<RepositoryManager>();
+        var catalogRepository = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
+        var entryId = renameInTree ? "movies" : "interstellar";
+        foreach (var entry in TestCatalogEntries.Default())
+        {
+            catalogRepository.Save(entry.Id, entry.Id == entryId ? entry.WithName(originalName) : entry);
+        }
+
+        using var vm = new MainWindowViewModel(repositories);
+        var folder = BrowserItemRenameTests.FindNode(vm, "movies");
+        vm.SelectedTreeNode = folder;
+        if (renameInTree)
+        {
+            vm.BeginRename(folder);
+            Assert.Equal(originalName, folder.RenameText);
+            vm.CommitRename(folder);
+            Assert.False(folder.IsRenaming);
+            Assert.Equal(originalName, folder.Title);
+        }
+        else
+        {
+            var item = vm.BrowserItems.Single(browserItem => browserItem.Id == entryId);
+            vm.SelectedBrowserItem = item;
+            vm.BeginBrowserItemRename(item);
+            Assert.Equal(originalName, vm.BrowserItemRenameText);
+            vm.CommitBrowserItemRename();
+            Assert.Null(vm.EditingBrowserItemId);
+            Assert.Equal(originalName, vm.SelectedBrowserItem?.Name);
+        }
+
+        Assert.Equal(originalName, catalogRepository.Get(entryId)!.Name);
+        Assert.False(vm.IsDirtyDocument);
+        Assert.False(vm.UndoManager!.CanUndo);
+    }
+
     [Fact]
     public async Task CommitBrowserItemRename_PersistsStoredEntryAndIsUndoable()
     {
@@ -245,6 +287,7 @@ public sealed class BrowserItemRenamePersistenceTests : IDisposable
         var item = vm.BrowserItems.Single(browserItem => browserItem.Id == "interstellar");
         vm.SelectedBrowserItem = item;
 
+        Assert.False(vm.UndoCommand.CanExecute(null));
         vm.BeginBrowserItemRename(item);
         vm.BrowserItemRenameText = "Interstellar (2014).mkv";
         vm.CommitBrowserItemRename();
@@ -253,12 +296,18 @@ public sealed class BrowserItemRenamePersistenceTests : IDisposable
         Assert.Equal("Interstellar (2014).mkv", catalogRepository.Get("interstellar")!.Name);
         Assert.True(vm.IsDirtyDocument);
         Assert.Contains(vm.BrowserItems, browserItem => browserItem.Id == "interstellar" && browserItem.Name == "Interstellar (2014).mkv");
-        Assert.NotNull(vm.UndoManager);
-        Assert.True(vm.UndoManager!.CanUndo);
+        Assert.True(vm.CanUndo);
+        Assert.True(vm.UndoCommand.CanExecute(null));
 
         await vm.UndoCommand.ExecuteAsync(null);
 
         Assert.Equal("Interstellar.mkv", catalogRepository.Get("interstellar")!.Name);
+        Assert.False(vm.UndoCommand.CanExecute(null));
+        Assert.True(vm.RedoCommand.CanExecute(null));
+
+        await vm.RedoCommand.ExecuteAsync(null);
+
+        Assert.Equal("Interstellar (2014).mkv", catalogRepository.Get("interstellar")!.Name);
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using System.Threading.Tasks;
 using Couchbase.Lite;
 using SkyCD.Documents;
@@ -97,6 +98,81 @@ public sealed class LocationsPluginTests
 
         Assert.True(result.Success);
         Assert.Equal("value", result.Settings["kept"]);
+    }
+
+    [Fact]
+    public async Task AcceptConfigurationPage_PersistsPendingLocation()
+    {
+        using var stack = new Stack();
+        var plugin = stack.CreatePlugin();
+        var request = new PluginConfigurationRequest { ConfigurationId = "locations" };
+        using var page = await plugin.CreatePageAsync(request);
+        var manager = Assert.IsType<LocationsManagerViewModel>(Assert.IsType<LocationsView>(page.Content).DataContext);
+        manager.AddLocationCommand.Execute(null);
+        Assert.Single(manager.Locations).EditName = "  QA Shelf A  ";
+        Assert.Empty(stack.Api.GetLocations());
+
+        Assert.True((await page.AcceptAsync()).Success);
+
+        using var reopened = await plugin.CreatePageAsync(request);
+        var reopenedManager = Assert.IsType<LocationsManagerViewModel>(
+            Assert.IsType<LocationsView>(reopened.Content).DataContext);
+        Assert.Equal("QA Shelf A", Assert.Single(reopenedManager.Locations).Name);
+        Assert.Equal("QA Shelf A", Assert.Single(stack.Api.GetLocations()).Name);
+    }
+
+    [Theory]
+    [InlineData('A', 300)]
+    [InlineData('\u754C', 100)]
+    public void CommitLocationRename_PersistsFullLongNameWithABoundedId(char character, int length)
+    {
+        using var stack = new Stack();
+        var manager = new LocationsManagerViewModel(stack.Api);
+        var name = new string(character, length);
+        manager.AddLocationCommand.Execute(null);
+        var draft = Assert.Single(manager.Locations);
+        draft.EditName = name;
+
+        Assert.True(manager.CommitLocationRename(draft), manager.ErrorText);
+
+        var stored = Assert.Single(stack.Api.GetLocations());
+        Assert.Equal(name, stored.Name);
+        Assert.InRange(Encoding.UTF8.GetByteCount(stored.Id), 1, 240);
+
+        var other = stack.Api.CreateLocation(name + "!");
+        Assert.NotEqual(stored.Id, other.Id);
+        stack.Api.SetEntryLocation("media", stored.Id);
+        Assert.Equal(name, stack.Api.GetEffectiveLocationName("file"));
+    }
+
+    [Theory]
+    [InlineData("  ")]
+    [InlineData("Garage")]
+    public async Task AcceptConfigurationPage_InvalidDraftStaysEditableForRetry(string name)
+    {
+        using var stack = new Stack();
+        stack.Api.CreateLocation("Garage");
+        using var page = await stack.CreatePlugin().CreatePageAsync(
+            new PluginConfigurationRequest { ConfigurationId = "locations" });
+        var manager = Assert.IsType<LocationsManagerViewModel>(Assert.IsType<LocationsView>(page.Content).DataContext);
+        manager.AddLocationCommand.Execute(null);
+        var draft = Assert.Single(manager.Locations, row => row.IsEditing);
+        draft.EditName = name;
+
+        var rejection = await page.AcceptAsync();
+
+        Assert.False(rejection.Success);
+        Assert.False(string.IsNullOrWhiteSpace(rejection.Error));
+        Assert.Equal(manager.ErrorText, rejection.Error);
+        Assert.True(draft.IsEditing);
+        Assert.Equal(name, draft.EditName);
+        Assert.Single(stack.Api.GetLocations());
+
+        draft.EditName = "Shelf B";
+
+        Assert.True((await page.AcceptAsync()).Success);
+        Assert.Empty(manager.ErrorText);
+        Assert.Contains(stack.Api.GetLocations(), row => row.Name == "Shelf B");
     }
 
     [Fact]
@@ -232,6 +308,33 @@ public sealed class LocationsPluginTests
         {
             LocalizationService.Current.Unregister(translationNamespace);
         }
+    }
+
+    [Fact]
+    public void MergeCommitsPendingSourceRenameAndMovesAssignments()
+    {
+        using var stack = new Stack();
+        var garage = stack.Api.CreateLocation("Garage");
+        var attic = stack.Api.CreateLocation("Attic");
+        stack.Api.SetEntryLocation("media", garage.Id);
+        var viewModel = new LocationsManagerViewModel(stack.Api);
+        var original = Assert.Single(viewModel.Locations, location => location.Id == garage.Id);
+        viewModel.SelectedLocation = original;
+        viewModel.BeginLocationEdit(original);
+        original.EditName = "Garage North";
+
+        var source = Assert.IsType<LocationRow>(viewModel.PrepareMergeSource());
+        var dialog = new MergeLocationsDialogViewModel(source, viewModel.GetMergeDestinations(source));
+        Assert.Equal("Garage North", dialog.SourceName);
+        Assert.NotSame(original, source);
+        var destination = Assert.Single(dialog.Destinations);
+        Assert.Equal(attic.Id, destination.Id);
+
+        viewModel.ConfirmMergeLocations(source, destination);
+
+        Assert.Equal(attic.Id, Assert.Single(stack.Api.GetLocations()).Id);
+        Assert.Equal("Attic", stack.Api.GetEffectiveLocationName("media"));
+        Assert.Equal(attic.Id, viewModel.SelectedLocation?.Id);
     }
 
     [Fact]

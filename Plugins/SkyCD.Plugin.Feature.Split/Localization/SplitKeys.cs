@@ -29,6 +29,7 @@ public static class SplitKeys
     public const string SizeInvalid = Prefix + "SizeInvalid";
     public const string SizeUnitRequired = Prefix + "SizeUnitRequired";
     public const string SizeTooLarge = Prefix + "SizeTooLarge";
+    public const string SizeTooSmall = Prefix + "SizeTooSmall";
     public const string OutputFolderRequired = Prefix + "OutputFolderRequired";
     public const string PatternExtensionMismatch = Prefix + "PatternExtensionMismatch";
     public const string ProgressStatus = Prefix + "ProgressStatus";

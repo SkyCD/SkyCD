@@ -75,6 +75,43 @@ public sealed class CouchbasePersistenceTests : IDisposable
         Assert.Equal(AboutDialogViewModel.LoadedAssembliesTabKey, restored.AboutTabKey);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ConfirmUnchangedProperties_PreservesDirtyState(bool wasDirty)
+    {
+        using var provider = new Container();
+        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        var repositories = provider.Resolve<RepositoryManager>();
+        var catalog = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
+        catalog.Save("root", new CatalogDocument
+        {
+            Id = "root",
+            Name = "Root",
+            Type = CatalogDocumentType.Folder
+        });
+        catalog.Save("file", new CatalogDocument
+        {
+            Id = "file",
+            ParentId = "root",
+            Name = "file.txt",
+            Type = CatalogDocumentType.File,
+            Properties = { ["Comment"] = "Already saved" }
+        });
+        using var vm = new MainWindowViewModel(repositories) { IsDirtyDocument = wasDirty };
+        var file = Assert.Single(vm.BrowserItems);
+        Assert.Equal("file", file.Id);
+        vm.PropertiesRequested += (_, args) => args.Complete(true, args.Dialog.Comments);
+
+        vm.OpenPropertiesCommand.Execute(null);
+
+        Assert.Equal(wasDirty, vm.IsDirtyDocument);
+        Assert.Equal(wasDirty, vm.IsSaveEnabled);
+        Assert.False(vm.CanUndo);
+        Assert.Same(file, vm.SelectedBrowserItem);
+        Assert.Equal("Already saved", catalog.Get(file.Id)!.Properties["Comment"]);
+    }
+
     [Fact]
     public void CustomProperties_PersistSettingsAndAcceptedEditsAcrossRepositoryInstances()
     {
@@ -283,6 +320,73 @@ public sealed class CouchbasePersistenceTests : IDisposable
         Assert.Null(catalogRepository.Get("movies"));
         Assert.Null(catalogRepository.Get("arrival"));
         Assert.Null(catalogRepository.Get("interstellar"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MainWindowViewModel_DeleteTreeNode_RemovesTopLevelSubtreeAndSupportsUndo(bool keepLibrary)
+    {
+        using var provider = new Container();
+        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        var repositoryManager = provider.Resolve<RepositoryManager>();
+        var catalogRepository = (CatalogDocumentRepository)repositoryManager.For<CatalogDocument>();
+        ClearCatalog(catalogRepository);
+        if (keepLibrary)
+        {
+            var library = catalogRepository.CreateDefaultEntries().Single(entry => entry.Id == "library");
+            catalogRepository.Save(library.Id, library);
+        }
+
+        catalogRepository.Save("import-root", new CatalogDocument
+        {
+            Id = "import-root",
+            Name = "Imported",
+            Type = CatalogDocumentType.Folder
+        });
+        catalogRepository.Save("nested", new CatalogDocument
+        {
+            Id = "nested",
+            ParentId = "import-root",
+            Name = "Nested",
+            Type = CatalogDocumentType.Folder
+        });
+        catalogRepository.Save("leaf", new CatalogDocument
+        {
+            Id = "leaf",
+            ParentId = "nested",
+            Name = "leaf.txt",
+            Size = 1
+        });
+
+        using var viewModel = new MainWindowViewModel(repositoryManager);
+        var libraryNode = viewModel.TreeNodes.SingleOrDefault(node => node.Key == "library");
+        viewModel.ActivePane = ActivePane.Tree;
+        if (keepLibrary)
+        {
+            Assert.NotNull(libraryNode);
+            viewModel.SelectedTreeNode = libraryNode;
+            Assert.False(viewModel.DeleteItemCommand.CanExecute(null));
+        }
+
+        viewModel.SelectedTreeNode = viewModel.TreeNodes.Single(node => node.Key == "import-root");
+        Assert.True(viewModel.DeleteItemCommand.CanExecute(null));
+
+        await viewModel.DeleteItemCommand.ExecuteAsync(null);
+
+        Assert.Same(libraryNode, viewModel.SelectedTreeNode);
+        Assert.DoesNotContain(viewModel.TreeNodes, node => node.Key == "import-root");
+        Assert.Null(catalogRepository.Get("import-root"));
+        Assert.Null(catalogRepository.Get("nested"));
+        Assert.Null(catalogRepository.Get("leaf"));
+        Assert.True(viewModel.UndoCommand.CanExecute(null));
+
+        await viewModel.UndoCommand.ExecuteAsync(null);
+
+        var restored = viewModel.TreeNodes.Single(node => node.Key == "import-root");
+        Assert.Null(catalogRepository.Get(restored.Key)!.ParentId);
+        Assert.Equal("nested", Assert.Single(restored.Children).Key);
+        Assert.Equal("nested", catalogRepository.Get("leaf")!.ParentId);
     }
 
     [Fact]

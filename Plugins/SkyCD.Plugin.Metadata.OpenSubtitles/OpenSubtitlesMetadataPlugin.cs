@@ -1,17 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using Avalonia.Controls;
 using SkyCD.Plugin.Metadata.OpenSubtitles.Configuration;
 using SkyCD.Plugin.Metadata.OpenSubtitles.Sources;
 using SkyCD.Plugin.Metadata.OpenSubtitles.Views;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Localization;
-using SkyCD.UI.Localization;
 
 namespace SkyCD.Plugin.Metadata.OpenSubtitles;
 
@@ -38,33 +35,18 @@ public sealed class OpenSubtitlesMetadataPlugin : IOnlineMetadataSourceCapabilit
             throw new ArgumentException("Unknown OpenSubtitles configuration page.", nameof(request));
         }
 
-        TextBox? input = null;
+        OpenSubtitlesSettingsView? view = null;
         return Task.FromResult(new PluginConfigurationPage(
-            () =>
-            {
-                input = new TextBox { Text = settings.ReadKey(), PasswordChar = '●' };
-                return new OpenSubtitlesSettingsView(input);
-            },
+            () => view = new OpenSubtitlesSettingsView(settings),
             token =>
             {
                 token.ThrowIfCancellationRequested();
-                try
+                view?.PrepareSettings();
+                return Task.FromResult(new PluginConfigurationResult
                 {
-                    if (input is not null) settings.WriteKey(input.Text?.Trim() ?? string.Empty);
-                    return Task.FromResult(new PluginConfigurationResult
-                    {
-                        Success = true,
-                        Settings = request.CurrentSettings
-                    });
-                }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-                {
-                    return Task.FromResult(new PluginConfigurationResult
-                    {
-                        Success = false,
-                        Error = LocalizationService.Current.Get(OpenSubtitlesSettingsText.SaveFailed)
-                    });
-                }
+                    Success = true,
+                    Settings = request.CurrentSettings
+                });
             }));
     }
 

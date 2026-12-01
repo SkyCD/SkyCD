@@ -91,6 +91,7 @@ public sealed class ModalExtensionManager(IEnumerable<IModalPluginCapability> mo
             {
                 await _blockingModalGate.WaitAsync(cancellationToken);
                 enteredBlockingGate = true;
+                cancellationToken.ThrowIfCancellationRequested();
             }
 
             using var timeoutCts = new CancellationTokenSource(timeout);
@@ -99,7 +100,15 @@ public sealed class ModalExtensionManager(IEnumerable<IModalPluginCapability> mo
             ModalOpenResult result;
             try
             {
-                result = await resolved.Capability.OpenModalAsync(request, linkedCts.Token);
+                var token = linkedCts.Token;
+                token.ThrowIfCancellationRequested();
+                var execution = resolved.Capability.OpenModalAsync(request, token);
+                // Observe a fault even if it arrives after the host stops waiting.
+                _ = execution.ContinueWith(static task => _ = task.Exception, CancellationToken.None,
+                    TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                    TaskScheduler.Default);
+                result = await execution.WaitAsync(token);
+                token.ThrowIfCancellationRequested();
             }
             catch (OperationCanceledException exception) when (timeoutCts.IsCancellationRequested ||
                                                      cancellationToken.IsCancellationRequested)
@@ -127,6 +136,17 @@ public sealed class ModalExtensionManager(IEnumerable<IModalPluginCapability> mo
                 };
             }
 
+            if (result.Canceled)
+            {
+                return result;
+            }
+
+            if (!result.Success)
+            {
+                PluginFailure.Publish(resolved.Capability.GetType(), "modal", new PluginOperationFailedException());
+                return result;
+            }
+
             var outputError = ValidatePayload("Output", modal.OutputContract, result.Output);
             if (outputError is not null)
             {
@@ -137,12 +157,16 @@ public sealed class ModalExtensionManager(IEnumerable<IModalPluginCapability> mo
                 };
             }
 
-            if (!result.Success && !result.Canceled)
-            {
-                PluginFailure.Publish(resolved.Capability.GetType(), "modal", new PluginOperationFailedException());
-            }
-
             return result;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return new ModalOpenResult
+            {
+                Success = false,
+                Canceled = true,
+                Error = $"Modal '{modal.ModalId}' canceled."
+            };
         }
         finally
         {

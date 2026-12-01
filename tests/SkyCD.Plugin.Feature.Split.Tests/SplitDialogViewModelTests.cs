@@ -65,6 +65,29 @@ public class SplitDialogViewModelTests
         Assert.Equal("disc #N.scd", viewModel.FileNamePattern);
     }
 
+    [Theory]
+    [InlineData("0.5", "Bytes")]
+    [InlineData("0.0005", "KB")]
+    public async Task ASizeLimitBelowOneByteKeepsTheWizardOnTheLimitsStep(string size, string unit)
+    {
+        var viewModel = new SplitDialogViewModel("gamez", 13, "output", [Scd], "legacy-scd", UnusedRunner)
+        {
+            PartSize = size,
+            PartSizeUnit = unit
+        };
+
+        viewModel.NextCommand.Execute(null);
+
+        Assert.False(viewModel.IsOutputStep);
+        Assert.Contains("at least one byte", viewModel.ErrorText);
+
+        viewModel.PartSize = "1";
+        viewModel.NextCommand.Execute(null);
+
+        Assert.True(viewModel.IsOutputStep);
+        Assert.Empty(viewModel.ErrorText);
+    }
+
     [Fact]
     public async Task AnInvalidEntryLimitIsReportedWithoutRunning()
     {
@@ -160,6 +183,23 @@ public class SplitDialogViewModelTests
         viewModel.FileNamePattern = "backup-{n}.json";
         viewModel.SelectedSplitFormat = Scd;
         Assert.Equal("backup-{n}.scd", viewModel.FileNamePattern);
+    }
+
+    [Theory]
+    [InlineData("2026-backup-{source}-{n}", "2026-backup-{source}-{n}")]
+    [InlineData("   ", "part #N")]
+    public void SwitchingFormatAddsAnExtensionToAnExtensionlessPattern(string pattern, string expectedStem)
+    {
+        var viewModel = new SplitDialogViewModel("gamez", 13, "output", [Scd, Json], "legacy-scd", UnusedRunner)
+        {
+            FileNamePattern = pattern
+        };
+
+        viewModel.SelectedSplitFormat = Json;
+        Assert.Equal(expectedStem + ".json", viewModel.FileNamePattern);
+
+        viewModel.SelectedSplitFormat = Scd;
+        Assert.Equal(expectedStem + ".scd", viewModel.FileNamePattern);
     }
 
     [Fact]

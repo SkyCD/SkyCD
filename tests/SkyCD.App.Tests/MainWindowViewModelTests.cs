@@ -94,6 +94,33 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
+    public void StatusMenu_MixedSelection_EnablesDefaultAndClearsAssignedStatus()
+    {
+        var vm = CreateViewModel();
+        vm.SetStatusVariants([new StatusVariantDocument { Name = "Watched", IconGlyph = "check" }]);
+
+        var primary = vm.BrowserItems[0];
+        var secondary = vm.BrowserItems[1];
+        vm.SelectedBrowserItems = new List<CatalogDocument> { secondary };
+        vm.ApplyBrowserItemStatusCommand.Execute("Watched");
+        Assert.Equal("Watched", secondary.Status);
+
+        vm.SelectedBrowserItems = new List<CatalogDocument> { primary, secondary };
+        Assert.Same(primary, vm.SelectedBrowserItem);
+        Assert.Null(primary.Status);
+
+        var statusMenu = vm.BrowserContextMenuItems.Single(item => item.Header == "_Status");
+        var clearStatus = statusMenu.Items.Single(item => item.Header == "_Default");
+        Assert.True(clearStatus.IsEnabled);
+        clearStatus.Command!.Execute(clearStatus.CommandParameter);
+
+        Assert.Null(primary.Status);
+        Assert.Null(secondary.Status);
+        statusMenu = vm.BrowserContextMenuItems.Single(item => item.Header == "_Status");
+        Assert.False(statusMenu.Items.Single(item => item.Header == "_Default").IsEnabled);
+    }
+
+    [Fact]
     public void StatusMenu_MixedSelection_AppliesOnlyToSupportedItemTypes()
     {
         var vm = CreateViewModel();
@@ -266,6 +293,50 @@ public class MainWindowViewModelTests
         vm.SortByColumnCommand.Execute(DetailsColumnsCatalog.SizeId);
         Assert.True(vm.IsSortDescending);
         Assert.Equal(new[] { "Big.dat", "Small.dat" }, vm.BrowserItems.Select(item => item.Name));
+    }
+
+    [Fact]
+    public void SortByColumnCommand_PreservesTheSelectedIdWhenNamesDifferOnlyByCase()
+    {
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(
+        [
+            new CatalogDocument { Id = "root", Name = "Root", Type = CatalogDocumentType.Folder },
+            new CatalogDocument
+            {
+                Id = "large", Name = "Report.txt", ParentId = "root", Type = CatalogDocumentType.File, Size = 30
+            },
+            new CatalogDocument
+            {
+                Id = "small", Name = "report.txt", ParentId = "root", Type = CatalogDocumentType.File, Size = 10
+            }
+        ]);
+        vm.SelectedBrowserItem = vm.BrowserItems.Single(item => item.Id == "large");
+
+        vm.SortByColumnCommand.Execute(DetailsColumnsCatalog.SizeId);
+
+        Assert.Equal(["small", "large"], vm.BrowserItems.Select(item => item.Id));
+        Assert.Same(vm.BrowserItems[1], vm.SelectedBrowserItem);
+        Assert.Same(vm.BrowserItems[1], Assert.Single(vm.SelectedBrowserItems.Cast<CatalogDocument>()));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SortingPreservesAllSelectedEntries(bool useColumnHeader)
+    {
+        using var vm = CreateViewModel();
+        vm.SelectedTreeNode = vm.TreeNodes.Single().Children.Single(node => node.Key == "movies");
+        var selected = vm.BrowserItems.Reverse().ToList();
+        Assert.Equal(2, selected.Count);
+        vm.SelectedBrowserItems = selected;
+        var command = useColumnHeader ? vm.SortByColumnCommand : vm.SetSortModeCommand;
+
+        command.Execute(DetailsColumnsCatalog.SizeId);
+
+        var restoredSelection = vm.SelectedBrowserItems.Cast<CatalogDocument>().ToArray();
+        Assert.Equal(selected.Select(item => item.Id), restoredSelection.Select(item => item.Id));
+        Assert.Same(restoredSelection[0], vm.SelectedBrowserItem);
+        Assert.All(restoredSelection, item => Assert.Same(vm.BrowserItems.Single(row => row.Id == item.Id), item));
     }
 
     [Fact]
@@ -490,6 +561,24 @@ public class MainWindowViewModelTests
             await vm.DeleteItemCommand.ExecuteAsync(null);
             Assert.DoesNotContain(vm.BrowserItems, doc => doc.Name == item.Name);
         }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TreeContextMenu_CopyTargetsTheSelectedFolder(bool hasBrowserSelection)
+    {
+        using var vm = CreateViewModel();
+        var movies = vm.TreeNodes[0].Children.Single(node => node.Key == "movies");
+        vm.SelectedTreeNode = movies;
+        vm.SelectedBrowserItem = hasBrowserSelection ? vm.BrowserItems.First() : null;
+        var copy = Assert.Single(vm.TreeContextMenuItems, item => ReferenceEquals(item.Command, vm.CopyCommand));
+
+        Assert.True(copy.Command!.CanExecute(copy.CommandParameter));
+        copy.Command.Execute(copy.CommandParameter);
+
+        Assert.Equal(movies.Key, vm.ClipboardItem?.Id);
+        Assert.Equal(LocalizationService.Current.Format(TextKeys.Copied, movies.Title), vm.StatusText);
     }
 
     [Fact]

@@ -269,6 +269,12 @@ public sealed partial class SplitDialogViewModel : ObservableObject
             return false;
         }
 
+        if (bytes == 0)
+        {
+            failure = LocalizationService.Current.Get(SplitKeys.SizeTooSmall);
+            return false;
+        }
+
         failure = string.Empty;
         return true;
     }
@@ -295,13 +301,9 @@ public sealed partial class SplitDialogViewModel : ObservableObject
     private static string WithExtension(string pattern, string defaultExtension)
     {
         var stem = pattern.Trim();
-        var extension = Path.GetExtension(stem);
-        if (stem.Length == 0 || extension.Length == 0)
-        {
-            return DefaultPatternFor(defaultExtension);
-        }
-
-        return stem[..^extension.Length] + "." + defaultExtension.TrimStart('.');
+        return stem.Length == 0
+            ? DefaultPatternFor(defaultExtension)
+            : Path.ChangeExtension(stem, "." + defaultExtension.TrimStart('.'));
     }
 
     private static bool ExtensionMatchesFormat(string pattern, SplitFormatOption format)

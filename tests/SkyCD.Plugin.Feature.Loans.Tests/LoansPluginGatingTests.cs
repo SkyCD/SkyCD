@@ -153,7 +153,16 @@ public sealed class LoansPluginGatingTests
         service.CatalogPath = provider.CatalogPath!;
         var active = Assert.Single(service.GetHistory("book"));
         var media = Entry with { Kind = CatalogEntryKind.Media };
-        Assert.False(await plugin.ReturnSelectedAsync(service, [media], () => Task.FromResult(false)));
+        var unloanedMedia = media with { Id = "unloaned" };
+        var noActiveLoansShown = 0;
+        Task ShowNoActiveLoans()
+        {
+            noActiveLoansShown++;
+            return Task.CompletedTask;
+        }
+
+        Assert.False(await plugin.ReturnSelectedAsync(service, [media], () => Task.FromResult(false),
+            ShowNoActiveLoans));
         Assert.True(Assert.Single(service.GetHistory("book")).IsActive);
 
         service.Edit("book", active.Id, active.BorrowerId, new DateOnly(2024, 3, 2), null, "Updated");
@@ -161,12 +170,18 @@ public sealed class LoansPluginGatingTests
         Assert.Equal(active.Id, updated.Id);
         Assert.Equal("2024-03-02", updated.LoanDate);
         Assert.Equal("Updated", updated.Note);
-        Assert.True(await plugin.ReturnSelectedAsync(service, [media], () => Task.FromResult(true)));
+        Assert.True(await plugin.ReturnSelectedAsync(service, [media, unloanedMedia], () => Task.FromResult(true),
+            ShowNoActiveLoans));
+        Assert.Equal(0, noActiveLoansShown);
         Assert.Empty(features.GetDecorations([Entry]));
         Assert.Null(column.SelectValue(Entry));
 
         var history = Assert.Single(service.GetHistory("book"));
         Assert.False(history.IsActive);
+        Assert.False(await plugin.ReturnSelectedAsync(service, [media],
+            () => throw new InvalidOperationException("Confirmation should only be shown for active loans."),
+            ShowNoActiveLoans));
+        Assert.Equal(1, noActiveLoansShown);
     }
 
     [Theory]

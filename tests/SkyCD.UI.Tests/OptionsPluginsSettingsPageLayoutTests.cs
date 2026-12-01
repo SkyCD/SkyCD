@@ -3,11 +3,14 @@ using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.App.Views;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
+using SkyCD.UI.Localization;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -75,6 +78,42 @@ public sealed class OptionsPluginsSettingsPageLayoutTests : IDisposable
             Dispatcher.UIThread.RunJobs();
             Assert.True(remove.IsEffectivelyEnabled,
                 "Remove must enable once a user row is selected.");
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void RepositoryHint_UsesTheSameDarkThemeTextStyleAsCustomPropertiesInstructions()
+    {
+        var viewModel = new OptionsDialogViewModel(["English"]);
+        viewModel.SelectedSettingCategory = viewModel.SettingCategories
+            .Single(category => category.Id == "plugins-settings");
+        var window = new OptionsWindow { DataContext = viewModel, RequestedThemeVariant = ThemeVariant.Dark };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        try
+        {
+            Assert.Equal(ThemeVariant.Dark, window.ActualThemeVariant);
+            var hintText = LocalizationService.Current.Get(UiKeys.PluginRepositoryHint);
+            var hint = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == hintText);
+            Assert.True(hint.IsEffectivelyVisible);
+            var hintBrush = Assert.IsAssignableFrom<ISolidColorBrush>(hint.Foreground);
+
+            viewModel.SelectedSettingCategory = viewModel.SettingCategories
+                .Single(category => category.Id == "custom-properties");
+            Dispatcher.UIThread.RunJobs();
+
+            var descriptionText = LocalizationService.Current.Get(UiKeys.CustomPropertiesDescription);
+            var description = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(),
+                text => text.Text == descriptionText);
+            Assert.True(description.IsEffectivelyVisible);
+            var descriptionBrush = Assert.IsAssignableFrom<ISolidColorBrush>(description.Foreground);
+            Assert.Equal(descriptionBrush.Color, hintBrush.Color);
+            Assert.Equal(description.Opacity, hint.Opacity);
         }
         finally
         {

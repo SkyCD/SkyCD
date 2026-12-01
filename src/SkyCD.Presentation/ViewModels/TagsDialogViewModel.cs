@@ -287,6 +287,7 @@ public sealed partial class TagsDialogViewModel : ObservableObject
             return;
         }
 
+        var selectedTag = SelectedTag;
         var query = new AdvancedCatalogQuery
         {
             Root = new CatalogQueryGroup
@@ -296,25 +297,27 @@ public sealed partial class TagsDialogViewModel : ObservableObject
                 [
                     new AdvancedCatalogPredicate
                     {
-                        Field = AdvancedCatalogField.CustomProperty,
-                        Operator = AdvancedCatalogOperator.Contains,
-                        Key = CatalogTagService.TagsPropertyKey,
-                        Value = SelectedTag.TagId
+                        Field = AdvancedCatalogField.Contributed,
+                        Operator = AdvancedCatalogOperator.IsPresent,
+                        Key = CatalogTagService.TagsPropertyKey
                     }
                 ]
-            },
-            Take = AdvancedCatalogSearchService.MaxTake
+            }
         };
 
         var index = new CatalogSearchIndex();
         index.Rebuild(catalogRepository.GetAll());
-        var matches = AdvancedCatalogSearchService.Search(index, query);
+        var matches = AdvancedCatalogSearchService.SearchAll(index, query, contributedFields:
+        [
+            new(CatalogTagService.TagsPropertyKey, selectedTag.Name,
+                entry => CatalogTagService.HasTag(entry, selectedTag.TagId))
+        ]);
         foreach (var match in matches)
         {
             FilterResults.Add(match);
         }
 
-        StatusText = LocalizationService.Current.Format(TextKeys.TagFilterMatchCount, matches.Count, SelectedTag.Name);
+        StatusText = LocalizationService.Current.Format(TextKeys.TagFilterMatchCount, matches.Count, selectedTag.Name);
     }
 
     private bool CanNavigate() => navigate is not null && SelectedResult is not null;

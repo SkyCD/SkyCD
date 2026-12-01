@@ -1,17 +1,10 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
-        xmlns:l="clr-namespace:SkyCD.Plugin.Feature.GenDesc.Localization"
-        xmlns:vm="clr-namespace:SkyCD.Plugin.Feature.GenDesc.ViewModels"
-        x:Class="SkyCD.Plugin.Feature.GenDesc.Views.DescriptionDialogView"
-        x:DataType="vm:DescriptionDialogViewModel"
-        Title="{Binding Title}"
-        Width="640"
-        Height="520"
-        MinWidth="420"
-        MinHeight="320"
-        WindowStartupLocation="CenterOwner"
-        ShowInTaskbar="False">
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
+             xmlns:l="clr-namespace:SkyCD.Plugin.Feature.GenDesc.Localization"
+             xmlns:vm="clr-namespace:SkyCD.Plugin.Feature.GenDesc.ViewModels"
+             x:Class="SkyCD.Plugin.Feature.GenDesc.Views.DescriptionDialogView"
+             x:DataType="vm:DescriptionDialogViewModel">
     <Grid RowDefinitions="*,Auto"
           Margin="{DynamicResource SkyInsetMd}"
           RowSpacing="{DynamicResource SkySpaceMd}">
@@ -43,4 +36,4 @@
                     MinWidth="88" />
         </Grid>
     </Grid>
-</Window>
+</UserControl>

@@ -14,7 +14,7 @@ internal static class LookupJson
         !string.IsNullOrWhiteSpace(right) && string.Equals(Normalize(left), Normalize(right),
             StringComparison.OrdinalIgnoreCase);
 
-    private static string Normalize(string value) => string.Join(' ',
+    internal static string Normalize(string value) => string.Join(' ',
         value.Normalize().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     internal static JsonElement[] CompleteResults(JsonElement root, string totalKey, string rowsKey) =>

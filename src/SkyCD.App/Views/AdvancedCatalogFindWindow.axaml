@@ -14,6 +14,7 @@
 
     <Window.Resources>
         <converters:AdvancedCatalogFieldConverter x:Key="FieldLabel" />
+        <converters:AdvancedCatalogComparisonConverter x:Key="ComparisonLabel" />
     </Window.Resources>
 
     <Design.DataContext>
@@ -143,7 +144,8 @@
             </ListBox.ItemTemplate>
         </ListBox>
 
-        <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}" VerticalAlignment="Center">
+        <WrapPanel Grid.Row="4" Orientation="Horizontal" ItemSpacing="{DynamicResource SkySpaceSm}"
+                   LineSpacing="{DynamicResource SkySpaceSm}" VerticalAlignment="Center">
             <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.SortBy}}" VerticalAlignment="Center" />
             <ComboBox ItemsSource="{Binding AvailableSortKeys}"
                       SelectedItem="{Binding SelectedSortKey}"
@@ -156,7 +158,29 @@
             <TextBlock Text="{Binding PageLabel}" VerticalAlignment="Center" MinWidth="90" />
             <Button Content="{i18n:Translate {x:Static i18n:UiKeys.NextPage}}"
                     Command="{Binding NextPageCommand}" />
-        </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}">
+                <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.AdvancedFindDuplicateMode}}" VerticalAlignment="Center" />
+                <ComboBox ItemsSource="{Binding AvailableDuplicateFilters}"
+                          SelectedItem="{Binding SelectedDuplicateFilter, Mode=TwoWay}"
+                          AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AdvancedFindDuplicateMode}}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="search:DuplicateFilterMode">
+                            <TextBlock Text="{Binding Converter={StaticResource ComparisonLabel}}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <ComboBox ItemsSource="{Binding AvailableHashAlgorithms}"
+                          SelectedItem="{Binding SelectedHashAlgorithm, Mode=TwoWay}"
+                          IsEnabled="{Binding IsDuplicateSearch}"
+                          AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AdvancedFindComparisonAlgorithm}}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="search:ComparisonAlgorithm">
+                            <TextBlock Text="{Binding Converter={StaticResource ComparisonLabel}}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </StackPanel>
+        </WrapPanel>
 
         <ListBox x:Name="ResultsList" Grid.Row="5" ItemsSource="{Binding Results}"
                  SelectedItem="{Binding SelectedResult, Mode=TwoWay}"

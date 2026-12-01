@@ -51,7 +51,7 @@ public sealed class WebDavCatalogConnector : IRemoteCatalogConnector
     /// <summary>HTTP paths are case-sensitive; the server defines the casing.</summary>
     public StringComparer PathComparer => StringComparer.Ordinal;
 
-    public string NormalizePath(string? path) => FtpPath.Normalize(path);
+    public string NormalizePath(string? path) => FtpPath.NormalizeSlashSeparated(path);
 
     public bool CanConfirmCredentials(RemoteCredentials credentials) =>
         credentials.Anonymous ||
@@ -89,7 +89,7 @@ public sealed class WebDavCatalogConnector : IRemoteCatalogConnector
     /// <summary>Builds the absolute request URI of a collection; the trailing slash keeps relative hrefs resolvable.</summary>
     internal static Uri RequestUri(RemoteLocation location, string path)
     {
-        var normalized = FtpPath.Normalize(path);
+        var normalized = FtpPath.NormalizeSlashSeparated(path);
         var builder = new UriBuilder(
             string.Equals(location.Scheme, "webdavs", StringComparison.OrdinalIgnoreCase)
                 ? Uri.UriSchemeHttps
@@ -97,7 +97,7 @@ public sealed class WebDavCatalogConnector : IRemoteCatalogConnector
             location.Host,
             location.Port)
         {
-            Path = normalized == "/" ? "/" : normalized + "/",
+            Path = normalized == "/" ? "/" : RemoteLocation.EscapePath(normalized) + "/",
         };
         return builder.Uri;
     }
@@ -260,7 +260,7 @@ internal sealed class WebDavRemoteSession : IRemoteCatalogSession
 
     public IReadOnlyList<RemoteEntry> ListDirectory(string path)
     {
-        var normalized = FtpPath.Normalize(path);
+        var normalized = FtpPath.NormalizeSlashSeparated(path);
         cancellationToken.ThrowIfCancellationRequested();
 
         var requestUri = WebDavCatalogConnector.RequestUri(location, normalized);
@@ -302,7 +302,8 @@ internal sealed class WebDavRemoteSession : IRemoteCatalogSession
 
         var responsePath = responseUri.AbsolutePath == requestUri.AbsolutePath
             ? normalized
-            : Uri.UnescapeDataString(responseUri.AbsolutePath);
+            : WebDavRemoteListingMapper.DecodePath(responseUri)
+                ?? throw WebDavCatalogConnector.MalformedListing(normalized, location);
         return WebDavRemoteListingMapper.Map(response.Resources, responsePath, responseUri);
     }
 
