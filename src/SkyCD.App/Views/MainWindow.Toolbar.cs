@@ -14,6 +14,11 @@ namespace SkyCD.App.Views;
 
 public partial class MainWindow
 {
+    private const double ToolbarDragThreshold = 4;
+    private Point toolbarDragStart;
+    private ClassicToolbar? draggedToolbar;
+    private IPointer? toolbarDragPointer;
+
     private void OnToolbarItemsChanged(object? sender, EventArgs e)
     {
         if (sender is MainWindowViewModel viewModel)
@@ -52,8 +57,11 @@ public partial class MainWindow
 
     private void RebuildToolbar(MainWindowViewModel viewModel)
     {
+        EndToolbarDrag();
         MainToolbar.DragHandle.PointerPressed -= OnToolbarGripPressed;
+        MainToolbar.DragHandle.PointerMoved -= OnToolbarGripMoved;
         MainToolbar.DragHandle.PointerReleased -= OnToolbarGripReleased;
+        MainToolbar.DragHandle.PointerCaptureLost -= OnToolbarGripCaptureLost;
         TopToolbarDock.Children.Clear();
         BottomToolbarDock.Children.Clear();
         PopulateToolbarDock(TopToolbarDock, viewModel, bottom: false);
@@ -69,35 +77,95 @@ public partial class MainWindow
                 : new ClassicToolbar();
             toolbar.Tag = id;
             toolbar.DragHandle.PointerPressed += OnToolbarGripPressed;
+            toolbar.DragHandle.PointerMoved += OnToolbarGripMoved;
             toolbar.DragHandle.PointerReleased += OnToolbarGripReleased;
+            toolbar.DragHandle.PointerCaptureLost += OnToolbarGripCaptureLost;
             dock.Children.Add(toolbar);
             PopulateToolbar(toolbar, viewModel, id);
         }
     }
 
-    private static void OnToolbarGripPressed(object? sender, PointerPressedEventArgs e)
+    private void OnToolbarGripPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (sender is Control grip && e.GetCurrentPoint(grip).Properties.IsLeftButtonPressed)
+        if (toolbarDragPointer is null && sender is Control grip
+            && grip.FindAncestorOfType<ClassicToolbar>() is { } toolbar
+            && e.GetCurrentPoint(grip).Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed)
         {
+            toolbarDragStart = e.GetPosition(this);
+            draggedToolbar = toolbar;
+            toolbarDragPointer = e.Pointer;
             e.Pointer.Capture(grip);
             e.Handled = true;
         }
     }
 
-    private void OnToolbarGripReleased(object? sender, PointerReleasedEventArgs e)
+    private void OnToolbarGripMoved(object? sender, PointerEventArgs e)
     {
-        if (sender is not Control grip || e.Pointer.Captured != grip
-            || e.InitialPressMouseButton != MouseButton.Left)
+        if (draggedToolbar is not { Parent: WrapPanel dock } toolbar
+            || e.Pointer != toolbarDragPointer || e.Pointer.Captured != sender)
         {
             return;
         }
 
-        e.Pointer.Capture(null);
+        var offset = e.GetPosition(this) - toolbarDragStart;
+        if (toolbar.RenderTransform is null && !HasToolbarDragOffset(offset))
+        {
+            return;
+        }
+
+        dock.ZIndex = 1;
+        toolbar.ZIndex = 1;
+        toolbar.RenderTransform = new TranslateTransform(offset.X, offset.Y);
         e.Handled = true;
-        if (DataContext is not MainWindowViewModel viewModel
-            || grip.FindAncestorOfType<ClassicToolbar>() is not { Tag: string id }
-            || new Rect(grip.Bounds.Size).Contains(e.GetPosition(grip))
-            || !new Rect(Bounds.Size).Contains(e.GetPosition(this)))
+    }
+
+    private static bool HasToolbarDragOffset(Point offset) =>
+        Math.Abs(offset.X) >= ToolbarDragThreshold || Math.Abs(offset.Y) >= ToolbarDragThreshold;
+
+    private void OnToolbarGripCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+    {
+        if (e.Pointer == toolbarDragPointer)
+        {
+            EndToolbarDrag();
+        }
+    }
+
+    private void EndToolbarDrag()
+    {
+        var pointer = toolbarDragPointer;
+        toolbarDragPointer = null;
+        if (draggedToolbar is { } toolbar)
+        {
+            toolbar.ClearValue(RenderTransformProperty);
+            toolbar.ClearValue(ZIndexProperty);
+            if (toolbar.Parent is WrapPanel dock)
+            {
+                dock.ClearValue(ZIndexProperty);
+            }
+
+            draggedToolbar = null;
+            if (pointer?.Captured == toolbar.DragHandle)
+            {
+                pointer.Capture(null);
+            }
+        }
+    }
+
+    private void OnToolbarGripReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (e.Pointer != toolbarDragPointer || e.Pointer.Captured != sender
+            || e.GetCurrentPoint(this).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonReleased)
+        {
+            return;
+        }
+
+        var toolbarId = draggedToolbar?.Tag as string;
+        var positionInWindow = e.GetPosition(this);
+        var moved = HasToolbarDragOffset(positionInWindow - toolbarDragStart);
+        EndToolbarDrag();
+        e.Handled = true;
+        if (!moved || toolbarId is not { } id || DataContext is not MainWindowViewModel viewModel
+            || !new Rect(Bounds.Size).Contains(positionInWindow))
         {
             return;
         }
