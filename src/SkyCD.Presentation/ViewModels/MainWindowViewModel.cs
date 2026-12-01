@@ -1878,6 +1878,24 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return values.ToArray();
     }
 
+    public string? ResolveAddToListParentId(AddToListTargetPlacement placement, string? targetParentId)
+    {
+        if (placement == AddToListTargetPlacement.NewMedia)
+        {
+            return null;
+        }
+
+        var parentId = targetParentId ?? DropDestination.LibraryRootId;
+        if (parentId != DropDestination.LibraryRootId)
+        {
+            return parentId;
+        }
+
+        var library = catalogRepository?.Get(parentId)
+            ?? inMemoryCatalogEntries?.Find(entry => entry.Id == parentId);
+        return library is not null && IsTreeVisibleType(library) ? parentId : null;
+    }
+
     public IReadOnlyList<CatalogDocument> GetAllCatalogEntries() =>
         catalogRepository?.GetAll() ?? (IReadOnlyList<CatalogDocument>)(inMemoryCatalogEntries?.ToArray() ?? []);
 
