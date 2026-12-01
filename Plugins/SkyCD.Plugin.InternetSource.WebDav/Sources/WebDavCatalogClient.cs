@@ -97,7 +97,7 @@ public sealed class WebDavCatalogConnector : IRemoteCatalogConnector
             location.Host,
             location.Port)
         {
-            Path = normalized == "/" ? "/" : normalized + "/",
+            Path = normalized == "/" ? "/" : RemoteLocation.EscapePath(normalized) + "/",
         };
         return builder.Uri;
     }
