@@ -110,7 +110,11 @@ public sealed class WebDavCatalogConnector : IRemoteCatalogConnector
         ResolveCredentials(credentials);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var client = new WebDavClient(CreateHttpClient(credentials));
+        var responseUriHandler = new WebDavResponseUriHandler(handler ?? CreateHttpHandler(credentials));
+        var client = new WebDavClient(new HttpClient(responseUriHandler, disposeHandler: handler is null)
+        {
+            Timeout = TimeSpan.FromSeconds(RequestTimeoutSeconds),
+        });
         try
         {
             // HTTP has no login exchange, so a Depth 0 PROPFIND is the connect probe: a bad
@@ -149,17 +153,11 @@ public sealed class WebDavCatalogConnector : IRemoteCatalogConnector
             throw;
         }
 
-        return new WebDavRemoteSession(client, location, cancellationToken);
+        return new WebDavRemoteSession(client, responseUriHandler, location, cancellationToken);
     }
 
-    private HttpClient CreateHttpClient(RemoteCredentials credentials)
+    private HttpClientHandler CreateHttpHandler(RemoteCredentials credentials)
     {
-        var timeout = TimeSpan.FromSeconds(RequestTimeoutSeconds);
-        if (handler is not null)
-        {
-            return new HttpClient(handler, disposeHandler: false) { Timeout = timeout };
-        }
-
         var httpHandler = new HttpClientHandler
         {
             UseDefaultCredentials = false,
@@ -172,7 +170,7 @@ public sealed class WebDavCatalogConnector : IRemoteCatalogConnector
             httpHandler.Credentials = new NetworkCredential(resolved.Username, resolved.Password);
         }
 
-        return new HttpClient(httpHandler, disposeHandler: true) { Timeout = timeout };
+        return httpHandler;
     }
 
     /// <summary>Maps a transport failure onto the SkyCD remote exception semantics.</summary>
@@ -246,12 +244,16 @@ public sealed class WebDavCatalogConnector : IRemoteCatalogConnector
 internal sealed class WebDavRemoteSession : IRemoteCatalogSession
 {
     private readonly WebDavClient client;
+    private readonly WebDavResponseUriHandler responseUriHandler;
     private readonly RemoteLocation location;
     private readonly CancellationToken cancellationToken;
+    private readonly object listingLock = new();
 
-    internal WebDavRemoteSession(WebDavClient client, RemoteLocation location, CancellationToken cancellationToken)
+    internal WebDavRemoteSession(WebDavClient client, WebDavResponseUriHandler responseUriHandler,
+        RemoteLocation location, CancellationToken cancellationToken)
     {
         this.client = client;
+        this.responseUriHandler = responseUriHandler;
         this.location = location;
         this.cancellationToken = cancellationToken;
     }
@@ -262,14 +264,21 @@ internal sealed class WebDavRemoteSession : IRemoteCatalogSession
         cancellationToken.ThrowIfCancellationRequested();
 
         var requestUri = WebDavCatalogConnector.RequestUri(location, normalized);
+        Uri responseUri;
         PropfindResponse response;
         try
         {
-            response = client.Propfind(requestUri, new PropfindParameters
+            // WebDav.Client exposes the parsed body but drops the underlying HTTP response.
+            lock (listingLock)
             {
-                ApplyTo = ApplyTo.Propfind.ResourceAndChildren,
-                CancellationToken = cancellationToken,
-            }).GetAwaiter().GetResult();
+                responseUriHandler.ResponseUri = null;
+                response = client.Propfind(requestUri, new PropfindParameters
+                {
+                    ApplyTo = ApplyTo.Propfind.ResourceAndChildren,
+                    CancellationToken = cancellationToken,
+                }).GetAwaiter().GetResult();
+                responseUri = responseUriHandler.ResponseUri ?? requestUri;
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -291,7 +300,10 @@ internal sealed class WebDavRemoteSession : IRemoteCatalogSession
             throw WebDavCatalogConnector.MalformedListing(normalized, location);
         }
 
-        return WebDavRemoteListingMapper.Map(response.Resources, normalized, requestUri);
+        var responsePath = responseUri.AbsolutePath == requestUri.AbsolutePath
+            ? normalized
+            : Uri.UnescapeDataString(responseUri.AbsolutePath);
+        return WebDavRemoteListingMapper.Map(response.Resources, responsePath, responseUri);
     }
 
     public void Dispose() => client.Dispose();
