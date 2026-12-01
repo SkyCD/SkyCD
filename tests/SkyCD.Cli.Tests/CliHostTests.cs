@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
@@ -485,6 +486,47 @@ public sealed class CliHostTests
         Assert.Contains("library,,Folder,Library,0", converted, StringComparison.Ordinal);
         Assert.Contains("track,library,File,Track A.mp3,1234", converted, StringComparison.Ordinal);
         Assert.DoesNotContain("Command failed", error.ToString(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Convert_CsvToAscd_PreservesHierarchyAndFolderKinds()
+    {
+        using var workspace = new TestWorkspace();
+        var inputPath = Path.Combine(workspace.Root, "catalog.csv");
+        var outputPath = Path.Combine(workspace.Root, "catalog.ascd");
+        await File.WriteAllTextAsync(inputPath, """
+            NodeId,ParentId,Kind,Name,SizeBytes
+            1,,Folder,Root,0
+            2,1,Folder,Child,0
+            3,2,File,Track.mp3,1234
+            """);
+
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var host = new CliHost(output, error);
+        var result = await host.TryRunAsync([
+            "convert", "--in", inputPath, "--out", outputPath, "--in-format", "skycd-csv", "--format", "legacy-ascd"
+        ]);
+
+        Assert.True(result.Handled);
+        Assert.True(result.ExitCode == CliExitCodes.Success, error.ToString());
+        await using var saved = File.OpenRead(outputPath);
+        await using var compressed = new DeflateStream(saved, CompressionMode.Decompress);
+        using var reader = new StreamReader(compressed);
+        Assert.StartsWith("# format: skycd-nf", await reader.ReadLineAsync());
+        await AssertEntryAsync("1", null, "Folder");
+        await AssertEntryAsync("2", "1", "Folder");
+        await AssertEntryAsync("3", "2", "File");
+        Assert.Null(await reader.ReadLineAsync());
+
+        async Task AssertEntryAsync(string id, string? parentId, string type)
+        {
+            var line = Assert.IsType<string>(await reader.ReadLineAsync());
+            using var document = JsonDocument.Parse(line);
+            Assert.Equal(id, document.RootElement.GetProperty("id").GetString());
+            Assert.Equal(parentId, document.RootElement.GetProperty("parentId").GetString());
+            Assert.Equal(type, document.RootElement.GetProperty("type").GetString());
+        }
     }
 
     [Fact]

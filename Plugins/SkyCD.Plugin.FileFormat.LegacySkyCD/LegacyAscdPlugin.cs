@@ -431,11 +431,11 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
 
     private static LegacyAscdEntry FromDocument(Dictionary<string, object?> row)
     {
-        var normalizedType = GetString(row, "type", defaultValue: "File");
+        var normalizedType = GetString(row, "type", defaultValue: GetString(row, "kind", defaultValue: "File"));
 
         return new LegacyAscdEntry
         {
-            Id = GetString(row, "id", defaultValue: Guid.NewGuid().ToString()),
+            Id = GetString(row, "id", defaultValue: GetString(row, "nodeId", defaultValue: Guid.NewGuid().ToString())),
             Name = GetString(row, "name"),
             ParentId = GetString(row, "parentId", defaultValue: "-1"),
             Type = GetString(row, "legacyType", defaultValue: DenormalizeLegacyType(normalizedType)),
