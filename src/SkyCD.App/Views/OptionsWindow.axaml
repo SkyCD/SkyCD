@@ -895,9 +895,7 @@
                                             VerticalAlignment="Center" />
                                 </Grid>
                                 <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                                    <TextBlock Classes="caption"
-                                               Foreground="{DynamicResource ThemeForegroundLowBrush}"
-                                               Text="{i18n:Translate {x:Static i18n:UiKeys.PluginRepositoryHint}}"
+                                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.PluginRepositoryHint}}"
                                                TextWrapping="Wrap"
                                                VerticalAlignment="Center" />
                                     <StackPanel Grid.Column="1"
