@@ -19,22 +19,20 @@ public sealed class TranslationPlugin : IPluginSettingsConsumer, ITranslator, IA
 {
     private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(20) };
     private readonly HttpClient client;
-    private readonly Func<string, string?> getEnvironmentVariable;
-    private volatile TranslationBackend backend = TranslationBackend.All[0];
+    private volatile IReadOnlyDictionary<string, string?> settings = new Dictionary<string, string?>();
     private IAiTextGenerationApi? aiText;
 
     public void InitializeAiTextGeneration(IAiTextGenerationApi api) => aiText = api;
 
-    public TranslationPlugin() : this(Client, Environment.GetEnvironmentVariable) { }
+    public TranslationPlugin() : this(Client) { }
 
-    internal TranslationPlugin(HttpClient client, Func<string, string?> getEnvironmentVariable)
+    internal TranslationPlugin(HttpClient client)
     {
         this.client = client;
-        this.getEnvironmentVariable = getEnvironmentVariable;
     }
 
     public void ApplySettings(IReadOnlyDictionary<string, string?> settings) =>
-        backend = TranslationBackend.FromSettings(settings);
+        this.settings = new Dictionary<string, string?>(settings, StringComparer.OrdinalIgnoreCase);
 
     public async Task<IReadOnlyList<string>> TranslateAsync(IReadOnlyList<string> values, string language,
         CancellationToken cancellationToken)
@@ -44,23 +42,25 @@ public sealed class TranslationPlugin : IPluginSettingsConsumer, ITranslator, IA
             return [];
         }
 
-        var selected = backend;
+        var current = settings;
+        var selected = TranslationBackend.FromSettings(current);
         if (selected.Id.StartsWith(TranslationBackend.AiPrefix, StringComparison.Ordinal))
         {
             return await TranslateWithAiAsync(selected.Id[TranslationBackend.AiPrefix.Length..], values, language,
                 cancellationToken).ConfigureAwait(false);
         }
 
-        var key = getEnvironmentVariable(selected.KeyVariable);
+        var key = current.GetValueOrDefault(selected.ApiKeySetting!)?.Trim();
         if (string.IsNullOrWhiteSpace(key))
         {
-            throw new TranslationRequestException($"configure {selected.KeyVariable}");
+            throw new TranslationRequestException($"enter an API key for {selected.Name} in Options → Translations");
         }
 
         var translated = new List<string>(values.Count);
+        var region = current.GetValueOrDefault(TranslationBackend.RegionSetting)?.Trim();
         foreach (var batch in values.Chunk(25))
         {
-            using var request = CreateRequest(selected, batch, language, key);
+            using var request = CreateRequest(selected, batch, language, key, region);
             try
             {
                 using var response = await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
@@ -123,7 +123,8 @@ public sealed class TranslationPlugin : IPluginSettingsConsumer, ITranslator, IA
         return translated;
     }
 
-    private HttpRequestMessage CreateRequest(TranslationBackend selected, string[] batch, string language, string key)
+    private static HttpRequestMessage CreateRequest(TranslationBackend selected, string[] batch, string language,
+        string key, string? region)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, selected.Id switch
         {
@@ -137,7 +138,6 @@ public sealed class TranslationPlugin : IPluginSettingsConsumer, ITranslator, IA
         {
             case "azure":
                 request.Headers.Add("Ocp-Apim-Subscription-Key", key);
-                var region = getEnvironmentVariable("SKYCD_AZURE_TRANSLATOR_REGION");
                 if (!string.IsNullOrWhiteSpace(region))
                 {
                     request.Headers.Add("Ocp-Apim-Subscription-Region", region);
