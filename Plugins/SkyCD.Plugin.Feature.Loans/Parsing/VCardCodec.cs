@@ -145,6 +145,18 @@ public static class VCardCodec
             parameters = RemoveParameters(parameters, "ENCODING", "CHARSET");
         }
 
+        if (name == "TEL" && value.StartsWith("tel:", StringComparison.OrdinalIgnoreCase))
+        {
+            var parts = value[4..].Split(';');
+            var extension = parts.Skip(1).FirstOrDefault(part =>
+                part.Length > 4 && part.StartsWith("ext=", StringComparison.OrdinalIgnoreCase));
+            if (extension is not null)
+            {
+                value = $"{parts[0]} ext. {extension[4..]}";
+                parameters = RemoveParameters(parameters, "VALUE=");
+            }
+        }
+
         normalized = parameters.Length == 0
             ? name + ":" + value
             : name + ";" + parameters + ":" + value;
