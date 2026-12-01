@@ -5,6 +5,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Translation.Contracts;
@@ -20,6 +21,7 @@ public sealed class TranslationPlugin : IPluginSettingsConsumer, ITranslator, IA
     private const int BatchLimit = 25;
     private const int AzureCharacterLimit = 50_000;
     private const int GoogleBodyLimit = 100_000;
+    private const int DeepLBodyLimit = 128 * 1024;
 
     private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(20) };
     private readonly HttpClient client;
@@ -137,6 +139,9 @@ public sealed class TranslationPlugin : IPluginSettingsConsumer, ITranslator, IA
             "google" => BatchBySize(values, backend.Name, GoogleBodyLimit,
                 JsonSerializer.SerializeToUtf8Bytes(new GooglePayload([], language), JsonSerializerOptions.Web).Length,
                 static value => JsonSerializer.SerializeToUtf8Bytes(value, JsonSerializerOptions.Web).Length, separatorSize: 1),
+            "deepl-free" or "deepl-pro" => BatchBySize(values, backend.Name, DeepLBodyLimit,
+                JsonSerializer.SerializeToUtf8Bytes(new DeepLPayload([], language.ToUpperInvariant()), JsonSerializerOptions.Web).Length,
+                static value => JsonSerializer.SerializeToUtf8Bytes(value, JsonSerializerOptions.Web).Length, separatorSize: 1),
             _ => values.Chunk(BatchLimit)
         };
 
@@ -171,6 +176,7 @@ public sealed class TranslationPlugin : IPluginSettingsConsumer, ITranslator, IA
     }
 
     private sealed record GooglePayload(string[] Q, string Target, string Format = "text");
+    private sealed record DeepLPayload(string[] Text, [property: JsonPropertyName("target_lang")] string TargetLang);
 
     private static HttpRequestMessage CreateRequest(TranslationBackend selected, string[] batch, string language,
         string key, string? region)
@@ -198,7 +204,7 @@ public sealed class TranslationPlugin : IPluginSettingsConsumer, ITranslator, IA
             case "deepl-free":
             case "deepl-pro":
                 request.Headers.Add("Authorization", "DeepL-Auth-Key " + key);
-                request.Content = JsonContent.Create(new { text = batch, target_lang = language.ToUpperInvariant() });
+                request.Content = JsonContent.Create(new DeepLPayload(batch, language.ToUpperInvariant()), options: JsonSerializerOptions.Web);
                 break;
             default:
                 request.Headers.Add("x-goog-api-key", key);

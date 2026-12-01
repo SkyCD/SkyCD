@@ -199,6 +199,34 @@ public sealed class OptionsPluginsPageTests
     }
 
     [Fact]
+    public async Task Refresh_PreservesSelectionByPackageIdAmongVisibleResults()
+    {
+        var first = Package("acme.first", "1.0.0", "Catalog First");
+        var second = Package("acme.second", "1.0.0", "Catalog Second");
+        var service = new FakeMarketplaceService { Snapshot = SnapshotAt(first, second) };
+        using var vm = CreateViewModel(service);
+        await vm.ShowMarketplacePluginsCommand.ExecuteAsync(null);
+        vm.MarketplaceFilterText = "Catalog";
+        var previous = vm.FilteredMarketplacePlugins.Single(item => item.PackageId == second.PackageId);
+        vm.SelectedMarketplacePlugin = previous;
+
+        var updated = Package("ACME.SECOND", "2.0.0", "Catalog Second");
+        service.Snapshot = SnapshotAt(first, updated);
+        await vm.RefreshMarketplaceCommand.ExecuteAsync(null);
+
+        var selected = Assert.IsType<MarketplacePluginItem>(vm.SelectedMarketplacePlugin);
+        Assert.Same(vm.FilteredMarketplacePlugins.Single(item => item.PackageId == updated.PackageId), selected);
+        Assert.NotSame(previous, selected);
+        Assert.Equal("2.0.0", selected.AvailableVersion);
+
+        service.Snapshot = SnapshotAt(first, updated with { DisplayName = "Renamed Second" });
+        await vm.RefreshMarketplaceCommand.ExecuteAsync(null);
+
+        Assert.Same(Assert.Single(vm.FilteredMarketplacePlugins), vm.SelectedMarketplacePlugin);
+        Assert.Equal(first.PackageId, vm.SelectedMarketplacePlugin?.PackageId);
+    }
+
+    [Fact]
     public async Task SelectingItems_SwitchesTheDetailPane()
     {
         var service = new FakeMarketplaceService

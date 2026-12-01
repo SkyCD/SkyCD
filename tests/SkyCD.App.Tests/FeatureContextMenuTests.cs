@@ -41,6 +41,27 @@ public class FeatureContextMenuTests
     }
 
     [Fact]
+    public async Task FeatureMenu_RunsRegisteredEntryCommandFromItsOwner()
+    {
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
+        var plugin = new FakeFeaturePlugin(
+            commands: [new EntryCommandContribution("demo.open", "Open", 10) { AppliesTo = _ => true }],
+            menus: [new MenuContribution("demo.open", "Open", "Demo", 10)]);
+        vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
+        vm.RefreshCatalogFeatureServices(new CatalogFeatureExtensionManager([plugin]));
+        SelectFirstBrowserItem(vm);
+
+        var group = Assert.Single(vm.BrowserContextMenuItems, item => item.Key == "feature_Demo");
+        var command = Assert.Single(group.Items);
+        Assert.True(command.IsEnabled);
+
+        await vm.ExecutePluginMenuCommandAsync(command.Key!);
+
+        Assert.Equal(1, plugin.EntryExecutions);
+        Assert.Equal(0, plugin.MenuExecutions);
+    }
+
+    [Fact]
     public void EntryCommandsWithoutAMenuGroup_AppearDirectlyInTheContextMenu()
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
@@ -130,13 +151,23 @@ public class FeatureContextMenuTests
         public IReadOnlyList<AdvancedSearchFieldContribution> GetAdvancedSearchFields() => [];
 
         public IReadOnlyList<EntryCommandContribution> GetEntryCommands() => commands;
+        public int EntryExecutions { get; private set; }
+        public int MenuExecutions { get; private set; }
 
         public Task<bool> ExecuteEntryCommandAsync(string commandId, CatalogEntry entry,
-            CancellationToken cancellationToken = default) => Task.FromResult(true);
+            CancellationToken cancellationToken = default)
+        {
+            EntryExecutions++;
+            return Task.FromResult(true);
+        }
 
         public IReadOnlyCollection<MenuContribution> GetMenuContributions() => menus;
 
         public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
-            CancellationToken cancellationToken = default) => Task.CompletedTask;
+            CancellationToken cancellationToken = default)
+        {
+            MenuExecutions++;
+            return Task.CompletedTask;
+        }
     }
 }

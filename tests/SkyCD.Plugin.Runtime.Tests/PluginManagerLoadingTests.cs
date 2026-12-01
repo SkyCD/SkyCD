@@ -67,6 +67,61 @@ public sealed class PluginManagerLoadingTests : IDisposable
     }
 
     [Fact]
+    public void Rediscovery_PreservesDisabledPreferenceAfterTemporaryUnavailability()
+    {
+        const string pluginId = "tests.runtime.assembly-plugin";
+        var pluginPath = workspace.CreateDirectory("plugins");
+        var missingPath = workspace.CreateDirectory("empty");
+        var assemblyPath = Assembly.GetExecutingAssembly().Location;
+        File.Copy(assemblyPath, Path.Combine(pluginPath, Path.GetFileName(assemblyPath)));
+        var manager = CreateManager();
+        var hostVersion = new Version(3, 0, 0);
+
+        manager.Discover(pluginPath, hostVersion);
+        Assert.True(Assert.Single(manager.GetPluginDescriptors()).IsEnabled);
+        Assert.Single(manager.GetCapabilities<IOwnershipProvider>());
+        manager.SavePluginEnabledStates([(pluginId, false)]);
+        manager.Discover(pluginPath, hostVersion);
+        var disabled = Assert.Single(manager.GetPluginDescriptors());
+        Assert.False(disabled.IsEnabled);
+        Assert.True(disabled.IsAvailable);
+        Assert.Empty(manager.GetCapabilities<IOwnershipProvider>());
+
+        manager.Discover(missingPath, hostVersion);
+        var unavailable = Assert.Single(manager.GetPluginDescriptors());
+        Assert.False(unavailable.IsEnabled);
+        Assert.False(unavailable.IsAvailable);
+
+        manager.Discover(pluginPath, hostVersion);
+        var rediscovered = Assert.Single(manager.GetPluginDescriptors());
+        Assert.False(rediscovered.IsEnabled);
+        Assert.True(rediscovered.IsAvailable);
+        Assert.Empty(manager.GetCapabilities<IOwnershipProvider>());
+
+        manager.SavePluginEnabledStates([(pluginId, true)]);
+        manager.Discover(pluginPath, hostVersion);
+        Assert.Single(manager.GetCapabilities<IOwnershipProvider>());
+    }
+
+    [Fact]
+    public void FirstDiscovery_UsesTheExplicitPreferenceSavedBeforeThePluginAppears()
+    {
+        const string pluginId = "tests.runtime.assembly-plugin";
+        var pluginPath = workspace.CreateDirectory("plugins");
+        var assemblyPath = Assembly.GetExecutingAssembly().Location;
+        File.Copy(assemblyPath, Path.Combine(pluginPath, Path.GetFileName(assemblyPath)));
+        var manager = CreateManager();
+
+        manager.SavePluginEnabledStates([(pluginId, false)]);
+        manager.Discover(pluginPath, new Version(3, 0, 0));
+
+        var descriptor = Assert.Single(manager.GetPluginDescriptors());
+        Assert.False(descriptor.IsEnabled);
+        Assert.True(descriptor.IsAvailable);
+        Assert.Empty(manager.GetCapabilities<IOwnershipProvider>());
+    }
+
+    [Fact]
     public void LoadFromDirectories_ReportsDiagnosticWhenAssemblyLoadFails()
     {
         var pluginDir = Path.Combine(_root, "invalid");
@@ -156,6 +211,29 @@ public sealed class PluginManagerLoadingTests : IDisposable
             assembliesLogger.Entries,
             entry => entry.LogLevel == LogLevel.Warning &&
                      entry.Message.Contains("already loaded", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void LoadFromConfiguredRoot_AcceptsDeployedPluginsAtOrBelowBin(bool useBinAsRoot)
+    {
+        var bin = Path.Combine(_root, "portable", "bin");
+        var pluginRoot = useBinAsRoot ? bin : Path.Combine(bin, "Plugins");
+        Directory.CreateDirectory(pluginRoot);
+        var assemblyPath = Assembly.GetExecutingAssembly().Location;
+        File.Copy(assemblyPath, Path.Combine(pluginRoot, Path.GetFileName(assemblyPath)));
+        var brokenPath = Path.Combine(pluginRoot, "broken.dll");
+        File.WriteAllText(brokenPath, "invalid .NET assembly");
+
+        var logger = new TestLogger<AssembliesListFactory>();
+        var factory = new AssembliesListFactory(logger);
+
+        var assembly = Assert.Single(factory.BuildFromPaths([pluginRoot]));
+
+        Assert.Equal(Assembly.GetExecutingAssembly(), assembly);
+        Assert.Contains(logger.Entries, entry => entry.LogLevel == LogLevel.Warning &&
+            entry.Message.Contains(brokenPath, StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

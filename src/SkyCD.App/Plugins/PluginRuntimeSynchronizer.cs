@@ -9,6 +9,7 @@ using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Core.Versioning;
 using SkyCD.Plugin.Runtime.Activation;
 using SkyCD.Plugin.Runtime.Configuration;
+using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.ViewModels;
@@ -47,11 +48,13 @@ public sealed class PluginRuntimeSynchronizer(
         return ServiceProvider.Resolve<FileFormatManager>();
     }
 
-    internal void DiscoverPlugins(string? configuredPluginPath)
-    {
-        pluginManager.Discover(IncludeLegacyMarketplaceFolder(ResolveDiscoveryPath(configuredPluginPath)),
-            hostVersionProvider.Current);
-    }
+    internal void DiscoverPlugins(string? configuredPluginPath) =>
+        pluginManager.ApplyDiscovery(BuildDiscovery(configuredPluginPath));
+
+    /// <summary>Builds a discovery snapshot with the same folder fallback for startup and Options.</summary>
+    internal PluginDiscovery BuildDiscovery(string? configuredPluginPath, CancellationToken cancellationToken = default) =>
+        pluginManager.BuildDiscovery(IncludeLegacyMarketplaceFolder(ResolveDiscoveryPath(configuredPluginPath)),
+            hostVersionProvider.Current, cancellationToken);
 
     /// <summary>
     /// Re-registers the plugin runtime and hands the fresh capability instances their host APIs again.
@@ -64,18 +67,24 @@ public sealed class PluginRuntimeSynchronizer(
         // Without re-injection the fresh instances would resolve from the new container without the host
         // APIs (catalog repository, dialogs, storage) they depend on.
         (Application.Current as App)?.InitializePluginConsumers(pluginManager);
-        ServiceProvider.Resolve<PluginConfigurationManager>().RefreshConsumers();
         ActivatePlugins(pluginManager);
     }
 
     /// <summary>
-    /// Starts capabilities of the current discovery pass and stops capabilities that are no longer present.
+    /// Applies persisted settings before starting capabilities of the current discovery pass.
     /// Discovery rebuilds instances, so the pass before the swap is stopped and the new one started.
     /// </summary>
     public static void ActivatePlugins(PluginManager pluginManager)
     {
         ArgumentNullException.ThrowIfNull(pluginManager);
-        var activation = ServiceProvider.Resolve<PluginActivationService>();
+        ActivatePlugins(pluginManager, ServiceProvider.Resolve<PluginConfigurationManager>(),
+            ServiceProvider.Resolve<PluginActivationService>());
+    }
+
+    internal static void ActivatePlugins(PluginManager pluginManager, PluginConfigurationManager configuration,
+        PluginActivationService activation)
+    {
+        configuration.RefreshConsumers();
         Task.Run(() => activation.ApplyAsync(pluginManager.Plugins))
             .GetAwaiter()
             .GetResult();
@@ -126,7 +135,7 @@ public sealed class PluginRuntimeSynchronizer(
         return configuredPath ?? string.Empty;
     }
 
-    internal static string IncludeLegacyMarketplaceFolder(string? configuredPath)
+    private static string IncludeLegacyMarketplaceFolder(string? configuredPath)
     {
         var legacy = PluginServiceRegistrator.CreatePluginInstallLayout().PluginRoot;
         return Directory.Exists(legacy)
