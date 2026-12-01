@@ -2229,6 +2229,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             dialog.Preview.Show(file);
         }
 
+        var originalName = dialog.Name;
         PropertiesRequested?.Invoke(this, new PropertiesDialogRequestedEventArgs
         {
             Dialog = dialog,
@@ -2288,7 +2289,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                             RefreshTagsMenuItems();
                         }
                     }
-                    ApplyBrowserItemRenameIfNeeded(dialog, selectedId);
+                    if (!string.Equals(dialog.Name, originalName, StringComparison.Ordinal))
+                    {
+                        ApplyBrowserItemRenameIfNeeded(dialog, selectedId);
+                    }
                     commentsByObjectKey[dialog.ObjectKey] = comments;
                 });
                 UpdateUndoRedoState();
