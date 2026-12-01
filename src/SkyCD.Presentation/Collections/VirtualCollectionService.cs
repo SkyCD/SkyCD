@@ -29,17 +29,20 @@ public sealed class VirtualCollectionService
     private readonly VirtualCollectionDocumentRepository collectionRepository;
     private readonly Func<AdvancedCatalogSearchService.MetadataLookup?>? metadataLookupFactory;
     private readonly Func<IReadOnlyList<CatalogDocument>, IReadOnlyList<CatalogDocument>>? projectEntries;
+    private readonly Func<IReadOnlyList<ContributedSearchFieldDefinition>>? contributedFieldsFactory;
 
     public VirtualCollectionService(
         CatalogDocumentRepository catalogRepository,
         VirtualCollectionDocumentRepository collectionRepository,
         Func<AdvancedCatalogSearchService.MetadataLookup?>? metadataLookupFactory = null,
-        Func<IReadOnlyList<CatalogDocument>, IReadOnlyList<CatalogDocument>>? projectEntries = null)
+        Func<IReadOnlyList<CatalogDocument>, IReadOnlyList<CatalogDocument>>? projectEntries = null,
+        Func<IReadOnlyList<ContributedSearchFieldDefinition>>? contributedFieldsFactory = null)
     {
         this.catalogRepository = catalogRepository ?? throw new ArgumentNullException(nameof(catalogRepository));
         this.collectionRepository = collectionRepository ?? throw new ArgumentNullException(nameof(collectionRepository));
         this.metadataLookupFactory = metadataLookupFactory;
         this.projectEntries = projectEntries;
+        this.contributedFieldsFactory = contributedFieldsFactory;
     }
 
     public IReadOnlyList<VirtualCollectionDocument> GetCollections() =>
@@ -266,7 +269,8 @@ public sealed class VirtualCollectionService
         var index = new CatalogSearchIndex();
         var entries = catalogRepository.GetAll();
         index.Rebuild(projectEntries?.Invoke(entries) ?? entries);
-        var matches = AdvancedCatalogSearchService.Search(index, query, metadataLookupFactory?.Invoke());
+        var matches = AdvancedCatalogSearchService.Search(index, query, metadataLookupFactory?.Invoke(),
+            contributedFields: contributedFieldsFactory?.Invoke());
         var resolved = new List<CatalogDocument>(matches.Count);
         foreach (var match in matches)
         {

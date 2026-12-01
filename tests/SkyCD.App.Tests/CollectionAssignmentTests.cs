@@ -242,6 +242,46 @@ public sealed class CollectionAssignmentTests : IDisposable
     }
 
     [Fact]
+    public void DynamicCollectionsResolveCurrentContributedFieldsOnEveryEvaluation()
+    {
+        using var stack = CreateStack();
+        stack.Catalog.Save("loaned", Entry("loaned"));
+        stack.Catalog.Save("available", Entry("available"));
+
+        var activeLoanId = "loaned";
+        var field = new ContributedSearchFieldDefinition("loans.active", "Active Loans",
+            document => document.Id == activeLoanId);
+        var enabled = true;
+        var service = new VirtualCollectionService(stack.Catalog, stack.Collections,
+            contributedFieldsFactory: () => enabled ? [field] : []);
+        var predicate = new AdvancedCatalogPredicate
+        {
+            Field = AdvancedCatalogField.Contributed,
+            Key = field.Key,
+            Operator = AdvancedCatalogOperator.IsPresent
+        };
+        var present = new AdvancedCatalogQuery { Root = new CatalogQueryGroup { Predicates = [predicate] } };
+        var missing = present with
+        {
+            Root = new CatalogQueryGroup
+            {
+                Predicates = [predicate with { Operator = AdvancedCatalogOperator.IsMissing }]
+            }
+        };
+        var loaned = service.CreateDynamicCollection("Loaned", present);
+        var available = service.CreateDynamicCollection("Available", missing);
+
+        Assert.Equal("loaned", Assert.Single(service.ResolveEntries(loaned.Id, out _)).Id);
+        Assert.Equal("available", Assert.Single(service.ResolveEntries(available.Id, out _)).Id);
+
+        activeLoanId = "available";
+        Assert.Equal("available", Assert.Single(service.ResolveEntries(loaned.Id, out _)).Id);
+
+        enabled = false;
+        Assert.Empty(service.ResolveEntries(loaned.Id, out _));
+    }
+
+    [Fact]
     public void DynamicQuery_RoundTripsThroughJsonAndSurvivesRestart()
     {
         var query = NameContainsQuery("concert");

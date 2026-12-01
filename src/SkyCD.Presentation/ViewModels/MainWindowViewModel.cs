@@ -357,7 +357,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         this.captureMetadataQueue = OpenSiblingRepository<CaptureMetadataQueueDocument,
             CaptureMetadataQueueRepository>(this.catalogRepository);
         this.collectionService = this.collectionRepository is not null
-            ? new VirtualCollectionService(this.catalogRepository, this.collectionRepository, () => BuildAdvancedFindMetadata().Lookup, entries => ProjectLocations(entries))
+            ? new VirtualCollectionService(this.catalogRepository, this.collectionRepository,
+                () => BuildAdvancedFindMetadata().Lookup, entries => ProjectLocations(entries), BuildContributedSearchFields)
             : null;
         this.scanTraversalFactory = CreateScanTraversalFactory(this.catalogRepository);
         this.aiScanPolicyFactory = CreateAiScanPolicyFactory(this.catalogRepository);
