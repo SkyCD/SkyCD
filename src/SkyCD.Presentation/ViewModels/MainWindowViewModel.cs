@@ -2383,7 +2383,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanUndo))]
     private async Task Undo()
     {
-        if (undoManager is null)
+        if (undoManager?.CanUndo != true)
         {
             return;
         }
@@ -4100,10 +4100,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        // In a real implementation, this would add a copy of the item to the current location
-        // For now, we'll just show a status message
-        MarkCatalogEdited(isUndoRecorded: false);
-        StatusText = LocalizationService.Current.Format(TextKeys.Pasted, ClipboardItem.Name);
+        StatusText = LocalizationService.Current.Get(TextKeys.PasteUnavailable);
     }
 
     [RelayCommand(CanExecute = nameof(CanNavigateToFolder))]
@@ -4151,7 +4148,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         ClipboardItem = SelectedBrowserItem;
-        MarkCatalogEdited(isUndoRecorded: false);
         StatusText = LocalizationService.Current.Format(TextKeys.Cut, SelectedBrowserItem.Name);
     }
 
