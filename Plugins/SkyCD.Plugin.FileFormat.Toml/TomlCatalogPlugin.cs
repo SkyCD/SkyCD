@@ -69,9 +69,25 @@ public sealed class TomlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
                 };
             }
 
-            if (!model.TryGetValue("nodes", out var nodesObj) || nodesObj is not TomlTableArray nodes)
+            if (!model.TryGetValue("nodes", out var nodesObj))
             {
                 return new FileFormatReadResult { Success = true, Payload = new List<Dictionary<string, object?>>() };
+            }
+
+            IEnumerable<TomlTable>? nodes = nodesObj switch
+            {
+                TomlTableArray tableArray => tableArray,
+                TomlArray inlineArray when inlineArray.All(static node => node is TomlTable) =>
+                    inlineArray.Cast<TomlTable>(),
+                _ => null
+            };
+            if (nodes is null)
+            {
+                return new FileFormatReadResult
+                {
+                    Success = false,
+                    Error = "TOML_SCHEMA_ERROR: nodes must be an array of tables."
+                };
             }
 
             var rows = nodes

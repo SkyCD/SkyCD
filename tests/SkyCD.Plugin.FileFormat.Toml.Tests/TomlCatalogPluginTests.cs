@@ -148,6 +148,51 @@ sizeBytes = 123
         Assert.Equal("123", rows[0]["sizeBytes"]);
     }
 
+    [Theory]
+    [InlineData("[{nodeId = \"file\", kind = \"file\", name = \"File.txt\", sizeBytes = 42}]", 1)]
+    [InlineData("[]", 0)]
+    public async Task ReadAsync_AcceptsInlineNodeTables(string nodes, int expectedCount)
+    {
+        var result = await ReadInlineNodesAsync(nodes);
+
+        Assert.True(result.Success, result.Error);
+        var rows = Assert.IsType<List<Dictionary<string, object?>>>(result.Payload);
+        Assert.Equal(expectedCount, rows.Count);
+        if (expectedCount > 0)
+        {
+            Assert.Equal("file", rows[0]["nodeId"]);
+            Assert.Equal("File.txt", rows[0]["name"]);
+            Assert.Equal("42", rows[0]["sizeBytes"]);
+        }
+    }
+
+    [Theory]
+    [InlineData("42")]
+    [InlineData("[{nodeId = \"file\"}, 42]")]
+    public async Task ReadAsync_RejectsInvalidNodesInsteadOfDroppingThem(string nodes)
+    {
+        var result = await ReadInlineNodesAsync(nodes);
+
+        Assert.False(result.Success);
+        Assert.Equal("TOML_SCHEMA_ERROR: nodes must be an array of tables.", result.Error);
+    }
+
+    private static async Task<FileFormatReadResult> ReadInlineNodesAsync(string nodes)
+    {
+        var toml = $"""
+            nodes = {nodes}
+            [schema]
+            version = "skycd.catalog.v1"
+            hierarchy = "adjacency-list"
+            """;
+        await using var source = new MemoryStream(Encoding.UTF8.GetBytes(toml));
+        return await new TomlCatalogPlugin().ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "skycd-toml",
+            Source = source
+        });
+    }
+
     private static FileFormatManager CreateService()
     {
         return new FileFormatManager([new TomlCatalogPlugin()]);
