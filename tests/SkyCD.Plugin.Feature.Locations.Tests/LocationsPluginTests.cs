@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using System.Threading.Tasks;
 using Couchbase.Lite;
 using SkyCD.Documents;
@@ -118,6 +119,30 @@ public sealed class LocationsPluginTests
             Assert.IsType<LocationsView>(reopened.Content).DataContext);
         Assert.Equal("QA Shelf A", Assert.Single(reopenedManager.Locations).Name);
         Assert.Equal("QA Shelf A", Assert.Single(stack.Api.GetLocations()).Name);
+    }
+
+    [Theory]
+    [InlineData('A', 300)]
+    [InlineData('\u754C', 100)]
+    public void CommitLocationRename_PersistsFullLongNameWithABoundedId(char character, int length)
+    {
+        using var stack = new Stack();
+        var manager = new LocationsManagerViewModel(stack.Api);
+        var name = new string(character, length);
+        manager.AddLocationCommand.Execute(null);
+        var draft = Assert.Single(manager.Locations);
+        draft.EditName = name;
+
+        Assert.True(manager.CommitLocationRename(draft), manager.ErrorText);
+
+        var stored = Assert.Single(stack.Api.GetLocations());
+        Assert.Equal(name, stored.Name);
+        Assert.InRange(Encoding.UTF8.GetByteCount(stored.Id), 1, 240);
+
+        var other = stack.Api.CreateLocation(name + "!");
+        Assert.NotEqual(stored.Id, other.Id);
+        stack.Api.SetEntryLocation("media", stored.Id);
+        Assert.Equal(name, stack.Api.GetEffectiveLocationName("file"));
     }
 
     [Theory]
