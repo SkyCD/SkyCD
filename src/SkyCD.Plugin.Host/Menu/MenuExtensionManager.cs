@@ -13,30 +13,36 @@ namespace SkyCD.Plugin.Host.Menu;
 /// </summary>
 public sealed class MenuExtensionManager(IEnumerable<IMenuPluginCapability> menuCapabilities)
 {
-    private readonly
-        IReadOnlyList<(IMenuPluginCapability Capability, IReadOnlyCollection<MenuContribution> Contributions)>
-        _bindings = menuCapabilities
-            .Select(static capability =>
+    private readonly IReadOnlyList<(IMenuPluginCapability Capability, MenuContribution Contribution)> _bindings =
+        BuildBindings(menuCapabilities);
+
+    private static IReadOnlyList<(IMenuPluginCapability Capability, MenuContribution Contribution)> BuildBindings(
+        IEnumerable<IMenuPluginCapability> capabilities)
+    {
+        var bindings = new List<(IMenuPluginCapability Capability, MenuContribution Contribution)>();
+        foreach (var capability in capabilities)
+        {
+            try
             {
-                try
-                {
-                    return (capability, capability.GetMenuContributions());
-                }
-                catch (Exception exception)
-                {
-                    // One stale or faulty plugin (for example an assembly built against an older SDK
-                    // contract) must not stop the host from starting; skip its contributions instead.
-                    PluginFailure.Publish(capability.GetType(), "menu", exception);
-                    return (capability, (IReadOnlyCollection<MenuContribution>)Array.Empty<MenuContribution>());
-                }
-            })
-            .ToList();
+                bindings.AddRange(capability.GetMenuContributions().Select(contribution => (capability, contribution)));
+            }
+            catch (Exception exception)
+            {
+                // One stale or faulty plugin must not stop the host from starting.
+                PluginFailure.Publish(capability.GetType(), "menu", exception);
+            }
+        }
+
+        // Resolve ownership before filtering by location so every surface sees the same admitted commands.
+        return bindings.GroupBy(binding => binding.Contribution.CommandId, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.All(binding => ReferenceEquals(binding.Capability, group.First().Capability)))
+            .SelectMany(group => group)
+            .ToArray();
+    }
 
     public IReadOnlyList<MenuContribution> GetMenuContributions(string? location = null)
     {
-        var contributions = _bindings
-            .SelectMany(binding => binding.Contributions)
-            .AsEnumerable();
+        var contributions = _bindings.Select(binding => binding.Contribution);
 
         if (!string.IsNullOrWhiteSpace(location))
         {
@@ -45,7 +51,7 @@ public sealed class MenuExtensionManager(IEnumerable<IMenuPluginCapability> menu
         }
 
         return contributions
-            .DistinctBy(static contribution => contribution.CommandId)
+            .DistinctBy(static contribution => contribution.CommandId, StringComparer.OrdinalIgnoreCase)
             .OrderBy(contribution => contribution.Order)
             .ThenBy(contribution => contribution.Title, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -57,9 +63,8 @@ public sealed class MenuExtensionManager(IEnumerable<IMenuPluginCapability> menu
         TimeSpan timeout,
         CancellationToken cancellationToken = default)
     {
-        var matchingCapability = ResolveCapability(commandId);
-
-        if (matchingCapability is null)
+        var (matchingCapability, contribution) = FindBinding(commandId);
+        if (matchingCapability is null || contribution is null)
         {
             return new MenuCommandExecutionResult
             {
@@ -73,7 +78,7 @@ public sealed class MenuExtensionManager(IEnumerable<IMenuPluginCapability> menu
 
         try
         {
-            var execution = matchingCapability.ExecuteMenuCommandAsync(commandId, context, linkedCts.Token);
+            var execution = matchingCapability.ExecuteMenuCommandAsync(contribution.CommandId, context, linkedCts.Token);
             // The plugin task may fault after the host stops waiting.
             _ = execution.ContinueWith(static task => _ = task.Exception, CancellationToken.None,
                 TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
@@ -107,12 +112,10 @@ public sealed class MenuExtensionManager(IEnumerable<IMenuPluginCapability> menu
         }
     }
 
-    private IMenuPluginCapability? ResolveCapability(string commandId)
-    {
-        return _bindings
-            .Where(binding => binding.Contributions.Any(contribution =>
-                contribution.CommandId.Equals(commandId, StringComparison.OrdinalIgnoreCase)))
-            .Select(static binding => binding.Capability)
-            .FirstOrDefault();
-    }
+    /// <summary>Returns the unique capability that owns an admitted menu command.</summary>
+    public IMenuPluginCapability? GetCommandOwner(string commandId) => FindBinding(commandId).Capability;
+
+    private (IMenuPluginCapability? Capability, MenuContribution? Contribution) FindBinding(string commandId) =>
+        _bindings.FirstOrDefault(binding =>
+            StringComparer.OrdinalIgnoreCase.Equals(binding.Contribution.CommandId, commandId));
 }

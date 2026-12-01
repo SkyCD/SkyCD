@@ -159,6 +159,31 @@ public class PlainTextListExportTests
     }
 
     [Fact]
+    public async Task FixedWidth_WritesForwardOnlyRowsOnceInOrder()
+    {
+        var enumerated = false;
+        var text = await ExportToStringAsync(CreateService(), new PlainTextListExportRequest
+        {
+            Rows = ReadRows(),
+            Columns = ["Name", "Kind", "SizeBytes"],
+            MaxWidthSampleRows = 1
+        });
+
+        var lines = SplitLines(text);
+        Assert.Equal("first.txt  file          1", lines[2]);
+        Assert.Equal("next.txt   file          2", lines[3]);
+        Assert.Equal(string.Empty, lines[4]);
+
+        IEnumerable<Dictionary<string, object?>> ReadRows()
+        {
+            Assert.False(enumerated);
+            enumerated = true;
+            yield return Row("first.txt", "D", "file", 1, null, null, "D");
+            yield return Row("next.txt", "D", "file", 2, null, null, "D");
+        }
+    }
+
+    [Fact]
     public async Task GroupedRows_SeparateGroupsWithBlankLines()
     {
         var service = CreateService();

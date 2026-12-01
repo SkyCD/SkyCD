@@ -140,6 +140,7 @@ public sealed class MarkdownCatalogExportPlugin : IFileFormatPluginCapability, I
     {
         return value
             .Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("&", "\\&", StringComparison.Ordinal)
             .Replace("_", "\\_", StringComparison.Ordinal)
             .Replace("*", "\\*", StringComparison.Ordinal)
             .Replace("[", "\\[", StringComparison.Ordinal)

@@ -63,7 +63,7 @@ public static class CatalogFindService
         var path = string.Join(" / ", pathParts);
         var context = pathParts.Length > 1 ? string.Join(" / ", pathParts[..^1]) : path;
 
-        if (path.Contains(query, StringComparison.OrdinalIgnoreCase))
+        if (Matches(path, query))
         {
             return new CatalogFindResult(document, path, context);
         }
@@ -74,7 +74,7 @@ public static class CatalogFindService
             : new CatalogFindResult(document, path, context) { MatchedField = matchedField };
     }
 
-    private static string? FindMatchingField(
+    internal static string? FindMatchingField(
         CatalogDocument document,
         string query,
         CatalogSearchFieldLookup fieldLookup)
@@ -90,6 +90,6 @@ public static class CatalogFindService
         return null;
     }
 
-    private static bool Matches(string? value, string query) =>
+    internal static bool Matches(string? value, string query) =>
         !string.IsNullOrEmpty(value) && value.Contains(query, StringComparison.OrdinalIgnoreCase);
 }

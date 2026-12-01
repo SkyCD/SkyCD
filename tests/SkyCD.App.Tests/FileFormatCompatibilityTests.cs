@@ -36,6 +36,47 @@ public sealed class FileFormatCompatibilityTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ConvertJsonThroughAscd_PreservesItemProperties(bool convertBackToJson)
+    {
+        using var workspace = new TestWorkspace();
+        var manager = new FileFormatManager(CreateProviders());
+        var folder = new CatalogDocument { Id = "capture", Name = "Street", Type = CatalogDocumentType.Folder };
+        folder.Properties["CapturePaused"] = true;
+        folder.Properties["SkyCD.Capture.SourceId"] = "street & 1";
+        var sourcePath = workspace.GetPath("source.json");
+        Assert.True(await new CatalogSaveService(manager).SaveAsync(sourcePath, [folder], [], _ => Task.FromResult(true)));
+
+        async Task<object> ReadAsync(string path)
+        {
+            await using var source = File.OpenRead(path);
+            var result = await manager.ReadAsync(new FileFormatReadRequest
+            {
+                FormatId = string.Empty,
+                Source = source,
+                FileName = Path.GetFileName(path)
+            });
+            Assert.True(result.Success, result.Error);
+            return result.Payload!;
+        }
+
+        var ascdPath = workspace.GetPath("copy.ascd");
+        await manager.WriteFileAsync("legacy-ascd", ascdPath, await ReadAsync(sourcePath));
+        var payload = await ReadAsync(ascdPath);
+        if (convertBackToJson)
+        {
+            var jsonPath = workspace.GetPath("reopened.json");
+            await manager.WriteFileAsync("skycd-json", jsonPath, payload);
+            payload = await ReadAsync(jsonPath);
+        }
+
+        var reopened = Assert.Single(CatalogImportTests.Extract(payload));
+        Assert.True(bool.Parse(Assert.IsType<string>(reopened.Properties["CapturePaused"])));
+        Assert.Equal("street & 1", reopened.Properties["SkyCD.Capture.SourceId"]);
+    }
+
+    [Theory]
     [InlineData("legacy-scd", "catalog-sample.scd", "catalog.scd")]
     [InlineData("legacy-cscd", "catalog-sample.cscd", "catalog.cscd")]
     [InlineData("legacy-ascd", "catalog-sample.ascd", "catalog.ascd")]
