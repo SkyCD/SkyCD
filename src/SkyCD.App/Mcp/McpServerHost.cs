@@ -11,8 +11,10 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
+using SkyCD.Cli.Enum;
 using SkyCD.Cli.Mcp;
 using SkyCD.Core.BackgroundServices;
 
@@ -426,9 +428,35 @@ public sealed class McpServerHost : IAppBackgroundService, IDisposable
         var result = await bridge.InvokeToolAsync(toolName, input, cancellationToken);
         if (!result.Success)
         {
+            if (GetCatalogValidationMessage(toolName, result) is { } validationMessage)
+            {
+                throw new McpException(validationMessage);
+            }
+
             throw new InvalidOperationException(result.Error ?? $"Tool failed: {toolName}");
         }
 
         return result.Data;
+    }
+
+    private static string? GetCatalogValidationMessage(string toolName, CliMcpToolExecutionResult result)
+    {
+        if (result.ExitCode != (int)CliExitCodes.InvalidArguments)
+        {
+            return null;
+        }
+
+        var firstErrorLine = result.Error?.Split('\n', 2)[0].TrimEnd('\r');
+        return (toolName, firstErrorLine) switch
+        {
+            ("skycd.open", "Missing required argument: <file>") => "Provide the required file argument.",
+            ("skycd.open", { } error) when error.StartsWith("File not found:", StringComparison.Ordinal) =>
+                "The specified catalog file does not exist.",
+            ("skycd.convert", "Missing required options: --in <file> --out <file>") =>
+                "Provide both the in and out options.",
+            ("skycd.convert", { } error) when error.StartsWith("Input file not found:", StringComparison.Ordinal) =>
+                "The specified input catalog file does not exist.",
+            _ => null
+        };
     }
 }
