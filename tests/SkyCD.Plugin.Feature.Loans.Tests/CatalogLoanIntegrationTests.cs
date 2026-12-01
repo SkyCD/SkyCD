@@ -266,6 +266,37 @@ public sealed class CatalogLoanIntegrationTests
         Assert.Empty(service.GetContacts());
     }
 
+    [Fact]
+    public void VCardImportKeepsSameNameBorrowersWithDifferentEmailsSeparate()
+    {
+        using var workspace = new TestWorkspace();
+        using var database = OpenDatabase(workspace.Root);
+        var catalog = OpenCatalog(database);
+        catalog.Save("album", Document("album", "Album"));
+        var service = CatalogLoanService.Open(catalog);
+
+        static string Card(string email) => $"""
+            BEGIN:VCARD
+            VERSION:3.0
+            N:Doe;Jane;;;
+            FN:Jane Doe
+            EMAIL:{email}
+            END:VCARD
+            """;
+
+        Assert.Equal(new ContactImportResult(1, 0), service.ImportContacts(VCardCodec.Parse(Card("first@example.com"))));
+        var first = Assert.Single(service.GetContacts());
+        service.Lend("album", first.Id, new DateOnly(2024, 5, 1), new DateOnly(2024, 5, 10), "");
+
+        Assert.Equal(new ContactImportResult(1, 0), service.ImportContacts(VCardCodec.Parse(Card("second@example.com"))));
+
+        var contacts = service.GetContacts();
+        Assert.Equal(2, contacts.Count);
+        Assert.Equal("first@example.com", Assert.Single(contacts, contact => contact.Id == first.Id).Email);
+        Assert.Contains(contacts, contact => contact.Id != first.Id && contact.Email == "second@example.com");
+        Assert.Equal("album", Assert.Single(service.GetActiveLoansForContact(first.Id)).EntryId);
+    }
+
     private static CatalogDocument Document(string id, string name, params (string Key, string Value)[] properties)
     {
         var collection = new PropertiesCollection();

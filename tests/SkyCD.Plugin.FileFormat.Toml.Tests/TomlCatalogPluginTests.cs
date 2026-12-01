@@ -14,6 +14,29 @@ namespace SkyCD.Plugin.Host.Tests;
 public class TomlCatalogPluginTests
 {
     [Fact]
+    public async Task WriteAndReadAsync_PreservesUnicodeReplacementCharacter()
+    {
+        const string name = "caf\uFFFD.txt";
+        var plugin = new TomlCatalogPlugin();
+        await using var target = new MemoryStream();
+
+        var write = await plugin.WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "skycd-toml",
+            Target = target,
+            Payload = new List<Dictionary<string, object?>> { new() { ["nodeId"] = "1", ["name"] = name } }
+        });
+        Assert.True(write.Success, write.Error);
+        target.Position = 0;
+
+        var read = await plugin.ReadAsync(new FileFormatReadRequest { FormatId = "skycd-toml", Source = target });
+
+        Assert.True(read.Success, read.Error);
+        var row = Assert.Single(Assert.IsType<List<Dictionary<string, object?>>>(read.Payload));
+        Assert.Equal(name, row["name"]);
+    }
+
+    [Fact]
     public void GetOpenAndSaveFormats_ExposesTomlMetadata()
     {
         var service = CreateService();
@@ -109,6 +132,51 @@ sizeBytes = 123
         Assert.True(result.Success, $"Should be successful but got error: {result.Error}");
         var rows = Assert.IsType<List<Dictionary<string, object?>>>(result.Payload);
         Assert.Equal("123", rows[0]["sizeBytes"]);
+    }
+
+    [Theory]
+    [InlineData("[{nodeId = \"file\", kind = \"file\", name = \"File.txt\", sizeBytes = 42}]", 1)]
+    [InlineData("[]", 0)]
+    public async Task ReadAsync_AcceptsInlineNodeTables(string nodes, int expectedCount)
+    {
+        var result = await ReadInlineNodesAsync(nodes);
+
+        Assert.True(result.Success, result.Error);
+        var rows = Assert.IsType<List<Dictionary<string, object?>>>(result.Payload);
+        Assert.Equal(expectedCount, rows.Count);
+        if (expectedCount > 0)
+        {
+            Assert.Equal("file", rows[0]["nodeId"]);
+            Assert.Equal("File.txt", rows[0]["name"]);
+            Assert.Equal("42", rows[0]["sizeBytes"]);
+        }
+    }
+
+    [Theory]
+    [InlineData("42")]
+    [InlineData("[{nodeId = \"file\"}, 42]")]
+    public async Task ReadAsync_RejectsInvalidNodesInsteadOfDroppingThem(string nodes)
+    {
+        var result = await ReadInlineNodesAsync(nodes);
+
+        Assert.False(result.Success);
+        Assert.Equal("TOML_SCHEMA_ERROR: nodes must be an array of tables.", result.Error);
+    }
+
+    private static async Task<FileFormatReadResult> ReadInlineNodesAsync(string nodes)
+    {
+        var toml = $"""
+            nodes = {nodes}
+            [schema]
+            version = "skycd.catalog.v1"
+            hierarchy = "adjacency-list"
+            """;
+        await using var source = new MemoryStream(Encoding.UTF8.GetBytes(toml));
+        return await new TomlCatalogPlugin().ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "skycd-toml",
+            Source = source
+        });
     }
 
     private static FileFormatManager CreateService()

@@ -21,10 +21,30 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         return BuildFilters(GetOpenFormats());
     }
 
-    public FileFormatFilterCollection GetSaveFilters()
+    public FileFormatFilterCollection GetSaveFilters() => GetSaveFilters(out _);
+
+    public FileFormatFilterCollection GetSaveFilters(out IReadOnlyList<FileFormatDescriptor> formats)
     {
-        return BuildFilters(GetSaveFormats());
+        formats = GetCatalogSaveFormats();
+        return BuildFilters(formats);
     }
+
+    public IReadOnlyList<FileFormatDescriptor> GetCatalogSaveFormats() =>
+        GetSaveFormats().Where(static format => format.CanRead || IsLegacyBinarySaveFormat(format)).ToList();
+
+    public string ResolveCatalogSaveFormatId(string path, string? selectedFormatId)
+    {
+        var matches = GetCatalogSaveFormats()
+            .Where(format => format.Extensions.Any(extension => MatchesExtension(path, extension)));
+        var selected = selectedFormatId is null
+            ? matches.OrderByDescending(format => format.Extensions.Where(extension => MatchesExtension(path, extension))
+                .Max(extension => extension.Length)).FirstOrDefault()
+            : matches.FirstOrDefault(format => format.FormatId.Equals(selectedFormatId, StringComparison.OrdinalIgnoreCase));
+        return selected?.FormatId ?? throw new UnsupportedFileFormatException(path);
+    }
+
+    private static bool IsLegacyBinarySaveFormat(FileFormatDescriptor format) =>
+        format.FormatId.Equals("legacy-scd-binary", StringComparison.OrdinalIgnoreCase);
 
     public FileFormatFilterCollection GetExportFilters(out IReadOnlyList<FileFormatDescriptor> formats)
     {
@@ -64,7 +84,7 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         return fileFormatProviders
             .Select(static capability => capability.SupportedFormat)
             .Where(static format => format.CanWrite && !format.CanRead &&
-                !format.FormatId.Equals("legacy-scd-binary", StringComparison.OrdinalIgnoreCase))
+                !IsLegacyBinarySaveFormat(format))
             .DistinctBy(static format => format.FormatId, StringComparer.OrdinalIgnoreCase)
             .OrderBy(static format => format.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ToList();

@@ -200,6 +200,12 @@ public static class TextKeys
     public const string AdvancedFilterValueRequired = "core.text.AdvancedFilterValueRequired";
     public const string AdvancedFilterOneOfRequired = "core.text.AdvancedFilterOneOfRequired";
     public const string AdvancedFilterInvalidSize = "core.text.AdvancedFilterInvalidSize";
+    public const string AdvancedFieldFullPath = "core.text.AdvancedFieldFullPath";
+    public const string AdvancedFieldExtension = "core.text.AdvancedFieldExtension";
+    public const string AdvancedFieldDocumentType = "core.text.AdvancedFieldDocumentType";
+    public const string AdvancedFieldSizeBytes = "core.text.AdvancedFieldSizeBytes";
+    public const string AdvancedFieldCustomProperty = "core.text.AdvancedFieldCustomProperty";
+    public const string AdvancedFieldMetadata = "core.text.AdvancedFieldMetadata";
     public const string AdvancedFilterPluginField = "core.text.AdvancedFilterPluginField";
     public const string AdvancedFindDuplicateFilter = "core.text.AdvancedFindDuplicateFilter";
     public const string AdvancedFindHashAlgorithm = "core.text.AdvancedFindHashAlgorithm";

@@ -150,11 +150,17 @@ public partial class MainWindow
                 ReadString(row, "icon", "Icon"))).ToArray());
         }
 
-        var results = new List<CatalogDocument>();
+        var results = new List<CatalogDocument>(rows.Count);
+        var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var row in rows)
         {
             var id = ReadString(row, "id");
             if (string.IsNullOrWhiteSpace(id)) id = ReadString(row, "nodeId");
+            if (!string.IsNullOrWhiteSpace(id) && !ids.Add(id))
+            {
+                throw new DuplicateCatalogEntryIdException(id);
+            }
+
             var name = ReadString(row, "name");
             if (string.IsNullOrWhiteSpace(name))
             {
@@ -245,8 +251,7 @@ public partial class MainWindow
                 {
                     JsonValueKind.String => prop.Value.GetString() ?? string.Empty,
                     JsonValueKind.Number => prop.Value.GetRawText(),
-                    JsonValueKind.True => "true",
-                    JsonValueKind.False => "false",
+                    JsonValueKind.True or JsonValueKind.False => prop.Value.GetBoolean(),
                     _ => prop.Value.GetRawText()
                 };
             }
@@ -385,7 +390,8 @@ public partial class MainWindow
             };
         }
 
-        var resourceNodeId = CreateImportedNodeId(domainNodeId, pathEntry.Path);
+        var canonicalUrl = new Uri(pathEntry.Path).AbsoluteUri;
+        var resourceNodeId = CreateImportedNodeId(domainNodeId, canonicalUrl, ignoreCase: false);
         if (!entries.ContainsKey(resourceNodeId))
         {
             var entryProperties = new SkyCD.Documents.Collections.PropertiesCollection();
@@ -468,11 +474,11 @@ public partial class MainWindow
         return 0L;
     }
 
-    private static string CreateImportedNodeId(string parentId, string name)
+    private static string CreateImportedNodeId(string parentId, string name, bool ignoreCase = true)
     {
         // Catalog paths and URLs can exceed Couchbase's document-ID limit.
         // Hash each parent/name pair so IDs stay bounded at every tree depth.
-        var identity = parentId + "/" + name.ToLowerInvariant();
+        var identity = parentId + "/" + (ignoreCase ? name.ToLowerInvariant() : name);
         return "import-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
     }
 

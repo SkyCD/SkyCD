@@ -13,6 +13,28 @@ namespace SkyCD.Presentation.Catalog;
 /// </summary>
 public static class CatalogSaveSnapshot
 {
+    public static List<Dictionary<string, object?>> BuildStandaloneRows(
+        string formatId, IReadOnlyList<CatalogDocument> documents, IReadOnlyList<CatalogEntry> entries)
+    {
+        var rows = BuildRows(documents, entries);
+        // Path-only legacy writers use the missing parent ID to recover the full catalog path.
+        if (formatId.ToLowerInvariant() is "legacy-scd" or "legacy-scd-binary" or "legacy-cscd")
+        {
+            return rows;
+        }
+
+        var ids = documents.Select(document => document.Id).ToHashSet(StringComparer.Ordinal);
+        for (var index = 0; index < documents.Count; index++)
+        {
+            if (documents[index].ParentId is { } parentId && !ids.Contains(parentId))
+            {
+                rows[index]["parentId"] = null;
+            }
+        }
+
+        return rows;
+    }
+
     public static List<Dictionary<string, object?>> BuildRows(
         IReadOnlyList<CatalogDocument> documents, IReadOnlyList<CatalogEntry>? entries = null)
     {

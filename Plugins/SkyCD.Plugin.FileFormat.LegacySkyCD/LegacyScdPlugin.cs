@@ -26,8 +26,7 @@ public sealed class LegacyScdPlugin : IFileFormatPluginCapability, IDataLossAwar
     public bool PreservesCatalogScope => false;
 
     public FileFormatDataLossAssessment AssessDataLoss(FileFormatDataLossRequest request) =>
-        new(FileFormatDataLossAssessmentBuilder.AssessEntries(request,
-            FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Size));
+        LegacyTextDataLoss.Assess(request);
 
     public async Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
         CancellationToken cancellationToken = default)
@@ -86,14 +85,14 @@ public sealed class LegacyScdPlugin : IFileFormatPluginCapability, IDataLossAwar
     public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
         CancellationToken cancellationToken = default)
     {
-        var catalog = ResolveCatalog(request.Payload);
-        if (catalog is null)
-        {
-            return new FileFormatWriteResult { Success = false, Error = "Payload must be LegacyScdCatalog." };
-        }
-
         try
         {
+            var catalog = ResolveCatalog(request.Payload);
+            if (catalog is null)
+            {
+                return new FileFormatWriteResult { Success = false, Error = "Payload must be LegacyScdCatalog." };
+            }
+
             LegacyCatalogLine.ValidateForWrite(
                 catalog.Entries.Select(entry => (entry.Path, entry.SizeBytes)), cancellationToken);
 

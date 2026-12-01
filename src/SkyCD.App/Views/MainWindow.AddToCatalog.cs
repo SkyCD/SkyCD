@@ -231,9 +231,7 @@ public partial class MainWindow
             return;
         }
 
-        var targetParentId = dialogVm.TargetPlacement == AddToListTargetPlacement.NewMedia
-            ? null
-            : dialogVm.TargetParentId ?? DropDestination.LibraryRootId;
+        var targetParentId = vm.ResolveAddToListParentId(dialogVm.TargetPlacement, dialogVm.TargetParentId);
 
         if (dialogVm.SourceMode == AddToListSourceMode.CaptureSource)
         {
