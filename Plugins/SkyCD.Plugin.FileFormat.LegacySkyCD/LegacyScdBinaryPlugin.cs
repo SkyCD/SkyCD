@@ -25,7 +25,7 @@ public sealed class LegacyScdBinaryPlugin : IFileFormatPluginCapability, IDataLo
     public bool PreservesCatalogScope => false;
 
     public FileFormatDataLossAssessment AssessDataLoss(FileFormatDataLossRequest request) =>
-        LegacyScdDataLoss.Assess(request);
+        LegacyTextDataLoss.Assess(request, preservesMediaKind: true);
 
     public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
         CancellationToken cancellationToken = default) =>

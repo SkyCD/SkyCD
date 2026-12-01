@@ -1,15 +1,26 @@
 using System;
 using System.Linq;
+using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
 using SkyCD.SDK.Capabilities.FileFormats;
 
-namespace SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
+namespace SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 
-internal static class LegacyScdDataLoss
+internal static class LegacyTextDataLoss
 {
-    public static FileFormatDataLossAssessment Assess(FileFormatDataLossRequest request)
+    internal static FileFormatDataLossAssessment Assess(FileFormatDataLossRequest request, bool preservesMediaKind = false)
     {
-        var items = FileFormatDataLossAssessmentBuilder.AssessEntries(request,
-            FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Size).ToList();
+        var fieldLosses = FileFormatDataLossAssessmentBuilder.AssessEntries(request,
+            FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Size);
+        var items = fieldLosses.ToList();
+        if (!preservesMediaKind)
+        {
+            var mediaEntries = request.Entries
+                .Where(entry => string.Equals(entry.Kind, "Media", StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+            items.AddRange(FileFormatDataLossAssessmentBuilder.AssessEntries(
+                request with { Entries = mediaEntries },
+                FileFormatEntryFieldSupport.All & ~FileFormatEntryFieldSupport.Kind));
+        }
         var affected = 0;
         string? sample = null;
         foreach (var entry in request.Entries)

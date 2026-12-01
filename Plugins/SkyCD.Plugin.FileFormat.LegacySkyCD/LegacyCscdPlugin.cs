@@ -25,7 +25,7 @@ public sealed class LegacyCscdPlugin : IFileFormatPluginCapability, IDataLossAwa
     public bool PreservesCatalogScope => false;
 
     public FileFormatDataLossAssessment AssessDataLoss(FileFormatDataLossRequest request) =>
-        LegacyScdDataLoss.Assess(request);
+        LegacyTextDataLoss.Assess(request);
 
     public async Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
         CancellationToken cancellationToken = default)

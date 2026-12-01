@@ -10,5 +10,6 @@ The TOML plugin (`skycd.plugin.toml`) uses an adjacency-list model:
   - `kind` (`folder` or `file`)
   - `name`
   - `sizeBytes`
+  - `contentsState` (optional, defaults to Known when absent)
 
 Writer output is deterministic by sorting rows on `nodeId` using ordinal string order before serialization.
