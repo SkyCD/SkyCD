@@ -133,6 +133,38 @@ public sealed class FtpTraversalResilienceTests
     // ------------------------------------------------------------------ cycle detection
 
     [Fact]
+    public void Scan_OpensDistinctPathsForServerNamesWithSignificantSpaces()
+    {
+        string[] names = ["music", " music", "music "];
+        var listing = names.Select(name => new FluentFTP.FtpListItem
+        {
+            Name = name,
+            FullName = "/" + name,
+            Type = FluentFTP.FtpObjectType.Directory
+        });
+        var session = new FakeFtpSession(new Dictionary<string, Func<IReadOnlyList<RemoteEntry>>>
+        {
+            ["/"] = () => FtpRemoteListingMapper.Map(listing, "/"),
+            ["/music"] = () => [File("plain.txt", "/music/plain.txt", "/music")],
+            ["/ music"] = () => [File("leading.txt", "/ music/leading.txt", "/ music")],
+            ["/music "] = () => [File("trailing.txt", "/music /trailing.txt", "/music ")]
+        });
+
+        var result = new RemoteCatalogScanner(new FakeFtpConnector(() => session)).ScanDetailed(Options());
+
+        Assert.Equal(0, result.Statistics.Failed);
+        Assert.Equal(0, result.Statistics.Skipped);
+        Assert.Equal(new[] { "/", "/ music", "/music", "/music " },
+            session.ListDirectoryCalls.Keys.Order(StringComparer.Ordinal));
+        var plain = Assert.Single(result.Documents, document => document.Name == "music");
+        var leading = Assert.Single(result.Documents, document => document.Name == " music");
+        var trailing = Assert.Single(result.Documents, document => document.Name == "music ");
+        Assert.Contains(result.Documents, document => document.ParentId == plain.Id && document.Name == "plain.txt");
+        Assert.Contains(result.Documents, document => document.ParentId == leading.Id && document.Name == "leading.txt");
+        Assert.Contains(result.Documents, document => document.ParentId == trailing.Id && document.Name == "trailing.txt");
+    }
+
+    [Fact]
     public void Scan_DirectoryCycle_IsSkippedAndTheScanStillCompletes()
     {
         var session = new FakeFtpSession(new Dictionary<string, Func<IReadOnlyList<RemoteEntry>>>

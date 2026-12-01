@@ -46,6 +46,15 @@ public sealed class SmbCatalogTransportTests
     // ------------------------------------------------------------------ listings
 
     [Fact]
+    public void WindowsConnectionEnumeration_UsesANullResourcePointer()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        // Only enumerate the local connection table. This synthetic name requires no server or credentials.
+        Assert.False(SmbNetworkConnection.IsShareConnected($@"\\localhost\skycd-test-{Guid.NewGuid():N}"));
+    }
+
+    [Fact]
     public void Connect_NestedListings_CarryNamesSizesAndTimestamps()
     {
         var fileSystem = new FakeScanFileSystem();
@@ -67,15 +76,17 @@ public sealed class SmbCatalogTransportTests
         Assert.Equal(0, sub.Size);
     }
 
-    [Fact]
-    public void Connect_UncAndSmbAddresses_ProduceIdenticalOutput()
+    [Theory]
+    [InlineData("smb://fileserver/share/docs")]
+    [InlineData("smb://fileserver:445/share/docs")]
+    public void Connect_UncAndSmbAddresses_ProduceIdenticalOutput(string smbAddress)
     {
         var fileSystem = new FakeScanFileSystem();
         SeedShare(fileSystem);
         var connector = new SmbCatalogConnector(fileSystem, () => true);
 
         var uncLocation = RemoteLocation.Parse($@"\\{Host}\share\docs");
-        var smbLocation = RemoteLocation.Parse($"smb://{Host}/share/docs");
+        var smbLocation = RemoteLocation.Parse(smbAddress);
         Assert.Equal(uncLocation.Scheme, smbLocation.Scheme);
         Assert.Equal(uncLocation.Host, smbLocation.Host);
         Assert.Equal(uncLocation.Path, smbLocation.Path);
@@ -86,6 +97,32 @@ public sealed class SmbCatalogTransportTests
         Assert.Equal(
             fromUnc.ListDirectory("/share/docs").Select(entry => entry.FullName).OrderBy(name => name, StringComparer.Ordinal),
             fromSmb.ListDirectory("/share/docs").Select(entry => entry.FullName).OrderBy(name => name, StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Scan_AlternatePortFailsBeforeConnectingToTheDefaultShare(bool anonymous)
+    {
+        var fileSystem = new FakeScanFileSystem();
+        SeedShare(fileSystem);
+        var connectionAttempts = 0;
+        var shares = new FakeSmbNetworkShare { OnConnect = () => connectionAttempts++ };
+        var connector = new SmbCatalogConnector(fileSystem, () => true, shares);
+        var options = new RemoteScanOptions(
+            $"smb://{Host}:1445/share/docs",
+            anonymous ? null : Username,
+            anonymous ? null : Password,
+            anonymous: anonymous,
+            mediaName: null,
+            targetParentId: null,
+            includeExtendedInfo: false);
+
+        var exception = Assert.Throws<RemotePortNotSupportedException>(() => new RemoteCatalogScanner(connector).Scan(options));
+
+        Assert.Equal(LocalizationService.Current.Format(TextKeys.RemotePortNotSupported, "SMB", 1445, 445),
+            exception.Message);
+        Assert.Equal(0, connectionAttempts);
     }
 
     [Fact]
