@@ -74,6 +74,29 @@ public sealed partial class SplitDialogViewModel : ObservableObject
     [ObservableProperty] private string statusText = string.Empty;
     [ObservableProperty] private string errorText = string.Empty;
 
+    [ObservableProperty] private bool isOutputStep;
+
+    [RelayCommand]
+    private void Next()
+    {
+        if (!TryLimits(out _, out _, out var failure))
+        {
+            ErrorText = failure;
+            return;
+        }
+
+        ErrorText = string.Empty;
+        IsOutputStep = true;
+    }
+
+    [RelayCommand]
+    private void Back()
+    {
+        ErrorText = string.Empty;
+        StatusText = string.Empty;
+        IsOutputStep = false;
+    }
+
     private bool CanSplit => !IsBusy && EntryCount > 0;
 
     [RelayCommand(CanExecute = nameof(CanSplit))]
