@@ -516,6 +516,52 @@ public sealed class CliHostTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task Convert_JsonToCsv_ReportsDroppedCustomProperty(bool json)
+    {
+        using var workspace = new TestWorkspace();
+        var inputPath = Path.Combine(workspace.Root, "catalog.json");
+        var outputPath = Path.Combine(workspace.Root, "catalog.csv");
+        await File.WriteAllTextAsync(inputPath,
+            """
+            {"schemaVersion":"skycd.catalog.v1","payload":[
+                {"nodeId":"file","parentId":"","kind":"file","name":"File.txt","sizeBytes":42,
+                 "properties":{"X-QA":"value"}}
+            ]}
+            """);
+
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var host = new CliHost(output, error);
+        var args = new List<string>
+        {
+            "convert", "--in", inputPath, "--out", outputPath, "--format", "skycd-csv"
+        };
+        if (json)
+        {
+            args.Add("--json");
+        }
+
+        var result = await host.TryRunAsync(args.ToArray());
+
+        Assert.Equal(CliExitCodes.Success, result.ExitCode);
+        Assert.DoesNotContain("X-QA", await File.ReadAllTextAsync(outputPath), StringComparison.Ordinal);
+        if (json)
+        {
+            using var document = JsonDocument.Parse(output.ToString());
+            Assert.Contains(document.RootElement.GetProperty("dataLoss").EnumerateArray(),
+                item => item.GetProperty("name").GetString()!.Contains("X-QA", StringComparison.Ordinal) &&
+                        item.GetProperty("affectedCount").GetInt32() == 1);
+        }
+        else
+        {
+            Assert.Contains("Warning:", error.ToString(), StringComparison.Ordinal);
+            Assert.Contains("X-QA", error.ToString(), StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task RelativePathArgumentsPreserveLeadingSpaces(bool convert)
     {
         using var workspace = new TestWorkspace();
