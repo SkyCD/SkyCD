@@ -23,6 +23,7 @@ using SkyCD.Plugin.FileFormat.Xml;
 using SkyCD.Plugin.FileFormat.Xml.Export;
 using SkyCD.Plugin.FileFormat.Yaml;
 using SkyCD.Plugin.Runtime.Managers;
+using SkyCD.Presentation.Catalog;
 using SkyCD.TestSupport;
 using SkyCD.UI.Localization;
 using Xunit;
@@ -391,6 +392,50 @@ public sealed class SaveDataLossTests
                 ["path"] = document.Properties.TryGetValue("Path", out var path) ? path : null
             };
         }).ToList();
+
+    [Theory]
+    [InlineData("legacy-ascd", ".ascd")]
+    [InlineData("skycd-csv", ".csv")]
+    [InlineData("skycd-toml", ".toml")]
+    [InlineData("skycd-xml", ".xml")]
+    [InlineData("skycd-yaml", ".yaml")]
+    public async Task SplitPartCanReopenWhenItsParentWasWrittenToAnotherPart(string formatId, string extension)
+    {
+        var folder = new CatalogDocument { Id = "folder", Name = "Folder A", Type = CatalogDocumentType.Folder };
+        var file = new CatalogDocument { Id = "file", ParentId = folder.Id, Name = "test.txt", Size = 24 };
+        var all = new Dictionary<string, CatalogDocument> { [folder.Id] = folder, [file.Id] = file };
+        var rows = CatalogSaveSnapshot.BuildStandaloneRows(formatId, [file], [CatalogApiAdapter.Project(file, all)]);
+        var manager = new FileFormatManager(CreateProviders());
+        var fileName = "part-2" + extension;
+        using var buffer = new MemoryStream();
+
+        await manager.WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = formatId,
+            FileName = fileName,
+            Target = buffer,
+            Payload = rows
+        });
+        buffer.Position = 0;
+        var read = await manager.ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = formatId,
+            FileName = fileName,
+            Source = buffer
+        });
+
+        var reopened = CatalogImportTests.Extract(read.Payload!);
+        var entry = Assert.Single(reopened, document => document.Name == "test.txt");
+        Assert.Equal(CatalogDocumentType.File, entry.Type);
+        Assert.Equal(24, entry.Size);
+        var byId = reopened.ToDictionary(document => document.Id, StringComparer.Ordinal);
+        var ancestors = new HashSet<string>(StringComparer.Ordinal);
+        while (entry.ParentId is { Length: > 0 } parentId)
+        {
+            Assert.True(ancestors.Add(parentId), $"Loop while following parent ID {parentId}.");
+            Assert.True(byId.TryGetValue(parentId, out entry!), $"Missing parent ID {parentId}.");
+        }
+    }
 
     private static IFileFormatPluginCapability[] CreateProviders() =>
     [
