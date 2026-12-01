@@ -70,10 +70,12 @@ internal static class LegacyScdBinaryReader
                 paths[next] = path;
             }
 
-            var entry = LegacyCatalogLine.Parse(paths[key]);
+            var entry = directories.Contains(key)
+                ? new LegacyCatalogLineEntry(node.Text, null, true)
+                : LegacyCatalogLine.Parse(node.Text);
             catalog.Entries.Add(new LegacyScdEntry
             {
-                Path = entry.Path,
+                Path = node.Parent.Length == 0 ? entry.Path : paths[node.Parent] + "\\" + entry.Path,
                 SizeBytes = entry.SizeBytes,
                 IsDirectory = node.Parent.Length == 0 || directories.Contains(key) || entry.IsDirectory
             });
