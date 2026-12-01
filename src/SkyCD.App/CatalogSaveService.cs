@@ -32,7 +32,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         bool retryElevatedOnAccessDenied = false,
         string? selectedFormatId = null)
     {
-        var formatId = formats.ResolveFormatId(selectedFormatId, path, forWrite: true);
+        var formatId = formats.ResolveCatalogSaveFormatId(path, selectedFormatId);
         var rows = CatalogSaveSnapshot.BuildRows(documents);
         if (confirmLoss is not null)
         {

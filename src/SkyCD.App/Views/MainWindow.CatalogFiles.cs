@@ -214,7 +214,8 @@ public partial class MainWindow
                         return window.fileFormatManager;
                     },
                     LocalizationService.Current.Get(saveAs ? TextKeys.SaveCatalogAs : TextKeys.SaveCatalog),
-                    saveAs ? PickerLocalizer["AllFiles"].Value : null, out var saveFormats);
+                    saveAs ? PickerLocalizer["AllFiles"].Value : null,
+                    out var saveFormats);
                 if (options is null)
                 {
                     await ShowSaveErrorAsync(LocalizationService.Current.Get(
