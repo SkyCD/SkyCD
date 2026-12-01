@@ -356,14 +356,16 @@ public sealed class VirtualCollectionService
         {
             Predicates = group.Predicates.Select(static predicate => predicate with
             {
-                Value = NormalizeValue(predicate.Value),
-                Values = predicate.Values?.Select(NormalizeValue).ToArray()
+                Value = NormalizeValue(predicate.Value, predicate.Field),
+                Values = predicate.Values?.Select(value => NormalizeValue(value, predicate.Field)).ToArray()
             }).ToArray(),
             Groups = group.Groups.Select(NormalizeGroup).ToArray()
         };
 
-    private static object? NormalizeValue(object? value) => value switch
+    private static object? NormalizeValue(object? value, AdvancedCatalogField field) => value switch
     {
+        JsonElement { ValueKind: JsonValueKind.Number } number when field == AdvancedCatalogField.SizeBytes &&
+            !number.TryGetInt64(out _) => number.GetRawText(),
         JsonElement element => NormalizeElement(element),
         _ => value
     };
