@@ -35,7 +35,7 @@ public static class TextKeys
     public const string ArrangeIconsBy = "core.text.ArrangeIconsBy";
     public const string UpdatingView = "core.text.UpdatingView";
     public const string Copied = "core.text.Copied";
-    public const string Pasted = "core.text.Pasted";
+    public const string PasteUnavailable = "core.text.PasteUnavailable";
     public const string NavigatedTo = "core.text.NavigatedTo";
     public const string Cut = "core.text.Cut";
     public const string SmallIcons = "core.text.SmallIcons";
