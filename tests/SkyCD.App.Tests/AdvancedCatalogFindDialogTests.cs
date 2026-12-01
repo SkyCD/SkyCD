@@ -97,6 +97,44 @@ public sealed class AdvancedCatalogFindDialogTests
         Assert.Equal(["a", "b"], vm.Results.Select(match => match.Document.Id).OrderBy(static id => id));
     }
 
+    [Theory]
+    [InlineData(AdvancedCatalogOperator.Equals, "1024")]
+    [InlineData(AdvancedCatalogOperator.Equals, "1 KB")]
+    [InlineData(AdvancedCatalogOperator.Equals, "1kb")]
+    [InlineData(AdvancedCatalogOperator.GreaterThan, "0.5 KB")]
+    [InlineData(AdvancedCatalogOperator.OneOf, "1 KB; 2 MB")]
+    public async Task SizeFilter_MatchesSizesInBytesAndUnits(AdvancedCatalogOperator op, string value)
+    {
+        using var vm = Create([Doc("match", size: 1024), Doc("other", size: 512)]);
+        vm.Filters.Add(Row(AdvancedCatalogField.SizeBytes, op, value));
+
+        await vm.SearchAsync();
+
+        Assert.Equal("match", Assert.Single(vm.Results).Document.Id);
+    }
+
+    [Theory]
+    [InlineData(AdvancedCatalogOperator.Equals, "nonsense")]
+    [InlineData(AdvancedCatalogOperator.Equals, "1 XB")]
+    [InlineData(AdvancedCatalogOperator.Equals, "1e308 TB")]
+    [InlineData(AdvancedCatalogOperator.OneOf, "1 KB; nonsense")]
+    public async Task SizeFilter_RejectsMalformedCriteria(AdvancedCatalogOperator op, string value)
+    {
+        using var vm = Create([Doc("match", size: 1024)]);
+        var row = Row(AdvancedCatalogField.SizeBytes, op, value);
+        vm.Filters.Add(row);
+
+        await vm.SearchAsync();
+
+        Assert.Empty(vm.Results);
+        Assert.StartsWith("Filter 1: Enter a valid size", vm.StatusText);
+
+        row.ValueText = "1 KB";
+        await vm.SearchAsync();
+
+        Assert.Equal("match", Assert.Single(vm.Results).Document.Id);
+    }
+
     [Fact]
     public async Task NoMatches_ReportsEmptyResults()
     {
