@@ -19,8 +19,12 @@ jobs:
   native-keyring:
     name: Native keyring (${{ matrix.os }})
     timeout-minutes: 15
+    concurrency:
+      # Match the shared PR queues in test.yml.
+      group: ${{ github.event_name == 'pull_request' && format('pr-tests-{0}-{1}', matrix.os, (endsWith(github.event.number, '0') || endsWith(github.event.number, '2') || endsWith(github.event.number, '4') || endsWith(github.event.number, '6') || endsWith(github.event.number, '8')) && 'even' || 'odd') || format('native-keyring-{0}-{1}', github.run_id, matrix.os) }}
+      queue: max
     strategy:
-      fail-fast: false
+      fail-fast: ${{ github.event_name == 'pull_request' }}
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}

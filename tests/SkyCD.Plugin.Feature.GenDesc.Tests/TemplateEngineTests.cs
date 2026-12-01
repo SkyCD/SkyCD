@@ -152,12 +152,22 @@ public class TemplateEngineTests
         Assert.Contains("unterminated", exception.Message);
     }
 
-    [Fact]
-    public void LegacyBlocksFailWithAMigrationHint()
+    [Theory]
+    [InlineData("<% Name %>")]
+    [InlineData("{{ if Name }}<% Name %>{{ end }}")]
+    public void LegacyBlocksFailWithAMigrationHint(string body)
     {
         var exception = Assert.Throws<TemplateSyntaxException>(() =>
-            TemplateEngine.Render("<% Name %>", Facts(("Name", "World"))));
-        Assert.Contains("{{", exception.Message);
+            TemplateEngine.Render(body, Facts(("Name", "World"))));
+        Assert.Contains("legacy", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("For JSP directives, start with {{ \"<%\" }}.", "For JSP directives, start with <%.")]
+    [InlineData("{{ '<% Name %>' }}", "<% Name %>")]
+    public void QuotedLegacyOpenersRenderAsText(string body, string expected)
+    {
+        Assert.Equal(expected, TemplateEngine.Render(body, Facts(("Name", "World"))));
     }
 
     [Fact]
