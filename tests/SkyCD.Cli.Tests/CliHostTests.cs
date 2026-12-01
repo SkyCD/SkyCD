@@ -2,11 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using CommandDotNet;
+using Couchbase.Lite;
 using SkyCD.Cli.Enum;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Cli;
@@ -21,6 +23,56 @@ namespace SkyCD.Cli.Tests;
 
 public sealed class CliHostTests
 {
+    [Theory]
+    [InlineData("Couchbase.Lite.CouchbaseLiteException", "Busy")]
+    [InlineData("Couchbase.Lite.CouchbaseSQLiteException", "Busy")]
+    [InlineData("Couchbase.Lite.CouchbaseSQLiteException", "Locked")]
+    public void TryDiscoverPlugins_ReportsActionableErrorForBusyProfileDatabase(
+        string exceptionTypeName, string errorName)
+    {
+        var exception = CreateCouchbaseException(exceptionTypeName, errorName);
+
+        var message = CliHost.TryDiscoverPlugins(() => throw exception);
+
+        Assert.NotNull(message);
+        Assert.Contains("profile database", message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Close other SkyCD processes or retry", message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TryDiscoverPlugins_DoesNotMaskUnrelatedFailures()
+    {
+        var exception = new InvalidOperationException("database locked");
+
+        var thrown = Assert.Throws<InvalidOperationException>(
+            () => CliHost.TryDiscoverPlugins(() => throw exception));
+
+        Assert.Same(exception, thrown);
+
+        var couchbaseException = CreateCouchbaseException(
+            "Couchbase.Lite.CouchbaseLiteException", "NotFound");
+        var couchbaseThrown = Assert.Throws<CouchbaseLiteException>(
+            () => CliHost.TryDiscoverPlugins(() => throw couchbaseException));
+
+        Assert.Same(couchbaseException, couchbaseThrown);
+    }
+
+    private static Exception CreateCouchbaseException(string exceptionTypeName, string errorName)
+    {
+        var exceptionType = typeof(CouchbaseLiteException).Assembly.GetType(exceptionTypeName, throwOnError: true)!;
+        var constructor = exceptionType.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+            .Single(candidate => candidate.GetParameters() is [{ ParameterType: var parameterType }] &&
+                                 (exceptionTypeName.Contains("SQLite", StringComparison.Ordinal)
+                                     ? parameterType == typeof(int)
+                                     : parameterType.IsEnum));
+        var parameterType = constructor.GetParameters()[0].ParameterType;
+        object errorValue = parameterType.IsEnum
+            ? System.Enum.Parse(parameterType, errorName)
+            : Convert.ChangeType(System.Enum.Parse(typeof(LiteCore.Interop.SQLiteStatus), errorName), parameterType);
+
+        return (Exception)constructor.Invoke([errorValue]);
+    }
+
     [Fact]
     public async Task RootHelp_ShowsConciseCommandList()
     {

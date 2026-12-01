@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using CommandDotNet;
 using Couchbase.Lite;
 using DryIoc;
+using LiteCore.Interop;
 using SkyCD.Cli.DependencyInjection;
 using SkyCD.Cli.Console;
 using SkyCD.Cli.Console.FileFormats;
@@ -119,9 +120,10 @@ public sealed class CliHost(
         }
 
         var pluginPath = TryReadPluginPathFromAppSettings(cliServiceProvider);
-        IReadOnlyList<DiscoveredPlugin> discoveredPlugins;
+        string? pluginDiscoveryBusyMessage = null;
+        IReadOnlyList<DiscoveredPlugin> discoveredPlugins = [];
         IReadOnlyList<CliPluginInventoryEntry> pluginInventory = [];
-        FileFormatManager fileFormatManager;
+        FileFormatManager fileFormatManager = null!;
         lock (PluginRuntimeLock)
         {
             var pluginManager = pluginManagerOverride ?? ServiceProvider.Resolve<PluginManager>();
@@ -136,20 +138,33 @@ public sealed class CliHost(
                     .GetAwaiter()
                     .GetResult();
                 var hostVersionProvider = ServiceProvider.Resolve<HostVersionProvider>();
-                pluginManager.Discover(pluginPath ?? string.Empty, hostVersionProvider.Current);
-                ServiceProvider.ReregisterPluginsService();
-                ServiceProvider.Resolve<PluginConfigurationManager>().RefreshConsumers();
+                pluginDiscoveryBusyMessage = TryDiscoverPlugins(
+                    () => pluginManager.Discover(pluginPath ?? string.Empty, hostVersionProvider.Current));
+                if (pluginDiscoveryBusyMessage is null)
+                {
+                    ServiceProvider.ReregisterPluginsService();
+                    ServiceProvider.Resolve<PluginConfigurationManager>().RefreshConsumers();
+                }
             }
 
-            discoveredPlugins = pluginManager.Plugins.ToArray();
-            if (routedTokens is [var group, var action, ..] &&
-                group.Equals("plugins", StringComparison.OrdinalIgnoreCase) &&
-                action.Equals("list", StringComparison.OrdinalIgnoreCase))
+            if (pluginDiscoveryBusyMessage is null)
             {
-                pluginInventory = CliPluginInventoryEntry.Capture(pluginManager, discoveredPlugins);
-            }
+                discoveredPlugins = pluginManager.Plugins.ToArray();
+                if (routedTokens is [var group, var action, ..] &&
+                    group.Equals("plugins", StringComparison.OrdinalIgnoreCase) &&
+                    action.Equals("list", StringComparison.OrdinalIgnoreCase))
+                {
+                    pluginInventory = CliPluginInventoryEntry.Capture(pluginManager, discoveredPlugins);
+                }
 
-            fileFormatManager = ServiceProvider.Resolve<FileFormatManager>();
+                fileFormatManager = ServiceProvider.Resolve<FileFormatManager>();
+            }
+        }
+
+        if (pluginDiscoveryBusyMessage is not null)
+        {
+            await stderr.WriteLineAsync(pluginDiscoveryBusyMessage);
+            return new CliRunResult { Handled = true, ExitCode = CliExitCodes.CommandFailed };
         }
         using var registry = new CliContributionRegistry();
         var pluginCapabilities = discoveredPlugins
@@ -200,6 +215,31 @@ public sealed class CliHost(
         }
 
         return new CliRunResult { Handled = false, ExitCode = CliExitCodes.Success };
+    }
+
+    internal static string? TryDiscoverPlugins(Action discover)
+    {
+        try
+        {
+            discover();
+            return null;
+        }
+        catch (Exception exception) when (GetPluginDiscoveryDatabaseBusyMessage(exception) is not null)
+        {
+            return GetPluginDiscoveryDatabaseBusyMessage(exception);
+        }
+    }
+
+    internal static string? GetPluginDiscoveryDatabaseBusyMessage(Exception exception)
+    {
+        const string message = "Plugin discovery could not access the SkyCD profile database because another process has it locked. Close other SkyCD processes or retry after they finish.";
+
+        return exception switch
+        {
+            CouchbaseSQLiteException { BaseError: SQLiteStatus.Busy or SQLiteStatus.Locked } => message,
+            CouchbaseLiteException { Error: CouchbaseLiteError.Busy } => message,
+            _ => null
+        };
     }
 
     internal static string? TryReadPluginPathFromAppSettings()
