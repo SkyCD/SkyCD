@@ -15,8 +15,8 @@ and join the undo history; Cancel paths never touch the repository.
   item, and with no tags only the manager entry.
 - **Tags manager dialog** (`TagsWindow` + `TagsDialogViewModel`): create,
   rename, merge (into another tag), and delete tags; per-tag usage counts;
-  "Show items" filters through the shared advanced-search contract
-  (`CustomProperty` `Tags` `Contains`) and lists matches with double-click
+  "Show items" filters through the shared advanced-search contract using exact
+  tag membership and lists matches with double-click
   navigation into the catalog tree/browser. All definition operations record
   undo actions; the dialog applies immediately and closes without further
   changes.
