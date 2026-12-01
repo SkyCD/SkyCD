@@ -130,6 +130,24 @@ public sealed class SftpRemoteListingMapperTests
         Assert.Equal("file.txt", entry.Name);
     }
 
+    [Theory]
+    [InlineData("music")]
+    [InlineData(" music")]
+    [InlineData("music ")]
+    public void Map_PreservesSignificantSpacesInChildNamesAndPaths(string name)
+    {
+        const string parent = "/ music library ";
+        var path = parent + "/" + name;
+        var entry = SftpRemoteListingMapper.MapItem(new FakeSftpFile(name, path, isDirectory: true), parent);
+
+        Assert.NotNull(entry);
+        Assert.Equal(name, entry.Name);
+        Assert.Equal(parent, entry.DirectoryPath);
+        Assert.Equal(path, entry.FullName);
+        Assert.Equal(path, entry.VisitedIdentity);
+        Assert.Equal(path, new SftpCatalogConnector().NormalizePath(entry.FullName));
+    }
+
     private sealed class FakeSftpFile : ISftpFile
     {
         public FakeSftpFile(
