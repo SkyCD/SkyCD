@@ -87,6 +87,20 @@ public class ImdbMetadataPluginTests
     }
 
     [Fact]
+    public async Task FetchFailsWhenTheDetailPageProvidesNoFacts()
+    {
+        const string detailUrl = "https://www.imdb.com/title/tt0133093/";
+        var plugin = Plugin("<html><body></body></html>");
+
+        var result = await plugin.FetchAsync(new OnlineMetadataRequest("", detailUrl, "en"),
+            CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(detailUrl, result.SourceUrl);
+        Assert.Contains("did not provide metadata facts", result.Error);
+    }
+
+    [Fact]
     public async Task TitleSearch_FetchesTheUniqueDetailPage()
     {
         const string searchUrl = "https://www.imdb.com/find/?q=The%20Matrix&s=tt";
