@@ -150,7 +150,13 @@
             <ComboBox ItemsSource="{Binding AvailableSortKeys}"
                       SelectedItem="{Binding SelectedSortKey}"
                       MinWidth="110"
-                      AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SortBy}}" />
+                      AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SortBy}}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Converter={StaticResource FieldLabel}}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
             <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.SortDescending}}"
                       IsChecked="{Binding SortDescending}" />
             <Button Content="{i18n:Translate {x:Static i18n:UiKeys.PreviousPage}}"
