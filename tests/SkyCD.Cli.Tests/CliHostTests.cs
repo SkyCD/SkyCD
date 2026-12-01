@@ -413,6 +413,8 @@ public sealed class CliHostTests
         try
         {
             Directory.SetCurrentDirectory(workspace.Root);
+            // The working directory can resolve a symlink in the workspace path, such as /var on macOS.
+            var expectedPath = Path.GetFullPath(fileName);
             var result = await host.TryRunAsync(args);
 
             Assert.True(result.Handled);
@@ -422,11 +424,11 @@ public sealed class CliHostTests
             if (jsonOutput)
             {
                 using var document = JsonDocument.Parse(output.ToString());
-                Assert.Equal(file, document.RootElement.GetProperty("file").GetString());
+                Assert.Equal(expectedPath, document.RootElement.GetProperty("file").GetString());
             }
             else
             {
-                Assert.StartsWith($"Opened '{file}'", output.ToString(), StringComparison.Ordinal);
+                Assert.StartsWith($"Opened '{expectedPath}'", output.ToString(), StringComparison.Ordinal);
             }
         }
         finally
