@@ -49,6 +49,7 @@ public sealed class CliHost(
     private static readonly Lock ConsoleRedirectLock = new();
     private static readonly Lock PluginRuntimeLock = new();
 
+    private readonly OutputTrackingTextWriter trackedStdout = new(stdout);
     private readonly JsonSerializerOptions jsonOptions = new()
     {
         WriteIndented = true
@@ -62,7 +63,7 @@ public sealed class CliHost(
         pluginManagerOverride = pluginManager;
     }
 
-    internal TextWriter Stdout => stdout;
+    internal TextWriter Stdout => trackedStdout;
     internal TextWriter Stderr => stderr;
     internal JsonSerializerOptions JsonOptions => jsonOptions;
 
@@ -88,7 +89,7 @@ public sealed class CliHost(
 
         if (requiredCommandPath is null && routedTokens.Count == 1 && IsVersionToken(routedTokens[0]))
         {
-            await stdout.WriteLineAsync(GetVersionText());
+            await trackedStdout.WriteLineAsync(GetVersionText());
             return new CliRunResult { Handled = true, ExitCode = CliExitCodes.Success };
         }
 
@@ -184,7 +185,7 @@ public sealed class CliHost(
                 CliCommandExecutionContextScope.Current = context;
                 var exitCode = await ExecuteContributionCommandAsync(
                     ConsoleRedirectLock,
-                    stdout,
+                    trackedStdout,
                     stderr,
                     jsonOptions,
                     pluginCommand,
@@ -249,7 +250,7 @@ public sealed class CliHost(
                 CommandInstance: new RootCommand());
             return await ExecuteContributionCommandAsync(
                 ConsoleRedirectLock,
-                stdout,
+                trackedStdout,
                 stderr,
                 jsonOptions,
                 systemContribution,
@@ -570,6 +571,7 @@ public sealed class CliHost(
         bool jsonOutput,
         CancellationToken cancellationToken)
     {
+        var outputCountBeforeExecution = GetOutputCount(stdout);
         var executionResult = await ExecuteWithTimeoutAsync(
             token => InvokeContributionCommandAsync(consoleRedirectLock, stdout, stderr, command, pluginArgs, jsonOutput, token),
             cancellationToken);
@@ -584,7 +586,7 @@ public sealed class CliHost(
         {
             await stdout.WriteLineAsync(executionResult.Output);
         }
-        else if (jsonOutput && !HasBufferedOutput(stdout))
+        else if (jsonOutput && GetOutputCount(stdout) == outputCountBeforeExecution)
         {
             await stdout.WriteJsonAsync(new
             {
@@ -719,10 +721,111 @@ public sealed class CliHost(
         return canonical;
     }
 
-    private static bool HasBufferedOutput(TextWriter writer)
+    private static long GetOutputCount(TextWriter writer) =>
+        writer is OutputTrackingTextWriter trackingWriter ? trackingWriter.WriteCount : 0;
+
+    private sealed class OutputTrackingTextWriter(TextWriter innerWriter) : TextWriter
     {
-        return writer is StringWriter stringWriter
-               && stringWriter.GetStringBuilder().Length > 0;
+        private long writeCount;
+
+        public override System.Text.Encoding Encoding => innerWriter.Encoding;
+
+        public long WriteCount => Interlocked.Read(ref writeCount);
+
+        public override void Write(char value)
+        {
+            innerWriter.Write(value);
+            Interlocked.Increment(ref writeCount);
+        }
+
+        public override void Write(string? value)
+        {
+            innerWriter.Write(value);
+            if (!string.IsNullOrEmpty(value))
+            {
+                Interlocked.Add(ref writeCount, value.Length);
+            }
+        }
+
+        public override void Write(char[] buffer, int index, int count)
+        {
+            innerWriter.Write(buffer, index, count);
+            Interlocked.Add(ref writeCount, count);
+        }
+
+        public override void Write(ReadOnlySpan<char> buffer)
+        {
+            innerWriter.Write(buffer);
+            Interlocked.Add(ref writeCount, buffer.Length);
+        }
+
+        public override void WriteLine()
+        {
+            innerWriter.WriteLine();
+            Interlocked.Increment(ref writeCount);
+        }
+
+        public override void WriteLine(string? value)
+        {
+            innerWriter.WriteLine(value);
+            Interlocked.Add(ref writeCount, (value?.Length ?? 0) + 1);
+        }
+
+        public override Task WriteAsync(char value)
+        {
+            Interlocked.Increment(ref writeCount);
+            return innerWriter.WriteAsync(value);
+        }
+
+        public override Task WriteAsync(string? value)
+        {
+            if (!string.IsNullOrEmpty(value))
+            {
+                Interlocked.Add(ref writeCount, value.Length);
+            }
+
+            return innerWriter.WriteAsync(value);
+        }
+
+        public override Task WriteAsync(char[] buffer, int index, int count)
+        {
+            Interlocked.Add(ref writeCount, count);
+            return innerWriter.WriteAsync(buffer, index, count);
+        }
+
+        public override Task WriteAsync(ReadOnlyMemory<char> buffer, CancellationToken cancellationToken = default)
+        {
+            Interlocked.Add(ref writeCount, buffer.Length);
+            return innerWriter.WriteAsync(buffer, cancellationToken);
+        }
+
+        public override Task WriteLineAsync()
+        {
+            Interlocked.Increment(ref writeCount);
+            return innerWriter.WriteLineAsync();
+        }
+
+        public override Task WriteLineAsync(string? value)
+        {
+            Interlocked.Add(ref writeCount, (value?.Length ?? 0) + 1);
+            return innerWriter.WriteLineAsync(value);
+        }
+
+        public override Task WriteLineAsync(char[] buffer, int index, int count)
+        {
+            Interlocked.Add(ref writeCount, count + 1);
+            return innerWriter.WriteLineAsync(buffer, index, count);
+        }
+
+        public override Task WriteLineAsync(ReadOnlyMemory<char> buffer, CancellationToken cancellationToken = default)
+        {
+            Interlocked.Add(ref writeCount, buffer.Length + 1);
+            return innerWriter.WriteLineAsync(buffer, cancellationToken);
+        }
+
+        public override void Flush() => innerWriter.Flush();
+
+        public override Task FlushAsync() => innerWriter.FlushAsync();
     }
 
     internal static AppRunner CreateContributionRunner(object commandInstance) =>
