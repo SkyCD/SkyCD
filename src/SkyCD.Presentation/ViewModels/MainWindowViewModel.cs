@@ -6371,11 +6371,20 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var created = collectionService.CreateCollection("Untitled collection");
-        undoManager?.RecordCollectionCreated(collectionRepository, created.Id, created.Name);
-        IsDirtyDocument = true;
-        UpdateUndoRedoState();
-        RefreshCollectionsMenuItems();
+        try
+        {
+            var created = collectionService.CreateCollectionWithDefaultName(LocalizationService.Current.Get(UiKeys.NewCollection));
+            undoManager?.RecordCollectionCreated(collectionRepository, created.Id, created.Name);
+            IsDirtyDocument = true;
+            UpdateUndoRedoState();
+            RefreshCollectionsMenuItems();
+            StatusText = LocalizationService.Current.Format(TextKeys.CollectionCreated, created.Name);
+        }
+        catch (Exception exception) when (exception is CollectionNameRequiredException
+            || exception is CollectionDuplicateNameException)
+        {
+            StatusText = exception.Message;
+        }
     }
 
     [RelayCommand]
