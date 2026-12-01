@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net.Mail;
 using System.Text;
+using SkyCD.Plugin.EncodingProfiles;
 using SkyCD.Plugin.Feature.Loans.Models;
 using vCardLib.Deserialization;
 using vCardLib.Enums;
@@ -23,9 +25,10 @@ public static class VCardCodec
         var contacts = new List<BorrowerDocument>();
         foreach (var card in SplitCards(Unfold(text)))
         {
-            foreach (var parsed in ParseCard(card))
+            var company = FormatOrganization(card.FirstOrDefault(line => IsProperty(line, "ORG")));
+            foreach (var parsed in ParseCard(BuildCard(card)))
             {
-                var contact = Map(parsed);
+                var contact = Map(parsed, company);
                 Normalize(contact);
                 if (contact.Name.Length > 0)
                 {
@@ -40,7 +43,7 @@ public static class VCardCodec
     public static string Write(IEnumerable<BorrowerDocument> contacts) =>
         vCardSerializer.Serialize(contacts.Select(ToCard).ToArray(), vCardVersion.v3);
 
-    private static IEnumerable<string> SplitCards(IEnumerable<string> lines)
+    private static IEnumerable<IReadOnlyList<string>> SplitCards(IEnumerable<string> lines)
     {
         List<string>? current = null;
         foreach (var line in lines)
@@ -59,7 +62,7 @@ public static class VCardCodec
                 }
 
                 current.Add("END:VCARD");
-                yield return BuildCard(current);
+                yield return current;
                 current = null;
                 continue;
             }
@@ -143,6 +146,18 @@ public static class VCardCodec
             parameters = RemoveParameters(parameters, "ENCODING", "CHARSET");
         }
 
+        if (name == "TEL" && value.StartsWith("tel:", StringComparison.OrdinalIgnoreCase))
+        {
+            var parts = value[4..].Split(';');
+            var extension = parts.Skip(1).FirstOrDefault(part =>
+                part.Length > 4 && part.StartsWith("ext=", StringComparison.OrdinalIgnoreCase));
+            if (extension is not null)
+            {
+                value = $"{parts[0]} ext. {extension[4..]}";
+                parameters = RemoveParameters(parameters, "VALUE=");
+            }
+        }
+
         normalized = parameters.Length == 0
             ? name + ":" + value
             : name + ";" + parameters + ":" + value;
@@ -200,7 +215,7 @@ public static class VCardCodec
         }
     }
 
-    private static BorrowerDocument Map(vCard card)
+    private static BorrowerDocument Map(vCard card, string company)
     {
         var contact = new BorrowerDocument
         {
@@ -210,7 +225,7 @@ public static class VCardCodec
             Comments = Clean(card.Note),
             WebPage = Clean(card.Url?.Value),
             Position = Clean(card.Title),
-            Company = FormatOrganization(card.Organization)
+            Company = company
         };
 
         foreach (var phone in card.PhoneNumbers)
@@ -284,9 +299,9 @@ public static class VCardCodec
             card.PhoneNumbers.Add(new TelephoneNumber(contact.Fax, TelephoneNumberType.Fax));
         }
 
-        if (!string.IsNullOrWhiteSpace(contact.Email))
+        foreach (var email in GetEmailValues(contact.Email))
         {
-            card.EmailAddresses.Add(new EmailAddress(contact.Email));
+            card.EmailAddresses.Add(new EmailAddress(email));
         }
 
         if (!string.IsNullOrWhiteSpace(contact.Address))
@@ -300,6 +315,33 @@ public static class VCardCodec
         }
 
         return card;
+    }
+
+    private static IEnumerable<string> GetEmailValues(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return [];
+        }
+
+        if (value.Contains(','))
+        {
+            var addresses = new MailAddressCollection();
+            try
+            {
+                addresses.Add(value);
+                if (addresses.Count > 1)
+                {
+                    return addresses.Select(static address => address.Address);
+                }
+            }
+            catch (FormatException)
+            {
+                // Keep free-form values from existing contacts.
+            }
+        }
+
+        return [value];
     }
 
     private static string FormatName(Name? name)
@@ -325,14 +367,31 @@ public static class VCardCodec
             ],
             ", ");
 
-    private static string FormatOrganization(Organization? organization)
+    private static string FormatOrganization(string? line)
     {
-        if (organization is not { } value)
+        if (line is null)
         {
             return string.Empty;
         }
 
-        return Join([value.Name, value.PrimaryUnit, value.SecondaryUnit], ", ");
+        var value = line[(line.IndexOf(':') + 1)..];
+        var components = new List<string>();
+        var start = 0;
+        for (var index = 0; index < value.Length; index++)
+        {
+            if (value[index] == '\\')
+            {
+                index++;
+            }
+            else if (value[index] == ';')
+            {
+                components.Add(DecodeFormattedName(value[start..index]));
+                start = index + 1;
+            }
+        }
+
+        components.Add(DecodeFormattedName(value[start..]));
+        return Join(components, ", ");
     }
 
     private static string Join(IEnumerable<string?> parts, string separator) =>
@@ -381,15 +440,16 @@ public static class VCardCodec
                 continue;
             }
 
-            if (lines.Count > 0 && rawLine[0] is ' ' or '\t')
+            var isIndented = rawLine[0] is ' ' or '\t';
+            if (lines.Count > 0 && lines[^1].EndsWith('=') && IsQuotedPrintable(lines[^1]))
             {
-                lines[^1] += rawLine[1..];
+                lines[^1] = lines[^1][..^1] + (isIndented ? rawLine[1..] : rawLine);
                 continue;
             }
 
-            if (lines.Count > 0 && lines[^1].EndsWith('=') && IsQuotedPrintable(lines[^1]))
+            if (lines.Count > 0 && isIndented)
             {
-                lines[^1] = lines[^1][..^1] + rawLine;
+                lines[^1] += rawLine[1..];
                 continue;
             }
 
@@ -404,10 +464,7 @@ public static class VCardCodec
 
     private static string DecodeQuotedPrintable(string parameters, string value)
     {
-        var encoding = parameters.Contains("ISO-8859-1", StringComparison.OrdinalIgnoreCase) ||
-                       parameters.Contains("LATIN", StringComparison.OrdinalIgnoreCase)
-            ? Encoding.Latin1
-            : Encoding.UTF8;
+        var encoding = ResolveQuotedPrintableEncoding(parameters);
         var bytes = new List<byte>(value.Length);
         for (var i = 0; i < value.Length; i++)
         {
@@ -431,6 +488,37 @@ public static class VCardCodec
         }
 
         return encoding.GetString([.. bytes]);
+    }
+
+    private static Encoding ResolveQuotedPrintableEncoding(string parameters)
+    {
+        foreach (var parameter in parameters.Split(';', StringSplitOptions.TrimEntries))
+        {
+            var separator = parameter.IndexOf('=');
+            if (separator <= 0 ||
+                !parameter[..separator].TrimEnd().Equals("CHARSET", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var charset = parameter[(separator + 1)..].Trim().Trim('"');
+            if (charset.Equals("LATIN-1", StringComparison.OrdinalIgnoreCase) ||
+                charset.Equals("LATIN1", StringComparison.OrdinalIgnoreCase))
+            {
+                return Encoding.Latin1;
+            }
+
+            try
+            {
+                return LegacyEncoding.Get(charset);
+            }
+            catch (ArgumentException)
+            {
+                break;
+            }
+        }
+
+        return Encoding.UTF8;
     }
 
     private static string AppendText(string existing, string value)

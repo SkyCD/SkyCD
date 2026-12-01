@@ -42,13 +42,21 @@ internal static class LegacyRowPaths
                 return cached;
             }
 
-            var name = ReadString(row, "name").Trim();
+            var name = ReadString(row, "name").TrimEnd();
             var parentId = ReadString(row, "parentId");
             var path = name;
             if (depth < 64 && !string.IsNullOrWhiteSpace(parentId) && byId.TryGetValue(parentId, out var parent))
             {
                 var parentPath = Resolve(parent, depth + 1);
                 path = parentPath.EndsWith('\\') ? parentPath + name : $"{parentPath}\\{name}";
+            }
+            else if (!string.IsNullOrWhiteSpace(parentId))
+            {
+                var savedPath = ReadString(row, "path").TrimStart('/');
+                if (!string.IsNullOrWhiteSpace(savedPath))
+                {
+                    path = savedPath.Replace('/', '\\');
+                }
             }
 
             if (!string.IsNullOrWhiteSpace(id))
