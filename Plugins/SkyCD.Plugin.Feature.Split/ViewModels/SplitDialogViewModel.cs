@@ -121,7 +121,9 @@ public sealed partial class SplitDialogViewModel : ObservableObject
         runCancellation = cancellation;
         IsBusy = true;
         ProgressPercent = 0;
-        var progress = new Progress<SplitProgress>(Report);
+        IProgress<SplitProgress> progress = SynchronizationContext.Current is null
+            ? new InlineProgress(Report)
+            : new Progress<SplitProgress>(Report);
         try
         {
             var result = await Task.Run(() =>
@@ -169,6 +171,11 @@ public sealed partial class SplitDialogViewModel : ObservableObject
         ProgressPercent = progress.Percent;
         StatusText = LocalizationService.Current.Format(SplitKeys.ProgressStatus,
             progress.PartsWritten, progress.TotalParts, progress.EntriesWritten, progress.TotalEntries);
+    }
+
+    private sealed class InlineProgress(Action<SplitProgress> report) : IProgress<SplitProgress>
+    {
+        public void Report(SplitProgress value) => report(value);
     }
 
     private bool TryBuildRequest(SplitFormatOption format, out SplitRequest request, out string failure)
