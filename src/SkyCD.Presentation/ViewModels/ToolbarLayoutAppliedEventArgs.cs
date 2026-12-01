@@ -6,5 +6,5 @@ namespace SkyCD.Presentation.ViewModels;
 
 public sealed class ToolbarLayoutAppliedEventArgs : EventArgs
 {
-    public required IReadOnlyList<ToolbarItemDocument> Layout { get; init; }
+    public required IReadOnlyDictionary<string, IReadOnlyList<ToolbarItemDocument>> Layouts { get; init; }
 }
