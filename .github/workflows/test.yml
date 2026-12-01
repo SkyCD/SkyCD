@@ -7,9 +7,6 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '0 3 * * 1'
-concurrency:
-  group: ci-${{ github.workflow }}
-  cancel-in-progress: true
 permissions:
   contents: read
   packages: read
@@ -46,7 +43,7 @@ jobs:
     needs: style
     concurrency:
       # Each OS has two shared PR queues. Native OAuth tests use the same groups.
-      group: ci-${{ github.workflow }}-test
+      group: ci-${{ github.workflow }}-test-${{ matrix.os }}
       queue: max
     strategy:
       fail-fast: true
