@@ -313,11 +313,19 @@ public sealed class PluginOptionsTests : IDisposable
             var match = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(),
                 control => control.IsEffectivelyVisible && control.Text == label);
             Assert.Contains("optionsSearchMatch", match.Classes);
+            var outline = Assert.IsType<Border>(AdornerLayer.GetAdorner(match));
+            Assert.False(outline.IsHitTestVisible);
+            Assert.NotNull(outline.BorderBrush);
+            var contextLabel = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(),
+                control => control.IsEffectivelyVisible && control.Text == LocalizationService.Current.Get(UiKeys.Port));
+            Assert.Contains("optionsSearchContext", contextLabel.Classes);
 
             vm.SettingsSearchText = string.Empty;
             Dispatcher.UIThread.RunJobs();
 
             Assert.DoesNotContain("optionsSearchMatch", match.Classes);
+            Assert.Null(AdornerLayer.GetAdorner(match));
+            Assert.DoesNotContain("optionsSearchContext", contextLabel.Classes);
         }
         finally { window.Close(); }
     }

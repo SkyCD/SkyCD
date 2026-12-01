@@ -44,10 +44,11 @@
             <Setter Property="HorizontalAlignment" Value="Right" />
         </Style>
         <Style Selector="TextBlock.optionsSearchMatch">
-            <Setter Property="TextDecorations" Value="Underline" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="Padding" Value="{DynamicResource SkyInsetXs}" />
         </Style>
-        <Style Selector="ContentControl.optionsSearchMatch">
-            <Setter Property="Foreground" Value="{DynamicResource ThemeAccentBrush}" />
+        <Style Selector=":is(Control).optionsSearchContext">
+            <Setter Property="Opacity" Value="0.65" />
         </Style>
     </Window.Styles>
 
