@@ -476,7 +476,6 @@ ui.ScanConcurrencyHint: "Automatic mode reads slow removable and optical media s
 ui.SkipOnlineOnlyCloudFiles: "Skip online-only cloud files"
 ui.ShowScanErrorsAfterScan: "Show scan errors and warnings after scanning"
 ui.SaveScanErrorsToComments: "Save scan errors to the affected files' comments"
-ui.ScanCompletionHeader: "When scanning finishes:"
 ui.ScanCompletionPage: "When scanning finishes"
 ui.EventsGroup: "Events"
 ui.EjectMediaAfterScan: "Eject the disc after a successful scan"
