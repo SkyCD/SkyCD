@@ -364,18 +364,20 @@ public sealed class CliHostTests
         Assert.Contains(expectedError, error.ToString(), StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task Open_ValidJsonFile_ReturnsSuccess()
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("""{"entries":[{"path":"[Disk]\\Test.txt","sizeBytes":42,"isDirectory":false}]}""")]
+    public async Task Open_ValidJsonFile_ReturnsSuccess(string payload)
     {
         using var workspace = new TestWorkspace();
         var tempDirectory = workspace.Root;
         var inputPath = Path.Combine(tempDirectory, "catalog.json");
         await File.WriteAllTextAsync(
             inputPath,
-            """
+            $$"""
             {
               "schemaVersion": "skycd.catalog.v1",
-              "payload": []
+              "payload": {{payload}}
             }
             """,
             Encoding.UTF8);
@@ -396,6 +398,7 @@ public sealed class CliHostTests
     [InlineData("42")]
     [InlineData("[42]")]
     [InlineData("{}")]
+    [InlineData("""{"entries":[{}]}""")]
     public async Task Open_InvalidJsonCatalogPayload_ReturnsFailure(string payload)
     {
         using var workspace = new TestWorkspace();
