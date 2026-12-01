@@ -9,6 +9,12 @@ sealed class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        if (OperatingSystem.IsWindows() && args.Length == 3 && args[0] == ElevatedCatalogSave.Command)
+        {
+            Environment.ExitCode = ElevatedCatalogSave.Commit(args[1], args[2]);
+            return;
+        }
+
         if (args.Length > 0)
         {
             CliStdIo.EnsureConsoleAttached();
