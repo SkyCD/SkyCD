@@ -519,6 +519,24 @@ public class MainWindowViewModelTests
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TreeContextMenu_CopyTargetsTheSelectedFolder(bool hasBrowserSelection)
+    {
+        using var vm = CreateViewModel();
+        var movies = vm.TreeNodes[0].Children.Single(node => node.Key == "movies");
+        vm.SelectedTreeNode = movies;
+        vm.SelectedBrowserItem = hasBrowserSelection ? vm.BrowserItems.First() : null;
+        var copy = Assert.Single(vm.TreeContextMenuItems, item => ReferenceEquals(item.Command, vm.CopyCommand));
+
+        Assert.True(copy.Command!.CanExecute(copy.CommandParameter));
+        copy.Command.Execute(copy.CommandParameter);
+
+        Assert.Equal(movies.Key, vm.ClipboardItem?.Id);
+        Assert.Equal(LocalizationService.Current.Format(TextKeys.Copied, movies.Title), vm.StatusText);
+    }
+
     [Fact]
     public void ExpandAndCollapseSelectionCommand_UpdatesSelectedTreeNodeExpansion()
     {
