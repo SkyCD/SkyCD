@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
@@ -23,6 +24,7 @@ public class PerCatalogAddToListTests
         noSources.SelectSourceCommand.Execute("Internet");
         Assert.False(noSources.HasInternetSources);
         Assert.False(noSources.IsInternetSourceSection);
+        Assert.Empty(noSources.InternetSourceGroups);
 
         using var accountOnly = new AddToListDialogViewModel(
             accountSessions: [new FakeAccountSession(ConnectedStatus())], internetProviders: registry);
@@ -30,7 +32,43 @@ public class PerCatalogAddToListTests
         accountOnly.SelectSourceCommand.Execute("Internet");
         Assert.True(accountOnly.IsSourceFromAccount);
         Assert.Equal("JetBrains", accountOnly.SelectedInternetSource?.DisplayName);
+        Assert.Equal(UiKeys.InternetSourceSoftwareShops, Assert.Single(accountOnly.InternetSourceGroups).Key);
         Assert.True(accountOnly.CanConfirm);
+    }
+
+    [Fact]
+    public async Task InternetSourcePickerGroupsAvailableSourcesInDisplayOrder()
+    {
+        using var vm = new AddToListDialogViewModel(accountSessions:
+        [
+            new FakeAccountSession(ConnectedStatus() with { ProviderId = "steam", DisplayName = "Steam" }),
+            new FakeAccountSession(ConnectedStatus() with { ProviderId = "microsoft365", DisplayName = "Microsoft 365" }),
+            new FakeAccountSession(ConnectedStatus()),
+            new FakeAccountSession(ConnectedStatus() with { ProviderId = "custom", DisplayName = "Custom" })
+        ]);
+        await vm.RefreshAccountsAsync();
+
+        Assert.Collection(vm.InternetSourceGroups,
+            group =>
+            {
+                Assert.Equal(UiKeys.InternetSourceNetworkProtocols, group.Key);
+                Assert.Equal(vm.InternetProtocols, group.Select(source => source.Protocol));
+            },
+            group =>
+            {
+                Assert.Equal(UiKeys.InternetSourceSoftwareShops, group.Key);
+                Assert.Equal(new[] { "JetBrains", "Microsoft 365" }, group.Select(source => source.DisplayName));
+            },
+            group =>
+            {
+                Assert.Equal(UiKeys.InternetSourceGameShops, group.Key);
+                Assert.Equal("Steam", Assert.Single(group).DisplayName);
+            },
+            group =>
+            {
+                Assert.Equal(UiKeys.InternetSourceOtherAccounts, group.Key);
+                Assert.Equal("Custom", Assert.Single(group).DisplayName);
+            });
     }
 
     private sealed class FakeAccountSession(AccountSessionStatus status) : IAccountSession

@@ -373,9 +373,12 @@ public sealed class AddToListWindowLayoutTests
         Assert.True(Application.Current!.TryGetResource("SkyComboBoxContentPadding", null, out var token));
         var padding = Assert.IsType<Thickness>(token);
         var rows = picker.GetRealizedContainers().OfType<ComboBoxItem>().ToList();
-        // SMB is offered on Windows only, so the list holds five protocols elsewhere; every
-        // available protocol has to be realized for the row checks below to cover all of them.
         Assert.Equal(picker.ItemCount, rows.Count);
+        var heading = Assert.Single(rows, row => !row.IsEnabled);
+        Assert.Same(rows[0], heading);
+        Assert.False(heading.Focusable);
+        Assert.Equal(LocalizationService.Current.Get(UiKeys.InternetSourceNetworkProtocols),
+            Assert.Single(heading.GetVisualDescendants().OfType<TextBlock>()).Text);
 
         var closedIcon = picker.GetVisualDescendants().OfType<PackIconControl>().Single();
         var closedLabel = closedIcon.GetVisualParent()!.GetVisualChildren().OfType<TextBlock>().Single();
@@ -387,7 +390,7 @@ public sealed class AddToListWindowLayoutTests
         Assert.Equal(padding.Top, fieldPresenter.Bounds.Y, 1);
 
         double? firstLabelLeft = null;
-        foreach (var row in rows)
+        foreach (var row in rows.Where(row => row.IsEnabled))
         {
             var icon = row.GetVisualDescendants().OfType<PackIconControl>().Single();
             var label = row.GetVisualDescendants().OfType<TextBlock>().Single();

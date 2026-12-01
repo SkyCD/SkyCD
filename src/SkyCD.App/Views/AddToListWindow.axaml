@@ -29,6 +29,7 @@
     <Window.Resources>
         <converters:CaptureSourceIconConverter x:Key="CaptureSourceIcon" />
         <converters:InternetProtocolIconConverter x:Key="InternetProtocolIcon" />
+        <converters:InternetSourceGroupsConverter x:Key="InternetSourceGroups" />
         <!-- Issue #1030: the dropdown rows share the closed field's inset. -->
         <ControlTheme x:Key="SourceComboBoxItemTheme"
                       TargetType="ComboBoxItem"
@@ -284,7 +285,7 @@
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
                                 <ComboBox x:Name="InternetProtocolComboBox"
                                           Classes="source-field"
-                                          ItemsSource="{Binding InternetSources}"
+                                          ItemsSource="{Binding InternetSourceGroups, Converter={StaticResource InternetSourceGroups}}"
                                           SelectedItem="{Binding SelectedInternetSource}"
                                           AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.InternetProtocol}}"
                                           HorizontalAlignment="Stretch">

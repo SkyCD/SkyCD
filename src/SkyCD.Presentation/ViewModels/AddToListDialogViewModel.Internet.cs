@@ -24,6 +24,24 @@ public partial class AddToListDialogViewModel
     public IReadOnlyList<AddToListInternetSource> InternetSources { get; private set; }
     public bool HasInternetSources => InternetSources.Count > 0;
 
+    public IEnumerable<IGrouping<string, AddToListInternetSource>> InternetSourceGroups => InternetSources
+        .GroupBy(source => source.Protocol is not null
+            ? UiKeys.InternetSourceNetworkProtocols
+            : source.Connector?.ProviderId?.ToLowerInvariant() switch
+            {
+                "jetbrains" or "microsoft365" => UiKeys.InternetSourceSoftwareShops,
+                "steam" or "gog" or "epic" or "epicgames" => UiKeys.InternetSourceGameShops,
+                _ => UiKeys.InternetSourceOtherAccounts
+            })
+        .OrderBy(group => group.Key switch
+        {
+            UiKeys.InternetSourceNetworkProtocols => 0,
+            UiKeys.InternetSourceSoftwareShops => 1,
+            UiKeys.InternetSourceGameShops => 2,
+            _ => 3
+        });
+
+
     public AddToListInternetSource? SelectedInternetSource
     {
         get => selectedAccountSource is { } source && IsSourceFromAccount
