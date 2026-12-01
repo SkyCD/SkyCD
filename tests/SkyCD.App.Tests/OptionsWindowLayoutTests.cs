@@ -146,6 +146,22 @@ public class OptionsWindowLayoutTests
         Assert.Contains("Toolbar.SelectedItems", section.ToString(), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("MoveUp", "MoveDetailsColumnUpCommand", "Toolbar.MoveUpCommand")]
+    [InlineData("MoveDown", "MoveDetailsColumnDownCommand", "Toolbar.MoveDownCommand")]
+    public void DetailsColumnsAndToolbar_UseTheSameVisibleReorderLabels(
+        string labelKey, string detailsCommand, string toolbarCommand)
+    {
+        var detailsButton = Assert.Single(GetSection("ShowDetailsColumnsSection").Descendants(Avalonia + "Button"),
+            button => (string?)button.Attribute("Command") == "{Binding " + detailsCommand + "}");
+        var toolbarButton = Assert.Single(GetToolbarSection().Descendants(Avalonia + "Button"),
+            button => (string?)button.Attribute("Command") == "{Binding " + toolbarCommand + "}");
+
+        var expected = "{i18n:Translate {x:Static i18n:UiKeys." + labelKey + "}}";
+        Assert.Equal(expected, (string?)detailsButton.Attribute("Content"));
+        Assert.Equal(expected, (string?)toolbarButton.Attribute("Content"));
+    }
+
     [Fact]
     public void ToolbarSection_ShowsACommandIconInBothLists()
     {
