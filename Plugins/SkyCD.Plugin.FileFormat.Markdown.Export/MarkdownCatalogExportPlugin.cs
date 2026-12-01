@@ -46,6 +46,15 @@ public sealed class MarkdownCatalogExportPlugin : IFileFormatPluginCapability, I
                        ?? throw new InvalidOperationException(
                            "Markdown export payload must be a list of row dictionaries.");
 
+            if (rows.Any(row => string.IsNullOrWhiteSpace(GetValue(row, "nodeId"))))
+            {
+                return new FileFormatWriteResult
+                {
+                    Success = false,
+                    Error = "Markdown export requires a nonblank node ID for every row."
+                };
+            }
+
             var orderedRows = rows
                 .OrderBy(row => row.TryGetValue("nodeId", out var nodeId) ? nodeId?.ToString() : null,
                     StringComparer.Ordinal)
