@@ -52,4 +52,16 @@
               DestinationFiles="$(OutDir)ForeignSlice.dll"
               SkipUnchangedFiles="true"/>
     </Target>
+    <!-- The discovery fixture must intentionally share the Slice assembly identity. -->
+    <Target Name="BuildIdentityTwinFixture" AfterTargets="Build"
+            Inputs="$(MSBuildThisFileDirectory)Slice/IdentityTwin/IdentityTwinCapability.cs;@(ReferencePath)"
+            Outputs="$(OutDir)IdentityTwin.dll">
+        <MakeDir Directories="$(IntermediateOutputPath)IdentityTwin"/>
+        <Csc Sources="$(MSBuildThisFileDirectory)Slice/IdentityTwin/IdentityTwinCapability.cs"
+             OutputAssembly="$(IntermediateOutputPath)IdentityTwin/SkyCD.Plugin.SlipSlice.dll"
+             References="@(ReferencePath)"
+             TargetType="Library" LangVersion="$(LangVersion)" NoStandardLib="true" Deterministic="true"/>
+        <Copy SourceFiles="$(IntermediateOutputPath)IdentityTwin/SkyCD.Plugin.SlipSlice.dll"
+              DestinationFiles="$(OutDir)IdentityTwin.dll"/>
+    </Target>
 </Project>
