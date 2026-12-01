@@ -5729,17 +5729,25 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return items;
     }
 
-    private async Task ExecuteFeatureEntryCommandAsync(string commandId)
+    private Task ExecuteFeatureEntryCommandAsync(string commandId)
+    {
+        var features = catalogFeatures;
+        return features is null
+            ? Task.CompletedTask
+            : ExecuteFeatureEntryCommandAsync(selection => features.ExecuteEntryCommandAsync(commandId, selection));
+    }
+
+    private async Task ExecuteFeatureEntryCommandAsync(Func<IReadOnlyList<CatalogEntry>, Task<bool>> executeAsync)
     {
         var selection = GetFeatureSelection();
-        if (catalogFeatures is null || selection.Count == 0)
+        if (selection.Count == 0)
         {
             return;
         }
 
         try
         {
-            await catalogFeatures.ExecuteEntryCommandAsync(commandId, selection);
+            await executeAsync(selection);
         }
         catch (Exception exception)
         {
