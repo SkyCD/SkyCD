@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using SkyCD.Couchbase;
 using SkyCD.Couchbase.Repository;
 using SkyCD.Documents.Enum;
 
@@ -119,14 +120,21 @@ public sealed class StatusVariantDocumentRepository : RepositoryBase<StatusVaria
         ];
     }
 
-    public void EnsureDefaultStatuses()
-    {
-        if (GetAll().Count > 0)
-        {
-            return;
-        }
+    public void EnsureDefaultStatuses() =>
+        OptionsListPersistence.EnsureDefaults(this, () => ReplaceAll(CreateDefaultEntries()));
 
-        ReplaceAll(CreateDefaultEntries());
+    /// <summary>Seeds an optional feature status while honoring an explicitly empty list.</summary>
+    public void EnsureOptionalStatus(StatusVariantDocument status)
+    {
+        ArgumentNullException.ThrowIfNull(status);
+
+        DatabaseGate.Run(Collection.Database, () =>
+        {
+            if (Get(status.Id) is null && (!OptionsListPersistence.IsInitialized(Collection) || GetAll().Count > 0))
+            {
+                Save(status.Id, status);
+            }
+        });
     }
 
     public IReadOnlyList<StatusVariantDocument> GetOrdered()
@@ -141,24 +149,10 @@ public sealed class StatusVariantDocumentRepository : RepositoryBase<StatusVaria
     {
         ArgumentNullException.ThrowIfNull(statuses);
 
-        foreach (var existing in GetAll())
-        {
-            if (string.IsNullOrWhiteSpace(existing.Id))
-            {
-                continue;
-            }
-
-            using var document = Collection.GetDocument(existing.Id);
-            if (document is not null)
-            {
-                Collection.Delete(document);
-            }
-        }
-
         var index = 0;
-        foreach (var status in statuses.Where(static status => !string.IsNullOrWhiteSpace(status.Name)))
-        {
-            var normalized = new StatusVariantDocument
+        var replacements = statuses
+            .Where(static status => !string.IsNullOrWhiteSpace(status.Name))
+            .Select(status => new StatusVariantDocument
             {
                 Id = string.IsNullOrWhiteSpace(status.Id) ? $"status-{index++:D4}" : status.Id,
                 Name = status.Name.Trim(),
@@ -169,8 +163,8 @@ public sealed class StatusVariantDocumentRepository : RepositoryBase<StatusVaria
                     : null)?
                     .Distinct()
                     .ToArray()
-            };
-            Save(normalized.Id, normalized);
-        }
+            })
+            .ToArray();
+        OptionsListPersistence.ReplaceAll(this, replacements, static entry => entry.Id);
     }
 }
