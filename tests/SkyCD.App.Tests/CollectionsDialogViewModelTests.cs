@@ -275,6 +275,29 @@ public sealed class CollectionsDialogViewModelTests : IDisposable
     }
 
     [Fact]
+    public void BrowserMenu_SelectsTheNamedSavedSearchCollection()
+    {
+        using var stack = new Stack();
+        stack.Service.CreateDynamicCollection("Alpha", MainWindowViewModel.BuildNameContainsQuery("missing"));
+        var zebra = stack.Service.CreateDynamicCollection("Zebra", MainWindowViewModel.BuildNameContainsQuery("File A"));
+        using var mainViewModel = new MainWindowViewModel(stack.Repositories);
+        OptionsDialogRequestedEventArgs? request = null;
+        mainViewModel.OptionsRequested += (_, args) => request = args;
+        var submenu = mainViewModel.BrowserContextMenuItems.Single(item => item.Key == "edit_collections");
+        var item = submenu.Items.Single(item => item.Header == "Zebra");
+
+        Assert.NotNull(item.Command);
+        item.Command.Execute(item.CommandParameter);
+
+        Assert.NotNull(request);
+        Assert.Equal(OptionsDialogViewModel.CollectionsCategoryId, request.PreselectCategoryId);
+        var page = request.Dialog.CollectionsPage;
+        Assert.NotNull(page);
+        Assert.Equal(zebra.Id, page.SelectedCollection?.Id);
+        Assert.Equal("File A", Assert.Single(page.Members).Name);
+    }
+
+    [Fact]
     public void InlineRename_CommitsEditedName()
     {
         using var stack = new Stack();
