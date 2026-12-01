@@ -6399,7 +6399,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         UpdateUndoRedoState();
         MarkCatalogEdited(isUndoRecorded: true);
         RefreshCollectionsMenuItems();
-        RefreshBrowserItemsForSelection();
     }
 
     /// <summary>
