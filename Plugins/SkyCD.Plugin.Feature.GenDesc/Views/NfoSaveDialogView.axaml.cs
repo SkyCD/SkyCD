@@ -4,7 +4,7 @@ using SkyCD.Plugin.Feature.GenDesc.ViewModels;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Views;
 
-public partial class NfoSaveDialogView : Window
+public partial class NfoSaveDialogView : UserControl
 {
     public NfoSaveDialogView()
     {
@@ -29,5 +29,5 @@ public partial class NfoSaveDialogView : Window
             : null);
     }
 
-    private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();
+    private void OnCloseClick(object? sender, RoutedEventArgs e) => (TopLevel.GetTopLevel(this) as Window)?.Close();
 }
