@@ -73,6 +73,15 @@ public sealed class Microsoft365Connector : IOAuthClient, IAccountSession, ICliP
 
     async Task<AccountConnectionResult> IAccountConnector.ConnectAsync(CancellationToken cancellationToken)
     {
+        if (string.IsNullOrWhiteSpace(settings.ClientId))
+        {
+            return new AccountConnectionResult
+            {
+                Success = false,
+                Error = Microsoft365Settings.MissingClientIdMessage
+            };
+        }
+
         if (oauth is null)
         {
             return new AccountConnectionResult { Success = false, Error = "OAuth service is unavailable." };

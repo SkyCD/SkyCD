@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Presentation.ViewModels;
@@ -10,13 +11,15 @@ namespace SkyCD.App.Tests;
 
 public class AddToListAccountSourceTests
 {
-    private sealed class FakeAccountSession(AccountSessionStatus status) : IAccountSession
+    private sealed class FakeAccountSession(AccountSessionStatus status,
+        Func<CancellationToken, Task<AccountConnectionResult>>? connect = null) : IAccountSession
     {
         public bool SignedOut { get; private set; }
 
         public bool Synced { get; private set; }
 
         public Task<AccountConnectionResult> ConnectAsync(CancellationToken cancellationToken = default) =>
+            connect?.Invoke(cancellationToken) ??
             Task.FromResult(new AccountConnectionResult { Success = true, AccountId = status.AccountId });
 
         public Task<AccountSessionStatus> GetStatusAsync(CancellationToken cancellationToken = default) =>
@@ -95,6 +98,46 @@ public class AddToListAccountSourceTests
         Assert.True(vm.ShowAccountEmptyState);
         Assert.False(vm.ShowAccountPicker);
         Assert.False(vm.CanConfirm);
+    }
+
+    [Fact]
+    public async Task InternetSources_UseArtworkFromTheOwningPlugin()
+    {
+        var session = new FakeAccountSession(ConnectedStatus());
+        byte[] icon = [1];
+        using var vm = new AddToListDialogViewModel(accountSessions: [session],
+            accountIconResolver: candidate => ReferenceEquals(candidate, session) ? icon : null);
+
+        await vm.RefreshAccountsAsync();
+
+        var source = Assert.Single(vm.InternetSources, source => source.Connector is not null);
+        Assert.Same(icon, source.Icon);
+        Assert.True(source.HasIcon);
+        Assert.All(vm.InternetSources.Where(source => source.Protocol is not null),
+            protocol => Assert.False(protocol.HasIcon));
+    }
+
+    [Fact]
+    public async Task ConnectCommand_ShowsBrowserPromptAndCanBeCancelled()
+    {
+        var session = new FakeAccountSession(ConnectedStatus() with { IsConnected = false }, async token =>
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            return new AccountConnectionResult { Success = true };
+        });
+        var connector = new AccountConnectorItemViewModel(session);
+        await connector.RefreshAsync();
+
+        var attempt = connector.ConnectCommand.ExecuteAsync(null);
+
+        Assert.True(connector.IsConnecting);
+        Assert.Equal(LocalizationService.Current.Get(UiKeys.AccountFinishInBrowser), connector.ConnectionStateText);
+        connector.ConnectCommand.Cancel();
+        await attempt;
+
+        Assert.True(connector.ShowConnect);
+        Assert.True(connector.ConnectCommand.CanExecute(null));
+        Assert.Null(connector.ErrorMessage);
     }
 
     [Fact]

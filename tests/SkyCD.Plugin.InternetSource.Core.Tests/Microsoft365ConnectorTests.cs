@@ -88,6 +88,19 @@ public sealed class Microsoft365ConnectorTests
     }
 
     [Fact]
+    public async Task AccountConnector_ReportsMissingClientIdWithoutStartingOAuth()
+    {
+        var oauth = new FakeOAuth();
+        var connector = new Microsoft365Connector(oauth, new Microsoft365Settings());
+
+        var result = await ((IAccountConnector)connector).ConnectAsync(CancellationToken.None);
+
+        Assert.False(result.Success);
+        Assert.Contains("SKYCD_MICROSOFT365_OAUTH_CLIENT_ID", result.Error, StringComparison.Ordinal);
+        Assert.Null(oauth.LastProvider);
+    }
+
+    [Fact]
     public async Task AccountConnector_ReportsSanitizedOAuthFailure()
     {
         var oauth = new FakeOAuth { LoginFailure = OAuthFailure.AuthorizationDenied };

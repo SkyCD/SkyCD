@@ -12,6 +12,9 @@ public sealed class Microsoft365Settings
     public const string ProviderId = "microsoft365";
 
     private const string ClientIdVariable = "SKYCD_MICROSOFT365_OAUTH_CLIENT_ID";
+    internal const string MissingClientIdMessage =
+        "Microsoft 365 sign-in requires a Microsoft Entra application client ID. Set "
+        + ClientIdVariable + " and restart SkyCD.";
     private const string TenantVariable = "SKYCD_MICROSOFT365_TENANT";
     private const string AuthorizationEndpointVariable = "SKYCD_MICROSOFT365_OAUTH_AUTHORIZATION_ENDPOINT";
     private const string TokenEndpointVariable = "SKYCD_MICROSOFT365_OAUTH_TOKEN_ENDPOINT";

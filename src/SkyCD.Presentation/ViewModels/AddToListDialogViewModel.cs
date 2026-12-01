@@ -21,6 +21,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 {
     private readonly IMediaDriveProvider driveProvider;
     private readonly IReadOnlyList<IAccountSession> accountSessions;
+    private readonly Func<IAccountSession, byte[]?>? accountIconResolver;
     private readonly IDisposable localizationSubscription;
     private bool isDisposed;
 
@@ -30,10 +31,12 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         IReadOnlyList<LocationItemViewModel>? locationOptions = null,
         IReadOnlyList<IAccountSession>? accountSessions = null,
         IReadOnlyList<ISourceFactoryPluginCapability>? captureProviders = null,
-        RemoteCatalogProviderRegistry? internetProviders = null)
+        RemoteCatalogProviderRegistry? internetProviders = null,
+        Func<IAccountSession, byte[]?>? accountIconResolver = null)
     {
         this.driveProvider = driveProvider ?? new SystemMediaDriveProvider();
         this.accountSessions = accountSessions ?? [];
+        this.accountIconResolver = accountIconResolver;
         InternetProviders = internetProviders ?? RemoteCatalogProviderRegistry.Default;
         InternetProtocols = InternetProviders.Schemes.Where(scheme => scheme != "smb" || OperatingSystem.IsWindows()).ToArray();
         ProtocolSources = InternetProtocols.Select(protocol => new AddToListInternetSource(protocol, protocol)).ToArray();
@@ -580,7 +583,8 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         var previousSession = selectedAccountSource?.Connector?.Session;
         InternetSources = ProtocolSources.Concat(AvailableAccountConnectors
             .OrderBy(connector => connector.ProviderName, StringComparer.CurrentCultureIgnoreCase)
-            .Select(connector => new AddToListInternetSource(connector.ProviderName, Connector: connector)))
+            .Select(connector => new AddToListInternetSource(connector.ProviderName, Connector: connector,
+                Icon: accountIconResolver?.Invoke(connector.Session))))
             .ToArray();
         selectedAccountSource = InternetSources.FirstOrDefault(source =>
             source.Connector is { } connector && ReferenceEquals(connector.Session, previousSession));
@@ -706,6 +710,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         foreach (var connector in AvailableAccountConnectors)
         {
             connector.StatusChanged -= OnConnectorStatusChanged;
+            connector.ConnectCommand.Cancel();
         }
 
         localizationSubscription.Dispose();

@@ -29,6 +29,7 @@
     <Window.Resources>
         <converters:CaptureSourceIconConverter x:Key="CaptureSourceIcon" />
         <converters:InternetProtocolIconConverter x:Key="InternetProtocolIcon" />
+        <converters:PluginBitmapConverter x:Key="PluginBitmapConverter" />
         <!-- Issue #1030: the dropdown rows share the closed field's inset. -->
         <ControlTheme x:Key="SourceComboBoxItemTheme"
                       TargetType="ComboBoxItem"
@@ -292,8 +293,13 @@
                                         <DataTemplate x:DataType="vm:AddToListInternetSource">
                                             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}">
                                                 <iconPacks:PackIconControl Width="16" Height="16"
+                                                                           IsVisible="{Binding !HasIcon}"
                                                                            Kind="{Binding Protocol, Converter={StaticResource InternetProtocolIcon}}"
                                                                            VerticalAlignment="Center" />
+                                                <Image Width="16" Height="16"
+                                                       IsVisible="{Binding HasIcon}"
+                                                       Source="{Binding Icon, Converter={StaticResource PluginBitmapConverter}}"
+                                                       VerticalAlignment="Center" />
                                                 <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" />
                                             </StackPanel>
                                         </DataTemplate>
@@ -372,6 +378,9 @@
                                                             IsVisible="{Binding ShowConnect}"
                                                             Command="{Binding ConnectCommand}"
                                                             ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AccountConnect}}" />
+                                                    <Button Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
+                                                            IsVisible="{Binding IsConnecting}"
+                                                            Command="{Binding ConnectCancelCommand}" />
                                                     <Button Content="{i18n:Translate {x:Static i18n:UiKeys.AccountSync}}"
                                                             IsVisible="{Binding ShowManage}"
                                                             Command="{Binding SyncCommand}"
@@ -383,7 +392,7 @@
                                                 </StackPanel>
                                                 <TextBlock Grid.Row="1"
                                                            Grid.ColumnSpan="2"
-                                                           Text="{Binding StateText}"
+                                                           Text="{Binding ConnectionStateText}"
                                                            TextWrapping="Wrap" />
                                                 <StackPanel Grid.Row="2"
                                                             Grid.ColumnSpan="2"
@@ -398,7 +407,7 @@
                                                                Text="{Binding ProductCountText}" />
                                                     <TextBlock Classes="caption"
                                                                Opacity="0.7"
-                                                               IsVisible="{Binding IsBusy}"
+                                                               IsVisible="{Binding IsManaging}"
                                                                Text="{i18n:Translate {x:Static i18n:UiKeys.AccountWorking}}" />
                                                 </StackPanel>
                                                 <TextBlock Grid.Row="3"

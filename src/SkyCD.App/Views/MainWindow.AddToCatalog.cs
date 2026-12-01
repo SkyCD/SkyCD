@@ -207,7 +207,9 @@ public partial class MainWindow
             mediaDriveProvider,
             locationOptions: vm.GetLocationChoices(),
             accountSessions: pluginManager.GetCapabilities<IAccountSession>(),
-            captureProviders: pluginManager.GetCapabilities<ISourceFactoryPluginCapability>());
+            captureProviders: pluginManager.GetCapabilities<ISourceFactoryPluginCapability>(),
+            accountIconResolver: session => pluginManager.Plugins.FirstOrDefault(plugin =>
+                plugin.Capabilities.Any(capability => ReferenceEquals(capability, session)))?.GetIconNearest(16));
         dialogVm.SetTargetParent(targetParent.ParentId, targetParent.DisplayName);
         if (droppedSources is { Count: > 0 })
         {
