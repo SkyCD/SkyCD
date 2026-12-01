@@ -15,6 +15,44 @@ namespace SkyCD.App.Tests;
 public sealed class FileFormatCompatibilityTests
 {
     [Theory]
+    [InlineData("catalog.xml")]
+    [InlineData("catalog.yaml")]
+    [InlineData("catalog.toml")]
+    [InlineData("catalog.ascd")]
+    public async Task SaveAndReopen_PreservesEntryScanState(string fileName)
+    {
+        using var workspace = new TestWorkspace();
+        var manager = new FileFormatManager(CreateProviders());
+        CatalogDocument[] documents =
+        [
+            new() { Id = "unscanned", Name = "Unscanned disc", Type = CatalogDocumentType.Media,
+                ContentsState = CatalogContentsState.NotScanned },
+            new() { Id = "partial", Name = "Partly scanned disc", Type = CatalogDocumentType.Media,
+                ContentsState = CatalogContentsState.Incomplete }
+        ];
+        var path = workspace.GetPath(fileName);
+
+        var saved = await new CatalogSaveService(manager).SaveAsync(path, documents, [],
+            preview => throw new InvalidOperationException($"Unexpected save loss for {preview.FormatDisplayName}."));
+
+        Assert.True(saved);
+        await using var source = File.OpenRead(path);
+        var result = await manager.ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = string.Empty,
+            Source = source,
+            FileName = fileName
+        });
+        Assert.True(result.Success, result.Error);
+        var entries = CatalogImportTests.Extract(result.Payload!);
+        Assert.Equal(documents.Length, entries.Count);
+        foreach (var document in documents)
+        {
+            Assert.Equal(document.ContentsState, Assert.Single(entries, entry => entry.Id == document.Id).ContentsState);
+        }
+    }
+
+    [Theory]
     [InlineData("capture.ascd")]
     [InlineData("capture.json")]
     public async Task SaveAndReopen_PreservesCapturePauseAndSourceIdentity(string fileName)

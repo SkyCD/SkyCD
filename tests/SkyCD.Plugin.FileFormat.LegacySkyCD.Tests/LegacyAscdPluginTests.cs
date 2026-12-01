@@ -141,6 +141,28 @@ public class LegacyAscdPluginTests
     }
 
     [Fact]
+    public async Task ReadAsync_RejectsMalformedJsonRecordWithLineNumber()
+    {
+        const string payload = """
+                               # format: skycd-nf 1.0
+                               {"id":"1","name":"before.txt","type":"File","size":1}
+                               {"id":"2","name":"broken.txt
+                               {"id":"3","name":"after.txt","type":"File","size":3}
+                               """;
+        await using var source = new MemoryStream(CompressText(payload));
+
+        var result = await new LegacyAscdPlugin().ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "legacy-ascd",
+            Source = source
+        });
+
+        Assert.False(result.Success);
+        Assert.Equal("Line 3: Invalid JSON record.", result.Error);
+        Assert.Null(result.Payload);
+    }
+
+    [Fact]
     public async Task ReadAsync_ToleratesTrailingJunkAndSubstitutesAppId()
     {
         var plugin = new LegacyAscdPlugin();
