@@ -379,7 +379,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         foreach (var node in GetTreeNodes()) treeNodes.Add(node);
 
         var allTreeNodes = FlattenNodes(TreeNodes).ToArray();
-        treeNodesByKey = allTreeNodes.ToDictionary(static node => node.Key, StringComparer.OrdinalIgnoreCase);
+        treeNodesByKey = allTreeNodes.ToDictionary(static node => node.Key, StringComparer.Ordinal);
         RebuildMenuItems();
         SelectedTreeNode = TreeNodes.FirstOrDefault();
         RefreshBrowserItemsForSelection();
@@ -1341,7 +1341,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         foreach (var node in BuildTreeNodesFromEntries(inMemoryCatalogEntries)) treeNodes.Add(node);
 
         var allTreeNodes = FlattenNodes(TreeNodes).ToArray();
-        treeNodesByKey = allTreeNodes.ToDictionary(static node => node.Key, StringComparer.OrdinalIgnoreCase);
+        treeNodesByKey = allTreeNodes.ToDictionary(static node => node.Key, StringComparer.Ordinal);
         RebuildMenuItems();
         SelectedTreeNode = TreeNodes.FirstOrDefault();
         RefreshBrowserItemsForSelection();
@@ -3669,7 +3669,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         foreach (var node in nodes)
         {
-            if (node.Children.Any(child => string.Equals(child.Key, childKey, StringComparison.OrdinalIgnoreCase)))
+            if (node.Children.Any(child => string.Equals(child.Key, childKey, StringComparison.Ordinal)))
             {
                 return node;
             }
@@ -3719,7 +3719,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         var expandedKeys = FlattenNodes(TreeNodes)
             .Where(static node => node.IsExpanded)
             .Select(static node => node.Key)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            .ToHashSet(StringComparer.Ordinal);
 
         treeNodes.Clear();
         foreach (var node in GetTreeNodes()) treeNodes.Add(node);
@@ -3733,8 +3733,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         treeNodesByKey = allTreeNodes
-            .GroupBy(static node => node.Key, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.OrdinalIgnoreCase);
+            .GroupBy(static node => node.Key, StringComparer.Ordinal)
+            .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.Ordinal);
         OnPropertyChanged(nameof(TreeNodes));
 
         if (targetKey is not null && treeNodesByKey.TryGetValue(targetKey, out var matchedNode))
