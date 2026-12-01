@@ -286,6 +286,7 @@ public static class UiKeys
     public const string RatingNotSet = "core.ui.RatingNotSet";
     public const string RatingStar = "core.ui.RatingStar";
     public const string RatingKeyboardHint = "core.ui.RatingKeyboardHint";
+    public const string ClearRating = "core.ui.ClearRating";
     public const string Property = "core.ui.Property";
     public const string Value = "core.ui.Value";
     public const string ResetStatusesTitle = "core.ui.ResetStatusesTitle";

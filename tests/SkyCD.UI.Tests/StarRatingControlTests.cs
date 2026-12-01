@@ -31,6 +31,7 @@ public class StarRatingControlTests
     [AvaloniaTheory]
     [InlineData(0, 3)]
     [InlineData(2, 3)]
+    [InlineData(3, 3)]
     [InlineData(5, 3)]
     [InlineData(-7, 3)]
     [InlineData(9, 3)]
@@ -42,17 +43,6 @@ public class StarRatingControlTests
 
         Assert.Equal(3, control.Value);
         Assert.Equal(3, control.FillLevel);
-    }
-
-    [AvaloniaFact]
-    public void ApplyStarClick_OnSelectedStar_ClearsRating()
-    {
-        var control = new StarRatingControl { Value = 4 };
-
-        control.ApplyStarClick(4);
-
-        Assert.Equal(0, control.Value);
-        Assert.DoesNotContain(control.Stars, star => star.IsFilled);
     }
 
     [AvaloniaTheory]
@@ -153,20 +143,22 @@ public class StarRatingControlTests
         Assert.Equal(2, control.Value);
     }
 
-    [AvaloniaFact]
-    public void Hover_PreviewsFillLevelWithoutChangingValue()
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(5)]
+    public void Hover_PreviewsFillLevelWithoutChangingValue(int savedRating)
     {
-        var control = new StarRatingControl { Value = 1 };
+        var control = new StarRatingControl { Value = savedRating };
 
         control.ApplyHover(4);
 
-        Assert.Equal(1, control.Value);
+        Assert.Equal(savedRating, control.Value);
         Assert.Equal(4, control.FillLevel);
         Assert.True(control.Stars[3].IsFilled);
         Assert.False(control.Stars[4].IsFilled);
 
         control.ApplyHover(0);
-        Assert.Equal(1, control.FillLevel);
+        Assert.Equal(savedRating, control.FillLevel);
     }
 
     [AvaloniaFact]
@@ -265,7 +257,7 @@ public class StarRatingControlTests
     }
 
     [AvaloniaFact]
-    public void PointerClick_OnRenderedStar_SelectsAndClearsTheRating()
+    public void PointerClick_AnywhereInStarCell_SelectsAndKeepsTheRating()
     {
         var control = new StarRatingControl { Value = 0 };
         var window = new Window { Content = control, Width = 200, Height = 60 };
@@ -275,19 +267,19 @@ public class StarRatingControlTests
             Dispatcher.UIThread.RunJobs();
 
             var fourthStar = control.Stars[3];
-            var center = fourthStar.TranslatePoint(new Point(fourthStar.Bounds.Width / 2, fourthStar.Bounds.Height / 2), window);
-            Assert.NotNull(center);
-            window.MouseDown(center!.Value, MouseButton.Left);
-            window.MouseUp(center.Value, MouseButton.Left);
+            var corner = fourthStar.TranslatePoint(new Point(1, 1), window);
+            Assert.NotNull(corner);
+            window.MouseDown(corner!.Value, MouseButton.Left);
+            window.MouseUp(corner.Value, MouseButton.Left);
             Dispatcher.UIThread.RunJobs();
 
             Assert.Equal(4, control.Value);
 
-            window.MouseDown(center.Value, MouseButton.Left);
-            window.MouseUp(center.Value, MouseButton.Left);
+            window.MouseDown(corner.Value, MouseButton.Left);
+            window.MouseUp(corner.Value, MouseButton.Left);
             Dispatcher.UIThread.RunJobs();
 
-            Assert.Equal(0, control.Value);
+            Assert.Equal(4, control.Value);
         }
         finally
         {

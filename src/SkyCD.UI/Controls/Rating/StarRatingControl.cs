@@ -22,8 +22,7 @@ namespace SkyCD.UI.Controls.Rating;
 /// <remarks>
 /// Keyboard: Left/Down decrease by one, Right/Up increase by one, Home (or Backspace/Delete) clears, End
 /// selects the maximum, and Space/Enter cycle through the stars and back to unrated. Pointer: clicking a
-/// star selects it and clicking the star that equals the current rating clears the rating; hovering
-/// previews the value under the pointer. Assistive technology reads the current value, the selected star
+/// star selects it and hovering previews the value under the pointer. Assistive technology reads the current value, the selected star
 /// count and the rating label, and can set a value through the range value automation pattern.
 /// </remarks>
 public class StarRatingControl : Control, IRangeValueProvider
@@ -106,7 +105,9 @@ public class StarRatingControl : Control, IRangeValueProvider
     }
 
     /// <summary>Number of stars drawn filled right now, including any pointer hover preview.</summary>
-    public int FillLevel => Math.Max(Value, hoveredStar);
+    public int FillLevel => IsPreviewing ? hoveredStar : Value;
+
+    internal bool IsPreviewing => hoveredStar > 0;
 
     /// <summary>The five star cells, ordered left to right.</summary>
     public IReadOnlyList<StarRatingCell> Stars => cells;
@@ -153,13 +154,6 @@ public class StarRatingControl : Control, IRangeValueProvider
             Key.Space or Key.Enter => current >= MaximumValue ? 0 : current + 1,
             _ => null
         };
-    }
-
-    /// <summary>Value produced by clicking <paramref name="starIndex"/> (1-based); clicking the selected star clears.</summary>
-    public static int GetValueForStarClick(int currentValue, int starIndex)
-    {
-        var current = Math.Clamp(currentValue, 0, MaximumValue);
-        return starIndex == current ? 0 : Math.Clamp(starIndex, 0, MaximumValue);
     }
 
     /// <summary>Builds the vector outline of one star inside <paramref name="bounds"/>.</summary>
@@ -243,7 +237,8 @@ public class StarRatingControl : Control, IRangeValueProvider
             return false;
         }
 
-        ApplyValue(GetValueForStarClick(Value, starIndex));
+        ApplyHover(0);
+        ApplyValue(starIndex);
         return true;
     }
 
@@ -434,14 +429,21 @@ public sealed class StarRatingCell : Control
     public bool IsFilled => StarIndex <= owner.FillLevel;
 
     /// <summary>True while the pointer previews this star.</summary>
-    public bool IsHovered => owner.FillLevel == StarIndex && owner.Value != StarIndex;
+    public bool IsHovered => owner.IsPreviewing && owner.FillLevel == StarIndex;
 
     public override void Render(DrawingContext context)
     {
         base.Render(context);
-        var brush = IsFilled
-            ? (IsHovered ? owner.HoverBrush : owner.FilledBrush)
-            : (owner.IsPointerOver ? owner.HoverBrush : owner.EmptyBrush);
-        context.DrawGeometry(brush, null, StarRatingControl.CreateStarGeometry(new Rect(Bounds.Size)));
+        var bounds = new Rect(Bounds.Size);
+        context.FillRectangle(Brushes.Transparent, bounds);
+        var geometry = StarRatingControl.CreateStarGeometry(bounds);
+        if (IsFilled)
+        {
+            context.DrawGeometry(owner.IsPreviewing ? owner.HoverBrush : owner.FilledBrush, null, geometry);
+        }
+        else
+        {
+            context.DrawGeometry(null, new Pen(owner.EmptyBrush), geometry);
+        }
     }
 }
