@@ -316,6 +316,12 @@ public sealed class Microsoft365Connector : IOAuthClient, IAccountSession, ICliP
         CancellationToken cancellationToken)
     {
         var snapshot = new Microsoft365OwnershipStore(storePath).Load();
+        if (!string.Equals(snapshot.AccountKey, accountKey, StringComparison.OrdinalIgnoreCase))
+        {
+            snapshot = new Microsoft365OwnershipSnapshot();
+        }
+
+        snapshot.AccountKey = accountKey;
         snapshot.InstalledOfficeApps = detector.Detect().ToList();
         snapshot.Connected = false;
 
@@ -333,7 +339,6 @@ public sealed class Microsoft365Connector : IOAuthClient, IAccountSession, ICliP
             }
         }
 
-        snapshot.AccountKey = string.IsNullOrWhiteSpace(snapshot.AccountKey) ? accountKey : snapshot.AccountKey;
         return snapshot;
     }
 

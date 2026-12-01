@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Documents;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 
 namespace SkyCD.Presentation.Catalog;
@@ -12,9 +13,16 @@ namespace SkyCD.Presentation.Catalog;
 /// </summary>
 public static class CatalogSaveSnapshot
 {
-    public static List<Dictionary<string, object?>> BuildStandaloneRows(IReadOnlyList<CatalogDocument> documents)
+    public static List<Dictionary<string, object?>> BuildStandaloneRows(
+        string formatId, IReadOnlyList<CatalogDocument> documents, IReadOnlyList<CatalogEntry> entries)
     {
-        var rows = BuildRows(documents);
+        var rows = BuildRows(documents, entries);
+        // Path-only legacy writers use the missing parent ID to recover the full catalog path.
+        if (formatId.ToLowerInvariant() is "legacy-scd" or "legacy-scd-binary" or "legacy-cscd")
+        {
+            return rows;
+        }
+
         var ids = documents.Select(document => document.Id).ToHashSet(StringComparer.Ordinal);
         for (var index = 0; index < documents.Count; index++)
         {
@@ -27,11 +35,15 @@ public static class CatalogSaveSnapshot
         return rows;
     }
 
-    public static List<Dictionary<string, object?>> BuildRows(IReadOnlyList<CatalogDocument> documents)
+    public static List<Dictionary<string, object?>> BuildRows(
+        IReadOnlyList<CatalogDocument> documents, IReadOnlyList<CatalogEntry>? entries = null)
     {
         var rows = new List<Dictionary<string, object?>>(documents.Count);
-        foreach (var document in documents)
+        var includedIds = entries is null ? null : documents.Select(static document => document.Id)
+            .ToHashSet(StringComparer.Ordinal);
+        for (var index = 0; index < documents.Count; index++)
         {
+            var document = documents[index];
             var properties = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
             foreach (var (key, value) in document.Properties)
             {
@@ -57,6 +69,11 @@ public static class CatalogSaveSnapshot
             if (properties.TryGetValue("Path", out var path) && path?.ToString() is { Length: > 0 } pathText)
             {
                 row["path"] = pathText;
+            }
+
+            if (entries is not null && document.ParentId is { } parentId && !includedIds!.Contains(parentId))
+            {
+                row["path"] = entries[index].Path;
             }
 
             rows.Add(row);
