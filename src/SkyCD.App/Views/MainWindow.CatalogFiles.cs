@@ -260,7 +260,10 @@ public partial class MainWindow
             catch (CatalogSaveIOException ex)
             {
                 await ShowSaveErrorAsync(LocalizationService.Current.Format(
-                    TextKeys.FailedToSaveCatalogAccessDenied, ex.DirectoryPath));
+                    OperatingSystem.IsWindows()
+                        ? TextKeys.FailedToSaveCatalogAccessDenied
+                        : TextKeys.FailedToSaveCatalogAccessDeniedUnix,
+                    ex.DirectoryPath));
                 if (!saveAs)
                 {
                     return await SaveCatalogAsync(vm, saveAs: true);

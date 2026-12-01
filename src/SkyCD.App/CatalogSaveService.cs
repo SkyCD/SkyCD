@@ -54,7 +54,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
             await formats.WriteFileAsync(formatId, path, rows, cancellationToken: cancellationToken,
                 catalogScopeItems: catalogScopeItems);
         }
-        catch (CatalogSaveIOException) when (retryElevatedOnAccessDenied && OperatingSystem.IsWindows())
+        catch (CatalogSaveIOException) when (retryElevatedOnAccessDenied && ElevatedCatalogSave.IsSupported)
         {
             var destination = Path.GetFullPath(path);
             var stagedFile = Path.Combine(Path.GetTempPath(), $"skycd-{Guid.NewGuid():N}.tmp");

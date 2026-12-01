@@ -10,15 +10,48 @@ internal static class ElevatedCatalogSave
 {
     internal const string Command = "--commit-elevated-catalog-save";
 
+    private const string MacAuthorizationScript = """
+        on run commandArguments
+            set commandLine to ""
+            repeat with argument in commandArguments
+                set commandLine to commandLine & " " & quoted form of (contents of argument)
+            end repeat
+            do shell script commandLine with administrator privileges
+        end run
+        """;
+
+    internal static bool IsSupported =>
+        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() || OperatingSystem.IsLinux();
+
     internal static async Task<bool> CommitAsync(string stagedFile, string destination)
     {
-        var executable = Environment.ProcessPath!;
-        var startInfo = new ProcessStartInfo(executable)
+        if (Environment.ProcessPath is not { } executable) return false;
+
+        var startInfo = new ProcessStartInfo
         {
-            UseShellExecute = true,
-            Verb = "runas",
             WorkingDirectory = AppContext.BaseDirectory
         };
+        if (OperatingSystem.IsWindows())
+        {
+            startInfo.FileName = executable;
+            startInfo.UseShellExecute = true;
+            startInfo.Verb = "runas";
+        }
+        else if (OperatingSystem.IsMacOS())
+        {
+            startInfo.FileName = "/usr/bin/osascript";
+            startInfo.ArgumentList.Add("-e");
+            startInfo.ArgumentList.Add(MacAuthorizationScript);
+            startInfo.ArgumentList.Add("--");
+            startInfo.ArgumentList.Add(executable);
+        }
+        else
+        {
+            startInfo.FileName = "/usr/bin/pkexec";
+            startInfo.ArgumentList.Add("--disable-internal-agent");
+            startInfo.ArgumentList.Add(executable);
+        }
+
         if (Path.GetFileNameWithoutExtension(executable).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
         {
             startInfo.ArgumentList.Add(typeof(ElevatedCatalogSave).Assembly.Location);
@@ -43,7 +76,12 @@ internal static class ElevatedCatalogSave
 
     internal static int Commit(string stagedFile, string destination)
     {
-        var directory = Path.GetDirectoryName(destination)!;
+        if (!Path.IsPathFullyQualified(stagedFile) || !Path.IsPathFullyQualified(destination)
+            || Path.GetDirectoryName(destination) is not { } directory)
+        {
+            return 1;
+        }
+
         var temporary = Path.Combine(directory, $".skycd-{Guid.NewGuid():N}.tmp");
         var createdTemporary = false;
         try
