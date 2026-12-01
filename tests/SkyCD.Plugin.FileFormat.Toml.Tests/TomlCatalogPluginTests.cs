@@ -14,6 +14,29 @@ namespace SkyCD.Plugin.Host.Tests;
 public class TomlCatalogPluginTests
 {
     [Fact]
+    public async Task WriteAndReadAsync_PreservesUnicodeReplacementCharacter()
+    {
+        const string name = "caf\uFFFD.txt";
+        var plugin = new TomlCatalogPlugin();
+        await using var target = new MemoryStream();
+
+        var write = await plugin.WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "skycd-toml",
+            Target = target,
+            Payload = new List<Dictionary<string, object?>> { new() { ["nodeId"] = "1", ["name"] = name } }
+        });
+        Assert.True(write.Success, write.Error);
+        target.Position = 0;
+
+        var read = await plugin.ReadAsync(new FileFormatReadRequest { FormatId = "skycd-toml", Source = target });
+
+        Assert.True(read.Success, read.Error);
+        var row = Assert.Single(Assert.IsType<List<Dictionary<string, object?>>>(read.Payload));
+        Assert.Equal(name, row["name"]);
+    }
+
+    [Fact]
     public void GetOpenAndSaveFormats_ExposesTomlMetadata()
     {
         var service = CreateService();
