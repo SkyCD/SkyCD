@@ -18,6 +18,7 @@ using SkyCD.Presentation.Staging;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.TestSupport;
+using SkyCD.UI.Localization;
 using System.Security.Cryptography;
 using System.Threading;
 using Xunit;
@@ -662,6 +663,41 @@ public sealed class CollectionAssignmentTests : IDisposable
         Assert.Equal(VirtualCollectionKind.Dynamic, restored.Kind);
         Assert.Equal(saved.SavedQueryJson, restored.SavedQueryJson);
         Assert.Equal("file", Assert.Single(stack.Service.ResolveEntries(created.Id, out _)).Id);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SaveCurrentSearchAsCollection_ReopensTheSavedSearchAndKeepsUnrelatedCollections(bool nameTaken)
+    {
+        using var stack = CreateStack();
+        using var viewModel = new MainWindowViewModel(stack.Container.Resolve<RepositoryManager>());
+        viewModel.QuickFindQuery = "Trips";
+        var defaultName = LocalizationService.Current.Format(TextKeys.SavedSearchCollectionName, "Trips");
+        var existing = nameTaken ? stack.Service.CreateCollection(defaultName) : null;
+        OptionsDialogRequestedEventArgs? request = null;
+        viewModel.OptionsRequested += (_, args) => request = args;
+
+        viewModel.SaveCurrentSearchAsCollectionCommand.Execute(null);
+
+        var collection = Assert.Single(stack.Service.GetCollections(), item => item.Kind == VirtualCollectionKind.Dynamic);
+        Assert.Equal(nameTaken ? $"{defaultName} 2" : defaultName, collection.Name);
+        Assert.Equal(collection.Id, request?.Dialog.CollectionsPage?.SelectedCollection?.Id);
+        Assert.True(viewModel.IsDirtyDocument);
+        viewModel.IsDirtyDocument = false;
+        request = null;
+
+        viewModel.SaveCurrentSearchAsCollectionCommand.Execute(null);
+
+        Assert.Equal(collection.Id, request?.Dialog.CollectionsPage?.SelectedCollection?.Id);
+        Assert.Equal(collection.Id, Assert.Single(stack.Service.GetCollections(),
+            item => item.Kind == VirtualCollectionKind.Dynamic).Id);
+        Assert.False(viewModel.IsDirtyDocument);
+
+        await viewModel.UndoCommand.ExecuteAsync(null);
+
+        Assert.DoesNotContain(stack.Service.GetCollections(), item => item.Kind == VirtualCollectionKind.Dynamic);
+        Assert.Equal(existing?.Id, stack.Collections.FindByName(defaultName)?.Id);
     }
 
     [Fact]

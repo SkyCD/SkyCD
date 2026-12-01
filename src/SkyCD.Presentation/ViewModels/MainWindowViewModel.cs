@@ -6526,15 +6526,20 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var created = collectionService.CreateDynamicCollection(
+        var (collection, created) = collectionService.FindOrCreateSavedSearch(
             LocalizationService.Current.Format(TextKeys.SavedSearchCollectionName, text),
             BuildQuickFindCollectionQuery(text));
-        undoManager?.RecordCollectionCreated(collectionRepository, created);
-        MarkCatalogEdited(isUndoRecorded: true);
-        UpdateUndoRedoState();
-        RefreshCollectionsMenuItems();
-        StatusText = LocalizationService.Current.Format(TextKeys.CollectionSavedSearchCreated, created.Name);
-        ShowOptions(OptionsDialogViewModel.CollectionsCategoryId, created.Id);
+        if (created)
+        {
+            undoManager?.RecordCollectionCreated(collectionRepository, collection);
+            MarkCatalogEdited(isUndoRecorded: true);
+            UpdateUndoRedoState();
+            RefreshCollectionsMenuItems();
+        }
+
+        StatusText = LocalizationService.Current.Format(
+            created ? TextKeys.CollectionSavedSearchCreated : TextKeys.CollectionSavedSearchOpened, collection.Name);
+        ShowOptions(OptionsDialogViewModel.CollectionsCategoryId, collection.Id);
     }
 
     private AdvancedCatalogQuery BuildQuickFindCollectionQuery(string text)
