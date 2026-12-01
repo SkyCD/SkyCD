@@ -691,7 +691,7 @@ public static class AdvancedCatalogSearchService
     }
 
     /// <summary>
-    /// Classifies file entries by (size, normalized hash) across the full scope, then
+    /// Classifies file entries with known sizes by (size, normalized hash) across the full scope, then
     /// filters to duplicates (groups of 2+) or uniques (singletons). Classification is
     /// performed on all file entries before any predicate filtering, so a name filter
     /// cannot hide the other member of a duplicate group.
@@ -710,7 +710,7 @@ public static class AdvancedCatalogSearchService
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (document.Type != CatalogDocumentType.File)
+            if (document.Type != CatalogDocumentType.File || !document.HasKnownSize)
             {
                 continue;
             }
