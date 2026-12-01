@@ -296,6 +296,50 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
+    public void SortByColumnCommand_PreservesTheSelectedIdWhenNamesDifferOnlyByCase()
+    {
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(
+        [
+            new CatalogDocument { Id = "root", Name = "Root", Type = CatalogDocumentType.Folder },
+            new CatalogDocument
+            {
+                Id = "large", Name = "Report.txt", ParentId = "root", Type = CatalogDocumentType.File, Size = 30
+            },
+            new CatalogDocument
+            {
+                Id = "small", Name = "report.txt", ParentId = "root", Type = CatalogDocumentType.File, Size = 10
+            }
+        ]);
+        vm.SelectedBrowserItem = vm.BrowserItems.Single(item => item.Id == "large");
+
+        vm.SortByColumnCommand.Execute(DetailsColumnsCatalog.SizeId);
+
+        Assert.Equal(["small", "large"], vm.BrowserItems.Select(item => item.Id));
+        Assert.Same(vm.BrowserItems[1], vm.SelectedBrowserItem);
+        Assert.Same(vm.BrowserItems[1], Assert.Single(vm.SelectedBrowserItems.Cast<CatalogDocument>()));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SortingPreservesAllSelectedEntries(bool useColumnHeader)
+    {
+        using var vm = CreateViewModel();
+        vm.SelectedTreeNode = vm.TreeNodes.Single().Children.Single(node => node.Key == "movies");
+        var selected = vm.BrowserItems.Reverse().ToList();
+        Assert.Equal(2, selected.Count);
+        vm.SelectedBrowserItems = selected;
+        var command = useColumnHeader ? vm.SortByColumnCommand : vm.SetSortModeCommand;
+
+        command.Execute(DetailsColumnsCatalog.SizeId);
+
+        var restoredSelection = vm.SelectedBrowserItems.Cast<CatalogDocument>().ToArray();
+        Assert.Equal(selected.Select(item => item.Id), restoredSelection.Select(item => item.Id));
+        Assert.Same(restoredSelection[0], vm.SelectedBrowserItem);
+        Assert.All(restoredSelection, item => Assert.Same(vm.BrowserItems.Single(row => row.Id == item.Id), item));
+    }
+
+    [Fact]
     public void BrowserItems_UseNaturalNameOrderWithFoldersFirst()
     {
         var vm = MainWindowViewModel.CreateForInMemoryCatalog(
