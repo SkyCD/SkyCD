@@ -66,6 +66,8 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         {
             vm.RecomputeValidation();
             vm.RefreshLocationChoiceLabels();
+            vm.OnPropertyChanged(nameof(vm.InternetSourceGroups));
+            vm.OnPropertyChanged(nameof(vm.SelectedInternetSource));
             vm.OnPropertyChanged(nameof(vm.TargetParentDescription));
             vm.OnPropertyChanged(nameof(vm.HasTargetParentDescription));
         });
@@ -585,6 +587,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         selectedAccountSource = InternetSources.FirstOrDefault(source =>
             source.Connector is { } connector && ReferenceEquals(connector.Session, previousSession));
         OnPropertyChanged(nameof(InternetSources));
+        OnPropertyChanged(nameof(InternetSourceGroups));
         OnPropertyChanged(nameof(HasInternetSources));
         OnPropertyChanged(nameof(SelectedInternetSource));
         OnPropertyChanged(nameof(VisibleAccountConnectors));

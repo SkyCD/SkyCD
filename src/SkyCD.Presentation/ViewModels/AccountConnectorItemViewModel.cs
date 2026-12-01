@@ -27,6 +27,8 @@ public partial class AccountConnectorItemViewModel : ObservableObject
 
     [ObservableProperty] private string providerName;
 
+    internal string? ProviderId { get; private set; }
+
     [ObservableProperty] private bool isConnected;
 
     [ObservableProperty] private string stateText;
@@ -139,6 +141,7 @@ public partial class AccountConnectorItemViewModel : ObservableObject
 
     private void ApplyStatus(AccountSessionStatus status)
     {
+        ProviderId = status.ProviderId;
         ProviderName = string.IsNullOrWhiteSpace(status.DisplayName)
             ? LocalizationService.Current.Get(UiKeys.AccountUnknownProvider)
             : status.DisplayName;

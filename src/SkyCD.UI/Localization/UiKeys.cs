@@ -35,6 +35,10 @@ public static class UiKeys
     public const string FromMedia = "core.ui.FromMedia";
     public const string FromFolder = "core.ui.FromFolder";
     public const string InternetProtocol = "core.ui.InternetProtocol";
+    public const string InternetSourceNetworkProtocols = "core.ui.InternetSourceNetworkProtocols";
+    public const string InternetSourceSoftwareShops = "core.ui.InternetSourceSoftwareShops";
+    public const string InternetSourceGameShops = "core.ui.InternetSourceGameShops";
+    public const string InternetSourceOtherAccounts = "core.ui.InternetSourceOtherAccounts";
     public const string InternetSourceKeepUpdated = "core.ui.InternetSourceKeepUpdated";
     public const string InternetSourceSyncNow = "core.ui.InternetSourceSyncNow";
     public const string InternetSourceSyncEvery = "core.ui.InternetSourceSyncEvery";
