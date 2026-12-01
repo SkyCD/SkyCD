@@ -696,14 +696,35 @@ public sealed class PluginOptionsTests : IDisposable
         Assert.Equal(1, deferred.CommitCount);
     }
 
+    [AvaloniaFact]
+    public async Task Save_PersistedCatalogEditsFollowOtherDeferredSettings()
+    {
+        using var vm = CreateViewModel();
+        var catalogPage = vm.SettingCategories.Single(c =>
+            c.PluginPage?.Registration.PluginId == "SkyCD.Plugin.Sample.Configuration").PluginPage!;
+        var settingsPage = TestCategory(vm).PluginPage!;
+        await catalogPage.LoadAsync();
+        await settingsPage.LoadAsync();
+        var catalogEdit = new DeferredSettingsView { CommitOrder = int.MaxValue };
+        catalogPage.Content = catalogEdit;
+        settingsPage.Content = new DeferredSettingsView { CommitError = "Could not write settings." };
+
+        await vm.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.False(vm.DialogAccepted);
+        Assert.Equal(0, catalogEdit.CommitCount);
+    }
+
     private sealed class DeferredSettingsView : Border, IDeferredPluginSettings
     {
         public int CommitCount { get; private set; }
+        public int CommitOrder { get; init; }
+        public string? CommitError { get; init; }
 
         public string? CommitPreparedSettings()
         {
             CommitCount++;
-            return null;
+            return CommitError;
         }
     }
 
