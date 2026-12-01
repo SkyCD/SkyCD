@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
@@ -120,6 +122,43 @@ public class LegacyScdPluginTests
         Assert.Equal(2, parsed.Entries.Count);
         Assert.Equal(1200, parsed.Entries[0].SizeBytes);
         Assert.Equal(@"[Disk]\Folder\  File.txt", parsed.Entries[0].Path);
+    }
+
+    [Fact]
+    public async Task WriteAsync_RoundTripsDeepChildFirstRows()
+    {
+        const int depth = 68;
+        var rows = Enumerable.Range(0, depth).Reverse().Select(index => new Dictionary<string, object?>
+        {
+            ["id"] = $"id-{index}",
+            ["parentId"] = index == 0 ? null : $"id-{index - 1}",
+            ["name"] = $"level-{index}",
+            ["kind"] = index == depth - 1 ? "file" : "folder",
+            ["size"] = index == depth - 1 ? 10 : null
+        }).ToArray();
+
+        var plugin = new LegacyScdPlugin();
+        await using var target = new MemoryStream();
+        var write = await plugin.WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "legacy-scd",
+            Target = target,
+            Payload = rows
+        });
+
+        Assert.True(write.Success, write.Error);
+        target.Position = 0;
+        var read = await plugin.ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "legacy-scd",
+            Source = target
+        });
+
+        Assert.True(read.Success, read.Error);
+        var catalog = Assert.IsType<LegacyScdCatalog>(read.Payload);
+        var leaf = Assert.Single(catalog.Entries, entry => !entry.IsDirectory);
+        Assert.Equal(string.Join('\\', Enumerable.Range(0, depth).Select(index => $"level-{index}")), leaf.Path);
+        Assert.Equal(10, leaf.SizeBytes);
     }
 
     [Fact]

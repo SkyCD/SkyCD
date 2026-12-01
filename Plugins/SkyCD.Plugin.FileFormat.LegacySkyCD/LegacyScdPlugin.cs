@@ -85,14 +85,14 @@ public sealed class LegacyScdPlugin : IFileFormatPluginCapability, IDataLossAwar
     public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
         CancellationToken cancellationToken = default)
     {
-        var catalog = ResolveCatalog(request.Payload);
-        if (catalog is null)
-        {
-            return new FileFormatWriteResult { Success = false, Error = "Payload must be LegacyScdCatalog." };
-        }
-
         try
         {
+            var catalog = ResolveCatalog(request.Payload);
+            if (catalog is null)
+            {
+                return new FileFormatWriteResult { Success = false, Error = "Payload must be LegacyScdCatalog." };
+            }
+
             using var writer = new StreamWriter(request.Target, Encoding.UTF8, leaveOpen: true);
             for (var i = 0; i < catalog.Entries.Count; i++)
             {
