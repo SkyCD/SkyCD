@@ -441,7 +441,20 @@ public sealed class PlainTextListExportPlugin : IFileFormatPluginCapability, IDa
             return value;
         }
 
-        return value[..Math.Max(0, maxWidth - 1)] + "…";
+        var limit = maxWidth - 1;
+        var end = 0;
+        while (end < limit)
+        {
+            var elementLength = StringInfo.GetNextTextElementLength(value.AsSpan(end));
+            if (elementLength > limit - end)
+            {
+                break;
+            }
+
+            end += elementLength;
+        }
+
+        return value[..end] + "…";
     }
 
     private static PlainTextListExportRequest NormalizeRequest(object? payload)

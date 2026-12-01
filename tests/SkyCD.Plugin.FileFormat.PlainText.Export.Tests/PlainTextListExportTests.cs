@@ -124,6 +124,23 @@ public class PlainTextListExportTests
         Assert.Equal("xxxxxxxxx…  a b c d   ", lines[2]);
     }
 
+    [Theory]
+    [InlineData(118, "\U0001F600", false)]
+    [InlineData(117, "\U0001F600", true)]
+    [InlineData(118, "e\u0301", false)]
+    public async Task FixedWidth_TruncatesAtCompleteTextElements(int prefixLength, string element, bool fits)
+    {
+        var prefix = new string('a', prefixLength);
+        var text = await ExportToStringAsync(CreateService(), new PlainTextListExportRequest
+        {
+            Rows = [Row(prefix + element + ".txt", "D", "file", 1, null, null, "D")],
+            Columns = ["Name", "Disk"]
+        });
+
+        var expectedName = prefix + (fits ? element : string.Empty) + "…";
+        Assert.Equal(expectedName.PadRight(120) + "  D   ", SplitLines(text)[2]);
+    }
+
     [Fact]
     public async Task GroupedRows_SeparateGroupsWithBlankLines()
     {
