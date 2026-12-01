@@ -84,6 +84,15 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
                     continue;
                 }
 
+                if (trimmedLine.StartsWith('{'))
+                {
+                    return new FileFormatReadResult
+                    {
+                        Success = false,
+                        Error = $"Line {lineNumber}: Invalid JSON record."
+                    };
+                }
+
                 if (!LooksLikeLegacyRecord(trimmedLine))
                 {
                     continue;
