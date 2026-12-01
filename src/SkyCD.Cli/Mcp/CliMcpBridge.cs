@@ -23,10 +23,17 @@ public sealed class CliMcpBridge
         PropertyNameCaseInsensitive = true
     };
     private readonly string mcpBaseUrl;
+    private readonly Func<TextWriter, TextWriter, CliHost> createHost;
 
     public CliMcpBridge(string? mcpBaseUrl = null)
+        : this(static (stdout, stderr) => new CliHost(stdout, stderr), mcpBaseUrl)
+    {
+    }
+
+    internal CliMcpBridge(Func<TextWriter, TextWriter, CliHost> createHost, string? mcpBaseUrl = null)
     {
         this.mcpBaseUrl = ResolveMcpBaseUrl(mcpBaseUrl);
+        this.createHost = createHost;
     }
 
     public async Task<IReadOnlyList<CliMcpToolDescriptor>> ListToolsAsync(CancellationToken cancellationToken = default)
@@ -67,7 +74,7 @@ public sealed class CliMcpBridge
         var args = BuildCliArgs(commandPath, input);
         var stdout = new StringWriter();
         var stderr = new StringWriter();
-        var host = new CliHost(stdout, stderr);
+        var host = createHost(stdout, stderr);
         var result = registeredPluginPath is null
             ? await host.TryRunAsync(args, cancellationToken)
             : await host.TryRunRegisteredCommandAsync(registeredPluginPath, args, cancellationToken);
@@ -396,7 +403,7 @@ public sealed class CliMcpBridge
 
         var stdout = new StringWriter();
         var stderr = new StringWriter();
-        var host = new CliHost(stdout, stderr);
+        var host = createHost(stdout, stderr);
         var result = await host.TryRunAsync(["plugins", "list", "--json"], cancellationToken);
         if (result.ExitCode != CliExitCodes.Success)
         {

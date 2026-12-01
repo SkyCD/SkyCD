@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Cli.Enum;
 using SkyCD.Cli.Mcp;
-using SkyCD.Core.DependencyInjection;
 using SkyCD.Couchbase;
 using SkyCD.Couchbase.Repository;
 using SkyCD.Plugin.InternetSource.Core;
@@ -57,13 +56,9 @@ public sealed class CliMcpBridgeTests
         const string pluginId = "SkyCD.Plugin.Accounts";
         manager.Discover(pluginPath, version);
 
-        var bridge = new CliMcpBridge();
-        await bridge.ListToolsAsync();
-        var previousManager = ServiceProvider.Resolve<PluginManager>();
-        ServiceProvider.RegisterInstance(manager);
+        var bridge = new CliMcpBridge((stdout, stderr) => new CliHost(stdout, stderr, manager));
         try
         {
-            ServiceProvider.ReregisterPluginsService();
             var tools = await bridge.ListToolsAsync();
             var tool = Assert.Single(tools, item => item.Name == "skycd.licenses");
             var input = new Dictionary<string, JsonNode?>
@@ -78,7 +73,6 @@ public sealed class CliMcpBridgeTests
 
             manager.SavePluginEnabledStates([(pluginId, false)]);
             manager.Discover(pluginPath, version);
-            ServiceProvider.ReregisterPluginsService();
 
             Assert.DoesNotContain(await bridge.ListToolsAsync(), item => item.Name == tool.Name);
             var disabled = await bridge.InvokeToolAsync(tool.Name, input);
@@ -87,8 +81,6 @@ public sealed class CliMcpBridgeTests
         }
         finally
         {
-            ServiceProvider.RegisterInstance(previousManager);
-            ServiceProvider.ReregisterPluginsService();
             manager.Discover(null, version);
         }
     }

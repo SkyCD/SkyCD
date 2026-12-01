@@ -54,6 +54,14 @@ public sealed class CliHost(
         WriteIndented = true
     };
 
+    private readonly PluginManager? pluginManagerOverride;
+
+    internal CliHost(TextWriter stdout, TextWriter stderr, PluginManager pluginManager)
+        : this(stdout, stderr)
+    {
+        pluginManagerOverride = pluginManager;
+    }
+
     internal TextWriter Stdout => stdout;
     internal TextWriter Stderr => stderr;
     internal JsonSerializerOptions JsonOptions => jsonOptions;
@@ -116,11 +124,11 @@ public sealed class CliHost(
         FileFormatManager fileFormatManager;
         lock (PluginRuntimeLock)
         {
-            var pluginManager = ServiceProvider.Resolve<PluginManager>();
+            var pluginManager = pluginManagerOverride ?? ServiceProvider.Resolve<PluginManager>();
             // An embedding host (the desktop app's in-process MCP bridge) already registered plugin services;
             // swapping the container here would leave the host's plugin instances and contribution managers
             // stale, so the CLI reuses the registered state instead.
-            if (!ServiceProvider.ArePluginsRegistered)
+            if (pluginManagerOverride is null && !ServiceProvider.ArePluginsRegistered)
             {
                 // Staged catalog installs and updates become visible to assembly discovery only here, before the scan.
                 PluginServiceRegistrator.ApplyPendingOperationsBeforeDiscoveryAsync(
