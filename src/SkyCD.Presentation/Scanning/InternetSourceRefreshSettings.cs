@@ -40,11 +40,17 @@ public static class InternetSourceRefreshSettings
     }
 
     public static bool IsEnabled(CatalogDocument document) =>
-        document.Properties.GetValueOrDefault(EnabledKey) switch
+        ReadBoolean(document, EnabledKey) ?? IsAccount(document);
+
+    public static bool IsAnonymous(CatalogDocument document) =>
+        ReadBoolean(document, AnonymousKey) ?? false;
+
+    private static bool? ReadBoolean(CatalogDocument document, string key) =>
+        document.Properties.GetValueOrDefault(key) switch
         {
             bool enabled => enabled,
             string text when bool.TryParse(text, out var enabled) => enabled,
-            _ => IsAccount(document)
+            _ => null
         };
 
     public static int ReadInterval(CatalogDocument document) =>
