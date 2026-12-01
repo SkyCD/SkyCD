@@ -91,9 +91,23 @@ public sealed class AccessListExportPlugin : IFileFormatPluginCapability, IDataL
     {
         if (payload is IEnumerable<IReadOnlyDictionary<string, object?>> rows) return rows;
         if (payload is JsonElement { ValueKind: JsonValueKind.Array } array)
-            return array.EnumerateArray().Select(row => (IReadOnlyDictionary<string, object?>)row.EnumerateObject()
-                .ToDictionary(property => property.Name, property => (object?)property.Value.Clone(), StringComparer.OrdinalIgnoreCase));
+            return array.EnumerateArray().Select(CoerceJsonRow);
         throw new ArgumentException("Access export requires ordered catalog-list rows.", nameof(payload));
+    }
+
+    private static IReadOnlyDictionary<string, object?> CoerceJsonRow(JsonElement row)
+    {
+        var values = row.EnumerateObject().ToDictionary(property => property.Name,
+            property => (object?)property.Value.Clone(), StringComparer.OrdinalIgnoreCase);
+        if (!values.ContainsKey("Description") &&
+            values.TryGetValue("properties", out var properties) &&
+            properties is JsonElement { ValueKind: JsonValueKind.Object } metadata &&
+            metadata.TryGetProperty("Description", out var description))
+        {
+            values.Add("Description", description);
+        }
+
+        return values;
     }
 
     private static void WriteDatabase(string path, AccessListExportRequest export,

@@ -14,6 +14,8 @@ namespace SkyCD.Plugin.FileFormat.Csv;
 public sealed class CsvCatalogPlugin : IFileFormatPluginCapability, IDataLossAwareFileFormatCapability
 {
     private static readonly string[] HeaderColumns = ["NodeId", "ParentId", "Kind", "Name", "SizeBytes"];
+    private static readonly Encoding StrictUtf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true,
+        throwOnInvalidBytes: true);
 
     public FileFormatDescriptor SupportedFormat =>
         new(
@@ -36,7 +38,7 @@ public sealed class CsvCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
     {
         try
         {
-            using var reader = new StreamReader(request.Source, Encoding.UTF8, detectEncodingFromByteOrderMarks: true,
+            using var reader = new StreamReader(request.Source, StrictUtf8, detectEncodingFromByteOrderMarks: true,
                 leaveOpen: true);
             var headerLine = await reader.ReadLineAsync(cancellationToken);
             if (string.IsNullOrWhiteSpace(headerLine))
@@ -87,6 +89,14 @@ public sealed class CsvCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
             {
                 Success = true,
                 Payload = rows
+            };
+        }
+        catch (DecoderFallbackException)
+        {
+            return new FileFormatReadResult
+            {
+                Success = false,
+                Error = "CSV contains invalid UTF-8. Convert the source file to UTF-8 before importing."
             };
         }
         catch (Exception exception)

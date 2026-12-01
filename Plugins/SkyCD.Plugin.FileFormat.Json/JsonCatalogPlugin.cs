@@ -39,6 +39,24 @@ public sealed class JsonCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
 
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return new FileFormatReadResult { Success = false, Error = "JSON catalog envelope must be an object." };
+            }
+
+            var propertyNames = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var property in root.EnumerateObject())
+            {
+                if (!propertyNames.Add(property.Name))
+                {
+                    return new FileFormatReadResult
+                    {
+                        Success = false,
+                        Error = $"JSON catalog envelope contains duplicate property '{property.Name}'."
+                    };
+                }
+            }
+
             if (!root.TryGetProperty("schemaVersion", out var schemaElement) ||
                 !schemaElement.ValueKind.Equals(JsonValueKind.String))
             {

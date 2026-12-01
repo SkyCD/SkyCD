@@ -112,6 +112,48 @@ public sealed class SaveDataLossTests
         }
     }
 
+    [Theory]
+    [InlineData("legacy-scd", ".scd")]
+    [InlineData("legacy-cscd", ".cscd")]
+    public async Task LegacyTextSaveWarnsAboutMediaKindLoss(string formatId, string extension)
+    {
+        using var workspace = new TestWorkspace();
+        var manager = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin()]);
+        var service = new CatalogSaveService(manager);
+        var target = workspace.GetPath("catalog" + extension);
+        CatalogDocument[] documents =
+        [
+            new() { Id = "disc", Name = "Demo disc", Type = CatalogDocumentType.Media },
+            new() { Id = "folder", Name = "Regular folder", Type = CatalogDocumentType.Folder },
+            new() { Id = "file", ParentId = "folder", Name = "Track.mp3", Type = CatalogDocumentType.File, Size = 24 }
+        ];
+        CatalogSavePreview? warning = null;
+
+        var saved = await service.SaveAsync(target, documents, [], preview =>
+        {
+            warning = preview;
+            return Task.FromResult(true);
+        });
+
+        Assert.True(saved);
+        Assert.NotNull(warning);
+        var loss = Assert.Single(warning.Items, item => item.Category == FileFormatDataLossCategories.Entries
+            && item.Name == FileFormatDataLossFields.Kind);
+        Assert.Equal(1, loss.AffectedCount);
+        Assert.Equal("Demo disc", loss.Sample);
+
+        await using var source = File.OpenRead(target);
+        var result = await manager.ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = formatId,
+            FileName = Path.GetFileName(target),
+            Source = source
+        });
+        Assert.True(result.Success, result.Error);
+        var disc = Assert.Single(CatalogImportTests.Extract(result.Payload!), entry => entry.Name == "Demo disc");
+        Assert.Equal(CatalogDocumentType.Folder, disc.Type);
+    }
+
     [Fact]
     public void LossLines_LocalizeEveryCategoryFieldAndLabel()
     {
