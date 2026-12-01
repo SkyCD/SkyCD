@@ -38,7 +38,7 @@ public sealed class XmlListExportPlugin : IFileFormatPluginCapability, IDataLoss
     public FileFormatDataLossAssessment AssessDataLoss(FileFormatDataLossRequest request) =>
         new(FileFormatDataLossAssessmentBuilder.AssessEntries(request,
             FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Size |
-            FileFormatEntryFieldSupport.Status));
+            FileFormatEntryFieldSupport.Status | FileFormatEntryFieldSupport.Properties));
 
     public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
         CancellationToken cancellationToken = default)
@@ -144,11 +144,22 @@ public sealed class XmlListExportPlugin : IFileFormatPluginCapability, IDataLoss
         }
         else
         {
+            var wroteSize = false;
             foreach (var (key, _) in row)
             {
                 if (XmlExportRules.IsStructuralListKey(key))
                 {
                     continue;
+                }
+
+                if (XmlExportRules.IsSizeKey(key))
+                {
+                    if (wroteSize)
+                    {
+                        continue;
+                    }
+
+                    wroteSize = true;
                 }
 
                 await WriteColumnAsync(writer, row, identity, key);

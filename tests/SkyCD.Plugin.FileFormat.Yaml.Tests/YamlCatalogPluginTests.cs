@@ -13,6 +13,24 @@ namespace SkyCD.Plugin.Host.Tests;
 
 public class YamlCatalogPluginTests
 {
+    [Theory]
+    [InlineData("schemaVersion: skycd.catalog.v1\nschemaVersion: skycd.catalog.v1\npayload: []", "schemaVersion")]
+    [InlineData("schemaVersion: skycd.catalog.v1\npayload:\n  - nodeId: '1'\n    name: First\n    name: Second", "name")]
+    public async Task ReadAsync_RejectsDuplicateMappingKeys(string yaml, string key)
+    {
+        await using var source = new MemoryStream(Encoding.UTF8.GetBytes(yaml));
+
+        var result = await new YamlCatalogPlugin().ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "skycd-yaml",
+            Source = source
+        });
+
+        Assert.False(result.Success);
+        Assert.Contains("duplicate", result.Error, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(key, result.Error, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void GetOpenAndSaveFormats_ExposesYamlExtensions()
     {

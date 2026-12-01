@@ -56,8 +56,8 @@ public sealed class SaveDataLossTests
     [InlineData("skycd-md", ".md", "status|property:custom-property|property:Path", false)]
     [InlineData("skycd-txt-list", ".txt",
         "id|parentId|status|property:custom-property|property:Path", false)]
-    [InlineData("skycd-xml-catalog", ".xml", "property:custom-property|property:Path", false)]
-    [InlineData("skycd-xml-list", ".xml", "id|parentId|property:custom-property|property:Path", false)]
+    [InlineData("skycd-xml-catalog", ".xml", "", false)]
+    [InlineData("skycd-xml-list", ".xml", "id|parentId", false)]
     public async Task DeclaredLoss_MatchesWhatTheWriterActuallyDrops(string formatId, string extension,
         string expectedLostText, bool preservesCatalogScope)
     {
