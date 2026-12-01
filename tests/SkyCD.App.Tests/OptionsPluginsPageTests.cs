@@ -254,6 +254,48 @@ public sealed class OptionsPluginsPageTests
         Assert.False(vm.ShowMarketplaceSection);
     }
 
+    [Fact]
+    public async Task MarketplaceInstall_AllowsAnotherRowToInstallWhileFirstIsBusy()
+    {
+        var firstResult = new TaskCompletionSource<PluginInstallResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var service = new FakeMarketplaceService
+        {
+            Snapshot = SnapshotAt(Package("acme.one", "1.0.0"), Package("acme.two", "1.0.0")),
+            Install = release => release.PackageId == "acme.one"
+                ? firstResult.Task
+                : Task.FromResult(PluginInstallResult.Success(ActiveState(release.PackageId, "1.0.0")))
+        };
+        using var vm = CreateViewModel(service);
+        vm.ConfirmMarketplaceInstallAsync = _ => Task.FromResult(true);
+        var refreshCount = 0;
+        vm.RefreshAfterMarketplaceInstallAsync = () =>
+        {
+            refreshCount++;
+            return Task.CompletedTask;
+        };
+        await vm.LoadMarketplaceAsync(forceRefresh: false);
+        var first = vm.FilteredMarketplacePlugins.Single(item => item.PackageId == "acme.one");
+        var second = vm.FilteredMarketplacePlugins.Single(item => item.PackageId == "acme.two");
+
+        var firstInstall = vm.RequestMarketplaceInstallCommand.ExecuteAsync(first);
+        Assert.True(first.IsBusy);
+        await vm.LoadMarketplaceAsync(forceRefresh: true);
+        Assert.Contains(first, vm.FilteredMarketplacePlugins);
+        Assert.True(vm.RequestMarketplaceInstallCommand.CanExecute(second));
+
+        await vm.RequestMarketplaceInstallCommand.ExecuteAsync(first);
+        await vm.RequestMarketplaceInstallCommand.ExecuteAsync(second);
+
+        Assert.Equal(2, service.StagedReleases.Count);
+        Assert.True(first.IsBusy);
+        Assert.True(second.IsInstalled);
+        firstResult.SetResult(PluginInstallResult.Success(ActiveState(first.PackageId, "1.0.0")));
+        await firstInstall;
+        Assert.False(first.IsBusy);
+        Assert.True(first.IsInstalled);
+        Assert.Equal(2, refreshCount);
+    }
+
     /// <summary>Evaluates the private update-all guard; the cached async-command CanExecute state is not polled here.</summary>
     private static bool CanUpdateAllPlugins(OptionsDialogViewModel vm) =>
         (bool)typeof(OptionsDialogViewModel)
@@ -349,6 +391,8 @@ public sealed class OptionsPluginsPageTests
 
         public Exception? LoadFailure { get; set; }
 
+        public Func<MarketplaceRelease, Task<PluginInstallResult>>? Install { get; set; }
+
         public Dictionary<string, PluginInstallState> States { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         public Task<PluginCatalogSnapshot> LoadAsync(bool forceRefresh, CancellationToken cancellationToken)
@@ -367,7 +411,7 @@ public sealed class OptionsPluginsPageTests
         public Task<PluginInstallResult> StageInstallAsync(MarketplaceRelease release, CancellationToken cancellationToken)
         {
             StagedReleases.Add(release);
-            return Task.FromResult(PluginInstallResult.Failure(
+            return Install?.Invoke(release) ?? Task.FromResult(PluginInstallResult.Failure(
                 PluginInstallFailureReason.DownloadFailed,
                 "not used by these tests",
                 ActiveState(release.PackageId, "1.0.0")));

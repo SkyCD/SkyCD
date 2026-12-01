@@ -6,6 +6,7 @@ using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Host.Menu;
+using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Media;
@@ -17,9 +18,15 @@ public partial class MainWindow
     private void SyncPluginRuntimeState()
     {
         var options = appOptionsRepository.GetOrCreateAppOptions();
-        fileFormatManager = pluginRuntimeSynchronizer.Synchronize(options.PluginPath);
+        RefreshPluginRuntimeConsumers(pluginRuntimeSynchronizer.Synchronize(options.PluginPath),
+            options.AiDescriptionImplementation);
+    }
+
+    private void RefreshPluginRuntimeConsumers(FileFormatManager manager, string? descriptionImplementation)
+    {
+        fileFormatManager = manager;
         var descriptionManager = ServiceProvider.Resolve<DescriptionExtensionManager>();
-        descriptionManager.SelectImplementation(options.AiDescriptionImplementation);
+        descriptionManager.SelectImplementation(descriptionImplementation);
 
         if (DataContext is MainWindowViewModel viewModel)
         {

@@ -40,6 +40,7 @@ public partial class OptionsDialogViewModel
     [ObservableProperty] private MarketplacePluginItem? selectedMarketplacePlugin;
 
     public Func<MarketplacePluginItem, Task<bool>>? ConfirmMarketplaceInstallAsync { get; set; }
+    public Func<Task>? RefreshAfterMarketplaceInstallAsync { get; set; }
 
     public bool HasSelectedMarketplacePlugin => SelectedMarketplacePlugin is not null;
 
@@ -109,7 +110,7 @@ public partial class OptionsDialogViewModel
         await LoadMarketplaceAsync(forceRefresh: true);
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task RequestMarketplaceInstallAsync(MarketplacePluginItem? item)
     {
         if (marketplaceService is null || marketplaceLifetime is null ||
@@ -131,10 +132,17 @@ public partial class OptionsDialogViewModel
             var result = await marketplaceService.StageInstallAsync(
                 item.Release!,
                 cancellationToken);
+            if (result.IsSuccess && result.Status == PluginInstallOperationStatus.Installed &&
+                RefreshAfterMarketplaceInstallAsync is { } refresh)
+            {
+                await refresh();
+            }
+
             item.ApplyResult(result);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            item.IsBusy = false;
         }
         catch (Exception exception)
         {
@@ -207,7 +215,9 @@ public partial class OptionsDialogViewModel
             .Select(static group => group.OrderBy(package => package,
                 Comparer<MarketplacePackage>.Create(MarketplacePackage.CompareBestFirst)).First())
             .OrderBy(package => package, Comparer<MarketplacePackage>.Create(MarketplacePackage.CompareBestFirst))
-            .Select(package => new MarketplacePluginItem(package, FindInstallState(states, package.PackageId)))
+            .Select(package => allMarketplaceItems.FirstOrDefault(item => item.IsBusy &&
+                string.Equals(item.PackageId, package.PackageId, StringComparison.OrdinalIgnoreCase))
+                ?? new MarketplacePluginItem(package, FindInstallState(states, package.PackageId)))
             .ToArray();
 
         allMarketplaceItems = items;

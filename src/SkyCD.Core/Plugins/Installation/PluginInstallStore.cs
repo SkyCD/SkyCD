@@ -202,7 +202,12 @@ internal sealed class PluginInstallStore(PluginInstallLayout layout)
 
         var parent = Path.GetDirectoryName(installFolder)!;
         Directory.CreateDirectory(parent);
-        var replaceFolder = Path.Combine(parent, $"{ReplaceFolderPrefix}{pluginId}-{Guid.NewGuid():N}");
+        // Publish a complete new folder in one rename so a concurrent discovery never sees a
+        // transient replacement directory disappear while it enumerates the plugin root.
+        var replacing = Directory.Exists(installFolder);
+        var replaceFolder = replacing
+            ? Path.Combine(parent, $"{ReplaceFolderPrefix}{pluginId}-{Guid.NewGuid():N}")
+            : installFolder;
         try
         {
             Directory.Move(preparedDirectory, replaceFolder);
@@ -211,6 +216,11 @@ internal sealed class PluginInstallStore(PluginInstallLayout layout)
         {
             throw new PluginInstallDestinationException(pluginId,
                 "the staged content could not be moved into the plugin folder", exception);
+        }
+
+        if (!replacing)
+        {
+            return;
         }
 
         try

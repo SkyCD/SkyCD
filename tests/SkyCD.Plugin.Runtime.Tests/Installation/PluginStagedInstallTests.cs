@@ -128,6 +128,29 @@ public sealed class PluginStagedInstallTests : IDisposable
     }
 
     [Fact]
+    public async Task LiveInstall_IsDiscoverableImmediately_AndStagesReplacements()
+    {
+        var feed = new FakeNuGetFeed();
+        feed.AddPackage(PackageId, "1.0.0", Package(PluginId, "1.0.0"));
+        feed.AddPackage(PackageId, "2.0.0", Package(PluginId, "2.0.0"));
+        var installer = CreateInstaller(feed);
+
+        var installed = await installer.InstallFreshAsync(Request("1.0.0"));
+
+        Assert.True(installed.IsSuccess, installed.Message);
+        Assert.Equal(PluginInstallOperationStatus.Installed, installed.Status);
+        Assert.Equal("1.0.0", installed.State.ActiveVersion);
+        Assert.Contains(PluginId, DiscoverPluginIds());
+        Assert.False(File.Exists(installer.Layout.ResolvePendingPath(PluginId)));
+
+        var update = await installer.InstallFreshAsync(Request("2.0.0"));
+
+        Assert.True(update.IsSuccess, update.Message);
+        Assert.Equal(PluginInstallOperationStatus.PendingRestart, update.Status);
+        Assert.Equal("1.0.0", InstalledMarker(installer));
+    }
+
+    [Fact]
     public async Task FreshInstall_StagesOutsideDiscovery_AndActivatesOnlyOnRestart()
     {
         var feed = new FakeNuGetFeed();

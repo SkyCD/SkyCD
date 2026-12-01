@@ -56,7 +56,7 @@ internal sealed class ConfiguredPluginInstaller(
             return Task.FromResult(PluginInstallResult.Failure(state.FailureReason, message, state));
         }
 
-        return installer.StageInstallAsync(request, cancellationToken);
+        return installer.InstallFreshAsync(request, cancellationToken);
     }
 
     public async Task<IReadOnlyList<PluginInstallResult>> ApplyPendingAsync(
