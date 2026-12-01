@@ -6382,7 +6382,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         try
         {
             var created = collectionService.CreateCollectionWithDefaultName(LocalizationService.Current.Get(UiKeys.NewCollection));
-            undoManager?.RecordCollectionCreated(collectionRepository, created.Id, created.Name);
+            undoManager?.RecordCollectionCreated(collectionRepository, created);
             IsDirtyDocument = true;
             UpdateUndoRedoState();
             RefreshCollectionsMenuItems();
@@ -6428,7 +6428,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         var created = collectionService.CreateDynamicCollection(
             LocalizationService.Current.Format(TextKeys.SavedSearchCollectionName, text),
             BuildNameContainsQuery(text));
-        undoManager?.RecordCollectionCreated(collectionRepository, created.Id, created.Name);
+        undoManager?.RecordCollectionCreated(collectionRepository, created);
         IsDirtyDocument = true;
         UpdateUndoRedoState();
         RefreshCollectionsMenuItems();
