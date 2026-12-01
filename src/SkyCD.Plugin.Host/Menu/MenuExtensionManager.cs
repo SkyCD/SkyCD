@@ -73,7 +73,13 @@ public sealed class MenuExtensionManager(IEnumerable<IMenuPluginCapability> menu
 
         try
         {
-            await matchingCapability.ExecuteMenuCommandAsync(commandId, context, linkedCts.Token);
+            var execution = matchingCapability.ExecuteMenuCommandAsync(commandId, context, linkedCts.Token);
+            // The plugin task may fault after the host stops waiting.
+            _ = execution.ContinueWith(static task => _ = task.Exception, CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+            linkedCts.Token.ThrowIfCancellationRequested();
+            await execution.WaitAsync(linkedCts.Token);
             return new MenuCommandExecutionResult { Success = true };
         }
         catch (OperationCanceledException exception) when (timeoutCts.IsCancellationRequested)
