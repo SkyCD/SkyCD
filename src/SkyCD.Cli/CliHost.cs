@@ -549,7 +549,7 @@ public sealed class CliHost(
         if (!executionResult.Success)
         {
             await stderr.WriteLineAsync(executionResult.Error ?? "Plugin command failed.");
-            return CliExitCodes.CommandFailed;
+            return executionResult.ExitCode;
         }
 
         if (!string.IsNullOrWhiteSpace(executionResult.Output))
