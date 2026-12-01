@@ -46,6 +46,15 @@ public sealed class SmbCatalogTransportTests
     // ------------------------------------------------------------------ listings
 
     [Fact]
+    public void WindowsConnectionEnumeration_UsesANullResourcePointer()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        // Only enumerate the local connection table. This synthetic name requires no server or credentials.
+        Assert.False(SmbNetworkConnection.IsShareConnected($@"\\localhost\skycd-test-{Guid.NewGuid():N}"));
+    }
+
+    [Fact]
     public void Connect_NestedListings_CarryNamesSizesAndTimestamps()
     {
         var fileSystem = new FakeScanFileSystem();
