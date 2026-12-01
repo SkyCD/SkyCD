@@ -4,11 +4,14 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Threading;
 using SkyCD.Presentation.Marketplace;
 using SkyCD.Presentation.ViewModels;
@@ -24,6 +27,7 @@ public partial class OptionsWindow : Window
     private const double ScreenUsageFactor = 0.9;
     private bool hasOpened;
     private readonly Dictionary<string, Control> settingPages = new(StringComparer.Ordinal);
+    private readonly HashSet<Control> outlinedSettings = [];
 
     public OptionsWindow()
     {
@@ -70,18 +74,17 @@ public partial class OptionsWindow : Window
         query.Length > 0 && settingPages.TryGetValue(pageId, out var page) &&
         page.GetLogicalDescendants().OfType<Control>().Any(control => IsSettingMatch(control, query));
 
-    private static bool IsSettingMatch(Control control, string query)
+    private static string? GetSettingLabel(Control control) => control switch
     {
-        var text = control switch
-        {
-            TextBlock label => label.Text,
-            CheckBox { Content: string label } => label,
-            RadioButton { Content: string label } => label,
-            Button { Content: string label } => label,
-            _ => null
-        };
-        return query.Length > 0 && text?.Contains(query, StringComparison.CurrentCultureIgnoreCase) == true;
-    }
+        TextBlock label => label.Text,
+        CheckBox { Content: string label } => label,
+        RadioButton { Content: string label } => label,
+        Button { Content: string label } => label,
+        _ => null
+    };
+
+    private static bool IsSettingMatch(Control control, string query) =>
+        query.Length > 0 && GetSettingLabel(control)?.Contains(query, StringComparison.CurrentCultureIgnoreCase) == true;
 
     private void HighlightSettingMatches()
     {
@@ -91,15 +94,33 @@ public partial class OptionsWindow : Window
         Control? firstMatch = null;
         foreach (var page in settingPages.Values)
         {
-            foreach (var control in page.GetLogicalDescendants().OfType<Control>())
+            var labels = page.GetLogicalDescendants().OfType<Control>().ToArray();
+            var matches = labels.Where(control => control.IsEffectivelyVisible && IsSettingMatch(control, query)).ToHashSet();
+            foreach (var label in labels)
             {
-                var match = IsSettingMatch(control, query);
-                control.Classes.Set("optionsSearchMatch", match);
-                if (match && control.IsEffectivelyVisible)
+                var match = matches.Contains(label);
+                label.Classes.Set("optionsSearchMatch", match);
+                label.Classes.Set("optionsSearchContext",
+                    matches.Count > 0 && !match && !string.IsNullOrWhiteSpace(GetSettingLabel(label)));
+                if (match && outlinedSettings.Add(label))
                 {
-                    firstMatch ??= control;
+                    var outline = new Border
+                    {
+                        BorderThickness = new Thickness(2),
+                        IsHitTestVisible = false
+                    };
+                    outline[!Border.BorderBrushProperty] = new DynamicResourceExtension("ThemeAccentBrush");
+                    outline[!Border.CornerRadiusProperty] = new DynamicResourceExtension("SkyCornerRadius");
+                    AdornerLayer.SetAdorner(label, outline);
                 }
             }
+            firstMatch ??= labels.FirstOrDefault(matches.Contains);
+        }
+
+        foreach (var label in outlinedSettings.Where(label => !label.Classes.Contains("optionsSearchMatch")).ToArray())
+        {
+            AdornerLayer.SetAdorner(label, null);
+            outlinedSettings.Remove(label);
         }
         firstMatch?.BringIntoView();
     }
