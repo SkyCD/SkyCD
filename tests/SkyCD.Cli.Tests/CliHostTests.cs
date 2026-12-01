@@ -516,6 +516,68 @@ public sealed class CliHostTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task Convert_JsonPayloadWithNodes_ToCsvPreservesRowsAndReportsLoss(bool jsonOutput)
+    {
+        using var workspace = new TestWorkspace();
+        var inputPath = Path.Combine(workspace.Root, "catalog.json");
+        var outputPath = Path.Combine(workspace.Root, "catalog.csv");
+        await File.WriteAllTextAsync(inputPath,
+            """
+            {
+              "schemaVersion":"skycd.catalog.v1",
+              "payload":{
+                "nodes":[
+                  {"NodeId":"1","Kind":"folder","Name":"Žąsis","SizeBytes":0},
+                  {"NodeId":"2","ParentId":"1","Kind":"file","Name":"日本語","SizeBytes":9007199254740993,"Properties":{"Description":"synthetic"}}
+                ],
+                "customFields":[{"id":"qa","name":"QA","type":"text"}],
+                "virtualCollections":[{"id":"qa-set","name":"QA Set","nodeIds":["2"]}]
+              }
+            }
+            """);
+
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var host = new CliHost(output, error);
+
+        string[] args = [
+            "convert", "--in", inputPath, "--out", outputPath, "--in-format", "skycd-json", "--format", "skycd-csv"
+        ];
+        if (jsonOutput)
+        {
+            args = [.. args, "--json"];
+        }
+
+        var result = await host.TryRunAsync(args);
+
+        Assert.True(result.Handled);
+        Assert.True(result.ExitCode == CliExitCodes.Success, error.ToString());
+        var converted = await File.ReadAllTextAsync(outputPath, Encoding.UTF8);
+        Assert.Contains("1,,folder,Žąsis,0", converted, StringComparison.Ordinal);
+        Assert.Contains("2,1,file,日本語,9007199254740993", converted, StringComparison.Ordinal);
+        Assert.DoesNotContain("customFields", converted, StringComparison.Ordinal);
+        Assert.DoesNotContain("virtualCollections", converted, StringComparison.Ordinal);
+        if (jsonOutput)
+        {
+            using var document = JsonDocument.Parse(output.ToString());
+            var dataLoss = document.RootElement.GetProperty("dataLoss").EnumerateArray().ToArray();
+            Assert.Contains(dataLoss, item =>
+                item.GetProperty("name").GetString()!.Contains("Description", StringComparison.Ordinal));
+            Assert.Contains(dataLoss, item => item.GetProperty("name").GetString() == "customFields");
+            Assert.Contains(dataLoss, item => item.GetProperty("name").GetString() == "virtualCollections");
+        }
+        else
+        {
+            Assert.Contains("Warning:", error.ToString(), StringComparison.Ordinal);
+            Assert.Contains("Description", error.ToString(), StringComparison.Ordinal);
+            Assert.Contains("customFields", error.ToString(), StringComparison.Ordinal);
+            Assert.Contains("virtualCollections", error.ToString(), StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task RelativePathArgumentsPreserveLeadingSpaces(bool convert)
     {
         using var workspace = new TestWorkspace();

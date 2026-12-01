@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -100,6 +101,15 @@ internal sealed class ConvertCommand : ICliPluginCapability
             ? []
             : fileFormatManager.AssessDataLoss(resolvedOutputFormat, Path.GetFileName(fullOutputPath), [],
                 catalogScopeItems);
+        var wrappedPayloadLoss = CsvCatalogPayloadLossInspector.Assess(
+                fileFormatManager, resolvedOutputFormat, Path.GetFileName(fullOutputPath), payload)
+            .Where(item => !scopeLoss.Any(scopeItem =>
+                scopeItem.Category == item.Category && scopeItem.Name == item.Name &&
+                scopeItem.AffectedCount == item.AffectedCount))
+            .ToArray();
+        var dataLoss = scopeLoss.Concat(wrappedPayloadLoss)
+            .DistinctBy(static item => (item.Category, item.Name, item.AffectedCount))
+            .ToArray();
         await fileFormatManager.WriteFileAsync(resolvedOutputFormat, fullOutputPath, payload,
             cancellationToken: cancellationToken, catalogScopeItems: catalogScopeItems);
 
@@ -107,6 +117,12 @@ internal sealed class ConvertCommand : ICliPluginCapability
         {
             await stderr.WriteLineAsync(
                 $"Warning: '{resolvedOutputFormat}' cannot preserve catalog scope '{item.Name}' ({item.AffectedCount}).");
+        }
+
+        foreach (var item in wrappedPayloadLoss)
+        {
+            await stderr.WriteLineAsync(
+                $"Warning: '{resolvedOutputFormat}' cannot preserve '{item.Name}' ({item.AffectedCount} affected).");
         }
 
         if (jsonOutput)
@@ -118,7 +134,13 @@ internal sealed class ConvertCommand : ICliPluginCapability
                 inputPath = fullInputPath,
                 outputPath = fullOutputPath,
                 inputFormatId = resolvedInputFormat,
-                outputFormatId = resolvedOutputFormat
+                outputFormatId = resolvedOutputFormat,
+                dataLoss = dataLoss.Select(static item => new
+                {
+                    category = item.Category,
+                    name = item.Name,
+                    affectedCount = item.AffectedCount
+                })
             }, jsonOptions);
         }
         else

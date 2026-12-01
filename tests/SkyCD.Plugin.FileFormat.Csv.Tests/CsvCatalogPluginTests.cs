@@ -131,6 +131,38 @@ public class CsvCatalogPluginTests
         Assert.Contains("11,10,file,readme.txt,15", text);
     }
 
+    [Fact]
+    public async Task WriteAsync_AcceptsCatalogPayloadObjectWithNodes()
+    {
+        var service = CreateService();
+        var payload = JsonSerializer.Deserialize<JsonElement>(
+            """
+            {
+              "nodes": [
+                { "NodeId":"1", "Kind":"folder", "Name":"Žąsis", "SizeBytes":0 },
+                { "NodeId":"2", "ParentId":"1", "Kind":"file", "Name":"日本語", "SizeBytes":9007199254740993 }
+              ],
+              "customFields": [{ "id":"qa", "name":"QA", "type":"text" }],
+              "virtualCollections": [{ "id":"qa-set", "name":"QA Set", "nodeIds":["2"] }]
+            }
+            """);
+
+        await using var target = new MemoryStream();
+        var result = await service.WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "skycd-csv",
+            Target = target,
+            Payload = payload
+        });
+
+        Assert.True(result.Success, result.Error);
+        var text = Encoding.UTF8.GetString(target.ToArray());
+        Assert.Contains("1,,folder,Žąsis,0", text, StringComparison.Ordinal);
+        Assert.Contains("2,1,file,日本語,9007199254740993", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("customFields", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("virtualCollections", text, StringComparison.Ordinal);
+    }
+
     private static FileFormatManager CreateService()
     {
         return new FileFormatManager([new CsvCatalogPlugin()]);
