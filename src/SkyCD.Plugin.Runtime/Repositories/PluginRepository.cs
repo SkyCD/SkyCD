@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using SkyCD.Couchbase;
 using SkyCD.Couchbase.Repository;
 using SkyCD.Plugin.Runtime.Documents;
 
@@ -21,11 +20,16 @@ public sealed class PluginRepository : RepositoryBase<PluginDocument>
             .ToList();
     }
 
-    public void UpsertPluginDocuments(IReadOnlyCollection<PluginDocument> discovered)
+    public void UpsertPluginDocuments(IReadOnlyCollection<PluginDocument> discovered) =>
+        UpsertPluginDocuments(this, discovered);
+
+    internal static void UpsertPluginDocuments(
+        IRepository<PluginDocument> repository, IReadOnlyCollection<PluginDocument> discovered)
     {
         ArgumentNullException.ThrowIfNull(discovered);
 
-        var existingById = base.GetAll()
+        var existingById = repository.GetAll()
+            .Where(static descriptor => !string.IsNullOrWhiteSpace(descriptor.Id))
             .ToDictionary(static descriptor => descriptor.Id, StringComparer.OrdinalIgnoreCase);
 
         var discoveredIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -39,17 +43,26 @@ public sealed class PluginRepository : RepositoryBase<PluginDocument>
             discoveredIds.Add(document.Id);
             if (existingById.TryGetValue(document.Id, out var existing))
             {
-                document.IsEnabled = (!existing.IsEnabled && !existing.IsAvailable) ? true : existing.IsEnabled;
+                // Only an unseen placeholder with no saved preference adopts the first-discovery default.
+                // Discovery metadata also identifies previously seen records saved by older releases.
+                var isUninitialized = !existing.IsEnabled && !existing.IsAvailable &&
+                    !existing.IsEnabledExplicitlySet && existing.LastDiscoveredAt == default &&
+                    string.IsNullOrWhiteSpace(existing.AssemblyPath);
+                if (!isUninitialized)
+                {
+                    document.IsEnabled = existing.IsEnabled;
+                }
+                document.IsEnabledExplicitlySet = existing.IsEnabledExplicitlySet;
             }
 
-            Save(document.Id, document);
+            repository.Save(document.Id, document);
             existingById[document.Id] = document;
         }
 
         foreach (var existing in existingById.Values.Where(existing => !discoveredIds.Contains(existing.Id)))
         {
             existing.IsAvailable = false;
-            Save(existing.Id, existing);
+            repository.Save(existing.Id, existing);
         }
     }
 }
