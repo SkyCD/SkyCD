@@ -158,6 +158,29 @@ public sealed class PluginManagerLoadingTests : IDisposable
                      entry.Message.Contains("already loaded", StringComparison.OrdinalIgnoreCase));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void LoadFromConfiguredRoot_AcceptsDeployedPluginsAtOrBelowBin(bool useBinAsRoot)
+    {
+        var bin = Path.Combine(_root, "portable", "bin");
+        var pluginRoot = useBinAsRoot ? bin : Path.Combine(bin, "Plugins");
+        Directory.CreateDirectory(pluginRoot);
+        var assemblyPath = Assembly.GetExecutingAssembly().Location;
+        File.Copy(assemblyPath, Path.Combine(pluginRoot, Path.GetFileName(assemblyPath)));
+        var brokenPath = Path.Combine(pluginRoot, "broken.dll");
+        File.WriteAllText(brokenPath, "invalid .NET assembly");
+
+        var logger = new TestLogger<AssembliesListFactory>();
+        var factory = new AssembliesListFactory(logger);
+
+        var assembly = Assert.Single(factory.BuildFromPaths([pluginRoot]));
+
+        Assert.Equal(Assembly.GetExecutingAssembly(), assembly);
+        Assert.Contains(logger.Entries, entry => entry.LogLevel == LogLevel.Warning &&
+            entry.Message.Contains(brokenPath, StringComparison.OrdinalIgnoreCase));
+    }
+
     [Fact]
     public void LoadFromDirectories_SkipsBuildOutputWhoseProjectIsGone()
     {
