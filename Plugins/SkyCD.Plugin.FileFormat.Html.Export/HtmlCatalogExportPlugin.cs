@@ -73,6 +73,7 @@ public sealed class HtmlCatalogExportPlugin : IFileFormatPluginCapability, IData
             for (var index = 0; index < orderedRows.Count; index++)
             {
                 var row = orderedRows[index];
+                var nodeId = WebUtility.HtmlEncode(GetValue(row, "nodeId"));
                 var parentId = WebUtility.HtmlEncode(GetValue(row, "parentId"));
                 var kind = WebUtility.HtmlEncode(GetValue(row, "kind"));
                 var name = WebUtility.HtmlEncode(GetValue(row, "name"));
@@ -81,6 +82,7 @@ public sealed class HtmlCatalogExportPlugin : IFileFormatPluginCapability, IData
                 builder.AppendLine($"<section id=\"{GetSectionId(index)}\">");
                 builder.AppendLine($"<h2 class=\"catalog-name\">{name}</h2>");
                 builder.AppendLine("<ul>");
+                builder.AppendLine($"<li>ID: {nodeId}</li>");
                 builder.AppendLine($"<li>Kind: {kind}</li>");
                 builder.AppendLine($"<li>ParentId: {parentId}</li>");
                 builder.AppendLine($"<li>SizeBytes: {sizeBytes}</li>");
