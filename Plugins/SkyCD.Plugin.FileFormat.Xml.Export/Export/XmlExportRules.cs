@@ -196,7 +196,7 @@ internal static class XmlExportRules
         var normalized = kind.Trim().ToLowerInvariant();
         return normalized switch
         {
-            "disk" => "Disk",
+            "disk" or "media" => "Disk",
             "folder" or "directory" => "Folder",
             "file" => "File",
             _ => NormalizeElementName(kind.Trim(), out _)
