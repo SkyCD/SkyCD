@@ -13,7 +13,8 @@ namespace SkyCD.Plugin.Feature.Loans.Parsing;
 /// <summary>
 /// Maps vCard contact exchange onto <see cref="BorrowerDocument"/> using vCardLib,
 /// normalizing the legacy 2.1 quirks the library does not tolerate: missing
-/// VERSION, grouped properties, unterminated cards and quoted-printable values.
+/// VERSION, grouped properties, unterminated cards and quoted-printable values,
+/// and canonicalizing case-insensitive property names.
 /// </summary>
 public static class VCardCodec
 {
@@ -121,12 +122,6 @@ public static class VCardCodec
 
         var head = line[..colon];
         var value = line[(colon + 1)..];
-        var groupSeparator = head.LastIndexOf('.');
-        if (groupSeparator >= 0)
-        {
-            head = head[(groupSeparator + 1)..];
-        }
-
         var name = head;
         var parameters = string.Empty;
         var parameterSeparator = head.IndexOf(';');
@@ -136,6 +131,7 @@ public static class VCardCodec
             parameters = head[(parameterSeparator + 1)..];
         }
 
+        name = name[(name.LastIndexOf('.') + 1)..].ToUpperInvariant();
         if (name.Length == 0)
         {
             return false;

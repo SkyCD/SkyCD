@@ -168,6 +168,22 @@ public sealed class CatalogLoanIntegrationTests
     }
 
     [Fact]
+    public void VCardImportAcceptsCaseInsensitivePropertyNames()
+    {
+        using var workspace = new TestWorkspace();
+        using var database = OpenDatabase(workspace.Root);
+        var service = CatalogLoanService.Open(OpenCatalog(database));
+
+        const string text = "begin:vcard\r\nversion:3.0\r\nn:Doe;Jane;;;\r\nfN:Jane Doe\r\nemail:Jane.Doe@example.com\r\nend:vcard\r\n";
+
+        Assert.Equal(new ContactImportResult(1, 0), service.ImportContacts(VCardCodec.Parse(text)));
+
+        var contact = Assert.Single(service.GetContacts());
+        Assert.Equal("Jane Doe", contact.DisplayName);
+        Assert.Equal("Jane.Doe@example.com", contact.Email);
+    }
+
+    [Fact]
     public void VCardImportMergesByEmailAndUnusedContactsStayDeletable()
     {
         using var workspace = new TestWorkspace();
