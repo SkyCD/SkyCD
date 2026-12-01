@@ -20,7 +20,9 @@ public static class TemplateEngine
     public static CompiledTemplate Compile(string body)
     {
         var source = body ?? string.Empty;
-        if (source.Contains("<%", StringComparison.Ordinal))
+        var template = Template.Parse(source);
+        if (source.Contains("<%", StringComparison.Ordinal) &&
+            template.Page is { } page && ContainsLegacyOpener(page))
         {
             throw new TemplateSyntaxException(
                 "legacy '<% %>' blocks are no longer supported; use Scriban '{{ }}' blocks instead" +
@@ -28,7 +30,6 @@ public static class TemplateEngine
                 " and write a literal '<%' as '{{ \"<%\" }}'");
         }
 
-        var template = Template.Parse(source);
         if (template.HasErrors)
         {
             throw new TemplateSyntaxException(string.Join("; ", template.Messages.Select(message =>
@@ -42,6 +43,11 @@ public static class TemplateEngine
 
         return new CompiledTemplate(template);
     }
+
+    private static bool ContainsLegacyOpener(ScriptNode node) =>
+        (node is ScriptRawStatement { IsEscape: false } raw &&
+         raw.Text.ToString().Contains("<%", StringComparison.Ordinal)) ||
+        node.Children.Any(ContainsLegacyOpener);
 
     /// <summary>Parses and renders a body against the supplied facts in one call.</summary>
     public static string Render(string body, DescriptionFacts facts) => Compile(body).Render(facts);

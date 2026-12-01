@@ -62,6 +62,35 @@ public partial class MainWindow
     private static bool TryExtractPathEntries(object? payload, out IReadOnlyList<PathEntry> entries)
     {
         entries = [];
+        if (payload is JsonElement { ValueKind: JsonValueKind.Object } json &&
+            json.TryGetProperty("entries", out var jsonEntries) &&
+            jsonEntries.ValueKind == JsonValueKind.Array)
+        {
+            var paths = new List<PathEntry>();
+            foreach (var item in jsonEntries.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object ||
+                    !item.TryGetProperty("path", out var pathValue) ||
+                    pathValue.ValueKind != JsonValueKind.String ||
+                    string.IsNullOrWhiteSpace(pathValue.GetString()))
+                {
+                    return false;
+                }
+
+                var size = item.TryGetProperty("sizeBytes", out var sizeValue) &&
+                           sizeValue.ValueKind == JsonValueKind.Number &&
+                           sizeValue.TryGetInt64(out var bytes) ? bytes : 0L;
+                var isDirectory = item.TryGetProperty("isDirectory", out var directory) &&
+                                  directory.ValueKind == JsonValueKind.True;
+                var icon = item.TryGetProperty("icon", out var iconValue) &&
+                           iconValue.ValueKind == JsonValueKind.String ? iconValue.GetString() : null;
+                paths.Add(CreatePathEntry(pathValue.GetString()!, size, isDirectory, icon));
+            }
+
+            entries = paths;
+            return true;
+        }
+
         if (payload is null)
         {
             return false;
@@ -92,20 +121,23 @@ public partial class MainWindow
                 ?.GetValue(raw);
             var size = sizeValue is null ? 0L : Convert.ToInt64(sizeValue, CultureInfo.InvariantCulture);
 
-            var normalizedPath = path.Trim();
-            var isHttps = Uri.TryCreate(normalizedPath, UriKind.Absolute, out var uri) &&
-                          uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
-            var domain = isHttps ? uri!.Host : null;
-
             var isDirectory = raw.GetType().GetProperty("IsDirectory", BindingFlags.Instance | BindingFlags.Public)
                 ?.GetValue(raw) is true;
             var icon = raw.GetType().GetProperty("Icon", BindingFlags.Instance | BindingFlags.Public)
                 ?.GetValue(raw) as string;
-            result.Add(new PathEntry(normalizedPath, size, isHttps, domain, isDirectory, icon));
+            result.Add(CreatePathEntry(path, size, isDirectory, icon));
         }
 
         entries = result;
         return true;
+    }
+
+    private static PathEntry CreatePathEntry(string path, long size, bool isDirectory, string? icon)
+    {
+        var normalizedPath = path.Trim();
+        var isHttps = Uri.TryCreate(normalizedPath, UriKind.Absolute, out var uri) &&
+                      uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
+        return new PathEntry(normalizedPath, size, isHttps, isHttps ? uri!.Host : null, isDirectory, icon);
     }
 
     private static IReadOnlyList<CatalogDocument> BuildEntriesFromRows(IReadOnlyList<Dictionary<string, object?>> rows)
@@ -200,6 +232,11 @@ public partial class MainWindow
 
     private static void CopyProperties(SkyCD.Documents.Collections.PropertiesCollection target, object rawProps)
     {
+        if (rawProps is JsonElement { ValueKind: JsonValueKind.String } text)
+        {
+            rawProps = text.GetString() ?? string.Empty;
+        }
+
         if (rawProps is JsonElement json && json.ValueKind == JsonValueKind.Object)
         {
             foreach (var prop in json.EnumerateObject())
@@ -208,8 +245,7 @@ public partial class MainWindow
                 {
                     JsonValueKind.String => prop.Value.GetString() ?? string.Empty,
                     JsonValueKind.Number => prop.Value.GetRawText(),
-                    JsonValueKind.True => "true",
-                    JsonValueKind.False => "false",
+                    JsonValueKind.True or JsonValueKind.False => prop.Value.GetBoolean(),
                     _ => prop.Value.GetRawText()
                 };
             }

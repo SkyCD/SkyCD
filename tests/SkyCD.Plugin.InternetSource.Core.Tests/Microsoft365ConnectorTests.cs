@@ -199,6 +199,33 @@ public sealed class Microsoft365ConnectorTests
     }
 
     [Fact]
+    public async Task StatusCommand_WithAnotherAccountInStore_OnlyReturnsRequestedOwnership()
+    {
+        using var fixture = new ConnectorFixture();
+        Assert.Equal(0, await fixture.Connector.ConnectCommand(account: "previous-account", store: fixture.StorePath));
+        fixture.Connector.JsonOutput = true;
+
+        var (exitCode, output, _) = await CaptureAsync(() =>
+            fixture.Connector.StatusCommand(account: "requested-account", store: fixture.StorePath));
+
+        Assert.Equal(0, exitCode);
+        using var document = JsonDocument.Parse(output);
+        Assert.Equal("requested-account", document.RootElement.GetProperty("account").GetString());
+        Assert.False(document.RootElement.GetProperty("connected").GetBoolean());
+        Assert.Empty(document.RootElement.GetProperty("subscriptions").EnumerateArray());
+        Assert.Equal(JsonValueKind.Null, document.RootElement.GetProperty("lastSyncedUtc").ValueKind);
+
+        var (previousExitCode, previousOutput, _) = await CaptureAsync(() =>
+            fixture.Connector.StatusCommand(account: "PREVIOUS-ACCOUNT", store: fixture.StorePath));
+
+        Assert.Equal(0, previousExitCode);
+        using var previousDocument = JsonDocument.Parse(previousOutput);
+        Assert.Equal("PREVIOUS-ACCOUNT", previousDocument.RootElement.GetProperty("account").GetString());
+        Assert.True(previousDocument.RootElement.GetProperty("connected").GetBoolean());
+        Assert.NotEmpty(previousDocument.RootElement.GetProperty("subscriptions").EnumerateArray());
+    }
+
+    [Fact]
     public async Task StatusCommand_WithoutSession_ReportsNotConnectedAndInstalledApps()
     {
         using var fixture = new ConnectorFixture(connectOnLogin: false);

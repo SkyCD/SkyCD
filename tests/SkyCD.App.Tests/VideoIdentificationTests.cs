@@ -52,4 +52,41 @@ public sealed class VideoIdentificationTests
             Assert.Equal(386676, match.SeriesImdbId);
         }
     }
+
+    [Theory]
+    [InlineData(667577, 290978, false, false)]
+    [InlineData(667577, 290978, true, false)]
+    [InlineData(665202, 290978, false, false)]
+    [InlineData(665202, 386676, false, true)]
+    [InlineData(665202, 386676, true, true)]
+    public void HashMatch_ConsidersIdsFromRowsWithoutTitles(
+        int episodeId, int seriesId, bool untitledFirst, bool accepted)
+    {
+        const string complete =
+            """{"attributes":{"moviehash_match":true,"feature_details":{"imdb_id":665202,"parent_imdb_id":386676,"parent_title":"The Office"}}}""";
+        var untitled = $$"""
+            {
+              "attributes": {
+                "moviehash_match": true,
+                "feature_details": { "imdb_id": {{episodeId}}, "parent_imdb_id": {{seriesId}} }
+              }
+            }
+            """;
+        var rows = untitledFirst ? $"{untitled},{complete}" : $"{complete},{untitled}";
+        using var response = JsonDocument.Parse($$"""{"data":[{{rows}}]}""");
+
+        var match = OpenSubtitlesVideoLookup.ReadMatch(response.RootElement);
+
+        if (accepted)
+        {
+            Assert.NotNull(match);
+            Assert.Equal(665202, match.ImdbId);
+            Assert.Equal(386676, match.SeriesImdbId);
+            Assert.Equal("The Office", match.Title);
+        }
+        else
+        {
+            Assert.Null(match);
+        }
+    }
 }
