@@ -48,6 +48,38 @@ public class CsvCatalogPluginTests
         Assert.Equal("first \"quoted\"\nsecond", row["Name"]);
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task ReadAsync_ValidatesUtf8WithOrWithoutBom(bool withBom, bool validUtf8)
+    {
+        const string catalog = "NodeId,ParentId,Kind,Name,SizeBytes\n1,,file,café.txt,42";
+        var encoding = validUtf8 ? Encoding.UTF8 : Encoding.Latin1;
+        var bytes = (withBom ? Encoding.UTF8.GetPreamble() : []).Concat(encoding.GetBytes(catalog)).ToArray();
+        await using var source = new MemoryStream(bytes);
+
+        var result = await new CsvCatalogPlugin().ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "skycd-csv",
+            Source = source
+        });
+
+        if (validUtf8)
+        {
+            Assert.True(result.Success, result.Error);
+            var row = Assert.Single(Assert.IsType<List<Dictionary<string, object?>>>(result.Payload));
+            Assert.Equal("café.txt", row["Name"]);
+        }
+        else
+        {
+            Assert.False(result.Success);
+            Assert.Contains("invalid UTF-8", result.Error, StringComparison.Ordinal);
+            Assert.Null(result.Payload);
+        }
+    }
+
     [Fact]
     public void GetOpenAndSaveFormats_ExposesCsvPluginMetadata()
     {

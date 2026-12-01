@@ -6,6 +6,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.FileFormat.Access.Export;
@@ -96,6 +97,28 @@ public sealed class AccessListExportTests
         }
 
         Assert.Single(Directory.GetFiles(directory));
+    }
+
+    [Fact]
+    public async Task Database_ExportsDescriptionsFromNativeJsonProperties()
+    {
+        using var workspace = new TestWorkspace();
+        var path = Path.Combine(workspace.Root, "list.mdb");
+        using var payload = JsonDocument.Parse("""
+            [
+              {"name":"lecture.pdf","properties":{"Description":"Public lecture notes"}},
+              {"name":"legacy.pdf","description":"Legacy description","properties":{"Description":"Other"}},
+              {"name":"plain.pdf","properties":null}
+            ]
+            """);
+        await new FileFormatManager([new AccessListExportPlugin()])
+            .WriteFileAsync("skycd-access-list", path, payload.RootElement);
+
+        using var database = Database.Open(path, readOnly: true);
+        var table = database.GetTable("ItemList")!;
+        var descriptionIndex = Array.FindIndex(table.Columns.ToArray(), column => column.Name == "Description");
+        Assert.Equal(["Public lecture notes", "Legacy description", ""],
+            table.Rows().Select(row => Assert.IsType<string>(row.ToArray()[descriptionIndex])));
     }
 
     [Fact]
