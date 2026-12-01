@@ -198,12 +198,9 @@
                         <Grid ColumnDefinitions="2*,4*,Auto,Auto"
                               ColumnSpacing="{DynamicResource SkySpaceMd}">
                             <TextBlock Text="{Binding Document.Name}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Grid.Column="1" Text="{Binding FullPath}" TextTrimming="CharacterEllipsis"
-                                       Foreground="{DynamicResource ThemeForegroundLowBrush}" />
-                            <TextBlock Grid.Column="2" Text="{Binding Document.DisplayType}" TextTrimming="CharacterEllipsis"
-                                       Foreground="{DynamicResource ThemeForegroundLowBrush}" />
-                            <TextBlock Grid.Column="3" Text="{Binding Document.Status}" TextTrimming="CharacterEllipsis"
-                                       Foreground="{DynamicResource ThemeForegroundLowBrush}" />
+                            <TextBlock Grid.Column="1" Text="{Binding FullPath}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="2" Text="{Binding Document.DisplayType}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="3" Text="{Binding Document.Status}" TextTrimming="CharacterEllipsis" />
                         </Grid>
                     </Border>
                 </DataTemplate>
