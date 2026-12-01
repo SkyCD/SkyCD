@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using SkyCD.SDK.Plugins;
 using SkyCD.Plugin.Runtime.Configuration;
+using SkyCD.UI.Configuration;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;
@@ -161,14 +162,14 @@ public partial class OptionsDialogViewModel
         NotifySettingsVisibilityChanged();
     }
 
-    private async Task<Dictionary<string, IReadOnlyDictionary<string, string?>>?> PreparePluginSettingsAsync()
+    private async Task<bool> PreparePluginSettingsAsync(
+        Dictionary<string, IReadOnlyDictionary<string, string?>> settings, List<OptionsSettingCategory> deferred)
     {
-        var settings = new Dictionary<string, IReadOnlyDictionary<string, string?>>(StringComparer.OrdinalIgnoreCase);
         foreach (var category in SettingCategories.Where(category => category.PluginPage?.IsVisited == true).ToArray())
         {
             var page = category.PluginPage!;
             var preparation = await page.PrepareAsync();
-            if (disposed || preparation is null) return null;
+            if (disposed || preparation is null) return false;
             switch (preparation.Status)
             {
                 case PluginPageSaveStatus.Unavailable:
@@ -176,13 +177,31 @@ public partial class OptionsDialogViewModel
                 case PluginPageSaveStatus.Rejected:
                     SettingsSearchText = string.Empty;
                     SelectedSettingCategory = category;
-                    return null;
+                    return false;
                 default:
                     settings[page.Registration.PluginId] = preparation.Settings!;
+                    if (page.Content is IDeferredPluginSettings) deferred.Add(category);
                     break;
             }
         }
-        return settings;
+        return true;
+    }
+
+    private bool CommitDeferredPluginSettings(List<OptionsSettingCategory> deferred)
+    {
+        foreach (var category in deferred)
+        {
+            var page = category.PluginPage!;
+            if (page.Content is IDeferredPluginSettings settings && settings.CommitPreparedSettings() is { } error)
+            {
+                page.Error = error;
+                SettingsSearchText = string.Empty;
+                SelectedSettingCategory = category;
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private bool SavePluginSettings(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string?>> settings)
