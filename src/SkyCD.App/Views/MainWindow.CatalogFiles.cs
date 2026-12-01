@@ -204,6 +204,7 @@ public partial class MainWindow
         public async Task<bool> SaveCatalogAsync(MainWindowViewModel vm, bool saveAs = false)
         {
             var targetPath = saveAs ? null : vm.CurrentCatalogPath;
+            string? selectedFormatId = null;
             if (string.IsNullOrWhiteSpace(targetPath))
             {
                 var options = CatalogSavePicker.Create(
@@ -212,9 +213,9 @@ public partial class MainWindow
                         window.EnsureFileFormatProvidersLoaded();
                         return window.fileFormatManager;
                     },
-                    saveAs,
                     LocalizationService.Current.Get(saveAs ? TextKeys.SaveCatalogAs : TextKeys.SaveCatalog),
-                    saveAs ? PickerLocalizer["AllFiles"].Value : null);
+                    saveAs ? PickerLocalizer["AllFiles"].Value : null,
+                    out var saveFormats);
                 if (options is null)
                 {
                     await ShowSaveErrorAsync(LocalizationService.Current.Get(
@@ -222,8 +223,16 @@ public partial class MainWindow
                     return false;
                 }
 
-                var file = await window.StorageProvider.SaveFilePickerAsync(options);
-                targetPath = file?.TryGetLocalPath();
+                var result = await window.StorageProvider.SaveFilePickerWithResultAsync(options);
+                targetPath = result.File?.TryGetLocalPath();
+                if (result.SelectedFileType is { } selectedFileType && options.FileTypeChoices is { } choices)
+                {
+                    var selectedIndex = choices.ToList().IndexOf(selectedFileType);
+                    if (selectedIndex >= 0 && selectedIndex < saveFormats.Count)
+                    {
+                        selectedFormatId = saveFormats[selectedIndex].FormatId;
+                    }
+                }
             }
 
             if (string.IsNullOrWhiteSpace(targetPath))
@@ -247,7 +256,8 @@ public partial class MainWindow
                         ? preview => ConfirmSaveDataLossAsync(window, preview.FormatDisplayName,
                             CatalogDataLossText.BuildLines(preview.Items))
                         : null,
-                    retryElevatedOnAccessDenied: true);
+                    retryElevatedOnAccessDenied: true,
+                    selectedFormatId: selectedFormatId);
                 if (!saved)
                 {
                     return false;

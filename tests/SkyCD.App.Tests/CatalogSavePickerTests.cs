@@ -2,6 +2,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.App.Views;
+using SkyCD.Plugin.FileFormat.Csv;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.Runtime.Managers;
 using Xunit;
@@ -28,9 +29,8 @@ public sealed class CatalogSavePickerTests
                 readinessGuardInvoked = true;
                 return syncedManager;
             },
-            saveAs: true,
             title: "Save catalog as",
-            allFilesLabel: "All files");
+            allFilesLabel: "All files", out _);
 
         Assert.True(readinessGuardInvoked);
         Assert.Empty(hostContainerManager.GetSaveFormats());
@@ -50,9 +50,8 @@ public sealed class CatalogSavePickerTests
     {
         var options = CatalogSavePicker.Create(
             ensureFileFormatManager: () => new FileFormatManager([]),
-            saveAs: true,
             title: "Save catalog as",
-            allFilesLabel: "All files");
+            allFilesLabel: "All files", out _);
 
         Assert.Null(options);
     }
@@ -62,9 +61,8 @@ public sealed class CatalogSavePickerTests
     {
         var options = CatalogSavePicker.Create(
             ensureFileFormatManager: () => new FileFormatManager([new FakeWritablePlugin("alpha", "Alpha", ".a")]),
-            saveAs: false,
             title: "Save catalog",
-            allFilesLabel: null);
+            allFilesLabel: null, out _);
 
         var fileTypes = Assert.Single(options!.FileTypeChoices!);
         Assert.Equal("Alpha", fileTypes.Name);
@@ -73,7 +71,7 @@ public sealed class CatalogSavePickerTests
     private sealed class FakeWritablePlugin(string formatId, string displayName, params string[] extensions)
         : IFileFormatPluginCapability
     {
-        public FileFormatDescriptor SupportedFormat => new(formatId, displayName, extensions, [], false, true);
+        public FileFormatDescriptor SupportedFormat => new(formatId, displayName, extensions, [], true, true);
 
         public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
             CancellationToken cancellationToken = default) =>
@@ -82,5 +80,16 @@ public sealed class CatalogSavePickerTests
         public Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(new FileFormatWriteResult { Success = true });
+    }
+
+    [Fact]
+    public void Create_OffersCatalogCsvAndLeavesListCsvInExport()
+    {
+        var manager = new FileFormatManager([new CsvListExportPlugin(), new CsvCatalogPlugin()]);
+        var options = CatalogSavePicker.Create(() => manager, "Save catalog", null, out var formats);
+
+        Assert.Single(options!.FileTypeChoices!);
+        Assert.Equal("skycd-csv", Assert.Single(formats).FormatId);
+        Assert.Equal("skycd-csv-list", Assert.Single(manager.GetExportFormats()).FormatId);
     }
 }

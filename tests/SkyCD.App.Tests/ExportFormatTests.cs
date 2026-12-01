@@ -8,6 +8,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.FileFormat.Html.Export;
+using SkyCD.Plugin.FileFormat.Csv;
 using SkyCD.Plugin.FileFormat.Json;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.FileFormat.Markdown.Export;
@@ -22,6 +23,29 @@ namespace SkyCD.App.Tests;
 
 public sealed class ExportFormatTests
 {
+    [Theory]
+    [InlineData(null)]
+    [InlineData("skycd-csv")]
+    public async Task SaveCsv_WritesCatalogThatCanBeReopened(string? selectedFormatId)
+    {
+        var catalog = new CsvCatalogPlugin();
+        var manager = new FileFormatManager([new CsvListExportPlugin(), catalog]);
+        var service = new CatalogSaveService(manager);
+        using var workspace = new TestWorkspace();
+        var path = workspace.GetPath("catalog.csv");
+
+        Assert.True(await service.SaveAsync(path, BuildDocuments(), [], confirmLoss: null,
+            selectedFormatId: selectedFormatId));
+        await using var source = File.OpenRead(path);
+        var result = await catalog.ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "skycd-csv",
+            Source = source
+        });
+
+        Assert.True(result.Success, result.Error);
+    }
+
     [Fact]
     public void GetExportFilters_ExcludesCatalogSaveFormats()
     {
