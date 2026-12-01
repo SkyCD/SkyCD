@@ -309,7 +309,7 @@ public static class VCardCodec
             return string.Empty;
         }
 
-        return Join([value.HonorificPrefix, value.GivenName, value.FamilyName, value.HonorificSuffix], " ");
+        return Join([value.HonorificPrefix, value.GivenName, value.AdditionalNames, value.FamilyName, value.HonorificSuffix], " ");
     }
 
     private static string FormatAddress(Address address) =>

@@ -43,7 +43,7 @@ public sealed class ContactVCardTests
 
         var contact = Assert.Single(VCardCodec.Parse(text));
 
-        Assert.Equal("Dr. Jane Doe", contact.Name);
+        Assert.Equal("Dr. Jane Q. Doe", contact.Name);
         Assert.Equal("Dr. Jane Doe", contact.DisplayName);
         Assert.Equal("Example Inc", contact.Company);
         Assert.Equal("CTO", contact.Position);
@@ -54,6 +54,19 @@ public sealed class ContactVCardTests
         Assert.Equal("xmpp:jane@example.com", contact.Messenger);
         Assert.Equal("1 Main St, Springfield, IL, 62701, USA", contact.Address);
         Assert.Equal("Met at conference\nFollow up", contact.Comments);
+    }
+
+    [Fact]
+    public void WriteAndParse_PreservesAdditionalNamesSeparatelyFromDisplayName()
+    {
+        const string input = "BEGIN:VCARD\r\nVERSION:3.0\r\nN:Doe;Jane;Quinn;;\r\nFN:Jane Q. Doe\r\nEND:VCARD";
+        var contact = Assert.Single(VCardCodec.Parse(input));
+        Assert.Equal("Jane Quinn Doe", contact.Name);
+        Assert.Equal("Jane Q. Doe", contact.DisplayName);
+
+        var reimported = Assert.Single(VCardCodec.Parse(VCardCodec.Write([contact])));
+        Assert.Equal(contact.Name, reimported.Name);
+        Assert.Equal(contact.DisplayName, reimported.DisplayName);
     }
 
     [Fact]
