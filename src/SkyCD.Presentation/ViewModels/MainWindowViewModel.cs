@@ -6134,7 +6134,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private IReadOnlyList<MainMenuItemViewModel> BuildStatusMenuItems()
     {
-        var hasDefaultAssigned = !HasAssignedStatus(SelectedBrowserItem);
+        var anyStatusAssigned = GetSelectedBrowserItems().Any(HasAssignedStatus);
 
         var statusItems = new List<MainMenuItemViewModel>
         {
@@ -6144,7 +6144,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 Icon = "○",
                 Command = ApplyBrowserItemStatusCommand,
                 CommandParameter = null,
-                IsEnabled = !hasDefaultAssigned
+                IsEnabled = anyStatusAssigned
             }
         };
 
