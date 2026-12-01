@@ -137,6 +137,38 @@ public class MarkdownCatalogExportPluginTests
         Assert.Equal(0, target.Length);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" ")]
+    public async Task WriteAsync_RejectsRootRowWithoutNodeId(string? nodeId)
+    {
+        var service = CreateService();
+        var payload = new List<Dictionary<string, object?>>
+        {
+            new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["nodeId"] = nodeId,
+                ["parentId"] = "",
+                ["kind"] = "file",
+                ["name"] = "sample.txt",
+                ["sizeBytes"] = "42"
+            }
+        };
+
+        await using var target = new MemoryStream();
+        var exception = await Assert.ThrowsAsync<FileFormatWriteFailedException>(() => service.WriteAsync(
+            new FileFormatWriteRequest
+            {
+                FormatId = "skycd-md",
+                Target = target,
+                Payload = payload
+            }));
+
+        Assert.Contains("requires a nonblank node ID", exception.Message);
+        Assert.Equal(0, target.Length);
+    }
+
     private static FileFormatManager CreateService()
     {
         return new FileFormatManager([new MarkdownCatalogExportPlugin()]);
