@@ -28,43 +28,43 @@ internal static class LegacyRowPaths
             }
         }
 
-        var paths = new Dictionary<string, string>(System.StringComparer.Ordinal);
-        string Resolve(Dictionary<string, object?> row, int depth)
+        var paths = new Dictionary<Dictionary<string, object?>, string>();
+        string Resolve(Dictionary<string, object?> row)
         {
-            var id = ReadString(row, "id");
-            if (string.IsNullOrWhiteSpace(id))
+            var pending = new Stack<Dictionary<string, object?>>();
+            var visited = new HashSet<Dictionary<string, object?>>();
+            var current = row;
+            while (!paths.ContainsKey(current))
             {
-                id = ReadString(row, "nodeId");
-            }
-
-            if (depth < 64 && !string.IsNullOrWhiteSpace(id) && paths.TryGetValue(id, out var cached))
-            {
-                return cached;
-            }
-
-            var name = ReadString(row, "name").TrimEnd();
-            var parentId = ReadString(row, "parentId");
-            var path = name;
-            if (depth < 64 && !string.IsNullOrWhiteSpace(parentId) && byId.TryGetValue(parentId, out var parent))
-            {
-                var parentPath = Resolve(parent, depth + 1);
-                path = parentPath.EndsWith('\\') ? parentPath + name : $"{parentPath}\\{name}";
-            }
-            else if (!string.IsNullOrWhiteSpace(parentId))
-            {
-                var savedPath = ReadString(row, "path").TrimStart('/');
-                if (!string.IsNullOrWhiteSpace(savedPath))
+                if (!visited.Add(current))
                 {
-                    path = savedPath.Replace('/', '\\');
+                    throw new System.IO.InvalidDataException("The legacy catalog cannot represent a cycle in the parent hierarchy.");
                 }
+
+                var parentId = ReadString(current, "parentId");
+                if (!string.IsNullOrWhiteSpace(parentId) && byId.TryGetValue(parentId, out var parent))
+                {
+                    pending.Push(current);
+                    current = parent;
+                    continue;
+                }
+
+                var savedPath = ReadString(current, "path").TrimStart('/');
+                paths[current] = !string.IsNullOrWhiteSpace(parentId) && !string.IsNullOrWhiteSpace(savedPath)
+                    ? savedPath.Replace('/', '\\')
+                    : ReadString(current, "name").TrimEnd();
+                break;
             }
 
-            if (!string.IsNullOrWhiteSpace(id))
+            var resolved = paths[current];
+            while (pending.TryPop(out var child))
             {
-                paths[id] = path;
+                var name = ReadString(child, "name").TrimEnd();
+                resolved = resolved.EndsWith('\\') ? resolved + name : $"{resolved}\\{name}";
+                paths[child] = resolved;
             }
 
-            return path;
+            return resolved;
         }
 
         var result = new List<LegacyRowEntry>(list.Count);
@@ -78,7 +78,7 @@ internal static class LegacyRowPaths
 
             var isFolder = kind.Equals("folder", System.StringComparison.OrdinalIgnoreCase)
                 || kind.Equals("media", System.StringComparison.OrdinalIgnoreCase);
-            var path = Resolve(row, 0);
+            var path = Resolve(row);
             if (isFolder && !path.EndsWith('\\'))
             {
                 path += "\\";
