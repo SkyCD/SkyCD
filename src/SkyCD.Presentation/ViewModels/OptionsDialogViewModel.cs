@@ -451,9 +451,9 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         var pluginSettings = await PreparePluginSettingsAsync();
         if (pluginSettings is null || disposed) return;
         if (!SavePluginSettings(pluginSettings)) return;
-        if (GetToolbarLayout() is { } toolbarLayout)
+        if (GetChangedToolbarLayouts() is { Count: > 0 } toolbarLayouts)
         {
-            ToolbarLayoutApplied?.Invoke(this, new ToolbarLayoutAppliedEventArgs { Layout = toolbarLayout });
+            ToolbarLayoutApplied?.Invoke(this, new ToolbarLayoutAppliedEventArgs { Layouts = toolbarLayouts });
         }
 
         DialogAccepted = true;

@@ -1787,8 +1787,24 @@
                           Tag="options:toolbar" IsVisible="{Binding ShowToolbarSection}"
                           RowDefinitions="Auto,*"
                           RowSpacing="{DynamicResource SkySpaceSm}">
-                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.CustomizeToolbarHint}}"
-                                   TextWrapping="Wrap" />
+                        <StackPanel Spacing="{DynamicResource SkySpaceSm}">
+                            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}"
+                                        IsVisible="{Binding ShowToolbarSelector}">
+                                <TextBlock x:Name="ToolbarSelectorLabel" VerticalAlignment="Center"
+                                           Text="{i18n:Translate {x:Static i18n:UiKeys.Toolbar}}" />
+                                <ComboBox ItemsSource="{Binding ToolbarTargets}"
+                                          SelectedItem="{Binding SelectedToolbarTarget}"
+                                          AutomationProperties.LabeledBy="{Binding #ToolbarSelectorLabel}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ToolbarCustomizationTarget">
+                                            <TextBlock Text="{Binding Title}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </StackPanel>
+                            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.CustomizeToolbarHint}}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
 
                         <Grid Grid.Row="1" ColumnDefinitions="*,Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                             <DockPanel Grid.Column="0">
