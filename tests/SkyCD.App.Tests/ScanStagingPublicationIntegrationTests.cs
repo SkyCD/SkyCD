@@ -14,6 +14,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
+using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.Staging;
 using SkyCD.Presentation.Staging.Exceptions;
 using SkyCD.Presentation.UndoRedo.Actions;
@@ -496,12 +497,29 @@ public sealed class ScanStagingPublicationIntegrationTests : IDisposable
         Assert.NotNull(store.GetSession(activeSession.SessionId));
     }
 
-    [Fact]
-    public async Task MainWindowViewModel_PublishStagedScan_UpdatesUIAndRecordsUndo()
+    [Theory]
+    [InlineData("fresh")]
+    [InlineData("save")]
+    [InlineData("save as")]
+    [InlineData("direct edit")]
+    public async Task MainWindowViewModel_PublishStagedScan_TracksSavedRevision(string scenario)
     {
         using var setup = InitializeRepositories();
         var repository = setup.CatalogRepository;
+        var remote = new CatalogDocument
+        {
+            Id = "remote",
+            Name = "Remote",
+            ParentId = "library",
+            Type = CatalogDocumentType.NetworkFolder,
+            Properties = new PropertiesCollection
+            {
+                [InternetSourceRefreshSettings.AddressKey] = "sftp://example.invalid/files"
+            }
+        };
+        repository.Save(remote.Id, remote);
         using var viewModel = new MainWindowViewModel(setup.RepositoryManager);
+        Assert.False(viewModel.IsDirtyDocument);
 
         using var store = new CouchbaseScanStagingStore(repository.Collection.Database);
         var session = store.CreateSession(@"C:\StagedUI", "library", "StagedUI");
@@ -530,6 +548,33 @@ public sealed class ScanStagingPublicationIntegrationTests : IDisposable
 
         Assert.True(viewModel.IsDirtyDocument);
         Assert.True(viewModel.CanUndo);
+        Assert.Contains(viewModel.BrowserItems, item => item.Name == "StagedUI");
+
+        if (scenario == "save")
+        {
+            viewModel.CompleteSaveCatalog("catalog.scd");
+        }
+        else if (scenario == "save as")
+        {
+            viewModel.CompleteSaveCatalogAs("catalog.scd");
+        }
+        else if (scenario == "direct edit")
+        {
+            viewModel.ToggleInternetSourceRefreshCommand.Execute(remote.Id);
+            Assert.True(InternetSourceRefreshSettings.IsEnabled(repository.Get(remote.Id)!));
+        }
+
+        var savedAfterPublish = scenario is "save" or "save as";
+        Assert.Equal(!savedAfterPublish, viewModel.IsSaveEnabled);
+
+        await viewModel.UndoCommand.ExecuteAsync(null);
+
+        Assert.Equal(savedAfterPublish || scenario == "direct edit", viewModel.IsDirtyDocument);
+        Assert.DoesNotContain(viewModel.BrowserItems, item => item.Name == "StagedUI");
+
+        await viewModel.RedoCommand.ExecuteAsync(null);
+
+        Assert.Equal(!savedAfterPublish, viewModel.IsDirtyDocument);
         Assert.Contains(viewModel.BrowserItems, item => item.Name == "StagedUI");
     }
 
