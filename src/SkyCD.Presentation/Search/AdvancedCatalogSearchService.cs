@@ -59,7 +59,8 @@ public static class AdvancedCatalogSearchService
         AdvancedCatalogQuery query,
         MetadataLookup? metadataLookup = null,
         CancellationToken cancellationToken = default,
-        IReadOnlyList<ContributedSearchFieldDefinition>? contributedFields = null)
+        IReadOnlyList<ContributedSearchFieldDefinition>? contributedFields = null,
+        ICatalogSearchFieldProvider? quickFindFieldProvider = null)
     {
         ArgumentNullException.ThrowIfNull(index);
         ArgumentNullException.ThrowIfNull(query);
@@ -72,6 +73,7 @@ public static class AdvancedCatalogSearchService
                     .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.OrdinalIgnoreCase)
                 : null;
 
+        var quickFindLookup = ContainsQuickFindPredicate(query.Root) ? quickFindFieldProvider?.OpenLookup() : null;
         var candidates = index.GetScopeCandidates(query.Scope);
 
         // Apply duplicate/unique classification as a pre-filter before predicates.
@@ -93,7 +95,7 @@ public static class AdvancedCatalogSearchService
             IReadOnlyDictionary<string, object?> metadata =
                 metadataLookup?.Invoke(document) ?? (IReadOnlyDictionary<string, object?>)document.Properties;
             var fullPath = index.GetFullPath(document.Id);
-            if (MatchesGroup(query.Root, document, fullPath, metadata, contributed, cancellationToken))
+            if (MatchesGroup(query.Root, document, fullPath, metadata, contributed, quickFindLookup, cancellationToken))
             {
                 var context = ContextFromPath(fullPath);
                 matches.Add((new CatalogFindResult(document, fullPath, context), fullPath));
@@ -104,6 +106,10 @@ public static class AdvancedCatalogSearchService
         return AdvancedCatalogFindDialogViewModel.SortMatches(
             matches.Select(match => match.Result).ToArray(), query.SortKey, query.SortDescending);
     }
+
+    internal static bool ContainsQuickFindPredicate(CatalogQueryGroup group) =>
+        group.Predicates.Any(predicate => predicate.Field == AdvancedCatalogField.QuickFind)
+        || group.Groups.Any(ContainsQuickFindPredicate);
 
     public static void Validate(AdvancedCatalogQuery query)
     {
@@ -117,7 +123,8 @@ public static class AdvancedCatalogSearchService
         }
 
         if (query.Scope is null || !Enum.IsDefined(query.SortKey)
-            || query.Scope.Types?.Any(type => !Enum.IsDefined(type)) == true)
+            || query.Scope.Types?.Any(type => !Enum.IsDefined(type)) == true
+            || (query.Scope.ImmediateChildrenOnly && string.IsNullOrWhiteSpace(query.Scope.RootId)))
         {
             throw new AdvancedCatalogQueryException("Query scope or sort settings are invalid.");
         }
@@ -182,6 +189,7 @@ public static class AdvancedCatalogSearchService
         string fullPath,
         IReadOnlyDictionary<string, object?> metadata,
         IReadOnlyDictionary<string, ContributedSearchFieldDefinition>? contributed,
+        CatalogSearchFieldLookup? quickFindLookup,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -195,7 +203,7 @@ public static class AdvancedCatalogSearchService
         {
             foreach (var predicate in group.Predicates)
             {
-                if (!MatchesPredicate(predicate, document, fullPath, metadata, contributed))
+                if (!MatchesPredicate(predicate, document, fullPath, metadata, contributed, quickFindLookup))
                 {
                     return false;
                 }
@@ -203,7 +211,7 @@ public static class AdvancedCatalogSearchService
 
             foreach (var nested in group.Groups)
             {
-                if (!MatchesGroup(nested, document, fullPath, metadata, contributed, cancellationToken))
+                if (!MatchesGroup(nested, document, fullPath, metadata, contributed, quickFindLookup, cancellationToken))
                 {
                     return false;
                 }
@@ -214,7 +222,7 @@ public static class AdvancedCatalogSearchService
 
         foreach (var predicate in group.Predicates)
         {
-            if (MatchesPredicate(predicate, document, fullPath, metadata, contributed))
+            if (MatchesPredicate(predicate, document, fullPath, metadata, contributed, quickFindLookup))
             {
                 return true;
             }
@@ -222,7 +230,7 @@ public static class AdvancedCatalogSearchService
 
         foreach (var nested in group.Groups)
         {
-            if (MatchesGroup(nested, document, fullPath, metadata, contributed, cancellationToken))
+            if (MatchesGroup(nested, document, fullPath, metadata, contributed, quickFindLookup, cancellationToken))
             {
                 return true;
             }
@@ -236,7 +244,8 @@ public static class AdvancedCatalogSearchService
         CatalogDocument document,
         string fullPath,
         IReadOnlyDictionary<string, object?> metadata,
-        IReadOnlyDictionary<string, ContributedSearchFieldDefinition>? contributed)
+        IReadOnlyDictionary<string, ContributedSearchFieldDefinition>? contributed,
+        CatalogSearchFieldLookup? quickFindLookup)
     {
         return predicate.Field switch
         {
@@ -250,6 +259,10 @@ public static class AdvancedCatalogSearchService
             AdvancedCatalogField.Metadata => MatchMetadata(metadata, predicate),
             AdvancedCatalogField.Location => MatchText(StoredText(document.Location), predicate),
             AdvancedCatalogField.Contributed => MatchContributed(document, predicate, contributed),
+            AdvancedCatalogField.QuickFind => predicate.Operator == AdvancedCatalogOperator.Contains
+                && predicate.Value is string text && !string.IsNullOrWhiteSpace(text)
+                && (CatalogFindService.Matches(fullPath, text)
+                    || (quickFindLookup is not null && CatalogFindService.FindMatchingField(document, text, quickFindLookup) is not null)),
             _ => false
         };
     }
