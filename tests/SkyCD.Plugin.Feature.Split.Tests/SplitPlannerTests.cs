@@ -208,7 +208,7 @@ public sealed class SplitPlannerTests
     }
 
     [Fact]
-    public async Task Split_ScopePreservingFormatNeedsNoConfirmation()
+    public async Task Split_JsonWarnsOnceAboutCatalogScopeLoss()
     {
         using var workspace = new TestWorkspace();
         var catalog = SampleCatalog();
@@ -218,13 +218,14 @@ public sealed class SplitPlannerTests
 
         var result = await Planner(catalog).SplitAsync(catalog.Entries(),
             Request(output, "part #N.json", TestCatalog.JsonFormatId, maxEntries: 5),
-            _ =>
+            preview =>
             {
                 confirmations++;
+                Assert.Equal(catalog.ScopeItems, preview.Items);
                 return Task.FromResult(true);
             }, progress: null, cancellationToken: CancellationToken.None);
 
-        Assert.Equal(0, confirmations);
+        Assert.Equal(1, confirmations);
         Assert.Equal(3, result.Parts.Count);
     }
 
