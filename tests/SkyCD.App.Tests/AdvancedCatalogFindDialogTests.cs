@@ -60,6 +60,31 @@ public sealed class AdvancedCatalogFindDialogTests
     }
 
     [Fact]
+    public async Task DuplicateModeDefaultsToSha256AndCanSearchImportedCrc32()
+    {
+        var first = Doc("first", size: 10);
+        first.Properties["Crc32"] = "DEADBEEF";
+        var second = Doc("second", size: 10);
+        second.Properties["Crc32"] = "DEADBEEF";
+        var unique = Doc("unique", size: 10);
+        unique.Properties["Crc32"] = "CAFEBABE";
+        using var vm = Create([first, second, unique]);
+
+        Assert.False(vm.IsDuplicateSearch);
+        vm.SelectedDuplicateFilter = DuplicateFilterMode.Duplicates;
+        Assert.True(vm.IsDuplicateSearch);
+        Assert.Equal(ComparisonAlgorithm.Sha256, vm.SelectedHashAlgorithm);
+
+        vm.SelectedHashAlgorithm = ComparisonAlgorithm.Crc32;
+        await vm.SearchAsync();
+        Assert.Equal(new[] { "first", "second" }, vm.Results.Select(result => result.Document.Id));
+
+        vm.SelectedDuplicateFilter = DuplicateFilterMode.Uniques;
+        await vm.SearchAsync();
+        Assert.Equal("unique", Assert.Single(vm.Results).Document.Id);
+    }
+
+    [Fact]
     public async Task AndFilters_ReturnOnlyEntriesMatchingAll()
     {
         var documents = new[]
