@@ -1421,34 +1421,29 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             throw new InvalidOperationException("Catalog repository must be CatalogDocumentRepository.");
         }
 
-        ClearCatalogDocuments(repository);
+        var collections = repositoryManager.For<VirtualCollectionDocument>();
+        DatabaseGate.InBatch(repository.Collection.Database, () =>
+        {
+            DeleteDocuments(repository.Collection, repository.GetAll().Select(static entry => entry.Id));
+            DeleteDocuments(collections.Collection, collections.GetAll().Select(static collection => collection.Id));
+            repository.InvalidateSnapshot();
+        });
         var catalog = new MainWindowViewModel(repository, new PropertyValueLocalizer(),
             CreateEmptyMenuExtensionManager(), shouldSeedDefaultCatalog: false, new CatalogUndoManager(repository));
         catalog.CompleteNewCatalog();
         return catalog;
     }
 
-    private static void ClearCatalogDocuments(CatalogDocumentRepository repository)
+    private static void DeleteDocuments(Collection collection, IEnumerable<string> documentIds)
     {
-        var entries = repository.GetAll();
-        if (entries.Count == 0)
+        foreach (var id in documentIds)
         {
-            return;
-        }
-
-        var collection = repository.Collection;
-        DatabaseGate.InBatch(collection.Database, () =>
-        {
-            foreach (var entry in entries)
+            using var document = collection.GetDocument(id);
+            if (document is not null)
             {
-                using var document = collection.GetDocument(entry.Id);
-                if (document is not null)
-                {
-                    collection.Delete(document);
-                }
+                collection.Delete(document);
             }
-        });
-        repository.InvalidateSnapshot();
+        }
     }
 
     public static MainWindowViewModel CreateForInMemoryCatalog(
