@@ -2386,7 +2386,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanUndo))]
     private async Task Undo()
     {
-        if (undoManager is null)
+        if (undoManager?.CanUndo != true)
         {
             return;
         }
