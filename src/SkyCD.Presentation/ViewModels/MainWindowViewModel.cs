@@ -2265,10 +2265,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                         if (document is not null)
                         {
                             var previous = new PropertiesCollection(document.Properties);
+                            dialog.ApplyRating(document.Properties);
                             var properties = dialog.GetProperties();
                             foreach (var property in dialog.CustomProperties)
                             {
-                                document.Properties[property.Name] = properties[property.Name];
+                                if (properties.TryGetValue(property.Name, out var value))
+                                {
+                                    document.Properties[property.Name] = value;
+                                }
                             }
                             if (dialog.HasInternetSourceSettings && dialog.InternetSourceSyncMinutes != originalSyncMinutes)
                             {
