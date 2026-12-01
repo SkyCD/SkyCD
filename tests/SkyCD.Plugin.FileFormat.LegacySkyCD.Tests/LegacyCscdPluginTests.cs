@@ -178,7 +178,7 @@ public class LegacyCscdPluginTests
     {
         var plugin = new LegacyCscdPlugin();
         var catalog = new LegacyCscdCatalog();
-        catalog.Entries.Add(new LegacyCscdEntry { Path = @"[Disk]\Games\Doom.exe", SizeBytes = 1_048_576 });
+        catalog.Entries.Add(new LegacyCscdEntry { Path = @"[Disk]\Games\  Doom.exe", SizeBytes = 1_048_576 });
         catalog.Entries.Add(new LegacyCscdEntry { Path = @"[Disk]\Games\Readme.txt" });
 
         await using var compressedStream = new MemoryStream();
@@ -201,6 +201,6 @@ public class LegacyCscdPluginTests
         Assert.True(read.Success);
         var parsed = Assert.IsType<LegacyCscdCatalog>(read.Payload);
         Assert.Equal(2, parsed.Entries.Count);
-        Assert.Equal(@"[Disk]\Games\Doom.exe", parsed.Entries[0].Path);
+        Assert.Equal(@"[Disk]\Games\  Doom.exe", parsed.Entries[0].Path);
     }
 }

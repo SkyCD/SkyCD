@@ -27,6 +27,7 @@ public sealed partial class TagsDialogViewModel : ObservableObject
     private readonly TagDocumentRepository? tagRepository;
     private readonly Action? onChanged;
     private readonly Action<CatalogDocument>? navigate;
+    private bool showingMatchSummary;
 
     public TagsDialogViewModel(
         CatalogTagService? tagService,
@@ -80,8 +81,15 @@ public sealed partial class TagsDialogViewModel : ObservableObject
         }
 
         FilterResults.Clear();
+        if (showingMatchSummary)
+        {
+            StatusText = string.Empty;
+        }
+
         ShowItemsCommand.NotifyCanExecuteChanged();
     }
+
+    partial void OnStatusTextChanged(string value) => showingMatchSummary = false;
 
     public void RefreshTags()
     {
@@ -318,6 +326,7 @@ public sealed partial class TagsDialogViewModel : ObservableObject
         }
 
         StatusText = LocalizationService.Current.Format(TextKeys.TagFilterMatchCount, matches.Count, selectedTag.Name);
+        showingMatchSummary = true;
     }
 
     private bool CanNavigate() => navigate is not null && SelectedResult is not null;

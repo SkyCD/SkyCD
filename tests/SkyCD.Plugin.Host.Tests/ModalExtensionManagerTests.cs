@@ -33,6 +33,36 @@ public sealed class ModalExtensionManagerTests
     }
 
     [Fact]
+    public async Task OpenAsync_QueuedBlockingModalTimesOutWithoutInvokingPlugin()
+    {
+        var plugin = new BlockingModal();
+        var manager = new ModalExtensionManager([plugin]);
+        var request = new ModalOpenRequest { ModalId = plugin.Modal.ModalId };
+        var testTimeout = TimeSpan.FromSeconds(5);
+        using var runningCancellation = new CancellationTokenSource();
+
+        var running = manager.OpenAsync(request, Timeout.InfiniteTimeSpan, runningCancellation.Token);
+        try
+        {
+            await plugin.Entered.Task.WaitAsync(testTimeout);
+            var queued = manager.OpenAsync(request, TimeSpan.FromMilliseconds(50));
+
+            var result = await queued.WaitAsync(testTimeout);
+
+            Assert.False(result.Success);
+            Assert.True(result.Canceled);
+            Assert.Equal($"Modal '{plugin.Modal.ModalId}' timed out.", result.Error);
+            Assert.False(running.IsCompleted);
+            Assert.Equal(1, plugin.InvocationCount);
+        }
+        finally
+        {
+            runningCancellation.Cancel();
+            await running.WaitAsync(testTimeout);
+        }
+    }
+
+    [Fact]
     public async Task OpenAsync_CancelingQueuedBlockingModal_ReturnsCanceledWithoutInvokingPlugin()
     {
         var plugin = new BlockingModal();

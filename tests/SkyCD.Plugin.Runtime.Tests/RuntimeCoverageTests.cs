@@ -160,17 +160,29 @@ public sealed class RuntimeCoverageTests
         repository.Save("c",
             new PluginDocument { Id = "c", Name = "C", IsEnabled = false, IsAvailable = false, Constraints = null! });
 
+        repository.Save("d", new PluginDocument
+        {
+            Id = "d",
+            Name = "D",
+            IsEnabled = false,
+            IsAvailable = false,
+            LastDiscoveredAt = DateTimeOffset.UtcNow
+        });
+
         repository.UpsertPluginDocuments(
         [
             new PluginDocument { Id = "a", Name = "A updated" },
-            new PluginDocument { Id = "c", Name = "C updated" }
+            new PluginDocument { Id = "c", Name = "C updated" },
+            new PluginDocument { Id = "d", Name = "D updated" }
         ]);
 
         var all = repository.GetAll().OrderBy(x => x.Id, StringComparer.Ordinal).ToArray();
 
-        Assert.Equal(3, all.Length);
+        Assert.Equal(4, all.Length);
         Assert.False(all.Single(x => x.Id == "a").IsEnabled);
         Assert.True(all.Single(x => x.Id == "c").IsEnabled);
+        Assert.False(all.Single(x => x.Id == "d").IsEnabled);
+        Assert.True(all.Single(x => x.Id == "d").IsAvailable);
         Assert.True(all.Single(x => x.Id == "b").IsAvailable == false);
         Assert.NotNull(all.Single(x => x.Id == "a").Constraints);
     }

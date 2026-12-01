@@ -22,6 +22,7 @@ public sealed class AdvancedCatalogFieldConverter : IValueConverter
         AdvancedCatalogField.CustomProperty => LocalizationService.Current.Get(TextKeys.AdvancedFieldCustomProperty),
         AdvancedCatalogField.Metadata => LocalizationService.Current.Get(TextKeys.AdvancedFieldMetadata),
         AdvancedCatalogField.Location => LocalizationService.Current.Get(UiKeys.Location),
+        AdvancedCatalogField.QuickFind => LocalizationService.Current.Get(UiKeys.QuickFind),
         AdvancedCatalogField.Contributed => LocalizationService.Current.Get(TextKeys.AdvancedFilterPluginField),
         _ => value?.ToString()
     };
