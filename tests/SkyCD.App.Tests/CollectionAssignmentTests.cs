@@ -502,6 +502,56 @@ public sealed class CollectionAssignmentTests : IDisposable
     }
 
     [Fact]
+    public async Task SavedSizeSearch_LoadsAndEditsAnExactNumericCriterion()
+    {
+        using var stack = CreateStack();
+        stack.Catalog.Save("lower", new CatalogDocument
+        {
+            Id = "lower",
+            Name = "lower",
+            Type = CatalogDocumentType.File,
+            Size = 9_007_199_254_740_992
+        });
+        stack.Catalog.Save("higher", new CatalogDocument
+        {
+            Id = "higher",
+            Name = "higher",
+            Type = CatalogDocumentType.File,
+            Size = 9_007_199_254_740_993
+        });
+        var collection = stack.Service.CreateDynamicCollection("Exact size", new AdvancedCatalogQuery
+        {
+            Root = new CatalogQueryGroup
+            {
+                Predicates =
+                [
+                    new AdvancedCatalogPredicate
+                    {
+                        Field = AdvancedCatalogField.SizeBytes,
+                        Operator = AdvancedCatalogOperator.Equals,
+                        Value = 9_007_199_254_740_993.0m
+                    }
+                ]
+            }
+        });
+
+        Assert.Equal("higher", Assert.Single(stack.Service.ResolveEntries(collection.Id, out _)).Id);
+
+        using var finder = new AdvancedCatalogFindDialogViewModel(
+            stack.Catalog.GetAll(), savedSearchService: stack.Service);
+        finder.SelectedSavedSearch = collection;
+        finder.LoadSavedSearchCommand.Execute(null);
+        var filter = Assert.Single(finder.Filters);
+        Assert.Equal("9007199254740993.0", filter.ValueText);
+        await finder.SearchAsync();
+        Assert.Equal("higher", Assert.Single(finder.Results).Document.Id);
+
+        filter.ValueText = "9007199254740992 B";
+        finder.UpdateSavedSearchCommand.Execute(null);
+        Assert.Equal("lower", Assert.Single(stack.Service.ResolveEntries(collection.Id, out _)).Id);
+    }
+
+    [Fact]
     public void SavedSearch_MissingScopeDoesNotWidenResults()
     {
         using var stack = CreateStack();
