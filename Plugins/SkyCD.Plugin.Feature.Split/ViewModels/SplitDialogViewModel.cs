@@ -269,6 +269,12 @@ public sealed partial class SplitDialogViewModel : ObservableObject
             return false;
         }
 
+        if (bytes == 0)
+        {
+            failure = LocalizationService.Current.Get(SplitKeys.SizeTooSmall);
+            return false;
+        }
+
         failure = string.Empty;
         return true;
     }
