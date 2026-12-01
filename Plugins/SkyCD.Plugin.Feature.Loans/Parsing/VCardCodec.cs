@@ -159,6 +159,34 @@ public static class VCardCodec
     private static string EscapeNewlines(string value) =>
         value.Replace("\r\n", "\\n").Replace("\n", "\\n").Replace("\r", "\\n");
 
+    private static string EncodeFormattedName(string value) =>
+        EscapeNewlines(value.Replace("\\", "\\\\").Replace(",", "\\,").Replace(";", "\\;"));
+
+    private static string DecodeFormattedName(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return string.Empty;
+        }
+
+        var decoded = new StringBuilder(value.Length);
+        for (var index = 0; index < value.Length; index++)
+        {
+            var character = value[index];
+            if (character == '\\' && index + 1 < value.Length && value[index + 1] is '\\' or ',' or ';' or 'n' or 'N')
+            {
+                character = value[++index];
+                decoded.Append(character is 'n' or 'N' ? '\n' : character);
+            }
+            else
+            {
+                decoded.Append(character);
+            }
+        }
+
+        return Clean(decoded.ToString());
+    }
+
     private static IReadOnlyList<vCard> ParseCard(string text)
     {
         try
@@ -178,7 +206,7 @@ public static class VCardCodec
         {
             Id = Guid.NewGuid().ToString("N"),
             Name = FormatName(card.Name),
-            DisplayName = Clean(card.FormattedName),
+            DisplayName = DecodeFormattedName(card.FormattedName),
             Comments = Clean(card.Note),
             WebPage = Clean(card.Url?.Value),
             Position = Clean(card.Title),
@@ -236,7 +264,7 @@ public static class VCardCodec
     {
         var card = new vCard(vCardVersion.v3)
         {
-            FormattedName = NullIfEmpty(FirstNonEmpty(contact.DisplayName, contact.Name)),
+            FormattedName = NullIfEmpty(EncodeFormattedName(FirstNonEmpty(contact.DisplayName, contact.Name))),
             Name = new Name(contact.Name, null, null, null, null),
             Note = NullIfEmpty(contact.Comments),
             Title = NullIfEmpty(contact.Position),
