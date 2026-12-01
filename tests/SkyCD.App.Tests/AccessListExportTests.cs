@@ -118,7 +118,7 @@ public sealed class AccessListExportTests
         var table = database.GetTable("ItemList")!;
         var descriptionIndex = Array.FindIndex(table.Columns.ToArray(), column => column.Name == "Description");
         Assert.Equal(["Public lecture notes", "Legacy description", ""],
-            table.Rows().Select(row => (string)row.ToArray()[descriptionIndex]));
+            table.Rows().Select(row => Assert.IsType<string>(row.ToArray()[descriptionIndex])));
     }
 
     [Fact]
