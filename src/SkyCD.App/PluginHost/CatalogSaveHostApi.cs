@@ -106,7 +106,7 @@ public sealed class CatalogSaveHostApi(
             FormatId = formatId,
             FileName = fileName,
             Target = target,
-            Payload = CatalogSaveSnapshot.BuildRows(documents),
+            Payload = CatalogSaveSnapshot.BuildStandaloneRows(documents),
             CatalogScopeItems = catalogScopeItems
         }, cancellationToken).ConfigureAwait(false);
     }
@@ -125,7 +125,7 @@ public sealed class CatalogSaveHostApi(
         await formats().WriteFileAsync(
                 formatId,
                 path,
-                CatalogSaveSnapshot.BuildRows(documents),
+                CatalogSaveSnapshot.BuildStandaloneRows(documents),
                 cancellationToken: cancellationToken,
                 catalogScopeItems: catalogScopeItems)
             .ConfigureAwait(false);

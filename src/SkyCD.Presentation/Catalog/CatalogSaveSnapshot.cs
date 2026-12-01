@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using SkyCD.Documents;
 using SkyCD.SDK.Capabilities.FileFormats;
 
@@ -11,6 +12,21 @@ namespace SkyCD.Presentation.Catalog;
 /// </summary>
 public static class CatalogSaveSnapshot
 {
+    public static List<Dictionary<string, object?>> BuildStandaloneRows(IReadOnlyList<CatalogDocument> documents)
+    {
+        var rows = BuildRows(documents);
+        var ids = documents.Select(document => document.Id).ToHashSet(StringComparer.Ordinal);
+        for (var index = 0; index < documents.Count; index++)
+        {
+            if (documents[index].ParentId is { } parentId && !ids.Contains(parentId))
+            {
+                rows[index]["parentId"] = null;
+            }
+        }
+
+        return rows;
+    }
+
     public static List<Dictionary<string, object?>> BuildRows(IReadOnlyList<CatalogDocument> documents)
     {
         var rows = new List<Dictionary<string, object?>>(documents.Count);

@@ -149,7 +149,7 @@ internal sealed class TestCatalog
                 FormatId = formatId,
                 FileName = fileName,
                 Target = target,
-                Payload = CatalogSaveSnapshot.BuildRows(catalog.Resolve(entries)),
+                Payload = CatalogSaveSnapshot.BuildStandaloneRows(catalog.Resolve(entries)),
                 CatalogScopeItems = catalogScopeItems
             }, cancellationToken);
         }
@@ -164,7 +164,7 @@ internal sealed class TestCatalog
             return catalog.Manager.WriteFileAsync(
                 formatId,
                 path,
-                CatalogSaveSnapshot.BuildRows(catalog.Resolve(entries)),
+                CatalogSaveSnapshot.BuildStandaloneRows(catalog.Resolve(entries)),
                 cancellationToken: cancellationToken,
                 catalogScopeItems: catalogScopeItems);
         }
