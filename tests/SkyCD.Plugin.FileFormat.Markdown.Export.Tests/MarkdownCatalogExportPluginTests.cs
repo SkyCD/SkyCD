@@ -60,7 +60,7 @@ public class MarkdownCatalogExportPluginTests
                 ["nodeId"] = "2",
                 ["parentId"] = "1",
                 ["kind"] = "file",
-                ["name"] = "track*(demo).mp3",
+                ["name"] = "~~track~~*(demo).mp3",
                 ["sizeBytes"] = "42"
             }
         };
@@ -77,7 +77,7 @@ public class MarkdownCatalogExportPluginTests
         var markdown = Encoding.UTF8.GetString(target.ToArray());
         Assert.Contains("# SkyCD Catalog Export", markdown);
         Assert.Contains("- `folder` Root\\_\\[Catalog\\] (`nodeId=1`)", markdown);
-        Assert.Contains("- `file` track\\*\\(demo\\).mp3 (`nodeId=2`)", markdown);
+        Assert.Contains("- `file` \\~\\~track\\~\\~\\*\\(demo\\).mp3 (`nodeId=2`)", markdown);
     }
 
     private static FileFormatManager CreateService()
