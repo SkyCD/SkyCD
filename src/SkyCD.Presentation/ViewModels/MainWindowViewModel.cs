@@ -6288,7 +6288,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         UpdateUndoRedoState();
         IsDirtyDocument = true;
         RefreshCollectionsMenuItems();
-        RefreshBrowserItemsForSelection();
     }
 
     /// <summary>
