@@ -98,7 +98,7 @@ public static class FtpRemoteListingMapper
             }
         }
 
-        return name.Trim();
+        return name;
     }
 
     /// <summary>Symbolic permission string in the form the catalog stored before (#580).</summary>

@@ -757,7 +757,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
         try
         {
             var (source, preserveLayout) = GetRenderSource(ReadEditor());
-            var rendered = TemplateEngine.Compile(source).Render(SampleFacts(), preserveLayout);
+            var rendered = TemplateEngine.Compile(source).Render(GenDescPreviewFacts.Create(EditorCategory), preserveLayout);
             if (IsNfoPage)
             {
                 (PreviewText, IsNfoPreviewLimited) = NfoPreview.Format(rendered);
@@ -774,28 +774,6 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
             IsNfoPreviewLimited = false;
             PreviewError = LocalizationService.Current.Format(GenDescKeys.PreviewFailed, exception.Message);
         }
-    }
-
-    private DescriptionFacts SampleFacts()
-    {
-        var facts = new DescriptionFacts();
-        facts.Force("Name", "Example.Movie.2024.1080p.BluRay.x264-GROUP");
-        facts.Force("Title", "Example Movie");
-        facts.Force("Year", "2024");
-        facts.Force("Genre", "Action|Drama");
-        facts.Force("Runtime", "1h 58m");
-        facts.Force("Director", "Jane Director");
-        facts.Force("Cast", "Actor One|Actor Two");
-        facts.Force("Rating", "7.8/10");
-        facts.Force("Plot", "A short sample plot used to preview the template layout.");
-        facts.Force("FileName", "Example.Movie.2024.1080p.BluRay.x264-GROUP.mkv");
-        facts.Force("Extension", ".mkv");
-        facts.Force("MimeType", "video/x-matroska");
-        facts.Force("SizeBytes", "9126805504");
-        facts.Force("Size", "8.5 GB");
-        facts.Force("Category", string.IsNullOrWhiteSpace(EditorCategory) ? TemplateInfo.GeneralCategory : EditorCategory);
-        facts.Force("CategoryTitle", GenDescCategory.TitleFor(EditorCategory));
-        return facts;
     }
 
     private string UniqueId(string candidate)

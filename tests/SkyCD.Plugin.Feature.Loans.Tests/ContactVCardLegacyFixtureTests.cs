@@ -10,6 +10,20 @@ namespace SkyCD.Plugin.Feature.Loans.Tests;
 
 public sealed class ContactVCardLegacyFixtureTests
 {
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("\t")]
+    public void Parse_QuotedPrintableSoftBreakDecodesUtf8AcrossContinuation(string indentation)
+    {
+        var text = "BEGIN:VCARD\r\nVERSION:2.1\r\nFN:Test Borrower\r\n" +
+                   $"NOTE;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:Caf=C3=\r\n{indentation}=A9\r\nEND:VCARD";
+
+        var contact = Assert.Single(VCardCodec.Parse(text));
+
+        Assert.Equal("Café", contact.Comments);
+    }
+
     [Fact]
     public void Parse_LegacyQuotedPrintableFixture_DecodesFoldedAndGroupedValues()
     {
@@ -40,6 +54,15 @@ public sealed class ContactVCardLegacyFixtureTests
         Assert.Equal("+49 30 123456", contact.Phone);
         Assert.Equal("juergen@example.com", contact.Email);
         Assert.Equal("Café at 5pm", contact.Comments);
+    }
+
+    [Fact]
+    public void Parse_Windows1252QuotedPrintableFixture_UsesDeclaredCharset()
+    {
+        var contact = Assert.Single(VCardCodec.Parse(ReadFixture("legacy-vcard-21-windows1252.vcf")));
+
+        Assert.Equal("José Silva", contact.Name);
+        Assert.Equal("Price € 10", contact.Comments);
     }
 
     [Fact]

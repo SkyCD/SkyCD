@@ -20,28 +20,48 @@ public static class MediaEntryMetadataProjection
     public static IReadOnlyList<MediaMetadataFieldView> Project(
         CatalogDocument? entry,
         IReadOnlyList<MediaCacheRecord> records,
-        bool includeStaleRecords = true)
+        bool includeStaleRecords = true) => ProjectCore(entry, records, includeStaleRecords, includeDistinctSources: false);
+
+    /// <summary>Projects searchable values, retaining one effective value per key and source fingerprint.</summary>
+    internal static IReadOnlyList<MediaMetadataFieldView> ProjectForSearch(
+        CatalogDocument entry,
+        IReadOnlyList<MediaCacheRecord> records) => ProjectCore(entry, records, includeStaleRecords: true, includeDistinctSources: true);
+
+    private static IReadOnlyList<MediaMetadataFieldView> ProjectCore(
+        CatalogDocument? entry,
+        IReadOnlyList<MediaCacheRecord> records,
+        bool includeStaleRecords,
+        bool includeDistinctSources)
     {
         ArgumentNullException.ThrowIfNull(records);
 
         var views = new List<MediaMetadataFieldView>();
         var indexByKey = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
+        var keysBySource = includeDistinctSources ? new Dictionary<string, HashSet<string>>(StringComparer.Ordinal) : null;
         foreach (var record in OrderRecords(records, includeStaleRecords))
         {
+            HashSet<string>? sourceKeys = null;
+            if (keysBySource is not null && !keysBySource.TryGetValue(record.Fingerprint, out sourceKeys))
+            {
+                sourceKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                keysBySource.Add(record.Fingerprint, sourceKeys);
+            }
+
             var units = record.SchemaFields
                 .GroupBy(field => field.Key, StringComparer.Ordinal)
                 .ToDictionary(group => group.Key, group => group.First().Unit, StringComparer.Ordinal);
 
             foreach (var value in record.Metadata)
             {
-                if (string.IsNullOrWhiteSpace(value.Key) || indexByKey.ContainsKey(value.Key))
+                if (string.IsNullOrWhiteSpace(value.Key) ||
+                    (sourceKeys is null ? indexByKey.ContainsKey(value.Key) : !sourceKeys.Add(value.Key)))
                 {
                     continue;
                 }
 
                 units.TryGetValue(value.Key, out var unit);
-                indexByKey[value.Key] = views.Count;
+                indexByKey.TryAdd(value.Key, views.Count);
                 views.Add(new MediaMetadataFieldView
                 {
                     Key = value.Key,
@@ -109,7 +129,14 @@ public static class MediaEntryMetadataProjection
             }
         }
 
-        return views;
+        // Entry annotations and record-state precedence still apply across sources.
+        return includeDistinctSources
+            ? views.Where(field =>
+            {
+                var preferred = views[indexByKey[field.Key]];
+                return field.IsUserEdited || (!preferred.IsUserEdited && field.RecordState == preferred.RecordState);
+            }).ToArray()
+            : views;
     }
 
     private static void ApplyUserAnnotation(

@@ -56,6 +56,42 @@ public class GenDescCliOperationsTests
         Assert.True(File.Exists(target));
     }
 
+    [Theory]
+    [InlineData("Release.nfo", false)]
+    [InlineData("Release.nfo", true)]
+    [InlineData("Release.NFO", true)]
+    public async Task InferredOutputCannotOverwriteTheSourceNfo(string fileName, bool force)
+    {
+        using var workspace = new TestWorkspace();
+        var source = workspace.GetPath(fileName);
+        await File.WriteAllTextAsync(source, "handwritten NFO");
+        var stderr = new StringWriter();
+
+        var exit = await GenDescCliOperations.GenerateNfoAsync(source, null, null, "en", null, null,
+            force, false, new StringWriter(), stderr, Templates(workspace));
+
+        Assert.Equal(GenDescCliExitCodes.CommandFailed, exit);
+        Assert.Contains("Specify a different output path", stderr.ToString());
+        Assert.DoesNotContain("--force", stderr.ToString());
+        Assert.Equal("handwritten NFO", await File.ReadAllTextAsync(source));
+    }
+
+    [Fact]
+    public async Task SourceNfoCanBeRenderedToADifferentOutput()
+    {
+        using var workspace = new TestWorkspace();
+        var source = workspace.GetPath("Release.nfo");
+        var target = workspace.GetPath("Generated.nfo");
+        await File.WriteAllTextAsync(source, "handwritten NFO");
+
+        var exit = await GenDescCliOperations.GenerateNfoAsync(source, target, null, "en", null, null,
+            false, false, new StringWriter(), new StringWriter(), Templates(workspace));
+
+        Assert.Equal(GenDescCliExitCodes.Success, exit);
+        Assert.True(File.Exists(target));
+        Assert.Equal("handwritten NFO", await File.ReadAllTextAsync(source));
+    }
+
     [Fact]
     public async Task ExistingOutputRequiresForce()
     {
@@ -183,6 +219,42 @@ public class GenDescCliOperationsTests
 
         Assert.Equal(GenDescCliExitCodes.Success, exit);
         Assert.Equal("Movie secret", stdout.ToString().Trim());
+    }
+
+    [Theory]
+    [InlineData("missing-template", "Template 'missing-template' was not found.")]
+    [InlineData("default-nfo-movie", "Template 'default-nfo-movie' has kind 'nfo', but this command requires 'description'.")]
+    public async Task DescriptionRejectsInvalidTemplatePins(string pin, string diagnostic)
+    {
+        using var workspace = new TestWorkspace();
+        using var stdout = new StringWriter();
+        using var stderr = new StringWriter();
+
+        var exit = await GenDescCliOperations.GenerateDescriptionAsync(Source(workspace), pin, "en", null, null,
+            true, stdout, stderr, Templates(workspace));
+
+        Assert.Equal(GenDescCliExitCodes.InvalidArguments, exit);
+        Assert.Empty(stdout.ToString());
+        Assert.Equal(diagnostic, stderr.ToString().TrimEnd());
+    }
+
+    [Theory]
+    [InlineData("missing-template", "Template 'missing-template' was not found.")]
+    [InlineData("default-description-movie", "Template 'default-description-movie' has kind 'description', but this command requires 'nfo'.")]
+    public async Task NfoRejectsInvalidTemplatePinsWithoutWritingOutput(string pin, string diagnostic)
+    {
+        using var workspace = new TestWorkspace();
+        using var stdout = new StringWriter();
+        using var stderr = new StringWriter();
+        var target = workspace.GetPath("result.nfo");
+
+        var exit = await GenDescCliOperations.GenerateNfoAsync(Source(workspace), target, pin, "en", null, null,
+            false, true, stdout, stderr, Templates(workspace));
+
+        Assert.Equal(GenDescCliExitCodes.InvalidArguments, exit);
+        Assert.Empty(stdout.ToString());
+        Assert.Equal(diagnostic, stderr.ToString().TrimEnd());
+        Assert.False(File.Exists(target));
     }
 
     [Fact]

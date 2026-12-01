@@ -60,7 +60,8 @@ internal static class ScanRetryExecutor
             or RemoteListingNotSupportedException
             or RemoteHostKeyException
             or RemoteTlsException
-            or RemotePlatformNotSupportedException)
+            or RemotePlatformNotSupportedException
+            or RemotePortNotSupportedException)
         {
             return false;
         }
