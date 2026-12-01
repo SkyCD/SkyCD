@@ -129,7 +129,7 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
                 cancellationToken.ThrowIfCancellationRequested();
                 var plan = plans[index];
                 var slice = entries.Skip(plan.FirstEntry).Take(plan.EntryCount).ToArray();
-                await saveHost.WriteFileAsync(request.FormatId, targets[index], slice, catalogScopeItems,
+                await WritePartAsync(request.FormatId, targets[index], slice, catalogScopeItems,
                     cancellationToken).ConfigureAwait(false);
                 written.Add(targets[index]);
                 entriesWritten += plan.EntryCount;
@@ -144,6 +144,40 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         {
             Rollback(written);
             throw;
+        }
+    }
+
+    private async Task WritePartAsync(
+        string formatId,
+        string target,
+        IReadOnlyList<CatalogEntry> slice,
+        IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
+        CancellationToken cancellationToken)
+    {
+        var temporary = Path.Combine(Path.GetDirectoryName(target)!, $".skycd-split-{Guid.NewGuid():N}.tmp");
+        var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        try
+        {
+            await using (stream.ConfigureAwait(false))
+            {
+                await saveHost.WriteAsync(formatId, Path.GetFileName(target), stream, slice, catalogScopeItems,
+                    cancellationToken).ConfigureAwait(false);
+                await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                File.Move(temporary, target, overwrite: false);
+            }
+            catch (IOException) when (File.Exists(target) || Directory.Exists(target))
+            {
+                throw new SplitOutputConflictException(target);
+            }
+        }
+        finally
+        {
+            TryDelete(temporary);
         }
     }
 
@@ -240,14 +274,19 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
     {
         foreach (var path in paths)
         {
-            try
-            {
-                File.Delete(path);
-            }
-            catch (IOException)
-            {
-                // Cleanup must not replace the cancellation or failure that triggered it.
-            }
+            TryDelete(path);
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Cleanup must not replace the cancellation or failure that triggered it.
         }
     }
 }
