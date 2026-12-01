@@ -22,6 +22,29 @@ public sealed class ContactVCardTests
     }
 
     [Fact]
+    public void Write_ExportsMultiplePhoneAndFaxNumbersAsSeparateProperties()
+    {
+        const string input = """
+            BEGIN:VCARD
+            VERSION:3.0
+            N:Doe;Jane;;;
+            FN:Jane Doe
+            TEL;TYPE=WORK,VOICE:+1 555 0100
+            TEL;TYPE=HOME,VOICE:+1 555 0199
+            TEL;TYPE=FAX:+1 555 0101
+            TEL;TYPE=FAX:+1 555 0102
+            END:VCARD
+            """;
+
+        var exported = VCardCodec.Write([Assert.Single(VCardCodec.Parse(input))]);
+        var telephoneLines = exported.Split('\n').Select(line => line.TrimEnd('\r'))
+            .Where(line => line.StartsWith("TEL;")).ToArray();
+
+        Assert.Equal(["TEL;TYPE=voice:+1 555 0100", "TEL;TYPE=voice:+1 555 0199",
+            "TEL;TYPE=fax:+1 555 0101", "TEL;TYPE=fax:+1 555 0102"], telephoneLines);
+    }
+
+    [Fact]
     public void Parse_ReadsStructuredContactDetails()
     {
         const string text = """

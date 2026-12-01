@@ -274,14 +274,14 @@ public static class VCardCodec
                 : new Organization(contact.Company, null, null)
         };
 
-        if (!string.IsNullOrWhiteSpace(contact.Phone))
+        foreach (var number in contact.Phone.Split(", ", StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
         {
-            card.PhoneNumbers.Add(new TelephoneNumber(contact.Phone, TelephoneNumberType.Voice));
+            card.PhoneNumbers.Add(new TelephoneNumber(number, TelephoneNumberType.Voice));
         }
 
-        if (!string.IsNullOrWhiteSpace(contact.Fax))
+        foreach (var number in contact.Fax.Split(", ", StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
         {
-            card.PhoneNumbers.Add(new TelephoneNumber(contact.Fax, TelephoneNumberType.Fax));
+            card.PhoneNumbers.Add(new TelephoneNumber(number, TelephoneNumberType.Fax));
         }
 
         if (!string.IsNullOrWhiteSpace(contact.Email))
