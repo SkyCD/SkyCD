@@ -142,6 +142,14 @@ public sealed class PlainTextListExportPlugin : IFileFormatPluginCapability, IDa
         {
             throw;
         }
+        catch (EncoderFallbackException)
+        {
+            return new FileFormatWriteResult
+            {
+                Success = false,
+                Error = "The selected text encoding cannot represent all export characters. Choose UTF-8 and retry."
+            };
+        }
         catch (Exception exception)
         {
             return new FileFormatWriteResult { Success = false, Error = exception.Message };
@@ -565,7 +573,7 @@ public sealed class PlainTextListExportPlugin : IFileFormatPluginCapability, IDa
     {
         try
         {
-            return LegacyEncoding.Get(codePage);
+            return LegacyEncoding.GetStrict(codePage);
         }
         catch (Exception exception) when (exception is ArgumentException or NotSupportedException)
         {
