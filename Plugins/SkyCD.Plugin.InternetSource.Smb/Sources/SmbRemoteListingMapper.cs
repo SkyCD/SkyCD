@@ -88,7 +88,7 @@ public static class SmbRemoteListingMapper
     }
 
     private static bool IsCatalogName(string name) =>
-        !string.IsNullOrWhiteSpace(name) &&
+        name.Length > 0 &&
         name is not "." and not ".." &&
         name.IndexOfAny(['/', '\\', '\0']) < 0;
 }
