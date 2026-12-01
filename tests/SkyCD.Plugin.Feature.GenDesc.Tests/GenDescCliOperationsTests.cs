@@ -166,6 +166,27 @@ public class GenDescCliOperationsTests
         Assert.DoesNotContain("File:", text);
     }
 
+    [Theory]
+    [InlineData("Movie.mpeg", "movie", "default-description-movie")]
+    [InlineData("Movie.flv", "movie", "default-description-movie")]
+    [InlineData("unknown.txt", "other", "default-description-other")]
+    [InlineData("Movie.mkv", "movie", "default-description-movie")]
+    public async Task DescriptionSelectsTheTemplateForTheDetectedCategory(
+        string fileName, string category, string template)
+    {
+        using var workspace = new TestWorkspace();
+        var stdout = new StringWriter();
+
+        var exit = await GenDescCliOperations.GenerateDescriptionAsync(Source(workspace, fileName), null, "en", null,
+            null, true, stdout, new StringWriter(), Templates(workspace));
+
+        Assert.Equal(GenDescCliExitCodes.Success, exit);
+        using var document = JsonDocument.Parse(stdout.ToString());
+        var root = document.RootElement;
+        Assert.Equal(category, root.GetProperty("category").GetString());
+        Assert.Equal(template, root.GetProperty("template").GetString());
+    }
+
     [Fact]
     public async Task DescriptionJsonReportsTheText()
     {
