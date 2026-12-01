@@ -145,6 +145,14 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+                    <TextBlock Grid.Row="1"
+                               IsVisible="{Binding ShowNoSearchResults}"
+                               Text="{i18n:Translate {x:Static i18n:UiKeys.NoMatchingCategories}}"
+                               Foreground="{DynamicResource ThemeForegroundLowBrush}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap" />
                 </Grid>
             </Border>
 
@@ -153,7 +161,7 @@
                     BorderThickness="1"
                     CornerRadius="{DynamicResource SkyCornerRadius}"
                     Padding="{DynamicResource SkyInsetMd}">
-                <Grid RowDefinitions="*,Auto,Auto"
+                <Grid RowDefinitions="*,Auto"
                       RowSpacing="{DynamicResource SkySpaceSm}">
                 <Grid
                       Tag="options:plugins" IsVisible="{Binding ShowPluginListSection}"
@@ -2063,15 +2071,13 @@
                                        TextWrapping="Wrap" />
                         </Grid>
                     </Grid>
-                    <Border Grid.Row="2"
-                            IsVisible="{Binding ShowNoSearchResults}"
-                            BorderBrush="{DynamicResource SkyAlertWarningBorder}"
-                            BorderThickness="1"
-                            CornerRadius="{DynamicResource SkyCornerRadius}"
-                            Padding="{DynamicResource SkyInsetMd}">
-                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.NoSettingsMatch}}"
-                                   TextWrapping="Wrap" />
-                    </Border>
+                    <TextBlock Grid.RowSpan="2"
+                               IsVisible="{Binding ShowNoSearchResults}"
+                               Text="{i18n:Translate {x:Static i18n:UiKeys.NoSettingsMatch}}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap" />
                 </Grid>
             </Border>
         </Grid>

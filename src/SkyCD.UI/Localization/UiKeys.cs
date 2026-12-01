@@ -275,6 +275,7 @@ public static class UiKeys
     public const string SearchIcons = "core.ui.SearchIcons";
     public const string SelectItemTypes = "core.ui.SelectItemTypes";
     public const string NoSettingsMatch = "core.ui.NoSettingsMatch";
+    public const string NoMatchingCategories = "core.ui.NoMatchingCategories";
     public const string Save = "core.ui.Save";
     public const string Properties = "core.ui.Properties";
     public const string Rename = "core.ui.Rename";
