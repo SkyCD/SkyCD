@@ -126,6 +126,9 @@ public sealed partial class LocationsManagerViewModel : ObservableObject
         NotifyCommands();
     }
 
+    internal bool CommitPendingLocationEdit() =>
+        Locations.FirstOrDefault(location => location.IsEditing) is not { } row || CommitLocationRename(row);
+
     /// <summary>
     /// Commits the inline editor using the host API. Empty names and API validation failures keep the
     /// editor open with the error text.
@@ -137,6 +140,7 @@ public sealed partial class LocationsManagerViewModel : ObservableObject
             return true;
         }
 
+        ErrorText = string.Empty;
         var name = row.EditName.Trim();
         if (string.IsNullOrWhiteSpace(name))
         {
