@@ -9,6 +9,7 @@
         <Description>Tracks item loans and borrowers and contributes loan badges, columns, search fields and dialog windows to the catalog.</Description>
     </PropertyGroup>
     <ItemGroup>
+        <Compile Include="..\Shared\EncodingProfiles\LegacyEncoding.cs" Link="Shared\EncodingProfiles\LegacyEncoding.cs" />
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
         <ProjectReference Include="..\..\src\SkyCD.Documents\SkyCD.Documents.csproj"/>
         <ProjectReference Include="..\..\src\SkyCD.Couchbase\SkyCD.Couchbase.csproj"/>

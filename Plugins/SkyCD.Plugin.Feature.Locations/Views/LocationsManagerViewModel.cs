@@ -107,7 +107,7 @@ public sealed partial class LocationsManagerViewModel : ObservableObject
 
     private bool CanMergeLocations() =>
         SelectedLocation is { IsStored: true } source &&
-        Locations.Any(location => location.IsStored && !ReferenceEquals(location, source));
+        Locations.Any(location => location.IsStored && !string.Equals(location.Id, source.Id, StringComparison.Ordinal));
 
     /// <summary>Opens the inline name editor on <paramref name="row"/>; only one row edits at a time.</summary>
     public void BeginLocationEdit(LocationRow row)
@@ -202,15 +202,28 @@ public sealed partial class LocationsManagerViewModel : ObservableObject
         NotifyCommands();
     }
 
+    internal LocationRow? PrepareMergeSource()
+    {
+        if (SelectedLocation is not { IsStored: true } source || !CommitPendingLocationEdit())
+        {
+            return null;
+        }
+
+        // Committing a rename reloads the rows. Find the originally selected location by catalog ID.
+        return Locations.FirstOrDefault(location =>
+            location.IsStored && string.Equals(location.Id, source.Id, StringComparison.Ordinal));
+    }
+
     /// <summary>Rows the merge dialog may offer as a destination: stored rows other than the source.</summary>
     public IReadOnlyList<LocationRow> GetMergeDestinations(LocationRow source) =>
-        Locations.Where(location => location.IsStored && !ReferenceEquals(location, source)).ToArray();
+        Locations.Where(location => location.IsStored &&
+            !string.Equals(location.Id, source.Id, StringComparison.Ordinal)).ToArray();
 
     /// <summary>Merges the source into the destination chosen in the merge dialog.</summary>
     public void ConfirmMergeLocations(LocationRow source, LocationRow target)
     {
         ErrorText = string.Empty;
-        if (ReferenceEquals(source, target) ||
+        if (string.Equals(source.Id, target.Id, StringComparison.Ordinal) ||
             !Locations.Contains(source) ||
             !Locations.Contains(target))
         {

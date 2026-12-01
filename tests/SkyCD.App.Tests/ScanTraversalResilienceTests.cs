@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -52,6 +53,76 @@ public sealed class ScanTraversalResilienceTests : IDisposable
         Assert.True(result.Statistics.Skipped >= 1);
         Assert.True(progress.HasSkipped);
         Assert.Contains(progress.LogEntries, e => e.Message.Contains("cycle", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(4)]
+    public void FolderScan_OverlappingDirectoryLinksCountThePhysicalChildOnce(int workers)
+    {
+        var source = workspace.CreateDirectory("Source");
+        var target = workspace.CreateDirectory("Target");
+        var child = Directory.CreateDirectory(Path.Combine(target, "Child")).FullName;
+        File.WriteAllBytes(Path.Combine(child, "payload.txt"), [1, 2, 3, 4, 5]);
+        CreateDirectoryLink(Path.Combine(source, "A-alias"), target);
+        CreateDirectoryLink(Path.Combine(source, "B-alias"), child);
+
+        var result = new FolderCatalogScanner().ScanDetailed(new FolderScanOptions(
+            source,
+            Traversal: new ScanTraversalOptions
+            {
+                ConcurrencyMode = ScanConcurrencyMode.Manual,
+                MaxConcurrency = workers
+            }));
+
+        Assert.Single(result.Documents, document => document.Name == "payload.txt");
+        Assert.Equal(5, result.Documents[0].Size);
+        Assert.Equal(1, result.Statistics.Skipped);
+        Assert.Equal(0, result.Statistics.Failed);
+    }
+
+    [Fact]
+    public void DirectoryIdentity_ResolvesALinkedAncestorInAnExplicitRoot()
+    {
+        var target = workspace.CreateDirectory("Target");
+        var child = Directory.CreateDirectory(Path.Combine(target, "Child")).FullName;
+        var alias = workspace.GetPath("Alias");
+        CreateDirectoryLink(alias, target);
+        var scannerFileSystem = new RealScanFileSystem();
+
+        var directEntry = scannerFileSystem.GetDirectoryEntry(child);
+        var entry = scannerFileSystem.GetDirectoryEntry(Path.Combine(alias, "Child"));
+
+        Assert.False(entry.IsLinkOrReparsePoint);
+        Assert.Equal(directEntry.VisitedIdentity, entry.VisitedIdentity);
+        Assert.Equal(Path.Combine(alias, "Child"), entry.FullPath);
+    }
+
+    private void CreateDirectoryLink(string path, string target)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Directory.CreateSymbolicLink(path, target);
+            return;
+        }
+
+        // Junctions work without the administrator or developer-mode permission required by Windows symlinks.
+        using var process = Process.Start(new ProcessStartInfo
+        {
+            FileName = "cmd.exe",
+            WorkingDirectory = workspace.Root,
+            ArgumentList =
+            {
+                "/d", "/c", "mklink", "/J", Path.GetRelativePath(workspace.Root, path),
+                Path.GetRelativePath(workspace.Root, target)
+            },
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardError = true
+        });
+        Assert.NotNull(process);
+        Assert.True(process.WaitForExit(5000), "Creating a test directory junction timed out.");
+        Assert.True(process.ExitCode == 0, process.StandardError.ReadToEnd());
     }
 
     [Fact]

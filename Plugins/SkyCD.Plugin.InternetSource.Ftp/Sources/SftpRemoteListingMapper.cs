@@ -54,7 +54,7 @@ public static class SftpRemoteListingMapper
     {
         ArgumentNullException.ThrowIfNull(file);
 
-        var name = (file.Name ?? string.Empty).Trim();
+        var name = file.Name ?? string.Empty;
         if (!IsCatalogName(name))
         {
             return null;

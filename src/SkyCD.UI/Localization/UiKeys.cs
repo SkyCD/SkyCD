@@ -209,6 +209,7 @@ public static class UiKeys
     public const string PluginScanInProgress = "core.ui.PluginScanInProgress";
     public const string Browse = "core.ui.Browse";
     public const string BrowseCatalog = "core.ui.BrowseCatalog";
+    public const string CatalogRoot = "core.ui.CatalogRoot";
     public const string Plugins = "core.ui.Plugins";
     public const string FilterPlugins = "core.ui.FilterPlugins";
     public const string FilterMarketplacePlugins = "core.ui.FilterMarketplacePlugins";
