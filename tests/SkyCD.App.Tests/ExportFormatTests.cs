@@ -145,6 +145,22 @@ public sealed class ExportFormatTests
         Assert.Equal(timestamp, (string?)Assert.Single(XDocument.Load(catalog).Descendants("File")).Attribute("Date"));
     }
 
+    [Fact]
+    public async Task DesktopXmlListExportWritesOneSizePerItem()
+    {
+        var service = new CatalogSaveService(new FileFormatManager([new XmlListExportPlugin()]));
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("list.xml");
+
+        await service.ExportAsync(target, "skycd-xml-list", BuildDocuments(), []);
+
+        var items = XDocument.Load(target).Descendants("Item").ToArray();
+        Assert.Equal(2, items.Length);
+        Assert.All(items, item => Assert.Single(item.Elements("Size")));
+        var file = Assert.Single(items, item => (string?)item.Element("Name") == "Track.mp3");
+        Assert.Equal("12345", (string?)file.Element("Size"));
+    }
+
     private static List<CatalogDocument> BuildDocuments() =>
     [
         new()

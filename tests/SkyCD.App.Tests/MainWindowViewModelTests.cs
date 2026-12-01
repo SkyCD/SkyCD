@@ -24,6 +24,25 @@ public class MainWindowViewModelTests
     private readonly MenuHotKeyConverter gestureConverter = new();
 
     [Fact]
+    public void Constructor_PreservesFoldersWithCaseDistinctIds()
+    {
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(
+        [
+            new CatalogDocument { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "Folder", Name = "First", ParentId = "library", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "folder", Name = "Second", ParentId = "library", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "nested", Name = "second-child.txt", ParentId = "folder", Type = CatalogDocumentType.File }
+        ]);
+
+        var children = vm.TreeNodes.Single().Children;
+        vm.SelectedTreeNode = children.Single(node => node.Key == "Folder");
+        Assert.Empty(vm.BrowserItems);
+
+        vm.SelectedTreeNode = children.Single(node => node.Key == "folder");
+        Assert.Equal("nested", Assert.Single(vm.BrowserItems).Id);
+    }
+
+    [Fact]
     public void Constructor_InitializesLegacyShellDefaults()
     {
         var vm = CreateViewModel();
