@@ -312,6 +312,19 @@ public class PropertiesDialogViewModelTests
     }
 
     [Fact]
+    public void LegacyRatingCustomPropertyCannotOverwriteTheStarRating()
+    {
+        using var vm = new PropertiesDialogViewModel("key", "file", "icon", string.Empty, new PropertiesCollection());
+        vm.ApplyCustomPropertyDefaults([new CustomPropertyDocument { Name = "rating", DefaultValue = "Editorial" }]);
+        Assert.Empty(vm.CustomProperties);
+
+        vm.Rating = 5;
+        using var reopened = new PropertiesDialogViewModel("key", "file", "icon", string.Empty, vm.GetProperties());
+
+        Assert.Equal(5, reopened.Rating);
+    }
+
+    [Fact]
     public void Comments_CanBeModified()
     {
         var vm = new PropertiesDialogViewModel("key", "name", "icon", "initial", new PropertiesCollection());

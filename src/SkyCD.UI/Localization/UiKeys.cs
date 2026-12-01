@@ -342,6 +342,7 @@ public static class UiKeys
     public const string AddProperty = "core.ui.AddProperty";
     public const string RemoveProperty = "core.ui.RemoveProperty";
     public const string InvalidPropertyNames = "core.ui.InvalidPropertyNames";
+    public const string ReservedCustomPropertyName = "core.ui.ReservedCustomPropertyName";
     public const string Bold = "core.ui.Bold";
     public const string Italic = "core.ui.Italic";
     public const string Underline = "core.ui.Underline";
