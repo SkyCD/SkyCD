@@ -112,6 +112,8 @@ public sealed class LocationsPluginTests
         Assert.Empty(stack.Api.GetLocations());
 
         Assert.True((await page.AcceptAsync()).Success);
+        Assert.Empty(stack.Api.GetLocations());
+        Assert.Null(Assert.IsType<LocationsView>(page.Content).CommitPreparedSettings());
 
         using var reopened = await plugin.CreatePageAsync(request);
         var reopenedManager = Assert.IsType<LocationsManagerViewModel>(
@@ -147,7 +149,97 @@ public sealed class LocationsPluginTests
 
         Assert.True((await page.AcceptAsync()).Success);
         Assert.Empty(manager.ErrorText);
+        Assert.Single(stack.Api.GetLocations());
+        Assert.Null(Assert.IsType<LocationsView>(page.Content).CommitPreparedSettings());
         Assert.Contains(stack.Api.GetLocations(), row => row.Name == "Shelf B");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OptionsPageStagesLocationEditsAndAssignmentsUntilSave(bool save)
+    {
+        using var stack = new Stack();
+        var garage = stack.Api.CreateLocation("Garage");
+        var shed = stack.Api.CreateLocation("Shed");
+        var obsolete = stack.Api.CreateLocation("Obsolete");
+        stack.Api.SetEntryLocation("media", garage.Id);
+        stack.Api.SetEntryLocation("folder", obsolete.Id);
+
+        var plugin = stack.CreatePlugin();
+        var request = new PluginConfigurationRequest { ConfigurationId = "locations" };
+        using (var page = await plugin.CreatePageAsync(request))
+        {
+            var view = Assert.IsType<LocationsView>(page.Content);
+            var manager = Assert.IsType<LocationsManagerViewModel>(view.DataContext);
+            manager.AddLocationCommand.Execute(null);
+            var draft = Assert.Single(manager.Locations, row => row.IsEditing);
+            draft.EditName = "Attic";
+            Assert.True(manager.CommitLocationRename(draft));
+
+            var target = manager.Locations.Single(row => row.Name == "Attic");
+            manager.ConfirmMergeLocations(manager.Locations.Single(row => row.Id == garage.Id), target);
+            var renamed = manager.Locations.Single(row => row.Id == shed.Id);
+            manager.BeginLocationEdit(renamed);
+            renamed.EditName = "Workshop";
+            Assert.True(manager.CommitLocationRename(renamed));
+            manager.SelectedLocation = manager.Locations.Single(row => row.Id == obsolete.Id);
+            manager.DeleteLocationCommand.Execute(null);
+
+            Assert.Equal(["Attic", "Workshop"], manager.Locations.Select(row => row.Name));
+            Assert.Equal(["Garage", "Obsolete", "Shed"], stack.Api.GetLocations().Select(row => row.Name));
+            Assert.Equal("Garage", stack.Api.GetEffectiveLocationName("media"));
+            Assert.Equal("Obsolete", stack.Api.GetEffectiveLocationName("file"));
+
+            if (save)
+            {
+                Assert.True((await page.AcceptAsync()).Success);
+                Assert.Equal(["Garage", "Obsolete", "Shed"], stack.Api.GetLocations().Select(row => row.Name));
+                Assert.Null(view.CommitPreparedSettings());
+            }
+        }
+
+        using var reopened = await plugin.CreatePageAsync(request);
+        var reopenedManager = Assert.IsType<LocationsManagerViewModel>(
+            Assert.IsType<LocationsView>(reopened.Content).DataContext);
+        if (save)
+        {
+            Assert.Equal(["Attic", "Workshop"], reopenedManager.Locations.Select(row => row.Name));
+            Assert.Equal("Attic", stack.Api.GetEffectiveLocationName("media"));
+            Assert.Equal("Attic", stack.Api.GetEffectiveLocationName("file"));
+        }
+        else
+        {
+            Assert.Equal(["Garage", "Obsolete", "Shed"], reopenedManager.Locations.Select(row => row.Name));
+            Assert.Equal("Garage", stack.Api.GetEffectiveLocationName("media"));
+            Assert.Equal("Obsolete", stack.Api.GetEffectiveLocationName("file"));
+        }
+    }
+
+    [Fact]
+    public async Task FailedDeferredLocationEditRollsBackEarlierEdits()
+    {
+        using var stack = new Stack();
+        var garage = stack.Api.CreateLocation("Garage");
+        var shed = stack.Api.CreateLocation("Shed");
+        stack.Api.SetEntryLocation("media", garage.Id);
+        using var page = await stack.CreatePlugin().CreatePageAsync(
+            new PluginConfigurationRequest { ConfigurationId = "locations" });
+        var view = Assert.IsType<LocationsView>(page.Content);
+        var manager = Assert.IsType<LocationsManagerViewModel>(view.DataContext);
+        manager.ConfirmMergeLocations(manager.Locations.Single(row => row.Id == garage.Id),
+            manager.Locations.Single(row => row.Id == shed.Id));
+        manager.AddLocationCommand.Execute(null);
+        var draft = Assert.Single(manager.Locations, row => row.IsEditing);
+        draft.EditName = "Attic";
+        Assert.True((await page.AcceptAsync()).Success);
+
+        stack.Api.CreateLocation("Attic");
+
+        Assert.False(string.IsNullOrEmpty(view.CommitPreparedSettings()));
+        Assert.True(manager.HasError);
+        Assert.Equal(["Attic", "Garage", "Shed"], stack.Api.GetLocations().Select(row => row.Name));
+        Assert.Equal("Garage", stack.Api.GetEffectiveLocationName("media"));
     }
 
     [Fact]

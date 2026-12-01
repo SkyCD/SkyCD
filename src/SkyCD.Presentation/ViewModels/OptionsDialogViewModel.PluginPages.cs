@@ -189,7 +189,8 @@ public partial class OptionsDialogViewModel
 
     private bool CommitDeferredPluginSettings(List<OptionsSettingCategory> deferred)
     {
-        foreach (var category in deferred)
+        foreach (var category in deferred.OrderBy(static category =>
+                     (category.PluginPage?.Content as IDeferredPluginSettings)?.CommitOrder ?? 0))
         {
             var page = category.PluginPage!;
             if (page.Content is IDeferredPluginSettings settings && settings.CommitPreparedSettings() is { } error)

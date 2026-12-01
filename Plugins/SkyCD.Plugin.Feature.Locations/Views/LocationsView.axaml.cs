@@ -7,14 +7,22 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.Plugin.Feature.Locations.Models;
+using SkyCD.UI.Configuration;
 
 namespace SkyCD.Plugin.Feature.Locations.Views;
 
-public partial class LocationsView : UserControl
+public partial class LocationsView : UserControl, IDeferredPluginSettings
 {
     private LocationsManagerViewModel? boundViewModel;
 
     public LocationsView() => InitializeComponent();
+
+    internal Action? ApplyLocationEdits { get; init; }
+
+    int IDeferredPluginSettings.CommitOrder => int.MaxValue;
+
+    public string? CommitPreparedSettings() =>
+        ApplyLocationEdits is { } apply ? boundViewModel?.ApplyPreparedLocationEdits(apply) : null;
 
     protected override void OnDataContextChanged(EventArgs e)
     {

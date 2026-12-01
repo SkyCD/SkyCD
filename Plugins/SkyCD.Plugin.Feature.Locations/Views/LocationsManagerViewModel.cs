@@ -5,15 +5,14 @@ using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.SDK.Capabilities.Catalog.Locations;
+using SkyCD.SDK.Plugins;
 using SkyCD.Plugin.Feature.Locations.Models;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Plugin.Feature.Locations.Views;
 
 /// <summary>
-/// Location manager page. Stored actions go straight through the host location API, so the catalog is
-/// updated immediately; a newly added row is the one exception and stays unstored until its inline
-/// editor commits.
+/// Edits locations through the API supplied by the owning view.
 /// </summary>
 public sealed partial class LocationsManagerViewModel : ObservableObject
 {
@@ -227,6 +226,27 @@ public sealed partial class LocationsManagerViewModel : ObservableObject
         catch (LocationApiException exception)
         {
             ErrorText = Describe(exception);
+        }
+    }
+
+    internal string? ApplyPreparedLocationEdits(Action apply)
+    {
+        try
+        {
+            apply();
+            ErrorText = string.Empty;
+            return null;
+        }
+        catch (LocationApiException exception)
+        {
+            ErrorText = Describe(exception);
+            return ErrorText;
+        }
+        catch (Exception exception)
+        {
+            PluginFailure.Publish(GetType(), "configure", exception);
+            ErrorText = LocalizationService.Current.Get(LocationsKeys.LocationSaveFailed);
+            return ErrorText;
         }
     }
 
