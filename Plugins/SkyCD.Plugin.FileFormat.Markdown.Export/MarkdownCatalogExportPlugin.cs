@@ -92,7 +92,8 @@ public sealed class MarkdownCatalogExportPlugin : IFileFormatPluginCapability, I
         {
             var indent = new string(' ', depth * 2);
             var kind = EscapeMarkdown(GetValue(row, "kind"));
-            var name = EscapeMarkdown(GetValue(row, "name"));
+            var name = EscapeMarkdown(GetValue(row, "name"))
+                .Replace("~", "\\~", StringComparison.Ordinal);
             var nodeId = EscapeMarkdown(GetValue(row, "nodeId"));
             var sizeBytes = EscapeMarkdown(GetValue(row, "sizeBytes"));
 
