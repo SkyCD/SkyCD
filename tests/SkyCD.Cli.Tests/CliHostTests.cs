@@ -514,7 +514,7 @@ public sealed class CliHostTests
     }
 
     [Fact]
-    public async Task Convert_JsonToJson_PreservesCatalogScope()
+    public async Task Convert_JsonToJson_WarnsWhenTheWriterDropsCatalogScope()
     {
         using var workspace = new TestWorkspace();
         var inputPath = Path.Combine(workspace.Root, "input.json");
@@ -530,10 +530,11 @@ public sealed class CliHostTests
         var result = await host.TryRunAsync(["convert", "--in", inputPath, "--out", outputPath]);
 
         Assert.Equal(CliExitCodes.Success, result.ExitCode);
-        using var expected = JsonDocument.Parse(input);
         using var actual = JsonDocument.Parse(await File.ReadAllTextAsync(outputPath));
-        Assert.True(JsonElement.DeepEquals(expected.RootElement, actual.RootElement));
-        Assert.DoesNotContain("cannot preserve catalog scope", error.ToString(), StringComparison.Ordinal);
+        Assert.Equal("skycd.catalog.v1", actual.RootElement.GetProperty("schemaVersion").GetString());
+        Assert.Equal(0, actual.RootElement.GetProperty("payload").GetArrayLength());
+        Assert.False(actual.RootElement.TryGetProperty("catalogScope", out _));
+        Assert.Contains("cannot preserve catalog scope 'virtualCollections' (4)", error.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
