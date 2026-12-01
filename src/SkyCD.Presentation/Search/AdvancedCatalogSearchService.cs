@@ -335,6 +335,16 @@ public static class AdvancedCatalogSearchService
             return true;
         }
 
+        // Custom property text retains its literal spelling for text and equality operators.
+        // Explicit ordering operators still support numeric and date values stored as strings.
+        if (predicate.Field == AdvancedCatalogField.CustomProperty && raw is string text &&
+            predicate.Operator is AdvancedCatalogOperator.Contains or AdvancedCatalogOperator.Equals
+                or AdvancedCatalogOperator.NotEquals or AdvancedCatalogOperator.StartsWith
+                or AdvancedCatalogOperator.EndsWith or AdvancedCatalogOperator.OneOf)
+        {
+            return MatchText(text, predicate);
+        }
+
         if (TryGetInstant(raw, out var instant))
         {
             return MatchInstant(instant, unit, predicate);

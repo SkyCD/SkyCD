@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using CommunityToolkit.Mvvm.Input;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Host.Catalog;
@@ -99,6 +100,10 @@ public sealed class PluginToolbarTests
         Assert.False(await new CatalogFeatureExtensionManager([plugin]).ExecuteEntryCommandAsync(TestFeature.CommandId,
             [new CatalogEntry("file", "File", "/File", null, CatalogEntryKind.File, 0, new Dictionary<string, string>())]));
         Assert.Equal(0, plugin.Executions);
+
+        vm.SelectedBrowserItems = new List<CatalogDocument> { disc };
+        await Assert.IsAssignableFrom<IAsyncRelayCommand>(command).ExecuteAsync(null);
+        Assert.Equal(1, plugin.Executions);
 
         vm.ApplyToolbarLayout([]);
         vm.MoveToolbar(TestFeature.ToolbarId, bottom: true, beforeId: null);

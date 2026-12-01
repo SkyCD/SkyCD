@@ -87,6 +87,50 @@ public class ImdbMetadataPluginTests
     }
 
     [Fact]
+    public async Task TitleSearch_FetchesTheUniqueDetailPage()
+    {
+        const string searchUrl = "https://www.imdb.com/find/?q=The%20Matrix&s=tt";
+        const string detailUrl = "https://www.imdb.com/title/tt0133093/";
+        var fetcher = new StubFetcher(url => url switch
+        {
+            searchUrl => OnlineMetadataFixtures.Read("imdb-search.html"),
+            detailUrl => OnlineMetadataFixtures.Read("imdb-title.html"),
+            _ => null
+        });
+        IOnlineMetadataSourceCapability plugin = new ImdbMetadataPlugin(fetcher);
+
+        var result = await plugin.FetchAsync(new OnlineMetadataRequest("The Matrix", null, "en"),
+            CancellationToken.None);
+
+        Assert.True(result.Succeeded, result.Error);
+        Assert.Equal(detailUrl, result.SourceUrl);
+        Assert.Equal("The Matrix", result.Facts["Title"]);
+        Assert.Equal([searchUrl, detailUrl], fetcher.Requested);
+    }
+
+    [Theory]
+    [InlineData("The Matrix", true)]
+    [InlineData("Unmatched Title", false)]
+    public async Task TitleSearch_FailsWithoutAUniqueExactMatch(string query, bool ambiguous)
+    {
+        var body = OnlineMetadataFixtures.Read("imdb-search.html");
+        if (ambiguous)
+        {
+            body = body.Replace("</body>", """
+                <a href="/title/tt9999999/">The Matrix</a>
+                </body>
+                """);
+        }
+        var fetcher = new StubFetcher(body);
+        var plugin = new ImdbMetadataPlugin(fetcher);
+
+        var result = await plugin.FetchAsync(new OnlineMetadataRequest(query, null, "en"), CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Single(fetcher.Requested);
+    }
+
+    [Fact]
     public async Task FetchConvertsFetcherFailureIntoAResult()
     {
         var result = await new ImdbMetadataPlugin(new StubFetcher(_ => null!))

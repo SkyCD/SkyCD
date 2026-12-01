@@ -72,6 +72,50 @@ public class AniDbMetadataPluginTests
     }
 
     [Fact]
+    public async Task TitleSearch_FetchesTheUniqueDetailPage()
+    {
+        const string searchUrl = "https://anidb.net/search/?q=Neon%20Genesis%20Evangelion";
+        const string detailUrl = "https://anidb.net/anime/1";
+        var fetcher = new StubFetcher(url => url switch
+        {
+            searchUrl => OnlineMetadataFixtures.Read("anidb-search.html"),
+            detailUrl => OnlineMetadataFixtures.Read("anidb-anime.html"),
+            _ => null
+        });
+        IOnlineMetadataSourceCapability plugin = new AniDbMetadataPlugin(fetcher);
+
+        var result = await plugin.FetchAsync(new OnlineMetadataRequest("Neon Genesis Evangelion", null, "en"),
+            CancellationToken.None);
+
+        Assert.True(result.Succeeded, result.Error);
+        Assert.Equal(detailUrl, result.SourceUrl);
+        Assert.Equal("Neon Genesis Evangelion", result.Facts["Title"]);
+        Assert.Equal([searchUrl, detailUrl], fetcher.Requested);
+    }
+
+    [Theory]
+    [InlineData("Neon Genesis Evangelion", true)]
+    [InlineData("Unmatched Title", false)]
+    public async Task TitleSearch_FailsWithoutAUniqueExactMatch(string query, bool ambiguous)
+    {
+        var body = OnlineMetadataFixtures.Read("anidb-search.html");
+        if (ambiguous)
+        {
+            body = body.Replace("</body>", """
+                <a href="/anime/9999">Neon Genesis Evangelion</a>
+                </body>
+                """);
+        }
+        var fetcher = new StubFetcher(body);
+        var plugin = new AniDbMetadataPlugin(fetcher);
+
+        var result = await plugin.FetchAsync(new OnlineMetadataRequest(query, null, "en"), CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Single(fetcher.Requested);
+    }
+
+    [Fact]
     public async Task FetchConvertsFetcherFailureIntoAResult()
     {
         var result = await new AniDbMetadataPlugin(new StubFetcher(_ => null!))

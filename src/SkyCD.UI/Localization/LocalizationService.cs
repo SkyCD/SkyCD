@@ -1,11 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using SkyCD.SDK.Localization;
 using SmartFormat;
+using SmartFormat.Core.Formatting;
+using SmartFormat.Core.Parsing;
 using YamlDotNet.Serialization;
 
 namespace SkyCD.UI.Localization;
@@ -15,6 +18,8 @@ public sealed partial class LocalizationService : ILocalizationService
 {
     private readonly object gate = new();
     private readonly Dictionary<string, Dictionary<string, Dictionary<string, string>>> sources = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string Culture, string Key), Stack<string>> overriddenCoreValues = [];
+    private readonly HashSet<(string Key, string Template)> reportedInvalidFormats = [];
 
     public static LocalizationService Current { get; } = new(userLanguageDirectory: Environment.GetEnvironmentVariable("SKYCD_I18N_DIRECTORY"));
 
@@ -50,33 +55,91 @@ public sealed partial class LocalizationService : ILocalizationService
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         lock (gate)
         {
-            // Longest matching namespace lets reverse-domain plugin IDs coexist with core.
-            var source = sources.Keys.Where(name => key.StartsWith(name + ".", StringComparison.Ordinal))
-                .OrderByDescending(name => name.Length).FirstOrDefault();
-            if (source is null)
-            {
-                return key;
-            }
-
-            var catalogs = sources[source];
-            var localKey = key[(source.Length + 1)..];
-            for (var candidate = culture ?? CurrentCulture; !string.IsNullOrEmpty(candidate.Name); candidate = candidate.Parent)
-            {
-                if (catalogs.TryGetValue(candidate.Name, out var values) && values.TryGetValue(localKey, out var value))
-                {
-                    return value;
-                }
-            }
-
-            return catalogs.TryGetValue("en", out var fallback) && fallback.TryGetValue(localKey, out var english)
-                ? english
-                : key;
+            return FindTranslations(key, culture ?? CurrentCulture).FirstOrDefault() ?? key;
         }
     }
 
     public string Format(string key, params object[] arguments)
     {
-        return Smart.Format(CurrentCulture, Get(key), arguments);
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        var culture = CurrentCulture;
+        string[] candidates;
+        lock (gate)
+        {
+            candidates = FindTranslations(key, culture).Distinct(StringComparer.Ordinal).ToArray();
+        }
+
+        foreach (var template in candidates)
+        {
+            try
+            {
+                return Smart.Format(culture, template, arguments);
+            }
+            catch (Exception exception) when (exception is ParsingErrors or FormattingException or FormatException)
+            {
+                bool report;
+                lock (gate)
+                {
+                    report = reportedInvalidFormats.Add((key, template));
+                }
+
+                if (report)
+                {
+                    Trace.TraceWarning("Invalid translation format for '{0}' in culture '{1}' ({2}).",
+                        key, culture.Name, exception.GetType().Name);
+                }
+            }
+        }
+
+        return key;
+    }
+
+    // Callers hold the gate while reading the translation tables.
+    private IEnumerable<string> FindTranslations(string key, CultureInfo culture)
+    {
+        // Longest matching namespace lets reverse-domain plugin IDs coexist with core.
+        var source = sources.Keys.Where(name => key.StartsWith(name + ".", StringComparison.Ordinal))
+            .OrderByDescending(name => name.Length).FirstOrDefault();
+        if (source is null)
+        {
+            yield break;
+        }
+
+        var catalogs = sources[source];
+        var localKey = key[(source.Length + 1)..];
+        for (var candidate = culture; !string.IsNullOrEmpty(candidate.Name); candidate = candidate.Parent)
+        {
+            foreach (var translation in FindCultureTranslations(candidate.Name))
+            {
+                yield return translation;
+            }
+
+            if (candidate.Name == "en")
+            {
+                yield break;
+            }
+        }
+
+        foreach (var translation in FindCultureTranslations("en"))
+        {
+            yield return translation;
+        }
+
+        IEnumerable<string> FindCultureTranslations(string cultureName)
+        {
+            if (catalogs.TryGetValue(cultureName, out var values) && values.TryGetValue(localKey, out var value))
+            {
+                yield return value;
+            }
+
+            if (source == "core" && overriddenCoreValues.TryGetValue((cultureName, localKey), out var previousValues))
+            {
+                foreach (var previousValue in previousValues)
+                {
+                    yield return previousValue;
+                }
+            }
+        }
     }
 
     public void Register(string namespaceName, ITranslationProvider provider)
@@ -97,6 +160,10 @@ public sealed partial class LocalizationService : ILocalizationService
         lock (gate)
         {
             sources[namespaceName] = catalogs;
+            if (namespaceName == "core")
+            {
+                overriddenCoreValues.Clear();
+            }
         }
 
         Invalidate();

@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Plugin.Metadata.Imdb.Parsing;
 using SkyCD.Plugin.OnlineMetadata.Models;
+using SkyCD.Plugin.OnlineMetadata.Parsing;
 using SkyCD.Plugin.OnlineMetadata.Sources;
 
 namespace SkyCD.Plugin.Metadata.Imdb;
@@ -38,7 +39,7 @@ public sealed class ImdbMetadataPlugin : IOnlineMetadataSourceCapability
 
     internal string? ResolveUrl(OnlineMetadataRequest request)
     {
-        if (UrlHelpers.MatchesHost(request.Url, Hosts)) return request.Url;
+        if (TitleLookup.IsDetailUrl(request.Url, Hosts, GetDetailUrl)) return request.Url;
         if (!string.IsNullOrWhiteSpace(request.Query))
             return $"https://www.imdb.com/find/?q={UrlHelpers.Encode(request.Query.Trim())}&s=tt";
         return null;
@@ -46,28 +47,16 @@ public sealed class ImdbMetadataPlugin : IOnlineMetadataSourceCapability
 
     internal void Parse(string body, DescriptionFacts facts) => ImdbPageParser.Parse(body, facts);
 
-    public async Task<OnlineMetadataResult> FetchAsync(OnlineMetadataRequest request,
+    public Task<OnlineMetadataResult> FetchAsync(OnlineMetadataRequest request,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var url = ResolveUrl(request);
-        if (url is null)
-            return OnlineMetadataResult.Failure(SourceId, null, "the source cannot serve this request");
-
-        try
-        {
-            var body = await fetcher.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-            var facts = new DescriptionFacts();
-            Parse(body, facts);
-            return OnlineMetadataResult.Success(SourceId, url, facts.Snapshot());
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            return OnlineMetadataResult.Failure(SourceId, url, $"{exception.GetType().Name}: {exception.Message}");
-        }
+        return TitleLookup.FetchAsync(fetcher, SourceId, ResolveUrl(request), request.Query, Hosts, GetDetailUrl,
+            Parse, cancellationToken);
     }
+
+    private static string? GetDetailUrl(Uri uri) =>
+        TitleLookup.ReadNumericPathId(uri, "/title/tt") is { } id
+            ? $"https://www.imdb.com/title/tt{id}/"
+            : null;
 }

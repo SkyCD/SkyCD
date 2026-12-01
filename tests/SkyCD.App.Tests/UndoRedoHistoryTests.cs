@@ -170,7 +170,7 @@ public sealed class UndoRedoHistoryTests
     }
 
     [Fact]
-    public void SavedRevisionIndex_NeverGoesNegative_WhenAllEvicted()
+    public void SavedRevisionIndex_IsInvalidated_WhenEvictionMakesItUnreachable()
     {
         var history = new UndoRedoHistory(maxHistorySize: 2);
         history.PushAction(new LambdaAction("x", () => { }, () => { }));
@@ -182,7 +182,21 @@ public sealed class UndoRedoHistoryTests
         history.PushAction(new LambdaAction("w", () => { }, () => { }));
 
         Assert.True(history.IsDirty);
-        Assert.Equal(0, history.SavedRevisionIndex);
+        Assert.Equal(-1, history.SavedRevisionIndex);
+    }
+
+    [Fact]
+    public async Task ReplacingRedoBranchDoesNotReuseItsSavedRevision()
+    {
+        var history = new UndoRedoHistory();
+        history.PushAction(new LambdaAction("saved", () => { }, () => { }));
+        history.MarkAsSaved();
+        await history.UndoAsync();
+
+        history.PushAction(new LambdaAction("new edit", () => { }, () => { }));
+
+        Assert.True(history.IsDirty);
+        Assert.False(history.CanRedo);
     }
 
     // --- save-point transitions ---------------------------------------------

@@ -162,6 +162,7 @@ text.RemoteTlsDataProtectionRejected: "The server {0} rejected the protected dat
 text.SmbConnectionFailed: "Could not connect to the SMB server {0}."
 text.SmbAuthenticationFailed: "SMB authentication failed. Check the user name and password."
 text.SmbListingNotSupported: "The SMB server did not return a directory listing for '{0}'."
+text.RemotePortNotSupported: "The {0} scanner cannot use port {1}. It supports the default port {2}."
 text.RemotePlatformNotSupported: "{0} sources are only supported on Windows."
 text.WebDavConnectionFailed: "Could not connect to the WebDAV server {0}."
 text.WebDavAuthenticationFailed: "WebDAV authentication failed. Check the user name and password."

@@ -1,9 +1,14 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using DryIoc;
+using SkyCD.Couchbase;
+using SkyCD.Couchbase.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
+using SkyCD.Documents.Repository;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.TestSupport;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -107,6 +112,72 @@ public sealed class CatalogFindTests
         Assert.Equal("nested-a", catalog.SelectedTreeNode?.Key);
         Assert.Equal("file-a", catalog.SelectedBrowserItem?.Id);
         Assert.True(catalog.TreeNodes.Single(node => node.Key == "disc-a").Children.Single().IsExpanded);
+        Assert.False(catalog.IsDirtyDocument);
+    }
+
+    [Fact]
+    public async Task Find_NavigatesFromAnImportedFolderToARepositoryRootFile()
+    {
+        using var sandbox = new AppDataSandbox();
+        using var container = new Container();
+        new CouchbaseServiceRegistrator().RegisterServices(container);
+        var repositories = container.Resolve<RepositoryManager>();
+        var repository = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
+        repository.Save("folder", new CatalogDocument
+        {
+            Id = "folder",
+            Name = "Folder",
+            Type = CatalogDocumentType.Folder
+        });
+        repository.Save("nested", new CatalogDocument
+        {
+            Id = "nested",
+            ParentId = "folder",
+            Name = "nested.txt",
+            Type = CatalogDocumentType.File
+        });
+        repository.Save("loose", new CatalogDocument
+        {
+            Id = "loose",
+            Name = "root-file.txt",
+            Type = CatalogDocumentType.File
+        });
+        using var catalog = new MainWindowViewModel(repositories);
+        var root = Assert.Single(catalog.TreeNodes);
+        catalog.SelectedTreeNode = Assert.Single(root.Children);
+        Assert.Equal("nested", Assert.Single(catalog.BrowserItems).Id);
+
+        using var find = catalog.CreateCatalogFindDialogViewModel();
+        find.Query = "root-file.txt";
+        await find.SearchCommand.ExecuteAsync(null);
+        find.NavigateToResultCommand.Execute(Assert.Single(find.Results));
+
+        Assert.Same(root, catalog.SelectedTreeNode);
+        Assert.Equal("loose", catalog.SelectedBrowserItem?.Id);
+        Assert.Contains(catalog.BrowserItems, entry => entry.Id == "folder");
+        Assert.Null(repository.Get("loose")!.ParentId);
+        Assert.False(catalog.IsDirtyDocument);
+    }
+
+    [Fact]
+    public async Task QuickFind_NavigatesToAFileInACatalogWithoutFolders()
+    {
+        using var catalog = MainWindowViewModel.CreateForInMemoryCatalog(
+        [
+            new CatalogDocument { Id = "first", Name = "a.txt", Type = CatalogDocumentType.File },
+            new CatalogDocument { Id = "second", Name = "b.txt", Type = CatalogDocumentType.File, ParentId = "" }
+        ]);
+        catalog.FindCatalogCommand.Execute(null);
+        catalog.SearchWholeCatalog = true;
+        catalog.QuickFindQuery = "b.txt";
+        await WaitForAsync(() => catalog.QuickFindResults.Count == 1);
+
+        catalog.SelectedQuickFindResult = Assert.Single(catalog.QuickFindResults);
+        catalog.OpenQuickFindResultCommand.Execute(null);
+
+        Assert.Same(Assert.Single(catalog.TreeNodes), catalog.SelectedTreeNode);
+        Assert.Equal("second", catalog.SelectedBrowserItem?.Id);
+        Assert.Equal(2, catalog.BrowserItems.Count);
         Assert.False(catalog.IsDirtyDocument);
     }
 
