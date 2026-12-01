@@ -62,11 +62,25 @@ public sealed class PluginConfigurationStore(IRepository<PluginConfigurationDocu
     /// <summary>Persists all validated Options drafts atomically, leaving existing settings intact on failure.</summary>
     public void SaveBatch(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string?>> settings)
     {
+        SaveBatch(settings, static () => { });
+    }
+
+    /// <summary>Persists a batch and runs a final commit action before the database transaction completes.</summary>
+    public void SaveBatch(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string?>> settings,
+        Action beforeCommit)
+    {
         ArgumentNullException.ThrowIfNull(settings);
-        if (settings.Count == 0) return;
+        ArgumentNullException.ThrowIfNull(beforeCommit);
+        if (settings.Count == 0)
+        {
+            beforeCommit();
+            return;
+        }
+
         DatabaseGate.InBatch(repository.Collection.Database, () =>
         {
             foreach (var (id, values) in settings) SaveSettings(id, values);
+            beforeCommit();
         });
     }
 

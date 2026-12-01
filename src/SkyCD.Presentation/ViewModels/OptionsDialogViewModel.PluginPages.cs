@@ -238,12 +238,14 @@ public partial class OptionsDialogViewModel
         return true;
     }
 
-    private bool SavePluginSettings(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string?>> settings)
+    private bool SavePluginSettings(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string?>> settings,
+        Func<bool> commitDeferredSettings)
     {
         try
         {
-            configurationManager?.SaveSettings(settings);
-            return true;
+            return configurationManager is null
+                ? commitDeferredSettings()
+                : configurationManager.SaveSettings(settings, commitDeferredSettings);
         }
         catch (Exception exception)
         {
