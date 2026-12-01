@@ -191,6 +191,42 @@ public sealed class WebDavCatalogTransportTests
     }
 
     [Fact]
+    public void ListDirectory_SkipsFailedMembersAndKeepsMembersWithSuccessfulProperties()
+    {
+        var body = """
+            <D:multistatus xmlns:D="DAV:">
+            """ + SelfResponse + """
+              <D:response>
+                <D:href>/pub/docs/forbidden.txt</D:href>
+                <D:status>HTTP/1.1 403 Forbidden</D:status>
+              </D:response>
+              <D:response>
+                <D:href>gone/</D:href>
+                <D:status>HTTP/1.1 404 Not Found</D:status>
+              </D:response>
+              <D:response>
+                <D:href>/pub/docs/visible.txt</D:href>
+                <D:propstat>
+                  <D:prop><D:getetag/></D:prop>
+                  <D:status>HTTP/1.1 403 Forbidden</D:status>
+                </D:propstat>
+                <D:propstat>
+                  <D:prop><D:resourcetype/><D:getcontentlength>42</D:getcontentlength></D:prop>
+                  <D:status>HTTP/1.1 200 OK</D:status>
+                </D:propstat>
+              </D:response>
+            </D:multistatus>
+            """;
+        using var handler = new FakeWebDavHandler(_ => Multistatus(body));
+        using var session = Connector(handler).Connect(Location(2121), Credentials(), CancellationToken.None);
+
+        var entry = Assert.Single(session.ListDirectory("/pub/docs"));
+
+        Assert.Equal("visible.txt", entry.Name);
+        Assert.Equal(42, entry.Size);
+    }
+
+    [Fact]
     public void ListDirectory_RedirectedCollection_UsesTheFinalRequestUri()
     {
         using var handler = new FakeWebDavHandler(request =>

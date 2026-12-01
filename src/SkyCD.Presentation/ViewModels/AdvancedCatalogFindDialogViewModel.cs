@@ -39,7 +39,8 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
     VirtualCollectionService? savedSearchService = null,
     Action? onSavedSearchChanged = null,
     string? selectedSubtreeId = null,
-    IReadOnlyList<ContributedSearchFieldDefinition>? contributedFields = null)
+    IReadOnlyList<ContributedSearchFieldDefinition>? contributedFields = null,
+    ICatalogSearchFieldProvider? quickFindFieldProvider = null)
     : ObservableObject, IDisposable
 {
     public const int PageSize = 100;
@@ -49,6 +50,7 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
     private readonly AdvancedCatalogSearchService.MetadataLookup? metadataLookup = metadataLookup;
     private readonly IReadOnlyList<ContributedSearchFieldDefinition> contributedFields = contributedFields ?? [];
 
+    private bool immediateChildrenOnly;
     private CancellationTokenSource? searchCancellation;
     private int searchGeneration;
     private IReadOnlyList<CatalogFindResult> allMatches = [];
@@ -120,6 +122,7 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
             ScopeRootId = query.Scope.RootId ?? initialSubtreeId;
             SearchSubtree = query.Scope.RootId is not null;
             IncludeDescendants = query.Scope.IncludeDescendants;
+            immediateChildrenOnly = query.Scope.ImmediateChildrenOnly;
             SelectedScopeType = query.Scope.Types is { Count: > 0 } ? query.Scope.Types[0] : null;
             SelectedCombination = query.Root.Combination;
             SelectedSortKey = query.SortKey;
@@ -314,7 +317,7 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
                 var index = new CatalogSearchIndex();
                 index.Rebuild(snapshot);
                 return AdvancedCatalogSearchService.SearchAll(
-                    index, query, lookup, cancellationToken, contributedFields);
+                    index, query, lookup, cancellationToken, contributedFields, quickFindFieldProvider);
             }, cancellationToken);
 
             if (disposed || generation != searchGeneration)
@@ -470,6 +473,7 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
             {
                 RootId = SearchSubtree ? ScopeRootId : null,
                 IncludeDescendants = IncludeDescendants,
+                ImmediateChildrenOnly = immediateChildrenOnly && SearchSubtree && !IncludeDescendants,
                 Types = types
             },
             SortKey = SelectedSortKey,
