@@ -242,6 +242,72 @@ public sealed class CollectionAssignmentTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => stack.Service.PruneDeletedReferences(dynamic.Id));
     }
 
+    [Theory]
+    [InlineData("Batch", AdvancedCatalogOperator.Equals, "123", "b")]
+    [InlineData("Batch", AdvancedCatalogOperator.NotEquals, "123", "a")]
+    [InlineData("Batch", AdvancedCatalogOperator.OneOf, "123;456", "b")]
+    [InlineData("Label", AdvancedCatalogOperator.Contains, "2025", "a,b")]
+    [InlineData("Label", AdvancedCatalogOperator.StartsWith, "2025", "a")]
+    [InlineData("Label", AdvancedCatalogOperator.EndsWith, "01-02", "a")]
+    public void TextCustomPropertyFilters_MatchLiteralValuesInSearchAndSavedCollections(
+        string key, AdvancedCatalogOperator op, string value, string expectedIds)
+    {
+        using var stack = CreateStack();
+        var first = Entry("a");
+        first.Properties["Batch"] = "00123";
+        first.Properties["Label"] = "2025-01-02";
+        stack.Catalog.Save(first.Id, first);
+
+        var second = Entry("b");
+        second.Properties["Batch"] = "123";
+        second.Properties["Label"] = "Reunion 2025";
+        stack.Catalog.Save(second.Id, second);
+
+        var row = new AdvancedCatalogFilterRowViewModel
+        {
+            SelectedField = AdvancedCatalogField.CustomProperty,
+            SelectedOperator = op,
+            Key = key,
+            ValueText = value
+        };
+        Assert.True(row.TryBuildPredicate(out var predicate, out var error), error);
+        var query = new AdvancedCatalogQuery { Root = new CatalogQueryGroup { Predicates = [predicate!] } };
+        var index = new CatalogSearchIndex();
+        index.Rebuild(stack.Catalog.GetAll());
+        var expected = expectedIds.Split(',');
+
+        Assert.Equal(expected, AdvancedCatalogSearchService.Search(index, query).Select(result => result.Document.Id));
+
+        var collection = stack.Service.CreateDynamicCollection("Filtered", query);
+        Assert.Equal(expected, stack.Service.ResolveEntries(collection.Id, out _).Select(entry => entry.Id));
+    }
+
+    [Fact]
+    public void DynamicCollection_DisplaysAndFiltersAllMatchesOutsideTheSavedSearchPage()
+    {
+        using var stack = CreateStack();
+        const int matchCount = AdvancedCatalogSearchService.MaxTake + 1;
+        for (var index = 0; index < matchCount; index++)
+        {
+            var id = FormattableString.Invariant($"song-{index:D4}");
+            stack.Catalog.Save(id, Entry(id));
+        }
+
+        var query = NameContainsQuery("song-") with { Take = AdvancedCatalogSearchService.MaxTake };
+        var collection = stack.Service.CreateDynamicCollection("Songs", query);
+        var page = new CollectionsDialogViewModel(stack.Service, catalogRepository: stack.Catalog);
+
+        Assert.Equal(collection.Id, page.SelectedCollection?.Id);
+        Assert.Equal(matchCount, page.SelectedCollection?.EntryCount);
+        Assert.Equal(matchCount, page.Members.Count);
+        page.MemberFilterText = "song-1000";
+        Assert.Equal("song-1000", Assert.Single(page.FilteredMembers).Id);
+
+        var searchIndex = new CatalogSearchIndex();
+        searchIndex.Rebuild(stack.Catalog.GetAll());
+        Assert.Equal(query.Take, AdvancedCatalogSearchService.Search(searchIndex, query).Count);
+    }
+
     [Fact]
     public void DynamicQuery_RoundTripsThroughJsonAndSurvivesRestart()
     {

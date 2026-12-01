@@ -15,4 +15,8 @@ public interface IScanFileSystem
     IEnumerable<ScanFileSystemEntry> EnumerateFiles(string path);
 
     IEnumerable<ScanFileSystemEntry> EnumerateDirectories(string path);
+
+    /// <summary>Enumerates children with the known parent identity when the file system can reuse it.</summary>
+    IEnumerable<ScanFileSystemEntry> EnumerateDirectories(ScanFileSystemEntry parent) =>
+        EnumerateDirectories(parent.FullPath);
 }

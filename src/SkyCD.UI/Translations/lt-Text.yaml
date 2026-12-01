@@ -162,6 +162,7 @@ text.RemoteTlsDataProtectionRejected: "Serveris {0} atmetė apsaugotą duomenų 
 text.SmbConnectionFailed: "Nepavyko prisijungti prie SMB serverio {0}."
 text.SmbAuthenticationFailed: "SMB autentifikacija nepavyko. Patikrinkite naudotojo vardą ir slaptažodį."
 text.SmbListingNotSupported: "SMB serveris negrąžino aplanko „{0}“ turinio sąrašo."
+text.RemotePortNotSupported: "{0} skaitytuvas negali naudoti {1} prievado. Jis palaiko numatytąjį {2} prievadą."
 text.RemotePlatformNotSupported: "{0} šaltiniai palaikomi tik Windows sistemoje."
 text.WebDavConnectionFailed: "Nepavyko prisijungti prie WebDAV serverio {0}."
 text.WebDavAuthenticationFailed: "WebDAV autentifikacija nepavyko. Patikrinkite naudotojo vardą ir slaptažodį."

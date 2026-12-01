@@ -3,13 +3,16 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using DryIoc;
+using SkyCD.App.Views;
 using SkyCD.Couchbase;
 using SkyCD.Couchbase.DependencyInjection;
 using SkyCD.Documents;
@@ -274,6 +277,54 @@ public sealed class TagManagementViewTests : IDisposable
 
         Assert.Empty(fixture.Service.GetEntryTagIds("interstellar"));
         Assert.Equal("☐", TagItem(fixture.ViewModel, fixture.SciFiTagId).Icon);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ManagerDialog_ResultsAndOpenStayBesideTheTagActions(bool showItems)
+    {
+        var fixture = CreateFixture();
+        var dialog = new TagsDialogViewModel(
+            fixture.Service, new CatalogUndoManager(fixture.Catalog), fixture.Catalog, fixture.Tags);
+        if (showItems)
+        {
+            dialog.SelectedTag = dialog.Tags.Single(tag => tag.TagId == fixture.SciFiTagId);
+            dialog.ShowItemsCommand.Execute(null);
+            Assert.Single(dialog.FilterResults);
+        }
+        else
+        {
+            Assert.Empty(dialog.FilterResults);
+        }
+
+        var window = new TagsWindow { DataContext = dialog };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var results = Assert.Single(window.GetVisualDescendants().OfType<ListBox>(),
+                list => ReferenceEquals(list.ItemsSource, dialog.FilterResults));
+            var buttons = window.GetVisualDescendants().OfType<Button>().ToArray();
+            var show = Assert.Single(buttons, button => ReferenceEquals(button.Command, dialog.ShowItemsCommand));
+            var open = Assert.Single(buttons, button => ReferenceEquals(button.Command, dialog.NavigateToSelectedCommand));
+            var delete = Assert.Single(buttons, button => ReferenceEquals(button.Command, dialog.DeleteTagCommand));
+            var close = Assert.Single(buttons, button => ReferenceEquals(button.Command, dialog.ConfirmCommand));
+            var resultsOrigin = results.TranslatePoint(default, window)!.Value;
+            var openOrigin = open.TranslatePoint(default, window)!.Value;
+            var deleteOrigin = delete.TranslatePoint(default, window)!.Value;
+
+            Assert.True(resultsOrigin.X + results.Bounds.Width < deleteOrigin.X);
+            Assert.Equal(resultsOrigin.X, openOrigin.X);
+            Assert.Equal(show.TranslatePoint(default, window)!.Value.X, openOrigin.X);
+            Assert.True(openOrigin.Y >= resultsOrigin.Y + results.Bounds.Height);
+            Assert.True(delete.Bounds.Height > 0);
+            Assert.True(deleteOrigin.Y + delete.Bounds.Height < close.TranslatePoint(default, window)!.Value.Y);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaFact]

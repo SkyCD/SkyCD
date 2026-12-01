@@ -230,6 +230,7 @@ public static class TextKeys
     public const string SmbConnectionFailed = "core.text.SmbConnectionFailed";
     public const string SmbAuthenticationFailed = "core.text.SmbAuthenticationFailed";
     public const string SmbListingNotSupported = "core.text.SmbListingNotSupported";
+    public const string RemotePortNotSupported = "core.text.RemotePortNotSupported";
     public const string RemotePlatformNotSupported = "core.text.RemotePlatformNotSupported";
     public const string WebDavConnectionFailed = "core.text.WebDavConnectionFailed";
     public const string WebDavAuthenticationFailed = "core.text.WebDavAuthenticationFailed";

@@ -107,6 +107,8 @@ public sealed class WebDavRemoteListingMapperTests
                 Resource(string.Empty),
                 Resource(".."),
                 Resource("with/slash.txt"),
+                Resource("with%2Fslash.txt"),
+                Resource("/pub%2Fdocs/not-a-direct-child.txt"),
             },
             "/pub/docs",
             RequestUri);
