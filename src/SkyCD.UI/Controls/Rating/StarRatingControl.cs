@@ -22,7 +22,8 @@ namespace SkyCD.UI.Controls.Rating;
 /// <remarks>
 /// Keyboard: Left/Down decrease by one, Right/Up increase by one, Home (or Backspace/Delete) clears, End
 /// selects the maximum, and Space/Enter cycle through the stars and back to unrated. Pointer: clicking a
-/// star selects it and hovering previews the value under the pointer. Assistive technology reads the current value, the selected star
+/// star selects it and clicking the star that equals the current rating clears the rating. Hovering
+/// previews the value under the pointer. Assistive technology reads the current value, the selected star
 /// count and the rating label, and can set a value through the range value automation pattern.
 /// </remarks>
 public class StarRatingControl : Control, IRangeValueProvider
@@ -52,7 +53,7 @@ public class StarRatingControl : Control, IRangeValueProvider
     public static readonly StyledProperty<double> StarSizeProperty =
         AvaloniaProperty.Register<StarRatingControl, double>(nameof(StarSize), DefaultStarSize);
 
-    /// <summary>Raised after a keyboard, pointer, clear-button or automation change to <see cref="Value"/>.</summary>
+    /// <summary>Raised after a keyboard, pointer or automation change to <see cref="Value"/>.</summary>
     public static readonly RoutedEvent<RoutedEventArgs> ValueSubmittedEvent =
         RoutedEvent.Register<StarRatingControl, RoutedEventArgs>(nameof(ValueSubmitted), RoutingStrategies.Bubble);
 
@@ -77,7 +78,7 @@ public class StarRatingControl : Control, IRangeValueProvider
         UpdateAccessibility();
     }
 
-    /// <summary>Raised after a keyboard, pointer, clear-button or automation change to <see cref="Value"/>.</summary>
+    /// <summary>Raised after a keyboard, pointer or automation change to <see cref="Value"/>.</summary>
     public event EventHandler<RoutedEventArgs>? ValueSubmitted
     {
         add => AddHandler(ValueSubmittedEvent, value);
@@ -154,6 +155,13 @@ public class StarRatingControl : Control, IRangeValueProvider
             Key.Space or Key.Enter => current >= MaximumValue ? 0 : current + 1,
             _ => null
         };
+    }
+
+    /// <summary>Value produced by clicking <paramref name="starIndex"/> (1-based); clicking the selected star clears.</summary>
+    public static int GetValueForStarClick(int currentValue, int starIndex)
+    {
+        var current = Math.Clamp(currentValue, 0, MaximumValue);
+        return starIndex == current ? 0 : Math.Clamp(starIndex, 0, MaximumValue);
     }
 
     /// <summary>Builds the vector outline of one star inside <paramref name="bounds"/>.</summary>
@@ -237,8 +245,7 @@ public class StarRatingControl : Control, IRangeValueProvider
             return false;
         }
 
-        ApplyHover(0);
-        ApplyValue(starIndex);
+        ApplyValue(GetValueForStarClick(Value, starIndex));
         return true;
     }
 
@@ -390,7 +397,8 @@ public class StarRatingControl : Control, IRangeValueProvider
 
     internal IBrush HoverBrush => FindBrush("StarRatingHoverBrush", HoverColor);
 
-    internal IBrush EmptyBrush => FindBrush("StarRatingEmptyBrush", EmptyColor);
+    internal IBrush OutlineBrush => this.FindResource("StarRatingEmptyBrush") as IBrush
+        ?? FindBrush("ThemeForegroundBrush", EmptyColor);
 
     internal static readonly Color FilledColor = Color.Parse("#E5B045");
 
@@ -436,14 +444,14 @@ public sealed class StarRatingCell : Control
         base.Render(context);
         var bounds = new Rect(Bounds.Size);
         context.FillRectangle(Brushes.Transparent, bounds);
-        var geometry = StarRatingControl.CreateStarGeometry(bounds);
-        if (IsFilled)
+        var outline = new Pen(owner.OutlineBrush, 1.5);
+        var fill = IsFilled ? (owner.IsPreviewing ? owner.HoverBrush : owner.FilledBrush) : null;
+        context.DrawGeometry(fill, outline, StarRatingControl.CreateStarGeometry(bounds));
+
+        if (IsHovered)
         {
-            context.DrawGeometry(owner.IsPreviewing ? owner.HoverBrush : owner.FilledBrush, null, geometry);
-        }
-        else
-        {
-            context.DrawGeometry(null, new Pen(owner.EmptyBrush), geometry);
+            var y = bounds.Bottom - 1;
+            context.DrawLine(outline, new Point(bounds.Width * 0.25, y), new Point(bounds.Width * 0.75, y));
         }
     }
 }

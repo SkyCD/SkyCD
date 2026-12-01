@@ -379,13 +379,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(RatingValueText))]
-    [NotifyCanExecuteChangedFor(nameof(ClearRatingCommand))]
     private int rating;
-
-    private bool CanClearRating() => Rating > StarRating.Unrated;
-
-    [RelayCommand(CanExecute = nameof(CanClearRating))]
-    private void ClearRating() => Rating = StarRating.Unrated;
 
     /// <summary>Number of stars currently selected, 0 when the entry is unrated.</summary>
     public string RatingValueText =>

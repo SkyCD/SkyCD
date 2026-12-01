@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using SkyCD.UI.Controls.Rating;
@@ -31,7 +32,6 @@ public class StarRatingControlTests
     [AvaloniaTheory]
     [InlineData(0, 3)]
     [InlineData(2, 3)]
-    [InlineData(3, 3)]
     [InlineData(5, 3)]
     [InlineData(-7, 3)]
     [InlineData(9, 3)]
@@ -154,11 +154,12 @@ public class StarRatingControlTests
 
         Assert.Equal(savedRating, control.Value);
         Assert.Equal(4, control.FillLevel);
-        Assert.True(control.Stars[3].IsFilled);
-        Assert.False(control.Stars[4].IsFilled);
+        Assert.Equal([true, true, true, true, false], control.Stars.Select(star => star.IsFilled));
+        Assert.Equal(4, Assert.Single(control.Stars, star => star.IsHovered).StarIndex);
 
         control.ApplyHover(0);
         Assert.Equal(savedRating, control.FillLevel);
+        Assert.DoesNotContain(control.Stars, star => star.IsHovered);
     }
 
     [AvaloniaFact]
@@ -257,9 +258,9 @@ public class StarRatingControlTests
     }
 
     [AvaloniaFact]
-    public void PointerClick_AnywhereInStarCell_SelectsAndKeepsTheRating()
+    public void Pointer_AnywhereInStarCell_PreviewsSelectsAndClearsTheRating()
     {
-        var control = new StarRatingControl { Value = 0 };
+        var control = new StarRatingControl { Value = 5 };
         var window = new Window { Content = control, Width = 200, Height = 60 };
         try
         {
@@ -269,7 +270,12 @@ public class StarRatingControlTests
             var fourthStar = control.Stars[3];
             var corner = fourthStar.TranslatePoint(new Point(1, 1), window);
             Assert.NotNull(corner);
-            window.MouseDown(corner!.Value, MouseButton.Left);
+            window.MouseMove(corner!.Value, RawInputModifiers.None);
+            Assert.Equal(5, control.Value);
+            Assert.Equal(4, control.FillLevel);
+            Assert.True(fourthStar.IsHovered);
+
+            window.MouseDown(corner.Value, MouseButton.Left);
             window.MouseUp(corner.Value, MouseButton.Left);
             Dispatcher.UIThread.RunJobs();
 
@@ -279,7 +285,7 @@ public class StarRatingControlTests
             window.MouseUp(corner.Value, MouseButton.Left);
             Dispatcher.UIThread.RunJobs();
 
-            Assert.Equal(4, control.Value);
+            Assert.Equal(0, control.Value);
         }
         finally
         {

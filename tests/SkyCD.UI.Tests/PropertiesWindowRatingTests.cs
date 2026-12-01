@@ -154,17 +154,8 @@ public class PropertiesWindowRatingTests
         var (window, viewModel, stars) = ShowProperties(source);
         try
         {
-            var clearButton = window.FindControl<Button>("ClearRatingButton")!;
-            Assert.True(clearButton.IsEffectivelyEnabled);
-            var center = clearButton.TranslatePoint(new Point(clearButton.Bounds.Width / 2, clearButton.Bounds.Height / 2), window);
-            Assert.NotNull(center);
-            window.MouseDown(center.Value, MouseButton.Left);
-            window.MouseUp(center.Value, MouseButton.Left);
-            Dispatcher.UIThread.RunJobs();
-
+            Assert.True(stars.ApplyStarClick(3));
             Assert.Equal(0, viewModel.Rating);
-            Assert.Equal(0, stars.Value);
-            Assert.False(clearButton.IsEffectivelyEnabled);
             viewModel.ConfirmCommand.Execute(null);
 
             Assert.False(viewModel.GetProperties().ContainsKey(StarRating.PropertyKey));
