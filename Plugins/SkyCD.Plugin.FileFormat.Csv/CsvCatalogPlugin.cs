@@ -44,7 +44,7 @@ public sealed class CsvCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
                 return new FileFormatReadResult { Success = true, Payload = new List<Dictionary<string, object?>>() };
             }
 
-            var actualHeader = ParseCsvLine(headerLine);
+            var actualHeader = CsvParser.ParseLine(headerLine);
             if (!HeaderColumns.SequenceEqual(actualHeader, StringComparer.OrdinalIgnoreCase))
             {
                 return new FileFormatReadResult
@@ -55,15 +55,8 @@ public sealed class CsvCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
             }
 
             var rows = new List<Dictionary<string, object?>>();
-            string? line;
-            while ((line = await reader.ReadLineAsync(cancellationToken)) is not null)
+            await foreach (var fields in CsvParser.ReadRecordsAsync(reader, ',', cancellationToken))
             {
-                if (line.Length == 0)
-                {
-                    continue;
-                }
-
-                var fields = ParseCsvLine(line);
                 if (fields.Count != HeaderColumns.Length)
                 {
                     return new FileFormatReadResult
@@ -172,6 +165,4 @@ public sealed class CsvCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
     }
 
     private static string EscapeCsv(string? value) => CsvParser.Escape(value, ',');
-
-    private static List<string> ParseCsvLine(string line) => CsvParser.ParseLine(line, ',');
 }
