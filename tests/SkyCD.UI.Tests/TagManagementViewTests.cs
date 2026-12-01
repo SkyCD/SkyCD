@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.Data;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -19,6 +20,7 @@ using SkyCD.Presentation.Tags;
 using SkyCD.Presentation.UndoRedo;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
+using SkyCD.UI.Controls.Lists;
 using SkyCD.UI.Localization;
 using Xunit;
 
@@ -189,6 +191,74 @@ public sealed class TagManagementViewTests : IDisposable
 
         Assert.Equal([fixture.SciFiTagId], fixture.Service.GetEntryTagIds("interstellar"));
         Assert.Empty(fixture.Service.GetEntryTagIds("odyssey"));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ToggleTag_PreservesTheBrowserSelectionAcrossMultipleMenuActions(bool quickFind)
+    {
+        var fixture = CreateFixture();
+        var viewModel = fixture.ViewModel;
+        viewModel.SelectedTreeNode = FindNode(viewModel, "scifi");
+        if (quickFind)
+        {
+            var resultsReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            viewModel.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(MainWindowViewModel.VisibleBrowserItems) &&
+                    viewModel.VisibleBrowserItems.Count == 2)
+                {
+                    resultsReady.TrySetResult();
+                }
+            };
+            viewModel.QuickFindQuery = ".m";
+            await resultsReady.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+
+        var browser = new BrowserItemsView { ViewMode = BrowserViewMode.List, DataContext = viewModel };
+        using var itemsBinding = browser.Bind(BrowserItemsView.ItemsSourceProperty,
+            new Binding(nameof(MainWindowViewModel.VisibleBrowserItems)));
+        using var itemBinding = browser.Bind(BrowserItemsView.SelectedItemProperty,
+            new Binding(nameof(MainWindowViewModel.SelectedBrowserItem)));
+        using var selectionBinding = browser.Bind(BrowserItemsView.SelectedItemsProperty,
+            new Binding(nameof(MainWindowViewModel.SelectedBrowserItems)));
+        var window = new Window { Content = browser };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        try
+        {
+            var list = browser.FindControl<ListBox>("ListModeListBox")!;
+            var selected = viewModel.BrowserItems.ToArray();
+            Assert.Equal(2, selected.Length);
+            list.Selection.Select(0);
+            list.Selection.Select(1);
+            Dispatcher.UIThread.RunJobs();
+
+            var expectedIds = selected.Select(entry => entry.Id).ToArray();
+            Assert.Equal(expectedIds, list.SelectedItems!.OfType<CatalogDocument>().Select(entry => entry.Id));
+
+            foreach (var (tagId, assigned) in new[]
+                     {
+                         (fixture.SciFiTagId, true),
+                         (fixture.DramaTagId, true),
+                         (fixture.SciFiTagId, false)
+                     })
+            {
+                var menuItem = TagItem(viewModel, tagId);
+                menuItem.Command!.Execute(menuItem.CommandParameter);
+                Dispatcher.UIThread.RunJobs();
+
+                Assert.Equal(expectedIds, list.SelectedItems!.OfType<CatalogDocument>().Select(entry => entry.Id));
+                Assert.Equal(expectedIds, viewModel.SelectedBrowserItems.OfType<CatalogDocument>().Select(entry => entry.Id));
+                Assert.All(expectedIds, id => Assert.Equal(assigned, fixture.Service.GetEntryTagIds(id).Contains(tagId)));
+            }
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaFact]
