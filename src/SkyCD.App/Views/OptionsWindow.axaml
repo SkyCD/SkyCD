@@ -1002,7 +1002,7 @@
                                 Grid.Row="1">
                             <Grid RowDefinitions="Auto,*">
                                 <Border BorderBrush="{DynamicResource ThemeBorderLowBrush}" BorderThickness="0,0,0,1" Padding="{DynamicResource SkyRowPadding}">
-                                    <Grid ColumnDefinitions="2*,220,2*,140" ColumnSpacing="{DynamicResource SkySpaceSm}">
+                                    <Grid ColumnDefinitions="3*,2*,6*,3*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                                         <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Status}}" FontWeight="SemiBold" />
                                         <TextBlock Grid.Column="1" Text="{i18n:Translate {x:Static i18n:UiKeys.Icon}}" FontWeight="SemiBold" />
                                         <TextBlock Grid.Column="2" Text="{i18n:Translate {x:Static i18n:UiKeys.Type}}" FontWeight="SemiBold" />
@@ -1017,7 +1017,7 @@
                                     <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="vm:StatusVariantItemViewModel">
                                             <Border BorderBrush="{DynamicResource ThemeBorderLowBrush}" BorderThickness="0,0,0,1" Padding="{DynamicResource SkyRowPadding}">
-                                                <Grid ColumnDefinitions="2*,220,2*,140" ColumnSpacing="{DynamicResource SkySpaceSm}">
+                                                <Grid ColumnDefinitions="3*,2*,6*,3*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                                                     <TextBox Grid.Column="0"
                                                              Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                                     <multiSelect:MultiSelectDropdown Grid.Column="1"
