@@ -103,6 +103,7 @@ public sealed class CliHost(
 
         var pluginPath = TryReadPluginPathFromAppSettings(cliServiceProvider);
         IReadOnlyList<DiscoveredPlugin> discoveredPlugins;
+        IReadOnlyList<CliPluginInventoryEntry> pluginInventory = [];
         FileFormatManager fileFormatManager;
         lock (PluginRuntimeLock)
         {
@@ -124,6 +125,13 @@ public sealed class CliHost(
             }
 
             discoveredPlugins = pluginManager.Plugins.ToArray();
+            if (routedTokens is [var group, var action, ..] &&
+                group.Equals("plugins", StringComparison.OrdinalIgnoreCase) &&
+                action.Equals("list", StringComparison.OrdinalIgnoreCase))
+            {
+                pluginInventory = CliPluginInventoryEntry.Capture(pluginManager, discoveredPlugins);
+            }
+
             fileFormatManager = ServiceProvider.Resolve<FileFormatManager>();
         }
         using var registry = new CliContributionRegistry();
@@ -146,7 +154,7 @@ public sealed class CliHost(
                 jsonOutput,
                 fileFormatManager,
                 registry,
-                discoveredPlugins,
+                pluginInventory,
                 pluginPath,
                 cancellationToken);
             try
@@ -196,7 +204,7 @@ public sealed class CliHost(
         bool jsonOutput,
         FileFormatManager fileFormatManager,
         CliContributionRegistry registry,
-        IReadOnlyList<DiscoveredPlugin> discoveredPlugins,
+        IReadOnlyList<CliPluginInventoryEntry> pluginInventory,
         string? pluginDirectory,
         CancellationToken cancellationToken)
     {
@@ -206,7 +214,7 @@ public sealed class CliHost(
             jsonOutput,
             fileFormatManager,
             registry,
-            discoveredPlugins,
+            pluginInventory,
             pluginDirectory,
             cancellationToken);
 
