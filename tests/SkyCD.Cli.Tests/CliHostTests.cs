@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using CommandDotNet;
@@ -20,6 +21,46 @@ namespace SkyCD.Cli.Tests;
 
 public sealed class CliHostTests
 {
+    [Theory]
+    [InlineData("open")]
+    [InlineData("convert")]
+    public async Task CatalogCommand_WritesExactlyOneJsonDocumentToStream(string command)
+    {
+        using var workspace = new TestWorkspace();
+        var inputPath = Path.Combine(workspace.Root, "catalog.json");
+        var outputPath = Path.Combine(workspace.Root, "catalog.csv");
+        await File.WriteAllTextAsync(inputPath, """
+            { "schemaVersion": "skycd.catalog.v1", "payload": [] }
+            """);
+        using var stream = new MemoryStream();
+        using var output = new StreamWriter(stream) { AutoFlush = true };
+        using var error = new StringWriter();
+        var host = new CliHost(output, error);
+        string[] args = command == "open"
+            ? ["open", inputPath, "--format", "skycd-json", "--json"]
+            : ["convert", "--in", inputPath, "--out", outputPath, "--in-format", "skycd-json",
+                "--format", "skycd-csv", "--json"];
+
+        var result = await host.TryRunAsync(args);
+
+        Assert.Equal(CliExitCodes.Success, result.ExitCode);
+        Assert.Empty(error.ToString());
+        using var document = JsonDocument.Parse(stream.ToArray());
+        var root = document.RootElement;
+        Assert.True(root.GetProperty("success").GetBoolean());
+        Assert.Equal(command, root.GetProperty("command").GetString());
+        Assert.Equal(inputPath, root.GetProperty(command == "open" ? "file" : "inputPath").GetString());
+        if (command == "open")
+        {
+            Assert.Equal("skycd-json", root.GetProperty("formatId").GetString());
+        }
+        else
+        {
+            Assert.Equal(outputPath, root.GetProperty("outputPath").GetString());
+            Assert.Equal("skycd-csv", root.GetProperty("outputFormatId").GetString());
+        }
+    }
+
     [Fact]
     public async Task RootHelp_ShowsConciseCommandList()
     {

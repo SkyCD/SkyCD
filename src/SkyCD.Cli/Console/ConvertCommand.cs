@@ -27,8 +27,8 @@ internal sealed class ConvertCommand : ICliPluginCapability
         var context = CliCommandExecutionContextScope.Current
                       ?? throw new CliCommandContextMissingException();
         return (int)await ExecuteConvertAsync(
-            context.Host.Stdout,
-            context.Host.Stderr,
+            System.Console.Out,
+            System.Console.Error,
             context.Host.JsonOptions,
             inputPath,
             outputPath,
