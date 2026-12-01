@@ -72,12 +72,22 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
 
         var api = locationApi
             ?? throw new InvalidOperationException("The locations page requires the host location API.");
-        var view = new LocationsView { DataContext = new LocationsManagerViewModel(api, RaiseDataChanged) };
+        var viewModel = new LocationsManagerViewModel(api, RaiseDataChanged);
+        var view = new LocationsView { DataContext = viewModel };
         return Task.FromResult(new PluginConfigurationPage(
             () => view,
             token =>
             {
                 token.ThrowIfCancellationRequested();
+                if (!viewModel.CommitPendingLocationEdit())
+                {
+                    return Task.FromResult(new PluginConfigurationResult
+                    {
+                        Success = false,
+                        Error = viewModel.ErrorText
+                    });
+                }
+
                 return Task.FromResult(new PluginConfigurationResult
                 {
                     Success = true,

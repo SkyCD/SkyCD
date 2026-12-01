@@ -2230,6 +2230,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         var originalName = dialog.Name;
+        var originalComments = dialog.Comments;
+        var originalSyncMinutes = dialog.InternetSourceSyncMinutes;
         PropertiesRequested?.Invoke(this, new PropertiesDialogRequestedEventArgs
         {
             Dialog = dialog,
@@ -2240,6 +2242,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     return;
                 }
 
+                var changed = false;
                 RunCatalogEdit(LocalizationService.Current.Get(TextKeys.Properties), () =>
                 {
                     if (selectedId is not null)
@@ -2254,20 +2257,25 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                             {
                                 document.Properties[property.Name] = properties[property.Name];
                             }
-                            if (dialog.HasInternetSourceSettings)
+                            if (dialog.HasInternetSourceSettings && dialog.InternetSourceSyncMinutes != originalSyncMinutes)
                             {
                                 document.Properties[InternetSourceRefreshSettings.IntervalKey] = (int)dialog.InternetSourceSyncMinutes;
                             }
-                            if (comments.Length > 0 || document.Properties.ContainsKey("Comment"))
+                            if (!string.Equals(comments, originalComments, StringComparison.Ordinal))
                             {
                                 document.Properties["Comment"] = comments;
                             }
-                            catalogRepository?.Save(document.Id, document);
-                            foreach (var key in previous.Keys.Union(document.Properties.Keys))
+                            if (!previous.SequenceEqual(document.Properties))
                             {
-                                previous.TryGetValue(key, out var oldValue);
-                                document.Properties.TryGetValue(key, out var newValue);
-                                undoManager?.RecordPropertyChange(document, key, oldValue, newValue);
+                                catalogRepository?.Save(document.Id, document);
+                                foreach (var key in previous.Keys.Union(document.Properties.Keys))
+                                {
+                                    previous.TryGetValue(key, out var oldValue);
+                                    document.Properties.TryGetValue(key, out var newValue);
+                                    undoManager?.RecordPropertyChange(document, key, oldValue, newValue);
+                                }
+
+                                changed = true;
                             }
                         }
                     }
@@ -2279,25 +2287,34 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                         if (!oldTagIds.SequenceEqual(newTagIds, StringComparer.Ordinal))
                         {
                             tagService.SetEntryTags(selectedId, newTagIds);
-                            var changed = catalogRepository.Get(selectedId);
-                            if (changed is not null)
+                            var tagged = catalogRepository.Get(selectedId);
+                            if (tagged is not null)
                             {
-                                undoManager?.RecordTagsChange(changed, oldTagIds, newTagIds);
+                                undoManager?.RecordTagsChange(tagged, oldTagIds, newTagIds);
                             }
 
-                            RefreshBrowserItemsForSelection();
-                            RefreshTagsMenuItems();
+                            changed = true;
                         }
                     }
                     if (!string.Equals(dialog.Name, originalName, StringComparison.Ordinal))
                     {
-                        ApplyBrowserItemRenameIfNeeded(dialog, selectedId);
+                        changed |= ApplyBrowserItemRenameIfNeeded(dialog, selectedId);
                     }
-                    commentsByObjectKey[dialog.ObjectKey] = comments;
+
+                    if (!string.Equals(comments, originalComments, StringComparison.Ordinal))
+                    {
+                        commentsByObjectKey[dialog.ObjectKey] = comments;
+                        changed = true;
+                    }
                 });
-                UpdateUndoRedoState();
-                RefreshBrowserItemsForSelection();
-                IsDirtyDocument = true;
+                if (changed)
+                {
+                    UpdateUndoRedoState();
+                    RefreshBrowserItemsForSelection();
+                    RefreshTagsMenuItems();
+                    IsDirtyDocument = true;
+                }
+
                 StatusText = DefaultStatusText;
             }
         });
@@ -3960,6 +3977,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void SetSortMode(string sortKey)
     {
+        var selected = GetSelectedBrowserItems();
         var mode = NormalizeSortMode(sortKey);
         var columnChanged = !IsSortMode(mode);
         CurrentSortMode = mode;
@@ -3968,7 +3986,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             IsSortDescending = false;
         }
 
-        RefreshBrowserItemsForSelection();
+        RefreshBrowserItemsForSelection(selectionToRestore: selected);
         StatusText = LocalizationService.Current.Format(TextKeys.ArrangeIconsBy, GetSortColumnLabel(mode));
     }
 
@@ -3979,6 +3997,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void SortByColumn(string? columnId)
     {
+        var selected = GetSelectedBrowserItems();
         var mode = NormalizeSortMode(columnId);
         if (IsSortMode(mode))
         {
@@ -3990,7 +4009,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             IsSortDescending = false;
         }
 
-        RefreshBrowserItemsForSelection();
+        RefreshBrowserItemsForSelection(selectionToRestore: selected);
         StatusText = LocalizationService.Current.Format(TextKeys.ArrangeIconsBy, GetSortColumnLabel(mode));
     }
 
@@ -4024,17 +4043,24 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         CompleteOperation();
     }
 
-    [RelayCommand(CanExecute = nameof(IsCopyEnabled))]
-    private void Copy()
+    [RelayCommand(CanExecute = nameof(CanCopy))]
+    private void Copy(object? parameter)
     {
-        if (SelectedBrowserItem is null)
+        if (GetCopyTarget(parameter) is not { } target)
         {
             return;
         }
 
-        ClipboardItem = SelectedBrowserItem;
-        StatusText = LocalizationService.Current.Format(TextKeys.Copied, SelectedBrowserItem.Name);
+        ClipboardItem = target;
+        StatusText = LocalizationService.Current.Format(TextKeys.Copied, target.Name);
     }
+
+    private bool CanCopy(object? parameter) => GetCopyTarget(parameter) is not null;
+
+    private CatalogDocument? GetCopyTarget(object? parameter) =>
+        parameter is not null && ResolveTargetPane(parameter) == ActivePane.Tree
+            ? GetSelectedTreeDocument()
+            : SelectedBrowserItem;
 
     [RelayCommand(CanExecute = nameof(IsPasteEnabled))]
     private void Paste()
@@ -4250,7 +4276,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         UpdateUndoRedoState();
         IsDirtyDocument = true;
         RefreshTagsMenuItems();
-        RefreshBrowserItemsForSelection();
+        RefreshBrowserItemsForSelection(selectionToRestore: targets);
     }
 
     private (int Assigned, int Total) GetTagAssignmentCounts(string tagId)
@@ -4515,15 +4541,17 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return string.IsNullOrWhiteSpace(fileName) ? filePath : fileName;
     }
 
-    private void RefreshBrowserItemsForSelection(bool preserveViewport = false)
+    private void RefreshBrowserItemsForSelection(bool preserveViewport = false,
+        IReadOnlyList<CatalogDocument>? selectionToRestore = null)
     {
         lock (viewRefreshLock)
         {
-            RefreshBrowserItemsForSelectionCore(preserveViewport);
+            RefreshBrowserItemsForSelectionCore(preserveViewport, selectionToRestore);
         }
     }
 
-    private void RefreshBrowserItemsForSelectionCore(bool preserveViewport)
+    private void RefreshBrowserItemsForSelectionCore(bool preserveViewport,
+        IReadOnlyList<CatalogDocument>? selectionToRestore)
     {
         var previouslySelectedName = SelectedBrowserItem?.Name;
         var nodeKey = SelectedTreeNode?.Key ?? "library";
@@ -4616,14 +4644,34 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         // Replace the collection in one notification; per-item Add raises one collection change and one
         // layout pass per file, which is what made a large folder stall the window.
         BrowserItems = new ObservableCollection<CatalogDocument>(refreshedItems);
-        SelectedBrowserItem = BrowserItems.FirstOrDefault(item =>
-                              item.Name.Equals(previouslySelectedName, StringComparison.OrdinalIgnoreCase))
-                              ?? refreshedItems.FirstOrDefault();
-        SelectedBrowserItems = SelectedBrowserItem is not null
-            ? new List<CatalogDocument> { SelectedBrowserItem }
-            : new List<CatalogDocument>();
+        if (selectionToRestore is null)
+        {
+            SelectedBrowserItem = refreshedItems.FirstOrDefault(item =>
+                item.Name.Equals(previouslySelectedName, StringComparison.OrdinalIgnoreCase)) ?? refreshedItems[0];
+            SelectedBrowserItems = SelectedBrowserItem is { } selected ? new List<CatalogDocument> { selected } : [];
+            UpdateSelectedContentsNotice();
+            RefreshQuickFind();
+            return;
+        }
+
+        // Update the visible rows before restoring their selection, including when quick find is active.
+        RefreshQuickFind(refreshCurrentFolderImmediately: true);
+        var visibleItems = VisibleBrowserItems;
+        var restoredSelection = new List<CatalogDocument>();
+        if (visibleItems.Count > 0)
+        {
+            var refreshedById = visibleItems.ToLookup(item => item.Id, StringComparer.Ordinal);
+            foreach (var oldItem in selectionToRestore)
+            {
+                if (refreshedById[oldItem.Id].FirstOrDefault() is { } refreshedItem)
+                {
+                    restoredSelection.Add(refreshedItem);
+                }
+            }
+        }
+
+        SelectedBrowserItems = restoredSelection;
         UpdateSelectedContentsNotice();
-        RefreshQuickFind();
     }
 
     private void UpdateSelectedContentsNotice()
@@ -4652,14 +4700,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             .FirstOrDefault(entry => string.Equals(entry.Id, itemId, StringComparison.Ordinal));
     }
 
-    private void ApplyBrowserItemRenameIfNeeded(PropertiesDialogViewModel dialog, string? selectedId)
+    private bool ApplyBrowserItemRenameIfNeeded(PropertiesDialogViewModel dialog, string? selectedId)
     {
         var requestedName = dialog.Name.Trim();
         if (selectedId is not null && catalogRepository?.Get(selectedId) is { } stored)
         {
             if (requestedName.Length == 0 || requestedName == stored.Name)
             {
-                return;
+                return false;
             }
             catalogRepository.Save(stored.Id, new CatalogDocument
             {
@@ -4677,11 +4725,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             RefreshTreeNodes();
             RefreshBrowserItemsForSelection();
             SelectedBrowserItem = BrowserItems.FirstOrDefault(item => item.Id == stored.Id);
-            return;
+            return true;
         }
         if (SelectedBrowserItem is null || SelectedTreeNode is null)
         {
-            return;
+            return false;
         }
 
         var nodeKey = SelectedTreeNode.Key;
@@ -4689,13 +4737,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         if (string.IsNullOrWhiteSpace(requestedName) ||
             requestedName.Equals(currentDisplayName, StringComparison.Ordinal))
         {
-            return;
+            return false;
         }
 
         StageBrowserItemRename(nodeKey, currentDisplayName, requestedName);
         RefreshBrowserItemsForSelection();
         SelectedBrowserItem = BrowserItems.FirstOrDefault(item =>
             item.Name.Equals(requestedName, StringComparison.OrdinalIgnoreCase));
+        return true;
     }
 
     private string ResolveOriginalBrowserItemName(string nodeKey, string displayName)
@@ -4728,6 +4777,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsPropertiesEnabled));
         DeleteItemCommand.NotifyCanExecuteChanged();
         RenameItemCommand.NotifyCanExecuteChanged();
+        CopyCommand.NotifyCanExecuteChanged();
         OpenPropertiesCommand.NotifyCanExecuteChanged();
         ExpandSelectionCommand.NotifyCanExecuteChanged();
         CollapseSelectionCommand.NotifyCanExecuteChanged();
@@ -5638,11 +5688,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return GetSelectedBrowserItems() is [{ Type: CatalogDocumentType.File } file] ? file : null;
         }
 
-        return SelectedTreeNode?.Key is { Length: > 0 } key
-            ? (catalogRepository?.Get(key) ?? inMemoryCatalogEntries?.FirstOrDefault(entry => entry.Id == key))
-                is { Type: CatalogDocumentType.File } fileInTree ? fileInTree : null
-            : null;
+        return GetSelectedTreeDocument() is { Type: CatalogDocumentType.File } fileInTree ? fileInTree : null;
     }
+
+    private CatalogDocument? GetSelectedTreeDocument() =>
+        SelectedTreeNode?.Key is { Length: > 0 } key
+            ? catalogRepository?.Get(key) ?? inMemoryCatalogEntries?.FirstOrDefault(entry => entry.Id == key)
+            : null;
 
     private CatalogEntry? GetSelectedCatalogEntry()
     {
@@ -5695,17 +5747,25 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return items;
     }
 
-    private async Task ExecuteFeatureEntryCommandAsync(string commandId)
+    private Task ExecuteFeatureEntryCommandAsync(string commandId)
+    {
+        var features = catalogFeatures;
+        return features is null
+            ? Task.CompletedTask
+            : ExecuteFeatureEntryCommandAsync(selection => features.ExecuteEntryCommandAsync(commandId, selection));
+    }
+
+    private async Task ExecuteFeatureEntryCommandAsync(Func<IReadOnlyList<CatalogEntry>, Task<bool>> executeAsync)
     {
         var selection = GetFeatureSelection();
-        if (catalogFeatures is null || selection.Count == 0)
+        if (selection.Count == 0)
         {
             return;
         }
 
         try
         {
-            await catalogFeatures.ExecuteEntryCommandAsync(commandId, selection);
+            await executeAsync(selection);
         }
         catch (Exception exception)
         {
@@ -5804,7 +5864,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Rename), Command = RenameItemCommand, CommandParameter = "tree" },
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Delete), HotKey = "Delete", InputGesture = "Delete", Command = DeleteItemCommand, CommandParameter = "tree" },
             Separator(),
-            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Copy), HotKey = "Ctrl+C", InputGesture = "Ctrl+C", Command = CopyCommand },
+            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Copy), HotKey = "Ctrl+C", InputGesture = "Ctrl+C", Command = CopyCommand, CommandParameter = "tree" },
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Paste), HotKey = "Ctrl+V", InputGesture = "Ctrl+V", Command = PasteCommand },
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.CutMenu), HotKey = "Ctrl+X", InputGesture = "Ctrl+X", Command = CutCommand },
             Separator(),

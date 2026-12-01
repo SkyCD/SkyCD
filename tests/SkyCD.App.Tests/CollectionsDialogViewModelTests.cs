@@ -12,6 +12,7 @@ using SkyCD.Presentation.Search;
 using SkyCD.Presentation.UndoRedo;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
+using SkyCD.UI.Localization;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -368,6 +369,35 @@ public sealed class CollectionsDialogViewModelTests : IDisposable
         Assert.Equal("file-a", Assert.Single(viewModel.Members).Id);
         Assert.Contains("Manual", viewModel.StatusText, StringComparison.Ordinal);
         Assert.True(stack.Undo.CanUndo);
+    }
+
+    [Fact]
+    public void AddSelectedEntries_ReportsOnlyNewMembers()
+    {
+        using var stack = new Stack();
+        stack.Catalog.Save("file-b", new CatalogDocument
+        {
+            Id = "file-b",
+            Name = "File B",
+            ParentId = "root",
+            Type = CatalogDocumentType.File,
+            Size = 5,
+            ChildrenCount = 0
+        });
+        var collection = stack.CreateCollection("Reading List", "file-a");
+        var viewModel = stack.CreateViewModel(selectedEntryIdsProvider: () => ["file-a", "file-b"]);
+
+        viewModel.AddSelectedEntriesCommand.Execute(null);
+
+        Assert.Equal(["file-a", "file-b"], stack.Service.GetEntryIds(collection.Id));
+        Assert.Equal(LocalizationService.Current.Format(TextKeys.CollectionAddedTo, collection.Name, 1),
+            viewModel.StatusText);
+
+        viewModel.AddSelectedEntriesCommand.Execute(null);
+
+        Assert.Equal(["file-a", "file-b"], stack.Service.GetEntryIds(collection.Id));
+        Assert.Equal(LocalizationService.Current.Format(TextKeys.CollectionAddedTo, collection.Name, 0),
+            viewModel.StatusText);
     }
 
     [Fact]

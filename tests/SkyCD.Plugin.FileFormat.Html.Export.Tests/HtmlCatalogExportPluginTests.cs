@@ -93,6 +93,37 @@ public class HtmlCatalogExportPluginTests
         Assert.Contains("<h2 class=\"catalog-name\">track &amp;  one.mp3</h2>", html);
     }
 
+    [Fact]
+    public async Task WriteAsync_LinksEachImportedIdToADistinctSection()
+    {
+        var payload = new List<Dictionary<string, object?>>
+        {
+            new() { ["nodeId"] = "plain", ["name"] = "Control" },
+            new() { ["nodeId"] = "with-space ", ["name"] = "Space target" },
+            new() { ["nodeId"] = "with-space%20", ["name"] = "Percent target" },
+            new() { ["nodeId"] = "with-tab\tinside", ["name"] = "Tab target" }
+        };
+        await using var target = new MemoryStream();
+
+        var result = await CreateService().WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "skycd-html",
+            Target = target,
+            Payload = payload
+        });
+
+        Assert.True(result.Success, result.Error);
+        var html = Encoding.UTF8.GetString(target.ToArray());
+        var expectedNames = new[] { "Control", "Space target", "Percent target", "Tab target" };
+        for (var index = 0; index < expectedNames.Length; index++)
+        {
+            var id = $"node-{index + 1}";
+            var name = expectedNames[index];
+            Assert.Contains($"<a class=\"catalog-name\" href=\"#{id}\">{name}</a>", html);
+            Assert.Contains($"<section id=\"{id}\">{Environment.NewLine}<h2 class=\"catalog-name\">{name}</h2>", html);
+        }
+    }
+
     private static FileFormatManager CreateService()
     {
         return new FileFormatManager([new HtmlCatalogExportPlugin()]);

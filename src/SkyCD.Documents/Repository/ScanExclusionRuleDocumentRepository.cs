@@ -12,15 +12,8 @@ public sealed class ScanExclusionRuleDocumentRepository : RepositoryBase<ScanExc
         return WellKnownScanExclusions.GetDefaultExclusionRules();
     }
 
-    public void EnsureDefaultRules()
-    {
-        if (GetAll().Count > 0)
-        {
-            return;
-        }
-
-        ReplaceAll(CreateDefaultEntries());
-    }
+    public void EnsureDefaultRules() =>
+        OptionsListPersistence.EnsureDefaults(this, () => ReplaceAll(CreateDefaultEntries()));
 
     public IReadOnlyList<ScanExclusionRuleDocument> GetOrdered()
     {
@@ -35,31 +28,17 @@ public sealed class ScanExclusionRuleDocumentRepository : RepositoryBase<ScanExc
     {
         ArgumentNullException.ThrowIfNull(rules);
 
-        foreach (var existing in GetAll())
-        {
-            if (string.IsNullOrWhiteSpace(existing.Id))
-            {
-                continue;
-            }
-
-            using var document = Collection.GetDocument(existing.Id);
-            if (document is not null)
-            {
-                Collection.Delete(document);
-            }
-        }
-
         var index = 0;
-        foreach (var rule in rules.Where(static rule => !string.IsNullOrWhiteSpace(rule.Pattern)))
-        {
-            var normalized = new ScanExclusionRuleDocument
+        var replacements = rules
+            .Where(static rule => !string.IsNullOrWhiteSpace(rule.Pattern))
+            .Select(rule => new ScanExclusionRuleDocument
             {
                 Id = string.IsNullOrWhiteSpace(rule.Id) ? $"scan-rule-{index++:D4}" : rule.Id,
                 Pattern = rule.Pattern.Trim(),
                 EntryType = rule.EntryType is "File" or "Folder" or "Both" ? rule.EntryType : "Both",
                 IsInclude = rule.IsInclude
-            };
-            Save(normalized.Id, normalized);
-        }
+            })
+            .ToArray();
+        OptionsListPersistence.ReplaceAll(this, replacements, static entry => entry.Id);
     }
 }

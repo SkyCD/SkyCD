@@ -85,13 +85,14 @@ public partial class MainWindowViewModel
         NavigateToFindResult(result);
     }
 
-    private void RefreshQuickFind()
+    private void RefreshQuickFind(bool refreshCurrentFolderImmediately = false)
     {
         quickFindCancellation?.Cancel();
         QuickFindResults = [];
         SelectedQuickFindResult = null;
-        filteredBrowserItems = [];
         var query = QuickFindQuery.Trim();
+        var refreshCurrentFolder = refreshCurrentFolderImmediately && !SearchWholeCatalog && query.Length > 0;
+        filteredBrowserItems = refreshCurrentFolder ? FilterBrowserItems(BrowserItems, query) : [];
         if (ShowQuickFindResults) SelectedBrowserItem = null;
 
         OnPropertyChanged(nameof(ShowQuickFindResults));
@@ -102,6 +103,12 @@ public partial class MainWindowViewModel
         if (query.Length == 0)
         {
             QuickFindStatus = string.Empty;
+            return;
+        }
+
+        if (refreshCurrentFolder)
+        {
+            SetQuickFindCount(filteredBrowserItems.Count);
             return;
         }
 
@@ -132,9 +139,7 @@ public partial class MainWindowViewModel
             else
             {
                 var items = BrowserItems.ToArray();
-                var matches = await Task.Run(() => items.Where(item =>
-                    item.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                    item.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray(), token);
+                var matches = await Task.Run(() => FilterBrowserItems(items, query), token);
                 if (token.IsCancellationRequested) return;
 
                 filteredBrowserItems = matches;
@@ -158,6 +163,11 @@ public partial class MainWindowViewModel
             cancellation.Dispose();
         }
     }
+
+    private static CatalogDocument[] FilterBrowserItems(IEnumerable<CatalogDocument> items, string query) =>
+        items.Where(item =>
+            item.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            item.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
 
     private void SetQuickFindCount(int count) => QuickFindStatus = count == 0
         ? LocalizationService.Current.Get(TextKeys.FindNoMatches)

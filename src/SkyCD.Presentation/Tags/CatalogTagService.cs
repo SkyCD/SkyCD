@@ -204,7 +204,7 @@ public sealed class CatalogTagService(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(tagId);
         return catalogRepository.GetAll()
-            .Where(entry => ReadTagIds(entry).Contains(tagId, StringComparer.Ordinal))
+            .Where(entry => HasTag(entry, tagId))
             .OrderBy(static entry => entry.Id, StringComparer.Ordinal)
             .ToArray();
     }
@@ -286,6 +286,9 @@ public sealed class CatalogTagService(
 
         return normalized.ToArray();
     }
+
+    internal static bool HasTag(CatalogDocument entry, string tagId) =>
+        ReadTagIds(entry).Contains(tagId, StringComparer.Ordinal);
 
     private static IReadOnlyList<string> ReadTagIds(CatalogDocument entry)
     {

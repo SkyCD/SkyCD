@@ -895,9 +895,7 @@
                                             VerticalAlignment="Center" />
                                 </Grid>
                                 <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                                    <TextBlock Classes="caption"
-                                               Foreground="{DynamicResource ThemeForegroundLowBrush}"
-                                               Text="{i18n:Translate {x:Static i18n:UiKeys.PluginRepositoryHint}}"
+                                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.PluginRepositoryHint}}"
                                                TextWrapping="Wrap"
                                                VerticalAlignment="Center" />
                                     <StackPanel Grid.Column="1"
@@ -1746,18 +1744,10 @@
                                    Opacity="0.8" />
 
                         <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}">
-                            <Button Content="↑"
-                                    FontSize="{DynamicResource SkyFontSubtitle}"
-                                    Width="34"
-                                    Height="28"
-                                    Command="{Binding MoveDetailsColumnUpCommand}"
-                                    ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.MoveUp}}" />
-                            <Button Content="↓"
-                                    FontSize="{DynamicResource SkyFontSubtitle}"
-                                    Width="34"
-                                    Height="28"
-                                    Command="{Binding MoveDetailsColumnDownCommand}"
-                                    ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.MoveDown}}" />
+                            <Button Content="{i18n:Translate {x:Static i18n:UiKeys.MoveUp}}"
+                                    Command="{Binding MoveDetailsColumnUpCommand}" />
+                            <Button Content="{i18n:Translate {x:Static i18n:UiKeys.MoveDown}}"
+                                    Command="{Binding MoveDetailsColumnDownCommand}" />
                         </StackPanel>
 
                         <Border Grid.Row="2"
