@@ -200,6 +200,42 @@ public class GenDescCliOperationsTests
         Assert.Equal("Movie secret", stdout.ToString().Trim());
     }
 
+    [Theory]
+    [InlineData("missing-template", "Template 'missing-template' was not found.")]
+    [InlineData("default-nfo-movie", "Template 'default-nfo-movie' has kind 'nfo', but this command requires 'description'.")]
+    public async Task DescriptionRejectsInvalidTemplatePins(string pin, string diagnostic)
+    {
+        using var workspace = new TestWorkspace();
+        using var stdout = new StringWriter();
+        using var stderr = new StringWriter();
+
+        var exit = await GenDescCliOperations.GenerateDescriptionAsync(Source(workspace), pin, "en", null, null,
+            true, stdout, stderr, Templates(workspace));
+
+        Assert.Equal(GenDescCliExitCodes.InvalidArguments, exit);
+        Assert.Empty(stdout.ToString());
+        Assert.Equal(diagnostic, stderr.ToString().TrimEnd());
+    }
+
+    [Theory]
+    [InlineData("missing-template", "Template 'missing-template' was not found.")]
+    [InlineData("default-description-movie", "Template 'default-description-movie' has kind 'description', but this command requires 'nfo'.")]
+    public async Task NfoRejectsInvalidTemplatePinsWithoutWritingOutput(string pin, string diagnostic)
+    {
+        using var workspace = new TestWorkspace();
+        using var stdout = new StringWriter();
+        using var stderr = new StringWriter();
+        var target = workspace.GetPath("result.nfo");
+
+        var exit = await GenDescCliOperations.GenerateNfoAsync(Source(workspace), target, pin, "en", null, null,
+            false, true, stdout, stderr, Templates(workspace));
+
+        Assert.Equal(GenDescCliExitCodes.InvalidArguments, exit);
+        Assert.Empty(stdout.ToString());
+        Assert.Equal(diagnostic, stderr.ToString().TrimEnd());
+        Assert.False(File.Exists(target));
+    }
+
     [Fact]
     public async Task FactOverridesFeedTheTemplate()
     {

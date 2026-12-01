@@ -196,8 +196,26 @@ internal static class GenDescCliOperations
         var mergedContext = new DescriptionEntryFacts(context.FileName, context.Extension, effectiveMime, merged);
         try
         {
-            var rendered = await GenDescRenderer.RenderAsync(GenDescTemplatePaths.LoadAndSeed(templateDirectory),
-                mergedContext, kind, language, templateId, translator);
+            var store = GenDescTemplatePaths.LoadAndSeed(templateDirectory);
+            if (templateId is not null)
+            {
+                var pinned = store.Find(templateId);
+                if (pinned is null)
+                {
+                    await stderr.WriteLineAsync($"Template '{templateId}' was not found.");
+                    return RenderAttempt.Failed(GenDescCliExitCodes.InvalidArguments);
+                }
+
+                if (!string.Equals(pinned.Kind, kind, StringComparison.OrdinalIgnoreCase))
+                {
+                    await stderr.WriteLineAsync(
+                        $"Template '{templateId}' has kind '{pinned.Kind}', but this command requires '{kind}'.");
+                    return RenderAttempt.Failed(GenDescCliExitCodes.InvalidArguments);
+                }
+            }
+
+            var rendered = await GenDescRenderer.RenderAsync(store, mergedContext, kind, language, templateId,
+                translator);
             return new RenderAttempt(sourcePath, rendered.Text, rendered, GenDescCliExitCodes.Success);
         }
         catch (Exception exception) when (exception is GenDescGenerationException or TemplateSyntaxException
