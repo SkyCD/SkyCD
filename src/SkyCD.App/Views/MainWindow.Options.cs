@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging;
 using SkyCD.App.Icons;
 using SkyCD.App.Plugins;
 using SkyCD.Core.DependencyInjection;
+using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Documents;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Runtime.Configuration;
@@ -84,6 +85,9 @@ public partial class MainWindow
         }
         e.Dialog.SetPluginMarketplace(pluginMarketplaceService);
         e.Dialog.SetPluginUninstaller(pluginUninstaller);
+        e.Dialog.RefreshAfterMarketplaceInstallAsync = () => ScanPluginsAsync(e.Dialog,
+            PluginRuntimeSynchronizer.ResolveDiscoveryPath(appOptionsRepository.GetOrCreateAppOptions().PluginPath),
+            CancellationToken.None, refreshRuntimeConsumers: true);
         e.Dialog.SetPluginPathBrowser(() => RunUiActionAsync(() => e.Dialog.BrowsePluginPathAsync(PickPluginFolderAsync)));
         // Discovery is the dialog's only slow dependency: it runs off the UI thread on commit only.
         e.Dialog.SetPluginPathScanner((pluginPath, cancellationToken) =>
@@ -178,8 +182,16 @@ public partial class MainWindow
                     // settings still apply and the failed install keeps its state for the plugin list.
                     logger.LogWarning(exception, "Applying staged plugin installs failed; the active plugin set is unchanged.");
                 }
-                pluginManager.SavePluginEnabledStates(pluginStates);
-                SyncPluginRuntimeState();
+                await pluginScanGate.WaitAsync();
+                try
+                {
+                    pluginManager.SavePluginEnabledStates(pluginStates);
+                    SyncPluginRuntimeState();
+                }
+                finally
+                {
+                    pluginScanGate.Release();
+                }
                 ApplyLanguage(options.Language);
                 if (Application.Current is App app)
                 {
@@ -379,7 +391,8 @@ public partial class MainWindow
     private async Task ScanPluginsAsync(
         OptionsDialogViewModel dialogVm,
         string pluginPath,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool refreshRuntimeConsumers = false)
     {
         try
         {
@@ -401,6 +414,11 @@ public partial class MainWindow
                 // contributed Options pages use them — otherwise a page like Locations fails with a plugin
                 // error every time the list refreshes.
                 pluginRuntimeSynchronizer.ReinjectHostApis();
+                if (refreshRuntimeConsumers)
+                {
+                    RefreshPluginRuntimeConsumers(ServiceProvider.Resolve<FileFormatManager>(),
+                        appOptionsRepository.GetOrCreateAppOptions().AiDescriptionImplementation);
+                }
                 // The runtime now reflects this folder: it is the path Cancel has to restore.
                 dialogVm.MarkPluginPathScanned(pluginPath);
                 var descriptors = pluginManager.GetPluginDescriptors();

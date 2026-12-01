@@ -38,6 +38,7 @@ public sealed class PluginInstallService(
     private readonly PluginInstallStore store = new(layout);
     private readonly PluginPackageStager stager = new(httpHandler, hostVersion,
         downloadTimeout ?? DefaultDownloadTimeout, maxPackageBytes);
+    private readonly AsyncKeyedLocker<string> requestLock = new(StringComparer.OrdinalIgnoreCase);
     private readonly AsyncKeyedLocker<string> operationLock = new(StringComparer.OrdinalIgnoreCase);
     private readonly TimeProvider clock = timeProvider ?? TimeProvider.System;
     private readonly SemaphoreSlim applyLock = new(1, 1);
@@ -50,18 +51,27 @@ public sealed class PluginInstallService(
     public PluginInstallLayout Layout => layout;
 
     /// <inheritdoc />
-    public async Task<PluginInstallResult> StageInstallAsync(PluginPackageRequest request,
-        CancellationToken cancellationToken = default)
+    public Task<PluginInstallResult> StageInstallAsync(PluginPackageRequest request,
+        CancellationToken cancellationToken = default) =>
+        InstallAsync(request, activateFresh: false, cancellationToken);
+
+    /// <summary>Installs new plugins immediately and stages replacements for later activation.</summary>
+    public Task<PluginInstallResult> InstallFreshAsync(PluginPackageRequest request,
+        CancellationToken cancellationToken = default) =>
+        InstallAsync(request, activateFresh: true, cancellationToken);
+
+    private async Task<PluginInstallResult> InstallAsync(PluginPackageRequest request, bool activateFresh,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         layout.EnsureStagingOutsidePluginRoot();
 
         var requestedId = request.NormalizedPackageId;
-        using var operationGuard = await operationLock.LockAsync(requestedId, cancellationToken)
+        using var operationGuard = await requestLock.LockAsync(requestedId, cancellationToken)
             .ConfigureAwait(false);
 
         var existingPending = store.TryReadPending(requestedId);
-        if (existingPending is not null &&
+        if (!activateFresh && existingPending is not null &&
             PluginInstallOperation.IsSameOperation(existingPending, request) &&
             IsStagedContentUsable(existingPending))
         {
@@ -95,11 +105,8 @@ public sealed class PluginInstallService(
             IDisposable? identityGuard = null;
             try
             {
-                if (!string.Equals(plan.Entry.PluginId, requestedId, StringComparison.OrdinalIgnoreCase))
-                {
-                    identityGuard = await operationLock.LockAsync(plan.Entry.PluginId, cancellationToken)
-                        .ConfigureAwait(false);
-                }
+                identityGuard = await operationLock.LockAsync(pluginId, cancellationToken)
+                    .ConfigureAwait(false);
 
                 var existingForIdentity = store.TryReadPending(plan.Entry.PluginId);
                 if (existingForIdentity is not null)
@@ -108,7 +115,9 @@ public sealed class PluginInstallService(
                         IsStagedContentUsable(existingForIdentity))
                     {
                         PluginInstallStore.TryDeleteDirectory(operationDirectory);
-                        return IdempotentResult(existingForIdentity);
+                        return activateFresh && existingForIdentity.PreviousVersion is null
+                            ? await ApplyPendingForPluginAsync(pluginId).ConfigureAwait(false)
+                            : IdempotentResult(existingForIdentity);
                     }
 
                     if (!string.Equals(existingForIdentity.PackageId, request.NormalizedPackageId,
@@ -121,8 +130,6 @@ public sealed class PluginInstallService(
                 }
 
                 var target = ResolveTarget(plan.Entry.PluginId);
-                EnsureNoConflict(request, plan, target);
-
                 var operation = new PluginInstallOperation
                 {
                     PluginId = plan.Entry.PluginId,
@@ -139,8 +146,19 @@ public sealed class PluginInstallService(
                     ClaimedPluginIds = plan.ClaimedPluginIds
                 };
 
-                StorePreparedContent(operationDirectory);
-                store.WritePending(operation);
+                lock (stagingGate)
+                {
+                    EnsureNoConflict(request, plan, target);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    StorePreparedContent(operationDirectory);
+                    store.WritePending(operation);
+                }
+
+                if (activateFresh && !target.HasOwnedReceipt)
+                {
+                    return await ApplyPendingForPluginAsync(pluginId).ConfigureAwait(false);
+                }
+
                 logger.LogInformation(
                     "Staged plugin {PluginId} version {Version}; it activates on the next host restart.",
                     operation.PluginId, operation.Version);

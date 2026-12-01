@@ -26,6 +26,18 @@
     </Design.DataContext>
 
     <Window.Styles>
+        <Style Selector="PathIcon.marketplaceSpinner">
+            <Style.Animations>
+                <Animation Duration="0:0:1" IterationCount="Infinite">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="RotateTransform.Angle" Value="0" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="RotateTransform.Angle" Value="360" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
         <!-- External links stay Buttons so Tab/Enter activate them, but render as links with the ↗ affordance. -->
         <Style Selector="Button.pluginLink">
             <Setter Property="Background" Value="Transparent" />
@@ -342,6 +354,17 @@
                                                                                Classes="caption"
                                                                                TextTrimming="CharacterEllipsis" />
                                                                 </StackPanel>
+                                                                <PathIcon Grid.Column="2"
+                                                                          Classes.marketplaceSpinner="{Binding IsBusy}"
+                                                                          IsVisible="{Binding IsBusy}"
+                                                                          Width="{DynamicResource SkySpaceLg}"
+                                                                          Height="{DynamicResource SkySpaceLg}"
+                                                                          HorizontalAlignment="Center"
+                                                                          VerticalAlignment="Center"
+                                                                          Foreground="{DynamicResource ThemeAccentBrush}"
+                                                                          Data="M 8,0 A 8,8 0 1 1 0,8 L 2,8 A 6,6 0 1 0 8,2 Z"
+                                                                          ToolTip.Tip="{Binding StatusLabel}"
+                                                                          AutomationProperties.Name="{Binding StatusLabel}" />
                                                                 <Button Grid.Column="2"
                                                                         Content="{Binding PrimaryActionLabel}"
                                                                         IsVisible="{Binding ShowPrimaryAction}"
@@ -582,9 +605,7 @@
                                            TextWrapping="Wrap" />
                             </StackPanel>
                             <StackPanel Grid.Row="1" Spacing="{DynamicResource SkySpaceSm}">
-                                <ProgressBar Height="3"
-                                             IsIndeterminate="True"
-                                             IsVisible="{Binding SelectedMarketplacePlugin.IsBusy}" />
+
                                 <TextBlock Text="{Binding SelectedMarketplacePlugin.StatusMessage}"
                                            TextWrapping="Wrap"
                                            IsVisible="{Binding SelectedMarketplacePlugin.HasStatusMessage}" />
