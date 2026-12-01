@@ -87,7 +87,8 @@ public sealed class TomlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
                     ["parentId"] = node.TryGetValue("parentId", out var parentId) ? parentId?.ToString() : null,
                     ["kind"] = node.TryGetValue("kind", out var kind) ? kind?.ToString() : null,
                     ["name"] = node.TryGetValue("name", out var name) ? name?.ToString() : null,
-                    ["sizeBytes"] = node.TryGetValue("sizeBytes", out var sizeBytes) ? sizeBytes?.ToString() : null
+                    ["sizeBytes"] = node.TryGetValue("sizeBytes", out var sizeBytes) ? sizeBytes?.ToString() : null,
+                    ["contentsState"] = node.TryGetValue("contentsState", out var state) ? state?.ToString() : null
                 })
                 .ToList();
 
@@ -138,6 +139,8 @@ public sealed class TomlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
                 if (row.TryGetValue("name", out var name) && name is not null) nodeTable["name"] = name.ToString()!;
                 if (row.TryGetValue("sizeBytes", out var sizeBytes) && sizeBytes is not null)
                     nodeTable["sizeBytes"] = sizeBytes.ToString()!;
+                if (row.TryGetValue("contentsState", out var state) && state is not null)
+                    nodeTable["contentsState"] = state.ToString()!;
 
                 array.Add(nodeTable);
             }
