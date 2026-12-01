@@ -432,6 +432,50 @@ public sealed class CliHostTests
         Assert.DoesNotContain("Command failed", error.ToString(), StringComparison.OrdinalIgnoreCase);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RelativePathArgumentsPreserveLeadingSpaces(bool convert)
+    {
+        using var workspace = new TestWorkspace();
+        const string inputName = " spaced.json";
+        const string outputName = " spaced-copy.csv";
+        const string trimmedOutputName = "spaced-copy.csv";
+        await File.WriteAllTextAsync(Path.Combine(workspace.Root, inputName),
+            """{"schemaVersion":"skycd.catalog.v1","payload":[]}""");
+        await File.WriteAllTextAsync(Path.Combine(workspace.Root, "spaced.json"), "invalid catalog");
+        await File.WriteAllTextAsync(Path.Combine(workspace.Root, trimmedOutputName), "leave this file alone");
+
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var host = new CliHost(output, error);
+        string[] args = convert
+            ? ["convert", "--in", inputName, "--out", outputName, "--in-format", "skycd-json", "--format", "skycd-csv"]
+            : ["open", inputName, "--format", "skycd-json"];
+
+        var originalDirectory = Directory.GetCurrentDirectory();
+        try
+        {
+            Directory.SetCurrentDirectory(workspace.Root);
+            var expectedPath = Path.GetFullPath(convert ? outputName : inputName);
+            var result = await host.TryRunAsync(args);
+
+            Assert.True(result.Handled);
+            Assert.Equal(CliExitCodes.Success, result.ExitCode);
+            Assert.Empty(error.ToString());
+            Assert.Contains(expectedPath, output.ToString(), StringComparison.Ordinal);
+            if (convert)
+            {
+                Assert.True(File.Exists(expectedPath));
+                Assert.Equal("leave this file alone", await File.ReadAllTextAsync(trimmedOutputName));
+            }
+        }
+        finally
+        {
+            Directory.SetCurrentDirectory(originalDirectory);
+        }
+    }
+
     [Fact]
     public async Task PluginsList_ReturnsSuccess()
     {
