@@ -200,6 +200,11 @@ public partial class MainWindow
 
     private static void CopyProperties(SkyCD.Documents.Collections.PropertiesCollection target, object rawProps)
     {
+        if (rawProps is JsonElement { ValueKind: JsonValueKind.String } text)
+        {
+            rawProps = text.GetString() ?? string.Empty;
+        }
+
         if (rawProps is JsonElement json && json.ValueKind == JsonValueKind.Object)
         {
             foreach (var prop in json.EnumerateObject())
