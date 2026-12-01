@@ -62,7 +62,16 @@ public partial class SplitEditor : UserControl
         }
     }
 
-    private void OnCloseClicked(object? sender, RoutedEventArgs e) => CloseHostWindow();
+    private void OnCancelClicked(object? sender, RoutedEventArgs e)
+    {
+        if (boundViewModel is { IsBusy: true } viewModel)
+        {
+            viewModel.CancelCommand.Execute(null);
+            return;
+        }
+
+        CloseHostWindow();
+    }
 
     private void CloseHostWindow()
     {

@@ -8,8 +8,7 @@ namespace SkyCD.Plugin.Feature.Split.Tests;
 
 /// <summary>
 /// Issue #1310: the split form is plugin content embedded in a host-owned window. The host sizes and closes
-/// the window; the form only lays out its options, the format picker and the progress row, so it never grows
-/// or clips while a split runs.
+/// the window; the wizard lays out its settings, navigation and progress inside that window.
 /// </summary>
 public sealed class SplitEditorLayoutTests
 {
@@ -48,7 +47,7 @@ public sealed class SplitEditorLayoutTests
     }
 
     [Fact]
-    public void Actions_OfferSplitCancelAndClose()
+    public void WizardOffersBackNextSplitAndCancel()
     {
         var buttons = ReadSplitEditor().Descendants(Avalonia + "Button").ToArray();
 
@@ -56,10 +55,22 @@ public sealed class SplitEditorLayoutTests
             (string?)button.Attribute("Command") == "{Binding SplitCommand}");
         Assert.Equal("True", split.Attribute("IsDefault")?.Value);
 
-        Assert.Single(buttons, button =>
-            (string?)button.Attribute("Command") == "{Binding CancelCommand}");
-        Assert.Single(buttons, button =>
+        Assert.Single(buttons, button => (string?)button.Attribute("Command") == "{Binding BackCommand}");
+        var next = Assert.Single(buttons, button =>
+            (string?)button.Attribute("Command") == "{Binding NextCommand}");
+        Assert.Equal("True", next.Attribute("IsDefault")?.Value);
+        var cancel = Assert.Single(buttons, button =>
             (string?)button.Attribute("IsCancel") == "True");
+        Assert.Equal("OnCancelClicked", cancel.Attribute("Click")?.Value);
+    }
+
+    [Fact]
+    public void WizardShowsEntryCountWithoutSourceCatalogLabels()
+    {
+        var xaml = ReadSplitEditor().ToString();
+        Assert.Contains("{Binding EntrySummary}", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("SourceCatalog", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("{Binding SourceName}", xaml, StringComparison.Ordinal);
     }
 
     private static XElement ReadSplitEditor()
