@@ -183,7 +183,11 @@ public class SplitDialogViewModelTests
             PartSize = "120",
             PartSizeUnit = "Bytes"
         };
-        viewModel.CloseRequested += () => closed++;
+        viewModel.CloseRequested += () =>
+        {
+            Assert.False(viewModel.IsBusy);
+            closed++;
+        };
 
         await viewModel.SplitCommand.ExecuteAsync(null);
 
