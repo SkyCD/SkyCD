@@ -66,7 +66,8 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
         var seenNamesByFolder = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         var contextsByFolder = new Dictionary<string, PluginLoadContext>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var entryPath in PluginEntryScanner.FindEntryAssemblyPaths(directory, resolver, cancellationToken))
+        foreach (var (entryPath, moduleVersionId) in PluginEntryScanner.FindEntryAssemblies(
+                     directory, resolver, cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
             var folder = Path.GetDirectoryName(entryPath) ?? directory;
@@ -82,12 +83,11 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
                 continue;
             }
 
-            // A test host has already loaded this assembly into the default context. Reuse that
-            // instance so static test seams stay attached to the types the host invokes. A second
-            // copy in a collectible context would have its own statics and would hide injected
-            // failures. Installed plugins are not already loaded, so they still get their own context.
+            // Reuse a host-loaded copy of this exact build so test seams keep the same static state.
+            // A different build with the same assembly name still needs its own context.
             var alreadyLoaded = AssemblyLoadContext.Default.Assemblies.FirstOrDefault(assembly =>
-                string.Equals(assembly.GetName().Name, assemblyName, StringComparison.OrdinalIgnoreCase));
+                string.Equals(assembly.GetName().Name, assemblyName, StringComparison.OrdinalIgnoreCase) &&
+                assembly.ManifestModule.ModuleVersionId == moduleVersionId);
             if (alreadyLoaded is not null)
             {
                 assemblies.Add(alreadyLoaded);
