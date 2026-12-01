@@ -128,6 +128,17 @@ public sealed class ModalExtensionManager(IEnumerable<IModalPluginCapability> mo
                 };
             }
 
+            if (result.Canceled)
+            {
+                return result;
+            }
+
+            if (!result.Success)
+            {
+                PluginFailure.Publish(resolved.Capability.GetType(), "modal", new PluginOperationFailedException());
+                return result;
+            }
+
             var outputError = ValidatePayload("Output", modal.OutputContract, result.Output);
             if (outputError is not null)
             {
@@ -136,11 +147,6 @@ public sealed class ModalExtensionManager(IEnumerable<IModalPluginCapability> mo
                     Success = false,
                     Error = outputError
                 };
-            }
-
-            if (!result.Success && !result.Canceled)
-            {
-                PluginFailure.Publish(resolved.Capability.GetType(), "modal", new PluginOperationFailedException());
             }
 
             return result;
