@@ -388,28 +388,32 @@ public partial class MainWindow
             var loaded = false;
             try
             {
-                reloadedViewModel = await new CatalogLoadService(window.fileFormatManager).LoadAsync(localPath, (payload, importProgress) =>
-                {
-                    var entries = ExtractCatalogEntries(payload);
-                    DatabaseGate.InBatch(window.catalogRepository.Collection.Database, () =>
+                reloadedViewModel = await CatalogScopeLifecycle.LoadAndResetForDifferentCatalogAsync(
+                    () => new CatalogLoadService(window.fileFormatManager).LoadAsync(localPath, (payload, importProgress) =>
                     {
-                        ReplaceCatalogContent(entries, importProgress);
-                    });
+                        var entries = ExtractCatalogEntries(payload);
+                        DatabaseGate.InBatch(window.catalogRepository.Collection.Database, () =>
+                        {
+                            ReplaceCatalogContent(entries, importProgress);
+                        });
 
-                    // The plugin sees the entries after they are written, so its own storage and warnings stay
-                    // a plugin concern; the host only folds the warnings into the status line.
-                    var byId = entries
-                        .GroupBy(static entry => entry.Id, StringComparer.Ordinal)
-                        .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.Ordinal);
-                    var imported = entries.Select(entry => CatalogApiAdapter.Project(entry, byId)).ToArray();
-                    importWarnings = ServiceProvider.Resolve<CatalogImportExtensionManager>()
-                        .RunAsync(imported, TimeSpan.FromSeconds(30))
-                        .GetAwaiter()
-                        .GetResult()
-                        .Warnings;
-                    importProgress.Report(90);
-                    return new MainWindowViewModel(window.repositoryManager);
-                }, progress);
+                        // The plugin sees the entries after they are written, so its own storage and warnings stay
+                        // a plugin concern; the host only folds the warnings into the status line.
+                        var byId = entries
+                            .GroupBy(static entry => entry.Id, StringComparer.Ordinal)
+                            .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.Ordinal);
+                        var imported = entries.Select(entry => CatalogApiAdapter.Project(entry, byId)).ToArray();
+                        importWarnings = ServiceProvider.Resolve<CatalogImportExtensionManager>()
+                            .RunAsync(imported, TimeSpan.FromSeconds(30))
+                            .GetAwaiter()
+                            .GetResult()
+                            .Warnings;
+                        importProgress.Report(90);
+                        return new MainWindowViewModel(window.repositoryManager);
+                    }, progress),
+                    previousCatalogPath,
+                    localPath,
+                    window.virtualCollectionRepository);
                 reloadedViewModel.RefreshPluginMenuServices(ServiceProvider.Resolve<MenuExtensionManager>());
                 reloadedViewModel.RefreshCatalogFeatureServices(ServiceProvider.Resolve<CatalogFeatureExtensionManager>());
                 reloadedViewModel.RefreshMediaServices(ServiceProvider.Resolve<MediaExtensionManager>(),
