@@ -448,9 +448,11 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         // OK commits the field like Enter does; the plugin pages below must reflect the typed folder.
         await CommitPluginPathAsync();
         if (disposed) return;
-        var pluginSettings = await PreparePluginSettingsAsync();
-        if (pluginSettings is null || disposed) return;
+        var pluginSettings = new Dictionary<string, IReadOnlyDictionary<string, string?>>(StringComparer.OrdinalIgnoreCase);
+        var deferredSettings = new List<OptionsSettingCategory>();
+        if (!await PreparePluginSettingsAsync(pluginSettings, deferredSettings) || disposed) return;
         if (!SavePluginSettings(pluginSettings)) return;
+        if (!CommitDeferredPluginSettings(deferredSettings)) return;
         if (GetChangedToolbarLayouts() is { Count: > 0 } toolbarLayouts)
         {
             ToolbarLayoutApplied?.Invoke(this, new ToolbarLayoutAppliedEventArgs { Layouts = toolbarLayouts });

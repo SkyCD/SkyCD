@@ -30,6 +30,7 @@ using SkyCD.Plugin.Sample.Config;
 using SkyCD.Presentation.Marketplace;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
+using SkyCD.UI.Configuration;
 using SkyCD.UI.Localization;
 using Xunit;
 using SkyCD.Plugin.Metadata.Audio.AudioCD.Configuration;
@@ -629,6 +630,45 @@ public sealed class PluginOptionsTests : IDisposable
         reopened.SelectedSettingCategory = TestCategory(reopened);
         await reopened.SelectedPluginPage!.LoadAsync();
         Assert.Equal("changed", Assert.IsType<TextBox>(reopened.SelectedPluginPage.Content).Text);
+    }
+
+    [AvaloniaFact]
+    public async Task Save_CommitsDeferredSettingsOnlyAfterLaterPagesAccept()
+    {
+        using var vm = CreateViewModel();
+        var categories = vm.SettingCategories.ToList();
+        var earlier = categories.Single(c => c.PluginPage?.Registration.PluginId == "SkyCD.Plugin.Sample.Configuration");
+        var later = TestCategory(vm);
+        Assert.True(categories.IndexOf(earlier) < categories.IndexOf(later));
+        var earlierPage = earlier.PluginPage!;
+        await earlierPage.LoadAsync();
+        var deferred = new DeferredSettingsView();
+        earlierPage.Content = deferred;
+        await later.PluginPage!.LoadAsync();
+
+        OptionsTestCapability.Invalid = true;
+        await vm.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.False(vm.DialogAccepted);
+        Assert.Equal(later.Id, vm.SelectedSettingCategory?.Id);
+        Assert.Equal(0, deferred.CommitCount);
+
+        OptionsTestCapability.Invalid = false;
+        await vm.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.True(vm.DialogAccepted);
+        Assert.Equal(1, deferred.CommitCount);
+    }
+
+    private sealed class DeferredSettingsView : Border, IDeferredPluginSettings
+    {
+        public int CommitCount { get; private set; }
+
+        public string? CommitPreparedSettings()
+        {
+            CommitCount++;
+            return null;
+        }
     }
 
     [AvaloniaFact]
