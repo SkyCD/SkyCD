@@ -280,6 +280,7 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
 
         if (!TryBuildQuery(out var query, out var invalid))
         {
+            ClearResults();
             StatusText = invalid ?? LocalizationService.Current.Get(TextKeys.AdvancedFindHint);
             return;
         }

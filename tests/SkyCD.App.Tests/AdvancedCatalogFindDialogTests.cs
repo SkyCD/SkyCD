@@ -79,6 +79,24 @@ public sealed class AdvancedCatalogFindDialogTests
     }
 
     [Fact]
+    public async Task InvalidSearch_ClearsPreviousResultsAndDisablesOpening()
+    {
+        using var vm = Create([Doc("a", name: "alpha.txt"), Doc("b", name: "beta.txt")], _ => { });
+        var filter = Row(AdvancedCatalogField.Name, AdvancedCatalogOperator.Contains, "alpha");
+        vm.Filters.Add(filter);
+        await vm.SearchAsync();
+        Assert.True(vm.HasSelectedResult);
+
+        filter.ValueText = string.Empty;
+        await vm.SearchAsync();
+
+        Assert.Empty(vm.Results);
+        Assert.Null(vm.SelectedResult);
+        Assert.False(vm.HasSelectedResult);
+        Assert.Contains("comparison value is required", vm.StatusText);
+    }
+
+    [Fact]
     public async Task OrCombination_ReturnsUnion()
     {
         var documents = new[]
