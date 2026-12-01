@@ -131,7 +131,7 @@ public static class WebDavRemoteListingMapper
     }
 
     private static bool IsCatalogName(string name) =>
-        !string.IsNullOrWhiteSpace(name) &&
+        !string.IsNullOrEmpty(name) &&
         name is not "." and not ".." &&
         name.IndexOfAny(['/', '\\', '\0']) < 0;
 }

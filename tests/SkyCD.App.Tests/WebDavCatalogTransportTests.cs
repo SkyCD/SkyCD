@@ -141,6 +141,24 @@ public sealed class WebDavCatalogTransportTests
     }
 
     [Fact]
+    public void ListDirectory_SpaceOnlyName_PreservesNamePathAndMetadata()
+    {
+        using var handler = new FakeWebDavHandler(_ =>
+            Multistatus(ListingBody.Replace("file%20one.txt", "%20", StringComparison.Ordinal)));
+        var connector = Connector(handler);
+
+        using var session = connector.Connect(Location(2121), Credentials(), CancellationToken.None);
+        var entries = session.ListDirectory("/pub/docs");
+
+        var file = Assert.Single(entries, entry => !entry.IsDirectory);
+        Assert.Equal(" ", file.Name);
+        Assert.Equal("/pub/docs/ ", file.FullName);
+        Assert.Equal(42, file.Size);
+        Assert.Equal(new DateTime(2024, 5, 6, 7, 8, 9, DateTimeKind.Utc), file.ModifiedUtc);
+        Assert.Equal(2, entries.Count);
+    }
+
+    [Fact]
     public void ListDirectory_RedirectedCollection_UsesTheFinalRequestUri()
     {
         using var handler = new FakeWebDavHandler(request =>
