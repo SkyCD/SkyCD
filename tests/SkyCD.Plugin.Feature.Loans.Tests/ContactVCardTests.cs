@@ -8,6 +8,29 @@ namespace SkyCD.Plugin.Feature.Loans.Tests;
 public sealed class ContactVCardTests
 {
     [Theory]
+    [InlineData("foo:bar")]
+    [InlineData("foo;bar:baz")]
+    public void Parse_PreservesValuesAfterQuotedParameterColons(string parameter)
+    {
+        var input = $"""
+            BEGIN:VCARD
+            VERSION:3.0
+            N:Doe;Jane;;;
+            FN:Jane Doe
+            EMAIL;TYPE=INTERNET;X-DETAIL="{parameter}":jane@example.com
+            TEL;X-DETAIL="{parameter}";TYPE=FAX:+1 555 0101
+            URL;X-DETAIL="{parameter}":https://example.com/jane
+            END:VCARD
+            """;
+
+        var contact = Assert.Single(VCardCodec.Parse(input));
+
+        Assert.Equal("jane@example.com", contact.Email);
+        Assert.Equal("+1 555 0101", contact.Fax);
+        Assert.Equal("https://example.com/jane", contact.WebPage);
+    }
+
+    [Theory]
     [InlineData("City Archives;Collections;Audio;Restoration", "City Archives, Collections, Audio, Restoration")]
     [InlineData(@"City\; Archives;;Audio;Restoration\\Lab", @"City; Archives, Audio, Restoration\Lab")]
     public void Parse_PreservesAllOrganizationUnits(string organization, string expected)
@@ -31,6 +54,48 @@ public sealed class ContactVCardTests
         var contact = Assert.Single(VCardCodec.Parse(input));
         Assert.Equal(displayName, contact.DisplayName);
         Assert.Contains("FN:" + encodedName, VCardCodec.Write([contact]));
+    }
+
+    [Fact]
+    public void Write_ExportsMultiplePhoneAndFaxNumbersAsSeparateProperties()
+    {
+        const string input = """
+            BEGIN:VCARD
+            VERSION:3.0
+            N:Doe;Jane;;;
+            FN:Jane Doe
+            TEL;TYPE=WORK,VOICE:+1 555 0100
+            TEL;TYPE=HOME,VOICE:+1 555 0199
+            TEL;TYPE=FAX:+1 555 0101
+            TEL;TYPE=FAX:+1 555 0102
+            END:VCARD
+            """;
+
+        var exported = VCardCodec.Write([Assert.Single(VCardCodec.Parse(input))]);
+        var telephoneLines = exported.Split('\n').Select(line => line.TrimEnd('\r'))
+            .Where(line => line.StartsWith("TEL;")).ToArray();
+
+        Assert.Equal(["TEL;TYPE=voice:+1 555 0100", "TEL;TYPE=voice:+1 555 0199",
+            "TEL;TYPE=fax:+1 555 0101", "TEL;TYPE=fax:+1 555 0102"], telephoneLines);
+    }
+
+    [Fact]
+    public void Parse_PreservesTelephoneUriExtensions()
+    {
+        const string input = """
+            BEGIN:VCARD
+            VERSION:4.0
+            N:Doe;Jane;;;
+            FN:Jane Doe
+            TEL;VALUE=uri;TYPE=work,voice:tel:+1-202-555-0100;ext=109
+            TEL;VALUE=uri;TYPE=fax:tel:+1-202-555-0101;EXT=42
+            END:VCARD
+            """;
+
+        var contact = Assert.Single(VCardCodec.Parse(input));
+
+        Assert.Equal("+1-202-555-0100 ext. 109", contact.Phone);
+        Assert.Equal("+1-202-555-0101 ext. 42", contact.Fax);
     }
 
     [Fact]
@@ -66,6 +131,27 @@ public sealed class ContactVCardTests
         Assert.Equal("xmpp:jane@example.com", contact.Messenger);
         Assert.Equal("1 Main St, Springfield, IL, 62701, USA", contact.Address);
         Assert.Equal("Met at conference\nFollow up", contact.Comments);
+    }
+
+    [Fact]
+    public void Write_ExportsImportedEmailAddressesAsSeparateProperties()
+    {
+        const string input = """
+            BEGIN:VCARD
+            VERSION:3.0
+            FN:Jane Doe
+            N:Doe;Jane;;;
+            EMAIL;TYPE=WORK:jane@example.com
+            EMAIL;TYPE=HOME:jane@example.net
+            END:VCARD
+            """;
+
+        var contact = Assert.Single(VCardCodec.Parse(input));
+        var output = VCardCodec.Write([contact]);
+
+        Assert.Equal(["EMAIL:jane@example.com", "EMAIL:jane@example.net"],
+            output.Split('\n').Select(line => line.TrimEnd('\r')).Where(line => line.StartsWith("EMAIL:")));
+        Assert.Equal("jane@example.com, jane@example.net", Assert.Single(VCardCodec.Parse(output)).Email);
     }
 
     [Fact]

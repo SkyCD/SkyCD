@@ -13,6 +13,24 @@ namespace SkyCD.Plugin.Host.Tests;
 
 public class YamlCatalogPluginTests
 {
+    [Theory]
+    [InlineData("schemaVersion: skycd.catalog.v1\nschemaVersion: skycd.catalog.v1\npayload: []", "schemaVersion")]
+    [InlineData("schemaVersion: skycd.catalog.v1\npayload:\n  - nodeId: '1'\n    name: First\n    name: Second", "name")]
+    public async Task ReadAsync_RejectsDuplicateMappingKeys(string yaml, string key)
+    {
+        await using var source = new MemoryStream(Encoding.UTF8.GetBytes(yaml));
+
+        var result = await new YamlCatalogPlugin().ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "skycd-yaml",
+            Source = source
+        });
+
+        Assert.False(result.Success);
+        Assert.Contains("duplicate", result.Error, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(key, result.Error, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void GetOpenAndSaveFormats_ExposesYamlExtensions()
     {
@@ -93,20 +111,47 @@ public class YamlCatalogPluginTests
         Assert.Equal(name, row["name"]);
     }
 
-    [Fact]
-    public async Task ReadAsync_ReturnsTypedError_ForUnsupportedConstructs()
+    [Theory]
+    [InlineData("notes*archive.txt")]
+    [InlineData("prefix <<: suffix")]
+    [InlineData("<<")]
+    public async Task ReadAndWriteAsync_PreservesLiteralYamlMarkersInNames(string name)
     {
-        const string unsupported = """
-                                   defaults: &defaults
-                                     name: Root
-                                   schemaVersion: skycd.catalog.v1
-                                   payload:
-                                     - <<: *defaults
-                                       nodeId: "1"
-                                       parentId: ""
-                                       kind: folder
-                                       sizeBytes: "0"
-                                   """;
+        var service = CreateService();
+        await using var target = new MemoryStream();
+        var writeResult = await service.WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "skycd-yaml",
+            Target = target,
+            Payload = new List<Dictionary<string, object?>>
+            {
+                new() { ["nodeId"] = "file", ["kind"] = "file", ["name"] = name }
+            }
+        });
+
+        Assert.True(writeResult.Success);
+        target.Position = 0;
+        var readResult = await service.ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "skycd-yaml",
+            Source = target
+        });
+
+        Assert.True(readResult.Success);
+        var rows = Assert.IsType<List<Dictionary<string, object?>>>(readResult.Payload);
+        Assert.Equal(name, Assert.Single(rows)["name"]);
+    }
+
+    [Theory]
+    [InlineData("{name: *defaults}")]
+    [InlineData("{<< : {name: Root}}")]
+    public async Task ReadAsync_ReturnsTypedError_ForUnsupportedConstructs(string row)
+    {
+        var unsupported = $"""
+                           schemaVersion: skycd.catalog.v1
+                           payload:
+                             - {row}
+                           """;
         var service = CreateService();
         await using var source = new MemoryStream(Encoding.UTF8.GetBytes(unsupported));
 

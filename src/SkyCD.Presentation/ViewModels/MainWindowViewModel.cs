@@ -379,7 +379,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         foreach (var node in GetTreeNodes()) treeNodes.Add(node);
 
         var allTreeNodes = FlattenNodes(TreeNodes).ToArray();
-        treeNodesByKey = allTreeNodes.ToDictionary(static node => node.Key, StringComparer.OrdinalIgnoreCase);
+        treeNodesByKey = allTreeNodes.ToDictionary(static node => node.Key, StringComparer.Ordinal);
         RebuildMenuItems();
         SelectedTreeNode = TreeNodes.FirstOrDefault();
         RefreshBrowserItemsForSelection();
@@ -1341,7 +1341,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         foreach (var node in BuildTreeNodesFromEntries(inMemoryCatalogEntries)) treeNodes.Add(node);
 
         var allTreeNodes = FlattenNodes(TreeNodes).ToArray();
-        treeNodesByKey = allTreeNodes.ToDictionary(static node => node.Key, StringComparer.OrdinalIgnoreCase);
+        treeNodesByKey = allTreeNodes.ToDictionary(static node => node.Key, StringComparer.Ordinal);
         RebuildMenuItems();
         SelectedTreeNode = TreeNodes.FirstOrDefault();
         RefreshBrowserItemsForSelection();
@@ -1878,6 +1878,24 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         return values.ToArray();
+    }
+
+    public string? ResolveAddToListParentId(AddToListTargetPlacement placement, string? targetParentId)
+    {
+        if (placement == AddToListTargetPlacement.NewMedia)
+        {
+            return null;
+        }
+
+        var parentId = targetParentId ?? DropDestination.LibraryRootId;
+        if (parentId != DropDestination.LibraryRootId)
+        {
+            return parentId;
+        }
+
+        var library = catalogRepository?.Get(parentId)
+            ?? inMemoryCatalogEntries?.Find(entry => entry.Id == parentId);
+        return library is not null && IsTreeVisibleType(library) ? parentId : null;
     }
 
     public IReadOnlyList<CatalogDocument> GetAllCatalogEntries() =>
@@ -3669,7 +3687,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         foreach (var node in nodes)
         {
-            if (node.Children.Any(child => string.Equals(child.Key, childKey, StringComparison.OrdinalIgnoreCase)))
+            if (node.Children.Any(child => string.Equals(child.Key, childKey, StringComparison.Ordinal)))
             {
                 return node;
             }
@@ -3719,7 +3737,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         var expandedKeys = FlattenNodes(TreeNodes)
             .Where(static node => node.IsExpanded)
             .Select(static node => node.Key)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            .ToHashSet(StringComparer.Ordinal);
 
         treeNodes.Clear();
         foreach (var node in GetTreeNodes()) treeNodes.Add(node);
@@ -3733,8 +3751,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         treeNodesByKey = allTreeNodes
-            .GroupBy(static node => node.Key, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.OrdinalIgnoreCase);
+            .GroupBy(static node => node.Key, StringComparer.Ordinal)
+            .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.Ordinal);
         OnPropertyChanged(nameof(TreeNodes));
 
         if (targetKey is not null && treeNodesByKey.TryGetValue(targetKey, out var matchedNode))
@@ -6526,15 +6544,20 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var created = collectionService.CreateDynamicCollection(
+        var (collection, created) = collectionService.FindOrCreateSavedSearch(
             LocalizationService.Current.Format(TextKeys.SavedSearchCollectionName, text),
             BuildQuickFindCollectionQuery(text));
-        undoManager?.RecordCollectionCreated(collectionRepository, created);
-        MarkCatalogEdited(isUndoRecorded: true);
-        UpdateUndoRedoState();
-        RefreshCollectionsMenuItems();
-        StatusText = LocalizationService.Current.Format(TextKeys.CollectionSavedSearchCreated, created.Name);
-        ShowOptions(OptionsDialogViewModel.CollectionsCategoryId, created.Id);
+        if (created)
+        {
+            undoManager?.RecordCollectionCreated(collectionRepository, collection);
+            MarkCatalogEdited(isUndoRecorded: true);
+            UpdateUndoRedoState();
+            RefreshCollectionsMenuItems();
+        }
+
+        StatusText = LocalizationService.Current.Format(
+            created ? TextKeys.CollectionSavedSearchCreated : TextKeys.CollectionSavedSearchOpened, collection.Name);
+        ShowOptions(OptionsDialogViewModel.CollectionsCategoryId, collection.Id);
     }
 
     private AdvancedCatalogQuery BuildQuickFindCollectionQuery(string text)

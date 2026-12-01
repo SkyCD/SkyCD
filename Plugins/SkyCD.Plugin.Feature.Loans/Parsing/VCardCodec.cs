@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net.Mail;
 using System.Text;
 using SkyCD.Plugin.EncodingProfiles;
 using SkyCD.Plugin.Feature.Loans.Models;
@@ -99,9 +100,44 @@ public static class VCardCodec
         return builder.ToString();
     }
 
+    private static int FindUnquotedSeparator(string text, char separator, int start = 0)
+    {
+        var quoted = false;
+        for (var index = start; index < text.Length; index++)
+        {
+            if (text[index] == '"')
+            {
+                quoted = !quoted;
+            }
+            else if (!quoted && text[index] == separator)
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    private static IEnumerable<string> SplitParameters(string parameters)
+    {
+        var start = 0;
+        while (start < parameters.Length)
+        {
+            var end = FindUnquotedSeparator(parameters, ';', start);
+            if (end < 0)
+            {
+                yield return parameters[start..];
+                yield break;
+            }
+
+            yield return parameters[start..end];
+            start = end + 1;
+        }
+    }
+
     private static bool IsProperty(string line, string name)
     {
-        var colon = line.IndexOf(':');
+        var colon = FindUnquotedSeparator(line, ':');
         if (colon <= 0)
         {
             return false;
@@ -116,7 +152,7 @@ public static class VCardCodec
     private static bool TryNormalizeProperty(string line, out string normalized)
     {
         normalized = line;
-        var colon = line.IndexOf(':');
+        var colon = FindUnquotedSeparator(line, ':');
         if (colon <= 0)
         {
             return false;
@@ -139,10 +175,29 @@ public static class VCardCodec
             return false;
         }
 
+        // vCardLib splits at the first colon. Omit parameters whose quoted values
+        // contain colons so it can deserialize the property value.
+        if (parameters.Contains(':'))
+        {
+            parameters = string.Join(";", SplitParameters(parameters).Where(parameter => !parameter.Contains(':')));
+        }
+
         if (IsQuotedPrintable(parameters))
         {
             value = EscapeNewlines(DecodeQuotedPrintable(parameters, value));
             parameters = RemoveParameters(parameters, "ENCODING", "CHARSET");
+        }
+
+        if (name == "TEL" && value.StartsWith("tel:", StringComparison.OrdinalIgnoreCase))
+        {
+            var parts = value[4..].Split(';');
+            var extension = parts.Skip(1).FirstOrDefault(part =>
+                part.Length > 4 && part.StartsWith("ext=", StringComparison.OrdinalIgnoreCase));
+            if (extension is not null)
+            {
+                value = $"{parts[0]} ext. {extension[4..]}";
+                parameters = RemoveParameters(parameters, "VALUE=");
+            }
         }
 
         normalized = parameters.Length == 0
@@ -276,19 +331,19 @@ public static class VCardCodec
                 : new Organization(contact.Company, null, null)
         };
 
-        if (!string.IsNullOrWhiteSpace(contact.Phone))
+        foreach (var number in contact.Phone.Split(", ", StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
         {
-            card.PhoneNumbers.Add(new TelephoneNumber(contact.Phone, TelephoneNumberType.Voice));
+            card.PhoneNumbers.Add(new TelephoneNumber(number, TelephoneNumberType.Voice));
         }
 
-        if (!string.IsNullOrWhiteSpace(contact.Fax))
+        foreach (var number in contact.Fax.Split(", ", StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
         {
-            card.PhoneNumbers.Add(new TelephoneNumber(contact.Fax, TelephoneNumberType.Fax));
+            card.PhoneNumbers.Add(new TelephoneNumber(number, TelephoneNumberType.Fax));
         }
 
-        if (!string.IsNullOrWhiteSpace(contact.Email))
+        foreach (var email in GetEmailValues(contact.Email))
         {
-            card.EmailAddresses.Add(new EmailAddress(contact.Email));
+            card.EmailAddresses.Add(new EmailAddress(email));
         }
 
         if (!string.IsNullOrWhiteSpace(contact.Address))
@@ -302,6 +357,33 @@ public static class VCardCodec
         }
 
         return card;
+    }
+
+    private static IEnumerable<string> GetEmailValues(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return [];
+        }
+
+        if (value.Contains(','))
+        {
+            var addresses = new MailAddressCollection();
+            try
+            {
+                addresses.Add(value);
+                if (addresses.Count > 1)
+                {
+                    return addresses.Select(static address => address.Address);
+                }
+            }
+            catch (FormatException)
+            {
+                // Keep free-form values from existing contacts.
+            }
+        }
+
+        return [value];
     }
 
     private static string FormatName(Name? name)

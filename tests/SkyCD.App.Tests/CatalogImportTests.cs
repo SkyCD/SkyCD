@@ -12,6 +12,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
+using SkyCD.Plugin.FileFormat.Json;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
@@ -43,6 +44,62 @@ public sealed class CatalogImportTests
         Assert.Equal(1536L, leaf.Size);
         Assert.Equal(CatalogDocumentType.File, leaf.Type);
         Persist(documents);
+    }
+
+    [Fact]
+    public async Task LegacyImportPreservesCaseSensitiveHttpsPathsUnderOneHost()
+    {
+        const string catalog = """
+                               https://example.com/Archive/Report.pdf
+                               https://example.com/archive/report.pdf
+                               https://example.com/archive/summary.pdf
+                               https://EXAMPLE.COM/archive/summary.pdf
+                               """;
+        await using var source = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(catalog));
+        var result = await new LegacyScdPlugin().ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "legacy-scd",
+            Source = source
+        });
+        Assert.True(result.Success, result.Error);
+
+        var documents = Extract(result.Payload!);
+        var host = Assert.Single(documents, entry => entry.Type == CatalogDocumentType.NetworkFolder);
+        Assert.Equal("example.com", host.Name);
+        var resources = documents.Where(entry => entry.Type == CatalogDocumentType.NetworkResource).ToArray();
+        Assert.Equal(3, resources.Length);
+        Assert.All(resources, entry => Assert.Equal(host.Id, entry.ParentId));
+        Assert.Contains(resources, entry => entry.Name == "https://example.com/Archive/Report.pdf");
+        Assert.Contains(resources, entry => entry.Name == "https://example.com/archive/report.pdf");
+        Assert.Contains(resources, entry => entry.Name.EndsWith("/archive/summary.pdf", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Import_JsonConversionPreservesLegacyPathEntries()
+    {
+        var json = new JsonCatalogPlugin();
+        await using var source = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Fixtures", "text-sample.scd"));
+        var legacy = await new LegacyScdPlugin().ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "legacy-scd",
+            Source = source
+        });
+        Assert.True(legacy.Success, legacy.Error);
+        await using var converted = new MemoryStream();
+        var write = await json.WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "skycd-json",
+            Target = converted,
+            Payload = legacy.Payload!
+        });
+        Assert.True(write.Success, write.Error);
+        converted.Position = 0;
+        var read = await json.ReadAsync(new FileFormatReadRequest { FormatId = "skycd-json", Source = converted });
+        Assert.True(read.Success, read.Error);
+
+        Assert.Equal(
+            Extract(legacy.Payload!).Select(entry => (entry.Id, entry.ParentId, entry.Name, entry.Type, entry.Size)),
+            Extract(read.Payload!).Select(entry => (entry.Id, entry.ParentId, entry.Name, entry.Type, entry.Size)));
     }
 
     [Fact]

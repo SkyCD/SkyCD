@@ -43,6 +43,31 @@ public sealed class SplitPlannerTests
     }
 
     [Fact]
+    public async Task Split_JsonPartsKeepLocalParentsAndPromoteEntriesWithMissingParents()
+    {
+        using var workspace = new TestWorkspace();
+        var catalog = new TestCatalog([
+            new CatalogDocument { Id = "root", Name = "Root", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "file", ParentId = "root", Name = "First.txt" },
+            new CatalogDocument { Id = "child", ParentId = "root", Name = "Nested", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "leaf", ParentId = "child", Name = "Second.txt" }
+        ]);
+        var request = Request(workspace.Root, "part #N.json", TestCatalog.JsonFormatId, maxEntries: 2);
+
+        var result = await Planner(catalog).SplitAsync(catalog.Entries(), request, _ => Task.FromResult(true));
+        var rows = await ReadJsonBackAsync(catalog, result.Parts);
+
+        Assert.Equal([null, "root", null, "child"], rows.Select(row => row.GetProperty("parentId").GetString()));
+        Assert.Equal("root", catalog.Documents[2].ParentId);
+
+        var singleEntryParts = await Planner(catalog).SplitAsync(catalog.Entries(),
+            Request(workspace.Root, "single #N.json", TestCatalog.JsonFormatId, maxEntries: 1),
+            _ => Task.FromResult(true));
+        Assert.All(await ReadJsonBackAsync(catalog, singleEntryParts.Parts),
+            row => Assert.Equal(JsonValueKind.Null, row.GetProperty("parentId").ValueKind));
+    }
+
+    [Fact]
     public async Task Split_LegacyScdKeepsEntryBoundariesAndReopens()
     {
         using var workspace = new TestWorkspace();
@@ -165,6 +190,27 @@ public sealed class SplitPlannerTests
             _ => Task.FromResult(true), new CancelAfterFirstPart(cancellation), cancellation.Token));
 
         Assert.Empty(Directory.GetFileSystemEntries(output));
+    }
+
+    [Fact]
+    public async Task Split_PreservesAFileCreatedAfterPreflightAndRollsBackItsOwnParts()
+    {
+        using var workspace = new TestWorkspace();
+        var catalog = SampleCatalog();
+        var output = workspace.CreateDirectory("parts");
+        var firstPart = Path.Combine(output, "part 1.scd");
+        var competingFile = Path.Combine(output, "part 2.scd");
+        const string sentinel = "new external file";
+        var progress = new CreateFileAfterFirstPart(firstPart, competingFile, sentinel);
+
+        var conflict = await Assert.ThrowsAsync<SplitOutputConflictException>(() => Planner(catalog).SplitAsync(
+            catalog.Entries(), Request(output, "part {n}.scd", TestCatalog.LegacyFormatId, maxEntries: 4),
+            _ => Task.FromResult(true), progress));
+
+        Assert.Contains(competingFile, conflict.Message);
+        Assert.Equal(sentinel, File.ReadAllText(competingFile));
+        Assert.False(File.Exists(firstPart));
+        Assert.Equal([competingFile], Directory.GetFileSystemEntries(output));
     }
 
     [Fact]
@@ -489,6 +535,21 @@ public sealed class SplitPlannerTests
 
     private static IEnumerable<string> TagIds(CatalogDocument entry) =>
         entry.Properties.TryGetValue("Tags", out var raw) && raw is IEnumerable<string> ids ? ids : [];
+
+    private sealed class CreateFileAfterFirstPart(string firstPart, string competingFile, string content)
+        : IProgress<SplitProgress>
+    {
+        public void Report(SplitProgress value)
+        {
+            if (value.PartsWritten == 1)
+            {
+                Assert.True(File.Exists(firstPart));
+                using var stream = new FileStream(competingFile, FileMode.CreateNew);
+                using var writer = new StreamWriter(stream);
+                writer.Write(content);
+            }
+        }
+    }
 
     private sealed class CancelAfterFirstPart(CancellationTokenSource cancellation) : IProgress<SplitProgress>
     {

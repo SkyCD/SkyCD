@@ -34,6 +34,28 @@ public sealed class FolderScanningIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task FirstFolderScan_WithDefaultPlacement_AddsNavigableTreeRoot()
+    {
+        File.WriteAllText(Path.Combine(scanTestDirectory, "inside.txt"), "scanned content");
+        using var provider = new Container();
+        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        using var viewModel = MainWindowViewModel.CreateNewCatalog(provider.Resolve<RepositoryManager>());
+        Assert.Empty(viewModel.TreeNodes);
+
+        var parentId = viewModel.ResolveAddToListParentId(
+            AddToListTargetPlacement.SelectedFolder, DropDestination.LibraryRootId);
+        var scan = new FolderCatalogScanner().Scan(new FolderScanOptions(scanTestDirectory, TargetParentId: parentId));
+        await viewModel.AddImportedDocumentsAsync(scan);
+
+        var root = Assert.Single(viewModel.GetAllCatalogEntries(), entry => entry.Type == CatalogDocumentType.Folder);
+        Assert.Null(root.ParentId);
+        var node = Assert.Single(viewModel.TreeNodes);
+        Assert.Equal(root.Id, node.Key);
+        viewModel.SelectedTreeNode = node;
+        Assert.Contains(viewModel.BrowserItems, item => item.Name == "inside.txt");
+    }
+
+    [Fact]
     public async Task FolderScan_CollectsMetadataBeforePublication_AndRescanReusesCapturedData()
     {
         File.WriteAllText(Path.Combine(scanTestDirectory, "hash.txt"), "hashable content");
@@ -136,7 +158,8 @@ public sealed class FolderScanningIntegrationTests : IDisposable
         var scanOptions = new FolderScanOptions(
             FolderPath: musicDir,
             MediaName: "MusicAlbum",
-            TargetParentId: "library",
+            TargetParentId: viewModel.ResolveAddToListParentId(
+                AddToListTargetPlacement.SelectedFolder, DropDestination.LibraryRootId),
             RootType: CatalogDocumentType.Folder,
             IncludeSubfolders: true,
             IncludeExtendedInfo: true);

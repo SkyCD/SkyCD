@@ -8,6 +8,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.FileFormat.Html.Export;
+using SkyCD.Plugin.FileFormat.Csv;
 using SkyCD.Plugin.FileFormat.Json;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.FileFormat.Markdown.Export;
@@ -22,6 +23,29 @@ namespace SkyCD.App.Tests;
 
 public sealed class ExportFormatTests
 {
+    [Theory]
+    [InlineData(null)]
+    [InlineData("skycd-csv")]
+    public async Task SaveCsv_WritesCatalogThatCanBeReopened(string? selectedFormatId)
+    {
+        var catalog = new CsvCatalogPlugin();
+        var manager = new FileFormatManager([new CsvListExportPlugin(), catalog]);
+        var service = new CatalogSaveService(manager);
+        using var workspace = new TestWorkspace();
+        var path = workspace.GetPath("catalog.csv");
+
+        Assert.True(await service.SaveAsync(path, BuildDocuments(), [], confirmLoss: null,
+            selectedFormatId: selectedFormatId));
+        await using var source = File.OpenRead(path);
+        var result = await catalog.ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "skycd-csv",
+            Source = source
+        });
+
+        Assert.True(result.Success, result.Error);
+    }
+
     [Fact]
     public void GetExportFilters_ExcludesCatalogSaveFormats()
     {
@@ -109,6 +133,22 @@ public sealed class ExportFormatTests
         await service.ExportAsync(target, selectedFormatId, BuildDocuments(), scope);
 
         Assert.Contains("Track.mp3", await File.ReadAllTextAsync(target));
+    }
+
+    [Fact]
+    public async Task DesktopXmlListExportWritesOneSizePerItem()
+    {
+        var service = new CatalogSaveService(new FileFormatManager([new XmlListExportPlugin()]));
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("list.xml");
+
+        await service.ExportAsync(target, "skycd-xml-list", BuildDocuments(), []);
+
+        var items = XDocument.Load(target).Descendants("Item").ToArray();
+        Assert.Equal(2, items.Length);
+        Assert.All(items, item => Assert.Single(item.Elements("Size")));
+        var file = Assert.Single(items, item => (string?)item.Element("Name") == "Track.mp3");
+        Assert.Equal("12345", (string?)file.Element("Size"));
     }
 
     private static List<CatalogDocument> BuildDocuments() =>

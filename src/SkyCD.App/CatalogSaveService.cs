@@ -29,9 +29,10 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
         Func<CatalogSavePreview, Task<bool>>? confirmLoss,
         CancellationToken cancellationToken = default,
-        bool retryElevatedOnAccessDenied = false)
+        bool retryElevatedOnAccessDenied = false,
+        string? selectedFormatId = null)
     {
-        var formatId = formats.ResolveFormatId(null, path, forWrite: true);
+        var formatId = formats.ResolveCatalogSaveFormatId(path, selectedFormatId);
         var rows = CatalogSaveSnapshot.BuildRows(documents);
         if (confirmLoss is not null)
         {
