@@ -54,11 +54,27 @@ public sealed class CliHost(
         WriteIndented = true
     };
 
+    private readonly PluginManager? pluginManagerOverride;
+
+    internal CliHost(TextWriter stdout, TextWriter stderr, PluginManager pluginManager)
+        : this(stdout, stderr)
+    {
+        pluginManagerOverride = pluginManager;
+    }
+
     internal TextWriter Stdout => stdout;
     internal TextWriter Stderr => stderr;
     internal JsonSerializerOptions JsonOptions => jsonOptions;
 
-    public async Task<CliRunResult> TryRunAsync(string[] args, CancellationToken cancellationToken = default)
+    public Task<CliRunResult> TryRunAsync(string[] args, CancellationToken cancellationToken = default) =>
+        TryRunAsync(args, cancellationToken, requiredCommandPath: null);
+
+    internal Task<CliRunResult> TryRunRegisteredCommandAsync(
+        string commandPath, string[] args, CancellationToken cancellationToken) =>
+        TryRunAsync(args, cancellationToken, requiredCommandPath: commandPath);
+
+    private async Task<CliRunResult> TryRunAsync(
+        string[] args, CancellationToken cancellationToken, string? requiredCommandPath)
     {
         using var cliServiceProvider = CreateCliExecutionServiceProvider();
 
@@ -70,20 +86,22 @@ public sealed class CliHost(
         var (jsonOutput, commandTokens) = ExtractJsonFlag(args);
         var routedTokens = ExpandCompositeCommandToken(commandTokens);
 
-        if (routedTokens.Count == 1 && IsVersionToken(routedTokens[0]))
+        if (requiredCommandPath is null && routedTokens.Count == 1 && IsVersionToken(routedTokens[0]))
         {
             await stdout.WriteLineAsync(GetVersionText());
             return new CliRunResult { Handled = true, ExitCode = CliExitCodes.Success };
         }
 
-        if (TryGetConcatenatedSubcommandHint(routedTokens, out var invalidCommandEarly, out var suggestedCommandEarly))
+        if (requiredCommandPath is null &&
+            TryGetConcatenatedSubcommandHint(routedTokens, out var invalidCommandEarly, out var suggestedCommandEarly))
         {
             await stderr.WriteLineAsync(
                 $"Unknown command '{invalidCommandEarly}'. Did you mean '{suggestedCommandEarly}'?");
             return new CliRunResult { Handled = true, ExitCode = CliExitCodes.InvalidArguments };
         }
 
-        if (ShouldHandleWithSystemRunner(routedTokens) && CanRunWithoutPluginRuntime(routedTokens))
+        if (requiredCommandPath is null &&
+            ShouldHandleWithSystemRunner(routedTokens) && CanRunWithoutPluginRuntime(routedTokens))
         {
             var systemRunnerTokens = NormalizeImplicitNamespaceHelp(routedTokens);
             var lightweightFileFormatManager = cliServiceProvider.Resolve<FileFormatManager>();
@@ -102,14 +120,15 @@ public sealed class CliHost(
 
         var pluginPath = TryReadPluginPathFromAppSettings(cliServiceProvider);
         IReadOnlyList<DiscoveredPlugin> discoveredPlugins;
+        IReadOnlyList<CliPluginInventoryEntry> pluginInventory = [];
         FileFormatManager fileFormatManager;
         lock (PluginRuntimeLock)
         {
-            var pluginManager = ServiceProvider.Resolve<PluginManager>();
+            var pluginManager = pluginManagerOverride ?? ServiceProvider.Resolve<PluginManager>();
             // An embedding host (the desktop app's in-process MCP bridge) already registered plugin services;
             // swapping the container here would leave the host's plugin instances and contribution managers
             // stale, so the CLI reuses the registered state instead.
-            if (!ServiceProvider.ArePluginsRegistered)
+            if (pluginManagerOverride is null && !ServiceProvider.ArePluginsRegistered)
             {
                 // Staged catalog installs and updates become visible to assembly discovery only here, before the scan.
                 PluginServiceRegistrator.ApplyPendingOperationsBeforeDiscoveryAsync(
@@ -123,6 +142,13 @@ public sealed class CliHost(
             }
 
             discoveredPlugins = pluginManager.Plugins.ToArray();
+            if (routedTokens is [var group, var action, ..] &&
+                group.Equals("plugins", StringComparison.OrdinalIgnoreCase) &&
+                action.Equals("list", StringComparison.OrdinalIgnoreCase))
+            {
+                pluginInventory = CliPluginInventoryEntry.Capture(pluginManager, discoveredPlugins);
+            }
+
             fileFormatManager = ServiceProvider.Resolve<FileFormatManager>();
         }
         using var registry = new CliContributionRegistry();
@@ -136,8 +162,13 @@ public sealed class CliHost(
         // Do not fail built-in CLI command execution when optional plugin CLI
         // contributions are invalid. Invalid contributions are skipped by registry.
 
-        var pluginCommand = registry.ResolveCommand(routedTokens, out var consumedTokens);
-        if (pluginCommand is not null)
+        // A named tool selects the registered command before its arguments are considered.
+        var commandTokensToResolve = requiredCommandPath is null
+            ? routedTokens
+            : routedTokens.Take(requiredCommandPath.Count(character => character == ' ') + 1).ToArray();
+        var pluginCommand = registry.ResolveCommand(commandTokensToResolve, out var consumedTokens);
+        if (pluginCommand is not null && (requiredCommandPath is null ||
+            string.Equals(pluginCommand.CommandPath, requiredCommandPath, StringComparison.OrdinalIgnoreCase)))
         {
             var pluginArgs = routedTokens.Skip(consumedTokens).ToArray();
             var context = new CliCommandExecutionContext(
@@ -145,7 +176,7 @@ public sealed class CliHost(
                 jsonOutput,
                 fileFormatManager,
                 registry,
-                discoveredPlugins,
+                pluginInventory,
                 pluginPath,
                 cancellationToken);
             try
@@ -195,7 +226,7 @@ public sealed class CliHost(
         bool jsonOutput,
         FileFormatManager fileFormatManager,
         CliContributionRegistry registry,
-        IReadOnlyList<DiscoveredPlugin> discoveredPlugins,
+        IReadOnlyList<CliPluginInventoryEntry> pluginInventory,
         string? pluginDirectory,
         CancellationToken cancellationToken)
     {
@@ -205,7 +236,7 @@ public sealed class CliHost(
             jsonOutput,
             fileFormatManager,
             registry,
-            discoveredPlugins,
+            pluginInventory,
             pluginDirectory,
             cancellationToken);
 
@@ -378,11 +409,17 @@ public sealed class CliHost(
     private static (bool JsonOutput, IReadOnlyList<string> Tokens) ExtractJsonFlag(IReadOnlyList<string> args)
     {
         var json = false;
+        var optionsEnded = false;
         var tokens = new List<string>(args.Count);
 
         foreach (var token in args)
         {
-            if (token.Equals("--json", StringComparison.OrdinalIgnoreCase))
+            if (token == "--")
+            {
+                optionsEnded = true;
+            }
+
+            if (!optionsEnded && token.Equals("--json", StringComparison.OrdinalIgnoreCase))
             {
                 json = true;
                 continue;

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using CommandDotNet;
@@ -363,18 +364,20 @@ public sealed class CliHostTests
         Assert.Contains(expectedError, error.ToString(), StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task Open_ValidJsonFile_ReturnsSuccess()
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("""{"entries":[{"path":"[Disk]\\Test.txt","sizeBytes":42,"isDirectory":false}]}""")]
+    public async Task Open_ValidJsonFile_ReturnsSuccess(string payload)
     {
         using var workspace = new TestWorkspace();
         var tempDirectory = workspace.Root;
         var inputPath = Path.Combine(tempDirectory, "catalog.json");
         await File.WriteAllTextAsync(
             inputPath,
-            """
+            $$"""
             {
               "schemaVersion": "skycd.catalog.v1",
-              "payload": []
+              "payload": {{payload}}
             }
             """,
             Encoding.UTF8);
@@ -391,8 +394,77 @@ public sealed class CliHostTests
         Assert.Equal(string.Empty, error.ToString());
     }
 
+    [Theory]
+    [InlineData("42")]
+    [InlineData("[42]")]
+    [InlineData("{}")]
+    [InlineData("""{"entries":[{}]}""")]
+    public async Task Open_InvalidJsonCatalogPayload_ReturnsFailure(string payload)
+    {
+        using var workspace = new TestWorkspace();
+        var inputPath = Path.Combine(workspace.Root, "catalog.json");
+        await File.WriteAllTextAsync(inputPath, $$"""
+                                                 {"schemaVersion":"skycd.catalog.v1","payload":{{payload}}}
+                                                 """);
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var host = new CliHost(output, error);
+
+        var result = await host.TryRunAsync(["open", inputPath]);
+
+        Assert.True(result.Handled);
+        Assert.Equal(CliExitCodes.CommandFailed, result.ExitCode);
+        Assert.DoesNotContain("Opened", output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Invalid JSON catalog payload", error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Open_PreservesLiteralJsonOperandAfterOptionsEnd(bool jsonOutput)
+    {
+        using var workspace = new TestWorkspace();
+        const string fileName = "--json";
+        var file = Path.Combine(workspace.Root, fileName);
+        await File.WriteAllTextAsync(file, """{"schemaVersion":"skycd.catalog.v1","payload":[]}""");
+
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var host = new CliHost(output, error);
+        string[] args = jsonOutput
+            ? ["open", "--format", "skycd-json", "--json", "--", fileName]
+            : ["open", "--format", "skycd-json", "--", fileName];
+
+        var originalDirectory = Directory.GetCurrentDirectory();
+        try
+        {
+            Directory.SetCurrentDirectory(workspace.Root);
+            // The working directory can resolve a symlink in the workspace path, such as /var on macOS.
+            var expectedPath = Path.GetFullPath(fileName);
+            var result = await host.TryRunAsync(args);
+
+            Assert.True(result.Handled);
+            Assert.Equal(CliExitCodes.Success, result.ExitCode);
+            Assert.Empty(error.ToString());
+
+            if (jsonOutput)
+            {
+                using var document = JsonDocument.Parse(output.ToString());
+                Assert.Equal(expectedPath, document.RootElement.GetProperty("file").GetString());
+            }
+            else
+            {
+                Assert.StartsWith($"Opened '{expectedPath}'", output.ToString(), StringComparison.Ordinal);
+            }
+        }
+        finally
+        {
+            Directory.SetCurrentDirectory(originalDirectory);
+        }
+    }
+
     [Fact]
-    public async Task Convert_JsonToCsv_ReturnsSuccess()
+    public async Task Convert_JsonToCsv_PreservesHierarchyAcrossPropertyCasings()
     {
         using var workspace = new TestWorkspace();
         var tempDirectory = workspace.Root;
@@ -410,6 +482,13 @@ public sealed class CliHostTests
                   "kind": "Folder",
                   "name": "Library",
                   "sizeBytes": "0"
+                },
+                {
+                  "NodeId": "track",
+                  "ParentId": "library",
+                  "Kind": "File",
+                  "Name": "Track A.mp3",
+                  "SizeBytes": 1234
                 }
               ]
             }
@@ -429,6 +508,8 @@ public sealed class CliHostTests
         Assert.True(File.Exists(outputPath));
         var converted = await File.ReadAllTextAsync(outputPath, Encoding.UTF8);
         Assert.Contains("NodeId,ParentId,Kind,Name,SizeBytes", converted, StringComparison.Ordinal);
+        Assert.Contains("library,,Folder,Library,0", converted, StringComparison.Ordinal);
+        Assert.Contains("track,library,File,Track A.mp3,1234", converted, StringComparison.Ordinal);
         Assert.DoesNotContain("Command failed", error.ToString(), StringComparison.OrdinalIgnoreCase);
     }
 

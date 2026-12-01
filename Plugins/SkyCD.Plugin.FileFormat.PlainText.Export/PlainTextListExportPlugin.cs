@@ -189,7 +189,38 @@ public sealed class PlainTextListExportPlugin : IFileFormatPluginCapability, IDa
             return;
         }
 
-        var measured = MeasureWidths(export.Rows, columns, formatter, explicitWidths, sampleLimit, cancellationToken);
+        var measured = new int[columns.Length];
+        var list = export.Rows as IReadOnlyList<Dictionary<string, object?>>;
+        using var enumerator = list is null ? export.Rows.GetEnumerator() : null;
+        IEnumerable<Dictionary<string, object?>> rows;
+        if (enumerator is null)
+        {
+            foreach (var row in export.Rows)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                MeasureRow(measured, columns, formatter, explicitWidths, row);
+            }
+
+            rows = export.Rows;
+        }
+        else
+        {
+            var sample = new List<Dictionary<string, object?>>();
+            while (sample.Count < sampleLimit)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!enumerator.MoveNext())
+                {
+                    break;
+                }
+
+                var row = enumerator.Current;
+                sample.Add(new Dictionary<string, object?>(row, row.Comparer));
+                MeasureRow(measured, columns, formatter, explicitWidths, row);
+            }
+
+            rows = sample.Count == sampleLimit ? sample.Concat(ReadRemainingRows(enumerator)) : sample;
+        }
         var widths = new int[columns.Length];
         for (var i = 0; i < columns.Length; i++)
         {
@@ -204,7 +235,7 @@ public sealed class PlainTextListExportPlugin : IFileFormatPluginCapability, IDa
             await writer.WriteLineAsync(JoinFixed(widths.Select(width => new string('-', Math.Max(1, width)))));
         }
 
-        await WriteFixedRowsAsync(writer, export, columns, formatter, widths, progress, cancellationToken);
+        await WriteFixedRowsAsync(writer, export, rows, columns, formatter, widths, progress, cancellationToken);
         await writer.FlushAsync(cancellationToken);
     }
 
@@ -255,6 +286,7 @@ public sealed class PlainTextListExportPlugin : IFileFormatPluginCapability, IDa
     private static async Task WriteFixedRowsAsync(
         StreamWriter writer,
         PlainTextListExportRequest export,
+        IEnumerable<Dictionary<string, object?>> rows,
         string[] columns,
         FieldFormatter formatter,
         int[] widths,
@@ -263,31 +295,10 @@ public sealed class PlainTextListExportPlugin : IFileFormatPluginCapability, IDa
     {
         var written = 0;
         string? group = null;
-        var rows = export.Rows as IReadOnlyList<Dictionary<string, object?>>;
-        var total = rows?.Count ?? (export.Rows as ICollection<Dictionary<string, object?>>)?.Count;
+        var total = (export.Rows as IReadOnlyList<Dictionary<string, object?>>)?.Count
+                    ?? (export.Rows as ICollection<Dictionary<string, object?>>)?.Count;
 
-        if (rows is not null)
-        {
-            foreach (var row in rows)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                group = await WriteFixedRowAsync(writer, row, columns, formatter, widths, export, group);
-                written++;
-                ReportProgress(progress, total, written);
-            }
-
-            return;
-        }
-
-        using var enumerator = export.Rows.GetEnumerator();
-        var buffered = new List<Dictionary<string, object?>>();
-        while (buffered.Count < export.MaxWidthSampleRows && enumerator.MoveNext())
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            buffered.Add(enumerator.Current);
-        }
-
-        foreach (var row in buffered)
+        foreach (var row in rows)
         {
             cancellationToken.ThrowIfCancellationRequested();
             group = await WriteFixedRowAsync(writer, row, columns, formatter, widths, export, group);
@@ -295,12 +306,14 @@ public sealed class PlainTextListExportPlugin : IFileFormatPluginCapability, IDa
             ReportProgress(progress, total, written);
         }
 
+    }
+
+    private static IEnumerable<Dictionary<string, object?>> ReadRemainingRows(
+        IEnumerator<Dictionary<string, object?>> enumerator)
+    {
         while (enumerator.MoveNext())
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            group = await WriteFixedRowAsync(writer, enumerator.Current, columns, formatter, widths, export, group);
-            written++;
-            ReportProgress(progress, total, written);
+            yield return enumerator.Current;
         }
     }
 
@@ -347,42 +360,6 @@ public sealed class PlainTextListExportPlugin : IFileFormatPluginCapability, IDa
 
         await writer.WriteLineAsync(JoinFixed(fields));
         return group;
-    }
-
-    private static int[] MeasureWidths(
-        IEnumerable<Dictionary<string, object?>> rows,
-        string[] columns,
-        FieldFormatter formatter,
-        Dictionary<string, int> explicitWidths,
-        int sampleLimit,
-        CancellationToken cancellationToken)
-    {
-        var widths = new int[columns.Length];
-        if (rows is IReadOnlyList<Dictionary<string, object?>> list)
-        {
-            foreach (var row in list)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                MeasureRow(widths, columns, formatter, explicitWidths, row);
-            }
-
-            return widths;
-        }
-
-        var sampled = 0;
-        foreach (var row in rows)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (sampled >= sampleLimit)
-            {
-                break;
-            }
-
-            MeasureRow(widths, columns, formatter, explicitWidths, row);
-            sampled++;
-        }
-
-        return widths;
     }
 
     private static void MeasureRow(
