@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using CommandDotNet;
@@ -389,6 +390,49 @@ public sealed class CliHostTests
         Assert.Equal(CliExitCodes.Success, result.ExitCode);
         Assert.Contains("Opened", output.ToString(), StringComparison.Ordinal);
         Assert.Equal(string.Empty, error.ToString());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Open_PreservesLiteralJsonOperandAfterOptionsEnd(bool jsonOutput)
+    {
+        using var workspace = new TestWorkspace();
+        const string fileName = "--json";
+        var file = Path.Combine(workspace.Root, fileName);
+        await File.WriteAllTextAsync(file, """{"schemaVersion":"skycd.catalog.v1","payload":[]}""");
+
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var host = new CliHost(output, error);
+        string[] args = jsonOutput
+            ? ["open", "--format", "skycd-json", "--json", "--", fileName]
+            : ["open", "--format", "skycd-json", "--", fileName];
+
+        var originalDirectory = Directory.GetCurrentDirectory();
+        try
+        {
+            Directory.SetCurrentDirectory(workspace.Root);
+            var result = await host.TryRunAsync(args);
+
+            Assert.True(result.Handled);
+            Assert.Equal(CliExitCodes.Success, result.ExitCode);
+            Assert.Empty(error.ToString());
+
+            if (jsonOutput)
+            {
+                using var document = JsonDocument.Parse(output.ToString());
+                Assert.Equal(file, document.RootElement.GetProperty("file").GetString());
+            }
+            else
+            {
+                Assert.StartsWith($"Opened '{file}'", output.ToString(), StringComparison.Ordinal);
+            }
+        }
+        finally
+        {
+            Directory.SetCurrentDirectory(originalDirectory);
+        }
     }
 
     [Fact]
