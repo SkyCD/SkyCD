@@ -225,14 +225,7 @@ public partial class MainWindow
 
                 var result = await window.StorageProvider.SaveFilePickerWithResultAsync(options);
                 targetPath = result.File?.TryGetLocalPath();
-                if (result.SelectedFileType is { } selectedFileType && options.FileTypeChoices is { } choices)
-                {
-                    var selectedIndex = choices.ToList().IndexOf(selectedFileType);
-                    if (selectedIndex >= 0 && selectedIndex < saveFormats.Count)
-                    {
-                        selectedFormatId = saveFormats[selectedIndex].FormatId;
-                    }
-                }
+                selectedFormatId = CatalogSavePicker.ResolveSelectedFormatId(options, saveFormats, result.SelectedFileType);
             }
 
             if (string.IsNullOrWhiteSpace(targetPath))

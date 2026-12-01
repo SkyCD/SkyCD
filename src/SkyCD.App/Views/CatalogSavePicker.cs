@@ -37,7 +37,20 @@ internal static class CatalogSavePicker
             Title = title,
             SuggestedFileName = $"catalog.{defaultExtension}",
             DefaultExtension = defaultExtension,
-            FileTypeChoices = filters.ToFilePickerTypes(allFilesLabel: allFilesLabel)
+            FileTypeChoices = filters
+                .ToFilePickerTypes(allSupportedFilesLabel: null, allFilesLabel: allFilesLabel)
         };
+    }
+
+    public static string? ResolveSelectedFormatId(FilePickerSaveOptions options,
+        IReadOnlyList<FileFormatDescriptor> formats, FilePickerFileType? selectedFileType)
+    {
+        if (selectedFileType is null)
+        {
+            return null;
+        }
+
+        var index = options.FileTypeChoices?.ToList().IndexOf(selectedFileType) ?? -1;
+        return index >= 0 && index < formats.Count ? formats[index].FormatId : null;
     }
 }

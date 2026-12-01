@@ -21,6 +21,8 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         return BuildFilters(GetOpenFormats());
     }
 
+    public FileFormatFilterCollection GetSaveFilters() => GetSaveFilters(out _);
+
     public FileFormatFilterCollection GetSaveFilters(out IReadOnlyList<FileFormatDescriptor> formats)
     {
         formats = GetCatalogSaveFormats();
