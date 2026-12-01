@@ -297,6 +297,31 @@ public sealed class AdvancedCatalogFindDialogTests
     }
 
     [Fact]
+    public async Task Sorting_UpdatesWhichMatchesAreWithinTheDisplayLimit()
+    {
+        using var vm = Create(Enumerable.Range(1, 1001)
+            .Select(index => Doc($"file-{index:D4}", size: index))
+            .ToArray());
+
+        await vm.SearchAsync();
+        Assert.Equal("file-0001", vm.Results[0].Document.Id);
+
+        vm.SelectedSortKey = AdvancedFindSortKey.Size;
+        vm.SortDescending = true;
+
+        Assert.Equal("file-1001", vm.Results[0].Document.Id);
+        Assert.Equal(1001, vm.TotalMatches);
+        Assert.True(vm.ResultsTruncated);
+        Assert.Equal(10, vm.PageCount);
+        while (vm.NextPageCommand.CanExecute(null))
+        {
+            vm.NextPageCommand.Execute(null);
+        }
+
+        Assert.Equal("file-0002", vm.Results[^1].Document.Id);
+    }
+
+    [Fact]
     public async Task SubtreeScope_ChangesFromWholeCatalogToRootOnlyOrDescendants()
     {
         var documents = new[]
