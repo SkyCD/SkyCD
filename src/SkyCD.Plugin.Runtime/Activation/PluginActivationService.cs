@@ -40,6 +40,7 @@ public sealed class PluginActivationService
     /// <summary>
     /// Reconciles running capabilities with the plugins of one discovery pass: stopped plugins are
     /// deactivated, newly discovered capabilities are activated and unchanged instances are kept running.
+    /// A failed stop remains tracked and defers replacements from the same plugin until a later pass.
     /// </summary>
     public async Task ApplyAsync(IReadOnlyCollection<DiscoveredPlugin> plugins,
         CancellationToken cancellationToken = default)
@@ -59,19 +60,25 @@ public sealed class PluginActivationService
                 removed = active
                     .Where(entry => !desired.Any(candidate => ReferenceEquals(candidate.Capability, entry.Capability)))
                     .ToArray();
-                foreach (var entry in removed)
-                {
-                    active.Remove(entry);
-                }
             }
 
+            var pluginsWithFailedStops = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var entry in removed)
             {
-                await DeactivateAsync(entry, cancellationToken).ConfigureAwait(false);
+                if (!await TryDeactivateAsync(entry, cancellationToken).ConfigureAwait(false))
+                {
+                    pluginsWithFailedStops.Add(entry.PluginId);
+                }
             }
 
             foreach (var entry in desired)
             {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (pluginsWithFailedStops.Contains(entry.PluginId))
+                {
+                    continue;
+                }
+
                 lock (active)
                 {
                     if (active.Any(existing => ReferenceEquals(existing.Capability, entry.Capability)))
@@ -106,7 +113,7 @@ public sealed class PluginActivationService
         }
     }
 
-    /// <summary>Stops every started capability, for example when the host shuts down.</summary>
+    /// <summary>Stops every started capability, leaving unsuccessful stops tracked for a retry.</summary>
     public async Task DeactivateAllAsync(CancellationToken cancellationToken = default)
     {
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -116,12 +123,11 @@ public sealed class PluginActivationService
             lock (active)
             {
                 running = active.ToArray();
-                active.Clear();
             }
 
             foreach (var entry in running)
             {
-                await DeactivateAsync(entry, cancellationToken).ConfigureAwait(false);
+                await TryDeactivateAsync(entry, cancellationToken).ConfigureAwait(false);
             }
         }
         finally
@@ -130,21 +136,27 @@ public sealed class PluginActivationService
         }
     }
 
-    private async Task DeactivateAsync(ActiveCapability entry, CancellationToken cancellationToken)
+    private async Task<bool> TryDeactivateAsync(ActiveCapability entry, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             await entry.Capability.DeactivateAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            throw;
         }
         catch (Exception exception)
         {
             logger?.LogWarning(exception,
                 "Plugin '{PluginId}' capability '{Capability}' failed to deactivate.",
                 entry.PluginId, entry.Capability.GetType().FullName);
+            return false;
         }
+
+        RemoveFromActive(entry);
+        return true;
     }
 
     private void RemoveFromActive(ActiveCapability entry)
@@ -155,5 +167,9 @@ public sealed class PluginActivationService
         }
     }
 
-    private sealed record ActiveCapability(string PluginId, IActivatablePluginCapability Capability);
+    private sealed class ActiveCapability(string pluginId, IActivatablePluginCapability capability)
+    {
+        public string PluginId { get; } = pluginId;
+        public IActivatablePluginCapability Capability { get; } = capability;
+    }
 }
