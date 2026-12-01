@@ -59,6 +59,40 @@ public class YamlCatalogPluginTests
         Assert.Contains("payload:", text);
     }
 
+    [Theory]
+    [InlineData("null")]
+    [InlineData("Null")]
+    [InlineData("NULL")]
+    [InlineData("~")]
+    public async Task ReadAndWriteAsync_PreservesNamesThatLookLikeNull(string name)
+    {
+        var service = CreateService();
+        var rows = new List<Dictionary<string, object?>>
+        {
+            new() { ["nodeId"] = "file", ["kind"] = "file", ["name"] = name }
+        };
+
+        await using var target = new MemoryStream();
+        var write = await service.WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "skycd-yaml",
+            Target = target,
+            Payload = rows
+        });
+
+        Assert.True(write.Success, write.Error);
+        target.Position = 0;
+        var read = await service.ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "skycd-yaml",
+            Source = target
+        });
+
+        Assert.True(read.Success, read.Error);
+        var row = Assert.Single(Assert.IsType<List<Dictionary<string, object?>>>(read.Payload));
+        Assert.Equal(name, row["name"]);
+    }
+
     [Fact]
     public async Task ReadAsync_ReturnsTypedError_ForUnsupportedConstructs()
     {
