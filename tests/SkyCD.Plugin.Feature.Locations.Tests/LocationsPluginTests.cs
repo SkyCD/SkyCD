@@ -243,8 +243,15 @@ public sealed class LocationsPluginTests
             var garage = viewModel.Locations.Single();
             viewModel.BeginLocationEdit(garage);
             Assert.True(garage.IsEditing);
+            garage.EditName = " ";
+            Assert.False(viewModel.CommitLocationRename(garage));
+            Assert.True(viewModel.HasError);
+            Assert.True(garage.IsEditing);
+
             garage.EditName = "Shelf A";
             Assert.True(viewModel.CommitLocationRename(garage));
+            Assert.Empty(viewModel.ErrorText);
+            Assert.False(viewModel.HasError);
             Assert.Equal("Shelf A", Assert.Single(stack.Api.GetLocations()).Name);
 
             // Cancelling keeps the committed name.
