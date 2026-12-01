@@ -1832,17 +1832,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 return new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
             }
 
-            var projected = MediaEntryMetadataProjection.Project(document, entryRecords);
-            var metadata = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
-            foreach (var field in projected)
-            {
-                if (!string.IsNullOrWhiteSpace(field.Key) && !metadata.ContainsKey(field.Key))
-                {
-                    metadata[field.Key] = field.Value;
-                }
-            }
-
-            return metadata;
+            return MediaEntryMetadataProjection.ProjectForSearch(document, entryRecords)
+                .GroupBy(field => field.Key, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(
+                    group => group.Key,
+                    group => group.Skip(1).Any() ? group.Select(field => field.Value).ToArray() : group.First().Value,
+                    StringComparer.OrdinalIgnoreCase);
         };
         return (lookup, keys.ToArray());
     }
