@@ -94,6 +94,27 @@ public sealed class ExportFormatTests
         Assert.Equal("original", await File.ReadAllTextAsync(target));
     }
 
+    [Fact]
+    public async Task ExportCatalogXml_WritesMediaAsDiskWithItsChildren()
+    {
+        var service = new CatalogSaveService(new FileFormatManager([new XmlCatalogExportPlugin()]));
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("catalog.xml");
+        CatalogDocument[] documents =
+        [
+            new() { Id = "volume", Name = "Photo Archive", Type = CatalogDocumentType.Media, Size = 123 },
+            new() { Id = "photo", ParentId = "volume", Name = "été.jpg", Type = CatalogDocumentType.File, Size = 123 }
+        ];
+
+        await service.ExportAsync(target, "skycd-xml-catalog", documents, []);
+
+        var root = XDocument.Load(target).Root!;
+        Assert.Equal("Broken_X_Database", root.Name.LocalName);
+        var disk = Assert.Single(root.Elements("Disk"));
+        Assert.Equal("Photo Archive", (string?)disk.Attribute("Name"));
+        Assert.Equal("été.jpg", (string?)Assert.Single(disk.Elements("File")).Attribute("Name"));
+    }
+
     [Theory]
     [InlineData(false, null)]
     [InlineData(true, "skycd-html")]

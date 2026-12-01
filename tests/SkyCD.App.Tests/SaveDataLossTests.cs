@@ -39,7 +39,7 @@ public sealed class SaveDataLossTests
     private const string PropertyMarker = "property-marker";
 
     [Theory]
-    [InlineData("skycd-json", ".json", "", true)]
+    [InlineData("skycd-json", ".json", "", false)]
     [InlineData("legacy-scd", ".scd", "id|parentId|status|property:custom-property|property:Path", false)]
     [InlineData("legacy-cscd", ".cscd", "id|parentId|status|property:custom-property|property:Path", false)]
     [InlineData("legacy-ascd", ".ascd", "status", false)]
@@ -201,6 +201,27 @@ public sealed class SaveDataLossTests
         Assert.True(saved);
         Assert.False(confirmed);
         Assert.True(File.Exists(target));
+    }
+
+    [Fact]
+    public async Task JsonSaveAsDecliningCatalogScopeLossDoesNotWrite()
+    {
+        using var workspace = new TestWorkspace();
+        var service = new CatalogSaveService(new FileFormatManager(CreateProviders()));
+        var target = workspace.GetPath("catalog.json");
+        var scope = CatalogScope();
+        var confirmed = false;
+
+        var saved = await service.SaveAsync(target, BuildDocuments(), scope, preview =>
+        {
+            confirmed = true;
+            Assert.Equal(scope, preview.Items);
+            return Task.FromResult(false);
+        });
+
+        Assert.True(confirmed);
+        Assert.False(saved);
+        Assert.False(File.Exists(target));
     }
 
     [Fact]
