@@ -14,7 +14,7 @@ using SkyCD.Plugin.Runtime.Managers;
 
 namespace SkyCD.Cli.Console;
 
-[Command("open")]
+[Command("open", Description = "Read a catalog file using its detected format or a format you specify.")]
 internal sealed class OpenCommand : ICliPluginCapability
 {
     [DefaultCommand]

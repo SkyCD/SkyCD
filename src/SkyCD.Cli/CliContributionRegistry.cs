@@ -18,6 +18,11 @@ internal sealed class CliContributionRegistry : IDisposable
 
     public IReadOnlyCollection<string> CommandPaths => commandPaths.ToArray();
 
+    public IReadOnlyDictionary<string, string?> CommandDescriptions => commandHandlers.ToDictionary(
+        static pair => pair.Key,
+        static pair => pair.Value.CommandInstance.GetType().GetCustomAttribute<CommandAttribute>()?.Description,
+        CommandComparer);
+
     public void Register(IEnumerable<ICliPluginCapability> capabilities)
     {
         commandPaths.Clear();
