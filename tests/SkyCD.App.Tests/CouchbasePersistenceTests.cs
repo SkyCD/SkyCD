@@ -285,6 +285,73 @@ public sealed class CouchbasePersistenceTests : IDisposable
         Assert.Null(catalogRepository.Get("interstellar"));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MainWindowViewModel_DeleteTreeNode_RemovesTopLevelSubtreeAndSupportsUndo(bool keepLibrary)
+    {
+        using var provider = new Container();
+        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        var repositoryManager = provider.Resolve<RepositoryManager>();
+        var catalogRepository = (CatalogDocumentRepository)repositoryManager.For<CatalogDocument>();
+        ClearCatalog(catalogRepository);
+        if (keepLibrary)
+        {
+            var library = catalogRepository.CreateDefaultEntries().Single(entry => entry.Id == "library");
+            catalogRepository.Save(library.Id, library);
+        }
+
+        catalogRepository.Save("import-root", new CatalogDocument
+        {
+            Id = "import-root",
+            Name = "Imported",
+            Type = CatalogDocumentType.Folder
+        });
+        catalogRepository.Save("nested", new CatalogDocument
+        {
+            Id = "nested",
+            ParentId = "import-root",
+            Name = "Nested",
+            Type = CatalogDocumentType.Folder
+        });
+        catalogRepository.Save("leaf", new CatalogDocument
+        {
+            Id = "leaf",
+            ParentId = "nested",
+            Name = "leaf.txt",
+            Size = 1
+        });
+
+        using var viewModel = new MainWindowViewModel(repositoryManager);
+        var libraryNode = viewModel.TreeNodes.SingleOrDefault(node => node.Key == "library");
+        viewModel.ActivePane = ActivePane.Tree;
+        if (keepLibrary)
+        {
+            Assert.NotNull(libraryNode);
+            viewModel.SelectedTreeNode = libraryNode;
+            Assert.False(viewModel.DeleteItemCommand.CanExecute(null));
+        }
+
+        viewModel.SelectedTreeNode = viewModel.TreeNodes.Single(node => node.Key == "import-root");
+        Assert.True(viewModel.DeleteItemCommand.CanExecute(null));
+
+        await viewModel.DeleteItemCommand.ExecuteAsync(null);
+
+        Assert.Same(libraryNode, viewModel.SelectedTreeNode);
+        Assert.DoesNotContain(viewModel.TreeNodes, node => node.Key == "import-root");
+        Assert.Null(catalogRepository.Get("import-root"));
+        Assert.Null(catalogRepository.Get("nested"));
+        Assert.Null(catalogRepository.Get("leaf"));
+        Assert.True(viewModel.UndoCommand.CanExecute(null));
+
+        await viewModel.UndoCommand.ExecuteAsync(null);
+
+        var restored = viewModel.TreeNodes.Single(node => node.Key == "import-root");
+        Assert.Null(catalogRepository.Get(restored.Key)!.ParentId);
+        Assert.Equal("nested", Assert.Single(restored.Children).Key);
+        Assert.Equal("nested", catalogRepository.Get("leaf")!.ParentId);
+    }
+
     [Fact]
     public async Task MainWindowViewModel_TreeDelete_WithUnrelatedBrowserSelection_TargetsTreeFolderNotBrowserItem()
     {
