@@ -438,7 +438,7 @@ public sealed class CliHostTests
     }
 
     [Fact]
-    public async Task Convert_JsonToCsv_ReturnsSuccess()
+    public async Task Convert_JsonToCsv_PreservesHierarchyAcrossPropertyCasings()
     {
         using var workspace = new TestWorkspace();
         var tempDirectory = workspace.Root;
@@ -456,6 +456,13 @@ public sealed class CliHostTests
                   "kind": "Folder",
                   "name": "Library",
                   "sizeBytes": "0"
+                },
+                {
+                  "NodeId": "track",
+                  "ParentId": "library",
+                  "Kind": "File",
+                  "Name": "Track A.mp3",
+                  "SizeBytes": 1234
                 }
               ]
             }
@@ -475,6 +482,8 @@ public sealed class CliHostTests
         Assert.True(File.Exists(outputPath));
         var converted = await File.ReadAllTextAsync(outputPath, Encoding.UTF8);
         Assert.Contains("NodeId,ParentId,Kind,Name,SizeBytes", converted, StringComparison.Ordinal);
+        Assert.Contains("library,,Folder,Library,0", converted, StringComparison.Ordinal);
+        Assert.Contains("track,library,File,Track A.mp3,1234", converted, StringComparison.Ordinal);
         Assert.DoesNotContain("Command failed", error.ToString(), StringComparison.OrdinalIgnoreCase);
     }
 
