@@ -728,32 +728,43 @@ public sealed class AiDescriptionTests : IDisposable
         stack.Catalog.Save(entry.Id, entry);
         var fingerprint = MediaSourceFingerprint.ForCatalogEntry(entry);
         var now = DateTimeOffset.UtcNow;
-        var tags = source == "openlibrary"
-            ? new Dictionary<string, string> { ["Identifier"] = "urn:isbn:978-0-14-032872-1" }
-            : new Dictionary<string, string> { ["Title"] = "A Track", ["Artist"] = "An Artist" };
-        var record = new MediaCacheRecord
+        void Capture(string provider, Dictionary<string, string> tags)
         {
-            Id = MediaCacheRecord.CreateId(fingerprint, "test.ebook", "1", "metadata", schema, 1),
-            EntryId = entry.Id,
-            Fingerprint = fingerprint,
-            PluginId = "test.ebook",
-            PluginVersion = "1",
-            Capability = "metadata",
-            SchemaId = schema,
-            SchemaVersion = 1,
-            State = MediaCacheRecordState.Captured,
-            CapturedAtUtc = now,
-            LastUsedAtUtc = now,
-            Metadata = tags.Select(tag => new MediaMetadataValueRecord
+            var record = new MediaCacheRecord
             {
-                Key = tag.Key,
-                Text = tag.Value,
-                Type = MediaMetadataType.Text
-            }).ToList(),
-            SchemaFields = tags.Keys.Select(key =>
-                new MediaMetadataFieldRecord { Key = key, Type = MediaMetadataType.Text }).ToList()
-        };
-        store.Save(new MediaCachePayload(record.WithRecalculatedSizes()));
+                Id = MediaCacheRecord.CreateId(fingerprint, provider, "1", "metadata", schema, 1),
+                EntryId = entry.Id,
+                Fingerprint = fingerprint,
+                PluginId = provider,
+                PluginVersion = "1",
+                Capability = "metadata",
+                SchemaId = schema,
+                SchemaVersion = 1,
+                State = MediaCacheRecordState.Captured,
+                CapturedAtUtc = now,
+                LastUsedAtUtc = now,
+                Metadata = tags.Select(tag => new MediaMetadataValueRecord
+                {
+                    Key = tag.Key,
+                    Text = tag.Value,
+                    Type = MediaMetadataType.Text
+                }).ToList(),
+                SchemaFields = tags.Keys.Select(key =>
+                    new MediaMetadataFieldRecord { Key = key, Type = MediaMetadataType.Text }).ToList()
+            };
+            store.Save(new MediaCachePayload(record.WithRecalculatedSizes()));
+        }
+
+        if (source == "openlibrary")
+        {
+            Capture("test.ebook", new Dictionary<string, string> { ["Identifier"] = "urn:isbn:978-0-14-032872-1" });
+            Capture("test.other-ebook", new Dictionary<string, string> { ["Identifier"] = "0140328726" });
+        }
+        else
+        {
+            Capture("test.audio", new Dictionary<string, string> { ["Title"] = "A Track", ["Artist"] = "An Artist" });
+        }
+
         var online = new FakeOnlineMetadataService(
             RunOf(Ok(source, null, ("Title", "Matched title"))), "imdb", "musicbrainz", "openlibrary");
         var service = new AiDescriptionService(stack.Catalog, store, new FakeCapability(), onlineMetadata: online);

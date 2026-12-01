@@ -274,21 +274,16 @@ public sealed class CatalogScanPublisher(CatalogEntryMerger? entryMerger = null)
             throw new CatalogScanPublicationException(generationId, ex.Message);
         }
 
-        // Newly inserted entries change the totals of their ancestors (#1001). Ancestors merged over an
-        // existing record keep the aggregated size the scan computed, because a partial traversal must not be
-        // replaced by a sum over children this publication never touched; new ancestors were built entirely
-        // from this batch, so their totals are recomputed from what was just persisted.
-        if (inserted.Count > 0)
-        {
-            var stagedIds = new HashSet<string>(
-                updated.Select(static pair => pair.Updated.Id),
-                StringComparer.Ordinal);
-            CatalogSizeMaintenance.RecalculateAncestors(
-                repository,
-                inserted
-                    .Select(static document => document.ParentId)
-                    .Where(parentId => !string.IsNullOrWhiteSpace(parentId) && !stagedIds.Contains(parentId)));
-        }
+        // A rescan can change subtree totals without inserting any entries. Merged ancestors retain the
+        // scan's totals because summing stored children could include entries outside a partial traversal.
+        var changedParentIds = inserted.Select(static document => document.ParentId)
+            .Concat(updated
+                .Where(static pair => pair.Previous.Size != pair.Updated.Size ||
+                                      pair.Previous.HasKnownSize != pair.Updated.HasKnownSize)
+                .Select(static pair => pair.Updated.ParentId));
+        var mergedIds = updated.Select(static pair => pair.Updated.Id).ToHashSet(StringComparer.Ordinal);
+        CatalogSizeMaintenance.RecalculateAncestors(repository,
+            changedParentIds.Where(parentId => parentId is not null && !mergedIds.Contains(parentId)));
 
         // Recorded only after every batch has been written, so a partial publication never leaves an undo
         // entry that claims to reverse more than it can. A refusal here means the snapshot was too large for

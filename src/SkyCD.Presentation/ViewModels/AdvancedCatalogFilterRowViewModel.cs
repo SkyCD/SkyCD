@@ -51,6 +51,7 @@ public sealed partial class AdvancedCatalogFilterRowViewModel : ObservableObject
         {
             var compatible = SelectedField switch
             {
+                AdvancedCatalogField.QuickFind => [AdvancedCatalogOperator.Contains],
                 AdvancedCatalogField.Contributed => SelectedContributedField?.SelectValue is null
                     ? PresenceOperators
                     : TextOperators,
@@ -100,7 +101,7 @@ public sealed partial class AdvancedCatalogFilterRowViewModel : ObservableObject
                 SelectedOperator = AdvancedCatalogOperator.IsPresent;
             }
         }
-        else if (value is AdvancedCatalogField.Location)
+        else if (value is AdvancedCatalogField.Location or AdvancedCatalogField.QuickFind)
         {
             SelectedOperator = AdvancedCatalogOperator.Contains;
         }

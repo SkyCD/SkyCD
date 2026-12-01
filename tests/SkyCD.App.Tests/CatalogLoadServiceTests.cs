@@ -131,46 +131,61 @@ public sealed class CatalogLoadServiceTests
         }
     }
 
-    [Fact]
-    public void CreateNewCatalog_ClearsCatalogDocumentsOnTheSharedWorkingDatabase()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CreateNewCatalog_ClearsEntriesAndCollectionsButKeepsOptions(bool hasEntries)
     {
         using var workspace = new TestWorkspace();
-        var databaseDirectory = workspace.Root;
-        var databaseManager = new DatabaseManager();
-        global::Couchbase.Lite.Database? database = null;
-        try
+        using var databaseManager = new DatabaseManager();
+        using var database = databaseManager.Connect("default", workspace.Root);
+        var repositories = new RepositoryManager(databaseManager);
+        var entries = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
+        var collections = Assert.IsType<VirtualCollectionDocumentRepository>(
+            repositories.For<VirtualCollectionDocument>());
+        var options = Assert.IsType<AppOptionsDocumentRepository>(repositories.For<AppOptionsDocument>());
+        if (hasEntries)
         {
-            database = databaseManager.Connect("default", databaseDirectory);
-            var repositories = new RepositoryManager(databaseManager);
-            var repository = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
-            repository.Save("root", new CatalogDocument
+            entries.Save("root", new CatalogDocument
             {
                 Id = "root",
                 Name = "Root",
                 Type = CatalogDocumentType.Folder
             });
-            repository.Save("child", new CatalogDocument
+            entries.Save("child", new CatalogDocument
             {
                 Id = "child",
                 ParentId = "root",
                 Name = "File",
                 Type = CatalogDocumentType.File
             });
-
-            using (var catalog = MainWindowViewModel.CreateNewCatalog(repositories))
-            {
-                Assert.Empty(repository.GetAll());
-                Assert.Empty(catalog.GetAllCatalogEntries());
-            }
-
-            Assert.Same(database, repository.Collection.Database);
-            Assert.Empty(repository.GetAll());
         }
-        finally
+
+        collections.Save("manual", new VirtualCollectionDocument
         {
-            database?.Dispose();
-            databaseManager.Dispose();
-        }
+            Id = "manual",
+            Name = "Previous manual collection",
+            EntryIds = hasEntries ? ["child"] : []
+        });
+        collections.Save("dynamic", new VirtualCollectionDocument
+        {
+            Id = "dynamic",
+            Name = "Previous saved search",
+            Kind = VirtualCollectionKind.Dynamic
+        });
+        var appOptions = options.GetOrCreateAppOptions();
+        appOptions.PluginPath = Path.Combine(workspace.Root, "custom-plugins");
+        options.Save(AppOptionsDocument.DocumentId, appOptions);
+
+        using var catalog = MainWindowViewModel.CreateNewCatalog(repositories);
+
+        Assert.Same(database, entries.Collection.Database);
+        Assert.Empty(entries.GetAll());
+        Assert.Empty(catalog.GetAllCatalogEntries());
+        Assert.Empty(collections.GetOrdered());
+        Assert.Equal(appOptions.PluginPath, options.GetOrCreateAppOptions().PluginPath);
+        var collectionsPage = catalog.CreateOptionsRequest(preselectCategoryId: null).Dialog.CollectionsPage;
+        Assert.Empty(Assert.IsType<CollectionsDialogViewModel>(collectionsPage).Collections);
     }
 
     [Fact]
