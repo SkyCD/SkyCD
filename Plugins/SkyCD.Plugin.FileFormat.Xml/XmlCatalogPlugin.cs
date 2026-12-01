@@ -78,7 +78,8 @@ public sealed class XmlCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
                     ["ParentId"] = nodeElement.GetAttribute("parentId"),
                     ["Kind"] = nodeElement.GetAttribute("kind"),
                     ["Name"] = nodeElement.GetAttribute("name"),
-                    ["SizeBytes"] = nodeElement.GetAttribute("sizeBytes")
+                    ["SizeBytes"] = nodeElement.GetAttribute("sizeBytes"),
+                    ["ContentsState"] = nodeElement.GetAttribute("contentsState")
                 });
             }
 
@@ -128,6 +129,12 @@ public sealed class XmlCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
                 await writer.WriteAttributeStringAsync(null, "kind", null, GetValue(row, "Kind"));
                 await writer.WriteAttributeStringAsync(null, "name", null, GetValue(row, "Name"));
                 await writer.WriteAttributeStringAsync(null, "sizeBytes", null, GetValue(row, "SizeBytes"));
+                var contentsState = GetValue(row, "contentsState");
+                if (!string.IsNullOrWhiteSpace(contentsState))
+                {
+                    await writer.WriteAttributeStringAsync(null, "contentsState", null, contentsState);
+                }
+
                 await writer.WriteEndElementAsync();
             }
 
