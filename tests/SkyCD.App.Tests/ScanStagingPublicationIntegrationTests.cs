@@ -332,6 +332,48 @@ public sealed class ScanStagingPublicationIntegrationTests : IDisposable
     }
 
     [Fact]
+    public void CatalogScanPublisher_SuccessfulRetryClearsThePreviousIncompleteState()
+    {
+        using var setup = InitializeRepositories();
+        var repository = setup.CatalogRepository;
+        var publisher = new CatalogScanPublisher();
+        var partial = new CatalogDocument
+        {
+            Id = "original",
+            Name = "Archive",
+            ParentId = "library",
+            Type = CatalogDocumentType.Folder,
+            Status = "Reviewed",
+            Properties = new PropertiesCollection { ["Comments"] = "User note" }
+        };
+        publisher.PublishDirect([partial], repository, new ScanPublishOptions
+        {
+            IsIncomplete = true,
+            ErrorSummary = "Access denied"
+        });
+        var before = Assert.IsType<CatalogDocument>(repository.Get(partial.Id));
+        Assert.Equal(CatalogContentsState.Incomplete, before.ContentsState);
+        Assert.Equal("Access denied", before.Properties["ScanErrorSummary"]);
+
+        var retry = new CatalogDocument
+        {
+            Id = "retry",
+            Name = partial.Name,
+            ParentId = partial.ParentId,
+            Type = partial.Type
+        };
+        publisher.PublishDirect([retry], repository);
+
+        var after = Assert.IsType<CatalogDocument>(repository.Get(partial.Id));
+        Assert.Null(repository.Get(retry.Id));
+        Assert.Equal(CatalogContentsState.Known, after.ContentsState);
+        Assert.DoesNotContain("ContentsState", after.Properties.Keys);
+        Assert.DoesNotContain("ScanErrorSummary", after.Properties.Keys);
+        Assert.Equal("Reviewed", after.Status);
+        Assert.Equal("User note", after.Properties["Comments"]);
+    }
+
+    [Fact]
     public void CatalogEntryMerger_PreservesExistingIdsAndUserMetadata_OnRescan()
     {
         var existingRoot = new CatalogDocument
