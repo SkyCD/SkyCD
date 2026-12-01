@@ -41,10 +41,6 @@ jobs:
   build-test:
     name: Build & Test (${{ matrix.os }})
     needs: style
-    concurrency:
-      # Each OS has two shared PR queues. Native OAuth tests use the same groups.
-      group: ci-${{ github.workflow }}-test-${{ matrix.os }}
-      queue: max
     strategy:
       fail-fast: true
       max-parallel: 10
