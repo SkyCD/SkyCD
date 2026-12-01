@@ -75,7 +75,10 @@ public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
             var body = await fetcher.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
             var facts = new DescriptionFacts();
             Parse(body, facts);
-            return OnlineMetadataResult.Success(SourceId, url, facts.Snapshot());
+            var articleFacts = facts.Snapshot();
+            return articleFacts.Count == 0
+                ? OnlineMetadataResult.Failure(SourceId, url, "no unambiguous Wikipedia article supplied metadata")
+                : OnlineMetadataResult.Success(SourceId, url, articleFacts);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

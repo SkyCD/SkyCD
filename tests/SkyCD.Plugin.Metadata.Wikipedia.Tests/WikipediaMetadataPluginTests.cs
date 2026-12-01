@@ -81,6 +81,36 @@ public class WikipediaMetadataPluginTests
         Assert.Equal("Example Film", result.Facts["Title"]);
     }
 
+    [Theory]
+    [InlineData("wikipedia-action-missing.json", "Missing film", null)]
+    [InlineData("wikipedia-action-disambiguation.json", "Example", null)]
+    [InlineData("wikipedia-summary-disambiguation.json", null, "https://en.wikipedia.org/wiki/Example")]
+    public async Task FetchMissingOrAmbiguousArticlesReturnsFailure(string fixture, string? query, string? url)
+    {
+        var fetcher = new StubFetcher(OnlineMetadataFixtures.Read(fixture));
+        IOnlineMetadataSourceCapability plugin = new WikipediaMetadataPlugin(fetcher);
+
+        var result = await plugin.FetchAsync(new OnlineMetadataRequest(query, url, "en"), CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Empty(result.Facts);
+        Assert.Equal(Assert.Single(fetcher.Requested), result.SourceUrl);
+        Assert.False(string.IsNullOrWhiteSpace(result.Error));
+    }
+
+    [Fact]
+    public async Task FetchActionApiArticleReturnsTitleAndPlot()
+    {
+        var fetcher = new StubFetcher(OnlineMetadataFixtures.Read("wikipedia-action.json"));
+        var result = await new WikipediaMetadataPlugin(fetcher)
+            .FetchAsync(new OnlineMetadataRequest("Example Film", null, "en"), CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal("Example Film", result.Facts["Title"]);
+        Assert.Contains("directed by Jane Doe", result.Facts["Plot"]);
+        Assert.Equal(Assert.Single(fetcher.Requested), result.SourceUrl);
+    }
+
     [Fact]
     public async Task FetchWithoutALookupFailsWithoutFetching()
     {
