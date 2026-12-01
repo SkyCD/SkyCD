@@ -286,6 +286,33 @@ public sealed class LocationsPluginTests
     }
 
     [Fact]
+    public void MergeCommitsPendingSourceRenameAndMovesAssignments()
+    {
+        using var stack = new Stack();
+        var garage = stack.Api.CreateLocation("Garage");
+        var attic = stack.Api.CreateLocation("Attic");
+        stack.Api.SetEntryLocation("media", garage.Id);
+        var viewModel = new LocationsManagerViewModel(stack.Api);
+        var original = Assert.Single(viewModel.Locations, location => location.Id == garage.Id);
+        viewModel.SelectedLocation = original;
+        viewModel.BeginLocationEdit(original);
+        original.EditName = "Garage North";
+
+        var source = Assert.IsType<LocationRow>(viewModel.PrepareMergeSource());
+        var dialog = new MergeLocationsDialogViewModel(source, viewModel.GetMergeDestinations(source));
+        Assert.Equal("Garage North", dialog.SourceName);
+        Assert.NotSame(original, source);
+        var destination = Assert.Single(dialog.Destinations);
+        Assert.Equal(attic.Id, destination.Id);
+
+        viewModel.ConfirmMergeLocations(source, destination);
+
+        Assert.Equal(attic.Id, Assert.Single(stack.Api.GetLocations()).Id);
+        Assert.Equal("Attic", stack.Api.GetEffectiveLocationName("media"));
+        Assert.Equal(attic.Id, viewModel.SelectedLocation?.Id);
+    }
+
+    [Fact]
     public void ManagerReportsCatalogUnavailableWithoutAnOpenCatalog()
     {
         var state = new OpenCatalogState();
