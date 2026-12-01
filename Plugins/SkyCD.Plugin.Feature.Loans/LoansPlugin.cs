@@ -21,6 +21,7 @@ using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Toolbars;
 using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.SDK.Capabilities.Options;
+using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Localization;
 using SkyCD.Plugin.Feature.Loans.Import;
 using SkyCD.Plugin.Feature.Loans.Models;
@@ -30,6 +31,7 @@ using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Controls.Dialogs;
 using SkyCD.UI.Localization;
 using YamlDotNet.Serialization;
+using CatalogQuestionDialog = SkyCD.UI.Dialogs.QuestionDialog;
 
 namespace SkyCD.Plugin.Feature.Loans;
 
@@ -255,8 +257,13 @@ public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer,
         var localization = LocalizationService.Current;
         if (commandId == ReturnCommandId)
         {
-            return await ReturnSelectedAsync(service, entries, () => QuestionDialog.ShowAsync(
-                owner, localization.Get(LoansKeys.MarkReturned), localization.Get(LoansKeys.ConfirmReturn)),
+            var title = localization.Get(LoansKeys.MarkReturned);
+            return await ReturnSelectedAsync(
+                service,
+                entries,
+                () => QuestionDialog.ShowAsync(owner, title, localization.Get(LoansKeys.ConfirmReturn)),
+                () => CatalogQuestionDialog.AskAsync(owner, new QuestionRequest(
+                    title, localization.Get(LoansKeys.NoActiveLoansToReturn), QuestionButtons.Ok)),
                 cancellationToken);
         }
 
@@ -294,11 +301,17 @@ public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer,
     }
 
     internal async Task<bool> ReturnSelectedAsync(CatalogLoanService service, IReadOnlyList<CatalogEntry> entries,
-        Func<Task<bool>> confirmAsync, CancellationToken cancellationToken = default)
+        Func<Task<bool>> confirmAsync, Func<Task> showNoActiveLoansAsync, CancellationToken cancellationToken = default)
     {
         var active = entries.Select(entry => service.GetHistory(entry.Id).FirstOrDefault(loan => loan.IsActive))
             .OfType<LoanDocument>().ToArray();
-        if (!await confirmAsync() || active.Length == 0)
+        if (active.Length == 0)
+        {
+            await showNoActiveLoansAsync();
+            return false;
+        }
+
+        if (!await confirmAsync())
         {
             return false;
         }
@@ -431,6 +444,7 @@ public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer,
         ["ui.ToolbarEdit"] = "Edit loan",
         ["ui.EditLending"] = "Edit lending info",
         ["ui.ConfirmReturn"] = "Mark the selected loans as returned?",
+        ["ui.NoActiveLoansToReturn"] = "The selected items have no active loans to return.",
         ["ui.Loans"] = "Loans",
         ["ui.Borrower"] = "Borrower",
         ["ui.ManageBorrowers"] = "Manage borrowers…",
@@ -491,6 +505,7 @@ public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer,
         ["ui.ToolbarEdit"] = "Redaguoti paskolą",
         ["ui.EditLending"] = "Redaguoti skolinimo informaciją",
         ["ui.ConfirmReturn"] = "Pažymėti pasirinktas paskolas kaip grąžintas?",
+        ["ui.NoActiveLoansToReturn"] = "Pasirinkti elementai neturi aktyvių paskolų, kurias būtų galima grąžinti.",
         ["ui.Loans"] = "Paskolos",
         ["ui.Borrower"] = "Skolininkas",
         ["ui.ManageBorrowers"] = "Tvarkyti skolininkus…",
