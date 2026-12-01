@@ -364,18 +364,20 @@ public sealed class CliHostTests
         Assert.Contains(expectedError, error.ToString(), StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task Open_ValidJsonFile_ReturnsSuccess()
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("""{"entries":[{"path":"[Disk]\\Test.txt","sizeBytes":42,"isDirectory":false}]}""")]
+    public async Task Open_ValidJsonFile_ReturnsSuccess(string payload)
     {
         using var workspace = new TestWorkspace();
         var tempDirectory = workspace.Root;
         var inputPath = Path.Combine(tempDirectory, "catalog.json");
         await File.WriteAllTextAsync(
             inputPath,
-            """
+            $$"""
             {
               "schemaVersion": "skycd.catalog.v1",
-              "payload": []
+              "payload": {{payload}}
             }
             """,
             Encoding.UTF8);
@@ -390,6 +392,30 @@ public sealed class CliHostTests
         Assert.Equal(CliExitCodes.Success, result.ExitCode);
         Assert.Contains("Opened", output.ToString(), StringComparison.Ordinal);
         Assert.Equal(string.Empty, error.ToString());
+    }
+
+    [Theory]
+    [InlineData("42")]
+    [InlineData("[42]")]
+    [InlineData("{}")]
+    [InlineData("""{"entries":[{}]}""")]
+    public async Task Open_InvalidJsonCatalogPayload_ReturnsFailure(string payload)
+    {
+        using var workspace = new TestWorkspace();
+        var inputPath = Path.Combine(workspace.Root, "catalog.json");
+        await File.WriteAllTextAsync(inputPath, $$"""
+                                                 {"schemaVersion":"skycd.catalog.v1","payload":{{payload}}}
+                                                 """);
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var host = new CliHost(output, error);
+
+        var result = await host.TryRunAsync(["open", inputPath]);
+
+        Assert.True(result.Handled);
+        Assert.Equal(CliExitCodes.CommandFailed, result.ExitCode);
+        Assert.DoesNotContain("Opened", output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Invalid JSON catalog payload", error.ToString(), StringComparison.Ordinal);
     }
 
     [Theory]
