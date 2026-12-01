@@ -7,6 +7,20 @@ namespace SkyCD.Plugin.Feature.Loans.Tests;
 
 public sealed class ContactVCardTests
 {
+    [Theory]
+    [InlineData("Doe, Jane", @"Doe\, Jane")]
+    [InlineData("Jane; Doe", @"Jane\; Doe")]
+    [InlineData(@"Jane\name", @"Jane\\name")]
+    [InlineData("Jane\nDoe", @"Jane\nDoe")]
+    public void FormattedNameImportsAndExportsVCardText(string displayName, string encodedName)
+    {
+        var input = $"BEGIN:VCARD\nVERSION:3.0\nN:Doe;Jane;;;\nFN:{encodedName}\nEND:VCARD";
+
+        var contact = Assert.Single(VCardCodec.Parse(input));
+        Assert.Equal(displayName, contact.DisplayName);
+        Assert.Contains("FN:" + encodedName, VCardCodec.Write([contact]));
+    }
+
     [Fact]
     public void Parse_ReadsStructuredContactDetails()
     {
