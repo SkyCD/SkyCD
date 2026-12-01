@@ -34,6 +34,25 @@ public sealed class ContactVCardTests
     }
 
     [Fact]
+    public void Parse_PreservesTelephoneUriExtensions()
+    {
+        const string input = """
+            BEGIN:VCARD
+            VERSION:4.0
+            N:Doe;Jane;;;
+            FN:Jane Doe
+            TEL;VALUE=uri;TYPE=work,voice:tel:+1-202-555-0100;ext=109
+            TEL;VALUE=uri;TYPE=fax:tel:+1-202-555-0101;EXT=42
+            END:VCARD
+            """;
+
+        var contact = Assert.Single(VCardCodec.Parse(input));
+
+        Assert.Equal("+1-202-555-0100 ext. 109", contact.Phone);
+        Assert.Equal("+1-202-555-0101 ext. 42", contact.Fax);
+    }
+
+    [Fact]
     public void Parse_ReadsStructuredContactDetails()
     {
         const string text = """
@@ -66,6 +85,27 @@ public sealed class ContactVCardTests
         Assert.Equal("xmpp:jane@example.com", contact.Messenger);
         Assert.Equal("1 Main St, Springfield, IL, 62701, USA", contact.Address);
         Assert.Equal("Met at conference\nFollow up", contact.Comments);
+    }
+
+    [Fact]
+    public void Write_ExportsImportedEmailAddressesAsSeparateProperties()
+    {
+        const string input = """
+            BEGIN:VCARD
+            VERSION:3.0
+            FN:Jane Doe
+            N:Doe;Jane;;;
+            EMAIL;TYPE=WORK:jane@example.com
+            EMAIL;TYPE=HOME:jane@example.net
+            END:VCARD
+            """;
+
+        var contact = Assert.Single(VCardCodec.Parse(input));
+        var output = VCardCodec.Write([contact]);
+
+        Assert.Equal(["EMAIL:jane@example.com", "EMAIL:jane@example.net"],
+            output.Split('\n').Select(line => line.TrimEnd('\r')).Where(line => line.StartsWith("EMAIL:")));
+        Assert.Equal("jane@example.com, jane@example.net", Assert.Single(VCardCodec.Parse(output)).Email);
     }
 
     [Fact]

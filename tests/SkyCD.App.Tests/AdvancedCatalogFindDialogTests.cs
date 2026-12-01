@@ -178,6 +178,26 @@ public sealed class AdvancedCatalogFindDialogTests
         Assert.Equal("match", Assert.Single(vm.Results).Document.Id);
     }
 
+    [Theory]
+    [InlineData(AdvancedCatalogOperator.Equals, "9007199254740993", "higher")]
+    [InlineData(AdvancedCatalogOperator.Equals, "8796093022208.0009765625 KB", "higher")]
+    [InlineData(AdvancedCatalogOperator.OneOf, "9007199254740993; 1 KB", "higher")]
+    [InlineData(AdvancedCatalogOperator.GreaterThan, "9007199254740992", "higher")]
+    [InlineData(AdvancedCatalogOperator.LessThan, "9007199254740993", "lower")]
+    public async Task SizeFilter_DistinguishesNeighboringLargeSizes(
+        AdvancedCatalogOperator op, string value, string expected)
+    {
+        using var vm = Create([
+            Doc("lower", size: 9_007_199_254_740_992),
+            Doc("higher", size: 9_007_199_254_740_993)
+        ]);
+        vm.Filters.Add(Row(AdvancedCatalogField.SizeBytes, op, value));
+
+        await vm.SearchAsync();
+
+        Assert.Equal(expected, Assert.Single(vm.Results).Document.Id);
+    }
+
     [Fact]
     public async Task NoMatches_ReportsEmptyResults()
     {

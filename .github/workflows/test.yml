@@ -44,9 +44,13 @@ jobs:
   build-test:
     name: Build & Test (${{ matrix.os }})
     needs: style
+    concurrency:
+      # Each OS has two shared PR queues. Native OAuth tests use the same groups.
+      group: ${{ github.event_name == 'pull_request' && format('pr-tests-{0}-{1}', matrix.os, (endsWith(github.event.number, '0') || endsWith(github.event.number, '2') || endsWith(github.event.number, '4') || endsWith(github.event.number, '6') || endsWith(github.event.number, '8')) && 'even' || 'odd') || format('build-test-{0}-{1}', github.run_id, matrix.os) }}
+      queue: max
     strategy:
-      fail-fast: false
-      max-parallel: 2
+      fail-fast: ${{ github.event_name == 'pull_request' }}
+      max-parallel: ${{ github.event_name == 'pull_request' && 3 || 2 }}
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
