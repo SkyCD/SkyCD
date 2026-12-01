@@ -6317,7 +6317,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 items.Add(new MainMenuItemViewModel
                 {
                     Header = collection.Name,
-                    Command = OpenCollectionsDialogCommand
+                    Command = OpenCollectionsDialogCommand,
+                    CommandParameter = collection.Id
                 });
                 continue;
             }
@@ -6396,14 +6397,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void OpenCollectionsDialog()
+    private void OpenCollectionsDialog(string? collectionId)
     {
         if (collectionService is null || collectionRepository is null || catalogRepository is null)
         {
             return;
         }
 
-        ShowOptions(OptionsDialogViewModel.CollectionsCategoryId);
+        ShowOptions(OptionsDialogViewModel.CollectionsCategoryId, collectionId);
     }
 
     private bool CanSaveCurrentSearchAsCollection() =>
