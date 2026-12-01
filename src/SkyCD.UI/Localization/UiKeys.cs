@@ -322,6 +322,7 @@ public static class UiKeys
     public const string DataLossFieldProperty = "core.ui.DataLossFieldProperty";
     public const string DataLossVirtualCollections = "core.ui.DataLossVirtualCollections";
     public const string DataLossStatusDefinitions = "core.ui.DataLossStatusDefinitions";
+    public const string DataLossLocationDefinitions = "core.ui.DataLossLocationDefinitions";
     public const string DataLossScanRules = "core.ui.DataLossScanRules";
     public const string DataLossAiExclusions = "core.ui.DataLossAiExclusions";
     public const string DataLossActiveLoans = "core.ui.DataLossActiveLoans";

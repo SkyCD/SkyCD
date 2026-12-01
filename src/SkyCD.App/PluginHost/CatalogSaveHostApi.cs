@@ -71,6 +71,7 @@ public sealed class CatalogSaveHostApi(
             ((StatusVariantDocumentRepository)repositories.For<StatusVariantDocument>()).GetOrdered(),
             ((ScanExclusionRuleDocumentRepository)repositories.For<ScanExclusionRuleDocument>()).GetOrdered(),
             ((AiScanExclusionDocumentRepository)repositories.For<AiScanExclusionDocument>()).GetOrdered(),
+            repositories.For<LocationDocument>().GetAll(),
             pluginManager().GetCapabilities<ICatalogAuxiliaryDataProvider>());
     }
 
