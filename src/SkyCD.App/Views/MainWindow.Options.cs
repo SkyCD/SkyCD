@@ -345,8 +345,8 @@ public partial class MainWindow
             return;
         }
 
-        statusVariantRepository.ReplaceAll(statusVariantRepository.CreateDefaultEntries());
-        dialogVm.SetStatusVariants(statusVariantRepository.GetOrdered());
+        dialogVm.SetStatusVariants(statusVariantRepository.CreateDefaultEntries()
+            .OrderBy(static status => status.Name, StringComparer.OrdinalIgnoreCase));
     }
 
     private async Task ResetScanExclusionRulesRequestedAsync(object? sender, Window owner)
@@ -362,8 +362,9 @@ public partial class MainWindow
             return;
         }
 
-        scanExclusionRuleRepository.ReplaceAll(scanExclusionRuleRepository.CreateDefaultEntries());
-        dialogVm.SetScanExclusionRules(scanExclusionRuleRepository.GetOrdered());
+        dialogVm.SetScanExclusionRules(scanExclusionRuleRepository.CreateDefaultEntries()
+            .OrderBy(static rule => rule.IsInclude)
+            .ThenBy(static rule => rule.Pattern, StringComparer.OrdinalIgnoreCase));
     }
 
     private async Task ResetAiScanExclusionsRequestedAsync(object? sender, Window owner)
@@ -379,8 +380,8 @@ public partial class MainWindow
             return;
         }
 
-        aiScanExclusionRepository.ReplaceAll(aiScanExclusionRepository.CreateDefaultEntries());
-        dialogVm.SetAiScanExclusions(aiScanExclusionRepository.GetOrdered());
+        dialogVm.SetAiScanExclusions(aiScanExclusionRepository.CreateDefaultEntries()
+            .OrderBy(static entry => entry.MimeType, StringComparer.OrdinalIgnoreCase));
     }
 
     /// <summary>
