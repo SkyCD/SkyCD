@@ -633,6 +633,41 @@ public sealed class AdvancedCatalogSearchTests
     }
 
     [Fact]
+    public void Search_DuplicateClassification_ExcludesUnknownSizesInBothModes()
+    {
+        static CatalogDocument FileWithCrc32(string id, string hash, bool sizeKnown) =>
+            new CatalogDocument
+            {
+                Id = id,
+                Name = id,
+                Type = CatalogDocumentType.File,
+                Properties = new SkyCD.Documents.Collections.PropertiesCollection { ["Crc32"] = hash }
+            }.WithSize(0, sizeKnown);
+
+        var index = CreateIndex([
+            FileWithCrc32("unknown-pair-a", "0xD53F6399", false),
+            FileWithCrc32("unknown-pair-b", "0xD53F6399", false),
+            FileWithCrc32("unknown-singleton", "0x2CCE51AD", false),
+            FileWithCrc32("empty-unique", "0xD53F6399", true),
+            FileWithCrc32("empty-duplicate-a", "0x00000000", true),
+            FileWithCrc32("empty-duplicate-b", "0x00000000", true)
+        ]);
+        var duplicates = AdvancedCatalogSearchService.Search(index, new AdvancedCatalogQuery
+        {
+            DuplicateFilter = DuplicateFilterMode.Duplicates,
+            HashAlgorithm = ComparisonAlgorithm.Crc32
+        });
+        var uniques = AdvancedCatalogSearchService.Search(index, new AdvancedCatalogQuery
+        {
+            DuplicateFilter = DuplicateFilterMode.Uniques,
+            HashAlgorithm = ComparisonAlgorithm.Crc32
+        });
+
+        Assert.Equal(["empty-duplicate-a", "empty-duplicate-b"], duplicates.Select(result => result.Document.Id).OrderBy(id => id));
+        Assert.Equal("empty-unique", Assert.Single(uniques).Document.Id);
+    }
+
+    [Fact]
     public void Search_Validate_ThrowsWhenDuplicateFilterWithoutAlgorithm()
     {
         var query = new AdvancedCatalogQuery
