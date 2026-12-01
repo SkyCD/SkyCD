@@ -67,7 +67,6 @@ public partial class MainWindowViewModel
         var destination = bottom ? bottomToolbarIds : topToolbarIds;
         var index = destination.FindIndex(item => StringComparer.OrdinalIgnoreCase.Equals(item, beforeId));
         destination.Insert(index < 0 ? destination.Count : index, id);
-        RaiseToolbarItemsChanged();
         ToolbarLayoutChanged?.Invoke(this, EventArgs.Empty);
     }
 
