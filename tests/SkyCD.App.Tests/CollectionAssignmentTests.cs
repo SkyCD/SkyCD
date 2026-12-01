@@ -514,11 +514,11 @@ public sealed class CollectionAssignmentTests : IDisposable
     }
 
     [Fact]
-    public void SaveCurrentSearchAsCollection_SnapshotsQuickFindIntoDynamicCollection()
+    public async Task SaveCurrentSearchAsCollection_RedoRestoresOriginalDynamicCollection()
     {
         using var stack = CreateStack();
         stack.Catalog.Save("file", Entry("file"));
-        using var viewModel = MainWindowViewModel.CreateForRepository(stack.Catalog);
+        using var viewModel = new MainWindowViewModel(stack.Container.Resolve<RepositoryManager>());
         viewModel.QuickFindQuery = "file";
 
         Assert.True(viewModel.SaveCurrentSearchAsCollectionCommand.CanExecute(null));
@@ -541,6 +541,20 @@ public sealed class CollectionAssignmentTests : IDisposable
         Assert.Equal(AdvancedCatalogField.Name, predicate.Field);
         Assert.Equal(AdvancedCatalogOperator.Contains, predicate.Operator);
         Assert.Equal("file", predicate.Value);
+
+        viewModel.QuickFindQuery = "other";
+        Assert.True(viewModel.UndoCommand.CanExecute(null));
+        await viewModel.UndoCommand.ExecuteAsync(null);
+        Assert.Null(stack.Collections.Get(created.Id));
+
+        Assert.True(viewModel.RedoCommand.CanExecute(null));
+        await viewModel.RedoCommand.ExecuteAsync(null);
+        var restored = stack.Service.GetRequired(created.Id);
+        Assert.Equal(created.Id, restored.Id);
+        Assert.Equal(saved.Name, restored.Name);
+        Assert.Equal(VirtualCollectionKind.Dynamic, restored.Kind);
+        Assert.Equal(saved.SavedQueryJson, restored.SavedQueryJson);
+        Assert.Equal("file", Assert.Single(stack.Service.ResolveEntries(created.Id, out _)).Id);
     }
 
     [Fact]

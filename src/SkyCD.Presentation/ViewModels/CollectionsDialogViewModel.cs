@@ -422,7 +422,7 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
         try
         {
             var created = service.CreateCollection(name);
-            undoManager?.RecordCollectionCreated(collectionRepository, created.Id, created.Name);
+            undoManager?.RecordCollectionCreated(collectionRepository, created);
             NewCollectionName = string.Empty;
             StatusText = LocalizationService.Current.Format(TextKeys.CollectionCreated, created.Name);
             RefreshCollections();
@@ -457,7 +457,7 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
         try
         {
             var created = service.CreateCollection(name);
-            undoManager?.RecordCollectionCreated(collectionRepository, created.Id, created.Name);
+            undoManager?.RecordCollectionCreated(collectionRepository, created);
             StatusText = LocalizationService.Current.Format(TextKeys.CollectionCreated, created.Name);
             RefreshCollections();
             SelectCollection(created.Id);
