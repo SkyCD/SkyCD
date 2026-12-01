@@ -10,7 +10,7 @@ using Xunit;
 namespace SkyCD.App.Tests;
 
 /// <summary>
-/// Integration coverage for the SSH.NET-based SFTP transport (#624). Every test drives the real
+/// Integration coverage for the SFTP transport (#624). Every test drives the real
 /// <c>SftpCatalogConnector</c> against <see cref="ScriptedSftpServer"/>, so the SSH handshake, the
 /// SFTP listings and the exception mapping are exercised end to end over a real loopback socket.
 /// </summary>
@@ -99,6 +99,52 @@ public sealed class SftpCatalogTransportTests
         AssertModified(Stamp, file.ModifiedUtc);
         Assert.False(string.IsNullOrEmpty(file.VisitedIdentity));
         Assert.Equal("/nested/child/file.txt", file.VisitedIdentity);
+    }
+
+    [Fact]
+    public void ListDirectory_SymlinksUseTargetAttributesAndIdentity()
+    {
+        using var server = new ScriptedSftpServer();
+        server.SeedFile("/nested/actual/file.txt", 42, Stamp);
+        server.SeedLink("/nested/alias", "actual");
+        server.SeedLink("/nested/file-link", "/nested/alias/file.txt");
+        server.SeedLink("/nested/actual/loop", "..");
+        server.SeedLink("/nested/dangling", "missing");
+        server.SeedLink("/nested/cycle", "cycle");
+        using var hostKeys = new TempHostKeys();
+        hostKeys.Trust(server);
+        var connector = new SftpCatalogConnector(hostKeys.Service);
+        using var session = connector.Connect(Location(server.Port), Credentials(), CancellationToken.None);
+
+        var entries = session.ListDirectory("/nested");
+        var alias = Assert.Single(entries, entry => entry.Name == "alias");
+        var actual = Assert.Single(entries, entry => entry.Name == "actual");
+        Assert.True(alias.IsDirectory);
+        Assert.Equal("/nested/alias", alias.FullName);
+        Assert.Equal(actual.VisitedIdentity, alias.VisitedIdentity);
+        Assert.Equal(actual.Permission, alias.Permission);
+
+        var fileLink = Assert.Single(entries, entry => entry.Name == "file-link");
+        Assert.False(fileLink.IsDirectory);
+        Assert.Equal(42, fileLink.Size);
+        Assert.Equal("/nested/actual/file.txt", fileLink.VisitedIdentity);
+        AssertModified(Stamp, fileLink.ModifiedUtc);
+
+        foreach (var name in new[] { "dangling", "cycle" })
+        {
+            var unresolved = Assert.Single(entries, entry => entry.Name == name);
+            Assert.False(unresolved.IsDirectory);
+            Assert.Equal(0, unresolved.Size);
+            Assert.Equal("/nested/" + name, unresolved.VisitedIdentity);
+        }
+
+        var children = session.ListDirectory(alias.FullName);
+        var child = Assert.Single(children, entry => entry.Name == "file.txt");
+        Assert.Equal("/nested/alias/file.txt", child.FullName);
+        Assert.Equal(fileLink.VisitedIdentity, child.VisitedIdentity);
+        var loop = Assert.Single(children, entry => entry.Name == "loop");
+        Assert.True(loop.IsDirectory);
+        Assert.Equal("/nested", loop.VisitedIdentity);
     }
 
     // ------------------------------------------------------------------ authentication

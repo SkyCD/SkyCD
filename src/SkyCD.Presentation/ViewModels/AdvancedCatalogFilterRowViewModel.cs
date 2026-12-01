@@ -182,6 +182,13 @@ public sealed partial class AdvancedCatalogFilterRowViewModel : ObservableObject
                 return false;
             }
 
+            if (SelectedField == AdvancedCatalogField.SizeBytes &&
+                values.Any(static option => AdvancedCatalogSearchService.ParseSizeBytes(option) is null))
+            {
+                error = LocalizationService.Current.Get(TextKeys.AdvancedFilterInvalidSize);
+                return false;
+            }
+
             predicate = new AdvancedCatalogPredicate
             {
                 Field = SelectedField,
@@ -190,6 +197,13 @@ public sealed partial class AdvancedCatalogFilterRowViewModel : ObservableObject
                 Values = values
             };
             return true;
+        }
+
+        if (SelectedField == AdvancedCatalogField.SizeBytes && IsValueRequired &&
+            AdvancedCatalogSearchService.ParseSizeBytes(value) is null)
+        {
+            error = LocalizationService.Current.Get(TextKeys.AdvancedFilterInvalidSize);
+            return false;
         }
 
         predicate = new AdvancedCatalogPredicate

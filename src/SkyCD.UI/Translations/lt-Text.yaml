@@ -229,6 +229,7 @@ text.AdvancedFilterKeyRequired: "Savųjų savybių ir metaduomenų filtrams reik
 text.AdvancedFilterPluginField: "Papildinio laukas"
 text.AdvancedFilterValueRequired: "Šiam operatoriui reikia palyginimo reikšmės."
 text.AdvancedFilterOneOfRequired: "„OneOf“ reikalauja bent vienos reikšmės, atskirtos kabliataškiu."
+text.AdvancedFilterInvalidSize: "Įveskite tinkamą dydį baitais arba naudokite matavimo vienetą, pvz., KB, MB, GB ar TB."
 
 text.ScanCanceled: Nuskaitymas atšauktas.
 

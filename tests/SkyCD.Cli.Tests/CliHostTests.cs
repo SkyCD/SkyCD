@@ -346,6 +346,23 @@ public sealed class CliHostTests
             StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("Missing required argument: <file>", "open")]
+    [InlineData("Missing required options: --in <file> --out <file>", "convert", "--in", "valid.xml")]
+    public async Task ContributionCommand_MissingRequiredInput_ReturnsInvalidArguments(
+        string expectedError, params string[] args)
+    {
+        var output = new StringWriter();
+        var error = new StringWriter();
+        var host = new CliHost(output, error);
+
+        var result = await host.TryRunAsync(args);
+
+        Assert.True(result.Handled);
+        Assert.Equal(CliExitCodes.InvalidArguments, result.ExitCode);
+        Assert.Contains(expectedError, error.ToString(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Open_ValidJsonFile_ReturnsSuccess()
     {

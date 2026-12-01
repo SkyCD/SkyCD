@@ -42,7 +42,7 @@ public class HtmlCatalogExportPluginTests
     }
 
     [Fact]
-    public async Task WriteAsync_ExportsNavigationStructure_WithEscapedNames()
+    public async Task WriteAsync_ExportsNavigationAndHeadings_WithEscapedNamesAndSignificantSpaces()
     {
         var service = CreateService();
         var payload = new List<Dictionary<string, object?>>
@@ -62,6 +62,14 @@ public class HtmlCatalogExportPluginTests
                 ["kind"] = "file",
                 ["name"] = "track & one.mp3",
                 ["sizeBytes"] = "42"
+            },
+            new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["nodeId"] = "3",
+                ["parentId"] = "1",
+                ["kind"] = "file",
+                ["name"] = "track &  one.mp3",
+                ["sizeBytes"] = "43"
             }
         };
 
@@ -78,7 +86,11 @@ public class HtmlCatalogExportPluginTests
         Assert.Contains("<nav", html);
         Assert.Contains("href=\"#node-1\"", html);
         Assert.Contains("Root &lt;Catalog&gt;", html);
-        Assert.Contains("track &amp; one.mp3", html);
+        Assert.Contains("<style>.catalog-name { white-space: pre-wrap; }</style>", html);
+        Assert.Contains("<a class=\"catalog-name\" href=\"#node-2\">track &amp; one.mp3</a>", html);
+        Assert.Contains("<a class=\"catalog-name\" href=\"#node-3\">track &amp;  one.mp3</a>", html);
+        Assert.Contains("<h2 class=\"catalog-name\">track &amp; one.mp3</h2>", html);
+        Assert.Contains("<h2 class=\"catalog-name\">track &amp;  one.mp3</h2>", html);
     }
 
     private static FileFormatManager CreateService()

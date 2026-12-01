@@ -55,7 +55,8 @@ public sealed class HtmlCatalogExportPlugin : IFileFormatPluginCapability, IData
             var builder = new StringBuilder();
             builder.AppendLine("<!doctype html>");
             builder.AppendLine("<html lang=\"en\">");
-            builder.AppendLine("<head><meta charset=\"utf-8\"><title>SkyCD Catalog Export</title></head>");
+            builder.AppendLine("<head><meta charset=\"utf-8\"><title>SkyCD Catalog Export</title>");
+            builder.AppendLine("<style>.catalog-name { white-space: pre-wrap; }</style></head>");
             builder.AppendLine("<body>");
             builder.AppendLine("<h1>SkyCD Catalog Export</h1>");
             builder.AppendLine("<nav><ul>");
@@ -64,7 +65,7 @@ public sealed class HtmlCatalogExportPlugin : IFileFormatPluginCapability, IData
             {
                 var nodeId = WebUtility.HtmlEncode(GetValue(row, "nodeId"));
                 var name = WebUtility.HtmlEncode(GetValue(row, "name"));
-                builder.AppendLine($"<li><a href=\"#node-{nodeId}\">{name}</a></li>");
+                builder.AppendLine($"<li><a class=\"catalog-name\" href=\"#node-{nodeId}\">{name}</a></li>");
             }
 
             builder.AppendLine("</ul></nav>");
@@ -79,7 +80,7 @@ public sealed class HtmlCatalogExportPlugin : IFileFormatPluginCapability, IData
                 var sizeBytes = WebUtility.HtmlEncode(GetValue(row, "sizeBytes"));
 
                 builder.AppendLine($"<section id=\"node-{nodeId}\">");
-                builder.AppendLine($"<h2>{name}</h2>");
+                builder.AppendLine($"<h2 class=\"catalog-name\">{name}</h2>");
                 builder.AppendLine("<ul>");
                 builder.AppendLine($"<li>Kind: {kind}</li>");
                 builder.AppendLine($"<li>ParentId: {parentId}</li>");

@@ -1,4 +1,5 @@
 using System;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
@@ -15,8 +16,30 @@ namespace SkyCD.Plugin.Feature.Split.Views;
 public partial class SplitEditor : UserControl
 {
     private SplitDialogViewModel? boundViewModel;
+    private Window? hostWindow;
 
     public SplitEditor() => InitializeComponent();
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        hostWindow = TopLevel.GetTopLevel(this) as Window;
+        if (hostWindow is not null)
+        {
+            hostWindow.Closing += OnHostWindowClosing;
+        }
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        if (hostWindow is not null)
+        {
+            hostWindow.Closing -= OnHostWindowClosing;
+            hostWindow = null;
+        }
+
+        base.OnDetachedFromVisualTree(e);
+    }
 
     protected override void OnDataContextChanged(EventArgs e)
     {
@@ -62,15 +85,15 @@ public partial class SplitEditor : UserControl
         }
     }
 
-    private void OnCancelClicked(object? sender, RoutedEventArgs e)
+    private void OnCancelClicked(object? sender, RoutedEventArgs e) => CloseHostWindow();
+
+    private void OnHostWindowClosing(object? sender, WindowClosingEventArgs e)
     {
         if (boundViewModel is { IsBusy: true } viewModel)
         {
+            e.Cancel = true;
             viewModel.CancelCommand.Execute(null);
-            return;
         }
-
-        CloseHostWindow();
     }
 
     private void CloseHostWindow()

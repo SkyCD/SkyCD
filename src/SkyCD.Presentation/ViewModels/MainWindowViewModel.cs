@@ -2229,6 +2229,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             dialog.Preview.Show(file);
         }
 
+        var originalName = dialog.Name;
         PropertiesRequested?.Invoke(this, new PropertiesDialogRequestedEventArgs
         {
             Dialog = dialog,
@@ -2288,7 +2289,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                             RefreshTagsMenuItems();
                         }
                     }
-                    ApplyBrowserItemRenameIfNeeded(dialog, selectedId);
+                    if (!string.Equals(dialog.Name, originalName, StringComparison.Ordinal))
+                    {
+                        ApplyBrowserItemRenameIfNeeded(dialog, selectedId);
+                    }
                     commentsByObjectKey[dialog.ObjectKey] = comments;
                 });
                 UpdateUndoRedoState();
@@ -3368,19 +3372,21 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var newName = (node.RenameText ?? string.Empty).Trim();
+        var previousName = node.Title;
+        var renameText = node.RenameText ?? string.Empty;
+        var newName = renameText.Trim();
+        if (string.Equals(renameText, previousName, StringComparison.Ordinal) ||
+            (newName.Length > 0 && string.Equals(newName, previousName, StringComparison.Ordinal)))
+        {
+            FinishRename(node);
+            FocusTreeRequested?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
         if (newName.Length == 0)
         {
             node.RenameError = LocalizationService.Current.Get(TextKeys.CatalogNameRequired);
             StatusText = node.RenameError;
-            return;
-        }
-
-        var previousName = node.Title;
-        if (string.Equals(newName, previousName, StringComparison.Ordinal))
-        {
-            FinishRename(node);
-            FocusTreeRequested?.Invoke(this, EventArgs.Empty);
             return;
         }
 
@@ -3508,19 +3514,21 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var newName = (BrowserItemRenameText ?? string.Empty).Trim();
+        var previousName = item.Name;
+        var renameText = BrowserItemRenameText ?? string.Empty;
+        var newName = renameText.Trim();
+        if (string.Equals(renameText, previousName, StringComparison.Ordinal) ||
+            (newName.Length > 0 && string.Equals(newName, previousName, StringComparison.Ordinal)))
+        {
+            FinishBrowserItemRename();
+            FocusBrowserRequested?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
         if (newName.Length == 0)
         {
             BrowserItemRenameError = LocalizationService.Current.Get(TextKeys.CatalogNameRequired);
             StatusText = BrowserItemRenameError;
-            return;
-        }
-
-        var previousName = item.Name;
-        if (string.Equals(newName, previousName, StringComparison.Ordinal))
-        {
-            FinishBrowserItemRename();
-            FocusBrowserRequested?.Invoke(this, EventArgs.Empty);
             return;
         }
 
@@ -6371,11 +6379,20 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var created = collectionService.CreateCollection("Untitled collection");
-        undoManager?.RecordCollectionCreated(collectionRepository, created);
-        IsDirtyDocument = true;
-        UpdateUndoRedoState();
-        RefreshCollectionsMenuItems();
+        try
+        {
+            var created = collectionService.CreateCollectionWithDefaultName(LocalizationService.Current.Get(UiKeys.NewCollection));
+            undoManager?.RecordCollectionCreated(collectionRepository, created);
+            IsDirtyDocument = true;
+            UpdateUndoRedoState();
+            RefreshCollectionsMenuItems();
+            StatusText = LocalizationService.Current.Format(TextKeys.CollectionCreated, created.Name);
+        }
+        catch (Exception exception) when (exception is CollectionNameRequiredException
+            || exception is CollectionDuplicateNameException)
+        {
+            StatusText = exception.Message;
+        }
     }
 
     [RelayCommand]

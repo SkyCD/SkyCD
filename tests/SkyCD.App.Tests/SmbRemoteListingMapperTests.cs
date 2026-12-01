@@ -113,6 +113,21 @@ public sealed class SmbRemoteListingMapperTests
     }
 
     [Fact]
+    public void Map_PreservesWhitespaceOnlyFileNames()
+    {
+        var mapped = SmbRemoteListingMapper.Map(
+            new[] { Entry("control.txt", length: 4), Entry("\u3000", length: 4) },
+            "/share/docs",
+            Host);
+
+        Assert.Equal(2, mapped.Count);
+        var file = Assert.Single(mapped, entry => entry.Name == "\u3000");
+        Assert.False(file.IsDirectory);
+        Assert.Equal(4, file.Size);
+        Assert.Equal("/share/docs/\u3000", file.FullName);
+    }
+
+    [Fact]
     public void Map_PreservesBoundaryWhitespaceInFilesystemNames()
     {
         // Windows names may carry whitespace such as U+3000 at the boundary; it is part of

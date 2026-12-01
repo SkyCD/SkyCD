@@ -130,22 +130,25 @@ public sealed partial class SplitDialogViewModel : ObservableObject
             OutcomeMessage = LocalizationService.Current.Format(SplitKeys.Outcome,
                 SourceName, EntryCount, result.Parts.Count, request.OutputFolder);
             StatusText = OutcomeMessage;
-            CloseRequested?.Invoke();
         }
         catch (OperationCanceledException)
         {
             StatusText = LocalizationService.Current.Get(SplitKeys.Cancelled);
+            return;
         }
         catch (Exception exception)
         {
             ErrorText = exception.Message;
             StatusText = LocalizationService.Current.Get(SplitKeys.Failed);
+            return;
         }
         finally
         {
             runCancellation = null;
             IsBusy = false;
         }
+
+        CloseRequested?.Invoke();
     }
 
     [RelayCommand(CanExecute = nameof(IsBusy))]

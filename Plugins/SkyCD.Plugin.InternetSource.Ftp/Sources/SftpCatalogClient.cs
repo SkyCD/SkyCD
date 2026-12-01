@@ -294,6 +294,9 @@ internal sealed class SftpRemoteSession : IRemoteCatalogSession
     private readonly SftpClient client;
     private readonly RemoteLocation location;
     private readonly CancellationToken cancellationToken;
+    private readonly Dictionary<string, string> directoryTargets = new(StringComparer.Ordinal);
+    private SftpReadLinkChannel? linkChannel;
+    private bool linkChannelUnavailable;
 
     internal SftpRemoteSession(
         SftpClient client,
@@ -313,7 +316,8 @@ internal sealed class SftpRemoteSession : IRemoteCatalogSession
         IReadOnlyList<ISftpFile> listing;
         try
         {
-            listing = client.ListDirectory(normalized).ToList();
+            var listingPath = directoryTargets.GetValueOrDefault(normalized, normalized);
+            listing = client.ListDirectory(listingPath).ToList();
         }
         catch (OperationCanceledException)
         {
@@ -325,13 +329,23 @@ internal sealed class SftpRemoteSession : IRemoteCatalogSession
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        return SftpRemoteListingMapper.Map(listing, normalized, ResolveLinkTarget);
+        var entries = SftpRemoteListingMapper.Map(listing, normalized, ResolveLinkTarget);
+        foreach (var entry in entries)
+        {
+            if (entry.IsDirectory && entry.VisitedIdentity is { } identity && identity != entry.FullName)
+            {
+                directoryTargets[entry.FullName] = identity;
+            }
+        }
+
+        return entries;
     }
 
     public void Dispose()
     {
         try
         {
+            linkChannel?.Dispose();
             client.Disconnect();
         }
         catch (Exception)
@@ -348,7 +362,10 @@ internal sealed class SftpRemoteSession : IRemoteCatalogSession
         cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            return client.Get(link.FullName);
+            // REALPATH can resolve the link on some servers. Others return the alias
+            // and GET then returns its LSTAT attributes.
+            var target = client.Get(link.FullName);
+            return target.IsSymbolicLink ? ReadLinkChain(target) : target;
         }
         catch (OperationCanceledException)
         {
@@ -358,5 +375,79 @@ internal sealed class SftpRemoteSession : IRemoteCatalogSession
         {
             return null;
         }
+    }
+
+    private ISftpFile? ReadLinkChain(ISftpFile link)
+    {
+        if (linkChannelUnavailable)
+        {
+            return null;
+        }
+
+        if (linkChannel is null)
+        {
+            try
+            {
+                linkChannel = new SftpReadLinkChannel(client, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                linkChannelUnavailable = true;
+                return null;
+            }
+        }
+
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        var resolved = "/";
+        var pending = new LinkedList<string>(link.FullName.Split('/', StringSplitOptions.RemoveEmptyEntries));
+        var remainingLinks = 40;
+        ISftpFile? entry = null;
+        while (pending.First is { } segment)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            pending.RemoveFirst();
+            if (segment.Value == ".")
+            {
+                continue;
+            }
+
+            if (segment.Value == "..")
+            {
+                resolved = resolved[..Math.Max(1, resolved.LastIndexOf('/'))];
+                entry = null;
+                continue;
+            }
+
+            var path = resolved == "/" ? "/" + segment.Value : resolved + "/" + segment.Value;
+            entry = path == link.FullName ? link : client.Get(path);
+            if (!entry.IsSymbolicLink)
+            {
+                resolved = entry.FullName;
+                continue;
+            }
+
+            // Include the remaining path so a finite path can traverse the same link twice.
+            if (remainingLinks-- == 0 ||
+                !visited.Add(entry.FullName + "\0" + string.Join('/', pending)) ||
+                linkChannel.GetTarget(entry.FullName, cancellationToken) is not { } target ||
+                target.Contains('\0'))
+            {
+                return null;
+            }
+
+            if (target.StartsWith('/'))
+            {
+                resolved = "/";
+            }
+
+            entry = null;
+            var parts = target.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            for (var index = parts.Length - 1; index >= 0; index--)
+            {
+                pending.AddFirst(parts[index]);
+            }
+        }
+
+        return entry ?? client.Get(resolved);
     }
 }

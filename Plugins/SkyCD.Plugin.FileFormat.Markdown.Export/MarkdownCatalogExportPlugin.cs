@@ -46,6 +46,15 @@ public sealed class MarkdownCatalogExportPlugin : IFileFormatPluginCapability, I
                        ?? throw new InvalidOperationException(
                            "Markdown export payload must be a list of row dictionaries.");
 
+            if (rows.Any(row => string.IsNullOrWhiteSpace(GetValue(row, "nodeId"))))
+            {
+                return new FileFormatWriteResult
+                {
+                    Success = false,
+                    Error = "Markdown export requires a nonblank node ID for every row."
+                };
+            }
+
             var orderedRows = rows
                 .OrderBy(row => row.TryGetValue("nodeId", out var nodeId) ? nodeId?.ToString() : null,
                     StringComparer.Ordinal)
@@ -92,7 +101,8 @@ public sealed class MarkdownCatalogExportPlugin : IFileFormatPluginCapability, I
         {
             var indent = new string(' ', depth * 2);
             var kind = EscapeMarkdown(GetValue(row, "kind"));
-            var name = EscapeMarkdown(GetValue(row, "name"));
+            var name = EscapeMarkdown(GetValue(row, "name"))
+                .Replace("~", "\\~", StringComparison.Ordinal);
             var nodeId = EscapeMarkdown(GetValue(row, "nodeId"));
             var sizeBytes = EscapeMarkdown(GetValue(row, "sizeBytes"));
 

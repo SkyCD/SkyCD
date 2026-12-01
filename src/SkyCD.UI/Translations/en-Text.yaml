@@ -229,6 +229,7 @@ text.AdvancedFilterKeyRequired: "A key is required for custom property and metad
 text.AdvancedFilterPluginField: "Plugin field"
 text.AdvancedFilterValueRequired: "A comparison value is required for this operator."
 text.AdvancedFilterOneOfRequired: "OneOf requires at least one semicolon-separated value."
+text.AdvancedFilterInvalidSize: "Enter a valid size in bytes or use a unit such as KB, MB, GB, or TB."
 
 text.ScanCanceled: Scan canceled.
 

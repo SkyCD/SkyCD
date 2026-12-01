@@ -12,17 +12,22 @@ using IconPacks.Avalonia;
 using IconPacks.Avalonia.Lucide;
 using SkyCD.SDK.Capabilities.AiText;
 using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.Localization;
+using SkyCD.UI.Localization;
 
 namespace SkyCD.Plugin.Feature.Translation.Configuration;
 
-public sealed class TranslationsPage : IPluginConfigurationCapability, IAiTextGenerationConsumer
+public sealed class TranslationsPage : IPluginConfigurationCapability, IAiTextGenerationConsumer,
+    ILocalizationPluginCapability
 {
     private IAiTextGenerationApi? aiText;
 
     public void InitializeAiTextGeneration(IAiTextGenerationApi api) => aiText = api;
 
-    public IReadOnlyList<PluginConfigurationDescriptor> Configurations { get; } =
-        [new("translations", "Translations")];
+    public IReadOnlyList<PluginConfigurationDescriptor> Configurations =>
+        [new("translations", LocalizationService.Current.Get(TranslationSettingsText.Title))];
+
+    public IReadOnlyDictionary<string, string> GetTranslations() => TranslationSettingsText.Catalogs;
 
     public Task<PluginConfigurationPage> CreatePageAsync(PluginConfigurationRequest request,
         CancellationToken cancellationToken = default)
@@ -56,29 +61,38 @@ public sealed class TranslationsPage : IPluginConfigurationCapability, IAiTextGe
                     var icon = new PackIconControl { Kind = backend.Icon, VerticalAlignment = VerticalAlignment.Center };
                     icon.Bind(Layoutable.WidthProperty, icon.GetResourceObservable("SkyIconSize"));
                     icon.Bind(Layoutable.HeightProperty, icon.GetResourceObservable("SkyIconSize"));
+                    var name = new TextBlock { Text = backend.Name, VerticalAlignment = VerticalAlignment.Center };
+                    if (backend.NameKey is { } nameKey)
+                        name.Bind(TextBlock.TextProperty, TranslateExtension.CreateBinding(nameKey));
                     var row = new StackPanel
                     {
                         Orientation = Orientation.Horizontal,
-                        Children = { icon, new TextBlock { Text = backend.Name, VerticalAlignment = VerticalAlignment.Center } }
+                        Children = { icon, name }
                     };
                     row.Bind(StackPanel.SpacingProperty, row.GetResourceObservable("SkySpaceSm"));
                     return row;
                 })
             };
-            AutomationProperties.SetName(picker, "Provider");
+            var providerLabel = LocalizedLabel(TranslationSettingsText.Provider);
+            AutomationProperties.SetLabeledBy(picker, providerLabel);
 
             var details = new TextBlock { TextWrapping = TextWrapping.Wrap };
-            var keyLabel = new TextBlock { Text = "API key" };
+            var keyLabel = LocalizedLabel(TranslationSettingsText.ApiKey);
             var key = new TextBox { PasswordChar = '●' };
-            AutomationProperties.SetName(key, "API key");
-            var regionLabel = new TextBlock { Text = "Region" };
+            AutomationProperties.SetLabeledBy(key, keyLabel);
+            var regionLabel = LocalizedLabel(TranslationSettingsText.Region);
             var region = new TextBox { Text = settings.GetValueOrDefault(TranslationBackend.RegionSetting) };
-            AutomationProperties.SetName(region, "Region");
+            AutomationProperties.SetLabeledBy(region, regionLabel);
+            IDisposable? detailsBinding = null;
 
             void UpdateFields()
             {
+                detailsBinding?.Dispose();
+                detailsBinding = null;
                 details.Text = selected.Setup;
-                details.IsVisible = !string.IsNullOrWhiteSpace(selected.Setup);
+                if (selected.SetupKey is { } setupKey)
+                    detailsBinding = details.Bind(TextBlock.TextProperty, TranslateExtension.CreateBinding(setupKey));
+                details.IsVisible = selected.SetupKey is not null || !string.IsNullOrWhiteSpace(selected.Setup);
                 keyLabel.IsVisible = key.IsVisible = selected.ApiKeySetting is not null;
                 key.Text = selected.ApiKeySetting is { } setting ? settings.GetValueOrDefault(setting) : null;
                 regionLabel.IsVisible = region.IsVisible = selected.Id == "azure";
@@ -111,7 +125,7 @@ public sealed class TranslationsPage : IPluginConfigurationCapability, IAiTextGe
             saveFields = SaveFields;
             var panel = new StackPanel
             {
-                Children = { new TextBlock { Text = "Provider" }, picker, details, keyLabel, key, regionLabel, region }
+                Children = { providerLabel, picker, details, keyLabel, key, regionLabel, region }
             };
             panel.Bind(StackPanel.SpacingProperty, panel.GetResourceObservable("SkySpaceSm"));
             return panel;
@@ -126,5 +140,12 @@ public sealed class TranslationsPage : IPluginConfigurationCapability, IAiTextGe
                 Settings = new Dictionary<string, string?>(settings, StringComparer.OrdinalIgnoreCase)
             });
         }));
+    }
+
+    private static TextBlock LocalizedLabel(string key)
+    {
+        var label = new TextBlock();
+        label.Bind(TextBlock.TextProperty, TranslateExtension.CreateBinding(key));
+        return label;
     }
 }

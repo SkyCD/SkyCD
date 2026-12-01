@@ -708,6 +708,32 @@ public sealed class CatalogDeletionUndoIntegrationTests : IDisposable
         Assert.Equal("Villeneuve", reopened.Catalog.Get("interstellar")!.Properties["Director"]);
     }
 
+    [Theory]
+    [InlineData(" Interstellar.mkv")]
+    [InlineData("Interstellar.mkv ")]
+    public void AcceptedProperties_PreservesWhitespaceInUnchangedName(string name)
+    {
+        using var context = new TestContext();
+        context.SeedCatalog();
+        var entry = context.Catalog.Get("interstellar")!.WithName(name);
+        context.Catalog.Save(entry.Id, entry);
+        using var viewModel = context.CreateViewModel();
+        viewModel.SelectedTreeNode = context.SelectTreeNode(viewModel, "scifi");
+        viewModel.ActivePane = ActivePane.Browser;
+        viewModel.SelectedBrowserItem = viewModel.BrowserItems.Single(item => item.Id == entry.Id);
+        PropertiesDialogRequestedEventArgs? request = null;
+        viewModel.PropertiesRequested += (_, args) => request = args;
+
+        viewModel.OpenPropertiesCommand.Execute(null);
+
+        Assert.NotNull(request);
+        Assert.Equal(name, request.Dialog.Name);
+        request.Complete(true, request.Dialog.Comments);
+
+        Assert.Equal(name, context.Catalog.Get(entry.Id)!.Name);
+        Assert.False(viewModel.CanUndo);
+    }
+
     [Fact]
     public void Properties_HideGeneralFieldsAndPreserveStoredValuesAcrossRename()
     {

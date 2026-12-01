@@ -10,10 +10,13 @@ using SkyCD.Plugin.Metadata.OpenSubtitles.Sources;
 using SkyCD.Plugin.Metadata.OpenSubtitles.Views;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Localization;
+using SkyCD.UI.Localization;
 
 namespace SkyCD.Plugin.Metadata.OpenSubtitles;
 
-public sealed class OpenSubtitlesMetadataPlugin : IOnlineMetadataSourceCapability, IPluginConfigurationCapability
+public sealed class OpenSubtitlesMetadataPlugin : IOnlineMetadataSourceCapability, IPluginConfigurationCapability,
+    ILocalizationPluginCapability
 {
     private const string Id = "opensubtitles";
     private readonly OpenSubtitlesSettings settings = new();
@@ -22,6 +25,8 @@ public sealed class OpenSubtitlesMetadataPlugin : IOnlineMetadataSourceCapabilit
     public string DisplayName => "OpenSubtitles";
     public IReadOnlyList<string> KnownHosts => ["opensubtitles.com"];
     public IReadOnlyList<PluginConfigurationDescriptor> Configurations => [new(Id, DisplayName)];
+
+    public IReadOnlyDictionary<string, string> GetTranslations() => OpenSubtitlesSettingsText.Catalogs;
 
     public Task<PluginConfigurationPage> CreatePageAsync(PluginConfigurationRequest request,
         CancellationToken cancellationToken = default)
@@ -57,7 +62,7 @@ public sealed class OpenSubtitlesMetadataPlugin : IOnlineMetadataSourceCapabilit
                     return Task.FromResult(new PluginConfigurationResult
                     {
                         Success = false,
-                        Error = "The OpenSubtitles API key could not be saved."
+                        Error = LocalizationService.Current.Get(OpenSubtitlesSettingsText.SaveFailed)
                     });
                 }
             }));
