@@ -34,17 +34,40 @@ public class GenDescRendererTests
         Assert.Equal("A short plot.", context.Facts["Plot"]);
     }
 
+    [Fact]
+    public async Task TranslationCanActivateABranchWithAdditionalInputs()
+    {
+        var template = Template("translator", TemplateInfo.DescriptionKind, "movie", "lt", body: """
+            {{ localized_genre = Genre | translate }}
+            {{ if localized_genre != Genre }}
+            {{ localized_genre }}: {{ Plot | translate }}
+            {{ end }}
+            """);
+        var context = MovieContext(("Genre", "Science Fiction"), ("Plot", "A short plot."));
+        var provider = new RecordingTranslator();
+
+        var result = await GenDescRenderer.RenderAsync(Store(template), context, template.Kind, "lt", null, provider);
+
+        Assert.Equal("Mokslinė fantastika: Trumpas siužetas.", result.Text.Trim());
+        Assert.Equal(new[] { "Science Fiction", "A short plot." }, provider.Values);
+    }
+
     private sealed class RecordingTranslator : ITranslator
     {
-        public IReadOnlyList<string> Values { get; private set; } = [];
+        public List<string> Values { get; } = [];
         public string? Language { get; private set; }
 
         public Task<IReadOnlyList<string>> TranslateAsync(IReadOnlyList<string> values, string language,
             CancellationToken cancellationToken)
         {
-            Values = values;
+            Values.AddRange(values);
             Language = language;
-            return Task.FromResult<IReadOnlyList<string>>(["Trumpas siužetas."]);
+            return Task.FromResult<IReadOnlyList<string>>(Assert.Single(values) switch
+            {
+                "Science Fiction" => ["Mokslinė fantastika"],
+                "A short plot." => ["Trumpas siužetas."],
+                var value => throw new ArgumentException($"Unexpected translation input '{value}'.")
+            });
         }
     }
     private static TemplateStore Store(params TemplateInfo[] templates) => new(templates);

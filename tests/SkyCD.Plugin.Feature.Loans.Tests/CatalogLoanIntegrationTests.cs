@@ -123,6 +123,50 @@ public sealed class CatalogLoanIntegrationTests
     }
 
     [Fact]
+    public void ContactsDialogPersistsNewContactsOnlyOnExplicitSave()
+    {
+        using var workspace = new TestWorkspace();
+        string savedId;
+        using (var database = OpenDatabase(workspace.Root))
+        {
+            var service = CatalogLoanService.Open(OpenCatalog(database));
+            var changes = 0;
+            var canceled = new ContactsDialogViewModel(service, () => changes++);
+            canceled.AddContactCommand.Execute(null);
+
+            Assert.Single(canceled.Contacts);
+            Assert.Empty(canceled.StatusText);
+            Assert.Empty(service.GetContacts());
+            Assert.Equal(0, changes);
+
+            var reopened = new ContactsDialogViewModel(service, () => changes++);
+            Assert.Empty(reopened.Contacts);
+            reopened.AddContactCommand.Execute(null);
+            reopened.DeleteContactCommand.Execute(null);
+            Assert.Empty(reopened.Contacts);
+            Assert.Empty(service.GetContacts());
+            Assert.Equal(0, changes);
+
+            reopened.AddContactCommand.Execute(null);
+            reopened.ContactName = " Alice ";
+            reopened.ContactEmail = " alice@example.com ";
+            reopened.SaveContactCommand.Execute(null);
+
+            Assert.Empty(reopened.Error);
+            Assert.Equal(1, changes);
+            var saved = Assert.Single(service.GetContacts());
+            Assert.Equal("Alice", saved.Name);
+            Assert.Equal("alice@example.com", saved.Email);
+            Assert.Equal(saved.Id, reopened.SelectedContact?.Id);
+            savedId = saved.Id;
+        }
+
+        using var reopenedDatabase = OpenDatabase(workspace.Root);
+        var reopenedService = CatalogLoanService.Open(OpenCatalog(reopenedDatabase));
+        Assert.Equal(savedId, Assert.Single(reopenedService.GetContacts()).Id);
+    }
+
+    [Fact]
     public void ContactsPersistLoanLinksAndVCardDetailsAcrossReopen()
     {
         using var workspace = new TestWorkspace();
@@ -165,6 +209,22 @@ public sealed class CatalogLoanIntegrationTests
             Assert.Equal(itemId, active.EntryId);
             Assert.Equal("Album", service.GetEntryName(itemId));
         }
+    }
+
+    [Fact]
+    public void VCardImportAcceptsCaseInsensitivePropertyNames()
+    {
+        using var workspace = new TestWorkspace();
+        using var database = OpenDatabase(workspace.Root);
+        var service = CatalogLoanService.Open(OpenCatalog(database));
+
+        const string text = "begin:vcard\r\nversion:3.0\r\nn:Doe;Jane;;;\r\nfN:Jane Doe\r\nemail:Jane.Doe@example.com\r\nend:vcard\r\n";
+
+        Assert.Equal(new ContactImportResult(1, 0), service.ImportContacts(VCardCodec.Parse(text)));
+
+        var contact = Assert.Single(service.GetContacts());
+        Assert.Equal("Jane Doe", contact.DisplayName);
+        Assert.Equal("Jane.Doe@example.com", contact.Email);
     }
 
     [Fact]

@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.Runtime.Managers;
+using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Presentation.Catalog;
 
 namespace SkyCD.App;
@@ -21,50 +23,80 @@ public sealed class CatalogSaveService(FileFormatManager formats)
     /// Assesses loss for the target path, asks for confirmation when anything would be lost, and only
     /// then writes. Declining leaves the target file untouched.
     /// </summary>
-    public Task<bool> SaveAsync(
+    public async Task<bool> SaveAsync(
         string path,
         IReadOnlyList<CatalogDocument> documents,
         IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
-        Func<CatalogSavePreview, Task<bool>> confirmLoss,
-        CancellationToken cancellationToken = default) =>
-        WriteAsync(formats.ResolveFormatId(null, path, forWrite: true), path, documents, catalogScopeItems,
-            confirmLoss, cancellationToken);
+        Func<CatalogSavePreview, Task<bool>>? confirmLoss,
+        CancellationToken cancellationToken = default,
+        bool retryElevatedOnAccessDenied = false)
+    {
+        var formatId = formats.ResolveFormatId(null, path, forWrite: true);
+        var rows = CatalogSaveSnapshot.BuildRows(documents);
+        if (confirmLoss is not null)
+        {
+            var entries = CatalogSaveSnapshot.BuildEntries(documents);
+            var loss = formats.AssessDataLoss(formatId, System.IO.Path.GetFileName(path), entries, catalogScopeItems);
+            if (loss.Count > 0)
+            {
+                var displayName = formats.GetSaveFormats()
+                    .FirstOrDefault(format => format.FormatId.Equals(formatId, StringComparison.OrdinalIgnoreCase))
+                    ?.DisplayName ?? formatId;
+                if (!await confirmLoss(new CatalogSavePreview(displayName, loss)))
+                {
+                    return false;
+                }
+            }
+        }
 
-    public Task<bool> ExportAsync(
+        try
+        {
+            await formats.WriteFileAsync(formatId, path, rows, cancellationToken: cancellationToken,
+                catalogScopeItems: catalogScopeItems);
+        }
+        catch (CatalogSaveIOException) when (retryElevatedOnAccessDenied && ElevatedCatalogSave.IsSupported)
+        {
+            var destination = Path.GetFullPath(path);
+            var stagedFile = Path.Combine(Path.GetTempPath(), $"skycd-{Guid.NewGuid():N}.tmp");
+            var createdStagingFile = false;
+            try
+            {
+                // Keep plugin serialization in the current process. The elevated process only commits the bytes.
+                await using (var stream = new FileStream(stagedFile, FileMode.CreateNew, FileAccess.Write))
+                {
+                    createdStagingFile = true;
+                    await formats.WriteAsync(new FileFormatWriteRequest
+                    {
+                        FormatId = formatId,
+                        FileName = Path.GetFileName(destination),
+                        Target = stream,
+                        Payload = rows,
+                        CatalogScopeItems = catalogScopeItems
+                    }, cancellationToken);
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!await ElevatedCatalogSave.CommitAsync(stagedFile, destination))
+                {
+                    throw;
+                }
+            }
+            finally
+            {
+                if (createdStagingFile) ElevatedCatalogSave.DeleteTemporaryFile(stagedFile);
+            }
+        }
+
+        return true;
+    }
+
+    public Task ExportAsync(
         string path,
         string? selectedFormatId,
         IReadOnlyList<CatalogDocument> documents,
         IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
-        Func<CatalogSavePreview, Task<bool>> confirmLoss,
         CancellationToken cancellationToken = default) =>
-        WriteAsync(formats.ResolveExportFormatId(path, selectedFormatId), path, documents, catalogScopeItems,
-            confirmLoss, cancellationToken);
-
-    private async Task<bool> WriteAsync(
-        string formatId,
-        string path,
-        IReadOnlyList<CatalogDocument> documents,
-        IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
-        Func<CatalogSavePreview, Task<bool>> confirmLoss,
-        CancellationToken cancellationToken)
-    {
-        var rows = CatalogSaveSnapshot.BuildRows(documents);
-        var entries = CatalogSaveSnapshot.BuildEntries(documents);
-
-        var loss = formats.AssessDataLoss(formatId, System.IO.Path.GetFileName(path), entries, catalogScopeItems);
-        if (loss.Count > 0)
-        {
-            var displayName = formats.GetSaveFormats()
-                .FirstOrDefault(format => format.FormatId.Equals(formatId, StringComparison.OrdinalIgnoreCase))
-                ?.DisplayName ?? formatId;
-            if (!await confirmLoss(new CatalogSavePreview(displayName, loss)))
-            {
-                return false;
-            }
-        }
-
-        await formats.WriteFileAsync(formatId, path, rows, cancellationToken: cancellationToken,
+        formats.WriteFileAsync(formats.ResolveExportFormatId(path, selectedFormatId), path,
+            CatalogSaveSnapshot.BuildRows(documents), cancellationToken: cancellationToken,
             catalogScopeItems: catalogScopeItems);
-        return true;
-    }
 }

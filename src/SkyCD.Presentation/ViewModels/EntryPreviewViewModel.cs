@@ -14,7 +14,7 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Presentation.ViewModels;
 
 /// <summary>
-/// Drives the catalog browser's details and preview surface from stored extraction results. Stored results
+/// Drives the entry preview surface from stored extraction results. Stored results
 /// are read synchronously on the thread that owns the store and only decoding is offloaded, so no query can
 /// outlive a catalog database that is closed right after a selection change. Selection changes are guarded
 /// by a generation counter, so walking quickly through a catalog cannot apply an older entry's preview to a
@@ -52,9 +52,15 @@ public partial class EntryPreviewViewModel : ObservableObject, IDisposable
     /// <summary>Explanation shown in place of a preview when there is nothing to display.</summary>
     [ObservableProperty] private string? stateMessage;
 
-    [ObservableProperty] private IImage? previewImage;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPreview))]
+    private IImage? previewImage;
 
-    [ObservableProperty] private string? previewText;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPreview))]
+    private string? previewText;
+
+    public bool HasPreview => PreviewImage is not null || !string.IsNullOrEmpty(PreviewText);
 
     /// <summary>Screen-reader name of the preview image, including the entry it belongs to.</summary>
     [ObservableProperty] private string? previewAutomationName;

@@ -31,9 +31,9 @@ public sealed class CliMcpBridge
 
     public async Task<IReadOnlyList<CliMcpToolDescriptor>> ListToolsAsync(CancellationToken cancellationToken = default)
     {
-        var commandPaths = await DiscoverCommandPathsAsync(cancellationToken);
-        return commandPaths
-            .Select(BuildDescriptor)
+        var commands = await DiscoverCommandsAsync(cancellationToken);
+        return commands
+            .Select(command => BuildDescriptor(command.Key) with { Description = command.Value })
             .OrderBy(static tool => tool.Name, StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }
@@ -375,9 +375,12 @@ public sealed class CliMcpBridge
         return true;
     }
 
-    private async Task<IReadOnlyCollection<string>> DiscoverCommandPathsAsync(CancellationToken cancellationToken)
+    private async Task<IReadOnlyDictionary<string, string?>> DiscoverCommandsAsync(CancellationToken cancellationToken)
     {
-        var commands = CliHost.GetSystemCommandPaths().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var commands = CliHost.GetSystemCommandPaths().ToDictionary(
+            static path => path,
+            static path => BuiltInCommandTypeMap.GetValueOrDefault(path)?.GetCustomAttribute<CommandAttribute>()?.Description,
+            StringComparer.OrdinalIgnoreCase);
 
         var stdout = new StringWriter();
         var stderr = new StringWriter();
@@ -385,18 +388,18 @@ public sealed class CliMcpBridge
         var result = await host.TryRunAsync(["plugins", "list", "--json"], cancellationToken);
         if (result.ExitCode != CliExitCodes.Success)
         {
-            return commands.OrderBy(static command => command, StringComparer.OrdinalIgnoreCase).ToArray();
+            return commands;
         }
 
         var rootNode = TryParseJson(stdout.ToString());
         if (rootNode is null)
         {
-            return commands.OrderBy(static command => command, StringComparer.OrdinalIgnoreCase).ToArray();
+            return commands;
         }
 
         if (rootNode["cliCommands"] is not JsonArray cliCommands)
         {
-            return commands.OrderBy(static command => command, StringComparer.OrdinalIgnoreCase).ToArray();
+            return commands;
         }
 
         foreach (var node in cliCommands)
@@ -404,11 +407,13 @@ public sealed class CliMcpBridge
             if (node is JsonValue value && value.TryGetValue<string>(out var commandPath)
                                        && !string.IsNullOrWhiteSpace(commandPath))
             {
-                commands.Add(commandPath.Trim());
+                var path = commandPath.Trim();
+                var description = (rootNode["cliCommandDescriptions"] as JsonObject)?[path]?.GetValue<string>();
+                commands.TryAdd(path, description);
             }
         }
 
-        return commands.OrderBy(static command => command, StringComparer.OrdinalIgnoreCase).ToArray();
+        return commands;
     }
 
     private static JsonNode? TryParseJson(string output)
@@ -520,6 +525,8 @@ public sealed class CliMcpBridge
         return new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase)
         {
             ["open"] = typeof(OpenCommand),
+            ["fileformats"] = typeof(FileFormatsCommand),
+            ["plugins"] = typeof(PluginsCommand),
             ["convert"] = typeof(ConvertCommand),
             ["fileformats list"] = typeof(FileFormatsListCommand),
             ["plugins list"] = typeof(PluginsListSubcommand)

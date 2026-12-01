@@ -74,6 +74,29 @@ public sealed partial class SplitDialogViewModel : ObservableObject
     [ObservableProperty] private string statusText = string.Empty;
     [ObservableProperty] private string errorText = string.Empty;
 
+    [ObservableProperty] private bool isOutputStep;
+
+    [RelayCommand]
+    private void Next()
+    {
+        if (!TryLimits(out _, out _, out var failure))
+        {
+            ErrorText = failure;
+            return;
+        }
+
+        ErrorText = string.Empty;
+        IsOutputStep = true;
+    }
+
+    [RelayCommand]
+    private void Back()
+    {
+        ErrorText = string.Empty;
+        StatusText = string.Empty;
+        IsOutputStep = false;
+    }
+
     private bool CanSplit => !IsBusy && EntryCount > 0;
 
     [RelayCommand(CanExecute = nameof(CanSplit))]
@@ -107,22 +130,25 @@ public sealed partial class SplitDialogViewModel : ObservableObject
             OutcomeMessage = LocalizationService.Current.Format(SplitKeys.Outcome,
                 SourceName, EntryCount, result.Parts.Count, request.OutputFolder);
             StatusText = OutcomeMessage;
-            CloseRequested?.Invoke();
         }
         catch (OperationCanceledException)
         {
             StatusText = LocalizationService.Current.Get(SplitKeys.Cancelled);
+            return;
         }
         catch (Exception exception)
         {
             ErrorText = exception.Message;
             StatusText = LocalizationService.Current.Get(SplitKeys.Failed);
+            return;
         }
         finally
         {
             runCancellation = null;
             IsBusy = false;
         }
+
+        CloseRequested?.Invoke();
     }
 
     [RelayCommand(CanExecute = nameof(IsBusy))]
@@ -243,6 +269,12 @@ public sealed partial class SplitDialogViewModel : ObservableObject
             return false;
         }
 
+        if (bytes == 0)
+        {
+            failure = LocalizationService.Current.Get(SplitKeys.SizeTooSmall);
+            return false;
+        }
+
         failure = string.Empty;
         return true;
     }
@@ -269,13 +301,9 @@ public sealed partial class SplitDialogViewModel : ObservableObject
     private static string WithExtension(string pattern, string defaultExtension)
     {
         var stem = pattern.Trim();
-        var extension = Path.GetExtension(stem);
-        if (stem.Length == 0 || extension.Length == 0)
-        {
-            return DefaultPatternFor(defaultExtension);
-        }
-
-        return stem[..^extension.Length] + "." + defaultExtension.TrimStart('.');
+        return stem.Length == 0
+            ? DefaultPatternFor(defaultExtension)
+            : Path.ChangeExtension(stem, "." + defaultExtension.TrimStart('.'));
     }
 
     private static bool ExtensionMatchesFormat(string pattern, SplitFormatOption format)

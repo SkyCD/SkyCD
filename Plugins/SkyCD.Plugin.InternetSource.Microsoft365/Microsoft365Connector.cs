@@ -23,7 +23,7 @@ namespace SkyCD.Plugin.InternetSource.Microsoft365;
 /// OAuth-first Microsoft 365 connector: account sign-in, subscription sync, installed Office
 /// discovery, renewal state and Office launch. Commands are exposed as <c>skycd microsoft365 ...</c>.
 /// </summary>
-[Command("microsoft365")]
+[Command("microsoft365", Description = "Manage the Microsoft 365 account connection, check its status, or sync account data.")]
 public sealed class Microsoft365Connector : IOAuthClient, IAccountSession, ICliPluginCapability,
     ISupportsJsonOutput
 {

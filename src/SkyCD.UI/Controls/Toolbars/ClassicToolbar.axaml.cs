@@ -11,6 +11,7 @@ public partial class ClassicToolbar : UserControl
     {
         Items = [];
         AvaloniaXamlLoader.Load(this);
+        InitializeDockDrag();
     }
 
     public AvaloniaList<IClassicToolbarItem> Items { get; }

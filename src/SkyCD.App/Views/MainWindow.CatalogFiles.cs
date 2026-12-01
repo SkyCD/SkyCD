@@ -217,8 +217,8 @@ public partial class MainWindow
                     saveAs ? PickerLocalizer["AllFiles"].Value : null);
                 if (options is null)
                 {
-                    vm.StatusText = LocalizationService.Current.Get(
-                        TextKeys.FailedToSaveCatalogNoWritableFileFormatCheckPluginSettings);
+                    await ShowSaveErrorAsync(LocalizationService.Current.Get(
+                        TextKeys.FailedToSaveCatalogNoWritableFileFormatCheckPluginSettings));
                     return false;
                 }
 
@@ -243,8 +243,11 @@ public partial class MainWindow
                     targetPath,
                     vm.GetAllCatalogEntries(),
                     scopeItems,
-                    preview => ConfirmSaveDataLossAsync(window, preview.FormatDisplayName,
-                            CatalogDataLossText.BuildLines(preview.Items)));
+                    saveAs
+                        ? preview => ConfirmSaveDataLossAsync(window, preview.FormatDisplayName,
+                            CatalogDataLossText.BuildLines(preview.Items))
+                        : null,
+                    retryElevatedOnAccessDenied: true);
                 if (!saved)
                 {
                     return false;
@@ -256,8 +259,11 @@ public partial class MainWindow
             }
             catch (CatalogSaveIOException ex)
             {
-                // Name the folder and the way forward instead of the internal temp file the save never created.
-                vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToSaveCatalogAccessDenied, ex.DirectoryPath);
+                await ShowSaveErrorAsync(LocalizationService.Current.Format(
+                    OperatingSystem.IsWindows()
+                        ? TextKeys.FailedToSaveCatalogAccessDenied
+                        : TextKeys.FailedToSaveCatalogAccessDeniedUnix,
+                    ex.DirectoryPath));
                 if (!saveAs)
                 {
                     return await SaveCatalogAsync(vm, saveAs: true);
@@ -267,10 +273,14 @@ public partial class MainWindow
             }
             catch (Exception ex)
             {
-                vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToSaveCatalog, ex.Message);
+                await ShowSaveErrorAsync(LocalizationService.Current.Format(TextKeys.FailedToSaveCatalog, ex.Message));
                 return false;
             }
         }
+
+        private Task ShowSaveErrorAsync(string message) =>
+            QuestionDialog.AskAsync(window, new QuestionRequest(
+                LocalizationService.Current.Get(TextKeys.SaveCatalog), message, QuestionButtons.Ok));
 
         public async Task ExportCatalogAsync(MainWindowViewModel vm)
         {
@@ -308,17 +318,11 @@ public partial class MainWindow
                     window.scanExclusionRuleRepository.GetOrdered(),
                     window.aiScanExclusionRepository.GetOrdered(),
                     window.pluginManager.GetCapabilities<ICatalogAuxiliaryDataProvider>());
-                var saved = await new CatalogSaveService(manager).ExportAsync(
+                await new CatalogSaveService(manager).ExportAsync(
                     targetPath,
                     selectedIndex >= 0 ? formats[selectedIndex].FormatId : null,
                     vm.GetAllCatalogEntries(),
-                    scopeItems,
-                    preview => ConfirmSaveDataLossAsync(window, preview.FormatDisplayName,
-                            CatalogDataLossText.BuildLines(preview.Items)));
-                if (!saved)
-                {
-                    return;
-                }
+                    scopeItems);
 
                 vm.StatusText = LocalizationService.Current.Format(TextKeys.ExportedCatalogTo,
                     Path.GetFileName(targetPath));

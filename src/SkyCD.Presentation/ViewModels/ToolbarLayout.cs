@@ -25,7 +25,6 @@ public static class ToolbarCommandIds
     public const string ViewList = "view-list";
     public const string ViewDetails = "view-details";
     public const string StatusBar = "status-bar";
-    public const string PreviewPane = "preview-pane";
     public const string Refresh = "refresh";
     public const string Find = "find";
     public const string AdvancedFind = "advanced-find";
@@ -52,7 +51,6 @@ public static class ToolbarCommandIds
         ViewList,
         ViewDetails,
         StatusBar,
-        PreviewPane,
         Refresh,
         Find,
         AdvancedFind,
@@ -86,7 +84,6 @@ public static class ToolbarIconKeys
     public const string ViewList = "ToolbarIcon.ViewList";
     public const string ViewDetails = "ToolbarIcon.ViewDetails";
     public const string StatusBar = "ToolbarIcon.StatusBar";
-    public const string PreviewPane = "ToolbarIcon.PreviewPane";
     public const string Refresh = "ToolbarIcon.Refresh";
     public const string Find = "ToolbarIcon.Find";
     public const string AdvancedFind = "ToolbarIcon.AdvancedFind";

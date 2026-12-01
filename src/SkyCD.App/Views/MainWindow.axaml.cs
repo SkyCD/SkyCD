@@ -310,6 +310,7 @@ public partial class MainWindow : Window
 
     private async Task PropertiesRequestedAsync(PropertiesDialogRequestedEventArgs e)
     {
+        using var preview = e.Dialog.Preview;
         e.Dialog.ApplyCustomPropertyDefaults(LoadAppOptions().CustomProperties);
         var dialog = new PropertiesWindow
         {

@@ -94,6 +94,33 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
+    public void StatusMenu_MixedSelection_EnablesDefaultAndClearsAssignedStatus()
+    {
+        var vm = CreateViewModel();
+        vm.SetStatusVariants([new StatusVariantDocument { Name = "Watched", IconGlyph = "check" }]);
+
+        var primary = vm.BrowserItems[0];
+        var secondary = vm.BrowserItems[1];
+        vm.SelectedBrowserItems = new List<CatalogDocument> { secondary };
+        vm.ApplyBrowserItemStatusCommand.Execute("Watched");
+        Assert.Equal("Watched", secondary.Status);
+
+        vm.SelectedBrowserItems = new List<CatalogDocument> { primary, secondary };
+        Assert.Same(primary, vm.SelectedBrowserItem);
+        Assert.Null(primary.Status);
+
+        var statusMenu = vm.BrowserContextMenuItems.Single(item => item.Header == "_Status");
+        var clearStatus = statusMenu.Items.Single(item => item.Header == "_Default");
+        Assert.True(clearStatus.IsEnabled);
+        clearStatus.Command!.Execute(clearStatus.CommandParameter);
+
+        Assert.Null(primary.Status);
+        Assert.Null(secondary.Status);
+        statusMenu = vm.BrowserContextMenuItems.Single(item => item.Header == "_Status");
+        Assert.False(statusMenu.Items.Single(item => item.Header == "_Default").IsEnabled);
+    }
+
+    [Fact]
     public void StatusMenu_MixedSelection_AppliesOnlyToSupportedItemTypes()
     {
         var vm = CreateViewModel();

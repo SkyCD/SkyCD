@@ -46,7 +46,7 @@ public partial class OptionsDialogViewModel
     /// Lists the discovered tools. A <c>null</c> selection starts with every tool exposed, matching the server
     /// default; otherwise only the listed names start exposed.
     /// </summary>
-    public void SetMcpTools(IEnumerable<(string Name, string CommandPath)> tools,
+    public void SetMcpTools(IEnumerable<(string Name, string CommandPath, string? Description)> tools,
         IEnumerable<string>? exposedToolNames)
     {
         mcpToolsLoaded = true;
@@ -57,12 +57,12 @@ public partial class OptionsDialogViewModel
             ? null
             : new HashSet<string>(exposedToolNames, StringComparer.OrdinalIgnoreCase);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (name, commandPath) in tools
+        foreach (var (name, commandPath, description) in tools
                      .Where(static tool => !string.IsNullOrWhiteSpace(tool.Name))
                      .OrderBy(static tool => tool.Name, StringComparer.OrdinalIgnoreCase))
         {
             if (!seen.Add(name)) continue;
-            var item = new McpToolItemViewModel(name, commandPath ?? string.Empty)
+            var item = new McpToolItemViewModel(name, commandPath ?? string.Empty, description)
             {
                 IsExposed = exposed is null || exposed.Contains(name)
             };
@@ -126,7 +126,8 @@ public partial class OptionsDialogViewModel
             ? McpTools
             : McpTools.Where(tool =>
                 tool.Name.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
-                tool.CommandPath.Contains(filter, StringComparison.OrdinalIgnoreCase));
+                tool.CommandPath.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+                tool.Description.Contains(filter, StringComparison.OrdinalIgnoreCase));
 
         FilteredMcpTools.Clear();
         foreach (var tool in matching)

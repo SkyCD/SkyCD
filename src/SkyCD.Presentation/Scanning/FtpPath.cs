@@ -39,7 +39,7 @@ internal static class FtpPath
 
     public static string Combine(string directory, string name)
     {
-        if (string.IsNullOrWhiteSpace(name) || name is "." or "..")
+        if (string.IsNullOrEmpty(name) || name is "." or "..")
         {
             return Normalize(directory);
         }

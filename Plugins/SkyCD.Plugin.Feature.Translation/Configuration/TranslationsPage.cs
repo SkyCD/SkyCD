@@ -3,32 +3,44 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
+using Avalonia.Layout;
 using Avalonia.Media;
+using IconPacks.Avalonia;
+using IconPacks.Avalonia.Lucide;
 using SkyCD.SDK.Capabilities.AiText;
 using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.Localization;
+using SkyCD.UI.Localization;
 
 namespace SkyCD.Plugin.Feature.Translation.Configuration;
 
-public sealed class TranslationsPage : IPluginConfigurationCapability, IAiTextGenerationConsumer
+public sealed class TranslationsPage : IPluginConfigurationCapability, IAiTextGenerationConsumer,
+    ILocalizationPluginCapability
 {
     private IAiTextGenerationApi? aiText;
 
     public void InitializeAiTextGeneration(IAiTextGenerationApi api) => aiText = api;
 
-    public IReadOnlyList<PluginConfigurationDescriptor> Configurations { get; } =
-        [new("translations", "Translations")];
+    public IReadOnlyList<PluginConfigurationDescriptor> Configurations =>
+        [new("translations", LocalizationService.Current.Get(TranslationSettingsText.Title))];
+
+    public IReadOnlyDictionary<string, string> GetTranslations() => TranslationSettingsText.Catalogs;
 
     public Task<PluginConfigurationPage> CreatePageAsync(PluginConfigurationRequest request,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var selected = TranslationBackend.FromSettings(request.CurrentSettings);
+        var settings = new Dictionary<string, string?>(request.CurrentSettings, StringComparer.OrdinalIgnoreCase);
+        var selected = TranslationBackend.FromSettings(settings);
+        Action? saveFields = null;
         return Task.FromResult(new PluginConfigurationPage(() =>
         {
             var backends = TranslationBackend.All.Concat((aiText?.GetTargets() ?? []).Select(target =>
-                new TranslationBackend(TranslationBackend.AiPrefix + target.Id, target.DisplayName, "",
-                    target.ProcessingDestination))).ToList();
+                new TranslationBackend(TranslationBackend.AiPrefix + target.Id, target.DisplayName,
+                    PackIconLucideKind.Bot, target.ProcessingDestination))).ToList();
             var available = backends.Find(backend => backend.Id == selected.Id);
             if (available is null)
             {
@@ -39,34 +51,101 @@ public sealed class TranslationsPage : IPluginConfigurationCapability, IAiTextGe
                 selected = available;
             }
 
-            var picker = new ComboBox { ItemsSource = backends, SelectedItem = selected };
+            var picker = new ComboBox
+            {
+                ItemsSource = backends,
+                SelectedItem = selected,
+                ItemTemplate = new FuncDataTemplate<TranslationBackend>((backend, _) =>
+                {
+                    if (backend is null) return null;
+                    var icon = new PackIconControl { Kind = backend.Icon, VerticalAlignment = VerticalAlignment.Center };
+                    icon.Bind(Layoutable.WidthProperty, icon.GetResourceObservable("SkyIconSize"));
+                    icon.Bind(Layoutable.HeightProperty, icon.GetResourceObservable("SkyIconSize"));
+                    var name = new TextBlock { Text = backend.Name, VerticalAlignment = VerticalAlignment.Center };
+                    if (backend.NameKey is { } nameKey)
+                        name.Bind(TextBlock.TextProperty, TranslateExtension.CreateBinding(nameKey));
+                    var row = new StackPanel
+                    {
+                        Orientation = Orientation.Horizontal,
+                        Children = { icon, name }
+                    };
+                    row.Bind(StackPanel.SpacingProperty, row.GetResourceObservable("SkySpaceSm"));
+                    return row;
+                })
+            };
+            var providerLabel = LocalizedLabel(TranslationSettingsText.Provider);
+            AutomationProperties.SetLabeledBy(picker, providerLabel);
+
             var details = new TextBlock { TextWrapping = TextWrapping.Wrap };
-            void UpdateDetails() => details.Text = string.IsNullOrEmpty(selected.KeyVariable)
-                ? selected.Setup
-                : $"{selected.Setup} Set {selected.KeyVariable} for SkyCD.";
+            var keyLabel = LocalizedLabel(TranslationSettingsText.ApiKey);
+            var key = new TextBox { PasswordChar = '●' };
+            AutomationProperties.SetLabeledBy(key, keyLabel);
+            var regionLabel = LocalizedLabel(TranslationSettingsText.Region);
+            var region = new TextBox { Text = settings.GetValueOrDefault(TranslationBackend.RegionSetting) };
+            AutomationProperties.SetLabeledBy(region, regionLabel);
+            IDisposable? detailsBinding = null;
+
+            void UpdateFields()
+            {
+                detailsBinding?.Dispose();
+                detailsBinding = null;
+                details.Text = selected.Setup;
+                if (selected.SetupKey is { } setupKey)
+                    detailsBinding = details.Bind(TextBlock.TextProperty, TranslateExtension.CreateBinding(setupKey));
+                details.IsVisible = selected.SetupKey is not null || !string.IsNullOrWhiteSpace(selected.Setup);
+                keyLabel.IsVisible = key.IsVisible = selected.ApiKeySetting is not null;
+                key.Text = selected.ApiKeySetting is { } setting ? settings.GetValueOrDefault(setting) : null;
+                regionLabel.IsVisible = region.IsVisible = selected.Id == "azure";
+            }
+
+            void SaveFields()
+            {
+                if (selected.ApiKeySetting is { } setting)
+                {
+                    settings[setting] = key.Text?.Trim();
+                }
+
+                if (selected.Id == "azure")
+                {
+                    settings[TranslationBackend.RegionSetting] = region.Text?.Trim();
+                }
+            }
+
             picker.SelectionChanged += (_, _) =>
             {
                 if (picker.SelectedItem is TranslationBackend backend)
                 {
+                    SaveFields();
                     selected = backend;
-                    UpdateDetails();
+                    UpdateFields();
                 }
             };
-            UpdateDetails();
+
+            UpdateFields();
+            saveFields = SaveFields;
             var panel = new StackPanel
             {
-                Children = { new TextBlock { Text = "Provider" }, picker, details }
+                Children = { providerLabel, picker, details, keyLabel, key, regionLabel, region }
             };
             panel.Bind(StackPanel.SpacingProperty, panel.GetResourceObservable("SkySpaceSm"));
             return panel;
         }, token =>
         {
             token.ThrowIfCancellationRequested();
-            var settings = new Dictionary<string, string?>(request.CurrentSettings, StringComparer.OrdinalIgnoreCase)
+            saveFields?.Invoke();
+            settings[TranslationBackend.Setting] = selected.Id;
+            return Task.FromResult(new PluginConfigurationResult
             {
-                [TranslationBackend.Setting] = selected.Id
-            };
-            return Task.FromResult(new PluginConfigurationResult { Success = true, Settings = settings });
+                Success = true,
+                Settings = new Dictionary<string, string?>(settings, StringComparer.OrdinalIgnoreCase)
+            });
         }));
+    }
+
+    private static TextBlock LocalizedLabel(string key)
+    {
+        var label = new TextBlock();
+        label.Bind(TextBlock.TextProperty, TranslateExtension.CreateBinding(key));
+        return label;
     }
 }

@@ -422,7 +422,7 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
         try
         {
             var created = service.CreateCollection(name);
-            undoManager?.RecordCollectionCreated(collectionRepository, created.Id, created.Name);
+            undoManager?.RecordCollectionCreated(collectionRepository, created);
             NewCollectionName = string.Empty;
             StatusText = LocalizationService.Current.Format(TextKeys.CollectionCreated, created.Name);
             RefreshCollections();
@@ -445,19 +445,10 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
             return;
         }
 
-        var baseName = LocalizationService.Current.Get(UiKeys.NewCollection);
-        var existing = new HashSet<string>(Collections.Select(collection => collection.Name), StringComparer.OrdinalIgnoreCase);
-        var name = baseName;
-        var suffix = 2;
-        while (existing.Contains(name))
-        {
-            name = $"{baseName} {suffix++}";
-        }
-
         try
         {
-            var created = service.CreateCollection(name);
-            undoManager?.RecordCollectionCreated(collectionRepository, created.Id, created.Name);
+            var created = service.CreateCollectionWithDefaultName(LocalizationService.Current.Get(UiKeys.NewCollection));
+            undoManager?.RecordCollectionCreated(collectionRepository, created);
             StatusText = LocalizationService.Current.Format(TextKeys.CollectionCreated, created.Name);
             RefreshCollections();
             SelectCollection(created.Id);

@@ -130,6 +130,7 @@ text.FailedToOpenCatalog: "Nepavyko atverti katalogo: {0}"
 text.SaveCatalog: "Įrašyti katalogą"
 text.FailedToSaveCatalog: "Nepavyko įrašyti katalogo: {0}"
 text.FailedToSaveCatalogAccessDenied: "„SkyCD“ negali įrašyti į {0}. Jei įjungta kontroliuojama prieiga prie aplankų sistemoje „Windows“, leiskite „SkyCD“ arba įrašykite į kitą aplanką."
+text.FailedToSaveCatalogAccessDeniedUnix: "„SkyCD“ nepavyko gauti leidimo įrašyti į {0}. Patikrinkite aplanko prieigos teises arba įrašykite į kitą aplanką."
 text.FailedToSaveCatalogNoWritableFileFormatCheckPluginSettings: "Nepavyko įrašyti katalogo: nėra įrašymui tinkamo failo formato. Patikrinkite papildinių nuostatas."
 text.SaveCatalogAs: "Įrašyti katalogą kaip"
 text.ExportFileMenu: "E_ksportuoti..."
@@ -228,6 +229,7 @@ text.AdvancedFilterKeyRequired: "Savųjų savybių ir metaduomenų filtrams reik
 text.AdvancedFilterPluginField: "Papildinio laukas"
 text.AdvancedFilterValueRequired: "Šiam operatoriui reikia palyginimo reikšmės."
 text.AdvancedFilterOneOfRequired: "„OneOf“ reikalauja bent vienos reikšmės, atskirtos kabliataškiu."
+text.AdvancedFilterInvalidSize: "Įveskite tinkamą dydį baitais arba naudokite matavimo vienetą, pvz., KB, MB, GB ar TB."
 
 text.ScanCanceled: Nuskaitymas atšauktas.
 

@@ -141,6 +141,51 @@ public sealed class WebDavCatalogTransportTests
     }
 
     [Fact]
+    public void ListDirectory_SpaceOnlyName_PreservesNamePathAndMetadata()
+    {
+        using var handler = new FakeWebDavHandler(_ =>
+            Multistatus(ListingBody.Replace("file%20one.txt", "%20", StringComparison.Ordinal)));
+        var connector = Connector(handler);
+
+        using var session = connector.Connect(Location(2121), Credentials(), CancellationToken.None);
+        var entries = session.ListDirectory("/pub/docs");
+
+        var file = Assert.Single(entries, entry => !entry.IsDirectory);
+        Assert.Equal(" ", file.Name);
+        Assert.Equal("/pub/docs/ ", file.FullName);
+        Assert.Equal(42, file.Size);
+        Assert.Equal(new DateTime(2024, 5, 6, 7, 8, 9, DateTimeKind.Utc), file.ModifiedUtc);
+        Assert.Equal(2, entries.Count);
+    }
+
+    [Fact]
+    public void ListDirectory_RedirectedCollection_UsesTheFinalRequestUri()
+    {
+        using var handler = new FakeWebDavHandler(request =>
+        {
+            var response = Multistatus(ListingBody);
+            if (request.RequestUri!.AbsolutePath == "/alias/")
+            {
+                response.RequestMessage = new HttpRequestMessage(
+                    request.Method, new Uri(request.RequestUri, "/pub/docs/"));
+            }
+
+            return response;
+        });
+        var connector = Connector(handler);
+
+        using var direct = connector.Connect(Location(2121), Credentials(anonymous: true), CancellationToken.None);
+        using var redirected = connector.Connect(Location(2121, "/alias"), Credentials(anonymous: true), CancellationToken.None);
+
+        var entries = redirected.ListDirectory("/alias");
+
+        Assert.Equal(2, entries.Count);
+        Assert.Equal(direct.ListDirectory("/pub/docs").ToArray(), entries.ToArray());
+        Assert.Equal("/pub/docs/file one.txt", entries.Single(entry => !entry.IsDirectory).FullName);
+        Assert.Equal("/pub/docs/sub", entries.Single(entry => entry.IsDirectory).FullName);
+    }
+
+    [Fact]
     public void ListDirectory_ChildCollection_UsesTheResolvedRequestUri()
     {
         using var handler = new FakeWebDavHandler(request =>
@@ -153,6 +198,31 @@ public sealed class WebDavCatalogTransportTests
         session.ListDirectory("/pub/docs/sub");
 
         Assert.Contains("http://127.0.0.1:2121/pub/docs/sub/", handler.RequestLines[^1], StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("percent%2520", "percent%20")]
+    [InlineData("percent%252F", "percent%2F")]
+    [InlineData("with%20space", "with space")]
+    public void ListDirectory_ChildCollection_RoundTripsItsEscapedPath(string escapedName, string name)
+    {
+        var childPath = $"/pub/docs/{escapedName}/";
+        var childResponse = SelfResponse.Replace("/pub/docs/", childPath, StringComparison.Ordinal);
+        using var handler = new FakeWebDavHandler(request => request.RequestUri!.AbsolutePath switch
+        {
+            "/pub/docs/" => Multistatus($"<D:multistatus xmlns:D=\"DAV:\">{SelfResponse}{childResponse}</D:multistatus>"),
+            var path when path == childPath => Multistatus($"<D:multistatus xmlns:D=\"DAV:\">{childResponse}</D:multistatus>"),
+            _ => Status(HttpStatusCode.NotFound)
+        });
+        var connector = Connector(handler);
+
+        using var session = connector.Connect(Location(2121), Credentials(), CancellationToken.None);
+        var child = Assert.Single(session.ListDirectory("/pub/docs"));
+
+        Assert.True(child.IsDirectory);
+        Assert.Equal(name, child.Name);
+        Assert.Equal($"/pub/docs/{name}", child.FullName);
+        Assert.Empty(session.ListDirectory(child.FullName));
     }
 
     // ------------------------------------------------------------------ authentication

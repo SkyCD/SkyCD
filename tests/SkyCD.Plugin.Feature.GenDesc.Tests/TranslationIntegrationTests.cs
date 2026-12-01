@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -13,6 +14,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Couchbase;
 using SkyCD.Translation.Contracts;
 using SkyCD.Plugin.Feature.Translation;
+using SkyCD.Plugin.Feature.Translation.Configuration;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Factories;
@@ -21,6 +23,7 @@ using SkyCD.SDK.Capabilities.AiText;
 using SkyCD.SDK.Capabilities.Cli;
 using SkyCD.SDK.Capabilities;
 using SkyCD.TestSupport;
+using SkyCD.UI.Localization;
 using Xunit;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Tests;
@@ -28,10 +31,31 @@ namespace SkyCD.Plugin.Feature.GenDesc.Tests;
 public sealed class TranslationIntegrationTests
 {
     [Fact]
+    public void TranslationsPage_ProvidesSettingsTextForBothApplicationLanguages()
+    {
+        var service = new LocalizationService();
+        service.Register("plugins." + ITranslator.ProviderId, new TranslationsPage());
+
+        var english = CultureInfo.GetCultureInfo("en");
+        var lithuanian = CultureInfo.GetCultureInfo("lt-LT");
+        Assert.Equal("Translations", service.Get(TranslationSettingsText.Title, english));
+        Assert.Equal("Vertimai", service.Get(TranslationSettingsText.Title, lithuanian));
+        Assert.Equal("Teikėjas", service.Get(TranslationSettingsText.Provider, lithuanian));
+        Assert.Equal("API raktas", service.Get(TranslationSettingsText.ApiKey, lithuanian));
+        Assert.Equal("Regionas", service.Get(TranslationSettingsText.Region, lithuanian));
+        foreach (var backend in TranslationBackend.All)
+        {
+            var key = Assert.IsType<string>(backend.SetupKey);
+            Assert.NotEqual(key, service.Get(key, english));
+            Assert.NotEqual(service.Get(key, english), service.Get(key, lithuanian));
+        }
+    }
+
+    [Fact]
     public async Task SelectedAiBackendReceivesOnlyTheSuppliedTranslationValues()
     {
         using var client = new HttpClient();
-        var provider = new TranslationPlugin(client, _ => throw new InvalidOperationException("Unexpected cloud request."));
+        var provider = new TranslationPlugin(client);
         var aiText = new RecordingAiText();
         provider.InitializeAiTextGeneration(aiText);
         provider.ApplySettings(new Dictionary<string, string?> { ["backend"] = "ai:provider/model" });
@@ -69,7 +93,8 @@ public sealed class TranslationIntegrationTests
             new RepositoryManager(database).For<PluginDocument>());
         using var client = new HttpClient(new TranslationHandler("google",
             "https://translation.googleapis.com/language/translate/v2"));
-        var provider = new TranslationPlugin(client, _ => "test-key");
+        var provider = new TranslationPlugin(client);
+        provider.ApplySettings(new Dictionary<string, string?> { ["google.apiKey"] = "test-key" });
         var consumer = new TranslationConsumer();
         var unrelated = new TranslationConsumer();
         var discovery = new PluginDiscovery(
@@ -115,8 +140,13 @@ public sealed class TranslationIntegrationTests
     public async Task ProviderSendsPlainTextAsAnAuthenticatedPost(string backend, string endpoint)
     {
         using var client = new HttpClient(new TranslationHandler(backend, endpoint));
-        var provider = new TranslationPlugin(client, _ => "test-key");
-        provider.ApplySettings(new System.Collections.Generic.Dictionary<string, string?> { ["backend"] = backend });
+        var provider = new TranslationPlugin(client);
+        provider.ApplySettings(new Dictionary<string, string?>
+        {
+            ["backend"] = backend,
+            [$"{backend}.apiKey"] = "test-key",
+            ["azure.region"] = "westeurope"
+        });
 
         var result = await provider.TranslateAsync(["Story"], "lt", CancellationToken.None);
 
@@ -183,6 +213,7 @@ public sealed class TranslationIntegrationTests
             {
                 case "azure":
                     Assert.Equal("test-key", Assert.Single(request.Headers.GetValues("Ocp-Apim-Subscription-Key")));
+                    Assert.Equal("westeurope", Assert.Single(request.Headers.GetValues("Ocp-Apim-Subscription-Region")));
                     Assert.Equal("Story", root[0].GetProperty("Text").GetString());
                     response = """[{"translations":[{"text":"Istorija","to":"lt"}]}]""";
                     break;

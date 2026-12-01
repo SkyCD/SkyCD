@@ -73,7 +73,7 @@ public partial class MainWindow
         try
         {
             var mcpTools = Application.Current is App app ? await app.GetMcpToolsAsync() : [];
-            e.Dialog.SetMcpTools(mcpTools.Select(tool => (tool.Name, tool.CommandPath)), options.ExposedMcpTools);
+            e.Dialog.SetMcpTools(mcpTools.Select(tool => (tool.Name, tool.CommandPath, tool.Description)), options.ExposedMcpTools);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -81,7 +81,7 @@ public partial class MainWindow
         }
         if (DataContext is MainWindowViewModel toolbarViewModel)
         {
-            e.Dialog.SetToolbarCustomization(toolbarViewModel.ToolbarCommands(), toolbarViewModel.ToolbarEntries, toolbarViewModel.DefaultToolbarEntries);
+            e.Dialog.SetToolbarCustomization(toolbarViewModel.CreateToolbarCustomizationTargets(), toolbarViewModel.ActiveToolbarId);
         }
         e.Dialog.SetPluginMarketplace(pluginMarketplaceService);
         e.Dialog.SetPluginUninstaller(pluginUninstaller);
@@ -158,9 +158,9 @@ public partial class MainWindow
                 options.AiScanMaxFileSizeBytes = e.Dialog.AiScanMaxFileSizeMegabytes * 1024L * 1024L;
                 options.AiDescriptionImplementation = e.Dialog.SelectedAiDescriptionImplementation?.Id
                                                       ?? options.AiDescriptionImplementation;
-                if (e.Dialog.GetToolbarLayout() is { } toolbarLayout && DataContext is MainWindowViewModel currentToolbar)
+                if (DataContext is MainWindowViewModel currentToolbar)
                 {
-                    currentToolbar.SetStoredToolbarLayout(options, toolbarLayout);
+                    currentToolbar.SaveToolbarSettings(options);
                 }
 
                 SaveScanOptionsFromDialog(e.Dialog, options);
@@ -247,7 +247,7 @@ public partial class MainWindow
     {
         if (DataContext is MainWindowViewModel viewModel)
         {
-            viewModel.ApplyToolbarLayout(e.Layout);
+            viewModel.ApplyToolbarLayouts(e.Layouts);
         }
     }
 

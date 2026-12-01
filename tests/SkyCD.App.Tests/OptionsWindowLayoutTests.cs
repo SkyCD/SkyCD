@@ -12,7 +12,7 @@ public class OptionsWindowLayoutTests
     private static readonly XNamespace Xaml2006 = "http://schemas.microsoft.com/winfx/2006/xaml";
 
     [Fact]
-    public void SidebarAndBreadcrumb_WrapLongCategoryNames()
+    public void Sidebar_WrapsLongCategoryNames()
     {
         var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "OptionsWindow.axaml");
         var document = XDocument.Parse(xaml);
@@ -20,11 +20,14 @@ public class OptionsWindowLayoutTests
         var sidebarItem = Assert.Single(document.Descendants(Avalonia + "TextBlock"),
             element => element.Attribute("Classes.sidebarGroup") is not null);
         Assert.Equal("Wrap", (string?)sidebarItem.Attribute("TextWrapping"));
+    }
 
-        var breadcrumb = Assert.Single(document.Descendants(Avalonia + "TextBlock"),
-            element => element.Descendants(Avalonia + "Run")
-                .Any(run => (string?)run.Attribute("Text") == "{Binding CurrentCategoryPath}"));
-        Assert.Equal("Wrap", (string?)breadcrumb.Attribute("TextWrapping"));
+    [Fact]
+    public void OptionsWindow_OmitsTheSharedBreadcrumb()
+    {
+        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "OptionsWindow.axaml");
+
+        Assert.DoesNotContain("CurrentCategoryPath", xaml, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -141,6 +144,22 @@ public class OptionsWindowLayoutTests
         ], commands);
         Assert.Contains("Toolbar.AvailableCommands", section.ToString(), StringComparison.Ordinal);
         Assert.Contains("Toolbar.SelectedItems", section.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("MoveUp", "MoveDetailsColumnUpCommand", "Toolbar.MoveUpCommand")]
+    [InlineData("MoveDown", "MoveDetailsColumnDownCommand", "Toolbar.MoveDownCommand")]
+    public void DetailsColumnsAndToolbar_UseTheSameVisibleReorderLabels(
+        string labelKey, string detailsCommand, string toolbarCommand)
+    {
+        var detailsButton = Assert.Single(GetSection("ShowDetailsColumnsSection").Descendants(Avalonia + "Button"),
+            button => (string?)button.Attribute("Command") == "{Binding " + detailsCommand + "}");
+        var toolbarButton = Assert.Single(GetToolbarSection().Descendants(Avalonia + "Button"),
+            button => (string?)button.Attribute("Command") == "{Binding " + toolbarCommand + "}");
+
+        var expected = "{i18n:Translate {x:Static i18n:UiKeys." + labelKey + "}}";
+        Assert.Equal(expected, (string?)detailsButton.Attribute("Content"));
+        Assert.Equal(expected, (string?)toolbarButton.Attribute("Content"));
     }
 
     [Fact]
@@ -319,7 +338,7 @@ public class OptionsWindowLayoutTests
         Assert.Equal("Disabled", (string?)viewer.Attribute("HorizontalScrollBarVisibility"));
 
         var markup = Assert.Single(viewer.Elements(Avalonia + "StackPanel")).ToString();
-        Assert.Contains("UiKeys.ScanCompletionHeader", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("UiKeys.ScanCompletionHeader", markup, StringComparison.Ordinal);
         Assert.Contains("UiKeys.EjectMediaAfterScan", markup, StringComparison.Ordinal);
         Assert.Contains("UiKeys.ActivateMainWindowAfterScan", markup, StringComparison.Ordinal);
         Assert.Contains("UiKeys.PlaySoundAfterScan", markup, StringComparison.Ordinal);

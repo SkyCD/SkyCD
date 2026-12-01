@@ -130,6 +130,7 @@ text.FailedToOpenCatalog: "Failed to open catalog: {0}"
 text.SaveCatalog: "Save catalog"
 text.FailedToSaveCatalog: "Failed to save catalog: {0}"
 text.FailedToSaveCatalogAccessDenied: "SkyCD cannot write to {0}. If Windows controlled folder access is on, allow SkyCD, or save to another folder."
+text.FailedToSaveCatalogAccessDeniedUnix: "SkyCD could not get write access to {0}. Check the folder permissions or save to another folder."
 text.FailedToSaveCatalogNoWritableFileFormatCheckPluginSettings: "Failed to save catalog: no writable file format is available. Check plugin settings."
 text.SaveCatalogAs: "Save catalog as"
 text.ExportFileMenu: "E_xport..."
@@ -228,6 +229,7 @@ text.AdvancedFilterKeyRequired: "A key is required for custom property and metad
 text.AdvancedFilterPluginField: "Plugin field"
 text.AdvancedFilterValueRequired: "A comparison value is required for this operator."
 text.AdvancedFilterOneOfRequired: "OneOf requires at least one semicolon-separated value."
+text.AdvancedFilterInvalidSize: "Enter a valid size in bytes or use a unit such as KB, MB, GB, or TB."
 
 text.ScanCanceled: Scan canceled.
 

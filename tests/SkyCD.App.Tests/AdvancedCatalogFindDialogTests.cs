@@ -60,6 +60,31 @@ public sealed class AdvancedCatalogFindDialogTests
     }
 
     [Fact]
+    public async Task DuplicateModeDefaultsToSha256AndCanSearchImportedCrc32()
+    {
+        var first = Doc("first", size: 10);
+        first.Properties["Crc32"] = "DEADBEEF";
+        var second = Doc("second", size: 10);
+        second.Properties["Crc32"] = "DEADBEEF";
+        var unique = Doc("unique", size: 10);
+        unique.Properties["Crc32"] = "CAFEBABE";
+        using var vm = Create([first, second, unique]);
+
+        Assert.False(vm.IsDuplicateSearch);
+        vm.SelectedDuplicateFilter = DuplicateFilterMode.Duplicates;
+        Assert.True(vm.IsDuplicateSearch);
+        Assert.Equal(ComparisonAlgorithm.Sha256, vm.SelectedHashAlgorithm);
+
+        vm.SelectedHashAlgorithm = ComparisonAlgorithm.Crc32;
+        await vm.SearchAsync();
+        Assert.Equal(new[] { "first", "second" }, vm.Results.Select(result => result.Document.Id));
+
+        vm.SelectedDuplicateFilter = DuplicateFilterMode.Uniques;
+        await vm.SearchAsync();
+        Assert.Equal("unique", Assert.Single(vm.Results).Document.Id);
+    }
+
+    [Fact]
     public async Task AndFilters_ReturnOnlyEntriesMatchingAll()
     {
         var documents = new[]
@@ -79,6 +104,24 @@ public sealed class AdvancedCatalogFindDialogTests
     }
 
     [Fact]
+    public async Task InvalidSearch_ClearsPreviousResultsAndDisablesOpening()
+    {
+        using var vm = Create([Doc("a", name: "alpha.txt"), Doc("b", name: "beta.txt")], _ => { });
+        var filter = Row(AdvancedCatalogField.Name, AdvancedCatalogOperator.Contains, "alpha");
+        vm.Filters.Add(filter);
+        await vm.SearchAsync();
+        Assert.True(vm.HasSelectedResult);
+
+        filter.ValueText = string.Empty;
+        await vm.SearchAsync();
+
+        Assert.Empty(vm.Results);
+        Assert.Null(vm.SelectedResult);
+        Assert.False(vm.HasSelectedResult);
+        Assert.Contains("comparison value is required", vm.StatusText);
+    }
+
+    [Fact]
     public async Task OrCombination_ReturnsUnion()
     {
         var documents = new[]
@@ -95,6 +138,44 @@ public sealed class AdvancedCatalogFindDialogTests
         await vm.SearchAsync();
 
         Assert.Equal(["a", "b"], vm.Results.Select(match => match.Document.Id).OrderBy(static id => id));
+    }
+
+    [Theory]
+    [InlineData(AdvancedCatalogOperator.Equals, "1024")]
+    [InlineData(AdvancedCatalogOperator.Equals, "1 KB")]
+    [InlineData(AdvancedCatalogOperator.Equals, "1kb")]
+    [InlineData(AdvancedCatalogOperator.GreaterThan, "0.5 KB")]
+    [InlineData(AdvancedCatalogOperator.OneOf, "1 KB; 2 MB")]
+    public async Task SizeFilter_MatchesSizesInBytesAndUnits(AdvancedCatalogOperator op, string value)
+    {
+        using var vm = Create([Doc("match", size: 1024), Doc("other", size: 512)]);
+        vm.Filters.Add(Row(AdvancedCatalogField.SizeBytes, op, value));
+
+        await vm.SearchAsync();
+
+        Assert.Equal("match", Assert.Single(vm.Results).Document.Id);
+    }
+
+    [Theory]
+    [InlineData(AdvancedCatalogOperator.Equals, "nonsense")]
+    [InlineData(AdvancedCatalogOperator.Equals, "1 XB")]
+    [InlineData(AdvancedCatalogOperator.Equals, "1e308 TB")]
+    [InlineData(AdvancedCatalogOperator.OneOf, "1 KB; nonsense")]
+    public async Task SizeFilter_RejectsMalformedCriteria(AdvancedCatalogOperator op, string value)
+    {
+        using var vm = Create([Doc("match", size: 1024)]);
+        var row = Row(AdvancedCatalogField.SizeBytes, op, value);
+        vm.Filters.Add(row);
+
+        await vm.SearchAsync();
+
+        Assert.Empty(vm.Results);
+        Assert.StartsWith("Filter 1: Enter a valid size", vm.StatusText);
+
+        row.ValueText = "1 KB";
+        await vm.SearchAsync();
+
+        Assert.Equal("match", Assert.Single(vm.Results).Document.Id);
     }
 
     [Fact]
@@ -256,6 +337,31 @@ public sealed class AdvancedCatalogFindDialogTests
         vm.SortDescending = true;
 
         Assert.Equal(["big", "mid", "small"], vm.Results.Select(match => match.Document.Id));
+    }
+
+    [Fact]
+    public async Task Sorting_UpdatesWhichMatchesAreWithinTheDisplayLimit()
+    {
+        using var vm = Create(Enumerable.Range(1, 1001)
+            .Select(index => Doc($"file-{index:D4}", size: index))
+            .ToArray());
+
+        await vm.SearchAsync();
+        Assert.Equal("file-0001", vm.Results[0].Document.Id);
+
+        vm.SelectedSortKey = AdvancedFindSortKey.Size;
+        vm.SortDescending = true;
+
+        Assert.Equal("file-1001", vm.Results[0].Document.Id);
+        Assert.Equal(1001, vm.TotalMatches);
+        Assert.True(vm.ResultsTruncated);
+        Assert.Equal(10, vm.PageCount);
+        while (vm.NextPageCommand.CanExecute(null))
+        {
+            vm.NextPageCommand.Execute(null);
+        }
+
+        Assert.Equal("file-0002", vm.Results[^1].Document.Id);
     }
 
     [Fact]

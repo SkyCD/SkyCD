@@ -11,6 +11,7 @@ using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
+using SkyCD.UI.Localization;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -117,6 +118,28 @@ public sealed class CollectionMenuStartupTests : IDisposable
 
     private static IReadOnlyList<string> StoredEntryIds(Stack stack, string collectionId) =>
         stack.Collections.Get(collectionId)!.EntryIds ?? [];
+
+    [Fact]
+    public void NewCollectionMenuCommand_CreatesUniqueCollectionsOnRepeatedUse()
+    {
+        using var stack = CreateSeededStack();
+        using var viewModel = stack.CreateViewModel();
+        SelectFolder(viewModel);
+        Select(viewModel, "file-a");
+
+        var baseName = LocalizationService.Current.Get(UiKeys.NewCollection);
+        var reserved = CreateCollection(stack, $"{baseName.ToUpperInvariant()} 2");
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            var item = CollectionsParent(viewModel).Items.Single(item => item.Command == viewModel.CreateCollectionCommand);
+            item.Command!.Execute(item.CommandParameter);
+        }
+
+        var created = stack.Collections.GetOrdered().Where(collection => collection.Id != reserved.Id).ToArray();
+        Assert.Equal([baseName, $"{baseName} 3"], created.Select(collection => collection.Name));
+        Assert.All(created, collection => Assert.Equal(collection.Name, CollectionItem(viewModel, collection.Id).Header));
+        Assert.Equal(LocalizationService.Current.Format(TextKeys.CollectionCreated, $"{baseName} 3"), viewModel.StatusText);
+    }
 
     [Fact]
     public void StartupWithStaticCollectionAndSelectedFolder_DoesNotThrowAndShowsCorrectState()

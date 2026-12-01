@@ -160,12 +160,11 @@ namespace SkyCD.Presentation.UndoRedo
 
         public void RecordCollectionCreated(
             VirtualCollectionDocumentRepository collectionRepository,
-            string collectionId,
-            string name)
+            VirtualCollectionDocument collection)
         {
             if (collectionRepository == null) return;
-            if (string.IsNullOrWhiteSpace(collectionId)) return;
-            _history.PushAction(new Actions.CreateVirtualCollectionAction(collectionRepository, collectionId, name ?? string.Empty));
+            if (string.IsNullOrWhiteSpace(collection.Id)) return;
+            _history.PushAction(new Actions.CreateVirtualCollectionAction(collectionRepository, collection));
         }
 
         public void RecordCollectionRenamed(

@@ -46,9 +46,8 @@ public sealed class ExportFormatTests
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath("export.xml");
 
-        var saved = await service.ExportAsync(target, formatId, BuildDocuments(), [], _ => Task.FromResult(true));
+        await service.ExportAsync(target, formatId, BuildDocuments(), []);
 
-        Assert.True(saved);
         Assert.Equal(rootName, XDocument.Load(target).Root?.Name.LocalName);
     }
 
@@ -66,45 +65,29 @@ public sealed class ExportFormatTests
         await File.WriteAllTextAsync(target, "original");
 
         await Assert.ThrowsAsync<UnsupportedFileFormatException>(async () =>
-            await service.ExportAsync(target, selectedFormatId, BuildDocuments(), [], _ => Task.FromResult(true)));
+            await service.ExportAsync(target, selectedFormatId, BuildDocuments(), []));
 
         Assert.Equal("original", await File.ReadAllTextAsync(target));
     }
 
-    [Fact]
-    public async Task ExportingRunsTheSameWriteAsSaveAs_WithDataLossConfirmation()
+    [Theory]
+    [InlineData(false, null)]
+    [InlineData(true, "skycd-html")]
+    public async Task LossyHtmlExportWritesTheTarget(bool targetExists, string? selectedFormatId)
     {
         var service = new CatalogSaveService(new FileFormatManager(
             [new JsonCatalogPlugin(), new HtmlCatalogExportPlugin(), new MarkdownCatalogExportPlugin()]));
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath("export.html");
-        var preview = default(CatalogSavePreview);
-        var saved = await service.ExportAsync(target, null, BuildDocuments(), [], assessed =>
+        if (targetExists)
         {
-            preview = assessed;
-            return Task.FromResult(true);
-        });
+            await File.WriteAllTextAsync(target, "previous export");
+        }
 
-        Assert.True(saved);
-        Assert.NotNull(preview);
-        Assert.NotEmpty(preview.Items);
-        var text = await File.ReadAllTextAsync(target);
-        Assert.Contains("Track.mp3", text);
-    }
+        FileFormatDataLossItem[] scope = [new(FileFormatDataLossCategories.Statuses, "statusDefinitions", 13)];
+        await service.ExportAsync(target, selectedFormatId, BuildDocuments(), scope);
 
-    [Fact]
-    public async Task DecliningTheLossConfirmation_LeavesTheExportTargetUntouched()
-    {
-        var service = new CatalogSaveService(new FileFormatManager(
-            [new HtmlCatalogExportPlugin()]));
-        using var workspace = new TestWorkspace();
-        var target = workspace.GetPath("export.html");
-        await File.WriteAllTextAsync(target, "original");
-        var saved = await service.ExportAsync(target, "skycd-html", BuildDocuments(), [],
-            _ => Task.FromResult(false));
-
-        Assert.False(saved);
-        Assert.Equal("original", await File.ReadAllTextAsync(target));
+        Assert.Contains("Track.mp3", await File.ReadAllTextAsync(target));
     }
 
     private static List<CatalogDocument> BuildDocuments() =>

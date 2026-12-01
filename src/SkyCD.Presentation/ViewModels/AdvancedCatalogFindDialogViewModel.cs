@@ -212,6 +212,7 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
     private bool sortDescending;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDuplicateSearch))]
     private DuplicateFilterMode selectedDuplicateFilter = DuplicateFilterMode.None;
 
     [ObservableProperty]
@@ -221,7 +222,17 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
         Enum.GetValues<DuplicateFilterMode>();
 
     public IReadOnlyList<ComparisonAlgorithm> AvailableHashAlgorithms { get; } =
-        Enum.GetValues<ComparisonAlgorithm>();
+        [ComparisonAlgorithm.Sha256, ComparisonAlgorithm.Crc32];
+
+    public bool IsDuplicateSearch => SelectedDuplicateFilter != DuplicateFilterMode.None;
+
+    partial void OnSelectedDuplicateFilterChanged(DuplicateFilterMode value)
+    {
+        if (value != DuplicateFilterMode.None && SelectedHashAlgorithm == ComparisonAlgorithm.None)
+        {
+            SelectedHashAlgorithm = ComparisonAlgorithm.Sha256;
+        }
+    }
 
     [ObservableProperty]
     private IReadOnlyList<CatalogFindResult> results = [];
@@ -280,6 +291,7 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
 
         if (!TryBuildQuery(out var query, out var invalid))
         {
+            ClearResults();
             StatusText = invalid ?? LocalizationService.Current.Get(TextKeys.AdvancedFindHint);
             return;
         }
@@ -297,13 +309,12 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
         {
             var snapshot = documents;
             var lookup = metadataLookup;
-            var (matches, totalMatches) = await Task.Run(() =>
+            var matches = await Task.Run(() =>
             {
                 var index = new CatalogSearchIndex();
                 index.Rebuild(snapshot);
-                var page = AdvancedCatalogSearchService.Search(
-                    index, query, lookup, cancellationToken, out var total, contributedFields);
-                return (page, total);
+                return AdvancedCatalogSearchService.SearchAll(
+                    index, query, lookup, cancellationToken, contributedFields);
             }, cancellationToken);
 
             if (disposed || generation != searchGeneration)
@@ -311,7 +322,7 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
                 return;
             }
 
-            ApplyMatches(matches, totalMatches);
+            ApplyMatches(matches, query);
         }
         catch (OperationCanceledException)
         {
@@ -475,20 +486,32 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
         return true;
     }
 
-    private void ApplyMatches(IReadOnlyList<CatalogFindResult> matches, int totalMatches)
+    private int DisplayedMatchCount => Math.Min(allMatches.Count, AdvancedCatalogSearchService.MaxTake);
+
+    private void ApplyMatches(IReadOnlyList<CatalogFindResult> matches, AdvancedCatalogQuery query)
     {
         allMatches = matches;
-        ResultsTruncated = matches.Count < totalMatches;
-        TotalMatches = totalMatches;
+        ResultsTruncated = DisplayedMatchCount < matches.Count;
+        TotalMatches = matches.Count;
         PageIndex = 0;
-        ReapplySort();
+        if (query.SortKey != SelectedSortKey || query.SortDescending != SortDescending)
+        {
+            ReapplySort();
+            return;
+        }
+
+        UpdatePaging();
     }
 
     private void ReapplySort()
     {
-        var sorted = SortMatches(allMatches, SelectedSortKey, SortDescending);
-        allMatches = sorted;
-        PageCount = Math.Max(1, (sorted.Count + PageSize - 1) / PageSize);
+        allMatches = SortMatches(allMatches, SelectedSortKey, SortDescending);
+        UpdatePaging();
+    }
+
+    private void UpdatePaging()
+    {
+        PageCount = Math.Max(1, (DisplayedMatchCount + PageSize - 1) / PageSize);
         PageIndex = Math.Min(PageIndex, PageCount - 1);
         ApplyPage();
     }
@@ -534,9 +557,9 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
     {
         var matches = allMatches;
         var start = PageIndex * PageSize;
-        Results = start >= matches.Count
+        Results = start >= DisplayedMatchCount
             ? []
-            : matches.Skip(start).Take(PageSize).ToArray();
+            : matches.Skip(start).Take(Math.Min(PageSize, DisplayedMatchCount - start)).ToArray();
         SelectedResult = Results.Count > 0 ? Results[0] : null;
         PageLabel = $"Page {PageIndex + 1} of {PageCount}";
         UpdatePageStatus();
@@ -552,7 +575,7 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
         }
 
         var first = PageIndex * PageSize + 1;
-        var last = Math.Min(allMatches.Count, (PageIndex + 1) * PageSize);
+        var last = Math.Min(DisplayedMatchCount, (PageIndex + 1) * PageSize);
         var status = LocalizationService.Current.Format(
             TextKeys.AdvancedFindPageStatus, first, last, TotalMatches);
         if (ResultsTruncated)

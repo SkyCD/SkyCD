@@ -91,6 +91,7 @@ public sealed class ModalExtensionManager(IEnumerable<IModalPluginCapability> mo
             {
                 await _blockingModalGate.WaitAsync(cancellationToken);
                 enteredBlockingGate = true;
+                cancellationToken.ThrowIfCancellationRequested();
             }
 
             using var timeoutCts = new CancellationTokenSource(timeout);
@@ -127,6 +128,17 @@ public sealed class ModalExtensionManager(IEnumerable<IModalPluginCapability> mo
                 };
             }
 
+            if (result.Canceled)
+            {
+                return result;
+            }
+
+            if (!result.Success)
+            {
+                PluginFailure.Publish(resolved.Capability.GetType(), "modal", new PluginOperationFailedException());
+                return result;
+            }
+
             var outputError = ValidatePayload("Output", modal.OutputContract, result.Output);
             if (outputError is not null)
             {
@@ -137,12 +149,16 @@ public sealed class ModalExtensionManager(IEnumerable<IModalPluginCapability> mo
                 };
             }
 
-            if (!result.Success && !result.Canceled)
-            {
-                PluginFailure.Publish(resolved.Capability.GetType(), "modal", new PluginOperationFailedException());
-            }
-
             return result;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return new ModalOpenResult
+            {
+                Success = false,
+                Canceled = true,
+                Error = $"Modal '{modal.ModalId}' canceled."
+            };
         }
         finally
         {

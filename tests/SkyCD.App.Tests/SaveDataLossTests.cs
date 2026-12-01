@@ -173,6 +173,19 @@ public sealed class SaveDataLossTests
     }
 
     [Fact]
+    public async Task OrdinarySaveWritesLossyFormatWithoutConfirmation()
+    {
+        using var workspace = new TestWorkspace();
+        var service = new CatalogSaveService(new FileFormatManager(CreateProviders()));
+        var target = workspace.GetPath("catalog.txt");
+
+        var saved = await service.SaveAsync(target, BuildDocuments(), CatalogScope(), confirmLoss: null);
+
+        Assert.True(saved);
+        Assert.Contains("Track.mp3", await File.ReadAllTextAsync(target));
+    }
+
+    [Fact]
     public async Task EmptyCatalogAndLosslessFormat_SaveWithoutConfirmation()
     {
         using var workspace = new TestWorkspace();

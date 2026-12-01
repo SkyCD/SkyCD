@@ -20,6 +20,8 @@ public sealed record GenDescResult(string Text, TemplateInfo Template, string Ca
 /// <summary>Fills a template with the host facts and the locally computed category.</summary>
 public static class GenDescRenderer
 {
+    private const int MaxTranslationBatches = 16;
+
     public static GenDescResult Render(
         TemplateStore store,
         DescriptionEntryFacts context,
@@ -31,57 +33,70 @@ public static class GenDescRenderer
         string kind, string? language, string? templateId, ITranslator? translator,
         CancellationToken cancellationToken = default)
     {
-        var marked = new HashSet<string>(StringComparer.Ordinal);
-        var draft = RenderCore(store, context, kind, language, templateId, value =>
+        var translated = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (var batch = 0; ; batch++)
         {
-            if (!string.IsNullOrWhiteSpace(value))
+            cancellationToken.ThrowIfCancellationRequested();
+            var pending = new HashSet<string>(StringComparer.Ordinal);
+            var draft = RenderCore(store, context, kind, language, templateId, value =>
             {
-                marked.Add(value);
+                if (string.IsNullOrWhiteSpace(value))
+                {
+                    return value;
+                }
+
+                if (translated.TryGetValue(value, out var output))
+                {
+                    return output;
+                }
+
+                pending.Add(value);
+                return value;
+            }, allowEmpty: true);
+            if (pending.Count == 0)
+            {
+                EnsureHasText(draft.Text, draft.Template, context);
+                return draft;
             }
 
-            return value;
-        });
-        if (marked.Count == 0)
-        {
-            return draft;
-        }
+            if (translator is null)
+            {
+                throw new GenDescGenerationException("the template requires an enabled Translation plugin");
+            }
 
-        if (translator is null)
-        {
-            throw new GenDescGenerationException("the template requires an enabled Translation plugin");
-        }
+            if (batch == MaxTranslationBatches)
+            {
+                throw new GenDescGenerationException($"the template exceeded {MaxTranslationBatches} translation batches");
+            }
 
-        var inputs = new List<string>(marked);
-        IReadOnlyList<string> outputs;
-        try
-        {
-            outputs = await translator.TranslateAsync(inputs, draft.Template.Language, cancellationToken)
-                .ConfigureAwait(false);
-        }
-        catch (InvalidOperationException exception)
-        {
-            throw new GenDescGenerationException(exception.Message);
-        }
+            var inputs = new List<string>(pending);
+            IReadOnlyList<string> outputs;
+            try
+            {
+                outputs = await translator.TranslateAsync(inputs, draft.Template.Language, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (InvalidOperationException exception)
+            {
+                throw new GenDescGenerationException(exception.Message);
+            }
 
-        if (outputs.Count != inputs.Count)
-        {
-            throw new GenDescGenerationException("the translation provider returned an unexpected number of results");
-        }
+            if (outputs.Count != inputs.Count)
+            {
+                throw new GenDescGenerationException("the translation provider returned an unexpected number of results");
+            }
 
-        var translated = new Dictionary<string, string>(StringComparer.Ordinal);
-        for (var index = 0; index < inputs.Count; index++)
-        {
-            translated.Add(inputs[index], outputs[index]);
-        }
+            for (var index = 0; index < inputs.Count; index++)
+            {
+                translated.Add(inputs[index], outputs[index]);
+            }
 
-        return RenderCore(store, context, kind, language, draft.Template.Id, value =>
-            string.IsNullOrWhiteSpace(value) ? value :
-            translated.GetValueOrDefault(value) ??
-            throw new GenDescGenerationException("translation input changed when the template was rendered again"));
+            templateId = draft.Template.Id;
+        }
     }
 
     private static GenDescResult RenderCore(TemplateStore store, DescriptionEntryFacts context, string kind,
-        string? language, string? templateId, Func<string, string>? translate)
+        string? language, string? templateId, Func<string, string>? translate, bool allowEmpty = false)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(context);
@@ -116,13 +131,21 @@ public static class GenDescRenderer
             ? NfoTemplateInheritance.Compose(template.Body, store.FindNfoLayout(template.Site)?.Body, template.Site)
             : template.Body;
         var text = TemplateEngine.Compile(source).Render(facts, preserveLayout: inheritsLayout, translate);
+        if (!allowEmpty)
+        {
+            EnsureHasText(text, template, context);
+        }
+
+        return new GenDescResult(text, template, category.Key, category.Title);
+    }
+
+    private static void EnsureHasText(string text, TemplateInfo template, DescriptionEntryFacts context)
+    {
         if (string.IsNullOrWhiteSpace(text))
         {
             throw new GenDescGenerationException(
                 $"the template '{template.Id}' rendered no text for '{context.FileName}'");
         }
-
-        return new GenDescResult(text, template, category.Key, category.Title);
     }
 
     /// <summary>Builds a context for a plain file path, used by the CLI where no catalog is open.</summary>

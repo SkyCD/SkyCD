@@ -51,7 +51,6 @@ public sealed class TwemojiToolbarIconTests : IDisposable
             ToolbarIconKeys.Properties,
             ToolbarIconKeys.ViewTiles,
             ToolbarIconKeys.ViewDetails,
-            ToolbarIconKeys.PreviewPane,
             ToolbarIconKeys.Refresh,
             ToolbarIconKeys.Find,
             ToolbarIconKeys.AdvancedFind,

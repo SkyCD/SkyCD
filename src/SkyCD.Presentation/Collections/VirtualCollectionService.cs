@@ -56,6 +56,21 @@ public sealed class VirtualCollectionService
     public VirtualCollectionDocument CreateCollection(string name) =>
         collectionRepository.CreateCollection(name);
 
+    public VirtualCollectionDocument CreateCollectionWithDefaultName(string baseName)
+    {
+        var existing = new HashSet<string>(
+            GetCollections().Select(static collection => collection.Name.Trim()),
+            StringComparer.OrdinalIgnoreCase);
+        var name = baseName;
+        var suffix = 2;
+        while (existing.Contains(name))
+        {
+            name = $"{baseName} {suffix++}";
+        }
+
+        return CreateCollection(name);
+    }
+
     public void RenameCollection(string collectionId, string newName)
     {
         var collection = GetRequired(collectionId);

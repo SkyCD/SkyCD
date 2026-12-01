@@ -49,6 +49,18 @@ public static class AdvancedCatalogSearchService
         out int totalMatches,
         IReadOnlyList<ContributedSearchFieldDefinition>? contributedFields = null)
     {
+        var ordered = SearchAll(index, query, metadataLookup, cancellationToken, contributedFields);
+        totalMatches = ordered.Count;
+        return ordered.Skip(query.Skip).Take(query.Take).ToArray();
+    }
+
+    internal static IReadOnlyList<CatalogFindResult> SearchAll(
+        CatalogSearchIndex index,
+        AdvancedCatalogQuery query,
+        MetadataLookup? metadataLookup = null,
+        CancellationToken cancellationToken = default,
+        IReadOnlyList<ContributedSearchFieldDefinition>? contributedFields = null)
+    {
         ArgumentNullException.ThrowIfNull(index);
         ArgumentNullException.ThrowIfNull(query);
         Validate(query);
@@ -89,18 +101,8 @@ public static class AdvancedCatalogSearchService
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        totalMatches = matches.Count;
-        var ordered = AdvancedCatalogFindDialogViewModel.SortMatches(
+        return AdvancedCatalogFindDialogViewModel.SortMatches(
             matches.Select(match => match.Result).ToArray(), query.SortKey, query.SortDescending);
-
-        var take = Math.Clamp(query.Take <= 0 ? 200 : query.Take, 1, MaxTake);
-        var skip = Math.Max(0, query.Skip);
-        if (skip >= ordered.Count)
-        {
-            return [];
-        }
-
-        return ordered.Skip(skip).Take(take).ToArray();
     }
 
     public static void Validate(AdvancedCatalogQuery query)
@@ -461,17 +463,11 @@ public static class AdvancedCatalogSearchService
         if (predicate.Operator == AdvancedCatalogOperator.OneOf)
         {
             return predicate.Values is not null &&
-                predicate.Values.Any(option => TryGetNumber(option, out var candidate) &&
-                    ConvertUnits(candidate, ExtractUnit(option), unit) is double converted &&
-                    stored.Equals(converted));
+                predicate.Values.Any(option => GetComparisonNumber(option, unit, predicate.Field) is double candidate &&
+                    stored.Equals(candidate));
         }
 
-        if (!TryGetNumber(predicate.Value, out var comparison))
-        {
-            return false;
-        }
-
-        var normalized = ConvertUnits(comparison, ExtractUnit(predicate.Value), unit);
+        var normalized = GetComparisonNumber(predicate.Value, unit, predicate.Field);
         if (normalized is null)
         {
             return false;
@@ -493,6 +489,45 @@ public static class AdvancedCatalogSearchService
                 .EndsWith(Convert.ToString(predicate.Value, CultureInfo.InvariantCulture) ?? string.Empty, StringComparison.OrdinalIgnoreCase),
             _ => false
         };
+    }
+
+    private static double? GetComparisonNumber(object? raw, string? unit, AdvancedCatalogField field)
+    {
+        if (field == AdvancedCatalogField.SizeBytes)
+        {
+            return ParseSizeBytes(raw);
+        }
+
+        return TryGetNumber(raw, out var number) ? ConvertUnits(number, ExtractUnit(raw), unit) : null;
+    }
+
+    internal static double? ParseSizeBytes(object? raw)
+    {
+        if (TryGetNumber(raw, out var number))
+        {
+            return double.IsFinite(number) ? number : null;
+        }
+
+        if (raw is not string text)
+        {
+            return null;
+        }
+
+        text = text.Trim();
+        var unitStart = text.Length;
+        while (unitStart > 0 && char.IsAsciiLetter(text[unitStart - 1]))
+        {
+            unitStart--;
+        }
+
+        if (unitStart == text.Length || TryByteScale(text[unitStart..]) is not double scale ||
+            !TryGetNumber(text[..unitStart], out number))
+        {
+            return null;
+        }
+
+        var bytes = number * scale;
+        return double.IsFinite(bytes) ? bytes : null;
     }
 
     private static bool MatchInstant(DateTimeOffset instant, string? unit, AdvancedCatalogPredicate predicate)
@@ -656,7 +691,7 @@ public static class AdvancedCatalogSearchService
     }
 
     /// <summary>
-    /// Classifies file entries by (size, normalized hash) across the full scope, then
+    /// Classifies file entries with known sizes by (size, normalized hash) across the full scope, then
     /// filters to duplicates (groups of 2+) or uniques (singletons). Classification is
     /// performed on all file entries before any predicate filtering, so a name filter
     /// cannot hide the other member of a duplicate group.
@@ -675,7 +710,7 @@ public static class AdvancedCatalogSearchService
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (document.Type != CatalogDocumentType.File)
+            if (document.Type != CatalogDocumentType.File || !document.HasKnownSize)
             {
                 continue;
             }

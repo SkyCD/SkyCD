@@ -10,12 +10,54 @@ using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Toolbars;
+using SkyCD.SDK.Plugins;
 using Xunit;
 
 namespace SkyCD.App.Tests;
 
 public sealed class PluginToolbarTests
 {
+    [Fact]
+    public void OptionsSave_PersistsEditsToBothToolbarsAfterSwitching()
+    {
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
+        var dialog = new OptionsDialogViewModel(["English"]);
+        dialog.SetToolbarCustomization(vm.CreateToolbarCustomizationTargets(), vm.ActiveToolbarId);
+        Assert.False(dialog.ShowToolbarSelector);
+
+        vm.RefreshCatalogFeatureServices(new CatalogFeatureExtensionManager([new TestFeature()]));
+        var toolbarMenu = Assert.Single(vm.ViewMenuItems, item => item.Key == "view_toolbars");
+        toolbarMenu.Items[1].Command!.Execute(null);
+        dialog.SetToolbarCustomization(vm.CreateToolbarCustomizationTargets(), vm.ActiveToolbarId);
+        dialog.ToolbarLayoutApplied += (_, args) => vm.ApplyToolbarLayouts(args.Layouts);
+
+        Assert.True(dialog.ShowToolbarSelector);
+        var plugin = Assert.IsType<ToolbarCustomizationTarget>(dialog.SelectedToolbarTarget);
+        Assert.Equal(TestFeature.ToolbarId, plugin.Id);
+        plugin.Editor.RemoveCommand.Execute(null);
+
+        var file = Assert.Single(dialog.ToolbarTargets, target => target.Id == MainWindowViewModel.FileToolbarId);
+        dialog.SelectedToolbarTarget = file;
+        Assert.Same(file.Editor, dialog.Toolbar);
+        file.Editor.SelectedCommand = Assert.Single(file.Editor.AvailableCommands,
+            command => command.Descriptor.Id == ToolbarCommandIds.Refresh);
+        file.Editor.AddCommand.Execute(null);
+
+        dialog.SelectedToolbarTarget = plugin;
+        Assert.Empty(dialog.Toolbar!.SelectedItems);
+        Assert.NotEmpty(vm.GetToolbarEntries(TestFeature.ToolbarId));
+        dialog.ConfirmCommand.Execute(null);
+
+        var saved = new AppOptionsDocument();
+        vm.SaveToolbarSettings(saved);
+        Assert.Equal(TestFeature.ToolbarId, saved.ActiveToolbarId);
+        Assert.NotNull(saved.Toolbar);
+        Assert.Contains(saved.Toolbar, item => item.CommandId == ToolbarCommandIds.Refresh);
+        var savedPlugin = Assert.Single(saved.PluginToolbarLayouts);
+        Assert.Equal(TestFeature.ToolbarId, savedPlugin.ToolbarId);
+        Assert.Empty(savedPlugin.Items);
+    }
+
     [Fact]
     public async Task IndependentToolbarsRestoreVisibilityPlacementAndSelectionAwareCommands()
     {
@@ -80,6 +122,53 @@ public sealed class PluginToolbarTests
         Assert.Empty(vm.GetDockedToolbarIds(bottom: true));
     }
 
+    [Fact]
+    public void ThrowingApplicabilityDisablesCommandDuringSelectionRefreshAndContextMenuRebuild()
+    {
+        var exception = new InvalidOperationException("Applicability failed");
+        var failing = new TestFeature
+        {
+            EntryCommands =
+            [
+                new(TestFeature.CommandId, "Test action", 0)
+                {
+                    AppliesTo = entry => entry.Kind == CatalogEntryKind.File ? throw exception : true
+                },
+                new("test.healthy", "Healthy action", 1) { AppliesTo = _ => true }
+            ]
+        };
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(
+        [
+            new CatalogDocument { Id = "folder", Name = "Folder", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "disc", Name = "Disc", Type = CatalogDocumentType.Media, ParentId = "folder" },
+            new CatalogDocument { Id = "file", Name = "File", Type = CatalogDocumentType.File, ParentId = "folder" }
+        ]);
+        vm.SelectedTreeNode = Assert.Single(vm.TreeNodes, node => node.Key == "folder");
+        vm.RefreshCatalogFeatureServices(new CatalogFeatureExtensionManager([failing]));
+        vm.SelectedBrowserItems = new List<CatalogDocument> { Assert.Single(vm.BrowserItems, item => item.Id == "disc") };
+        var previousItem = Assert.Single(vm.BrowserContextMenuItems, item => item.Key == TestFeature.CommandId);
+        Assert.True(previousItem.IsEnabled);
+
+        var failures = new List<PluginFailure>();
+        PluginFailure.Reported += failures.Add;
+        try
+        {
+            vm.SelectedBrowserItems = new List<CatalogDocument> { Assert.Single(vm.BrowserItems, item => item.Id == "file") };
+        }
+        finally
+        {
+            PluginFailure.Reported -= failures.Add;
+        }
+
+        Assert.False(previousItem.IsEnabled);
+        var rebuiltItem = Assert.Single(vm.BrowserContextMenuItems, item => item.Key == TestFeature.CommandId);
+        Assert.NotSame(previousItem, rebuiltItem);
+        Assert.False(rebuiltItem.IsEnabled);
+        Assert.True(Assert.Single(vm.BrowserContextMenuItems, item => item.Key == "test.healthy").IsEnabled);
+        var expected = PluginFailure.Create(typeof(TestFeature), "catalog", exception);
+        Assert.Contains(failures, failure => failure.Fingerprint == expected.Fingerprint);
+    }
+
     private sealed class TestFeature : ICatalogFeaturePluginCapability
     {
         public const string ToolbarId = "test.toolbar";
@@ -99,10 +188,12 @@ public sealed class PluginToolbarTests
 
         public IReadOnlyList<AdvancedSearchFieldContribution> GetAdvancedSearchFields() => [];
 
-        public IReadOnlyList<EntryCommandContribution> GetEntryCommands() =>
+        public IReadOnlyList<EntryCommandContribution> EntryCommands { get; init; } =
         [
             new(CommandId, "Test action", 0) { AppliesTo = entry => entry.Kind == CatalogEntryKind.Media }
         ];
+
+        public IReadOnlyList<EntryCommandContribution> GetEntryCommands() => EntryCommands;
 
         public IReadOnlyList<ToolbarContribution> GetToolbars() =>
         [

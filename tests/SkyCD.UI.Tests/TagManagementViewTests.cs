@@ -272,6 +272,35 @@ public sealed class TagManagementViewTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void ManagerDialog_ShowItemsReturnsAllMatchesAndReportsFullCount()
+    {
+        var fixture = CreateFixture();
+        var ids = Enumerable.Range(0, 1000).Select(i => $"tagged-{i:D4}").ToArray();
+        foreach (var id in ids)
+        {
+            Save(fixture.Catalog, new CatalogDocument
+            {
+                Id = id,
+                Name = id,
+                ParentId = "scifi",
+                Type = CatalogDocumentType.File,
+                Properties = new PropertiesCollection()
+            });
+        }
+
+        fixture.Service.AssignTags(ids, [fixture.SciFiTagId]);
+        var dialog = new TagsDialogViewModel(
+            fixture.Service, new CatalogUndoManager(fixture.Catalog), fixture.Catalog, fixture.Tags);
+        dialog.SelectedTag = dialog.Tags.Single(tag => tag.TagId == fixture.SciFiTagId);
+
+        dialog.ShowItemsCommand.Execute(null);
+
+        Assert.Equal(1001, dialog.FilterResults.Count);
+        Assert.Contains(dialog.FilterResults, result => result.Document.Id == ids[^1]);
+        Assert.Equal(LocalizationService.Current.Format(TextKeys.TagFilterMatchCount, 1001, "SciFi"), dialog.StatusText);
+    }
+
+    [AvaloniaFact]
     public void PropertiesTab_AssignsWithoutTouchingOnCancel()
     {
         var fixture = CreateFixture();

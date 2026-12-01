@@ -16,7 +16,7 @@ using SkyCD.SDK.Capabilities.Cli;
 
 namespace SkyCD.Cli.Console.Plugins;
 
-[Command("list")]
+[Command("list", Description = "List installed plugins, their capabilities, supported formats, and available CLI commands.")]
 internal sealed class PluginsListSubcommand : ICliPluginCapability
 {
     [DefaultCommand]
@@ -87,6 +87,7 @@ internal sealed class PluginsListSubcommand : ICliPluginCapability
                 plugins = pluginInfo,
                 cliCommands = registry.CommandPaths.OrderBy(static path => path, StringComparer.OrdinalIgnoreCase)
                     .ToArray(),
+                cliCommandDescriptions = registry.CommandDescriptions,
                 pluginDirectory
             }, jsonOptions);
             return CliExitCodes.Success;

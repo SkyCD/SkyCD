@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.FileFormat.Markdown.Export;
+using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
 using Xunit;
 
@@ -49,7 +50,7 @@ public class MarkdownCatalogExportPluginTests
         {
             new(StringComparer.OrdinalIgnoreCase)
             {
-                ["nodeId"] = "1",
+                ["nodeId"] = "id_01",
                 ["parentId"] = "",
                 ["kind"] = "folder",
                 ["name"] = "Root_[Catalog]",
@@ -57,10 +58,10 @@ public class MarkdownCatalogExportPluginTests
             },
             new(StringComparer.OrdinalIgnoreCase)
             {
-                ["nodeId"] = "2",
-                ["parentId"] = "1",
+                ["nodeId"] = "part`number``",
+                ["parentId"] = "id_01",
                 ["kind"] = "file",
-                ["name"] = "track*(demo).mp3",
+                ["name"] = "~~track~~*(demo).mp3",
                 ["sizeBytes"] = "42"
             }
         };
@@ -76,8 +77,64 @@ public class MarkdownCatalogExportPluginTests
         Assert.True(result.Success);
         var markdown = Encoding.UTF8.GetString(target.ToArray());
         Assert.Contains("# SkyCD Catalog Export", markdown);
-        Assert.Contains("- `folder` Root\\_\\[Catalog\\] (`nodeId=1`)", markdown);
-        Assert.Contains("- `file` track\\*\\(demo\\).mp3 (`nodeId=2`)", markdown);
+        Assert.Contains("- `folder` Root\\_\\[Catalog\\] (`nodeId=id_01`)", markdown);
+        Assert.Contains("  - `file` \\~\\~track\\~\\~\\*\\(demo\\).mp3 (``` nodeId=part`number`` ```) (`sizeBytes=42`)",
+            markdown);
+    }
+
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    [InlineData("\r")]
+    public async Task WriteAsync_KeepsMultilineNameInItsNestedListItem(string lineEnding)
+    {
+        var service = CreateService();
+        var payload = new List<Dictionary<string, object?>>
+        {
+            new() { ["nodeId"] = "archive", ["parentId"] = "", ["kind"] = "media", ["name"] = "Photo archive" },
+            new() { ["nodeId"] = "notes", ["parentId"] = "archive", ["kind"] = "file", ["name"] = $"Lab notes{lineEnding}- annotated.txt", ["sizeBytes"] = "4096" }
+        };
+        await using var target = new MemoryStream();
+
+        var result = await service.WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "skycd-md",
+            Target = target,
+            Payload = payload
+        });
+
+        Assert.True(result.Success);
+        var nodeLines = Encoding.UTF8.GetString(target.ToArray())
+            .Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)
+            .Skip(2);
+        Assert.Collection(nodeLines,
+            line => Assert.StartsWith("- `media` Photo archive", line),
+            line => Assert.Equal("  - `file` Lab notes␊- annotated.txt (`nodeId=notes`) (`sizeBytes=4096`)", line));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" ")]
+    public async Task WriteAsync_RejectsRootWithoutNodeId(string? nodeId)
+    {
+        var service = CreateService();
+        var payload = new List<Dictionary<string, object?>>
+        {
+            new() { ["nodeId"] = nodeId, ["parentId"] = "", ["kind"] = "file", ["name"] = "track.mp3" }
+        };
+
+        await using var target = new MemoryStream();
+        var exception = await Assert.ThrowsAsync<FileFormatWriteFailedException>(() =>
+            service.WriteAsync(new FileFormatWriteRequest
+            {
+                FormatId = "skycd-md",
+                Target = target,
+                Payload = payload
+            }));
+
+        Assert.Contains("node ID", exception.Message);
+        Assert.Equal(0, target.Length);
     }
 
     private static FileFormatManager CreateService()

@@ -302,13 +302,12 @@ public sealed partial class TagsDialogViewModel : ObservableObject
                         Value = SelectedTag.TagId
                     }
                 ]
-            },
-            Take = AdvancedCatalogSearchService.MaxTake
+            }
         };
 
         var index = new CatalogSearchIndex();
         index.Rebuild(catalogRepository.GetAll());
-        var matches = AdvancedCatalogSearchService.Search(index, query);
+        var matches = AdvancedCatalogSearchService.SearchAll(index, query);
         foreach (var match in matches)
         {
             FilterResults.Add(match);

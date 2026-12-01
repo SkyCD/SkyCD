@@ -215,8 +215,8 @@ public class ToolbarCustomizationTests
     {
         using var main = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
         var options = new OptionsDialogViewModel(["English"]);
-        options.SetToolbarCustomization(main.ToolbarCommands(), main.ToolbarEntries);
-        options.ToolbarLayoutApplied += (_, args) => main.ApplyToolbarLayout(args.Layout);
+        options.SetToolbarCustomization(main.CreateToolbarCustomizationTargets(), main.ActiveToolbarId);
+        options.ToolbarLayoutApplied += (_, args) => main.ApplyToolbarLayouts(args.Layouts);
         var toolbar = Assert.IsType<ToolbarCustomizationViewModel>(options.Toolbar);
 
         toolbar.SelectedCommand = toolbar.AvailableCommands.Single(
@@ -235,8 +235,8 @@ public class ToolbarCustomizationTests
         using var main = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
         var original = main.ToolbarEntries.Select(entry => entry.CommandId).ToArray();
         var options = new OptionsDialogViewModel(["English"]);
-        options.SetToolbarCustomization(main.ToolbarCommands(), main.ToolbarEntries);
-        options.ToolbarLayoutApplied += (_, args) => main.ApplyToolbarLayout(args.Layout);
+        options.SetToolbarCustomization(main.CreateToolbarCustomizationTargets(), main.ActiveToolbarId);
+        options.ToolbarLayoutApplied += (_, args) => main.ApplyToolbarLayouts(args.Layouts);
         var toolbar = Assert.IsType<ToolbarCustomizationViewModel>(options.Toolbar);
 
         toolbar.SelectedCommand = toolbar.AvailableCommands.Single(

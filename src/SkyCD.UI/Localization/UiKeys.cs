@@ -35,6 +35,10 @@ public static class UiKeys
     public const string FromMedia = "core.ui.FromMedia";
     public const string FromFolder = "core.ui.FromFolder";
     public const string InternetProtocol = "core.ui.InternetProtocol";
+    public const string InternetSourceNetworkProtocols = "core.ui.InternetSourceNetworkProtocols";
+    public const string InternetSourceSoftwareShops = "core.ui.InternetSourceSoftwareShops";
+    public const string InternetSourceGameShops = "core.ui.InternetSourceGameShops";
+    public const string InternetSourceOtherAccounts = "core.ui.InternetSourceOtherAccounts";
     public const string InternetSourceKeepUpdated = "core.ui.InternetSourceKeepUpdated";
     public const string InternetSourceSyncNow = "core.ui.InternetSourceSyncNow";
     public const string InternetSourceSyncEvery = "core.ui.InternetSourceSyncEvery";
@@ -275,6 +279,7 @@ public static class UiKeys
     public const string SearchIcons = "core.ui.SearchIcons";
     public const string SelectItemTypes = "core.ui.SelectItemTypes";
     public const string NoSettingsMatch = "core.ui.NoSettingsMatch";
+    public const string NoMatchingCategories = "core.ui.NoMatchingCategories";
     public const string Save = "core.ui.Save";
     public const string Properties = "core.ui.Properties";
     public const string Rename = "core.ui.Rename";
@@ -459,6 +464,11 @@ public static class UiKeys
     public const string MatchMode = "core.ui.MatchMode";
     public const string SortBy = "core.ui.SortBy";
     public const string SortDescending = "core.ui.SortDescending";
+    public const string AdvancedFindDuplicateMode = "core.ui.AdvancedFindDuplicateMode";
+    public const string AdvancedFindComparisonAlgorithm = "core.ui.AdvancedFindComparisonAlgorithm";
+    public const string AdvancedFindAllFiles = "core.ui.AdvancedFindAllFiles";
+    public const string AdvancedFindDuplicates = "core.ui.AdvancedFindDuplicates";
+    public const string AdvancedFindUniques = "core.ui.AdvancedFindUniques";
     public const string SortAscendingAction = "core.ui.SortAscendingAction";
     public const string SortDescendingAction = "core.ui.SortDescendingAction";
     public const string PreviousPage = "core.ui.PreviousPage";
@@ -526,7 +536,6 @@ public static class UiKeys
     public const string SkipOnlineOnlyCloudFiles = "core.ui.SkipOnlineOnlyCloudFiles";
     public const string ShowScanErrorsAfterScan = "core.ui.ShowScanErrorsAfterScan";
     public const string SaveScanErrorsToComments = "core.ui.SaveScanErrorsToComments";
-    public const string ScanCompletionHeader = "core.ui.ScanCompletionHeader";
     public const string ScanCompletionPage = "core.ui.ScanCompletionPage";
     public const string EventsGroup = "core.ui.EventsGroup";
     public const string EjectMediaAfterScan = "core.ui.EjectMediaAfterScan";
