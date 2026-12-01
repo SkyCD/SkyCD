@@ -29,6 +29,23 @@ public sealed class TaggedMediaProviderTests
         Assert.Equal(accepted, result.Succeeded);
     }
 
+    [Theory]
+    [InlineData("Alice", """["Alice","Bob"]""", false)]
+    [InlineData("Alice", """["Alice"]""", true)]
+    [InlineData("Alice; Bob", """["Bob"," alice "]""", true)]
+    [InlineData("Alice; Alice; Bob", """["Alice","Bob","Bob"]""", false)]
+    public async Task OpenLibraryRequiresTheCompleteAuthorshipForTitleSearch(
+        string taggedAuthors, string returnedAuthorsJson, bool accepted)
+    {
+        var provider = new OpenLibraryMetadataPlugin(new StubFetcher($$"""
+            {"numFound":1,"docs":[{"key":"/works/OL2W","title":"Example","author_name":{{returnedAuthorsJson}}}]}
+            """));
+        var result = await provider.FetchAsync(new OnlineMetadataRequest(
+            $$"""{"Title":"Example","Creator":"{{taggedAuthors}}"}""", null, "en"), CancellationToken.None);
+
+        Assert.Equal(accepted, result.Succeeded);
+    }
+
     [Fact]
     public async Task MusicBrainzUsesTheNestedArtistNameWhenTheCreditHasNoName()
     {
