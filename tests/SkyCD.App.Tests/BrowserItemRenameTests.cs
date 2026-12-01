@@ -287,6 +287,7 @@ public sealed class BrowserItemRenamePersistenceTests : IDisposable
         var item = vm.BrowserItems.Single(browserItem => browserItem.Id == "interstellar");
         vm.SelectedBrowserItem = item;
 
+        Assert.False(vm.UndoCommand.CanExecute(null));
         vm.BeginBrowserItemRename(item);
         vm.BrowserItemRenameText = "Interstellar (2014).mkv";
         vm.CommitBrowserItemRename();
@@ -295,12 +296,18 @@ public sealed class BrowserItemRenamePersistenceTests : IDisposable
         Assert.Equal("Interstellar (2014).mkv", catalogRepository.Get("interstellar")!.Name);
         Assert.True(vm.IsDirtyDocument);
         Assert.Contains(vm.BrowserItems, browserItem => browserItem.Id == "interstellar" && browserItem.Name == "Interstellar (2014).mkv");
-        Assert.NotNull(vm.UndoManager);
-        Assert.True(vm.UndoManager!.CanUndo);
+        Assert.True(vm.CanUndo);
+        Assert.True(vm.UndoCommand.CanExecute(null));
 
         await vm.UndoCommand.ExecuteAsync(null);
 
         Assert.Equal("Interstellar.mkv", catalogRepository.Get("interstellar")!.Name);
+        Assert.False(vm.UndoCommand.CanExecute(null));
+        Assert.True(vm.RedoCommand.CanExecute(null));
+
+        await vm.RedoCommand.ExecuteAsync(null);
+
+        Assert.Equal("Interstellar (2014).mkv", catalogRepository.Get("interstellar")!.Name);
     }
 
     [Fact]
