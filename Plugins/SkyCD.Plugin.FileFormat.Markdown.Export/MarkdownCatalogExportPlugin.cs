@@ -103,7 +103,8 @@ public sealed class MarkdownCatalogExportPlugin : IFileFormatPluginCapability, I
             var indent = new string(' ', depth * 2);
             var kind = FormatCodeSpan(GetValue(row, "kind"));
             var name = EscapeMarkdown(GetValue(row, "name"))
-                .Replace("~", "\\~", StringComparison.Ordinal);
+                .Replace("~", "\\~", StringComparison.Ordinal)
+                .ReplaceLineEndings("␊");
             var nodeId = FormatCodeSpan($"nodeId={GetValue(row, "nodeId")}");
             var sizeBytes = FormatCodeSpan($"sizeBytes={GetValue(row, "sizeBytes")}");
 
