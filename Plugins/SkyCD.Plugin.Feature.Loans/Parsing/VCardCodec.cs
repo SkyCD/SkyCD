@@ -381,15 +381,16 @@ public static class VCardCodec
                 continue;
             }
 
-            if (lines.Count > 0 && rawLine[0] is ' ' or '\t')
+            var isIndented = rawLine[0] is ' ' or '\t';
+            if (lines.Count > 0 && lines[^1].EndsWith('=') && IsQuotedPrintable(lines[^1]))
             {
-                lines[^1] += rawLine[1..];
+                lines[^1] = lines[^1][..^1] + (isIndented ? rawLine[1..] : rawLine);
                 continue;
             }
 
-            if (lines.Count > 0 && lines[^1].EndsWith('=') && IsQuotedPrintable(lines[^1]))
+            if (lines.Count > 0 && isIndented)
             {
-                lines[^1] = lines[^1][..^1] + rawLine;
+                lines[^1] += rawLine[1..];
                 continue;
             }
 

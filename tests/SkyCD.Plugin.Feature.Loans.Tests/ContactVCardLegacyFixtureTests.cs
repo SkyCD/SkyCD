@@ -10,6 +10,20 @@ namespace SkyCD.Plugin.Feature.Loans.Tests;
 
 public sealed class ContactVCardLegacyFixtureTests
 {
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("\t")]
+    public void Parse_QuotedPrintableSoftBreakDecodesUtf8AcrossContinuation(string indentation)
+    {
+        var text = "BEGIN:VCARD\r\nVERSION:2.1\r\nFN:Test Borrower\r\n" +
+                   $"NOTE;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:Caf=C3=\r\n{indentation}=A9\r\nEND:VCARD";
+
+        var contact = Assert.Single(VCardCodec.Parse(text));
+
+        Assert.Equal("Café", contact.Comments);
+    }
+
     [Fact]
     public void Parse_LegacyQuotedPrintableFixture_DecodesFoldedAndGroupedValues()
     {
