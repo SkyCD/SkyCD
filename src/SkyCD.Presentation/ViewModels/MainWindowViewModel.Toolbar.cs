@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Documents;
@@ -241,14 +242,16 @@ public partial class MainWindowViewModel
 
     private IReadOnlyList<ToolbarCommandDescriptor> BuildPluginToolbarCommands(ToolbarContribution toolbar, bool trackSelection)
     {
-        var commands = catalogFeatures!.GetEntryCommands().ToDictionary(command => command.CommandId, StringComparer.OrdinalIgnoreCase);
-        return toolbar.Buttons.DistinctBy(button => button.CommandId, StringComparer.OrdinalIgnoreCase)
-            .Where(button => commands.ContainsKey(button.CommandId))
-            .Select(button =>
+        var features = catalogFeatures!;
+        return features.GetToolbarCommands(toolbar.Id)
+            .Select(binding =>
             {
-                var contribution = commands[button.CommandId];
-                var command = new AsyncRelayCommand(() => ExecuteFeatureEntryCommandAsync(contribution.CommandId),
-                    () => CanExecuteFeatureCommand(contribution));
+                var (button, contribution, executeAsync) = binding;
+                var command = new AsyncRelayCommand(
+                    token => ReferenceEquals(features, catalogFeatures)
+                        ? ExecuteFeatureEntryCommandAsync(selection => executeAsync(selection, token))
+                        : Task.CompletedTask,
+                    () => ReferenceEquals(features, catalogFeatures) && CanExecuteFeatureCommand(contribution));
                 if (trackSelection)
                 {
                     toolbarPluginCommands.Add(command);

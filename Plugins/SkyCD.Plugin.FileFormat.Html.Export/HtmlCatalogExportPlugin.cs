@@ -61,27 +61,28 @@ public sealed class HtmlCatalogExportPlugin : IFileFormatPluginCapability, IData
             builder.AppendLine("<h1>SkyCD Catalog Export</h1>");
             builder.AppendLine("<nav><ul>");
 
-            foreach (var row in orderedRows)
+            for (var index = 0; index < orderedRows.Count; index++)
             {
-                var nodeId = WebUtility.HtmlEncode(GetValue(row, "nodeId"));
-                var name = WebUtility.HtmlEncode(GetValue(row, "name"));
-                builder.AppendLine($"<li><a class=\"catalog-name\" href=\"#node-{nodeId}\">{name}</a></li>");
+                var name = WebUtility.HtmlEncode(GetValue(orderedRows[index], "name"));
+                builder.AppendLine($"<li><a class=\"catalog-name\" href=\"#{GetSectionId(index)}\">{name}</a></li>");
             }
 
             builder.AppendLine("</ul></nav>");
             builder.AppendLine("<main>");
 
-            foreach (var row in orderedRows)
+            for (var index = 0; index < orderedRows.Count; index++)
             {
+                var row = orderedRows[index];
                 var nodeId = WebUtility.HtmlEncode(GetValue(row, "nodeId"));
                 var parentId = WebUtility.HtmlEncode(GetValue(row, "parentId"));
                 var kind = WebUtility.HtmlEncode(GetValue(row, "kind"));
                 var name = WebUtility.HtmlEncode(GetValue(row, "name"));
                 var sizeBytes = WebUtility.HtmlEncode(GetValue(row, "sizeBytes"));
 
-                builder.AppendLine($"<section id=\"node-{nodeId}\">");
+                builder.AppendLine($"<section id=\"{GetSectionId(index)}\">");
                 builder.AppendLine($"<h2 class=\"catalog-name\">{name}</h2>");
                 builder.AppendLine("<ul>");
+                builder.AppendLine($"<li>ID: {nodeId}</li>");
                 builder.AppendLine($"<li>Kind: {kind}</li>");
                 builder.AppendLine($"<li>ParentId: {parentId}</li>");
                 builder.AppendLine($"<li>SizeBytes: {sizeBytes}</li>");
@@ -108,6 +109,9 @@ public sealed class HtmlCatalogExportPlugin : IFileFormatPluginCapability, IData
             };
         }
     }
+
+    private static string GetSectionId(int index) =>
+        FormattableString.Invariant($"node-{index + 1}");
 
     private static string GetValue(IReadOnlyDictionary<string, object?> row, string key)
     {

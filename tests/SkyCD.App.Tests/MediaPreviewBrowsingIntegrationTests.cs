@@ -11,6 +11,7 @@ using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.MediaCache;
+using SkyCD.Presentation.Search;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Media;
@@ -480,6 +481,66 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
         Assert.Equal(last.Id, preview.CurrentSnapshot?.EntryId);
         Assert.Equal(last.Name, preview.EntryName);
         Assert.Equal(MediaPreviewState.Ready, preview.State);
+    }
+
+    [Fact]
+    public async Task Search_MatchesMetadataFromEachSourceAndKeepsProviderPrecedence()
+    {
+        var entry = new CatalogDocument { Id = "archive", Name = "archive.zip", Type = CatalogDocumentType.File };
+        using var database = OpenDatabase();
+        using var store = MediaCacheStore.Create(database);
+        var scope = MediaSourceFingerprint.ForCatalogEntry(entry);
+        var firstFingerprint = MediaSourceFingerprint.Create(scope, "red.txt", 3, null);
+        var secondFingerprint = MediaSourceFingerprint.Create(scope, "blue.txt", 4, null);
+        SaveTitle(firstFingerprint, "plugin.preferred", "Crimson Chapter", priority: 2);
+        SaveTitle(firstFingerprint, "plugin.fallback", "Superseded Title", priority: 1);
+        SaveTitle(secondFingerprint, "plugin.preferred", "Azure Chapter", priority: 2);
+        SaveTitle(scope, "plugin.preferred", "Stale Title", priority: 2, state: MediaCacheRecordState.Stale);
+
+        var provider = new MediaCacheSearchFieldProvider(store);
+        var lookup = provider.OpenLookup();
+        Assert.Equal(["Azure Chapter", "Crimson Chapter"],
+            lookup(entry).Select(field => field.Value).OrderBy(value => value, StringComparer.Ordinal));
+
+        using var browser = MainWindowViewModel.CreateForInMemoryCatalog([entry], mediaCacheStore: store);
+        using var advanced = browser.CreateAdvancedCatalogFindDialogViewModel();
+        var filter = new AdvancedCatalogFilterRowViewModel
+        {
+            SelectedField = AdvancedCatalogField.Metadata,
+            SelectedOperator = AdvancedCatalogOperator.Equals,
+            Key = "Title"
+        };
+        advanced.Filters.Add(filter);
+        foreach (var title in new[] { "Crimson Chapter", "Azure Chapter" })
+        {
+            Assert.Equal(entry.Id, Assert.Single(CatalogFindService.Search([entry], title, provider)).Document.Id);
+            filter.ValueText = title;
+            await advanced.SearchAsync();
+            Assert.Equal(entry.Id, Assert.Single(advanced.Results).Document.Id);
+        }
+
+        Assert.Empty(CatalogFindService.Search([entry], "Superseded Title", provider));
+        filter.ValueText = "Superseded Title";
+        await advanced.SearchAsync();
+        Assert.Empty(advanced.Results);
+
+        var annotated = WithProperty(entry, "Title", "Edited Title");
+        Assert.Equal("Edited Title", Assert.Single(lookup(annotated)).Value);
+
+        void SaveTitle(string fingerprint, string pluginId, string title, int priority,
+            MediaCacheRecordState state = MediaCacheRecordState.Captured) =>
+            store.Save(new MediaCachePayload(new MediaCacheRecord
+            {
+                Id = MediaCacheRecord.CreateId(fingerprint, pluginId, "1.0", "Metadata", null, 0),
+                EntryId = entry.Id,
+                Fingerprint = fingerprint,
+                PluginId = pluginId,
+                PluginVersion = "1.0",
+                Capability = "Metadata",
+                Priority = priority,
+                State = state,
+                Metadata = [new MediaMetadataValueRecord { Key = "Title", Type = MediaMetadataType.Text, Text = title }]
+            }.WithRecalculatedSizes()));
     }
 
     [Fact]

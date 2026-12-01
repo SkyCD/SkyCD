@@ -171,6 +171,11 @@ namespace SkyCD.Core.UndoRedo
 
         private List<UndoActionEvictedEventArgs>? PushActionInternal(IUndoableAction action)
         {
+            if (_savedRevisionIndex > _undoStack.Count)
+            {
+                _savedRevisionIndex = -1;
+            }
+
             ClearRedoStack();
             _undoStack.AddLast(action);
 
@@ -190,7 +195,7 @@ namespace SkyCD.Core.UndoRedo
                 // reclaim the preview artifacts it was holding on behalf of history.
                 evicted.Dispose();
 
-                if (_savedRevisionIndex > 0)
+                if (_savedRevisionIndex >= 0)
                     _savedRevisionIndex--;
 
                 (evictions ??= new List<UndoActionEvictedEventArgs>()).Add(
@@ -259,6 +264,14 @@ namespace SkyCD.Core.UndoRedo
             lock (_syncLock)
             {
                 _savedRevisionIndex = _undoStack.Count;
+            }
+        }
+
+        public void InvalidateSavedRevision()
+        {
+            lock (_syncLock)
+            {
+                _savedRevisionIndex = -1;
             }
         }
 

@@ -314,10 +314,60 @@ public class GenDescTemplatesViewModelTests
         using var workspace = new TestWorkspace();
         var viewModel = Create(workspace.Root);
 
+        viewModel.SelectedTemplate = viewModel.Templates.Single(template => template.Id == "default-description-movie");
         viewModel.EditorBody = "{{ Name }}";
 
         Assert.Equal("Example.Movie.2024.1080p.BluRay.x264-GROUP", viewModel.PreviewText);
         Assert.Equal(string.Empty, viewModel.PreviewError);
+    }
+
+    [Fact]
+    public void AudiobookNfoPreviewExercisesTheCreditsAndAudioBranches()
+    {
+        using var workspace = new TestWorkspace();
+        var viewModel = Create(workspace.Root, TemplateInfo.NfoKind);
+        var site = viewModel.TemplateTree.Single(node => node.Site == TemplateInfo.DefaultSite);
+        var category = site.Children.Single(node => node.Category == "audiobook");
+
+        viewModel.SelectedTreeNode = category.Children.Single(node => node.Template?.Language == "en");
+
+        Assert.Contains("Example Audiobook", viewModel.PreviewText);
+        Assert.Contains("Author: Iris Vale", viewModel.PreviewText);
+        Assert.Contains("Narrator: Rowan Reed", viewModel.PreviewText);
+        Assert.Contains("Publisher: Northwind Audio", viewModel.PreviewText);
+        Assert.Contains("Bitrate: 96 kbps", viewModel.PreviewText);
+        Assert.Contains("Format: AAC", viewModel.PreviewText);
+        Assert.DoesNotContain("Example Movie", viewModel.PreviewText);
+        Assert.Empty(viewModel.PreviewError);
+    }
+
+    [Theory]
+    [InlineData("audiobook", "Example.Audiobook.m4b", "audio/mp4", "Rowan Reed")]
+    [InlineData("comic", "Example.Comic.cbz", "application/vnd.comicbook+zip", "Example Comics")]
+    [InlineData("course", "Example.Course.mp4", "video/mp4", "Morgan Lane")]
+    [InlineData("ebook", "Example.Ebook.epub", "application/epub+zip", "Iris Vale")]
+    [InlineData("font", "Example.Font.otf", "font/otf", "Example Foundry")]
+    [InlineData("game", "Example.Game.iso", "application/x-iso9660-image", "Example Games")]
+    [InlineData("image", "Example.Image.png", "image/png", "3840 x 2160")]
+    [InlineData("movie", "Example.Movie.2024.1080p.BluRay.x264-GROUP.mkv", "video/x-matroska", "Jane Director")]
+    [InlineData("music", "Example.Track.flac", "audio/flac", "Example Artist")]
+    [InlineData("other", "Example.File.dat", "application/octet-stream", "Data file")]
+    [InlineData("rom", "Example.ROM.nes", "application/octet-stream", "Example Cartridge Co.")]
+    [InlineData("software", "Example.Software.msi", "application/x-msdownload", "Windows 11")]
+    [InlineData("tv", "Example.Show.S01E02.mkv", "video/x-matroska", "A New Start")]
+    public void NfoPreviewUsesFactsForTheSelectedCategory(
+        string category, string fileName, string mimeType, string sampleField)
+    {
+        using var workspace = new TestWorkspace();
+        var viewModel = Create(workspace.Root, TemplateInfo.NfoKind);
+
+        viewModel.SelectedTemplate = viewModel.Templates.Single(template =>
+            template.Id == $"default-nfo-{category}");
+
+        Assert.Contains(fileName, viewModel.PreviewText);
+        Assert.Contains(mimeType, viewModel.PreviewText);
+        Assert.Contains(sampleField, viewModel.PreviewText);
+        Assert.Empty(viewModel.PreviewError);
     }
 
     [Fact]

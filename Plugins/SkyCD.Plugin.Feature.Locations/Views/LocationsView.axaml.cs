@@ -131,18 +131,10 @@ public partial class LocationsView : UserControl
 
     private async void OnMergeLocationsRequested(object? sender, EventArgs e)
     {
-        if (boundViewModel is not { SelectedLocation: { } source } viewModel)
+        if (boundViewModel is not { } viewModel ||
+            viewModel.PrepareMergeSource() is not { } source)
         {
             return;
-        }
-
-        // Settle open editors first so the dialog starts from committed names.
-        foreach (var row in viewModel.Locations.Where(location => location.IsEditing).ToArray())
-        {
-            if (!viewModel.CommitLocationRename(row))
-            {
-                return;
-            }
         }
 
         var destinations = viewModel.GetMergeDestinations(source);

@@ -266,7 +266,7 @@ public sealed class VirtualCollectionService
         var index = new CatalogSearchIndex();
         var entries = catalogRepository.GetAll();
         index.Rebuild(projectEntries?.Invoke(entries) ?? entries);
-        var matches = AdvancedCatalogSearchService.Search(index, query, metadataLookupFactory?.Invoke());
+        var matches = AdvancedCatalogSearchService.SearchAll(index, query, metadataLookupFactory?.Invoke());
         var resolved = new List<CatalogDocument>(matches.Count);
         foreach (var match in matches)
         {
