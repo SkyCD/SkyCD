@@ -50,6 +50,13 @@ internal static class GenDescCliOperations
             return GenDescCliExitCodes.Success;
         }
 
+        if (string.IsNullOrWhiteSpace(output) &&
+            string.Equals(Path.GetExtension(attempt.SourcePath), ".nfo", StringComparison.OrdinalIgnoreCase))
+        {
+            await stderr.WriteLineAsync("The default output would overwrite the source NFO. Specify a different output path.");
+            return GenDescCliExitCodes.CommandFailed;
+        }
+
         string target;
         try
         {
