@@ -242,6 +242,32 @@ public sealed class CollectionAssignmentTests : IDisposable
     }
 
     [Fact]
+    public void DynamicCollection_DisplaysAndFiltersAllMatchesOutsideTheSavedSearchPage()
+    {
+        using var stack = CreateStack();
+        const int matchCount = AdvancedCatalogSearchService.MaxTake + 1;
+        for (var index = 0; index < matchCount; index++)
+        {
+            var id = FormattableString.Invariant($"song-{index:D4}");
+            stack.Catalog.Save(id, Entry(id));
+        }
+
+        var query = NameContainsQuery("song-") with { Take = AdvancedCatalogSearchService.MaxTake };
+        var collection = stack.Service.CreateDynamicCollection("Songs", query);
+        var page = new CollectionsDialogViewModel(stack.Service, catalogRepository: stack.Catalog);
+
+        Assert.Equal(collection.Id, page.SelectedCollection?.Id);
+        Assert.Equal(matchCount, page.SelectedCollection?.EntryCount);
+        Assert.Equal(matchCount, page.Members.Count);
+        page.MemberFilterText = "song-1000";
+        Assert.Equal("song-1000", Assert.Single(page.FilteredMembers).Id);
+
+        var searchIndex = new CatalogSearchIndex();
+        searchIndex.Rebuild(stack.Catalog.GetAll());
+        Assert.Equal(query.Take, AdvancedCatalogSearchService.Search(searchIndex, query).Count);
+    }
+
+    [Fact]
     public void DynamicQuery_RoundTripsThroughJsonAndSurvivesRestart()
     {
         var query = NameContainsQuery("concert");
