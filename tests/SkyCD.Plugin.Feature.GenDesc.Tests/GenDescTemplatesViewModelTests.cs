@@ -130,6 +130,56 @@ public class GenDescTemplatesViewModelTests
     }
 
     [Fact]
+    public void NewTemplateCanBeReopenedInItsLanguageBranchBeforeSaving()
+    {
+        using var workspace = new TestWorkspace();
+        var viewModel = Create(workspace.Root);
+        GenDescTemplateTreeNode MovieLanguage(string language) => viewModel.TemplateTree
+            .Single(site => site.Site == TemplateInfo.DefaultSite).Children
+            .Single(category => category.Category == "movie").Children
+            .Single(node => node.Language == language);
+
+        viewModel.SelectedTreeNode = MovieLanguage("en");
+        viewModel.NewCommand.Execute(null);
+
+        var draft = Assert.Single(MovieLanguage("en").Children, node => node.Title == "custom-template");
+        Assert.Same(draft, viewModel.SelectedTreeNode);
+        viewModel.EditorBody = "{{ Year }}";
+        viewModel.SelectedTreeNode = MovieLanguage("lt");
+        Assert.Equal("lt", viewModel.EditorLanguage);
+        viewModel.SelectedTreeNode = draft;
+
+        Assert.Equal("{{ Year }}", viewModel.EditorBody);
+        Assert.Null(TemplateStore.Load(workspace.Root).Find("custom-template"));
+        Assert.True(viewModel.SaveDrafts());
+        Assert.Equal("{{ Year }}", TemplateStore.Load(workspace.Root).Find("custom-template")!.Body);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DeletingOrReloadingRemovesAnUnsavedTemplate(bool delete)
+    {
+        using var workspace = new TestWorkspace();
+        var viewModel = Create(workspace.Root);
+        viewModel.NewCommand.Execute(null);
+        Assert.Equal("custom-template", viewModel.SelectedTreeNode?.Template?.Id);
+
+        if (delete)
+        {
+            viewModel.DeleteCommand.Execute(null);
+        }
+        else
+        {
+            viewModel.ReloadCommand.Execute(null);
+        }
+
+        Assert.DoesNotContain(viewModel.Templates, template => template.Id == "custom-template");
+        Assert.True(viewModel.SaveDrafts());
+        Assert.Null(TemplateStore.Load(workspace.Root).Find("custom-template"));
+    }
+
+    [Fact]
     public void NewTemplatesAreCreatedWithThePageKind()
     {
         using var workspace = new TestWorkspace();
@@ -304,7 +354,7 @@ public class GenDescTemplatesViewModelTests
     {
         using var workspace = new TestWorkspace();
         var viewModel = Create(workspace.Root);
-        viewModel.NewCommand.Execute(null);
+        viewModel.SelectedTreeNode = viewModel.TemplateTree[0].Children[0];
 
         viewModel.DuplicateCommand.Execute(null);
 
