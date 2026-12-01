@@ -1374,6 +1374,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshDetailsHeaderMenuItems();
         RaiseToolbarItemsChanged();
         StatusText = DefaultStatusText;
+        if (treeNodesByKey.TryGetValue(string.Empty, out var catalogRoot))
+        {
+            catalogRoot.Title = LocalizationService.Current.Get(UiKeys.CatalogRoot);
+        }
         RefreshBrowserItemsForSelection();
     }
 
@@ -1566,7 +1570,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(RedoCommand))]
     private bool _canRedo;
 
-    public bool IsPropertiesEnabled => SelectedBrowserItem is not null || SelectedTreeNode is not null;
+    public bool IsPropertiesEnabled =>
+        SelectedTreeNode?.Key.Length == 0
+            ? ActivePane == ActivePane.Browser && SelectedBrowserItem is not null
+            : SelectedBrowserItem is not null || SelectedTreeNode is not null;
 
     public string ProgressText => $"{ProgressValue}%";
 
@@ -1727,6 +1734,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsDeleteEnabled));
         DeleteItemCommand.NotifyCanExecuteChanged();
         RenameItemCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(IsPropertiesEnabled));
+        OpenPropertiesCommand.NotifyCanExecuteChanged();
     }
 
     public bool IsCopyEnabled => SelectedBrowserItem is not null;
@@ -2001,8 +2010,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private void NavigateToFindResult(CatalogFindResult result)
     {
         var document = result.Document;
-        var nodeKey = IsTreeVisibleType(document) ? document.Id : document.ParentId ?? "library";
-        if (string.IsNullOrWhiteSpace(nodeKey) || !treeNodesByKey.TryGetValue(nodeKey, out var node)) return;
+        var nodeKey = IsTreeVisibleType(document) ? document.Id : document.ParentId ?? string.Empty;
+        if (!treeNodesByKey.TryGetValue(nodeKey, out var node)) return;
 
         ExpandAncestors(node.Key);
         SelectedTreeNode = node;
@@ -3316,7 +3325,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private bool CanDeleteTreeNode(BrowserTreeNode? node)
     {
-        if (node is null)
+        if (node is null || string.IsNullOrWhiteSpace(node.Key))
         {
             return false;
         }
@@ -5919,6 +5928,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private IReadOnlyList<CatalogDocument> GetBrowserItems(string nodeKey)
     {
+        if (nodeKey.Length == 0)
+        {
+            return catalogRepository?.GetRoots() ??
+                (inMemoryCatalogEntries ?? []).Where(item => string.IsNullOrEmpty(item.ParentId)).ToArray();
+        }
+
         if (string.IsNullOrWhiteSpace(nodeKey))
         {
             return [];
@@ -5926,8 +5941,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         if (catalogRepository is not null)
         {
-            var entries = catalogRepository.GetChildrenOf(nodeKey);
-            return entries;
+            return catalogRepository.GetChildrenOf(nodeKey);
         }
 
         var inMemoryEntries = (inMemoryCatalogEntries ?? [])
@@ -6157,14 +6171,21 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.ToList(), StringComparer.Ordinal);
 
-        if (!byParent.TryGetValue(string.Empty, out var roots))
-        {
-            return [];
-        }
-
-        return roots
+        var rootNodes = (byParent.GetValueOrDefault(string.Empty) ?? [])
             .Select(root => BuildTreeNodeFromLookup(root, byParent, isExpanded: true))
             .ToArray();
+
+        // Catalogs with root-level files need a browsable parent even when they have no folder.
+        if (entries.Any(entry => string.IsNullOrEmpty(entry.ParentId) && !IsTreeVisibleType(entry)))
+        {
+            return
+            [
+                new BrowserTreeNode(string.Empty, LocalizationService.Current.Get(UiKeys.CatalogRoot),
+                    CatalogDocumentType.Folder.ResolveIconGlyph(), rootNodes, isExpanded: true)
+            ];
+        }
+
+        return rootNodes;
     }
 
     private static bool IsTreeVisibleType(CatalogDocument entry)

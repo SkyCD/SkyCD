@@ -156,6 +156,7 @@ ui.PluginPathDirectoryMissing: "Aplankas nerastas. Papildinių sąraše lieka pa
 ui.PluginScanInProgress: "Nuskaitomi papildiniai..."
 ui.Browse: "Naršyti..."
 ui.BrowseCatalog: "Naršyti"
+ui.CatalogRoot: "Katalogo šaknis"
 ui.Plugins: "Papildiniai"
 ui.FilterPlugins: "Filtruokite įdiegtus papildinius"
 ui.FilterMarketplacePlugins: "Filtruokite prieinamus papildinius"
