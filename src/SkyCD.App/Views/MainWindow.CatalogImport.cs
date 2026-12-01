@@ -245,8 +245,7 @@ public partial class MainWindow
                 {
                     JsonValueKind.String => prop.Value.GetString() ?? string.Empty,
                     JsonValueKind.Number => prop.Value.GetRawText(),
-                    JsonValueKind.True => "true",
-                    JsonValueKind.False => "false",
+                    JsonValueKind.True or JsonValueKind.False => prop.Value.GetBoolean(),
                     _ => prop.Value.GetRawText()
                 };
             }
