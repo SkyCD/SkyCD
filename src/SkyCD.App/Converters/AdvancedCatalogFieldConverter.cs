@@ -11,6 +11,7 @@ public sealed class AdvancedCatalogFieldConverter : IValueConverter
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value switch
     {
         AdvancedCatalogField.Location => LocalizationService.Current.Get(UiKeys.Location),
+        AdvancedCatalogField.QuickFind => LocalizationService.Current.Get(UiKeys.QuickFind),
         AdvancedCatalogField.Contributed => LocalizationService.Current.Get(TextKeys.AdvancedFilterPluginField),
         _ => value?.ToString()
     };

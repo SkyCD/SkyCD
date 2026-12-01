@@ -155,9 +155,20 @@ public sealed class CsvCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
 
     private static string? ReadJsonValue(JsonElement element, string propertyName)
     {
-        return element.TryGetProperty(propertyName, out var property)
-            ? property.ToString()
-            : null;
+        if (element.TryGetProperty(propertyName, out var property))
+        {
+            return property.ToString();
+        }
+
+        foreach (var candidate in element.EnumerateObject())
+        {
+            if (candidate.Name.Equals(propertyName, StringComparison.OrdinalIgnoreCase))
+            {
+                property = candidate.Value;
+            }
+        }
+
+        return property.ValueKind == JsonValueKind.Undefined ? null : property.ToString();
     }
 
     private static string EscapeCsv(string? value) => CsvParser.Escape(value, ',');
