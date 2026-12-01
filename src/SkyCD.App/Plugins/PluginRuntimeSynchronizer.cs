@@ -41,11 +41,16 @@ public sealed class PluginRuntimeSynchronizer(
     /// <summary>Re-discovers plugins from the configured folder and rebuilds the plugin runtime services.</summary>
     public FileFormatManager Synchronize(string? configuredPluginPath)
     {
-        pluginManager.Discover(IncludeLegacyMarketplaceFolder(ResolveDiscoveryPath(configuredPluginPath)),
-            hostVersionProvider.Current);
+        DiscoverPlugins(configuredPluginPath);
 
         ReinjectHostApis();
         return ServiceProvider.Resolve<FileFormatManager>();
+    }
+
+    internal void DiscoverPlugins(string? configuredPluginPath)
+    {
+        pluginManager.Discover(IncludeLegacyMarketplaceFolder(ResolveDiscoveryPath(configuredPluginPath)),
+            hostVersionProvider.Current);
     }
 
     /// <summary>

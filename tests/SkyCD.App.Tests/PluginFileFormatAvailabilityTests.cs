@@ -43,6 +43,25 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
     }
 
     [Fact]
+    public void StartupDiscovery_FindsFileFormatPluginWhenConfiguredFolderIsMissing()
+    {
+        var fallbackFolder = workspace.CreateDirectory("Plugins");
+        CopyPluginAssembly(fallbackFolder);
+        var originalDirectory = Directory.GetCurrentDirectory();
+        try
+        {
+            Directory.SetCurrentDirectory(workspace.Root);
+            CreateSynchronizer().DiscoverPlugins(Path.Combine(pluginFolder, "missing"));
+
+            Assert.Contains(pluginManager.AvailablePlugins, plugin => plugin.Id == "SkyCD.Plugin.Json");
+        }
+        finally
+        {
+            Directory.SetCurrentDirectory(originalDirectory);
+        }
+    }
+
+    [Fact]
     public async Task OptionsAccepted_SavesStatesRediscoversAndPushesAvailability()
     {
         CopyPluginAssembly(pluginFolder);
