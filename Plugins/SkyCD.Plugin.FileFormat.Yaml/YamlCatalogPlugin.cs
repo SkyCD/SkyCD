@@ -6,6 +6,8 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.FileFormats;
+using YamlDotNet.Core;
+using YamlDotNet.Core.Events;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
 using SkyCD.Plugin.FileFormat.Yaml.Models;
@@ -45,7 +47,7 @@ public sealed class YamlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
                 leaveOpen: true);
             var yaml = await reader.ReadToEndAsync(cancellationToken);
 
-            if (yaml.Contains("<<:", StringComparison.Ordinal) || yaml.Contains('*'))
+            if (ContainsUnsupportedConstruct(yaml))
             {
                 return new FileFormatReadResult
                 {
@@ -84,6 +86,49 @@ public sealed class YamlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
                 Success = false,
                 Error = exception.Message
             };
+        }
+    }
+
+    private static bool ContainsUnsupportedConstruct(string yaml)
+    {
+        var parser = new Parser(new StringReader(yaml));
+        // A null frame represents a sequence. A mapping starts by expecting a key.
+        var expectingKeys = new Stack<bool?>();
+        while (parser.MoveNext())
+        {
+            switch (parser.Current)
+            {
+                case AnchorAlias:
+                    return true;
+                case Scalar { Style: ScalarStyle.Plain, Value: "<<" }
+                    when expectingKeys.TryPeek(out var expectingKey) && expectingKey == true:
+                    return true;
+                case Scalar:
+                    AdvanceMapping();
+                    break;
+                case MappingStart:
+                    AdvanceMapping();
+                    expectingKeys.Push(true);
+                    break;
+                case SequenceStart:
+                    AdvanceMapping();
+                    expectingKeys.Push(null);
+                    break;
+                case MappingEnd or SequenceEnd:
+                    expectingKeys.Pop();
+                    break;
+            }
+        }
+
+        return false;
+
+        void AdvanceMapping()
+        {
+            if (expectingKeys.TryPeek(out var expectingKey) && expectingKey is bool isKey)
+            {
+                expectingKeys.Pop();
+                expectingKeys.Push(!isKey);
+            }
         }
     }
 
