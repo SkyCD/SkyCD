@@ -100,6 +100,57 @@ public sealed class LocationsPluginTests
     }
 
     [Fact]
+    public async Task AcceptConfigurationPage_PersistsPendingLocation()
+    {
+        using var stack = new Stack();
+        var plugin = stack.CreatePlugin();
+        var request = new PluginConfigurationRequest { ConfigurationId = "locations" };
+        using var page = await plugin.CreatePageAsync(request);
+        var manager = Assert.IsType<LocationsManagerViewModel>(Assert.IsType<LocationsView>(page.Content).DataContext);
+        manager.AddLocationCommand.Execute(null);
+        Assert.Single(manager.Locations).EditName = "  QA Shelf A  ";
+        Assert.Empty(stack.Api.GetLocations());
+
+        Assert.True((await page.AcceptAsync()).Success);
+
+        using var reopened = await plugin.CreatePageAsync(request);
+        var reopenedManager = Assert.IsType<LocationsManagerViewModel>(
+            Assert.IsType<LocationsView>(reopened.Content).DataContext);
+        Assert.Equal("QA Shelf A", Assert.Single(reopenedManager.Locations).Name);
+        Assert.Equal("QA Shelf A", Assert.Single(stack.Api.GetLocations()).Name);
+    }
+
+    [Theory]
+    [InlineData("  ")]
+    [InlineData("Garage")]
+    public async Task AcceptConfigurationPage_InvalidDraftStaysEditableForRetry(string name)
+    {
+        using var stack = new Stack();
+        stack.Api.CreateLocation("Garage");
+        using var page = await stack.CreatePlugin().CreatePageAsync(
+            new PluginConfigurationRequest { ConfigurationId = "locations" });
+        var manager = Assert.IsType<LocationsManagerViewModel>(Assert.IsType<LocationsView>(page.Content).DataContext);
+        manager.AddLocationCommand.Execute(null);
+        var draft = Assert.Single(manager.Locations, row => row.IsEditing);
+        draft.EditName = name;
+
+        var rejection = await page.AcceptAsync();
+
+        Assert.False(rejection.Success);
+        Assert.False(string.IsNullOrWhiteSpace(rejection.Error));
+        Assert.Equal(manager.ErrorText, rejection.Error);
+        Assert.True(draft.IsEditing);
+        Assert.Equal(name, draft.EditName);
+        Assert.Single(stack.Api.GetLocations());
+
+        draft.EditName = "Shelf B";
+
+        Assert.True((await page.AcceptAsync()).Success);
+        Assert.Empty(manager.ErrorText);
+        Assert.Contains(stack.Api.GetLocations(), row => row.Name == "Shelf B");
+    }
+
+    [Fact]
     public void InheritanceResolvesAncestorLocationForColumnAndSearch()
     {
         using var stack = new Stack();
