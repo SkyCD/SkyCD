@@ -8,6 +8,29 @@ namespace SkyCD.Plugin.Feature.Loans.Tests;
 public sealed class ContactVCardTests
 {
     [Theory]
+    [InlineData("foo:bar")]
+    [InlineData("foo;bar:baz")]
+    public void Parse_PreservesValuesAfterQuotedParameterColons(string parameter)
+    {
+        var input = $"""
+            BEGIN:VCARD
+            VERSION:3.0
+            N:Doe;Jane;;;
+            FN:Jane Doe
+            EMAIL;TYPE=INTERNET;X-DETAIL="{parameter}":jane@example.com
+            TEL;X-DETAIL="{parameter}";TYPE=FAX:+1 555 0101
+            URL;X-DETAIL="{parameter}":https://example.com/jane
+            END:VCARD
+            """;
+
+        var contact = Assert.Single(VCardCodec.Parse(input));
+
+        Assert.Equal("jane@example.com", contact.Email);
+        Assert.Equal("+1 555 0101", contact.Fax);
+        Assert.Equal("https://example.com/jane", contact.WebPage);
+    }
+
+    [Theory]
     [InlineData("City Archives;Collections;Audio;Restoration", "City Archives, Collections, Audio, Restoration")]
     [InlineData(@"City\; Archives;;Audio;Restoration\\Lab", @"City; Archives, Audio, Restoration\Lab")]
     public void Parse_PreservesAllOrganizationUnits(string organization, string expected)

@@ -54,6 +54,34 @@ public sealed class CatalogLoadServiceTests
         }
     }
 
+    [Fact]
+    public async Task LoadAsync_RejectsDuplicateJsonIdsBeforeCatalogReplacement()
+    {
+        using var workspace = new TestWorkspace();
+        var path = workspace.GetPath("duplicate-ids.json");
+        await File.WriteAllTextAsync(path, """
+            {"schemaVersion":"skycd.catalog.v1","payload":[
+              {"nodeId":"library","kind":"folder","name":"Library"},
+              {"nodeId":"record","parentId":"library","kind":"file","name":"January.pdf"},
+              {"id":"record","parentId":"library","kind":"file","name":"February.pdf"}
+            ]}
+            """);
+        var service = new CatalogLoadService(new FileFormatManager([new JsonCatalogPlugin()]));
+        var replaced = false;
+
+        var error = await Assert.ThrowsAsync<System.Reflection.TargetInvocationException>(() =>
+            service.LoadAsync(path, (payload, _) =>
+            {
+                var documents = CatalogImportTests.Extract(payload!);
+                replaced = true;
+                return documents;
+            }, new RecordingProgress()));
+
+        Assert.False(replaced);
+        var duplicate = Assert.IsType<DuplicateCatalogEntryIdException>(error.InnerException);
+        Assert.Contains("'record'", duplicate.Message);
+    }
+
     [Theory]
     [InlineData("binary-sample.scd")]
     [InlineData("text-sample.scd")]

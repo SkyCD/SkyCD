@@ -43,6 +43,31 @@ public sealed class SplitPlannerTests
     }
 
     [Fact]
+    public async Task Split_JsonPartsKeepLocalParentsAndPromoteEntriesWithMissingParents()
+    {
+        using var workspace = new TestWorkspace();
+        var catalog = new TestCatalog([
+            new CatalogDocument { Id = "root", Name = "Root", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "file", ParentId = "root", Name = "First.txt" },
+            new CatalogDocument { Id = "child", ParentId = "root", Name = "Nested", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "leaf", ParentId = "child", Name = "Second.txt" }
+        ]);
+        var request = Request(workspace.Root, "part #N.json", TestCatalog.JsonFormatId, maxEntries: 2);
+
+        var result = await Planner(catalog).SplitAsync(catalog.Entries(), request, _ => Task.FromResult(true));
+        var rows = await ReadJsonBackAsync(catalog, result.Parts);
+
+        Assert.Equal([null, "root", null, "child"], rows.Select(row => row.GetProperty("parentId").GetString()));
+        Assert.Equal("root", catalog.Documents[2].ParentId);
+
+        var singleEntryParts = await Planner(catalog).SplitAsync(catalog.Entries(),
+            Request(workspace.Root, "single #N.json", TestCatalog.JsonFormatId, maxEntries: 1),
+            _ => Task.FromResult(true));
+        Assert.All(await ReadJsonBackAsync(catalog, singleEntryParts.Parts),
+            row => Assert.Equal(JsonValueKind.Null, row.GetProperty("parentId").ValueKind));
+    }
+
+    [Fact]
     public async Task Split_LegacyScdKeepsEntryBoundariesAndReopens()
     {
         using var workspace = new TestWorkspace();

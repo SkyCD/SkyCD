@@ -100,9 +100,44 @@ public static class VCardCodec
         return builder.ToString();
     }
 
+    private static int FindUnquotedSeparator(string text, char separator, int start = 0)
+    {
+        var quoted = false;
+        for (var index = start; index < text.Length; index++)
+        {
+            if (text[index] == '"')
+            {
+                quoted = !quoted;
+            }
+            else if (!quoted && text[index] == separator)
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    private static IEnumerable<string> SplitParameters(string parameters)
+    {
+        var start = 0;
+        while (start < parameters.Length)
+        {
+            var end = FindUnquotedSeparator(parameters, ';', start);
+            if (end < 0)
+            {
+                yield return parameters[start..];
+                yield break;
+            }
+
+            yield return parameters[start..end];
+            start = end + 1;
+        }
+    }
+
     private static bool IsProperty(string line, string name)
     {
-        var colon = line.IndexOf(':');
+        var colon = FindUnquotedSeparator(line, ':');
         if (colon <= 0)
         {
             return false;
@@ -117,7 +152,7 @@ public static class VCardCodec
     private static bool TryNormalizeProperty(string line, out string normalized)
     {
         normalized = line;
-        var colon = line.IndexOf(':');
+        var colon = FindUnquotedSeparator(line, ':');
         if (colon <= 0)
         {
             return false;
@@ -138,6 +173,13 @@ public static class VCardCodec
         if (name.Length == 0)
         {
             return false;
+        }
+
+        // vCardLib splits at the first colon. Omit parameters whose quoted values
+        // contain colons so it can deserialize the property value.
+        if (parameters.Contains(':'))
+        {
+            parameters = string.Join(";", SplitParameters(parameters).Where(parameter => !parameter.Contains(':')));
         }
 
         if (IsQuotedPrintable(parameters))
