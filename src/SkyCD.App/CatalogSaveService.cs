@@ -21,45 +21,28 @@ public sealed class CatalogSaveService(FileFormatManager formats)
     /// Assesses loss for the target path, asks for confirmation when anything would be lost, and only
     /// then writes. Declining leaves the target file untouched.
     /// </summary>
-    public Task<bool> SaveAsync(
+    public async Task<bool> SaveAsync(
         string path,
         IReadOnlyList<CatalogDocument> documents,
         IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
-        Func<CatalogSavePreview, Task<bool>> confirmLoss,
-        CancellationToken cancellationToken = default) =>
-        WriteAsync(formats.ResolveFormatId(null, path, forWrite: true), path, documents, catalogScopeItems,
-            confirmLoss, cancellationToken);
-
-    public Task<bool> ExportAsync(
-        string path,
-        string? selectedFormatId,
-        IReadOnlyList<CatalogDocument> documents,
-        IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
-        Func<CatalogSavePreview, Task<bool>> confirmLoss,
-        CancellationToken cancellationToken = default) =>
-        WriteAsync(formats.ResolveExportFormatId(path, selectedFormatId), path, documents, catalogScopeItems,
-            confirmLoss, cancellationToken);
-
-    private async Task<bool> WriteAsync(
-        string formatId,
-        string path,
-        IReadOnlyList<CatalogDocument> documents,
-        IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
-        Func<CatalogSavePreview, Task<bool>> confirmLoss,
-        CancellationToken cancellationToken)
+        Func<CatalogSavePreview, Task<bool>>? confirmLoss,
+        CancellationToken cancellationToken = default)
     {
+        var formatId = formats.ResolveFormatId(null, path, forWrite: true);
         var rows = CatalogSaveSnapshot.BuildRows(documents);
-        var entries = CatalogSaveSnapshot.BuildEntries(documents);
-
-        var loss = formats.AssessDataLoss(formatId, System.IO.Path.GetFileName(path), entries, catalogScopeItems);
-        if (loss.Count > 0)
+        if (confirmLoss is not null)
         {
-            var displayName = formats.GetSaveFormats()
-                .FirstOrDefault(format => format.FormatId.Equals(formatId, StringComparison.OrdinalIgnoreCase))
-                ?.DisplayName ?? formatId;
-            if (!await confirmLoss(new CatalogSavePreview(displayName, loss)))
+            var entries = CatalogSaveSnapshot.BuildEntries(documents);
+            var loss = formats.AssessDataLoss(formatId, System.IO.Path.GetFileName(path), entries, catalogScopeItems);
+            if (loss.Count > 0)
             {
-                return false;
+                var displayName = formats.GetSaveFormats()
+                    .FirstOrDefault(format => format.FormatId.Equals(formatId, StringComparison.OrdinalIgnoreCase))
+                    ?.DisplayName ?? formatId;
+                if (!await confirmLoss(new CatalogSavePreview(displayName, loss)))
+                {
+                    return false;
+                }
             }
         }
 
@@ -67,4 +50,14 @@ public sealed class CatalogSaveService(FileFormatManager formats)
             catalogScopeItems: catalogScopeItems);
         return true;
     }
+
+    public Task ExportAsync(
+        string path,
+        string? selectedFormatId,
+        IReadOnlyList<CatalogDocument> documents,
+        IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
+        CancellationToken cancellationToken = default) =>
+        formats.WriteFileAsync(formats.ResolveExportFormatId(path, selectedFormatId), path,
+            CatalogSaveSnapshot.BuildRows(documents), cancellationToken: cancellationToken,
+            catalogScopeItems: catalogScopeItems);
 }

@@ -243,8 +243,10 @@ public partial class MainWindow
                     targetPath,
                     vm.GetAllCatalogEntries(),
                     scopeItems,
-                    preview => ConfirmSaveDataLossAsync(window, preview.FormatDisplayName,
-                            CatalogDataLossText.BuildLines(preview.Items)));
+                    saveAs
+                        ? preview => ConfirmSaveDataLossAsync(window, preview.FormatDisplayName,
+                            CatalogDataLossText.BuildLines(preview.Items))
+                        : null);
                 if (!saved)
                 {
                     return false;
@@ -308,17 +310,11 @@ public partial class MainWindow
                     window.scanExclusionRuleRepository.GetOrdered(),
                     window.aiScanExclusionRepository.GetOrdered(),
                     window.pluginManager.GetCapabilities<ICatalogAuxiliaryDataProvider>());
-                var saved = await new CatalogSaveService(manager).ExportAsync(
+                await new CatalogSaveService(manager).ExportAsync(
                     targetPath,
                     selectedIndex >= 0 ? formats[selectedIndex].FormatId : null,
                     vm.GetAllCatalogEntries(),
-                    scopeItems,
-                    preview => ConfirmSaveDataLossAsync(window, preview.FormatDisplayName,
-                            CatalogDataLossText.BuildLines(preview.Items)));
-                if (!saved)
-                {
-                    return;
-                }
+                    scopeItems);
 
                 vm.StatusText = LocalizationService.Current.Format(TextKeys.ExportedCatalogTo,
                     Path.GetFileName(targetPath));
