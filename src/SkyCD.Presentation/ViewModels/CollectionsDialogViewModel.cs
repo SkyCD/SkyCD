@@ -618,6 +618,11 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
         }
 
         var removed = service.PruneDeletedReferences(SelectedCollection.Id);
+        if (removed > 0)
+        {
+            undoManager?.History.InvalidateSavedRevision();
+        }
+
         StatusText = LocalizationService.Current.Format(TextKeys.CollectionCleaned, removed);
         RefreshCollections();
         SelectCollection(SelectedCollection.Id);

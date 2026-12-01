@@ -23,10 +23,17 @@ public sealed class CliMcpBridge
         PropertyNameCaseInsensitive = true
     };
     private readonly string mcpBaseUrl;
+    private readonly Func<TextWriter, TextWriter, CliHost> createHost;
 
     public CliMcpBridge(string? mcpBaseUrl = null)
+        : this(static (stdout, stderr) => new CliHost(stdout, stderr), mcpBaseUrl)
+    {
+    }
+
+    internal CliMcpBridge(Func<TextWriter, TextWriter, CliHost> createHost, string? mcpBaseUrl = null)
     {
         this.mcpBaseUrl = ResolveMcpBaseUrl(mcpBaseUrl);
+        this.createHost = createHost;
     }
 
     public async Task<IReadOnlyList<CliMcpToolDescriptor>> ListToolsAsync(CancellationToken cancellationToken = default)
@@ -34,6 +41,7 @@ public sealed class CliMcpBridge
         var commands = await DiscoverCommandsAsync(cancellationToken);
         return commands
             .Select(command => BuildDescriptor(command.Key) with { Description = command.Value })
+            .DistinctBy(static tool => tool.Name, StringComparer.OrdinalIgnoreCase)
             .OrderBy(static tool => tool.Name, StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }
@@ -45,28 +53,35 @@ public sealed class CliMcpBridge
     {
         if (!TryToolNameToCommandPath(toolName, out var commandPath))
         {
-            return new CliMcpToolExecutionResult(
-                Success: false,
-                ExitCode: (int)CliExitCodes.InvalidArguments,
-                Data: null,
-                Error: $"Unknown tool '{toolName}'.");
+            return UnknownTool(toolName);
         }
 
+        string? registeredPluginPath = null;
         if (!BuiltInCommandTypeMap.ContainsKey(commandPath) &&
             !CliHost.GetSystemCommandPaths().Contains(commandPath))
         {
-            return new CliMcpToolExecutionResult(
-                Success: false,
-                ExitCode: (int)CliExitCodes.InvalidArguments,
-                Data: null,
-                Error: $"Unknown tool '{toolName}'.");
+            var commands = await DiscoverCommandsAsync(cancellationToken);
+            registeredPluginPath = commands.Keys.FirstOrDefault(path =>
+                string.Equals(CommandPathToToolName(path), toolName.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (registeredPluginPath is null)
+            {
+                return UnknownTool(toolName);
+            }
+
+            commandPath = registeredPluginPath;
         }
 
         var args = BuildCliArgs(commandPath, input);
         var stdout = new StringWriter();
         var stderr = new StringWriter();
-        var host = new CliHost(stdout, stderr);
-        var result = await host.TryRunAsync(args, cancellationToken);
+        var host = createHost(stdout, stderr);
+        var result = registeredPluginPath is null
+            ? await host.TryRunAsync(args, cancellationToken)
+            : await host.TryRunRegisteredCommandAsync(registeredPluginPath, args, cancellationToken);
+        if (!result.Handled)
+        {
+            return UnknownTool(toolName);
+        }
 
         var errorText = stderr.ToString().Trim();
         if (result.ExitCode != CliExitCodes.Success)
@@ -86,6 +101,10 @@ public sealed class CliMcpBridge
             Data: data,
             Error: null);
     }
+
+    private static CliMcpToolExecutionResult UnknownTool(string toolName) =>
+        new(Success: false, ExitCode: (int)CliExitCodes.InvalidArguments, Data: null,
+            Error: $"Unknown tool '{toolName}'.");
 
     private CliMcpToolDescriptor BuildDescriptor(string commandPath)
     {
@@ -384,7 +403,7 @@ public sealed class CliMcpBridge
 
         var stdout = new StringWriter();
         var stderr = new StringWriter();
-        var host = new CliHost(stdout, stderr);
+        var host = createHost(stdout, stderr);
         var result = await host.TryRunAsync(["plugins", "list", "--json"], cancellationToken);
         if (result.ExitCode != CliExitCodes.Success)
         {

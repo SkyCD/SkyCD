@@ -12,6 +12,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
+using SkyCD.Plugin.FileFormat.Json;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
@@ -43,6 +44,34 @@ public sealed class CatalogImportTests
         Assert.Equal(1536L, leaf.Size);
         Assert.Equal(CatalogDocumentType.File, leaf.Type);
         Persist(documents);
+    }
+
+    [Fact]
+    public async Task Import_JsonConversionPreservesLegacyPathEntries()
+    {
+        var json = new JsonCatalogPlugin();
+        await using var source = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Fixtures", "text-sample.scd"));
+        var legacy = await new LegacyScdPlugin().ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "legacy-scd",
+            Source = source
+        });
+        Assert.True(legacy.Success, legacy.Error);
+        await using var converted = new MemoryStream();
+        var write = await json.WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "skycd-json",
+            Target = converted,
+            Payload = legacy.Payload!
+        });
+        Assert.True(write.Success, write.Error);
+        converted.Position = 0;
+        var read = await json.ReadAsync(new FileFormatReadRequest { FormatId = "skycd-json", Source = converted });
+        Assert.True(read.Success, read.Error);
+
+        Assert.Equal(
+            Extract(legacy.Payload!).Select(entry => (entry.Id, entry.ParentId, entry.Name, entry.Type, entry.Size)),
+            Extract(read.Payload!).Select(entry => (entry.Id, entry.ParentId, entry.Name, entry.Type, entry.Size)));
     }
 
     [Fact]

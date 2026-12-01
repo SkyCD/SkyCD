@@ -263,7 +263,7 @@ public partial class OptionsDialogViewModel
 
     private void RefreshFilteredMarketplacePlugins(bool keepSelection = false)
     {
-        var previous = keepSelection ? SelectedMarketplacePlugin : null;
+        var previousPackageId = keepSelection ? SelectedMarketplacePlugin?.PackageId : null;
         var filtered = allMarketplaceItems
             .Where(item => item.MatchesFilter(MarketplaceFilterText))
             .ToArray();
@@ -274,9 +274,9 @@ public partial class OptionsDialogViewModel
             FilteredMarketplacePlugins.Add(item);
         }
 
-        SelectedMarketplacePlugin = previous is not null && filtered.Contains(previous)
-            ? previous
-            : filtered.FirstOrDefault();
+        SelectedMarketplacePlugin = filtered.FirstOrDefault(item =>
+            string.Equals(item.PackageId, previousPackageId, StringComparison.OrdinalIgnoreCase))
+            ?? filtered.FirstOrDefault();
         OnPropertyChanged(nameof(ShowMarketplaceEmptyState));
         OnPropertyChanged(nameof(MarketplacePluginsHeader));
         OnPropertyChanged(nameof(MarketplacePluginsCount));
