@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.FileFormats;
@@ -92,8 +93,13 @@ public sealed class YamlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
     {
         try
         {
-            var rows = request.Payload as List<Dictionary<string, object?>>
-                       ?? throw new InvalidOperationException("YAML payload must be a list of row dictionaries.");
+            var rows = request.Payload is JsonElement { ValueKind: JsonValueKind.Array } jsonRows
+                ? jsonRows.Deserialize<List<Dictionary<string, object?>>>()
+                : request.Payload as List<Dictionary<string, object?>>;
+            if (rows is null)
+            {
+                throw new InvalidOperationException("YAML payload must be a list of row dictionaries.");
+            }
 
             var orderedRows = rows
                 .Select(row => new SortedDictionary<string, string?>(StringComparer.Ordinal)

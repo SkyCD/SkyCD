@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.Runtime.Managers;
@@ -109,6 +110,38 @@ sizeBytes = 123
         Assert.True(result.Success, $"Should be successful but got error: {result.Error}");
         var rows = Assert.IsType<List<Dictionary<string, object?>>>(result.Payload);
         Assert.Equal("123", rows[0]["sizeBytes"]);
+    }
+
+    [Fact]
+    public async Task WriteAsync_RoundTripsNativeJsonRows()
+    {
+        var service = CreateService();
+        using var json = JsonDocument.Parse("""
+            [{"nodeId":"file","parentId":"","kind":"file","name":"File.txt","sizeBytes":42}]
+            """);
+        await using var target = new MemoryStream();
+        var write = await service.WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "skycd-toml",
+            Target = target,
+            Payload = json.RootElement
+        });
+
+        Assert.True(write.Success, write.Error);
+        target.Position = 0;
+        var read = await service.ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "skycd-toml",
+            Source = target
+        });
+
+        Assert.True(read.Success, read.Error);
+        var row = Assert.Single(Assert.IsType<List<Dictionary<string, object?>>>(read.Payload));
+        Assert.Equal("file", row["nodeId"]);
+        Assert.Equal("", row["parentId"]);
+        Assert.Equal("file", row["kind"]);
+        Assert.Equal("File.txt", row["name"]);
+        Assert.Equal("42", row["sizeBytes"]);
     }
 
     private static FileFormatManager CreateService()
