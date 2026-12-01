@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using SkyCD.Plugin.EncodingProfiles;
 using SkyCD.Plugin.Feature.Loans.Models;
 using vCardLib.Deserialization;
 using vCardLib.Enums;
@@ -404,10 +405,7 @@ public static class VCardCodec
 
     private static string DecodeQuotedPrintable(string parameters, string value)
     {
-        var encoding = parameters.Contains("ISO-8859-1", StringComparison.OrdinalIgnoreCase) ||
-                       parameters.Contains("LATIN", StringComparison.OrdinalIgnoreCase)
-            ? Encoding.Latin1
-            : Encoding.UTF8;
+        var encoding = ResolveQuotedPrintableEncoding(parameters);
         var bytes = new List<byte>(value.Length);
         for (var i = 0; i < value.Length; i++)
         {
@@ -431,6 +429,37 @@ public static class VCardCodec
         }
 
         return encoding.GetString([.. bytes]);
+    }
+
+    private static Encoding ResolveQuotedPrintableEncoding(string parameters)
+    {
+        foreach (var parameter in parameters.Split(';', StringSplitOptions.TrimEntries))
+        {
+            var separator = parameter.IndexOf('=');
+            if (separator <= 0 ||
+                !parameter[..separator].TrimEnd().Equals("CHARSET", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var charset = parameter[(separator + 1)..].Trim().Trim('"');
+            if (charset.Equals("LATIN-1", StringComparison.OrdinalIgnoreCase) ||
+                charset.Equals("LATIN1", StringComparison.OrdinalIgnoreCase))
+            {
+                return Encoding.Latin1;
+            }
+
+            try
+            {
+                return LegacyEncoding.Get(charset);
+            }
+            catch (ArgumentException)
+            {
+                break;
+            }
+        }
+
+        return Encoding.UTF8;
     }
 
     private static string AppendText(string existing, string value)

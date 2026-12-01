@@ -43,6 +43,15 @@ public sealed class ContactVCardLegacyFixtureTests
     }
 
     [Fact]
+    public void Parse_Windows1252QuotedPrintableFixture_UsesDeclaredCharset()
+    {
+        var contact = Assert.Single(VCardCodec.Parse(ReadFixture("legacy-vcard-21-windows1252.vcf")));
+
+        Assert.Equal("José Silva", contact.Name);
+        Assert.Equal("Price € 10", contact.Comments);
+    }
+
+    [Fact]
     public void Parse_TruncatedCard_SkipsIncompleteCardAndKeepsValidOnes()
     {
         var contacts = VCardCodec.Parse(ReadFixture("truncated-malformed.vcf"));
