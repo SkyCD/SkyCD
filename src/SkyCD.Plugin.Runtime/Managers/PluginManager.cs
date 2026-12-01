@@ -6,7 +6,6 @@ using System.Reflection;
 using System.Runtime.Loader;
 using System.Threading;
 using Microsoft.Extensions.Logging;
-using SkyCD.Couchbase;
 using SkyCD.Couchbase.Repository;
 using SkyCD.Translation.Contracts;
 using SkyCD.Plugin.Runtime.Collections;
@@ -17,6 +16,7 @@ using SkyCD.SDK.Capabilities.AiText;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
+using SkyCD.Plugin.Runtime.Repositories;
 
 namespace SkyCD.Plugin.Runtime.Managers;
 
@@ -88,7 +88,7 @@ public sealed class PluginManager(
 
         RotateLoadContexts(discovery.LoadedContexts);
         availablePlugins = discovery.Discovered;
-        UpsertPluginDocuments(MapToPluginDocuments(discovery.Discovered));
+        PluginRepository.UpsertPluginDocuments(pluginRepository, MapToPluginDocuments(discovery.Discovered));
         var descriptors = GetPluginDescriptors();
         plugins.Import(discovery.Discovered, descriptors);
         aiTextPlugins = plugins.ToArray();
@@ -153,6 +153,7 @@ public sealed class PluginManager(
             if (byId.TryGetValue(pluginId, out var descriptor))
             {
                 descriptor.IsEnabled = isEnabled;
+                descriptor.IsEnabledExplicitlySet = true;
                 continue;
             }
 
@@ -160,6 +161,7 @@ public sealed class PluginManager(
             {
                 Id = pluginId,
                 IsEnabled = isEnabled,
+                IsEnabledExplicitlySet = true,
                 IsAvailable = false
             };
         }
@@ -254,38 +256,4 @@ public sealed class PluginManager(
         previousContexts = current;
     }
 
-    private void UpsertPluginDocuments(IReadOnlyCollection<PluginDocument> discovered)
-    {
-        ArgumentNullException.ThrowIfNull(discovered);
-
-        var existingById = pluginRepository.GetAll()
-            .Where(static descriptor => !string.IsNullOrWhiteSpace(descriptor.Id))
-            .ToDictionary(static descriptor => descriptor.Id, StringComparer.OrdinalIgnoreCase);
-
-        var discoveredIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var document in discovered)
-        {
-            if (string.IsNullOrWhiteSpace(document.Id))
-            {
-                continue;
-            }
-
-            discoveredIds.Add(document.Id);
-            if (existingById.TryGetValue(document.Id, out var existing))
-            {
-                document.IsEnabled = (!existing.IsEnabled && !existing.IsAvailable)
-                    ? document.IsEnabled
-                    : existing.IsEnabled;
-            }
-
-            pluginRepository.Save(document.Id, document);
-            existingById[document.Id] = document;
-        }
-
-        foreach (var existing in existingById.Values.Where(existing => !discoveredIds.Contains(existing.Id)))
-        {
-            existing.IsAvailable = false;
-            pluginRepository.Save(existing.Id, existing);
-        }
-    }
 }

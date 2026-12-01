@@ -154,7 +154,7 @@ public sealed class RemoteCatalogScanner
         catch (Exception ex) when (ex is RemoteAuthenticationException or RemoteConnectionException
                 or RemoteSchemeNotSupportedException or RemoteDirectoryNotFoundException
                 or RemoteListingNotSupportedException or RemoteHostKeyException
-                or RemoteTlsException or RemotePlatformNotSupportedException)
+                or RemoteTlsException or RemotePlatformNotSupportedException or RemotePortNotSupportedException)
         {
             throw;
         }
@@ -220,7 +220,7 @@ public sealed class RemoteCatalogScanner
             throw;
         }
         catch (Exception ex) when (ex is RemoteAuthenticationException or RemoteSchemeNotSupportedException
-                or RemoteTlsException or RemotePlatformNotSupportedException)
+                or RemoteTlsException or RemotePlatformNotSupportedException or RemotePortNotSupportedException)
         {
             // Rejected credentials, unsupported protocols, failed TLS protection and an
             // unsupported host platform are fatal for the whole scan.

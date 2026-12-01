@@ -66,9 +66,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 {
                     var published = await PublishWithMetadataAsync(documents, () =>
                     {
-                        new CatalogScanPublisher().PublishDirect(documents, catalogRepository,
+                        var result = new CatalogScanPublisher().PublishDirect(documents, catalogRepository,
                             new ScanPublishOptions { CancellationToken = token }, undoManager?.History);
-                        IsDirtyDocument = true;
+                        MarkCatalogEdited(result.IsUndoRecorded);
                         UpdateUndoRedoState();
                         RefreshTreeNodes();
                         RefreshBrowserItemsForSelection();
@@ -356,9 +356,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         this.collectionRepository = CreateCollectionDocuments(this.catalogRepository);
         this.captureMetadataQueue = OpenSiblingRepository<CaptureMetadataQueueDocument,
             CaptureMetadataQueueRepository>(this.catalogRepository);
-        this.collectionService = this.collectionRepository is not null
-            ? new VirtualCollectionService(this.catalogRepository, this.collectionRepository, () => BuildAdvancedFindMetadata().Lookup, entries => ProjectLocations(entries))
-            : null;
         this.scanTraversalFactory = CreateScanTraversalFactory(this.catalogRepository);
         this.aiScanPolicyFactory = CreateAiScanPolicyFactory(this.catalogRepository);
         this.propertyValueLocalizer =
@@ -372,6 +369,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         mediaPreviewImages = new MediaPreviewImageService(mediaPreviewResolver);
         browserThumbnailProvider = new MediaCacheThumbnailProvider(mediaPreviewResolver, mediaPreviewImages);
         searchFieldProvider = new MediaCacheSearchFieldProvider(mediaCacheStore);
+        this.collectionService = this.collectionRepository is not null
+            ? new VirtualCollectionService(this.catalogRepository, this.collectionRepository,
+                () => BuildAdvancedFindMetadata().Lookup, entries => ProjectLocations(entries), BuildContributedSearchFields, searchFieldProvider)
+            : null;
 
         EnsureSeedData();
         treeNodes.Clear();
@@ -633,7 +634,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
             folder.Properties[CapturePausedProperty] = !IsPausedCaptureFolder(folder);
             repository.Save(folder.Id, folder);
-            IsDirtyDocument = true;
+            MarkCatalogEdited(isUndoRecorded: false);
         });
         RefreshFeatureContextMenus();
     }
@@ -707,7 +708,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 RefreshTreeNodes();
                 RefreshBrowserItemsForSelection();
-                IsDirtyDocument = true;
+                MarkCatalogEdited(isUndoRecorded: false);
             }
         }
 
@@ -908,7 +909,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             }
 
             RefreshBrowserItemsForSelection(preserveViewport: true);
-            IsDirtyDocument = true;
+            MarkCatalogEdited(isUndoRecorded: false);
         }
 
         if (Avalonia.Application.Current is null || Dispatcher.UIThread.CheckAccess())
@@ -974,7 +975,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             if (!isDisposed && ReferenceEquals(catalogRepository, repository))
             {
                 RefreshBrowserItemsForSelection(preserveViewport: true);
-                IsDirtyDocument = true;
+                MarkCatalogEdited(isUndoRecorded: false);
             }
         }
 
@@ -1361,6 +1362,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
+        undoManager.MarkAsSaved();
         undoManager.ActionEvicted += OnHistoryActionEvicted;
         undoManager.ActionRejected += OnHistoryActionRejected;
     }
@@ -1373,6 +1375,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshDetailsHeaderMenuItems();
         RaiseToolbarItemsChanged();
         StatusText = DefaultStatusText;
+        if (treeNodesByKey.TryGetValue(string.Empty, out var catalogRoot))
+        {
+            catalogRoot.Title = LocalizationService.Current.Get(UiKeys.CatalogRoot);
+        }
         RefreshBrowserItemsForSelection();
     }
 
@@ -1421,34 +1427,29 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             throw new InvalidOperationException("Catalog repository must be CatalogDocumentRepository.");
         }
 
-        ClearCatalogDocuments(repository);
+        var collections = repositoryManager.For<VirtualCollectionDocument>();
+        DatabaseGate.InBatch(repository.Collection.Database, () =>
+        {
+            DeleteDocuments(repository.Collection, repository.GetAll().Select(static entry => entry.Id));
+            DeleteDocuments(collections.Collection, collections.GetAll().Select(static collection => collection.Id));
+            repository.InvalidateSnapshot();
+        });
         var catalog = new MainWindowViewModel(repository, new PropertyValueLocalizer(),
             CreateEmptyMenuExtensionManager(), shouldSeedDefaultCatalog: false, new CatalogUndoManager(repository));
         catalog.CompleteNewCatalog();
         return catalog;
     }
 
-    private static void ClearCatalogDocuments(CatalogDocumentRepository repository)
+    private static void DeleteDocuments(Collection collection, IEnumerable<string> documentIds)
     {
-        var entries = repository.GetAll();
-        if (entries.Count == 0)
+        foreach (var id in documentIds)
         {
-            return;
-        }
-
-        var collection = repository.Collection;
-        DatabaseGate.InBatch(collection.Database, () =>
-        {
-            foreach (var entry in entries)
+            using var document = collection.GetDocument(id);
+            if (document is not null)
             {
-                using var document = collection.GetDocument(entry.Id);
-                if (document is not null)
-                {
-                    collection.Delete(document);
-                }
+                collection.Delete(document);
             }
-        });
-        repository.InvalidateSnapshot();
+        }
     }
 
     public static MainWindowViewModel CreateForInMemoryCatalog(
@@ -1565,7 +1566,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(RedoCommand))]
     private bool _canRedo;
 
-    public bool IsPropertiesEnabled => SelectedBrowserItem is not null || SelectedTreeNode is not null;
+    public bool IsPropertiesEnabled =>
+        SelectedTreeNode?.Key.Length == 0
+            ? ActivePane == ActivePane.Browser && SelectedBrowserItem is not null
+            : SelectedBrowserItem is not null || SelectedTreeNode is not null;
 
     public string ProgressText => $"{ProgressValue}%";
 
@@ -1726,6 +1730,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsDeleteEnabled));
         DeleteItemCommand.NotifyCanExecuteChanged();
         RenameItemCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(IsPropertiesEnabled));
+        OpenPropertiesCommand.NotifyCanExecuteChanged();
     }
 
     public bool IsCopyEnabled => SelectedBrowserItem is not null;
@@ -1762,11 +1768,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             collectionService,
             () =>
             {
-                IsDirtyDocument = true;
+                MarkCatalogEdited(isUndoRecorded: false);
                 RefreshCollectionsMenuItems();
             },
             SelectedTreeNode?.Key,
-            BuildContributedSearchFields());
+            BuildContributedSearchFields(),
+            searchFieldProvider);
     }
 
     private IReadOnlyList<ContributedSearchFieldDefinition> BuildContributedSearchFields() =>
@@ -1832,17 +1839,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 return new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
             }
 
-            var projected = MediaEntryMetadataProjection.Project(document, entryRecords);
-            var metadata = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
-            foreach (var field in projected)
-            {
-                if (!string.IsNullOrWhiteSpace(field.Key) && !metadata.ContainsKey(field.Key))
-                {
-                    metadata[field.Key] = field.Value;
-                }
-            }
-
-            return metadata;
+            return MediaEntryMetadataProjection.ProjectForSearch(document, entryRecords)
+                .GroupBy(field => field.Key, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(
+                    group => group.Key,
+                    group => group.Skip(1).Any() ? group.Select(field => field.Value).ToArray() : group.First().Value,
+                    StringComparer.OrdinalIgnoreCase);
         };
         return (lookup, keys.ToArray());
     }
@@ -1948,7 +1950,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             RefreshTreeNodes();
             RefreshBrowserItemsForSelection();
-            IsDirtyDocument = true;
+            MarkCatalogEdited(isUndoRecorded: false);
         }
     }
 
@@ -1975,7 +1977,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         PersistAccountDocument(document);
         RefreshTreeNodes();
         RefreshBrowserItemsForSelection();
-        IsDirtyDocument = true;
+        MarkCatalogEdited(isUndoRecorded: false);
     }
 
     private void PersistAccountDocument(CatalogDocument document)
@@ -2005,8 +2007,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private void NavigateToFindResult(CatalogFindResult result)
     {
         var document = result.Document;
-        var nodeKey = IsTreeVisibleType(document) ? document.Id : document.ParentId ?? "library";
-        if (string.IsNullOrWhiteSpace(nodeKey) || !treeNodesByKey.TryGetValue(nodeKey, out var node)) return;
+        var nodeKey = IsTreeVisibleType(document) ? document.Id : document.ParentId ?? string.Empty;
+        if (!treeNodesByKey.TryGetValue(nodeKey, out var node)) return;
 
         ExpandAncestors(node.Key);
         SelectedTreeNode = node;
@@ -2059,6 +2061,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         RefreshTreeNodes();
         RefreshBrowserItemsForSelection();
+        undoManager?.MarkAsSaved();
         IsDirtyDocument = false;
         StatusText = LocalizationService.Current.Get(TextKeys.CreatedANewCatalog);
     }
@@ -2121,6 +2124,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         SetProgress(80, LocalizationService.Current.Get(TextKeys.UpdatingBrowser));
         CompleteOperation();
 
+        undoManager?.MarkAsSaved();
         IsDirtyDocument = false;
     }
 
@@ -2156,6 +2160,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         CurrentCatalogPath = filePath;
         StatusText = LocalizationService.Current.Format(TextKeys.SavedCatalogTo, GetDisplayFileName(filePath));
+        undoManager?.MarkAsSaved();
         IsDirtyDocument = false;
     }
 
@@ -2185,6 +2190,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         CurrentCatalogPath = filePath;
         StatusText = LocalizationService.Current.Format(TextKeys.SavedCatalogAs, GetDisplayFileName(filePath));
+        undoManager?.MarkAsSaved();
         IsDirtyDocument = false;
     }
 
@@ -2243,19 +2249,27 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 }
 
                 var changed = false;
+                var hasStoredDocument = false;
+                var hasUntrackedChange = false;
                 RunCatalogEdit(LocalizationService.Current.Get(TextKeys.Properties), () =>
                 {
                     if (selectedId is not null)
                     {
-                        var document = catalogRepository?.Get(selectedId)
+                        var storedDocument = catalogRepository?.Get(selectedId);
+                        hasStoredDocument = storedDocument is not null;
+                        var document = storedDocument
                             ?? inMemoryCatalogEntries?.FirstOrDefault(item => item.Id == selectedId);
                         if (document is not null)
                         {
                             var previous = new PropertiesCollection(document.Properties);
+                            dialog.ApplyRating(document.Properties);
                             var properties = dialog.GetProperties();
                             foreach (var property in dialog.CustomProperties)
                             {
-                                document.Properties[property.Name] = properties[property.Name];
+                                if (properties.TryGetValue(property.Name, out var value))
+                                {
+                                    document.Properties[property.Name] = value;
+                                }
                             }
                             if (dialog.HasInternetSourceSettings && dialog.InternetSourceSyncMinutes != originalSyncMinutes)
                             {
@@ -2304,6 +2318,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     if (!string.Equals(comments, originalComments, StringComparison.Ordinal))
                     {
                         commentsByObjectKey[dialog.ObjectKey] = comments;
+                        hasUntrackedChange = !hasStoredDocument;
                         changed = true;
                     }
                 });
@@ -2312,7 +2327,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     UpdateUndoRedoState();
                     RefreshBrowserItemsForSelection();
                     RefreshTagsMenuItems();
-                    IsDirtyDocument = true;
+                    MarkCatalogEdited(isUndoRecorded: !hasUntrackedChange);
                 }
 
                 StatusText = DefaultStatusText;
@@ -2325,6 +2340,16 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         StatusText = LocalizationService.Current.Get(TextKeys.ExitRequested);
         ExitRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void MarkCatalogEdited(bool isUndoRecorded)
+    {
+        if (!isUndoRecorded)
+        {
+            undoManager?.History.InvalidateSavedRevision();
+        }
+
+        IsDirtyDocument = undoManager?.IsDirty ?? true;
     }
 
     private void UpdateUndoRedoState()
@@ -2358,7 +2383,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanUndo))]
     private async Task Undo()
     {
-        if (undoManager is null)
+        if (undoManager?.CanUndo != true)
         {
             return;
         }
@@ -2389,7 +2414,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RestoreHistorySelection(selectedIds);
         RefreshTagsMenuItems();
         RefreshCollectionsMenuItems();
-        IsDirtyDocument = true;
+        IsDirtyDocument = undoManager.IsDirty;
         StatusText = LocalizationService.Current.Format(TextKeys.UndoCompleted, actionName ?? string.Empty);
     }
 
@@ -2423,7 +2448,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RestoreHistorySelection(selectedIds);
         RefreshTagsMenuItems();
         RefreshCollectionsMenuItems();
-        IsDirtyDocument = true;
+        IsDirtyDocument = undoManager.IsDirty;
         StatusText = LocalizationService.Current.Format(TextKeys.RedoCompleted, actionName ?? string.Empty);
     }
 
@@ -2487,6 +2512,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         if (isDisposed) return;
         StatusText = LocalizationService.Current.Get(TextKeys.OperationNotUndoable);
+        MarkCatalogEdited(isUndoRecorded: false);
         UpdateUndoRedoState();
     }
 
@@ -2548,9 +2574,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 string.Equals(item.Id, rootImported.Id, StringComparison.Ordinal) ||
                 item.Name.Equals(rootImported.Name, StringComparison.OrdinalIgnoreCase));
             StatusText = LocalizationService.Current.Format(TextKeys.Added, rootImported.Name);
+            MarkCatalogEdited(result.IsUndoRecorded);
         }
 
-        IsDirtyDocument = true;
         InvalidatePreviewImageCache();
         return result;
     }
@@ -2871,10 +2897,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
+        var isUndoRecorded = false;
         if (catalogRepository is not null)
         {
-            new CatalogScanPublisher().PublishDirect(documents, catalogRepository,
+            var result = new CatalogScanPublisher().PublishDirect(documents, catalogRepository,
                 new ScanPublishOptions { CancellationToken = cancellationToken }, undoManager?.History);
+            isUndoRecorded = result.IsUndoRecorded;
         }
         else if (inMemoryCatalogEntries is not null)
         {
@@ -2905,7 +2933,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         SelectedBrowserItem = BrowserItems.FirstOrDefault(item =>
             string.Equals(item.Id, rootImported.Id, StringComparison.Ordinal) ||
             item.Name.Equals(rootImported.Name, StringComparison.OrdinalIgnoreCase));
-        IsDirtyDocument = true;
+        MarkCatalogEdited(isUndoRecorded);
         StatusText = LocalizationService.Current.Format(TextKeys.Added, rootImported.Name);
     }
 
@@ -3083,7 +3111,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         DetachTreeNodesForRemovedDocuments(removedDocuments);
         RefreshTopMenuState();
 
-        IsDirtyDocument = true;
+        MarkCatalogEdited(isUndoRecorded: true);
         StatusText = LocalizationService.Current.Format(
             deletionIsNotUndoable ? TextKeys.DeletedNotUndoable : TextKeys.Deleted,
             string.Join(", ", deletedNames));
@@ -3151,7 +3179,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         if (!nodeHadNoRecord)
         {
-            IsDirtyDocument = true;
+            MarkCatalogEdited(isUndoRecorded: true);
         }
 
         StatusText = LocalizationService.Current.Format(
@@ -3298,7 +3326,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private bool CanDeleteTreeNode(BrowserTreeNode? node)
     {
-        if (node is null)
+        if (node is null || string.IsNullOrWhiteSpace(node.Key))
         {
             return false;
         }
@@ -3418,7 +3446,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         node.Title = newName;
         FinishRename(node);
         RefreshBrowserItemsForSelection();
-        IsDirtyDocument = true;
+        MarkCatalogEdited(isUndoRecorded: true);
         StatusText = LocalizationService.Current.Format(TextKeys.Renamed, newName);
         FocusTreeRequested?.Invoke(this, EventArgs.Empty);
     }
@@ -3468,6 +3496,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 catalogRepository.Save(stored.Id, stored.WithName(newName));
                 undoManager?.RecordRename(stored, stored.Name, newName);
             });
+            UpdateUndoRedoState();
             return true;
         }
 
@@ -3562,7 +3591,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshTreeNodes();
         RefreshBrowserItemsForSelection();
         SelectedBrowserItem = FindBrowserItemById(renamedId) ?? SelectedBrowserItem;
-        IsDirtyDocument = true;
+        MarkCatalogEdited(isUndoRecorded: true);
         StatusText = LocalizationService.Current.Format(TextKeys.Renamed, newName);
         FocusBrowserRequested?.Invoke(this, EventArgs.Empty);
     }
@@ -3633,6 +3662,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         renamedItems[originalName] = newName;
+        MarkCatalogEdited(isUndoRecorded: false);
     }
 
     private static BrowserTreeNode? FindParentTreeNode(IEnumerable<BrowserTreeNode> nodes, string childKey)
@@ -4070,10 +4100,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        // In a real implementation, this would add a copy of the item to the current location
-        // For now, we'll just show a status message
-        IsDirtyDocument = true;
-        StatusText = LocalizationService.Current.Format(TextKeys.Pasted, ClipboardItem.Name);
+        StatusText = LocalizationService.Current.Get(TextKeys.PasteUnavailable);
     }
 
     [RelayCommand(CanExecute = nameof(CanNavigateToFolder))]
@@ -4121,7 +4148,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         ClipboardItem = SelectedBrowserItem;
-        IsDirtyDocument = true;
         StatusText = LocalizationService.Current.Format(TextKeys.Cut, SelectedBrowserItem.Name);
     }
 
@@ -4218,7 +4244,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         });
         UpdateUndoRedoState();
-        IsDirtyDocument = true;
+        MarkCatalogEdited(isUndoRecorded: true);
         RefreshBrowserItemsForSelection();
     }
 
@@ -4274,7 +4300,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             : LocalizationService.Current.Format(TextKeys.TagAddedToItems, tagName, affectedCount);
 
         UpdateUndoRedoState();
-        IsDirtyDocument = true;
+        MarkCatalogEdited(isUndoRecorded: true);
         RefreshTagsMenuItems();
         RefreshBrowserItemsForSelection(selectionToRestore: targets);
     }
@@ -4307,7 +4333,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             tagRepository,
             onChanged: () =>
             {
-                IsDirtyDocument = true;
+                MarkCatalogEdited(isUndoRecorded: true);
                 UpdateUndoRedoState();
                 RefreshTagsMenuItems();
                 RefreshBrowserItemsForSelection();
@@ -5315,10 +5341,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        if (catalogFeatures?.GetEntryCommands().Any(command => command.AppliesTo is not null
-            && command.CommandId.Equals(commandId, StringComparison.OrdinalIgnoreCase)) == true)
+        var owner = menuExtensionManager.GetCommandOwner(commandId) as ICatalogFeaturePluginCapability;
+        var features = catalogFeatures;
+        if (owner is not null && features?.GetOwnedEntryCommand(owner, commandId) is { AppliesTo: not null } entryCommand)
         {
-            await ExecuteFeatureEntryCommandAsync(commandId);
+            await features.ExecuteOwnedEntryCommandAsync(owner, entryCommand.CommandId, GetFeatureSelection());
             return;
         }
 
@@ -5394,7 +5421,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 if (viewModel.isDisposed || catalogPath != viewModel.CurrentCatalogPath || descriptionEntryId != context.EntryId || viewModel.catalogRepository is null)
                     throw new DescriptionContextChangedException();
                 new CatalogDescriptionService(viewModel.catalogRepository, viewModel.mediaCacheStore).Save(context, description);
-                viewModel.IsDirtyDocument = true;
+                viewModel.MarkCatalogEdited(isUndoRecorded: false);
                 viewModel.RefreshBrowserItemsForSelection();
             });
         }
@@ -5788,6 +5815,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         string.Equals(location, "Tools", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(location, "File", StringComparison.OrdinalIgnoreCase);
 
+    private bool IsPluginMenuEntryCommandEnabled(string commandId) =>
+        menuExtensionManager.GetCommandOwner(commandId) is not ICatalogFeaturePluginCapability owner
+        || catalogFeatures?.GetOwnedEntryCommand(owner, commandId) is not { AppliesTo: not null } command
+        || CanExecuteFeatureCommand(command);
+
     private IReadOnlyList<MainMenuItemViewModel> BuildFeatureMenuGroups()
     {
         var groups = menuExtensionManager.GetMenuContributions()
@@ -5813,9 +5845,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     {
                         Key = contribution.CommandId,
                         Header = contribution.Title,
-                        IsEnabled = catalogFeatures?.GetEntryCommands().FirstOrDefault(command =>
-                            command.CommandId.Equals(contribution.CommandId, StringComparison.OrdinalIgnoreCase)) is not { AppliesTo: not null } command
-                            || CanExecuteFeatureCommand(command),
+                        IsEnabled = IsPluginMenuEntryCommandEnabled(contribution.CommandId),
                         Command = new RelayCommand(() => _ = ExecutePluginMenuCommandAsync(contribution.CommandId))
                     })
                 ]
@@ -5899,6 +5929,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private IReadOnlyList<CatalogDocument> GetBrowserItems(string nodeKey)
     {
+        if (nodeKey.Length == 0)
+        {
+            return catalogRepository?.GetRoots() ??
+                (inMemoryCatalogEntries ?? []).Where(item => string.IsNullOrEmpty(item.ParentId)).ToArray();
+        }
+
         if (string.IsNullOrWhiteSpace(nodeKey))
         {
             return [];
@@ -5906,8 +5942,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         if (catalogRepository is not null)
         {
-            var entries = catalogRepository.GetChildrenOf(nodeKey);
-            return entries;
+            return catalogRepository.GetChildrenOf(nodeKey);
         }
 
         var inMemoryEntries = (inMemoryCatalogEntries ?? [])
@@ -6137,14 +6172,21 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.ToList(), StringComparer.Ordinal);
 
-        if (!byParent.TryGetValue(string.Empty, out var roots))
-        {
-            return [];
-        }
-
-        return roots
+        var rootNodes = (byParent.GetValueOrDefault(string.Empty) ?? [])
             .Select(root => BuildTreeNodeFromLookup(root, byParent, isExpanded: true))
             .ToArray();
+
+        // Catalogs with root-level files need a browsable parent even when they have no folder.
+        if (entries.Any(entry => string.IsNullOrEmpty(entry.ParentId) && !IsTreeVisibleType(entry)))
+        {
+            return
+            [
+                new BrowserTreeNode(string.Empty, LocalizationService.Current.Get(UiKeys.CatalogRoot),
+                    CatalogDocumentType.Folder.ResolveIconGlyph(), rootNodes, isExpanded: true)
+            ];
+        }
+
+        return rootNodes;
     }
 
     private static bool IsTreeVisibleType(CatalogDocument entry)
@@ -6346,9 +6388,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             : LocalizationService.Current.Format(TextKeys.CollectionAddedTo, collection.Name, affectedCount);
 
         UpdateUndoRedoState();
-        IsDirtyDocument = true;
+        MarkCatalogEdited(isUndoRecorded: true);
         RefreshCollectionsMenuItems();
-        RefreshBrowserItemsForSelection();
     }
 
     /// <summary>
@@ -6444,7 +6485,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             var created = collectionService.CreateCollectionWithDefaultName(LocalizationService.Current.Get(UiKeys.NewCollection));
             undoManager?.RecordCollectionCreated(collectionRepository, created);
-            IsDirtyDocument = true;
+            MarkCatalogEdited(isUndoRecorded: true);
             UpdateUndoRedoState();
             RefreshCollectionsMenuItems();
             StatusText = LocalizationService.Current.Format(TextKeys.CollectionCreated, created.Name);
@@ -6474,8 +6515,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         && !string.IsNullOrWhiteSpace(QuickFindQuery);
 
     /// <summary>
-    /// Saves the current quick-find text as a dynamic collection whose name-contains query mirrors
-    /// the quick filter, then opens Options with the Collections page preselected on it.
+    /// Saves the current Quick Find scope and matching criteria as a dynamic collection.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanSaveCurrentSearchAsCollection))]
     private void SaveCurrentSearchAsCollection()
@@ -6486,15 +6526,54 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var created = collectionService.CreateDynamicCollection(
+        var (collection, created) = collectionService.FindOrCreateSavedSearch(
             LocalizationService.Current.Format(TextKeys.SavedSearchCollectionName, text),
-            BuildNameContainsQuery(text));
-        undoManager?.RecordCollectionCreated(collectionRepository, created);
-        IsDirtyDocument = true;
-        UpdateUndoRedoState();
-        RefreshCollectionsMenuItems();
-        StatusText = LocalizationService.Current.Format(TextKeys.CollectionSavedSearchCreated, created.Name);
-        ShowOptions(OptionsDialogViewModel.CollectionsCategoryId, created.Id);
+            BuildQuickFindCollectionQuery(text));
+        if (created)
+        {
+            undoManager?.RecordCollectionCreated(collectionRepository, collection);
+            MarkCatalogEdited(isUndoRecorded: true);
+            UpdateUndoRedoState();
+            RefreshCollectionsMenuItems();
+        }
+
+        StatusText = LocalizationService.Current.Format(
+            created ? TextKeys.CollectionSavedSearchCreated : TextKeys.CollectionSavedSearchOpened, collection.Name);
+        ShowOptions(OptionsDialogViewModel.CollectionsCategoryId, collection.Id);
+    }
+
+    private AdvancedCatalogQuery BuildQuickFindCollectionQuery(string text)
+    {
+        var nameQuery = BuildNameContainsQuery(text);
+        if (!SearchWholeCatalog)
+        {
+            return nameQuery with
+            {
+                Scope = new CatalogQueryScope
+                {
+                    RootId = SelectedTreeNode?.Key ?? "library",
+                    IncludeDescendants = false,
+                    ImmediateChildrenOnly = true
+                }
+            };
+        }
+
+        return nameQuery with
+        {
+            SortKey = AdvancedFindSortKey.FullPath,
+            Root = new CatalogQueryGroup
+            {
+                Predicates =
+                [
+                    new AdvancedCatalogPredicate
+                    {
+                        Field = AdvancedCatalogField.QuickFind,
+                        Operator = AdvancedCatalogOperator.Contains,
+                        Value = text
+                    }
+                ]
+            }
+        };
     }
 
     internal static AdvancedCatalogQuery BuildNameContainsQuery(string text) => new()
@@ -6533,7 +6612,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 .ToList(),
             onChanged: () =>
             {
-                IsDirtyDocument = true;
+                MarkCatalogEdited(isUndoRecorded: true);
                 UpdateUndoRedoState();
                 RefreshCollectionsMenuItems();
                 RefreshBrowserItemsForSelection();

@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Search;
+using SkyCD.Presentation.ViewModels;
 
 namespace SkyCD.Presentation.Collections;
 
@@ -29,17 +31,23 @@ public sealed class VirtualCollectionService
     private readonly VirtualCollectionDocumentRepository collectionRepository;
     private readonly Func<AdvancedCatalogSearchService.MetadataLookup?>? metadataLookupFactory;
     private readonly Func<IReadOnlyList<CatalogDocument>, IReadOnlyList<CatalogDocument>>? projectEntries;
+    private readonly Func<IReadOnlyList<ContributedSearchFieldDefinition>>? contributedFieldsFactory;
+    private readonly ICatalogSearchFieldProvider? quickFindFieldProvider;
 
     public VirtualCollectionService(
         CatalogDocumentRepository catalogRepository,
         VirtualCollectionDocumentRepository collectionRepository,
         Func<AdvancedCatalogSearchService.MetadataLookup?>? metadataLookupFactory = null,
-        Func<IReadOnlyList<CatalogDocument>, IReadOnlyList<CatalogDocument>>? projectEntries = null)
+        Func<IReadOnlyList<CatalogDocument>, IReadOnlyList<CatalogDocument>>? projectEntries = null,
+        Func<IReadOnlyList<ContributedSearchFieldDefinition>>? contributedFieldsFactory = null,
+        ICatalogSearchFieldProvider? quickFindFieldProvider = null)
     {
         this.catalogRepository = catalogRepository ?? throw new ArgumentNullException(nameof(catalogRepository));
         this.collectionRepository = collectionRepository ?? throw new ArgumentNullException(nameof(collectionRepository));
         this.metadataLookupFactory = metadataLookupFactory;
         this.projectEntries = projectEntries;
+        this.contributedFieldsFactory = contributedFieldsFactory;
+        this.quickFindFieldProvider = quickFindFieldProvider;
     }
 
     public IReadOnlyList<VirtualCollectionDocument> GetCollections() =>
@@ -205,9 +213,35 @@ public sealed class VirtualCollectionService
         return removed;
     }
 
-    public VirtualCollectionDocument CreateDynamicCollection(string name, AdvancedCatalogQuery query)
+    public VirtualCollectionDocument CreateDynamicCollection(string name, AdvancedCatalogQuery query) =>
+        CreateDynamicCollection(name, SerializeQuery(query));
+
+    internal (VirtualCollectionDocument Collection, bool Created) FindOrCreateSavedSearch(
+        string baseName, AdvancedCatalogQuery query)
     {
         var json = SerializeQuery(query);
+        (VirtualCollectionDocument Collection, bool Created) result = default;
+        DatabaseGate.InBatch(collectionRepository.Collection.Database, () =>
+        {
+            var name = baseName;
+            for (var suffix = 2; collectionRepository.FindByName(name) is { } existing; suffix++)
+            {
+                if (existing.Kind == VirtualCollectionKind.Dynamic && existing.SavedQueryJson == json)
+                {
+                    result = (existing, false);
+                    return;
+                }
+
+                name = $"{baseName} {suffix}";
+            }
+
+            result = (CreateDynamicCollection(name, json), true);
+        });
+        return result;
+    }
+
+    private VirtualCollectionDocument CreateDynamicCollection(string name, string json)
+    {
         var collection = collectionRepository.CreateCollection(name);
         collection.Kind = VirtualCollectionKind.Dynamic;
         collection.SavedQueryJson = json;
@@ -266,7 +300,8 @@ public sealed class VirtualCollectionService
         var index = new CatalogSearchIndex();
         var entries = catalogRepository.GetAll();
         index.Rebuild(projectEntries?.Invoke(entries) ?? entries);
-        var matches = AdvancedCatalogSearchService.Search(index, query, metadataLookupFactory?.Invoke());
+        var matches = AdvancedCatalogSearchService.SearchAll(
+            index, query, metadataLookupFactory?.Invoke(), contributedFields: contributedFieldsFactory?.Invoke(), quickFindFieldProvider: quickFindFieldProvider);
         var resolved = new List<CatalogDocument>(matches.Count);
         foreach (var match in matches)
         {
@@ -321,14 +356,16 @@ public sealed class VirtualCollectionService
         {
             Predicates = group.Predicates.Select(static predicate => predicate with
             {
-                Value = NormalizeValue(predicate.Value),
-                Values = predicate.Values?.Select(NormalizeValue).ToArray()
+                Value = NormalizeValue(predicate.Value, predicate.Field),
+                Values = predicate.Values?.Select(value => NormalizeValue(value, predicate.Field)).ToArray()
             }).ToArray(),
             Groups = group.Groups.Select(NormalizeGroup).ToArray()
         };
 
-    private static object? NormalizeValue(object? value) => value switch
+    private static object? NormalizeValue(object? value, AdvancedCatalogField field) => value switch
     {
+        JsonElement { ValueKind: JsonValueKind.Number } number when field == AdvancedCatalogField.SizeBytes &&
+            !number.TryGetInt64(out _) => number.GetRawText(),
         JsonElement element => NormalizeElement(element),
         _ => value
     };

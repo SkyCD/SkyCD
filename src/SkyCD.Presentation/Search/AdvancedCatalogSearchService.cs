@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Numerics;
 using System.Threading;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
@@ -59,7 +60,8 @@ public static class AdvancedCatalogSearchService
         AdvancedCatalogQuery query,
         MetadataLookup? metadataLookup = null,
         CancellationToken cancellationToken = default,
-        IReadOnlyList<ContributedSearchFieldDefinition>? contributedFields = null)
+        IReadOnlyList<ContributedSearchFieldDefinition>? contributedFields = null,
+        ICatalogSearchFieldProvider? quickFindFieldProvider = null)
     {
         ArgumentNullException.ThrowIfNull(index);
         ArgumentNullException.ThrowIfNull(query);
@@ -72,6 +74,7 @@ public static class AdvancedCatalogSearchService
                     .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.OrdinalIgnoreCase)
                 : null;
 
+        var quickFindLookup = ContainsQuickFindPredicate(query.Root) ? quickFindFieldProvider?.OpenLookup() : null;
         var candidates = index.GetScopeCandidates(query.Scope);
 
         // Apply duplicate/unique classification as a pre-filter before predicates.
@@ -93,7 +96,7 @@ public static class AdvancedCatalogSearchService
             IReadOnlyDictionary<string, object?> metadata =
                 metadataLookup?.Invoke(document) ?? (IReadOnlyDictionary<string, object?>)document.Properties;
             var fullPath = index.GetFullPath(document.Id);
-            if (MatchesGroup(query.Root, document, fullPath, metadata, contributed, cancellationToken))
+            if (MatchesGroup(query.Root, document, fullPath, metadata, contributed, quickFindLookup, cancellationToken))
             {
                 var context = ContextFromPath(fullPath);
                 matches.Add((new CatalogFindResult(document, fullPath, context), fullPath));
@@ -104,6 +107,10 @@ public static class AdvancedCatalogSearchService
         return AdvancedCatalogFindDialogViewModel.SortMatches(
             matches.Select(match => match.Result).ToArray(), query.SortKey, query.SortDescending);
     }
+
+    internal static bool ContainsQuickFindPredicate(CatalogQueryGroup group) =>
+        group.Predicates.Any(predicate => predicate.Field == AdvancedCatalogField.QuickFind)
+        || group.Groups.Any(ContainsQuickFindPredicate);
 
     public static void Validate(AdvancedCatalogQuery query)
     {
@@ -117,7 +124,8 @@ public static class AdvancedCatalogSearchService
         }
 
         if (query.Scope is null || !Enum.IsDefined(query.SortKey)
-            || query.Scope.Types?.Any(type => !Enum.IsDefined(type)) == true)
+            || query.Scope.Types?.Any(type => !Enum.IsDefined(type)) == true
+            || (query.Scope.ImmediateChildrenOnly && string.IsNullOrWhiteSpace(query.Scope.RootId)))
         {
             throw new AdvancedCatalogQueryException("Query scope or sort settings are invalid.");
         }
@@ -182,6 +190,7 @@ public static class AdvancedCatalogSearchService
         string fullPath,
         IReadOnlyDictionary<string, object?> metadata,
         IReadOnlyDictionary<string, ContributedSearchFieldDefinition>? contributed,
+        CatalogSearchFieldLookup? quickFindLookup,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -195,7 +204,7 @@ public static class AdvancedCatalogSearchService
         {
             foreach (var predicate in group.Predicates)
             {
-                if (!MatchesPredicate(predicate, document, fullPath, metadata, contributed))
+                if (!MatchesPredicate(predicate, document, fullPath, metadata, contributed, quickFindLookup))
                 {
                     return false;
                 }
@@ -203,7 +212,7 @@ public static class AdvancedCatalogSearchService
 
             foreach (var nested in group.Groups)
             {
-                if (!MatchesGroup(nested, document, fullPath, metadata, contributed, cancellationToken))
+                if (!MatchesGroup(nested, document, fullPath, metadata, contributed, quickFindLookup, cancellationToken))
                 {
                     return false;
                 }
@@ -214,7 +223,7 @@ public static class AdvancedCatalogSearchService
 
         foreach (var predicate in group.Predicates)
         {
-            if (MatchesPredicate(predicate, document, fullPath, metadata, contributed))
+            if (MatchesPredicate(predicate, document, fullPath, metadata, contributed, quickFindLookup))
             {
                 return true;
             }
@@ -222,7 +231,7 @@ public static class AdvancedCatalogSearchService
 
         foreach (var nested in group.Groups)
         {
-            if (MatchesGroup(nested, document, fullPath, metadata, contributed, cancellationToken))
+            if (MatchesGroup(nested, document, fullPath, metadata, contributed, quickFindLookup, cancellationToken))
             {
                 return true;
             }
@@ -236,7 +245,8 @@ public static class AdvancedCatalogSearchService
         CatalogDocument document,
         string fullPath,
         IReadOnlyDictionary<string, object?> metadata,
-        IReadOnlyDictionary<string, ContributedSearchFieldDefinition>? contributed)
+        IReadOnlyDictionary<string, ContributedSearchFieldDefinition>? contributed,
+        CatalogSearchFieldLookup? quickFindLookup)
     {
         return predicate.Field switch
         {
@@ -244,12 +254,16 @@ public static class AdvancedCatalogSearchService
             AdvancedCatalogField.FullPath => MatchText(fullPath, predicate),
             AdvancedCatalogField.Extension => MatchText(CatalogSearchIndex.NormalizeExtension(document.Name), predicate),
             AdvancedCatalogField.DocumentType => MatchType(document.Type, predicate),
-            AdvancedCatalogField.SizeBytes => MatchNumber(Convert.ToDouble(document.Size, CultureInfo.InvariantCulture), document.HasKnownSize, null, predicate),
+            AdvancedCatalogField.SizeBytes => MatchNumber((decimal)document.Size, document.HasKnownSize, predicate, ParseSizeBytes),
             AdvancedCatalogField.Status => MatchText(StoredText(document.Status), predicate),
             AdvancedCatalogField.CustomProperty => MatchCustomProperty(document, predicate),
             AdvancedCatalogField.Metadata => MatchMetadata(metadata, predicate),
             AdvancedCatalogField.Location => MatchText(StoredText(document.Location), predicate),
             AdvancedCatalogField.Contributed => MatchContributed(document, predicate, contributed),
+            AdvancedCatalogField.QuickFind => predicate.Operator == AdvancedCatalogOperator.Contains
+                && predicate.Value is string text && !string.IsNullOrWhiteSpace(text)
+                && (CatalogFindService.Matches(fullPath, text)
+                    || (quickFindLookup is not null && CatalogFindService.FindMatchingField(document, text, quickFindLookup) is not null)),
             _ => false
         };
     }
@@ -335,6 +349,16 @@ public static class AdvancedCatalogSearchService
             return true;
         }
 
+        // Custom property text retains its literal spelling for text and equality operators.
+        // Explicit ordering operators still support numeric and date values stored as strings.
+        if (predicate.Field == AdvancedCatalogField.CustomProperty && raw is string text &&
+            predicate.Operator is AdvancedCatalogOperator.Contains or AdvancedCatalogOperator.Equals
+                or AdvancedCatalogOperator.NotEquals or AdvancedCatalogOperator.StartsWith
+                or AdvancedCatalogOperator.EndsWith or AdvancedCatalogOperator.OneOf)
+        {
+            return MatchText(text, predicate);
+        }
+
         if (TryGetInstant(raw, out var instant))
         {
             return MatchInstant(instant, unit, predicate);
@@ -342,7 +366,7 @@ public static class AdvancedCatalogSearchService
 
         if (TryGetNumber(raw, out var number))
         {
-            return MatchNumber(number, hasValue: true, unit, predicate);
+            return MatchNumber(number, hasValue: true, predicate, value => GetComparisonNumber(value, unit));
         }
 
         return MatchText(Convert.ToString(raw, CultureInfo.InvariantCulture), predicate);
@@ -443,7 +467,8 @@ public static class AdvancedCatalogSearchService
         }
     }
 
-    private static bool MatchNumber(double stored, bool hasValue, string? unit, AdvancedCatalogPredicate predicate)
+    private static bool MatchNumber<T>(T stored, bool hasValue, AdvancedCatalogPredicate predicate,
+        Func<object?, T?> normalize) where T : struct, INumber<T>
     {
         if (!hasValue)
         {
@@ -463,11 +488,11 @@ public static class AdvancedCatalogSearchService
         if (predicate.Operator == AdvancedCatalogOperator.OneOf)
         {
             return predicate.Values is not null &&
-                predicate.Values.Any(option => GetComparisonNumber(option, unit, predicate.Field) is double candidate &&
+                predicate.Values.Any(option => normalize(option) is { } candidate &&
                     stored.Equals(candidate));
         }
 
-        var normalized = GetComparisonNumber(predicate.Value, unit, predicate.Field);
+        var normalized = normalize(predicate.Value);
         if (normalized is null)
         {
             return false;
@@ -481,53 +506,76 @@ public static class AdvancedCatalogSearchService
             AdvancedCatalogOperator.GreaterThanOrEqual => stored >= normalized.Value,
             AdvancedCatalogOperator.LessThan => stored < normalized.Value,
             AdvancedCatalogOperator.LessThanOrEqual => stored <= normalized.Value,
-            AdvancedCatalogOperator.Contains => Convert.ToString(stored, CultureInfo.InvariantCulture)
+            AdvancedCatalogOperator.Contains => stored.ToString(null, CultureInfo.InvariantCulture)
                 .Contains(Convert.ToString(predicate.Value, CultureInfo.InvariantCulture) ?? string.Empty, StringComparison.OrdinalIgnoreCase),
-            AdvancedCatalogOperator.StartsWith => Convert.ToString(stored, CultureInfo.InvariantCulture)
+            AdvancedCatalogOperator.StartsWith => stored.ToString(null, CultureInfo.InvariantCulture)
                 .StartsWith(Convert.ToString(predicate.Value, CultureInfo.InvariantCulture) ?? string.Empty, StringComparison.OrdinalIgnoreCase),
-            AdvancedCatalogOperator.EndsWith => Convert.ToString(stored, CultureInfo.InvariantCulture)
+            AdvancedCatalogOperator.EndsWith => stored.ToString(null, CultureInfo.InvariantCulture)
                 .EndsWith(Convert.ToString(predicate.Value, CultureInfo.InvariantCulture) ?? string.Empty, StringComparison.OrdinalIgnoreCase),
             _ => false
         };
     }
 
-    private static double? GetComparisonNumber(object? raw, string? unit, AdvancedCatalogField field)
+    private static double? GetComparisonNumber(object? raw, string? unit) =>
+        TryGetNumber(raw, out var number) ? ConvertUnits(number, ExtractUnit(raw), unit) : null;
+
+    internal static decimal? ParseSizeBytes(object? raw)
     {
-        if (field == AdvancedCatalogField.SizeBytes)
+        var text = Convert.ToString(raw, CultureInfo.InvariantCulture)?.Trim() ?? string.Empty;
+        if (ParseScaledSize(text, 1) is { } bytes)
         {
-            return ParseSizeBytes(raw);
+            return bytes;
         }
 
-        return TryGetNumber(raw, out var number) ? ConvertUnits(number, ExtractUnit(raw), unit) : null;
-    }
-
-    internal static double? ParseSizeBytes(object? raw)
-    {
-        if (TryGetNumber(raw, out var number))
-        {
-            return double.IsFinite(number) ? number : null;
-        }
-
-        if (raw is not string text)
-        {
-            return null;
-        }
-
-        text = text.Trim();
         var unitStart = text.Length;
         while (unitStart > 0 && char.IsAsciiLetter(text[unitStart - 1]))
         {
             unitStart--;
         }
 
-        if (unitStart == text.Length || TryByteScale(text[unitStart..]) is not double scale ||
-            !TryGetNumber(text[..unitStart], out number))
+        return unitStart < text.Length && TryByteScale(text[unitStart..]) is { } scale
+            ? ParseScaledSize(text[..unitStart], scale)
+            : null;
+    }
+
+    private static decimal? ParseScaledSize(string text, long scale)
+    {
+        if (decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && number != 0)
+        {
+            try
+            {
+                return number * scale;
+            }
+            catch (OverflowException)
+            {
+                // Check the wider floating-point range below.
+            }
+        }
+
+        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var approximate))
         {
             return null;
         }
 
-        var bytes = number * scale;
-        return double.IsFinite(bytes) ? bytes : null;
+        // Values outside decimal's range still compare unambiguously to any Int64 size.
+        var bytes = approximate * scale;
+        if (!double.IsFinite(bytes))
+        {
+            return null;
+        }
+
+        if (bytes == 0)
+        {
+            return 0;
+        }
+
+        if (number == 0 && Math.Abs(bytes) < 1)
+        {
+            // Preserve the ordering of a nonzero threshold that rounds to zero in decimal.
+            return bytes > 0 ? 0.0000000000000000000000000001m : -0.0000000000000000000000000001m;
+        }
+
+        return bytes > 0 ? decimal.MaxValue : decimal.MinValue;
     }
 
     private static bool MatchInstant(DateTimeOffset instant, string? unit, AdvancedCatalogPredicate predicate)
@@ -661,7 +709,7 @@ public static class AdvancedCatalogSearchService
             return value;
         }
 
-        if (TryByteScale(fromUnit) is double from && TryByteScale(toUnit) is double to)
+        if (TryByteScale(fromUnit) is { } from && TryByteScale(toUnit) is { } to)
         {
             return value * from / to;
         }
@@ -669,7 +717,7 @@ public static class AdvancedCatalogSearchService
         return null;
     }
 
-    private static double? TryByteScale(string? unit) => unit?.Trim().ToUpperInvariant() switch
+    private static long? TryByteScale(string? unit) => unit?.Trim().ToUpperInvariant() switch
     {
         null or "" or "B" => 1,
         "KB" => 1024,

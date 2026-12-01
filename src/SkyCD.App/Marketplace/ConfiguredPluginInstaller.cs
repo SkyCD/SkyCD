@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -35,7 +36,11 @@ internal sealed class ConfiguredPluginInstaller(
         PluginInstallService installer;
         try
         {
-            installer = ForPath(path);
+            installer = GetSearchInstallers(folders).FirstOrDefault(candidate =>
+                candidate.GetInstallStates().Values.Any(state =>
+                    string.Equals(state.PackageId, request.NormalizedPackageId, StringComparison.OrdinalIgnoreCase)))
+                ?? ForPath(path);
+            path = installer.Layout.PluginRoot;
             foreach (var folder in folders)
             {
                 new PluginInstallLayout(folder, installer.Layout.StagingRoot).EnsureStagingOutsidePluginRoot();
@@ -62,11 +67,10 @@ internal sealed class ConfiguredPluginInstaller(
     public async Task<IReadOnlyList<PluginInstallResult>> ApplyPendingAsync(
         CancellationToken cancellationToken = default)
     {
-        var installer = TryGetConfiguredInstaller();
-        var results = new List<PluginInstallResult>(
-            await legacy.ApplyPendingAsync(cancellationToken).ConfigureAwait(false));
-        if (installer is not null && installer != legacy)
+        var results = new List<PluginInstallResult>();
+        foreach (var installer in GetSearchInstallers(GetConfiguredFolders()))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             results.AddRange(await installer.ApplyPendingAsync(cancellationToken).ConfigureAwait(false));
         }
 
@@ -75,13 +79,12 @@ internal sealed class ConfiguredPluginInstaller(
 
     public IReadOnlyDictionary<string, PluginInstallState> GetInstallStates()
     {
-        var states = new Dictionary<string, PluginInstallState>(legacy.GetInstallStates(),
-            StringComparer.OrdinalIgnoreCase);
-        if (TryGetConfiguredInstaller() is { } installer && installer != legacy)
+        var states = new Dictionary<string, PluginInstallState>(StringComparer.OrdinalIgnoreCase);
+        foreach (var installer in GetSearchInstallers(GetConfiguredFolders()))
         {
             foreach (var (id, state) in installer.GetInstallStates())
             {
-                states[id] = state;
+                states.TryAdd(id, state);
             }
         }
 
@@ -96,14 +99,9 @@ internal sealed class ConfiguredPluginInstaller(
     public Task<PluginInstallResult> UninstallAsync(string pluginId, CancellationToken cancellationToken = default) =>
         ResolveOwner(pluginId).UninstallAsync(pluginId, cancellationToken);
 
-    private PluginInstallService ResolveOwner(string pluginId)
-    {
-        var installer = TryGetConfiguredInstaller();
-        return installer is not null &&
-               installer.GetInstallState(pluginId).Status != PluginInstallOperationStatus.NotInstalled
-            ? installer
-            : legacy;
-    }
+    private PluginInstallService ResolveOwner(string pluginId) =>
+        GetSearchInstallers(GetConfiguredFolders()).FirstOrDefault(installer =>
+            installer.GetInstallState(pluginId).Status != PluginInstallOperationStatus.NotInstalled) ?? legacy;
 
     private static string GetConfiguredPath(string[] folders) =>
         folders.Length == 0 ? Path.Combine(AppContext.BaseDirectory, "Plugins") : folders[0];
@@ -111,11 +109,29 @@ internal sealed class ConfiguredPluginInstaller(
     private string[] GetConfiguredFolders() => (options.GetOrCreateAppOptions().PluginPath ?? string.Empty)
         .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-    private PluginInstallService? TryGetConfiguredInstaller()
+    private IEnumerable<PluginInstallService> GetSearchInstallers(string[] folders)
+    {
+        var seen = new HashSet<PluginInstallService>();
+        var paths = folders.Length == 0 ? [GetConfiguredPath(folders)] : folders;
+        foreach (var path in paths)
+        {
+            if (TryForPath(path) is { } installer && seen.Add(installer))
+            {
+                yield return installer;
+            }
+        }
+
+        if (seen.Add(legacy))
+        {
+            yield return legacy;
+        }
+    }
+
+    private PluginInstallService? TryForPath(string path)
     {
         try
         {
-            return ForPath(GetConfiguredPath(GetConfiguredFolders()));
+            return ForPath(path);
         }
         catch (Exception exception) when (exception is ArgumentException or NotSupportedException or IOException)
         {
