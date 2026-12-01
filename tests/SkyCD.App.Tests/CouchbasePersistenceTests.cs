@@ -75,6 +75,43 @@ public sealed class CouchbasePersistenceTests : IDisposable
         Assert.Equal(AboutDialogViewModel.LoadedAssembliesTabKey, restored.AboutTabKey);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ConfirmUnchangedProperties_PreservesDirtyState(bool wasDirty)
+    {
+        using var provider = new Container();
+        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        var repositories = provider.Resolve<RepositoryManager>();
+        var catalog = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
+        catalog.Save("root", new CatalogDocument
+        {
+            Id = "root",
+            Name = "Root",
+            Type = CatalogDocumentType.Folder
+        });
+        catalog.Save("file", new CatalogDocument
+        {
+            Id = "file",
+            ParentId = "root",
+            Name = "file.txt",
+            Type = CatalogDocumentType.File,
+            Properties = { ["Comment"] = "Already saved" }
+        });
+        using var vm = new MainWindowViewModel(repositories) { IsDirtyDocument = wasDirty };
+        var file = Assert.Single(vm.BrowserItems);
+        Assert.Equal("file", file.Id);
+        vm.PropertiesRequested += (_, args) => args.Complete(true, args.Dialog.Comments);
+
+        vm.OpenPropertiesCommand.Execute(null);
+
+        Assert.Equal(wasDirty, vm.IsDirtyDocument);
+        Assert.Equal(wasDirty, vm.IsSaveEnabled);
+        Assert.False(vm.CanUndo);
+        Assert.Same(file, vm.SelectedBrowserItem);
+        Assert.Equal("Already saved", catalog.Get(file.Id)!.Properties["Comment"]);
+    }
+
     [Fact]
     public void CustomProperties_PersistSettingsAndAcceptedEditsAcrossRepositoryInstances()
     {

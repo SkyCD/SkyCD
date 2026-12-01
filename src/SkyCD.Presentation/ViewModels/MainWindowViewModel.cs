@@ -2230,6 +2230,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         var originalName = dialog.Name;
+        var originalComments = dialog.Comments;
+        var originalSyncMinutes = dialog.InternetSourceSyncMinutes;
         PropertiesRequested?.Invoke(this, new PropertiesDialogRequestedEventArgs
         {
             Dialog = dialog,
@@ -2240,6 +2242,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     return;
                 }
 
+                var changed = false;
                 RunCatalogEdit(LocalizationService.Current.Get(TextKeys.Properties), () =>
                 {
                     if (selectedId is not null)
@@ -2254,20 +2257,25 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                             {
                                 document.Properties[property.Name] = properties[property.Name];
                             }
-                            if (dialog.HasInternetSourceSettings)
+                            if (dialog.HasInternetSourceSettings && dialog.InternetSourceSyncMinutes != originalSyncMinutes)
                             {
                                 document.Properties[InternetSourceRefreshSettings.IntervalKey] = (int)dialog.InternetSourceSyncMinutes;
                             }
-                            if (comments.Length > 0 || document.Properties.ContainsKey("Comment"))
+                            if (!string.Equals(comments, originalComments, StringComparison.Ordinal))
                             {
                                 document.Properties["Comment"] = comments;
                             }
-                            catalogRepository?.Save(document.Id, document);
-                            foreach (var key in previous.Keys.Union(document.Properties.Keys))
+                            if (!previous.SequenceEqual(document.Properties))
                             {
-                                previous.TryGetValue(key, out var oldValue);
-                                document.Properties.TryGetValue(key, out var newValue);
-                                undoManager?.RecordPropertyChange(document, key, oldValue, newValue);
+                                catalogRepository?.Save(document.Id, document);
+                                foreach (var key in previous.Keys.Union(document.Properties.Keys))
+                                {
+                                    previous.TryGetValue(key, out var oldValue);
+                                    document.Properties.TryGetValue(key, out var newValue);
+                                    undoManager?.RecordPropertyChange(document, key, oldValue, newValue);
+                                }
+
+                                changed = true;
                             }
                         }
                     }
@@ -2279,25 +2287,34 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                         if (!oldTagIds.SequenceEqual(newTagIds, StringComparer.Ordinal))
                         {
                             tagService.SetEntryTags(selectedId, newTagIds);
-                            var changed = catalogRepository.Get(selectedId);
-                            if (changed is not null)
+                            var tagged = catalogRepository.Get(selectedId);
+                            if (tagged is not null)
                             {
-                                undoManager?.RecordTagsChange(changed, oldTagIds, newTagIds);
+                                undoManager?.RecordTagsChange(tagged, oldTagIds, newTagIds);
                             }
 
-                            RefreshBrowserItemsForSelection();
-                            RefreshTagsMenuItems();
+                            changed = true;
                         }
                     }
                     if (!string.Equals(dialog.Name, originalName, StringComparison.Ordinal))
                     {
-                        ApplyBrowserItemRenameIfNeeded(dialog, selectedId);
+                        changed |= ApplyBrowserItemRenameIfNeeded(dialog, selectedId);
                     }
-                    commentsByObjectKey[dialog.ObjectKey] = comments;
+
+                    if (!string.Equals(comments, originalComments, StringComparison.Ordinal))
+                    {
+                        commentsByObjectKey[dialog.ObjectKey] = comments;
+                        changed = true;
+                    }
                 });
-                UpdateUndoRedoState();
-                RefreshBrowserItemsForSelection();
-                IsDirtyDocument = true;
+                if (changed)
+                {
+                    UpdateUndoRedoState();
+                    RefreshBrowserItemsForSelection();
+                    RefreshTagsMenuItems();
+                    IsDirtyDocument = true;
+                }
+
                 StatusText = DefaultStatusText;
             }
         });
@@ -4683,14 +4700,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             .FirstOrDefault(entry => string.Equals(entry.Id, itemId, StringComparison.Ordinal));
     }
 
-    private void ApplyBrowserItemRenameIfNeeded(PropertiesDialogViewModel dialog, string? selectedId)
+    private bool ApplyBrowserItemRenameIfNeeded(PropertiesDialogViewModel dialog, string? selectedId)
     {
         var requestedName = dialog.Name.Trim();
         if (selectedId is not null && catalogRepository?.Get(selectedId) is { } stored)
         {
             if (requestedName.Length == 0 || requestedName == stored.Name)
             {
-                return;
+                return false;
             }
             catalogRepository.Save(stored.Id, new CatalogDocument
             {
@@ -4708,11 +4725,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             RefreshTreeNodes();
             RefreshBrowserItemsForSelection();
             SelectedBrowserItem = BrowserItems.FirstOrDefault(item => item.Id == stored.Id);
-            return;
+            return true;
         }
         if (SelectedBrowserItem is null || SelectedTreeNode is null)
         {
-            return;
+            return false;
         }
 
         var nodeKey = SelectedTreeNode.Key;
@@ -4720,13 +4737,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         if (string.IsNullOrWhiteSpace(requestedName) ||
             requestedName.Equals(currentDisplayName, StringComparison.Ordinal))
         {
-            return;
+            return false;
         }
 
         StageBrowserItemRename(nodeKey, currentDisplayName, requestedName);
         RefreshBrowserItemsForSelection();
         SelectedBrowserItem = BrowserItems.FirstOrDefault(item =>
             item.Name.Equals(requestedName, StringComparison.OrdinalIgnoreCase));
+        return true;
     }
 
     private string ResolveOriginalBrowserItemName(string nodeKey, string displayName)
