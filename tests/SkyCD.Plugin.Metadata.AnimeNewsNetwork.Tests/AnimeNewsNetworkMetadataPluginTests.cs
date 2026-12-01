@@ -65,6 +65,50 @@ public class AnimeNewsNetworkMetadataPluginTests
     }
 
     [Fact]
+    public async Task TitleSearch_FetchesTheUniqueDetailPage()
+    {
+        const string searchUrl = "https://www.animenewsnetwork.com/encyclopedia/search.php?query=Cowboy%20Bebop";
+        const string detailUrl = "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=13";
+        var fetcher = new StubFetcher(url => url switch
+        {
+            searchUrl => OnlineMetadataFixtures.Read("ann-search.html"),
+            detailUrl => OnlineMetadataFixtures.Read("ann-encyclopedia.html"),
+            _ => null
+        });
+        IOnlineMetadataSourceCapability plugin = new AnimeNewsNetworkMetadataPlugin(fetcher);
+
+        var result = await plugin.FetchAsync(new OnlineMetadataRequest("Cowboy Bebop", null, "en"),
+            CancellationToken.None);
+
+        Assert.True(result.Succeeded, result.Error);
+        Assert.Equal(detailUrl, result.SourceUrl);
+        Assert.Equal("Cowboy Bebop", result.Facts["Title"]);
+        Assert.Equal([searchUrl, detailUrl], fetcher.Requested);
+    }
+
+    [Theory]
+    [InlineData("Cowboy Bebop", true)]
+    [InlineData("Unmatched Title", false)]
+    public async Task TitleSearch_FailsWithoutAUniqueExactMatch(string query, bool ambiguous)
+    {
+        var body = OnlineMetadataFixtures.Read("ann-search.html");
+        if (ambiguous)
+        {
+            body = body.Replace("</body>", """
+                <a href="/encyclopedia/anime.php?id=9999">Cowboy Bebop</a>
+                </body>
+                """);
+        }
+        var fetcher = new StubFetcher(body);
+        var plugin = new AnimeNewsNetworkMetadataPlugin(fetcher);
+
+        var result = await plugin.FetchAsync(new OnlineMetadataRequest(query, null, "en"), CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Single(fetcher.Requested);
+    }
+
+    [Fact]
     public async Task FetchConvertsFetcherFailureIntoAResult()
     {
         var result = await new AnimeNewsNetworkMetadataPlugin(new StubFetcher(_ => null!))
