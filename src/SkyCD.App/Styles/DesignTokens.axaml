@@ -156,6 +156,7 @@
     <GridLength x:Key="SkyFormLabelWidth">180</GridLength>
     <GridLength x:Key="SkySettingsLabelWidth">140</GridLength>
     <GridLength x:Key="SkyAcpAgentIconColumnWidth">34</GridLength>
+    <GridLength x:Key="SkyMcpToolNameColumnWidth">180</GridLength>
     <GridLength x:Key="SkyMainSidebarWidth">121</GridLength>
     <GridLength x:Key="SkyMainSplitterWidth">3</GridLength>
     <GridLength x:Key="SkyOptionsSidebarWidth">250</GridLength>

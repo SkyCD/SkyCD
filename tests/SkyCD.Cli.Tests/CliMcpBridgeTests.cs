@@ -27,6 +27,7 @@ public sealed class CliMcpBridgeTests
         Assert.All(tools, tool => Assert.StartsWith("http://127.0.0.1:", tool.Url, StringComparison.OrdinalIgnoreCase));
 
         var openTool = Assert.Single(tools, tool => tool.Name.Equals("skycd.open", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains("catalog file", openTool.Description);
         Assert.Equal("Open command result.", openTool.OutputSchema["description"]?.GetValue<string>());
         Assert.NotNull(openTool.OutputSchema["properties"]?["file"]);
     }

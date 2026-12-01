@@ -73,7 +73,7 @@ public partial class MainWindow
         try
         {
             var mcpTools = Application.Current is App app ? await app.GetMcpToolsAsync() : [];
-            e.Dialog.SetMcpTools(mcpTools.Select(tool => (tool.Name, tool.CommandPath)), options.ExposedMcpTools);
+            e.Dialog.SetMcpTools(mcpTools.Select(tool => (tool.Name, tool.CommandPath, tool.Description)), options.ExposedMcpTools);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

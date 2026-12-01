@@ -9,11 +9,11 @@ public sealed class OptionsDialogViewModelMcpToolsTests
 {
     private static readonly string AiGroup = LocalizationService.Current.Get(UiKeys.AiGroup);
 
-    private static readonly (string Name, string CommandPath)[] DiscoveredTools =
+    private static readonly (string Name, string CommandPath, string? Description)[] DiscoveredTools =
     [
-        ("skycd.plugins.list", "plugins list"),
-        ("skycd.open", "open"),
-        ("skycd.fileformats.list", "fileformats list")
+        ("skycd.plugins.list", "plugins list", "Show installed plugins"),
+        ("skycd.open", "open", "Read a catalog file"),
+        ("skycd.fileformats.list", "fileformats list", "Show supported formats")
     ];
 
     [Fact]
@@ -68,10 +68,11 @@ public sealed class OptionsDialogViewModelMcpToolsTests
     {
         var vm = new OptionsDialogViewModel(["English"]);
 
-        vm.SetMcpTools([("skycd.open", "open"), ("SKYCD.OPEN", "open again")], null);
+        vm.SetMcpTools([("skycd.open", "open", null), ("SKYCD.OPEN", "open again", null)], null);
 
         var tool = Assert.Single(vm.McpTools);
         Assert.Equal("open", tool.CommandPath);
+        Assert.Equal("open", tool.Description);
     }
 
     [Fact]
@@ -110,7 +111,7 @@ public sealed class OptionsDialogViewModelMcpToolsTests
     }
 
     [Fact]
-    public void SearchText_FiltersByNameAndCommandPath()
+    public void SearchText_FiltersByNameAndDescription()
     {
         var vm = new OptionsDialogViewModel(["English"]);
         vm.SetMcpTools(DiscoveredTools, null);
@@ -120,6 +121,9 @@ public sealed class OptionsDialogViewModelMcpToolsTests
         var match = Assert.Single(vm.FilteredMcpTools);
         Assert.Equal("skycd.fileformats.list", match.Name);
         Assert.False(vm.ShowNoMatchingMcpTools);
+
+        vm.McpToolSearchText = "catalog file";
+        Assert.Equal("skycd.open", Assert.Single(vm.FilteredMcpTools).Name);
 
         vm.McpToolSearchText = "missing";
 

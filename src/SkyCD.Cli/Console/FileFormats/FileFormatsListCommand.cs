@@ -14,7 +14,7 @@ using SkyCD.SDK.Capabilities.Cli;
 
 namespace SkyCD.Cli.Console.FileFormats;
 
-[Command("list")]
+[Command("list", Description = "List catalog file formats and whether SkyCD can open or save them.")]
 internal sealed class FileFormatsListCommand : ICliPluginCapability
 {
     [DefaultCommand]
