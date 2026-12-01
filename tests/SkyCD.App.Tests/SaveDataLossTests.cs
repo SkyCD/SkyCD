@@ -194,13 +194,13 @@ public sealed class SaveDataLossTests
     {
         using var workspace = new TestWorkspace();
         var service = new CatalogSaveService(new FileFormatManager(CreateProviders()));
-        var target = workspace.GetPath("catalog.txt");
+        var target = workspace.GetPath("catalog.csv");
 
         var confirmed = false;
         var saved = await service.SaveAsync(target, BuildDocuments(), [], preview =>
         {
             confirmed = true;
-            Assert.Equal("Catalog List Text Export (*.txt)", preview.FormatDisplayName);
+            Assert.Equal("SkyCD CSV", preview.FormatDisplayName);
             Assert.NotEmpty(preview.Items);
             return Task.FromResult(false);
         });
@@ -219,7 +219,7 @@ public sealed class SaveDataLossTests
     {
         using var workspace = new TestWorkspace();
         var service = new CatalogSaveService(new FileFormatManager(CreateProviders()));
-        var target = workspace.GetPath("catalog.txt");
+        var target = workspace.GetPath("catalog.csv");
 
         var saved = await service.SaveAsync(target, BuildDocuments(), CatalogScope(), confirmLoss: null);
 
@@ -271,7 +271,7 @@ public sealed class SaveDataLossTests
     {
         using var workspace = new TestWorkspace();
         var service = new CatalogSaveService(new FileFormatManager(CreateProviders()));
-        var target = workspace.GetPath("catalog.txt");
+        var target = workspace.GetPath("catalog.csv");
 
         var scope = CatalogScope();
         var preview = default(CatalogSavePreview);

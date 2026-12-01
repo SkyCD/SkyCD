@@ -16,7 +16,8 @@ internal static class CatalogSavePicker
     public static FilePickerSaveOptions? Create(
         Func<FileFormatManager> ensureFileFormatManager,
         string title,
-        string? allFilesLabel, out IReadOnlyList<FileFormatDescriptor> saveFormats)
+        string? allFilesLabel,
+        out IReadOnlyList<FileFormatDescriptor> saveFormats)
     {
         var manager = ensureFileFormatManager();
         var filters = manager.GetSaveFilters(out saveFormats);
@@ -27,7 +28,9 @@ internal static class CatalogSavePicker
 
         var defaultExtension = saveFormats.Any(format => format.FormatId == "skycd-json")
             ? "json"
-            : manager.GetPreferredSaveExtension();
+            : saveFormats.SelectMany(format => format.Extensions)
+                .Select(extension => extension.Trim().TrimStart('.'))
+                .FirstOrDefault(extension => !string.IsNullOrWhiteSpace(extension)) ?? "scd";
 
         return new FilePickerSaveOptions
         {
