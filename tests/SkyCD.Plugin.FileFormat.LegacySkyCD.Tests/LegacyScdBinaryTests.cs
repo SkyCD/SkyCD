@@ -12,6 +12,38 @@ namespace SkyCD.LegacyFormats.Tests;
 public sealed class LegacyScdBinaryTests
 {
     [Fact]
+    public async Task BinaryRoundTrip_PreservesSiblingFileNamesThatDifferByLeadingSpace()
+    {
+        List<Dictionary<string, object?>> rows =
+        [
+            new() { ["nodeId"] = 1, ["kind"] = "folder", ["name"] = "Archive" },
+            new() { ["nodeId"] = 2, ["parentId"] = 1, ["kind"] = "file", ["name"] = " Cue Sheet.txt", ["sizeBytes"] = 128 },
+            new() { ["nodeId"] = 3, ["parentId"] = 1, ["kind"] = "file", ["name"] = "Cue Sheet.txt", ["sizeBytes"] = 1024 }
+        ];
+        await using var stream = new MemoryStream();
+
+        var write = await new LegacyScdBinaryPlugin().WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "legacy-scd-binary",
+            Target = stream,
+            Payload = rows
+        });
+        Assert.True(write.Success, write.Error);
+        stream.Position = 0;
+
+        var read = await new LegacyScdPlugin().ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "legacy-scd",
+            Source = stream
+        });
+        Assert.True(read.Success, read.Error);
+        var entries = Assert.IsType<LegacyScdCatalog>(read.Payload).Entries;
+        Assert.Equal(3, entries.Count);
+        Assert.Contains(entries, entry => entry.Path == @"Archive\ Cue Sheet.txt" && entry.SizeBytes == 128 && !entry.IsDirectory);
+        Assert.Contains(entries, entry => entry.Path == @"Archive\Cue Sheet.txt" && entry.SizeBytes == 1024 && !entry.IsDirectory);
+    }
+
+    [Fact]
     public async Task BinaryWriteAsync_UsesHistoricalLayoutAndIndependentDecoder()
     {
         var catalog = new LegacyScdCatalog();
