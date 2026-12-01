@@ -7,14 +7,17 @@ using System.Xml.Linq;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
+using SkyCD.Plugin.FileFormat.Access.Export;
 using SkyCD.Plugin.FileFormat.Html.Export;
 using SkyCD.Plugin.FileFormat.Json;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.FileFormat.Markdown.Export;
+using SkyCD.Plugin.FileFormat.PlainText.Export;
 using SkyCD.Plugin.FileFormat.Xml.Export;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.FileFormats;
+using UCanAccess.File;
 using Xunit;
 using SkyCD.TestSupport;
 
@@ -109,6 +112,37 @@ public sealed class ExportFormatTests
         await service.ExportAsync(target, selectedFormatId, BuildDocuments(), scope);
 
         Assert.Contains("Track.mp3", await File.ReadAllTextAsync(target));
+    }
+
+    [Fact]
+    public async Task DesktopExportsIncludeScannedModificationTime()
+    {
+        const string timestamp = "2024-07-14T09:30:45Z";
+        var service = new CatalogSaveService(new FileFormatManager(
+        [
+            new AccessListExportPlugin(), new PlainTextListExportPlugin(),
+            new XmlListExportPlugin(), new XmlCatalogExportPlugin()
+        ]));
+        using var workspace = new TestWorkspace();
+        var documents = BuildDocuments();
+        documents[1].Properties["LastWriteTime"] = timestamp;
+
+        var access = workspace.GetPath("export.mdb");
+        var text = workspace.GetPath("export.txt");
+        var list = workspace.GetPath("list.xml");
+        var catalog = workspace.GetPath("catalog.xml");
+        await service.ExportAsync(access, "skycd-access-list", documents, []);
+        await service.ExportAsync(text, "skycd-txt-list", documents, []);
+        await service.ExportAsync(list, "skycd-xml-list", documents, []);
+        await service.ExportAsync(catalog, "skycd-xml-catalog", documents, []);
+
+        using var database = Database.Open(access, readOnly: true);
+        var table = database.GetTable("ItemList")!;
+        var modifiedIndex = Array.IndexOf(table.Columns.Select(column => column.Name).ToArray(), "Modified");
+        Assert.Contains(table.Rows(), row => Equals(timestamp, row.ToArray()[modifiedIndex]));
+        Assert.Contains("2024-07-14T09:30:45", await File.ReadAllTextAsync(text));
+        Assert.Equal(timestamp, Assert.Single(XDocument.Load(list).Descendants("Modified")).Value);
+        Assert.Equal(timestamp, (string?)Assert.Single(XDocument.Load(catalog).Descendants("File")).Attribute("Date"));
     }
 
     private static List<CatalogDocument> BuildDocuments() =>

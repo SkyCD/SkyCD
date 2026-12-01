@@ -95,8 +95,20 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         string? selectedFormatId,
         IReadOnlyList<CatalogDocument> documents,
         IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
-        CancellationToken cancellationToken = default) =>
-        formats.WriteFileAsync(formats.ResolveExportFormatId(path, selectedFormatId), path,
-            CatalogSaveSnapshot.BuildRows(documents), cancellationToken: cancellationToken,
+        CancellationToken cancellationToken = default)
+    {
+        var formatId = formats.ResolveExportFormatId(path, selectedFormatId);
+        var rows = CatalogSaveSnapshot.BuildRows(documents);
+        foreach (var row in rows)
+        {
+            if (row["properties"] is Dictionary<string, object?> properties
+                && properties.TryGetValue("LastWriteTime", out var modified) && modified is not null)
+            {
+                row["modified"] = modified;
+            }
+        }
+
+        return formats.WriteFileAsync(formatId, path, rows, cancellationToken: cancellationToken,
             catalogScopeItems: catalogScopeItems);
+    }
 }
