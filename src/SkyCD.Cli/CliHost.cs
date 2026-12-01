@@ -76,13 +76,18 @@ public sealed class CliHost(
     private async Task<CliRunResult> TryRunAsync(
         string[] args, CancellationToken cancellationToken, string? requiredCommandPath)
     {
-        using var cliServiceProvider = CreateCliExecutionServiceProvider();
-
         if (args.Length == 0)
         {
             return new CliRunResult { Handled = false, ExitCode = CliExitCodes.Success };
         }
 
+        if (cancellationToken.IsCancellationRequested)
+        {
+            await stderr.WriteLineAsync("Operation cancelled.");
+            return new CliRunResult { Handled = true, ExitCode = CliExitCodes.Cancelled };
+        }
+
+        using var cliServiceProvider = CreateCliExecutionServiceProvider();
         var (jsonOutput, commandTokens) = ExtractJsonFlag(args);
         var routedTokens = ExpandCompositeCommandToken(commandTokens);
 
@@ -635,10 +640,24 @@ public sealed class CliHost(
             var mappedExitCode = System.Enum.IsDefined(typeof(CliExitCodes), exitCode)
                 ? (CliExitCodes)exitCode
                 : CliExitCodes.InvalidArguments;
+            if (mappedExitCode != CliExitCodes.Success)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+
             return mappedExitCode == CliExitCodes.Success
                 ? new ContributionCommandExecutionResult(true, null, null, mappedExitCode)
                 : new ContributionCommandExecutionResult(false, null, $"Plugin command returned {mappedExitCode}.",
                     mappedExitCode);
+        }
+        catch (TargetInvocationException exception) when (exception.InnerException is OperationCanceledException &&
+                                                          cancellationToken.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(exception.InnerException.Message, exception, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (TargetInvocationException exception)
         {
@@ -662,7 +681,11 @@ public sealed class CliHost(
         {
             return await executor(timeoutCts.Token);
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException exception) when (cancellationToken.IsCancellationRequested)
+        {
+            return new ContributionCommandExecutionResult(false, null, exception.Message, CliExitCodes.Cancelled);
+        }
+        catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested)
         {
             return new ContributionCommandExecutionResult(false, null, "Plugin CLI handler timed out after 5 seconds.",
                 CliExitCodes.CommandFailed);
