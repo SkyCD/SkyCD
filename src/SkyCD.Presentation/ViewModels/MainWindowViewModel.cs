@@ -356,9 +356,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         this.collectionRepository = CreateCollectionDocuments(this.catalogRepository);
         this.captureMetadataQueue = OpenSiblingRepository<CaptureMetadataQueueDocument,
             CaptureMetadataQueueRepository>(this.catalogRepository);
-        this.collectionService = this.collectionRepository is not null
-            ? new VirtualCollectionService(this.catalogRepository, this.collectionRepository, () => BuildAdvancedFindMetadata().Lookup, entries => ProjectLocations(entries))
-            : null;
         this.scanTraversalFactory = CreateScanTraversalFactory(this.catalogRepository);
         this.aiScanPolicyFactory = CreateAiScanPolicyFactory(this.catalogRepository);
         this.propertyValueLocalizer =
@@ -372,6 +369,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         mediaPreviewImages = new MediaPreviewImageService(mediaPreviewResolver);
         browserThumbnailProvider = new MediaCacheThumbnailProvider(mediaPreviewResolver, mediaPreviewImages);
         searchFieldProvider = new MediaCacheSearchFieldProvider(mediaCacheStore);
+        this.collectionService = this.collectionRepository is not null
+            ? new VirtualCollectionService(this.catalogRepository, this.collectionRepository,
+                () => BuildAdvancedFindMetadata().Lookup, entries => ProjectLocations(entries), searchFieldProvider)
+            : null;
 
         EnsureSeedData();
         treeNodes.Clear();
@@ -1776,7 +1777,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 RefreshCollectionsMenuItems();
             },
             SelectedTreeNode?.Key,
-            BuildContributedSearchFields());
+            BuildContributedSearchFields(),
+            searchFieldProvider);
     }
 
     private IReadOnlyList<ContributedSearchFieldDefinition> BuildContributedSearchFields() =>
@@ -6519,8 +6521,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         && !string.IsNullOrWhiteSpace(QuickFindQuery);
 
     /// <summary>
-    /// Saves the current quick-find text as a dynamic collection whose name-contains query mirrors
-    /// the quick filter, then opens Options with the Collections page preselected on it.
+    /// Saves the current Quick Find scope and matching criteria as a dynamic collection.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanSaveCurrentSearchAsCollection))]
     private void SaveCurrentSearchAsCollection()
@@ -6533,7 +6534,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         var (collection, created) = collectionService.FindOrCreateSavedSearch(
             LocalizationService.Current.Format(TextKeys.SavedSearchCollectionName, text),
-            BuildNameContainsQuery(text));
+            BuildQuickFindCollectionQuery(text));
         if (created)
         {
             undoManager?.RecordCollectionCreated(collectionRepository, collection);
@@ -6545,6 +6546,40 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         StatusText = LocalizationService.Current.Format(
             created ? TextKeys.CollectionSavedSearchCreated : TextKeys.CollectionSavedSearchOpened, collection.Name);
         ShowOptions(OptionsDialogViewModel.CollectionsCategoryId, collection.Id);
+    }
+
+    private AdvancedCatalogQuery BuildQuickFindCollectionQuery(string text)
+    {
+        var nameQuery = BuildNameContainsQuery(text);
+        if (!SearchWholeCatalog)
+        {
+            return nameQuery with
+            {
+                Scope = new CatalogQueryScope
+                {
+                    RootId = SelectedTreeNode?.Key ?? "library",
+                    IncludeDescendants = false,
+                    ImmediateChildrenOnly = true
+                }
+            };
+        }
+
+        return nameQuery with
+        {
+            SortKey = AdvancedFindSortKey.FullPath,
+            Root = new CatalogQueryGroup
+            {
+                Predicates =
+                [
+                    new AdvancedCatalogPredicate
+                    {
+                        Field = AdvancedCatalogField.QuickFind,
+                        Operator = AdvancedCatalogOperator.Contains,
+                        Value = text
+                    }
+                ]
+            }
+        };
     }
 
     internal static AdvancedCatalogQuery BuildNameContainsQuery(string text) => new()
