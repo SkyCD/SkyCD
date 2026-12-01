@@ -263,6 +263,7 @@ text.CollectionDeleteConfirm: "Ištrinti kolekciją „{0}“?"
 text.SaveCurrentSearchAsCollection: "Įrašyti dabartinę paiešką kaip kolekciją"
 text.SavedSearchCollectionName: "Paieška: {0}"
 text.CollectionSavedSearchCreated: "Išsaugota paieška „{0}“."
+text.CollectionSavedSearchOpened: "Atverta išsaugota paieška „{0}“."
 
 text.AiDescriptionBatchNoTargets: "Pasirinkite bent vieną katalogo failą aprašymams generuoti."
 text.AiDescriptionProvider: "Teikėjas: {0} {1}; apdorojimo vieta: {2}. Vieta nurodyta konfigūracijoje ir nėra patvirtinta privatumo ar sąnaudų garantija."

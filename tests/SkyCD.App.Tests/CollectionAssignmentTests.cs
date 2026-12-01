@@ -18,6 +18,7 @@ using SkyCD.Presentation.Staging;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.TestSupport;
+using SkyCD.UI.Localization;
 using System.Security.Cryptography;
 using System.Threading;
 using Xunit;
@@ -608,6 +609,56 @@ public sealed class CollectionAssignmentTests : IDisposable
     }
 
     [Fact]
+    public async Task SavedSizeSearch_LoadsAndEditsAnExactNumericCriterion()
+    {
+        using var stack = CreateStack();
+        stack.Catalog.Save("lower", new CatalogDocument
+        {
+            Id = "lower",
+            Name = "lower",
+            Type = CatalogDocumentType.File,
+            Size = 9_007_199_254_740_992
+        });
+        stack.Catalog.Save("higher", new CatalogDocument
+        {
+            Id = "higher",
+            Name = "higher",
+            Type = CatalogDocumentType.File,
+            Size = 9_007_199_254_740_993
+        });
+        var collection = stack.Service.CreateDynamicCollection("Exact size", new AdvancedCatalogQuery
+        {
+            Root = new CatalogQueryGroup
+            {
+                Predicates =
+                [
+                    new AdvancedCatalogPredicate
+                    {
+                        Field = AdvancedCatalogField.SizeBytes,
+                        Operator = AdvancedCatalogOperator.Equals,
+                        Value = 9_007_199_254_740_993.0m
+                    }
+                ]
+            }
+        });
+
+        Assert.Equal("higher", Assert.Single(stack.Service.ResolveEntries(collection.Id, out _)).Id);
+
+        using var finder = new AdvancedCatalogFindDialogViewModel(
+            stack.Catalog.GetAll(), savedSearchService: stack.Service);
+        finder.SelectedSavedSearch = collection;
+        finder.LoadSavedSearchCommand.Execute(null);
+        var filter = Assert.Single(finder.Filters);
+        Assert.Equal("9007199254740993.0", filter.ValueText);
+        await finder.SearchAsync();
+        Assert.Equal("higher", Assert.Single(finder.Results).Document.Id);
+
+        filter.ValueText = "9007199254740992 B";
+        finder.UpdateSavedSearchCommand.Execute(null);
+        Assert.Equal("lower", Assert.Single(stack.Service.ResolveEntries(collection.Id, out _)).Id);
+    }
+
+    [Fact]
     public void SavedSearch_MissingScopeDoesNotWidenResults()
     {
         using var stack = CreateStack();
@@ -662,6 +713,41 @@ public sealed class CollectionAssignmentTests : IDisposable
         Assert.Equal(VirtualCollectionKind.Dynamic, restored.Kind);
         Assert.Equal(saved.SavedQueryJson, restored.SavedQueryJson);
         Assert.Equal("file", Assert.Single(stack.Service.ResolveEntries(created.Id, out _)).Id);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SaveCurrentSearchAsCollection_ReopensTheSavedSearchAndKeepsUnrelatedCollections(bool nameTaken)
+    {
+        using var stack = CreateStack();
+        using var viewModel = new MainWindowViewModel(stack.Container.Resolve<RepositoryManager>());
+        viewModel.QuickFindQuery = "Trips";
+        var defaultName = LocalizationService.Current.Format(TextKeys.SavedSearchCollectionName, "Trips");
+        var existing = nameTaken ? stack.Service.CreateCollection(defaultName) : null;
+        OptionsDialogRequestedEventArgs? request = null;
+        viewModel.OptionsRequested += (_, args) => request = args;
+
+        viewModel.SaveCurrentSearchAsCollectionCommand.Execute(null);
+
+        var collection = Assert.Single(stack.Service.GetCollections(), item => item.Kind == VirtualCollectionKind.Dynamic);
+        Assert.Equal(nameTaken ? $"{defaultName} 2" : defaultName, collection.Name);
+        Assert.Equal(collection.Id, request?.Dialog.CollectionsPage?.SelectedCollection?.Id);
+        Assert.True(viewModel.IsDirtyDocument);
+        viewModel.IsDirtyDocument = false;
+        request = null;
+
+        viewModel.SaveCurrentSearchAsCollectionCommand.Execute(null);
+
+        Assert.Equal(collection.Id, request?.Dialog.CollectionsPage?.SelectedCollection?.Id);
+        Assert.Equal(collection.Id, Assert.Single(stack.Service.GetCollections(),
+            item => item.Kind == VirtualCollectionKind.Dynamic).Id);
+        Assert.False(viewModel.IsDirtyDocument);
+
+        await viewModel.UndoCommand.ExecuteAsync(null);
+
+        Assert.DoesNotContain(stack.Service.GetCollections(), item => item.Kind == VirtualCollectionKind.Dynamic);
+        Assert.Equal(existing?.Id, stack.Collections.FindByName(defaultName)?.Id);
     }
 
     [Fact]
