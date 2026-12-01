@@ -1,7 +1,12 @@
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.App.Views;
+using SkyCD.Documents;
+using SkyCD.Documents.Enum;
+using SkyCD.Plugin.FileFormat.LegacySkyCD;
+using SkyCD.TestSupport;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.Runtime.Managers;
 using Xunit;
@@ -28,9 +33,8 @@ public sealed class CatalogSavePickerTests
                 readinessGuardInvoked = true;
                 return syncedManager;
             },
-            saveAs: true,
             title: "Save catalog as",
-            allFilesLabel: "All files");
+            allFilesLabel: "All files", out _);
 
         Assert.True(readinessGuardInvoked);
         Assert.Empty(hostContainerManager.GetSaveFormats());
@@ -50,9 +54,8 @@ public sealed class CatalogSavePickerTests
     {
         var options = CatalogSavePicker.Create(
             ensureFileFormatManager: () => new FileFormatManager([]),
-            saveAs: true,
             title: "Save catalog as",
-            allFilesLabel: "All files");
+            allFilesLabel: "All files", out _);
 
         Assert.Null(options);
     }
@@ -62,12 +65,51 @@ public sealed class CatalogSavePickerTests
     {
         var options = CatalogSavePicker.Create(
             ensureFileFormatManager: () => new FileFormatManager([new FakeWritablePlugin("alpha", "Alpha", ".a")]),
-            saveAs: false,
             title: "Save catalog",
-            allFilesLabel: null);
+            allFilesLabel: null, out _);
 
         var fileTypes = Assert.Single(options!.FileTypeChoices!);
         Assert.Equal("Alpha", fileTypes.Name);
+    }
+
+    [Theory]
+    [InlineData("legacy-scd", false)]
+    [InlineData("legacy-scd-binary", true)]
+    public async Task SaveAs_UsesTheSelectedScdWriter(string formatId, bool binary)
+    {
+        var manager = new FileFormatManager([new LegacyScdPlugin(), new LegacyScdBinaryPlugin()]);
+        var options = CatalogSavePicker.Create(() => manager, "Save catalog as", "All files", out var formats);
+        Assert.NotNull(options);
+        var index = formats.ToList().FindIndex(format => format.FormatId == formatId);
+        var selectedFileType = options.FileTypeChoices!.ElementAt(index);
+        var selectedFormatId = CatalogSavePicker.ResolveSelectedFormatId(options, formats, selectedFileType);
+        Assert.Equal(formatId, selectedFormatId);
+        Assert.Null(CatalogSavePicker.ResolveSelectedFormatId(options, formats, options.FileTypeChoices!.Last()));
+
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("Archive.scd");
+        CatalogDocument[] documents =
+        [
+            new() { Id = "folder", Name = "Folder", Type = CatalogDocumentType.Folder },
+            new() { Id = "file", ParentId = "folder", Name = "Track.mp3", Type = CatalogDocumentType.File, Size = 10 }
+        ];
+        documents[1].Properties["Dimensions"] = "4000 × 3000";
+        string? assessedFormat = null;
+
+        var saved = await new CatalogSaveService(manager).SaveAsync(target, documents, [], preview =>
+        {
+            assessedFormat = preview.FormatDisplayName;
+            return Task.FromResult(true);
+        }, selectedFormatId: selectedFormatId);
+
+        Assert.True(saved);
+        Assert.Equal(formats[index].DisplayName, assessedFormat);
+        var bytes = await File.ReadAllBytesAsync(target);
+        Assert.Equal(binary, bytes.Take(14).SequenceEqual("# SkyCD File\r\n"u8.ToArray()));
+        if (!binary)
+        {
+            Assert.Contains("Track.mp3", await File.ReadAllTextAsync(target));
+        }
     }
 
     private sealed class FakeWritablePlugin(string formatId, string displayName, params string[] extensions)

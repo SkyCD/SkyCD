@@ -82,6 +82,18 @@ public sealed partial class LocalizationService
 
                         foreach (var pair in values.Where(pair => !pair.Key.StartsWith('_') && !string.IsNullOrWhiteSpace(pair.Value)))
                         {
+                            if (target.TryGetValue(pair.Key, out var previousValue))
+                            {
+                                var key = (culture.Name, pair.Key);
+                                if (!overriddenCoreValues.TryGetValue(key, out var overwritten))
+                                {
+                                    overwritten = new Stack<string>();
+                                    overriddenCoreValues.Add(key, overwritten);
+                                }
+
+                                overwritten.Push(previousValue);
+                            }
+
                             target[pair.Key] = pair.Value;
                         }
                     }

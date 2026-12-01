@@ -86,7 +86,7 @@ public partial class MainWindow
         e.Dialog.SetPluginMarketplace(pluginMarketplaceService);
         e.Dialog.SetPluginUninstaller(pluginUninstaller);
         e.Dialog.RefreshAfterMarketplaceInstallAsync = () => ScanPluginsAsync(e.Dialog,
-            PluginRuntimeSynchronizer.ResolveDiscoveryPath(appOptionsRepository.GetOrCreateAppOptions().PluginPath),
+            appOptionsRepository.GetOrCreateAppOptions().PluginPath,
             CancellationToken.None, refreshRuntimeConsumers: true);
         e.Dialog.SetPluginPathBrowser(() => RunUiActionAsync(() => e.Dialog.BrowsePluginPathAsync(PickPluginFolderAsync)));
         // Discovery is the dialog's only slow dependency: it runs off the UI thread on commit only.
@@ -404,9 +404,7 @@ public partial class MainWindow
                 // The tree walk and metadata reads are the slow part and leave live plugin state alone;
                 // the swap below stays on the UI thread with the list it rebuilds.
                 var discovery = await Task.Run(
-                    () => pluginManager.BuildDiscovery(
-                        PluginRuntimeSynchronizer.IncludeLegacyMarketplaceFolder(pluginPath),
-                        hostVersionProvider.Current, cancellationToken),
+                    () => pluginRuntimeSynchronizer.BuildDiscovery(pluginPath, cancellationToken),
                     cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 pluginManager.ApplyDiscovery(discovery);

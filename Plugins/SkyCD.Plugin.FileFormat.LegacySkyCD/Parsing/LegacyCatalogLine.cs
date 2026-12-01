@@ -7,7 +7,7 @@ namespace SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 /// <summary>Line grammar shared by the legacy text and compressed-text catalogs.</summary>
 internal static class LegacyCatalogLine
 {
-    private static readonly Regex SizePrefix = new(@"^\[(?<size>[^\]]+)\]\s*(?<path>.*)$", RegexOptions.Compiled);
+    private static readonly Regex SizePrefix = new(@"^\[(?<size>[^\]]+)\][ \t]?(?<path>.*)$", RegexOptions.Compiled);
 
     public static bool IsIgnored(string line) =>
         string.IsNullOrWhiteSpace(line) || line.TrimStart().StartsWith("#", StringComparison.Ordinal);
@@ -18,13 +18,13 @@ internal static class LegacyCatalogLine
         var sizeMatch = SizePrefix.Match(path[segmentStart..]);
         if (sizeMatch.Success && LegacyScdSize.TryParse(sizeMatch.Groups["size"].Value, out var parsedBytes))
         {
-            return new LegacyCatalogLineEntry(path[..segmentStart] + sizeMatch.Groups["path"].Value.Trim(), parsedBytes,
+            return new LegacyCatalogLineEntry(path[..segmentStart] + sizeMatch.Groups["path"].Value.TrimEnd(), parsedBytes,
                 false);
         }
 
         var prefix = SizePrefix.Match(path);
         if (prefix.Success && LegacyScdSize.TryParse(prefix.Groups["size"].Value, out var prefixBytes))
-            return new LegacyCatalogLineEntry(prefix.Groups["path"].Value.Trim(), prefixBytes, false);
+            return new LegacyCatalogLineEntry(prefix.Groups["path"].Value.TrimEnd(), prefixBytes, false);
 
         return new LegacyCatalogLineEntry(path, null, true);
     }

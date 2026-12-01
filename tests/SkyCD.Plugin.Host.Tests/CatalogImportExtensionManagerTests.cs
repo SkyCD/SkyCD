@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Plugins;
 using SkyCD.Plugin.Host.Catalog;
 using Xunit;
 
@@ -40,6 +41,93 @@ public class CatalogImportExtensionManagerTests
         Assert.DoesNotContain("late", result.Warnings);
         Assert.Contains("fast", result.Warnings);
         Assert.Equal(2, result.AffectedEntries);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RunAsync_ContinuesWhileNonCooperativeHookIsStillRunning(bool blocksBeforeReturningTask)
+    {
+        var pending = new TaskCompletionSource<ImportOutcome?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reported = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var slow = new CallbackImportCapability(_ =>
+        {
+            started.SetResult();
+            return blocksBeforeReturningTask
+                ? Task.FromResult(pending.Task.GetAwaiter().GetResult())
+                : pending.Task;
+        });
+        var fast = new FakeImportCapability(new ImportOutcome(["fast"], 2));
+        var manager = new CatalogImportExtensionManager([slow, fast]);
+
+        void Capture(PluginFailure failure)
+        {
+            if (failure.Operation == "import")
+            {
+                reported.TrySetResult();
+            }
+        }
+
+        PluginFailure.Reported += Capture;
+        try
+        {
+            var run = Task.Run(() => manager.RunAsync(Entries(), TimeSpan.FromMilliseconds(250)));
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var result = await run.WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.False(pending.Task.IsCompleted);
+            Assert.True(reported.Task.IsCompleted);
+            Assert.Equal(["fast"], result.Warnings);
+            Assert.Equal(2, result.AffectedEntries);
+        }
+        finally
+        {
+            PluginFailure.Reported -= Capture;
+            pending.TrySetResult(new ImportOutcome(["late"], 99));
+        }
+    }
+
+    [Fact]
+    public async Task RunAsync_CallerCancellationStopsWaitingAndSkipsSubsequentHooks()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pending = new TaskCompletionSource<ImportOutcome?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var followingCalls = 0;
+        var slow = new CallbackImportCapability(_ =>
+        {
+            started.SetResult();
+            return pending.Task;
+        });
+        var following = new CallbackImportCapability(_ =>
+        {
+            Interlocked.Increment(ref followingCalls);
+            return Task.FromResult<ImportOutcome?>(null);
+        });
+        var manager = new CatalogImportExtensionManager([slow, following]);
+        try
+        {
+            var run = manager.RunAsync(Entries(), Timeout.InfiniteTimeSpan, cancellation.Token);
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            cancellation.Cancel();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(TimeSpan.FromSeconds(5)));
+            Assert.False(pending.Task.IsCompleted);
+            Assert.Equal(0, followingCalls);
+        }
+        finally
+        {
+            pending.TrySetResult(null);
+        }
+    }
+
+    private sealed class CallbackImportCapability(Func<CancellationToken, Task<ImportOutcome?>> callback)
+        : ICatalogImportPluginCapability
+    {
+        public Task<ImportOutcome?> OnEntriesImportedAsync(
+            IReadOnlyList<CatalogEntry> entries, CancellationToken cancellationToken = default) =>
+            callback(cancellationToken);
     }
 
     private sealed class FakeImportCapability(ImportOutcome? outcome = null, int delayMs = 0, bool throws = false)

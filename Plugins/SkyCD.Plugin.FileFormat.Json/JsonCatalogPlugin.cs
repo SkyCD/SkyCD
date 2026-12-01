@@ -22,7 +22,7 @@ public sealed class JsonCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
             CanRead: true,
             CanWrite: true);
 
-    public bool PreservesCatalogScope => true;
+    public bool PreservesCatalogScope => false;
 
     public FileFormatDataLossAssessment AssessDataLoss(FileFormatDataLossRequest request) =>
         new(FileFormatDataLossAssessmentBuilder.AssessEntries(request, FileFormatEntryFieldSupport.All));
@@ -36,6 +36,24 @@ public sealed class JsonCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
             var json = await reader.ReadToEndAsync(cancellationToken);
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
+
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return new FileFormatReadResult { Success = false, Error = "JSON catalog envelope must be an object." };
+            }
+
+            var propertyNames = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var property in root.EnumerateObject())
+            {
+                if (!propertyNames.Add(property.Name))
+                {
+                    return new FileFormatReadResult
+                    {
+                        Success = false,
+                        Error = $"JSON catalog envelope contains duplicate property '{property.Name}'."
+                    };
+                }
+            }
 
             if (!root.TryGetProperty("schemaVersion", out var schemaElement) ||
                 !schemaElement.ValueKind.Equals(JsonValueKind.String))
@@ -92,11 +110,6 @@ public sealed class JsonCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
                 ["schemaVersion"] = SchemaVersion,
                 ["payload"] = request.Payload
             };
-            if (request.CatalogScopeItems.Count > 0)
-            {
-                envelope["catalogScope"] = request.CatalogScopeItems;
-            }
-
             await JsonSerializer.SerializeAsync(
                 request.Target,
                 envelope,

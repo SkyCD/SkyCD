@@ -95,7 +95,7 @@ public class LegacyScdPluginTests
     {
         var plugin = new LegacyScdPlugin();
         var catalog = new LegacyScdCatalog();
-        catalog.Entries.Add(new LegacyScdEntry { Path = @"[Disk]\Folder\File.txt", SizeBytes = 1200 });
+        catalog.Entries.Add(new LegacyScdEntry { Path = @"[Disk]\Folder\  File.txt", SizeBytes = 1200 });
         catalog.Entries.Add(new LegacyScdEntry { Path = @"[Disk]\Readme.md" });
 
         await using var writeStream = new MemoryStream();
@@ -119,7 +119,7 @@ public class LegacyScdPluginTests
         var parsed = Assert.IsType<LegacyScdCatalog>(read.Payload);
         Assert.Equal(2, parsed.Entries.Count);
         Assert.Equal(1200, parsed.Entries[0].SizeBytes);
-        Assert.Equal(@"[Disk]\Folder\File.txt", parsed.Entries[0].Path);
+        Assert.Equal(@"[Disk]\Folder\  File.txt", parsed.Entries[0].Path);
     }
 
     [Fact]

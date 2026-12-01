@@ -84,6 +84,15 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
                     continue;
                 }
 
+                if (trimmedLine.StartsWith('{'))
+                {
+                    return new FileFormatReadResult
+                    {
+                        Success = false,
+                        Error = $"Line {lineNumber}: Invalid JSON record."
+                    };
+                }
+
                 if (!LooksLikeLegacyRecord(trimmedLine))
                 {
                     continue;
@@ -342,6 +351,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             ["size"] = entry.SizeBytes,
             ["childrenCount"] = 0L,
             ["properties"] = entry.PropertiesXml,
+            ["contentsState"] = entry.ContentsState,
             // Compatibility
             ["legacyType"] = entry.Type,
             ["applicationId"] = string.IsNullOrWhiteSpace(entry.ApplicationId) ? Guid.Empty.ToString() : entry.ApplicationId
@@ -439,26 +449,25 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             Name = GetString(row, "name"),
             ParentId = GetString(row, "parentId", defaultValue: "-1"),
             Type = GetString(row, "legacyType", defaultValue: DenormalizeLegacyType(normalizedType)),
-            PropertiesXml = SerializeProperties(row),
+            PropertiesXml = SerializeProperties(row.GetValueOrDefault("properties"), GetString(row, "propertiesXml")),
             SizeBytes = GetLong(row, "size", "sizeBytes"),
+            ContentsState = GetString(row, "contentsState"),
             ApplicationId = GetString(row, "applicationId", defaultValue: Guid.Empty.ToString())
         };
     }
 
-    private static string SerializeProperties(Dictionary<string, object?> row)
+    private static string SerializeProperties(object? raw, string fallback)
     {
-        if (!row.TryGetValue("properties", out var raw) || raw is null)
-        {
-            return GetString(row, "propertiesXml");
-        }
-
         switch (raw)
         {
             case string text:
                 return text;
+            case JsonElement { ValueKind: JsonValueKind.String } jsonText:
+                return jsonText.GetString() ?? fallback;
             case JsonElement { ValueKind: JsonValueKind.Object } element:
                 return SerializeProperties(element.EnumerateObject()
-                    .ToDictionary(property => property.Name, property => (object?)property.Value.ToString(), KeyComparer));
+                    .ToDictionary(property => property.Name, property => (object?)property.Value.ToString(), KeyComparer),
+                    fallback);
             case IDictionary dictionary:
                 var root = new XElement("properties");
                 foreach (DictionaryEntry entry in dictionary)
@@ -474,7 +483,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
                 return root.ToString(SaveOptions.DisableFormatting);
         }
 
-        return GetString(row, "propertiesXml");
+        return fallback;
     }
 
     private static LegacyAscdEntry FromJsonDocument(JsonElement element)
@@ -487,8 +496,11 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             Name = ReadJsonString(element, "name") ?? string.Empty,
             ParentId = ReadJsonString(element, "parentId") ?? "-1",
             Type = ReadJsonString(element, "legacyType") ?? DenormalizeLegacyType(normalizedType),
-            PropertiesXml = ReadJsonString(element, "properties") ?? ReadJsonString(element, "propertiesXml") ?? string.Empty,
+            PropertiesXml = SerializeProperties(
+                element.TryGetProperty("properties", out var properties) ? properties : null,
+                ReadJsonString(element, "propertiesXml") ?? string.Empty),
             SizeBytes = ReadJsonLong(element, "size") ?? ReadJsonLong(element, "sizeBytes") ?? 0L,
+            ContentsState = ReadJsonString(element, "contentsState"),
             ApplicationId = ReadJsonString(element, "applicationId") ?? Guid.Empty.ToString()
         };
     }

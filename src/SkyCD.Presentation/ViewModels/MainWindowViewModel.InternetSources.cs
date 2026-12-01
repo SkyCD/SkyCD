@@ -31,7 +31,7 @@ public partial class MainWindowViewModel
 
         folder.Properties[InternetSourceRefreshSettings.EnabledKey] = !InternetSourceRefreshSettings.IsEnabled(folder);
         PersistAccountDocument(folder);
-        IsDirtyDocument = true;
+        MarkCatalogEdited(isUndoRecorded: false);
         RefreshFeatureContextMenus();
     }
 
@@ -106,7 +106,7 @@ public partial class MainWindowViewModel
             DatabaseGate.InBatch(repository.Collection.Database, Apply);
         }
 
-        IsDirtyDocument = true;
+        MarkCatalogEdited(isUndoRecorded: false);
         RefreshTreeNodes();
         RefreshBrowserItemsForSelection();
     }

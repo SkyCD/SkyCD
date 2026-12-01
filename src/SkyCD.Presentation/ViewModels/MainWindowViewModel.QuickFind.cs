@@ -165,7 +165,9 @@ public partial class MainWindowViewModel
     }
 
     private static CatalogDocument[] FilterBrowserItems(IEnumerable<CatalogDocument> items, string query) =>
-        items.Where(item => item.Name.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+        items.Where(item =>
+            item.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            item.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
 
     private void SetQuickFindCount(int count) => QuickFindStatus = count == 0
         ? LocalizationService.Current.Get(TextKeys.FindNoMatches)
