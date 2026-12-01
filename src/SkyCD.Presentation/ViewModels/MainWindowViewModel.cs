@@ -5350,10 +5350,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        if (catalogFeatures?.GetEntryCommands().Any(command => command.AppliesTo is not null
-            && command.CommandId.Equals(commandId, StringComparison.OrdinalIgnoreCase)) == true)
+        var owner = menuExtensionManager.GetCommandOwner(commandId) as ICatalogFeaturePluginCapability;
+        var features = catalogFeatures;
+        if (owner is not null && features?.GetOwnedEntryCommand(owner, commandId) is { AppliesTo: not null } entryCommand)
         {
-            await ExecuteFeatureEntryCommandAsync(commandId);
+            await features.ExecuteOwnedEntryCommandAsync(owner, entryCommand.CommandId, GetFeatureSelection());
             return;
         }
 
@@ -5823,6 +5824,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         string.Equals(location, "Tools", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(location, "File", StringComparison.OrdinalIgnoreCase);
 
+    private bool IsPluginMenuEntryCommandEnabled(string commandId) =>
+        menuExtensionManager.GetCommandOwner(commandId) is not ICatalogFeaturePluginCapability owner
+        || catalogFeatures?.GetOwnedEntryCommand(owner, commandId) is not { AppliesTo: not null } command
+        || CanExecuteFeatureCommand(command);
+
     private IReadOnlyList<MainMenuItemViewModel> BuildFeatureMenuGroups()
     {
         var groups = menuExtensionManager.GetMenuContributions()
@@ -5848,9 +5854,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     {
                         Key = contribution.CommandId,
                         Header = contribution.Title,
-                        IsEnabled = catalogFeatures?.GetEntryCommands().FirstOrDefault(command =>
-                            command.CommandId.Equals(contribution.CommandId, StringComparison.OrdinalIgnoreCase)) is not { AppliesTo: not null } command
-                            || CanExecuteFeatureCommand(command),
+                        IsEnabled = IsPluginMenuEntryCommandEnabled(contribution.CommandId),
                         Command = new RelayCommand(() => _ = ExecutePluginMenuCommandAsync(contribution.CommandId))
                     })
                 ]
