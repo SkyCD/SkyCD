@@ -13,6 +13,41 @@ namespace SkyCD.Plugin.Host.Tests;
 
 public class JsonCatalogPluginTests
 {
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task ReadAsync_DistinguishesInvalidUtf8FromLiteralReplacementCharacter(bool withBom, bool validUtf8)
+    {
+        var name = validUtf8 ? "Invoice Caf\uFFFD.pdf" : "Invoice Café.pdf";
+        var json = $$"""
+                     {"schemaVersion":"skycd.catalog.v1","payload":[{"nodeId":"1","kind":"file","name":"{{name}}"}]}
+                     """;
+        var encoding = validUtf8 ? Encoding.UTF8 : Encoding.Latin1;
+        var bytes = (withBom ? Encoding.UTF8.GetPreamble() : []).Concat(encoding.GetBytes(json)).ToArray();
+        await using var source = new MemoryStream(bytes);
+
+        var result = await new JsonCatalogPlugin().ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "skycd-json",
+            Source = source
+        });
+
+        if (validUtf8)
+        {
+            Assert.True(result.Success, result.Error);
+            var payload = Assert.IsType<JsonElement>(result.Payload);
+            Assert.Equal(name, payload[0].GetProperty("name").GetString());
+        }
+        else
+        {
+            Assert.False(result.Success);
+            Assert.Contains("invalid UTF-8", result.Error, StringComparison.Ordinal);
+            Assert.Null(result.Payload);
+        }
+    }
+
     [Fact]
     public void GetOpenAndSaveFormats_ExposesJsonPluginMetadata()
     {
