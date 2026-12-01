@@ -124,6 +124,24 @@ public sealed class ContactVCardTests
         Assert.Equal("Long note", contact.Comments);
     }
 
+    [Theory]
+    [InlineData("EMAIL")]
+    [InlineData("item1.EMAIL")]
+    public void Parse_PreservesEmailWhenAParameterContainsADot(string property)
+    {
+        var text = $"""
+                    BEGIN:VCARD
+                    VERSION:3.0
+                    FN:Jane Doe
+                    {property};TYPE=INTERNET;X-LABEL=work.example:jane@example.com
+                    END:VCARD
+                    """;
+
+        var contact = Assert.Single(VCardCodec.Parse(text));
+
+        Assert.Equal("jane@example.com", contact.Email);
+    }
+
     [Fact]
     public void Parse_HandlesMultipleCardsAndGroupedProperties()
     {
