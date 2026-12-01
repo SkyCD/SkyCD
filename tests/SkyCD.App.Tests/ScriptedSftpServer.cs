@@ -29,6 +29,7 @@ internal sealed class ScriptedSftpServer : IDisposable
     private readonly SshServer server;
     private readonly TestWorkspace workspace = new();
     private readonly string rootPath;
+    private readonly Dictionary<string, string> links = new(StringComparer.Ordinal);
     private readonly object gate = new();
     private int userAuthAttempts;
     private bool sawPublicKeyAuth;
@@ -130,6 +131,8 @@ internal sealed class ScriptedSftpServer : IDisposable
     /// <summary>Creates a directory below the root.</summary>
     public void SeedDirectory(string remotePath) => Directory.CreateDirectory(ToLocalPath(remotePath));
 
+    public void SeedLink(string path, string target) => links.Add(path, target);
+
     /// <summary>Stops the server and drops all live sessions, simulating an interrupted connection.</summary>
     public void StopAbruptly()
     {
@@ -224,7 +227,7 @@ internal sealed class ScriptedSftpServer : IDisposable
         }
 
         e.Agreed = true;
-        var sftp = new SftpSubsystem(rootPath, bytes => e.Channel.SendData(bytes));
+        var sftp = new SftpSubsystem(rootPath, links, bytes => e.Channel.SendData(bytes));
         e.Channel.DataReceived += (_, data) => sftp.OnData(data);
         e.Channel.CloseReceived += (_, _) =>
         {
@@ -306,6 +309,7 @@ internal sealed class ScriptedSftpServer : IDisposable
         private const byte FxpReaddir = 12;
         private const byte FxpRealpath = 16;
         private const byte FxpStat = 17;
+        private const byte FxpReadlink = 19;
         private const byte FxpStatus = 101;
         private const byte FxpHandle = 102;
         private const byte FxpName = 104;
@@ -329,9 +333,12 @@ internal sealed class ScriptedSftpServer : IDisposable
         private byte[]? pending;
         private int nextHandle;
 
-        public SftpSubsystem(string rootPath, Action<byte[]> send)
+        private readonly IReadOnlyDictionary<string, string> links;
+
+        public SftpSubsystem(string rootPath, IReadOnlyDictionary<string, string> links, Action<byte[]> send)
         {
             this.rootPath = rootPath;
+            this.links = links;
             this.send = send;
         }
 
@@ -409,7 +416,10 @@ internal sealed class ScriptedSftpServer : IDisposable
                     break;
                 case FxpLstat:
                 case FxpStat:
-                    HandleStat(reader);
+                    HandleStat(reader, type == FxpStat);
+                    break;
+                case FxpReadlink:
+                    HandleReadLink(reader);
                     break;
                 case FxpFstat:
                     HandleFStat(reader);
@@ -434,16 +444,33 @@ internal sealed class ScriptedSftpServer : IDisposable
         {
             var requestId = reader.ReadUInt32();
             var remotePath = reader.ReadString(Encoding.UTF8);
+            SendName(requestId, CanonicalizeRemote(remotePath));
+        }
+
+        private void HandleReadLink(SshDataReader reader)
+        {
+            var requestId = reader.ReadUInt32();
+            var remotePath = CanonicalizeRemote(reader.ReadString(Encoding.UTF8));
+            if (links.TryGetValue(remotePath, out var target))
+            {
+                SendName(requestId, target);
+            }
+            else
+            {
+                SendStatus(requestId, SsH_Fx_NoSuchFile);
+            }
+        }
+
+        private void SendName(uint requestId, string name) =>
             Send(writer =>
             {
                 writer.Write(FxpName);
                 writer.Write(requestId);
                 writer.Write(1u);
-                writer.Write(CanonicalizeRemote(remotePath), Encoding.UTF8);
+                writer.Write(name, Encoding.UTF8);
                 writer.Write(string.Empty, Encoding.UTF8);
-                writer.Write(0u); // the entry attributes are not consumed by the client
+                writer.Write(0u);
             });
-        }
 
         private void HandleOpenDir(SshDataReader reader)
         {
@@ -456,10 +483,19 @@ internal sealed class ScriptedSftpServer : IDisposable
                 return;
             }
 
-            var entries = new List<KeyValuePair<string, FileSystemInfo>>();
+            var entries = new List<KeyValuePair<string, FileSystemInfo?>>();
             foreach (var info in new DirectoryInfo(local).EnumerateFileSystemInfos())
             {
-                entries.Add(new KeyValuePair<string, FileSystemInfo>(info.Name, info));
+                entries.Add(new KeyValuePair<string, FileSystemInfo?>(info.Name, info));
+            }
+
+            var prefix = CanonicalizeRemote(remotePath).TrimEnd('/') + "/";
+            foreach (var link in links.Keys)
+            {
+                if (link.StartsWith(prefix, StringComparison.Ordinal) && link.IndexOf('/', prefix.Length) < 0)
+                {
+                    entries.Add(new KeyValuePair<string, FileSystemInfo?>(link[prefix.Length..], null));
+                }
             }
 
             var handle = Interlocked.Increment(ref nextHandle).ToString();
@@ -477,6 +513,12 @@ internal sealed class ScriptedSftpServer : IDisposable
             var requestId = reader.ReadUInt32();
             var handle = reader.ReadString(Encoding.UTF8);
             if (!handles.TryGetValue(handle, out var state) || state.Entries is null || state.ListingSent)
+            {
+                SendStatus(requestId, SsH_Fx_Eof);
+                return;
+            }
+
+            if (state.Entries.Count == 0)
             {
                 SendStatus(requestId, SsH_Fx_Eof);
                 return;
@@ -505,10 +547,28 @@ internal sealed class ScriptedSftpServer : IDisposable
             SendStatus(requestId, SsH_Fx_Ok);
         }
 
-        private void HandleStat(SshDataReader reader)
+        private void HandleStat(SshDataReader reader, bool followLinks)
         {
             var requestId = reader.ReadUInt32();
             var remotePath = reader.ReadString(Encoding.UTF8);
+            remotePath = CanonicalizeRemote(remotePath);
+            for (var depth = 0; links.TryGetValue(remotePath, out var target); depth++)
+            {
+                if (!followLinks)
+                {
+                    SendAttrs(requestId, null);
+                    return;
+                }
+
+                if (depth == 40)
+                {
+                    SendStatus(requestId, SsH_Fx_NoSuchFile);
+                    return;
+                }
+
+                remotePath = CanonicalizeRemote(target.StartsWith('/') ? target : remotePath[..(remotePath.LastIndexOf('/') + 1)] + target);
+            }
+
             var info = ResolveFileSystemInfo(ToLocalPath(remotePath));
             if (info is null)
             {
@@ -549,7 +609,7 @@ internal sealed class ScriptedSftpServer : IDisposable
             return File.Exists(localPath) ? new FileInfo(localPath) : null;
         }
 
-        private void SendAttrs(uint requestId, FileSystemInfo info) =>
+        private void SendAttrs(uint requestId, FileSystemInfo? info) =>
             Send(writer =>
             {
                 writer.Write(FxpAttrs);
@@ -557,8 +617,18 @@ internal sealed class ScriptedSftpServer : IDisposable
                 WriteAttrs(writer, info);
             });
 
-        private static void WriteAttrs(SshDataWriter writer, FileSystemInfo info)
+        private static void WriteAttrs(SshDataWriter writer, FileSystemInfo? info)
         {
+            if (info is null)
+            {
+                writer.Write(SftpAttrSize | SftpAttrPermissions | SftpAttrAcModTime);
+                writer.Write(1ul);
+                writer.Write(0xA1FFu);
+                writer.Write(0u); // access time
+                writer.Write(0u); // modification time
+                return;
+            }
+
             var isDirectory = (info.Attributes & FileAttributes.Directory) != 0;
             var size = !isDirectory && info is FileInfo file ? file.Length : 0L;
             writer.Write(SftpAttrSize | SftpAttrPermissions | SftpAttrAcModTime);
@@ -616,7 +686,7 @@ internal sealed class ScriptedSftpServer : IDisposable
         {
             public string LocalPath { get; init; } = string.Empty;
 
-            public List<KeyValuePair<string, FileSystemInfo>>? Entries { get; init; }
+            public List<KeyValuePair<string, FileSystemInfo?>>? Entries { get; init; }
 
             public bool ListingSent { get; set; }
         }
