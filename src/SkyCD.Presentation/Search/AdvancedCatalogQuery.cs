@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 using SkyCD.Documents.Enum;
 
 namespace SkyCD.Presentation.Search;
@@ -53,6 +54,10 @@ public sealed record CatalogQueryScope
     public string? RootId { get; init; }
 
     public bool IncludeDescendants { get; init; } = true;
+
+    /// <summary>Matches only direct children of the root, excluding the root itself.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ImmediateChildrenOnly { get; init; }
 
     /// <summary>Null or empty means all <see cref="CatalogDocumentType"/> values.</summary>
     public IReadOnlyList<CatalogDocumentType>? Types { get; init; }
@@ -116,7 +121,10 @@ public enum AdvancedCatalogField
     /// A field contributed at runtime by a catalog feature plugin. The predicate's
     /// <see cref="AdvancedCatalogPredicate.Key"/> identifies the contribution.
     /// </summary>
-    Contributed
+    Contributed,
+
+    /// <summary>Matches the catalog path and contributed search fields, as in whole-catalog Quick Find.</summary>
+    QuickFind
 }
 
 /// <summary>
