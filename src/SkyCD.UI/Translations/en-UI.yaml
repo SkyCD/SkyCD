@@ -157,6 +157,7 @@ ui.PluginPathDirectoryMissing: "Folder not found. The plug-in list keeps the las
 ui.PluginScanInProgress: "Scanning for plug-ins..."
 ui.Browse: "Browse..."
 ui.BrowseCatalog: "Browse"
+ui.CatalogRoot: "Catalog root"
 ui.Plugins: "Plug-ins"
 ui.FilterPlugins: "Type to filter installed plugins"
 ui.FilterMarketplacePlugins: "Type to filter available plugins"
