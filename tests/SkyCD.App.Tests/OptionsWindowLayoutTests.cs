@@ -12,7 +12,7 @@ public class OptionsWindowLayoutTests
     private static readonly XNamespace Xaml2006 = "http://schemas.microsoft.com/winfx/2006/xaml";
 
     [Fact]
-    public void SidebarAndBreadcrumb_WrapLongCategoryNames()
+    public void Sidebar_WrapsLongCategoryNames()
     {
         var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "OptionsWindow.axaml");
         var document = XDocument.Parse(xaml);
@@ -20,11 +20,14 @@ public class OptionsWindowLayoutTests
         var sidebarItem = Assert.Single(document.Descendants(Avalonia + "TextBlock"),
             element => element.Attribute("Classes.sidebarGroup") is not null);
         Assert.Equal("Wrap", (string?)sidebarItem.Attribute("TextWrapping"));
+    }
 
-        var breadcrumb = Assert.Single(document.Descendants(Avalonia + "TextBlock"),
-            element => element.Descendants(Avalonia + "Run")
-                .Any(run => (string?)run.Attribute("Text") == "{Binding CurrentCategoryPath}"));
-        Assert.Equal("Wrap", (string?)breadcrumb.Attribute("TextWrapping"));
+    [Fact]
+    public void OptionsWindow_OmitsTheSharedBreadcrumb()
+    {
+        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "OptionsWindow.axaml");
+
+        Assert.DoesNotContain("CurrentCategoryPath", xaml, StringComparison.Ordinal);
     }
 
     [Fact]

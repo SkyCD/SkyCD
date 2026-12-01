@@ -153,14 +153,9 @@
                     BorderThickness="1"
                     CornerRadius="{DynamicResource SkyCornerRadius}"
                     Padding="{DynamicResource SkyInsetMd}">
-                <Grid RowDefinitions="Auto,Auto,*,Auto,Auto"
+                <Grid RowDefinitions="*,Auto,Auto"
                       RowSpacing="{DynamicResource SkySpaceSm}">
-                    <TextBlock FontSize="{DynamicResource SkyFontSubtitle}" FontWeight="SemiBold"
-                               TextWrapping="Wrap">
-                        <Run Text="{Binding CurrentCategoryPath}" />
-                    </TextBlock>
-
-                <Grid Grid.Row="2"
+                <Grid
                       Tag="options:plugins" IsVisible="{Binding ShowPluginListSection}"
                       RowDefinitions="Auto,*"
                       RowSpacing="{DynamicResource SkySpaceSm}">
@@ -716,7 +711,7 @@
                     </Grid>
                 </Grid>
 
-                    <StackPanel Grid.Row="3"
+                    <StackPanel Grid.Row="1"
                                 IsVisible="False"
                                 Spacing="{DynamicResource SkySpaceSm}">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
@@ -733,7 +728,7 @@
                                    TextWrapping="Wrap" />
                     </StackPanel>
 
-                    <Grid Grid.Row="2" RowDefinitions="Auto,Auto,*" RowSpacing="{DynamicResource SkySpaceSm}"
+                    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="{DynamicResource SkySpaceSm}"
                           IsVisible="{Binding ShowPluginSettingsSection}">
                         <ProgressBar IsIndeterminate="True" Height="3"
                                      IsVisible="{Binding SelectedPluginPage.IsLoading}" />
@@ -747,7 +742,7 @@
                         </ScrollViewer>
                     </Grid>
 
-                    <StackPanel Grid.Row="2"
+                    <StackPanel
                                 Tag="options:language" IsVisible="{Binding ShowLanguageSection}"
                                 Spacing="{DynamicResource SkySpaceSm}">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
@@ -777,7 +772,7 @@
                         </Grid>
                     </StackPanel>
 
-                    <StackPanel Grid.Row="2"
+                    <StackPanel
                                 Tag="options:mcp" IsVisible="{Binding ShowMcpSection}"
                                 Spacing="{DynamicResource SkySpaceSm}">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
@@ -848,7 +843,7 @@
                         </Border>
                     </StackPanel>
 
-                    <Grid Grid.Row="2"
+                    <Grid
                           Tag="options:plugins-settings" IsVisible="{Binding ShowPluginsSettingsSection}"
                           RowDefinitions="Auto,Auto,*"
                           RowSpacing="{DynamicResource SkySpaceSm}">
@@ -971,7 +966,7 @@
                         </Grid>
                     </Grid>
 
-                    <Grid Grid.Row="2"
+                    <Grid
                           Tag="options:statuses" IsVisible="{Binding ShowStatusesSection}"
                           RowDefinitions="Auto,*,Auto"
                           RowSpacing="{DynamicResource SkySpaceSm}">
@@ -1071,7 +1066,7 @@
                         </Border>
                     </Grid>
 
-                    <Grid Grid.Row="2" Tag="options:mime-types" IsVisible="{Binding ShowMimeTypesSection}"
+                    <Grid Tag="options:mime-types" IsVisible="{Binding ShowMimeTypesSection}"
                           RowDefinitions="Auto,Auto,*" RowSpacing="{DynamicResource SkySpaceSm}">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
                             <TextBox Text="{Binding MimeTypeFilter, UpdateSourceTrigger=PropertyChanged}"
@@ -1128,7 +1123,7 @@
                         </Border>
                     </Grid>
 
-                    <Grid Grid.Row="2" Tag="options:required-fields" IsVisible="{Binding ShowRequiredFieldsSection}"
+                    <Grid Tag="options:required-fields" IsVisible="{Binding ShowRequiredFieldsSection}"
                           RowDefinitions="Auto,Auto,*" RowSpacing="{DynamicResource SkySpaceXs}">
                         <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.RequiredFieldsDescription}}" TextWrapping="Wrap" />
                         <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}">
@@ -1172,7 +1167,7 @@
                                        Foreground="{DynamicResource SkyAlertErrorForeground}" TextWrapping="Wrap" />
                         </Border>
                     </Grid>
-                    <Grid Grid.Row="2"
+                    <Grid
                           Tag="options:custom-properties" IsVisible="{Binding ShowCustomPropertiesSection}"
                           RowDefinitions="Auto,*,Auto"
                           RowSpacing="{DynamicResource SkySpaceSm}">
@@ -1242,7 +1237,7 @@
                                        TextWrapping="Wrap" />
                         </Border>
                     </Grid>
-                    <Grid Grid.Row="2"
+                    <Grid
                           Tag="options:collections" IsVisible="{Binding ShowCollectionsSection}"
                           RowDefinitions="Auto,*,Auto"
                           RowSpacing="{DynamicResource SkySpaceSm}">
@@ -1525,7 +1520,7 @@
                                    Text="{Binding CollectionsPage.StatusText}"
                                    TextWrapping="Wrap" />
                     </Grid>
-                    <Grid Grid.Row="2"
+                    <Grid
                           Tag="options:scan" IsVisible="{Binding ShowScanSection}"
                           RowDefinitions="*">
                         <ScrollViewer x:Name="ScanSettingsScrollViewer"
@@ -1627,7 +1622,7 @@
                             </StackPanel>
                         </ScrollViewer>
                     </Grid>
-                    <Grid Grid.Row="2"
+                    <Grid
                           Tag="options:scan-rules" IsVisible="{Binding ShowScanRulesSection}"
                           RowDefinitions="Auto,*,Auto"
                           RowSpacing="{DynamicResource SkySpaceSm}">
@@ -1712,7 +1707,7 @@
                                        TextWrapping="Wrap" />
                         </Border>
                     </Grid>
-                    <Grid Grid.Row="2"
+                    <Grid
                           Tag="options:scan-completion" IsVisible="{Binding ShowScanCompletionSection}"
                           RowDefinitions="*">
                         <ScrollViewer x:Name="ScanCompletionScrollViewer"
@@ -1736,7 +1731,7 @@
                             </StackPanel>
                         </ScrollViewer>
                     </Grid>
-                    <Grid Grid.Row="2"
+                    <Grid
                           Tag="options:details-columns" IsVisible="{Binding ShowDetailsColumnsSection}"
                           RowDefinitions="Auto,Auto,*"
                           RowSpacing="{DynamicResource SkySpaceSm}">
@@ -1788,7 +1783,7 @@
                             </ListBox>
                         </Border>
                     </Grid>
-                    <Grid Grid.Row="2"
+                    <Grid
                           Tag="options:toolbar" IsVisible="{Binding ShowToolbarSection}"
                           RowDefinitions="Auto,*"
                           RowSpacing="{DynamicResource SkySpaceSm}">
@@ -1884,7 +1879,7 @@
                             </DockPanel>
                         </Grid>
                     </Grid>
-                    <Grid Grid.Row="2"
+                    <Grid
                           Tag="options:ai-description" IsVisible="{Binding ShowAiDescriptionSection}"
                           RowDefinitions="Auto,Auto,*,Auto"
                           RowSpacing="{DynamicResource SkySpaceSm}">
@@ -2001,7 +1996,7 @@
                                        TextWrapping="Wrap" />
                         </Border>
                     </Grid>
-                    <Grid Grid.Row="2"
+                    <Grid
                           Tag="options:mcp-tools" IsVisible="{Binding ShowMcpToolsSection}"
                           RowDefinitions="Auto,Auto,*"
                           RowSpacing="{DynamicResource SkySpaceSm}">
@@ -2068,7 +2063,7 @@
                                        TextWrapping="Wrap" />
                         </Grid>
                     </Grid>
-                    <Border Grid.Row="4"
+                    <Border Grid.Row="2"
                             IsVisible="{Binding ShowNoSearchResults}"
                             BorderBrush="{DynamicResource SkyAlertWarningBorder}"
                             BorderThickness="1"
