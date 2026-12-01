@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using SkyCD.Plugin.Metadata.OpenSubtitles.Configuration;
 using SkyCD.Plugin.Metadata.OpenSubtitles.Sources;
+using SkyCD.Plugin.Metadata.OpenSubtitles.Views;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Media;
 
@@ -34,11 +35,10 @@ public sealed class OpenSubtitlesMetadataPlugin : IOnlineMetadataSourceCapabilit
 
         TextBox? input = null;
         return Task.FromResult(new PluginConfigurationPage(
-            () => input = new TextBox
+            () =>
             {
-                Text = settings.ReadKey(),
-                PasswordChar = '●',
-                PlaceholderText = "OpenSubtitles API key"
+                input = new TextBox { Text = settings.ReadKey(), PasswordChar = '●' };
+                return new OpenSubtitlesSettingsView(input);
             },
             token =>
             {
