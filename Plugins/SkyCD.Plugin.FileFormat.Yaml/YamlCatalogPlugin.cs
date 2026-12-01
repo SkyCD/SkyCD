@@ -19,6 +19,7 @@ public sealed class YamlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
 
     private static readonly IDeserializer Deserializer = new DeserializerBuilder()
         .WithNamingConvention(CamelCaseNamingConvention.Instance)
+        .WithDuplicateKeyChecking()
         .Build();
 
     public FileFormatDescriptor SupportedFormat =>
@@ -108,7 +109,8 @@ public sealed class YamlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
                     ["name"] = row.TryGetValue("name", out var name) ? name?.ToString() : null,
                     ["nodeId"] = row.TryGetValue("nodeId", out var nodeId) ? nodeId?.ToString() : null,
                     ["parentId"] = row.TryGetValue("parentId", out var parentId) ? parentId?.ToString() : null,
-                    ["sizeBytes"] = row.TryGetValue("sizeBytes", out var sizeBytes) ? sizeBytes?.ToString() : null
+                    ["sizeBytes"] = row.TryGetValue("sizeBytes", out var sizeBytes) ? sizeBytes?.ToString() : null,
+                    ["contentsState"] = row.TryGetValue("contentsState", out var state) ? state?.ToString() : null
                 })
                 .OrderBy(row => row["nodeId"], StringComparer.Ordinal)
                 .ToList();
