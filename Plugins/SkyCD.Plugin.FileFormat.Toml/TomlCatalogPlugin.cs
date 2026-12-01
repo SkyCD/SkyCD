@@ -59,9 +59,25 @@ public sealed class TomlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
                 };
             }
 
-            if (!model.TryGetValue("nodes", out var nodesObj) || nodesObj is not TomlTableArray nodes)
+            if (!model.TryGetValue("nodes", out var nodesObj))
             {
                 return new FileFormatReadResult { Success = true, Payload = new List<Dictionary<string, object?>>() };
+            }
+
+            IEnumerable<TomlTable>? nodes = nodesObj switch
+            {
+                TomlTableArray tableArray => tableArray,
+                TomlArray inlineArray when inlineArray.All(static node => node is TomlTable) =>
+                    inlineArray.Cast<TomlTable>(),
+                _ => null
+            };
+            if (nodes is null)
+            {
+                return new FileFormatReadResult
+                {
+                    Success = false,
+                    Error = "TOML_SCHEMA_ERROR: nodes must be an array of tables."
+                };
             }
 
             var rows = nodes
@@ -71,7 +87,8 @@ public sealed class TomlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
                     ["parentId"] = node.TryGetValue("parentId", out var parentId) ? parentId?.ToString() : null,
                     ["kind"] = node.TryGetValue("kind", out var kind) ? kind?.ToString() : null,
                     ["name"] = node.TryGetValue("name", out var name) ? name?.ToString() : null,
-                    ["sizeBytes"] = node.TryGetValue("sizeBytes", out var sizeBytes) ? sizeBytes?.ToString() : null
+                    ["sizeBytes"] = node.TryGetValue("sizeBytes", out var sizeBytes) ? sizeBytes?.ToString() : null,
+                    ["contentsState"] = node.TryGetValue("contentsState", out var state) ? state?.ToString() : null
                 })
                 .ToList();
 
@@ -122,6 +139,8 @@ public sealed class TomlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
                 if (row.TryGetValue("name", out var name) && name is not null) nodeTable["name"] = name.ToString()!;
                 if (row.TryGetValue("sizeBytes", out var sizeBytes) && sizeBytes is not null)
                     nodeTable["sizeBytes"] = sizeBytes.ToString()!;
+                if (row.TryGetValue("contentsState", out var state) && state is not null)
+                    nodeTable["contentsState"] = state.ToString()!;
 
                 array.Add(nodeTable);
             }

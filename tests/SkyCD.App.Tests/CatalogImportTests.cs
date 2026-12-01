@@ -47,6 +47,34 @@ public sealed class CatalogImportTests
     }
 
     [Fact]
+    public async Task LegacyImportPreservesCaseSensitiveHttpsPathsUnderOneHost()
+    {
+        const string catalog = """
+                               https://example.com/Archive/Report.pdf
+                               https://example.com/archive/report.pdf
+                               https://example.com/archive/summary.pdf
+                               https://EXAMPLE.COM/archive/summary.pdf
+                               """;
+        await using var source = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(catalog));
+        var result = await new LegacyScdPlugin().ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "legacy-scd",
+            Source = source
+        });
+        Assert.True(result.Success, result.Error);
+
+        var documents = Extract(result.Payload!);
+        var host = Assert.Single(documents, entry => entry.Type == CatalogDocumentType.NetworkFolder);
+        Assert.Equal("example.com", host.Name);
+        var resources = documents.Where(entry => entry.Type == CatalogDocumentType.NetworkResource).ToArray();
+        Assert.Equal(3, resources.Length);
+        Assert.All(resources, entry => Assert.Equal(host.Id, entry.ParentId));
+        Assert.Contains(resources, entry => entry.Name == "https://example.com/Archive/Report.pdf");
+        Assert.Contains(resources, entry => entry.Name == "https://example.com/archive/report.pdf");
+        Assert.Contains(resources, entry => entry.Name.EndsWith("/archive/summary.pdf", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Import_JsonConversionPreservesLegacyPathEntries()
     {
         var json = new JsonCatalogPlugin();
