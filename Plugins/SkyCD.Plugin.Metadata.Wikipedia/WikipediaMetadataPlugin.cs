@@ -45,7 +45,7 @@ public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
             if (!string.IsNullOrWhiteSpace(title))
                 return $"https://{language}.wikipedia.org/api/rest_v1/page/summary/{UrlHelpers.Encode(title)}";
         }
-        if (!string.IsNullOrWhiteSpace(request.Query))
+        if (!string.IsNullOrWhiteSpace(request.Query) && !request.Query.Contains('|'))
             return $"https://{language}.wikipedia.org/w/api.php?action=query&format=json&redirects=1" +
                    $"&prop=extracts|pageimages|pageprops&ppprop=disambiguation&exintro&explaintext&piprop=thumbnail&pithumbsize=640&titles={UrlHelpers.Encode(request.Query.Trim())}";
         return null;
@@ -59,7 +59,9 @@ public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
         ArgumentNullException.ThrowIfNull(request);
         var url = ResolveUrl(request);
         if (url is null)
-            return OnlineMetadataResult.Failure(SourceId, null, "the source cannot serve this request");
+            return OnlineMetadataResult.Failure(SourceId, null, request.Query?.Contains('|') == true
+                ? "provide a single Wikipedia article title"
+                : "the source cannot serve this request");
 
         try
         {
