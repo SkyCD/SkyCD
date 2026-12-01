@@ -198,6 +198,30 @@ public sealed class CollectionMenuStartupTests : IDisposable
     }
 
     [Fact]
+    public void Toggle_KeepsTheSameSelectionForAddingAndRemovingMembers()
+    {
+        using var stack = CreateSeededStack();
+        var collection = CreateCollection(stack, "Favorites");
+        using var viewModel = stack.CreateViewModel();
+        SelectFolder(viewModel);
+        Select(viewModel, "file-b", "file-a");
+
+        CollectionItem(viewModel, collection.Id).Command!.Execute(collection.Id);
+
+        Assert.Equal(["file-a", "file-b"], StoredEntryIds(stack, collection.Id));
+        Assert.Equal(["file-b", "file-a"], viewModel.SelectedBrowserItems.Cast<CatalogDocument>().Select(item => item.Id));
+        Assert.Equal("file-b", viewModel.SelectedBrowserItem?.Id);
+        Assert.Equal("☑", CollectionItem(viewModel, collection.Id).Icon);
+
+        CollectionItem(viewModel, collection.Id).Command!.Execute(collection.Id);
+
+        Assert.Empty(StoredEntryIds(stack, collection.Id));
+        Assert.Equal(["file-b", "file-a"], viewModel.SelectedBrowserItems.Cast<CatalogDocument>().Select(item => item.Id));
+        Assert.Equal("file-b", viewModel.SelectedBrowserItem?.Id);
+        Assert.Equal("☐", CollectionItem(viewModel, collection.Id).Icon);
+    }
+
+    [Fact]
     public void Toggle_RemovesAllSelectedEntriesWhenAllAreMembers()
     {
         using var stack = CreateSeededStack();

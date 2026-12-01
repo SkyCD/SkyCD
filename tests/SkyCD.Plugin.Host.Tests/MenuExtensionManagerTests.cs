@@ -55,6 +55,36 @@ public class MenuExtensionManagerTests
     }
 
     [Fact]
+    public async Task MenuCommands_HaveOneOwnerAcrossLocations()
+    {
+        var organizer = new RecordingMenu(
+        [
+            new("organize.open", "Open", "Tools", 1),
+            new("organize.sort", "Sort", "Tools", 2),
+            new("organize.sort", "Sort", "Catalog", 1)
+        ]);
+        var browser = new RecordingMenu(
+        [
+            new("Organize.Open", "Open", "Help", 1),
+            new("browse.back", "Back", "Help", 2)
+        ]);
+        var manager = new MenuExtensionManager([organizer, browser]);
+
+        var sort = Assert.Single(manager.GetMenuContributions("Tools"));
+        Assert.Equal("organize.sort", sort.CommandId);
+        Assert.Equal(sort.CommandId, Assert.Single(manager.GetMenuContributions("Catalog")).CommandId);
+        Assert.Equal("browse.back", Assert.Single(manager.GetMenuContributions("Help")).CommandId);
+        Assert.Null(manager.GetCommandOwner("organize.open"));
+
+        var result = await manager.ExecuteAsync(sort.CommandId.ToUpperInvariant(),
+            new MenuCommandContext(), Timeout.InfiniteTimeSpan);
+
+        Assert.True(result.Success);
+        Assert.Equal(sort.CommandId, organizer.ExecutedId);
+        Assert.Null(browser.ExecutedId);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_ReportsTimeoutWhilePluginTaskIsStillPending()
     {
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -94,6 +124,20 @@ public class MenuExtensionManagerTests
         finally
         {
             completion.TrySetResult();
+        }
+    }
+
+    private sealed class RecordingMenu(IReadOnlyCollection<MenuContribution> commands) : IMenuPluginCapability
+    {
+        public string? ExecutedId { get; private set; }
+
+        public IReadOnlyCollection<MenuContribution> GetMenuContributions() => commands;
+
+        public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
+            CancellationToken cancellationToken = default)
+        {
+            ExecutedId = commandId;
+            return Task.CompletedTask;
         }
     }
 
