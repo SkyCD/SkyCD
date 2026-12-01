@@ -150,11 +150,17 @@ public partial class MainWindow
                 ReadString(row, "icon", "Icon"))).ToArray());
         }
 
-        var results = new List<CatalogDocument>();
+        var results = new List<CatalogDocument>(rows.Count);
+        var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var row in rows)
         {
             var id = ReadString(row, "id");
             if (string.IsNullOrWhiteSpace(id)) id = ReadString(row, "nodeId");
+            if (!string.IsNullOrWhiteSpace(id) && !ids.Add(id))
+            {
+                throw new DuplicateCatalogEntryIdException(id);
+            }
+
             var name = ReadString(row, "name");
             if (string.IsNullOrWhiteSpace(name))
             {
