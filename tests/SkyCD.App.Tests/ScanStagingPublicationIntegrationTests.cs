@@ -166,6 +166,51 @@ public sealed class ScanStagingPublicationIntegrationTests : IDisposable
     }
 
     [Fact]
+    public void RescanOfExistingFolderUpdatesSizesOfEnclosingFolders()
+    {
+        using var setup = InitializeRepositories();
+        var repository = setup.CatalogRepository;
+        repository.Save("section", new CatalogDocument
+        {
+            Id = "section",
+            Name = "Section",
+            ParentId = "library",
+            Type = CatalogDocumentType.Folder
+        });
+
+        var folder = new CatalogDocument
+        {
+            Id = "scan-root",
+            Name = "Photos",
+            ParentId = "section",
+            Type = CatalogDocumentType.Folder,
+            Size = 10
+        };
+        var file = new CatalogDocument
+        {
+            Id = "scan-file",
+            Name = "photo.jpg",
+            ParentId = folder.Id,
+            Type = CatalogDocumentType.File,
+            Size = 10
+        };
+
+        var publisher = new CatalogScanPublisher();
+        publisher.PublishDirect([folder, file], repository);
+        Assert.Equal(10, repository.Get("section")!.Size);
+        Assert.Equal(10, repository.Get("library")!.Size);
+
+        var result = publisher.PublishDirect([folder.WithSize(30, true), file.WithSize(30, true)], repository);
+
+        Assert.Equal(0, result.InsertedDocumentsCount);
+        Assert.Equal(2, result.UpdatedDocumentsCount);
+        Assert.Equal(30, repository.Get(file.Id)!.Size);
+        Assert.Equal(30, repository.Get(folder.Id)!.Size);
+        Assert.Equal(30, repository.Get("section")!.Size);
+        Assert.Equal(30, repository.Get("library")!.Size);
+    }
+
+    [Fact]
     public void StagingStore_IsolatesStagedDocuments_UntilPublished()
     {
         using var setup = InitializeRepositories();
