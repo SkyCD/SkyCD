@@ -128,12 +128,12 @@ public sealed partial class ToolbarCustomizationViewModel : ObservableObject
 
     private void MoveSelectedItem(int offset)
     {
-        if (SelectedItem is null)
+        if (SelectedItem is not { } moved)
         {
             return;
         }
 
-        var index = SelectedItems.IndexOf(SelectedItem);
+        var index = SelectedItems.IndexOf(moved);
         var target = index + offset;
         if (index < 0 || target < 0 || target >= SelectedItems.Count)
         {
@@ -141,6 +141,7 @@ public sealed partial class ToolbarCustomizationViewModel : ObservableObject
         }
 
         SelectedItems.Move(index, target);
+        SelectedItem = moved;
         NotifyEntryCommands();
     }
 
