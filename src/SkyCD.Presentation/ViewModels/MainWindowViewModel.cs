@@ -3372,19 +3372,21 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var newName = (node.RenameText ?? string.Empty).Trim();
+        var previousName = node.Title;
+        var renameText = node.RenameText ?? string.Empty;
+        var newName = renameText.Trim();
+        if (string.Equals(renameText, previousName, StringComparison.Ordinal) ||
+            (newName.Length > 0 && string.Equals(newName, previousName, StringComparison.Ordinal)))
+        {
+            FinishRename(node);
+            FocusTreeRequested?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
         if (newName.Length == 0)
         {
             node.RenameError = LocalizationService.Current.Get(TextKeys.CatalogNameRequired);
             StatusText = node.RenameError;
-            return;
-        }
-
-        var previousName = node.Title;
-        if (string.Equals(newName, previousName, StringComparison.Ordinal))
-        {
-            FinishRename(node);
-            FocusTreeRequested?.Invoke(this, EventArgs.Empty);
             return;
         }
 
@@ -3512,19 +3514,21 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var newName = (BrowserItemRenameText ?? string.Empty).Trim();
+        var previousName = item.Name;
+        var renameText = BrowserItemRenameText ?? string.Empty;
+        var newName = renameText.Trim();
+        if (string.Equals(renameText, previousName, StringComparison.Ordinal) ||
+            (newName.Length > 0 && string.Equals(newName, previousName, StringComparison.Ordinal)))
+        {
+            FinishBrowserItemRename();
+            FocusBrowserRequested?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
         if (newName.Length == 0)
         {
             BrowserItemRenameError = LocalizationService.Current.Get(TextKeys.CatalogNameRequired);
             StatusText = BrowserItemRenameError;
-            return;
-        }
-
-        var previousName = item.Name;
-        if (string.Equals(newName, previousName, StringComparison.Ordinal))
-        {
-            FinishBrowserItemRename();
-            FocusBrowserRequested?.Invoke(this, EventArgs.Empty);
             return;
         }
 
