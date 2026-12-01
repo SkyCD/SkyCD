@@ -50,7 +50,7 @@ public class MarkdownCatalogExportPluginTests
         {
             new(StringComparer.OrdinalIgnoreCase)
             {
-                ["nodeId"] = "1",
+                ["nodeId"] = "id_01",
                 ["parentId"] = "",
                 ["kind"] = "folder",
                 ["name"] = "Root_[Catalog]",
@@ -58,8 +58,8 @@ public class MarkdownCatalogExportPluginTests
             },
             new(StringComparer.OrdinalIgnoreCase)
             {
-                ["nodeId"] = "2",
-                ["parentId"] = "1",
+                ["nodeId"] = "part`number``",
+                ["parentId"] = "id_01",
                 ["kind"] = "file",
                 ["name"] = "~~track~~*(demo).mp3",
                 ["sizeBytes"] = "42"
@@ -77,8 +77,9 @@ public class MarkdownCatalogExportPluginTests
         Assert.True(result.Success);
         var markdown = Encoding.UTF8.GetString(target.ToArray());
         Assert.Contains("# SkyCD Catalog Export", markdown);
-        Assert.Contains("- `folder` Root\\_\\[Catalog\\] (`nodeId=1`)", markdown);
-        Assert.Contains("- `file` \\~\\~track\\~\\~\\*\\(demo\\).mp3 (`nodeId=2`)", markdown);
+        Assert.Contains("- `folder` Root\\_\\[Catalog\\] (`nodeId=id_01`)", markdown);
+        Assert.Contains("  - `file` \\~\\~track\\~\\~\\*\\(demo\\).mp3 (``` nodeId=part`number`` ```) (`sizeBytes=42`)",
+            markdown);
     }
 
     [Theory]

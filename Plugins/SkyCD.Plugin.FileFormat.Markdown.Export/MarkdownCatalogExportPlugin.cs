@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.FileFormats;
@@ -100,13 +101,13 @@ public sealed class MarkdownCatalogExportPlugin : IFileFormatPluginCapability, I
         foreach (var row in children)
         {
             var indent = new string(' ', depth * 2);
-            var kind = EscapeMarkdown(GetValue(row, "kind"));
+            var kind = FormatCodeSpan(GetValue(row, "kind"));
             var name = EscapeMarkdown(GetValue(row, "name"))
                 .Replace("~", "\\~", StringComparison.Ordinal);
-            var nodeId = EscapeMarkdown(GetValue(row, "nodeId"));
-            var sizeBytes = EscapeMarkdown(GetValue(row, "sizeBytes"));
+            var nodeId = FormatCodeSpan($"nodeId={GetValue(row, "nodeId")}");
+            var sizeBytes = FormatCodeSpan($"sizeBytes={GetValue(row, "sizeBytes")}");
 
-            builder.AppendLine($"{indent}- `{kind}` {name} (`nodeId={nodeId}`) (`sizeBytes={sizeBytes}`)");
+            builder.AppendLine($"{indent}- {kind} {name} ({nodeId}) ({sizeBytes})");
             WriteChildren(builder, byParent, GetValue(row, "nodeId"), depth + 1);
         }
     }
@@ -114,6 +115,24 @@ public sealed class MarkdownCatalogExportPlugin : IFileFormatPluginCapability, I
     private static string GetValue(IReadOnlyDictionary<string, object?> row, string key)
     {
         return row.TryGetValue(key, out var value) ? value?.ToString() ?? string.Empty : string.Empty;
+    }
+
+    private static string FormatCodeSpan(string value)
+    {
+        var longestRun = 0;
+        foreach (var run in Regex.EnumerateMatches(value, "`+"))
+        {
+            longestRun = Math.Max(longestRun, run.Length);
+        }
+
+        var delimiter = new string('`', longestRun + 1);
+        if (value.StartsWith('`') || value.EndsWith('`') ||
+            (value.StartsWith(' ') && value.EndsWith(' ') && value.Trim(' ').Length > 0))
+        {
+            value = $" {value} ";
+        }
+
+        return $"{delimiter}{value}{delimiter}";
     }
 
     private static string EscapeMarkdown(string value)
