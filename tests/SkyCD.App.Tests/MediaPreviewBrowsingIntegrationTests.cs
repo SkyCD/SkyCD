@@ -293,6 +293,27 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
     }
 
     [Fact]
+    public void Properties_ShowsPreviewForSelectedFileWithStoredText()
+    {
+        var entry = NotesEntry();
+        using var store = MediaCacheStore.Create();
+        SaveArtifactRecord(store, entry.Id, MediaCacheRecordState.Captured, "plugin.text", "1.0.0",
+            "text/plain", Encoding.UTF8.GetBytes("readable excerpt"));
+        var root = new CatalogDocument { Id = MediaRootId, Name = "Disk", Type = CatalogDocumentType.Media };
+        using var viewModel = MainWindowViewModel.CreateForInMemoryCatalog([root, entry], mediaCacheStore: store);
+        viewModel.SelectedTreeNode = viewModel.TreeNodes.Single(node => node.Key == MediaRootId);
+        viewModel.SelectedBrowserItem = entry;
+        EntryPreviewViewModel? requestedPreview = null;
+        viewModel.PropertiesRequested += (_, args) => requestedPreview = args.Dialog.Preview;
+
+        viewModel.OpenPropertiesCommand.Execute(null);
+
+        using var preview = Assert.IsType<EntryPreviewViewModel>(requestedPreview);
+        Assert.True(preview.HasPreview);
+        Assert.Equal("readable excerpt", preview.PreviewText);
+    }
+
+    [Fact]
     public void TextAndImageArtifacts_ResolveTheExcerptForThePane_AndTheImageForTheList()
     {
         var entry = NotesEntry();

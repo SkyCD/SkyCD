@@ -5,7 +5,6 @@
         xmlns:ct="clr-namespace:SkyCD.UI.Controls.Toolbars;assembly=SkyCD.UI"
         xmlns:cl="clr-namespace:SkyCD.UI.Controls.Lists;assembly=SkyCD.UI"
         xmlns:cs="clr-namespace:SkyCD.UI.Controls.StatusBar;assembly=SkyCD.UI"
-        xmlns:pv="clr-namespace:SkyCD.UI.Controls.Preview;assembly=SkyCD.UI"
         xmlns:search="clr-namespace:SkyCD.UI.Controls.SearchTextBox;assembly=SkyCD.UI"
         xmlns:converters="clr-namespace:SkyCD.App.Converters"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -149,21 +148,6 @@
                         Height="1"
                         Background="{DynamicResource ThemeBorderLowBrush}"
                         IsVisible="{Binding IsQuickFilterOpen}" />
-                <Panel DockPanel.Dock="Bottom" IsVisible="{Binding !IsQuickFilterOpen}">
-                    <pv:MediaPreviewPane x:Name="MainPreviewPane"
-                                         Height="150"
-                                         MinHeight="70"
-                                         IsVisible="{Binding IsPreviewPaneVisible}"
-                                         State="{Binding Preview.State}"
-                                         EntryName="{Binding Preview.EntryName}"
-                                         StatusText="{Binding Preview.StatusText}"
-                                         StateMessage="{Binding Preview.StateMessage}"
-                                         PreviewImage="{Binding Preview.PreviewImage}"
-                                         PreviewText="{Binding Preview.PreviewText}"
-                                         PreviewAutomationName="{Binding Preview.PreviewAutomationName}"
-                                         Fields="{Binding Preview.Fields}" />
-                </Panel>
-
                 <Grid>
                     <cl:BrowserItemsView x:Name="MainBrowserItemsView"
                                          ListMinWidth="120"

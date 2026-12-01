@@ -293,8 +293,6 @@ public partial class MainWindowViewModel
                 isToggle: true, isChecked: IsDetailsViewChecked),
             Descriptor(ToolbarCommandIds.StatusBar, view, TextKeys.StatusBar, ToggleStatusBarCommand, icon: ToolbarIconKeys.StatusBar,
                 isToggle: true, isChecked: IsStatusBarVisible),
-            Descriptor(ToolbarCommandIds.PreviewPane, view, PreviewKeys.PreviewPane, TogglePreviewPaneCommand, icon: ToolbarIconKeys.PreviewPane,
-                isToggle: true, isChecked: IsPreviewPaneVisible),
             Descriptor(ToolbarCommandIds.Refresh, tools, TextKeys.Refresh, RefreshCommand, icon: ToolbarIconKeys.Refresh),
             Descriptor(ToolbarCommandIds.Find, tools, TextKeys.Find, ToggleQuickFilterCommand, icon: ToolbarIconKeys.Find,
                 isToggle: true, isChecked: IsQuickFilterOpen),
