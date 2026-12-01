@@ -107,20 +107,26 @@ public sealed class CatalogLoanService(
 
     internal BorrowerDocument CreateContact(string name)
     {
-        BorrowerDocument? result = null;
+        var contact = new BorrowerDocument { Id = Guid.NewGuid().ToString("N"), Name = name };
+        CreateContact(contact);
+        return contact;
+    }
+
+    internal void CreateContact(BorrowerDocument contact)
+    {
         DatabaseGate.InBatch(borrowers.Collection.Database, () =>
         {
-            var trimmed = name.Trim();
-            if (trimmed.Length == 0 || GetBorrowers().Any(contact =>
-                string.Equals(contact.Name, trimmed, StringComparison.OrdinalIgnoreCase)))
+            var name = contact.Name.Trim();
+            if (string.IsNullOrWhiteSpace(contact.Id) || name.Length == 0 || borrowers.Get(contact.Id) is not null ||
+                GetBorrowers().Any(other => string.Equals(other.Name, name, StringComparison.OrdinalIgnoreCase)))
             {
                 throw new ContactEditException();
             }
 
-            result = new BorrowerDocument { Id = Guid.NewGuid().ToString("N"), Name = trimmed };
-            borrowers.Save(result.Id, result);
+            contact.Name = name;
+            TrimFields(contact);
+            borrowers.Save(contact.Id, contact);
         });
-        return result!;
     }
 
     internal void SaveContact(BorrowerDocument contact)

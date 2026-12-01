@@ -13,13 +13,14 @@ namespace SkyCD.Plugin.Feature.Loans.Views;
 
 /// <summary>
 /// Contact manager dialog: keeps the contact list, the editable contact
-/// details, and the items currently lent to the selected contact. Edits save
-/// immediately so the loan dialog and lending views reflect them at once.
+/// details, and the items currently lent to the selected contact. A new
+/// contact stays in this view model until the user saves it.
 /// </summary>
 public sealed partial class ContactsDialogViewModel : ObservableObject
 {
     private readonly CatalogLoanService service;
     private readonly Action? onChanged;
+    private BorrowerDocument? draft;
 
     public ContactsDialogViewModel(CatalogLoanService service, Action? onChanged = null)
     {
@@ -48,32 +49,41 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
     [ObservableProperty] private string error = string.Empty;
     [ObservableProperty] private bool hasLentItems;
 
+    partial void OnSelectedContactChanging(ContactListItem? oldValue, ContactListItem? newValue)
+    {
+        if (draft is { } contact && oldValue?.Id == contact.Id)
+        {
+            CopyEditorFields(contact);
+        }
+    }
+
     partial void OnSelectedContactChanged(ContactListItem? value) => LoadContact();
 
     [RelayCommand]
     private void AddContact()
     {
         Error = string.Empty;
-        try
+        StatusText = string.Empty;
+        if (draft is { } activeDraft)
         {
-            var baseName = LocalizationService.Current.Get(LoansKeys.NewContact);
-            var existing = service.GetContacts().Select(contact => contact.Name)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var name = baseName;
-            for (var index = 2; existing.Contains(name); index++)
-            {
-                name = $"{baseName} {index}";
-            }
+            SelectedContact = Contacts.Single(contact => contact.Id == activeDraft.Id);
+            return;
+        }
 
-            var contact = service.CreateContact(name);
-            Reload(contact.Id);
-            StatusText = LocalizationService.Current.Get(LoansKeys.ContactSaved);
-            onChanged?.Invoke();
-        }
-        catch (ContactEditException)
+        var baseName = LocalizationService.Current.Get(LoansKeys.NewContact);
+        var existing = service.GetContacts().Select(contact => contact.Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var name = baseName;
+        for (var index = 2; existing.Contains(name); index++)
         {
-            Error = LocalizationService.Current.Get(LoansKeys.ContactNameDuplicate);
+            name = $"{baseName} {index}";
         }
+
+        var newContact = new BorrowerDocument { Id = Guid.NewGuid().ToString("N"), Name = name };
+        draft = newContact;
+        var item = new ContactListItem(newContact.Id, newContact.Name, newContact.Name);
+        Contacts.Add(item);
+        SelectedContact = item;
     }
 
     [RelayCommand]
@@ -102,19 +112,19 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
 
         try
         {
-            var contact = service.GetContact(selected.Id) ?? throw new ContactEditException();
-            contact.Name = name;
-            contact.DisplayName = ContactDisplayName;
-            contact.Comments = ContactComments;
-            contact.Phone = ContactPhone;
-            contact.Fax = ContactFax;
-            contact.Email = ContactEmail;
-            contact.WebPage = ContactWebPage;
-            contact.Messenger = ContactMessenger;
-            contact.Address = ContactAddress;
-            contact.Company = ContactCompany;
-            contact.Position = ContactPosition;
-            service.SaveContact(contact);
+            var isDraft = draft?.Id == selected.Id;
+            var contact = isDraft ? draft! : service.GetContact(selected.Id) ?? throw new ContactEditException();
+            CopyEditorFields(contact);
+            if (isDraft)
+            {
+                service.CreateContact(contact);
+                draft = null;
+            }
+            else
+            {
+                service.SaveContact(contact);
+            }
+
             Reload(contact.Id);
             StatusText = localization.Get(LoansKeys.ContactSaved);
             onChanged?.Invoke();
@@ -136,6 +146,14 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
 
         var localization = LocalizationService.Current;
         var index = Contacts.IndexOf(selected);
+        if (draft?.Id == selected.Id)
+        {
+            draft = null;
+            Reload();
+            StatusText = string.Empty;
+            return;
+        }
+
         try
         {
             service.DeleteContact(selected.Id);
@@ -201,6 +219,11 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
             Contacts.Add(new ContactListItem(contact.Id, contact.Name, display));
         }
 
+        if (draft is { } contactDraft)
+        {
+            Contacts.Add(new ContactListItem(contactDraft.Id, contactDraft.Name, contactDraft.Name));
+        }
+
         SelectedContact = Contacts.FirstOrDefault(contact => contact.Id == selectId) ?? Contacts.FirstOrDefault();
         if (SelectedContact is null)
         {
@@ -208,11 +231,27 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
         }
     }
 
+    private void CopyEditorFields(BorrowerDocument contact)
+    {
+        contact.Name = ContactName;
+        contact.DisplayName = ContactDisplayName;
+        contact.Comments = ContactComments;
+        contact.Phone = ContactPhone;
+        contact.Fax = ContactFax;
+        contact.Email = ContactEmail;
+        contact.WebPage = ContactWebPage;
+        contact.Messenger = ContactMessenger;
+        contact.Address = ContactAddress;
+        contact.Company = ContactCompany;
+        contact.Position = ContactPosition;
+    }
+
     private void LoadContact()
     {
         Error = string.Empty;
         LentItems.Clear();
-        var contact = SelectedContact is { } selected ? service.GetContact(selected.Id) : null;
+        var isDraft = draft is { } && draft.Id == SelectedContact?.Id;
+        var contact = isDraft ? draft : SelectedContact is { } selected ? service.GetContact(selected.Id) : null;
         if (contact is null)
         {
             ContactName = string.Empty;
@@ -241,6 +280,12 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
         ContactAddress = contact.Address;
         ContactCompany = contact.Company;
         ContactPosition = contact.Position;
+
+        if (isDraft)
+        {
+            HasLentItems = false;
+            return;
+        }
 
         var today = DateOnly.FromDateTime(DateTime.Today);
         foreach (var loan in service.GetActiveLoansForContact(contact.Id))
