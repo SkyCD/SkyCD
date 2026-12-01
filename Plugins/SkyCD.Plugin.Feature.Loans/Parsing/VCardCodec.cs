@@ -23,9 +23,10 @@ public static class VCardCodec
         var contacts = new List<BorrowerDocument>();
         foreach (var card in SplitCards(Unfold(text)))
         {
-            foreach (var parsed in ParseCard(card))
+            var company = FormatOrganization(card.FirstOrDefault(line => IsProperty(line, "ORG")));
+            foreach (var parsed in ParseCard(BuildCard(card)))
             {
-                var contact = Map(parsed);
+                var contact = Map(parsed, company);
                 Normalize(contact);
                 if (contact.Name.Length > 0)
                 {
@@ -40,7 +41,7 @@ public static class VCardCodec
     public static string Write(IEnumerable<BorrowerDocument> contacts) =>
         vCardSerializer.Serialize(contacts.Select(ToCard).ToArray(), vCardVersion.v3);
 
-    private static IEnumerable<string> SplitCards(IEnumerable<string> lines)
+    private static IEnumerable<IReadOnlyList<string>> SplitCards(IEnumerable<string> lines)
     {
         List<string>? current = null;
         foreach (var line in lines)
@@ -59,7 +60,7 @@ public static class VCardCodec
                 }
 
                 current.Add("END:VCARD");
-                yield return BuildCard(current);
+                yield return current;
                 current = null;
                 continue;
             }
@@ -200,7 +201,7 @@ public static class VCardCodec
         }
     }
 
-    private static BorrowerDocument Map(vCard card)
+    private static BorrowerDocument Map(vCard card, string company)
     {
         var contact = new BorrowerDocument
         {
@@ -210,7 +211,7 @@ public static class VCardCodec
             Comments = Clean(card.Note),
             WebPage = Clean(card.Url?.Value),
             Position = Clean(card.Title),
-            Company = FormatOrganization(card.Organization)
+            Company = company
         };
 
         foreach (var phone in card.PhoneNumbers)
@@ -325,14 +326,31 @@ public static class VCardCodec
             ],
             ", ");
 
-    private static string FormatOrganization(Organization? organization)
+    private static string FormatOrganization(string? line)
     {
-        if (organization is not { } value)
+        if (line is null)
         {
             return string.Empty;
         }
 
-        return Join([value.Name, value.PrimaryUnit, value.SecondaryUnit], ", ");
+        var value = line[(line.IndexOf(':') + 1)..];
+        var components = new List<string>();
+        var start = 0;
+        for (var index = 0; index < value.Length; index++)
+        {
+            if (value[index] == '\\')
+            {
+                index++;
+            }
+            else if (value[index] == ';')
+            {
+                components.Add(DecodeFormattedName(value[start..index]));
+                start = index + 1;
+            }
+        }
+
+        components.Add(DecodeFormattedName(value[start..]));
+        return Join(components, ", ");
     }
 
     private static string Join(IEnumerable<string?> parts, string separator) =>
