@@ -622,12 +622,7 @@ public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer,
             ?? database.CreateCollection(mapping.CollectionName, Collection.DefaultScopeName);
         var repository = new StatusVariantDocumentRepository();
         repository.Initialize(typeof(StatusVariantDocument), mapping.CollectionName, collection);
-        if (repository.Get("status-loaned-out") is not null)
-        {
-            return;
-        }
-
-        repository.Save("status-loaned-out", new StatusVariantDocument
+        repository.EnsureOptionalStatus(new StatusVariantDocument
         {
             Id = "status-loaned-out",
             Name = "Loaned Out",

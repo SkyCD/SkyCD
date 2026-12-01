@@ -270,10 +270,8 @@ public sealed class VirtualCollectionService
         var index = new CatalogSearchIndex();
         var entries = catalogRepository.GetAll();
         index.Rebuild(projectEntries?.Invoke(entries) ?? entries);
-        var lookup = metadataLookupFactory?.Invoke();
-        var matches = query.Scope.ImmediateChildrenOnly || AdvancedCatalogSearchService.ContainsQuickFindPredicate(query.Root)
-            ? AdvancedCatalogSearchService.SearchAll(index, query, lookup, quickFindFieldProvider: quickFindFieldProvider)
-            : AdvancedCatalogSearchService.Search(index, query, lookup);
+        var matches = AdvancedCatalogSearchService.SearchAll(
+            index, query, metadataLookupFactory?.Invoke(), quickFindFieldProvider: quickFindFieldProvider);
         var resolved = new List<CatalogDocument>(matches.Count);
         foreach (var match in matches)
         {

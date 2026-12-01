@@ -340,7 +340,7 @@ internal sealed class FileSystemCatalogTraverser
             item.Entry.FullPath,
             stage: "enumerate-directories",
             fatalOnExhaustion: item.IsRoot,
-            enumerate: () => context.FileSystem.EnumerateDirectories(item.Entry.FullPath));
+            enumerate: () => context.FileSystem.EnumerateDirectories(item.Entry));
 
         foreach (var subDir in subdirectories)
         {

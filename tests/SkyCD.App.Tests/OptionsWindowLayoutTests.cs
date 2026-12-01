@@ -22,6 +22,30 @@ public class OptionsWindowLayoutTests
         Assert.Equal("Wrap", (string?)sidebarItem.Attribute("TextWrapping"));
     }
 
+    [Theory]
+    [InlineData("StatusVariants", "statusVariantRepository")]
+    [InlineData("ScanExclusionRules", "scanExclusionRuleRepository")]
+    [InlineData("AiScanExclusions", "aiScanExclusionRepository")]
+    public void ConfirmedResetLoadsTheDraftAndPersistsOnlyOnOptionsAcceptance(string section, string repository)
+    {
+        var source = ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.Options.cs");
+        var reset = source.IndexOf($"private async Task Reset{section}RequestedAsync(", StringComparison.Ordinal);
+        Assert.True(reset >= 0);
+        var end = source.IndexOf("\n    }", reset, StringComparison.Ordinal);
+        Assert.True(end > reset);
+        var resetHandler = source[reset..end];
+        Assert.Contains($"dialogVm.Set{section}({repository}.CreateDefaultEntries()", resetHandler, StringComparison.Ordinal);
+        Assert.DoesNotContain("ReplaceAll", resetHandler, StringComparison.Ordinal);
+
+        var persistCall = $"{repository}.ReplaceAll(e.Dialog.Get{section}());";
+        var accepted = source.IndexOf("if (accepted == true)", StringComparison.Ordinal);
+        var persist = source.IndexOf(persistCall, StringComparison.Ordinal);
+        Assert.True(accepted >= 0);
+        var rejected = source.IndexOf("\n            else", accepted, StringComparison.Ordinal);
+        Assert.True(persist > accepted && persist < rejected);
+        Assert.Equal(persist, source.LastIndexOf($"{repository}.ReplaceAll(", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void OptionsWindow_OmitsTheSharedBreadcrumb()
     {

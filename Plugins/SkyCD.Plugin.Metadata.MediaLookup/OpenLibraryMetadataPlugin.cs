@@ -46,7 +46,7 @@ public sealed class OpenLibraryMetadataPlugin : IOnlineMetadataSourceCapability
                 .Where(row => isbn is not null
                     ? Values(row, "isbn").Any(value => TaggedMediaQuery.Isbn(value) == isbn)
                     : LookupJson.Same(LookupJson.Text(row, "title"), query.Title) &&
-                      authorsToMatch.All(author => Values(row, "author_name").Any(name => LookupJson.Same(name, author))))
+                      SameAuthors(Values(row, "author_name"), authorsToMatch))
                 .Where(row => LookupJson.Text(row, "key")?.StartsWith("/works/OL", StringComparison.Ordinal) == true)
                 .DistinctBy(row => LookupJson.Text(row, "key")).Take(2).ToArray();
             if (candidates.Length != 1 || LookupJson.Text(candidates[0], "title") is not { Length: > 0 } title)
@@ -67,6 +67,13 @@ public sealed class OpenLibraryMetadataPlugin : IOnlineMetadataSourceCapability
         {
             return OnlineMetadataResult.Failure(SourceId, null, exception.GetType().Name);
         }
+    }
+
+    private static bool SameAuthors(IEnumerable<string> returnedAuthors, IEnumerable<string> taggedAuthors)
+    {
+        var comparer = StringComparer.OrdinalIgnoreCase;
+        return returnedAuthors.Select(LookupJson.Normalize).Order(comparer)
+            .SequenceEqual(taggedAuthors.Select(LookupJson.Normalize).Order(comparer), comparer);
     }
 
     private static IEnumerable<string> Values(JsonElement row, string key) =>
