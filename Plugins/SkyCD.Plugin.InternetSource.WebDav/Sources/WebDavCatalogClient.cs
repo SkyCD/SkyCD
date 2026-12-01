@@ -111,7 +111,7 @@ public sealed class WebDavCatalogConnector : IRemoteCatalogConnector
         ResolveCredentials(credentials);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var responseUriHandler = new WebDavResponseUriHandler(handler ?? CreateHttpHandler(credentials));
+        var responseUriHandler = new WebDavResponseUriHandler(handler ?? CreateHttpHandler(location, credentials));
         var client = new WebDavClient(new HttpClient(responseUriHandler, disposeHandler: handler is null)
         {
             Timeout = TimeSpan.FromSeconds(RequestTimeoutSeconds),
@@ -157,7 +157,7 @@ public sealed class WebDavCatalogConnector : IRemoteCatalogConnector
         return new WebDavRemoteSession(client, responseUriHandler, location, cancellationToken);
     }
 
-    private HttpClientHandler CreateHttpHandler(RemoteCredentials credentials)
+    private HttpClientHandler CreateHttpHandler(RemoteLocation location, RemoteCredentials credentials)
     {
         var httpHandler = new HttpClientHandler
         {
@@ -165,10 +165,16 @@ public sealed class WebDavCatalogConnector : IRemoteCatalogConnector
         };
         if (!credentials.Anonymous)
         {
-            // HttpClientHandler negotiates Basic or Digest from the server's WWW-Authenticate
-            // challenge; anonymous access sends no Authorization header.
+            // A URI-scoped cache lets the HTTP handler answer challenges after a redirect on this origin.
             var resolved = ResolveCredentials(credentials);
-            httpHandler.Credentials = new NetworkCredential(resolved.Username, resolved.Password);
+            var origin = RequestUri(location, "/");
+            var credential = new NetworkCredential(resolved.Username, resolved.Password);
+            var cache = new CredentialCache();
+            cache.Add(origin, "Basic", credential);
+            cache.Add(origin, "Digest", credential);
+            cache.Add(origin, "Negotiate", credential);
+            cache.Add(origin, "NTLM", credential);
+            httpHandler.Credentials = cache;
         }
 
         return httpHandler;
