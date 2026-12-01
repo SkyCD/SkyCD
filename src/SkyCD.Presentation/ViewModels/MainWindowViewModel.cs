@@ -4250,7 +4250,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         UpdateUndoRedoState();
         IsDirtyDocument = true;
         RefreshTagsMenuItems();
-        RefreshBrowserItemsForSelection();
+        RefreshBrowserItemsForSelection(selectionToRestore: targets);
     }
 
     private (int Assigned, int Total) GetTagAssignmentCounts(string tagId)
@@ -4515,15 +4515,17 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return string.IsNullOrWhiteSpace(fileName) ? filePath : fileName;
     }
 
-    private void RefreshBrowserItemsForSelection(bool preserveViewport = false)
+    private void RefreshBrowserItemsForSelection(bool preserveViewport = false,
+        IReadOnlyList<CatalogDocument>? selectionToRestore = null)
     {
         lock (viewRefreshLock)
         {
-            RefreshBrowserItemsForSelectionCore(preserveViewport);
+            RefreshBrowserItemsForSelectionCore(preserveViewport, selectionToRestore);
         }
     }
 
-    private void RefreshBrowserItemsForSelectionCore(bool preserveViewport)
+    private void RefreshBrowserItemsForSelectionCore(bool preserveViewport,
+        IReadOnlyList<CatalogDocument>? selectionToRestore)
     {
         var previouslySelectedName = SelectedBrowserItem?.Name;
         var nodeKey = SelectedTreeNode?.Key ?? "library";
@@ -4616,14 +4618,34 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         // Replace the collection in one notification; per-item Add raises one collection change and one
         // layout pass per file, which is what made a large folder stall the window.
         BrowserItems = new ObservableCollection<CatalogDocument>(refreshedItems);
-        SelectedBrowserItem = BrowserItems.FirstOrDefault(item =>
-                              item.Name.Equals(previouslySelectedName, StringComparison.OrdinalIgnoreCase))
-                              ?? refreshedItems.FirstOrDefault();
-        SelectedBrowserItems = SelectedBrowserItem is not null
-            ? new List<CatalogDocument> { SelectedBrowserItem }
-            : new List<CatalogDocument>();
+        if (selectionToRestore is null)
+        {
+            SelectedBrowserItem = refreshedItems.FirstOrDefault(item =>
+                item.Name.Equals(previouslySelectedName, StringComparison.OrdinalIgnoreCase)) ?? refreshedItems[0];
+            SelectedBrowserItems = SelectedBrowserItem is { } selected ? new List<CatalogDocument> { selected } : [];
+            UpdateSelectedContentsNotice();
+            RefreshQuickFind();
+            return;
+        }
+
+        // Update the visible rows before restoring their selection, including when quick find is active.
+        RefreshQuickFind(refreshCurrentFolderImmediately: true);
+        var visibleItems = VisibleBrowserItems;
+        var restoredSelection = new List<CatalogDocument>();
+        if (visibleItems.Count > 0)
+        {
+            var refreshedById = visibleItems.ToLookup(item => item.Id, StringComparer.Ordinal);
+            foreach (var oldItem in selectionToRestore)
+            {
+                if (refreshedById[oldItem.Id].FirstOrDefault() is { } refreshedItem)
+                {
+                    restoredSelection.Add(refreshedItem);
+                }
+            }
+        }
+
+        SelectedBrowserItems = restoredSelection;
         UpdateSelectedContentsNotice();
-        RefreshQuickFind();
     }
 
     private void UpdateSelectedContentsNotice()
