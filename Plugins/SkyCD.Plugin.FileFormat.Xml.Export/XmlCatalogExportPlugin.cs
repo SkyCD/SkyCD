@@ -162,7 +162,6 @@ public sealed class XmlCatalogExportPlugin : IFileFormatPluginCapability, IDataL
                     "Every exported item must have a name.");
             }
 
-            var trimmedName = name.Trim();
             var sizeRaw = FirstValue(row, "size", "sizebytes");
             var dateValue = FirstRawValue(row, "date", "modified", "modifiedutc", "lastmodified", "lastmodifiedutc");
             var node = new CatalogNode
@@ -171,12 +170,12 @@ public sealed class XmlCatalogExportPlugin : IFileFormatPluginCapability, IDataL
                 NodeId = XmlExportRules.GetValue(row, "nodeid"),
                 ParentId = XmlExportRules.GetValue(row, "parentid"),
                 ElementName = XmlExportRules.MapKindElement(XmlExportRules.GetValue(row, "kind")),
-                Name = trimmedName,
+                Name = name,
                 Size = XmlExportRules.FormatSize(identity, "Size", sizeRaw),
                 Date = XmlExportRules.FormatTimestamp(identity, "Date", dateValue)
             };
 
-            XmlExportRules.ValidateText(identity, "Name", trimmedName);
+            XmlExportRules.ValidateText(identity, "Name", name);
             foreach (var (key, value) in row)
             {
                 if (XmlExportRules.IsStructuralCatalogKey(key) || value is null)
