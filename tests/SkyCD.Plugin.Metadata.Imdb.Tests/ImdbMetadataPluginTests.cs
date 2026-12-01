@@ -30,6 +30,18 @@ public class ImdbMetadataPluginTests
     }
 
     [Fact]
+    public void MovieFactsTakePrecedenceOverEarlierWebPageFacts()
+    {
+        var facts = new DescriptionFacts();
+        Plugin().Parse(OnlineMetadataFixtures.Read("imdb-title-mixed-graph.html"), facts);
+
+        Assert.Equal("Film Title", facts.Get("Title"));
+        Assert.Equal("Film plot", facts.Get("Plot"));
+        Assert.Equal("2024", facts.Get("Year"));
+        Assert.Equal("Drama", facts.Get("Genre"));
+    }
+
+    [Fact]
     public void ParseNeverOverwritesAnExistingFact()
     {
         var facts = new DescriptionFacts();
