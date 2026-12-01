@@ -3083,7 +3083,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         var targetNode = SelectedTreeNode;
 
         var parentNode = FindParentTreeNode(TreeNodes, targetNode.Key);
-        if (parentNode is null || parentNode.Children.IndexOf(targetNode) < 0)
+        var siblings = parentNode?.Children ?? treeNodes;
+        if (!siblings.Contains(targetNode))
         {
             return;
         }
@@ -3149,14 +3150,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     /// sibling that took its place, mirroring list view deletion. Only the deleted subtree is
     /// touched, so sibling TreeViewItems stay realized and can receive keyboard focus.
     /// </summary>
-    private void DetachTreeNode(BrowserTreeNode parentNode, BrowserTreeNode deletedNode)
+    private void DetachTreeNode(BrowserTreeNode? parentNode, BrowserTreeNode deletedNode)
     {
         foreach (var descendant in FlattenNodes([deletedNode]))
         {
             treeNodesByKey.Remove(descendant.Key);
         }
 
-        var siblings = parentNode.Children;
+        var siblings = parentNode?.Children ?? treeNodes;
         var deletedIndex = siblings.IndexOf(deletedNode);
         siblings.RemoveAt(deletedIndex);
 
@@ -3285,8 +3286,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return false;
         }
 
-        if (TreeNodes.Any(root => string.Equals(root.Key, node.Key, StringComparison.OrdinalIgnoreCase)) ||
-            string.Equals(node.Key, "library", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(node.Key, "library", StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
