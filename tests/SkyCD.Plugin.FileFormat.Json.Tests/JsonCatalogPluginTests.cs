@@ -13,6 +13,24 @@ namespace SkyCD.Plugin.Host.Tests;
 
 public class JsonCatalogPluginTests
 {
+    [Theory]
+    [InlineData("""{"schemaVersion":"skycd.catalog.v1","payload":[1],"payload":[2]}""", "payload")]
+    [InlineData("""{"schemaVersion":"skycd.catalog.v1","schemaVersion":"skycd.catalog.v1","payload":[]}""", "schemaVersion")]
+    public async Task ReadAsync_RejectsDuplicateEnvelopeProperties(string json, string propertyName)
+    {
+        await using var source = new MemoryStream(Encoding.UTF8.GetBytes(json));
+
+        var result = await new JsonCatalogPlugin().ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "skycd-json",
+            Source = source
+        });
+
+        Assert.False(result.Success);
+        Assert.Equal($"JSON catalog envelope contains duplicate property '{propertyName}'.", result.Error);
+        Assert.Null(result.Payload);
+    }
+
     [Fact]
     public void GetOpenAndSaveFormats_ExposesJsonPluginMetadata()
     {
