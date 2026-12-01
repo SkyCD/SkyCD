@@ -84,8 +84,7 @@ public sealed class CliHost(
         }
 
         var (jsonOutput, commandTokens) = ExtractJsonFlag(args);
-        var normalized = Normalize(commandTokens);
-        var routedTokens = ExpandCompositeCommandToken(normalized);
+        var routedTokens = ExpandCompositeCommandToken(commandTokens);
 
         if (requiredCommandPath is null && routedTokens.Count == 1 && IsVersionToken(routedTokens[0]))
         {
@@ -430,14 +429,6 @@ public sealed class CliHost(
         }
 
         return (json, tokens);
-    }
-
-    private static IReadOnlyList<string> Normalize(IReadOnlyList<string> args)
-    {
-        return args
-            .Where(static token => !string.IsNullOrWhiteSpace(token))
-            .Select(static token => token.Trim())
-            .ToArray();
     }
 
     private static IReadOnlyList<string> ExpandCompositeCommandToken(IReadOnlyList<string> args)
