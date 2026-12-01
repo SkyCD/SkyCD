@@ -54,8 +54,11 @@
     </Window.Resources>
 
     <Window.Styles>
-        <Style Selector="TextBlock.RepositoryLink">
+        <Style Selector="HyperlinkButton.RepositoryLink">
             <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="{DynamicResource SkyFontCaption}" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="Padding" Value="0" />
         </Style>
     </Window.Styles>
 
@@ -91,31 +94,25 @@
                                 <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
                                     <TextBlock Classes="caption"
                                                Text="{i18n:Translate {x:Static i18n:UiKeys.AboutStoryRepository}}" />
-                                    <TextBlock Classes="caption RepositoryLink"
-                                               Text="https://github.com/SkyCD/SkyCD"
-                                               Cursor="Hand"
-                                               TextDecorations="Underline"
-                                               PointerPressed="OnOpenRepositoryUrl" />
+                                    <HyperlinkButton Classes="RepositoryLink"
+                                                     Content="https://github.com/SkyCD/SkyCD"
+                                                     Click="OnOpenRepositoryUrl" />
                                 </StackPanel>
 
                                 <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
                                     <TextBlock Classes="caption"
                                                Text="{i18n:Translate {x:Static i18n:UiKeys.AboutStorySourceForge}}" />
-                                    <TextBlock Classes="caption RepositoryLink"
-                                               Text="https://sourceforge.net/projects/skycd/"
-                                               Cursor="Hand"
-                                               TextDecorations="Underline"
-                                               PointerPressed="OnOpenRepositoryUrl" />
+                                    <HyperlinkButton Classes="RepositoryLink"
+                                                     Content="https://sourceforge.net/projects/skycd/"
+                                                     Click="OnOpenRepositoryUrl" />
                                 </StackPanel>
 
                                 <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
                                     <TextBlock Classes="caption"
                                                Text="{i18n:Translate {x:Static i18n:UiKeys.AboutStorySite}}" />
-                                    <TextBlock Classes="caption RepositoryLink"
-                                               Text="http://skycd.sf.net"
-                                               Cursor="Hand"
-                                               TextDecorations="Underline"
-                                               PointerPressed="OnOpenRepositoryUrl" />
+                                    <HyperlinkButton Classes="RepositoryLink"
+                                                     Content="http://skycd.sf.net"
+                                                     Click="OnOpenRepositoryUrl" />
                                 </StackPanel>
                             </StackPanel>
 
@@ -126,12 +123,10 @@
                                 <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
                                     <TextBlock Classes="body"
                                                Text="{i18n:Translate {x:Static i18n:UiKeys.AboutStoryAuthorName}}" />
-                                    <TextBlock Classes="caption RepositoryLink"
-                                               Text="{i18n:Translate {x:Static i18n:UiKeys.AboutStoryAuthorContact}}"
-                                               Tag="mailto:skycd@mekdrop.name"
-                                               Cursor="Hand"
-                                               TextDecorations="Underline"
-                                               PointerPressed="OnOpenRepositoryUrl" />
+                                    <HyperlinkButton Classes="RepositoryLink"
+                                                     Content="{i18n:Translate {x:Static i18n:UiKeys.AboutStoryAuthorContact}}"
+                                                     Tag="mailto:skycd@mekdrop.name"
+                                                     Click="OnOpenRepositoryUrl" />
                                 </StackPanel>
                             </StackPanel>
                         </StackPanel>
@@ -271,14 +266,16 @@
                                                        IsVisible="{Binding HasCopyright}"
                                                        TextTrimming="CharacterEllipsis"
                                                        TextWrapping="NoWrap" />
-                                            <TextBlock Classes="caption RepositoryLink"
-                                                       Text="{Binding RepositoryUrl}"
-                                                       Cursor="Hand"
-                                                       TextDecorations="Underline"
-                                                       IsVisible="{Binding HasRepositoryUrl}"
-                                                       PointerPressed="OnOpenRepositoryUrl"
-                                                       TextTrimming="CharacterEllipsis"
-                                                       TextWrapping="NoWrap" />
+                                            <HyperlinkButton Classes="RepositoryLink"
+                                                             Tag="{Binding RepositoryUrl}"
+                                                             AutomationProperties.Name="{Binding RepositoryUrl}"
+                                                             IsVisible="{Binding HasRepositoryUrl}"
+                                                             Click="OnOpenRepositoryUrl">
+                                                <TextBlock Text="{Binding RepositoryUrl}"
+                                                           TextDecorations="Underline"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           TextWrapping="NoWrap" />
+                                            </HyperlinkButton>
                                         </StackPanel>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
