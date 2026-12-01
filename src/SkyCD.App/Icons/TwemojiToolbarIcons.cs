@@ -39,7 +39,6 @@ internal static class TwemojiToolbarIcons
             [ToolbarIconKeys.Properties] = ("identification-card", () => Twemoji.IdentificationCard),
             [ToolbarIconKeys.ViewTiles] = ("framed-picture", () => Twemoji.FramedPicture),
             [ToolbarIconKeys.ViewDetails] = ("card-index-dividers", () => Twemoji.CardIndexDividers),
-            [ToolbarIconKeys.PreviewPane] = ("crystal-ball", () => Twemoji.CrystalBall),
             [ToolbarIconKeys.Refresh] = ("clockwise-vertical-arrows", () => Twemoji.ClockwiseVerticalArrows),
             [ToolbarIconKeys.Find] = ("magnifying-glass-tilted-left", () => Twemoji.MagnifyingGlassTiltedLeft),
             [ToolbarIconKeys.AdvancedFind] = ("telescope", () => Twemoji.Telescope),

@@ -74,7 +74,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                         RefreshBrowserItemsForSelection();
                         return true;
                     }, null, token, canPublish: canPublish);
-                    if (published) RefreshPreview();
+                    if (published) InvalidatePreviewImageCache();
                 }, () => !isDisposed && !IsProgressVisible, mediaTargets: mediaTargetProvider,
                 traversalFactory: scanTraversalFactory);
             backgroundMediaSync.Failed += message => StatusText = $"Background media sync failed: {message}";
@@ -124,7 +124,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private readonly bool ownsMediaCacheStore;
     private readonly MediaPreviewImageService mediaPreviewImages;
     private readonly MediaPreviewResolver mediaPreviewResolver;
-    private readonly EntryPreviewViewModel entryPreview;
     private readonly MediaCacheThumbnailProvider browserThumbnailProvider;
     private readonly MediaCacheSearchFieldProvider searchFieldProvider;
     private IReadOnlyList<MainMenuItemViewModel> topMenuItems = [];
@@ -371,7 +370,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         ownsMediaCacheStore = true;
         mediaPreviewResolver = new MediaPreviewResolver(mediaCacheStore);
         mediaPreviewImages = new MediaPreviewImageService(mediaPreviewResolver);
-        entryPreview = new EntryPreviewViewModel(mediaPreviewResolver, mediaPreviewImages, this.propertyValueLocalizer);
         browserThumbnailProvider = new MediaCacheThumbnailProvider(mediaPreviewResolver, mediaPreviewImages);
         searchFieldProvider = new MediaCacheSearchFieldProvider(mediaCacheStore);
 
@@ -1335,7 +1333,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         ownsMediaCacheStore = mediaCacheStore is null;
         mediaPreviewResolver = new MediaPreviewResolver(this.mediaCacheStore);
         mediaPreviewImages = new MediaPreviewImageService(mediaPreviewResolver);
-        entryPreview = new EntryPreviewViewModel(mediaPreviewResolver, mediaPreviewImages, this.propertyValueLocalizer);
         browserThumbnailProvider = new MediaCacheThumbnailProvider(mediaPreviewResolver, mediaPreviewImages);
         searchFieldProvider = new MediaCacheSearchFieldProvider(this.mediaCacheStore);
 
@@ -1376,7 +1373,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshDetailsHeaderMenuItems();
         RaiseToolbarItemsChanged();
         StatusText = DefaultStatusText;
-        entryPreview.RefreshLocalization();
         RefreshBrowserItemsForSelection();
     }
 
@@ -1403,7 +1399,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             undoManager.Dispose();
         }
 
-        entryPreview.Dispose();
         mediaPreviewImages.Dispose();
         if (ownsMediaCacheStore)
         {
@@ -1475,12 +1470,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return new MainWindowViewModel(catalogRepository, new PropertyValueLocalizer(),
             CreateEmptyMenuExtensionManager(), shouldSeedDefaultCatalog: false);
     }
-
-    /// <summary>
-    /// The offline details and preview surface of the browser. It follows the browser selection and renders
-    /// only what is already stored, so it keeps working while the media is disconnected.
-    /// </summary>
-    public EntryPreviewViewModel Preview => entryPreview;
 
     /// <summary>Cached-thumbnail source for realized browser items.</summary>
     public IPreviewThumbnailProvider BrowserThumbnailProvider => browserThumbnailProvider;
@@ -1696,10 +1685,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsStatusBarShown))]
     private bool isStatusBarVisible = true;
-
-    /// <summary>Whether the offline details and preview pane is shown under the browser.</summary>
-    [ObservableProperty]
-    private bool isPreviewPaneVisible = true;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsStatusBarShown))]
@@ -2237,6 +2222,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             }
         }
 
+        if (PropertiesRequested is not null && selectedId is not null &&
+            FindCatalogDocument(selectedId) is { Type: CatalogDocumentType.File } file)
+        {
+            dialog.Preview = new EntryPreviewViewModel(mediaPreviewResolver, mediaPreviewImages, propertyValueLocalizer);
+            dialog.Preview.Show(file);
+        }
+
         PropertiesRequested?.Invoke(this, new PropertiesDialogRequestedEventArgs
         {
             Dialog = dialog,
@@ -2538,7 +2530,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         IsDirtyDocument = true;
-        RefreshPreview();
+        InvalidatePreviewImageCache();
         return result;
     }
 
@@ -2560,7 +2552,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             PublishImportedDocuments(documents, cancellationToken);
             return true;
         }, progress, cancellationToken, describeNewFiles: true, traversal: traversal);
-        RefreshPreview();
+        InvalidatePreviewImageCache();
     }
 
     /// <summary>
@@ -4001,12 +3993,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void TogglePreviewPane()
-    {
-        IsPreviewPaneVisible = !IsPreviewPaneVisible;
-    }
-
-    [RelayCommand]
     private void Refresh()
     {
         StartOperation(LocalizationService.Current.Get(TextKeys.UpdatingView));
@@ -4014,10 +4000,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         // The tree is built from the repository, so anything that changed underneath it — a restore, an
         // import, an edit made while the pane was stale — only becomes visible once it is rebuilt. Without
-        // this the command refreshed the browser and the preview but left the tree showing whatever it held.
+        // this the command refreshed the browser but left the tree showing whatever it held.
         RefreshTreeNodes();
         RefreshBrowserItemsForSelection();
-        RefreshPreview();
+        InvalidatePreviewImageCache();
 
         // Deferred from history eviction: reclaiming inline with the eviction would run a cache scan on the
         // UI thread in the middle of a deletion, so it waits for a point the user already expects work.
@@ -4829,8 +4815,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     partial void OnSelectedBrowserItemChanged(CatalogDocument? value)
     {
-        UpdatePreviewFor(value);
-
         if (value is null)
         {
             if (selectedBrowserItems.Count > 0)
@@ -4887,8 +4871,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 OnPropertyChanged(nameof(SelectedBrowserItem));
             }
 
-            UpdatePreviewFor(first);
-
             OnPropertyChanged(nameof(IsDeleteEnabled));
             OnPropertyChanged(nameof(IsPropertiesEnabled));
             OnPropertyChanged(nameof(IsCopyEnabled));
@@ -4911,31 +4893,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>
-    /// Points the preview pane at <paramref name="item"/>. A selection that is echoed back through
-    /// <see cref="SelectedBrowserItems"/> keeps the same entry id and must not restart the resolve, because
-    /// restarting would cancel a load that is already about to finish.
-    /// </summary>
-    private void UpdatePreviewFor(CatalogDocument? item)
-    {
-        if (entryPreview.State != MediaPreviewState.Loading &&
-            string.Equals(entryPreview.CurrentSnapshot?.EntryId, item?.Id, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        entryPreview.Show(item);
-    }
-
-    /// <summary>
-    /// Drops decoded images and re-resolves the current selection, so a refresh that captured new data or
-    /// recovered a missing artifact is reflected without restarting the application.
-    /// </summary>
-    public void RefreshPreview()
-    {
-        mediaPreviewImages.ClearCache();
-        entryPreview.Show(SelectedBrowserItem);
-    }
+    private void InvalidatePreviewImageCache() => mediaPreviewImages.ClearCache();
 
     partial void OnCurrentViewModeChanged(BrowserViewMode value)
     {
@@ -5043,12 +5001,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshTopMenuState();
     }
 
-    partial void OnIsPreviewPaneVisibleChanged(bool value)
-    {
-        RaiseToolbarStateChanged();
-        RefreshTopMenuState();
-    }
-
     private IReadOnlyList<MainMenuItemViewModel> BuildTopMenuItems()
     {
         var undoGesture = OperatingSystem.IsMacOS() ? "Meta+Z" : "Ctrl+Z";
@@ -5140,8 +5092,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                         Items = BuildToolbarMenuItems()
                     },
                     CheckedMenuItem(IsStatusBarVisible, LocalizationService.Current.Get(TextKeys.StatusBar), ToggleStatusBarCommand, key: "statusbar"),
-                    CheckedMenuItem(IsPreviewPaneVisible, LocalizationService.Current.Get(PreviewKeys.PreviewPane), TogglePreviewPaneCommand,
-                        key: "previewpane"),
                     Separator(),
                     CheckedMenuItem(IsTilesViewChecked, LocalizationService.Current.Get(TextKeys.Tiles), SetViewModeCommand, "Tiles", "view_tiles"),
                     CheckedMenuItem(IsSmallIconsViewChecked, LocalizationService.Current.Get(TextKeys.SmallIcons2), SetViewModeCommand, "SmallIcons",
@@ -5448,7 +5398,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             .ToDictionary(item => item.Key!, StringComparer.Ordinal);
 
         SetMenuChecked(byKey, "statusbar", IsStatusBarVisible, LocalizationService.Current.Get(TextKeys.StatusBar));
-        SetMenuChecked(byKey, "previewpane", IsPreviewPaneVisible, LocalizationService.Current.Get(PreviewKeys.PreviewPane));
         SetMenuChecked(byKey, "edit_find", IsQuickFilterOpen, LocalizationService.Current.Get(TextKeys.Find));
         SetMenuChecked(byKey, "view_tiles", IsTilesViewChecked, LocalizationService.Current.Get(TextKeys.Tiles));
         SetMenuChecked(byKey, "view_small", IsSmallIconsViewChecked, LocalizationService.Current.Get(TextKeys.SmallIcons2));

@@ -36,7 +36,6 @@
 
     <!-- Panes: the shown pane is the filled part (outer frame minus the other pane). -->
     <StreamGeometry x:Key="ToolbarIcon.StatusBar">F0 M0.5,1.5 L15.5,1.5 L15.5,14.5 L0.5,14.5 Z M0.5,1.5 L15.5,1.5 L15.5,9.5 L0.5,9.5 Z</StreamGeometry>
-    <StreamGeometry x:Key="ToolbarIcon.PreviewPane">F0 M0.5,1.5 L15.5,1.5 L15.5,14.5 L0.5,14.5 Z M0.5,1.5 L9.5,1.5 L9.5,14.5 L0.5,14.5 Z</StreamGeometry>
 
     <!-- Tools -->
     <StreamGeometry x:Key="ToolbarIcon.Refresh">F1 M8,0.5 A7.5,7.5 0 1 1 7.5,0.5 L7.5,2.5 A5.5,5.5 0 1 0 8,2.5 Z M10,0 L16,3.5 L10,7 Z</StreamGeometry>

@@ -5,20 +5,23 @@ using Xunit;
 namespace SkyCD.App.Tests;
 
 /// <summary>
-/// Guards the wiring of the offline preview surface in the main window and the find dialog. The behaviour
+/// Guards the wiring of the offline preview surface in Properties and the find dialog. The behaviour
 /// itself is covered by <c>MainWindowPreviewPaneTests</c> and the headless tests in SkyCD.UI.Tests; these
 /// assertions only fail if the view stops binding the pane or the matched-field column.
 /// </summary>
 public sealed class PreviewPaneUiContractTests
 {
     [Fact]
-    public void MainWindow_HostsThePreviewPaneAndFeedsItTheResolvedState()
+    public void Properties_HostsPreviewInAConditionalTab()
     {
         var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.axaml");
 
+        Assert.DoesNotContain("MediaPreviewPane", xaml, StringComparison.Ordinal);
+        xaml = ReadRepoFile("src", "SkyCD.App", "Views", "PropertiesWindow.axaml");
+
         Assert.Contains("xmlns:pv=\"clr-namespace:SkyCD.UI.Controls.Preview;assembly=SkyCD.UI\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("<pv:MediaPreviewPane x:Name=\"MainPreviewPane\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("IsVisible=\"{Binding IsPreviewPaneVisible}\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("<pv:MediaPreviewPane", xaml, StringComparison.Ordinal);
+        Assert.Contains("IsVisible=\"{Binding Preview.HasPreview, FallbackValue=False}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("State=\"{Binding Preview.State}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("PreviewImage=\"{Binding Preview.PreviewImage}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("PreviewText=\"{Binding Preview.PreviewText}\"", xaml, StringComparison.Ordinal);

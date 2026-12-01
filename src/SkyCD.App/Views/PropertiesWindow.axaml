@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
         xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
+        xmlns:pv="clr-namespace:SkyCD.UI.Controls.Preview;assembly=SkyCD.UI"
         xmlns:cp="clr-namespace:SkyCD.UI.Controls.Properties;assembly=SkyCD.UI"
         xmlns:rt="clr-namespace:SkyCD.UI.Controls.RichText;assembly=SkyCD.UI"
         xmlns:rating="clr-namespace:SkyCD.UI.Controls.Rating;assembly=SkyCD.UI"
@@ -213,6 +214,16 @@
                     <TextBlock Text="{Binding InternetSourceSyncError}" TextWrapping="Wrap"
                                Foreground="{DynamicResource SkyErrorForeground}" />
                 </StackPanel>
+            </TabItem>
+            <TabItem Header="{i18n:Translate {x:Static i18n:PreviewKeys.PreviewPane}}" IsVisible="{Binding Preview.HasPreview, FallbackValue=False}">
+                <pv:MediaPreviewPane State="{Binding Preview.State}"
+                                     EntryName="{Binding Preview.EntryName}"
+                                     StatusText="{Binding Preview.StatusText}"
+                                     StateMessage="{Binding Preview.StateMessage}"
+                                     PreviewImage="{Binding Preview.PreviewImage}"
+                                     PreviewText="{Binding Preview.PreviewText}"
+                                     PreviewAutomationName="{Binding Preview.PreviewAutomationName}"
+                                     Fields="{Binding Preview.Fields}" />
             </TabItem>
         </TabControl>
 

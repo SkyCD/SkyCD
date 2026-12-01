@@ -19,6 +19,8 @@ namespace SkyCD.Presentation.ViewModels;
 
 public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
 {
+    public EntryPreviewViewModel? Preview { get; internal set; }
+
     [ObservableProperty] private bool hasInternetSourceSettings;
     [ObservableProperty] private decimal internetSourceSyncMinutes;
     [ObservableProperty] private string? internetSourceSyncError;
