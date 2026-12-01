@@ -112,7 +112,7 @@ public sealed class CliHostTests
         Assert.Equal(CliExitCodes.Success, result.ExitCode);
         var text = output.ToString();
         Assert.Contains("Usage:", text, StringComparison.Ordinal);
-        Assert.Contains("open [options]", text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("open <file> [--format <id>] [--json]", text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("--format", text, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(string.Empty, error.ToString());
     }
@@ -131,11 +131,29 @@ public sealed class CliHostTests
         Assert.True(result.Handled);
         Assert.Equal(CliExitCodes.Success, result.ExitCode);
         var text = output.ToString();
-        Assert.Contains("convert [options]", text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("convert --in <file> --out <file>", text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("[--json]", text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("--in", text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("--out", text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("--in-format", text, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(string.Empty, error.ToString());
+    }
+
+    [Theory]
+    [InlineData("plugins")]
+    [InlineData("fileformats")]
+    public async Task ListHelp_ShowsJsonFlag(string group)
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var host = new CliHost(output, error);
+
+        var result = await host.TryRunAsync([group, "list", "--help"]);
+
+        Assert.True(result.Handled);
+        Assert.Equal(CliExitCodes.Success, result.ExitCode);
+        Assert.Contains($"{group} list [--json]", output.ToString(), StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(error.ToString());
     }
 
     [Fact]

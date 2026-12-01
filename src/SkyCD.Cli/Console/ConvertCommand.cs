@@ -14,7 +14,8 @@ using SkyCD.Plugin.Runtime.Managers;
 
 namespace SkyCD.Cli.Console;
 
-[Command("convert", Description = "Read a catalog file and write a copy in another supported format.")]
+[Command("convert", Description = "Read a catalog file and write a copy in another supported format.",
+    Usage = "%AppName% %CmdPath% --in <file> --out <file> [--in-format <id>] [--format <id>] [--json]")]
 internal sealed class ConvertCommand : ICliPluginCapability
 {
     [DefaultCommand]
