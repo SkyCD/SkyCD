@@ -141,6 +141,33 @@ public sealed class WebDavCatalogTransportTests
     }
 
     [Fact]
+    public void ListDirectory_RedirectedCollection_UsesTheFinalRequestUri()
+    {
+        using var handler = new FakeWebDavHandler(request =>
+        {
+            var response = Multistatus(ListingBody);
+            if (request.RequestUri!.AbsolutePath == "/alias/")
+            {
+                response.RequestMessage = new HttpRequestMessage(
+                    request.Method, new Uri(request.RequestUri, "/pub/docs/"));
+            }
+
+            return response;
+        });
+        var connector = Connector(handler);
+
+        using var direct = connector.Connect(Location(2121), Credentials(anonymous: true), CancellationToken.None);
+        using var redirected = connector.Connect(Location(2121, "/alias"), Credentials(anonymous: true), CancellationToken.None);
+
+        var entries = redirected.ListDirectory("/alias");
+
+        Assert.Equal(2, entries.Count);
+        Assert.Equal(direct.ListDirectory("/pub/docs").ToArray(), entries.ToArray());
+        Assert.Equal("/pub/docs/file one.txt", entries.Single(entry => !entry.IsDirectory).FullName);
+        Assert.Equal("/pub/docs/sub", entries.Single(entry => entry.IsDirectory).FullName);
+    }
+
+    [Fact]
     public void ListDirectory_ChildCollection_UsesTheResolvedRequestUri()
     {
         using var handler = new FakeWebDavHandler(request =>
