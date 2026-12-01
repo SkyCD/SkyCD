@@ -262,6 +262,7 @@ public static class TextKeys
     public const string SaveCurrentSearchAsCollection = "core.text.SaveCurrentSearchAsCollection";
     public const string SavedSearchCollectionName = "core.text.SavedSearchCollectionName";
     public const string CollectionSavedSearchCreated = "core.text.CollectionSavedSearchCreated";
+    public const string CollectionSavedSearchOpened = "core.text.CollectionSavedSearchOpened";
     public const string AiDescriptionBatchNoTargets = "core.text.AiDescriptionBatchNoTargets";
     public const string AiDescriptionProvider = "core.text.AiDescriptionProvider";
     public const string AiDescriptionDisabled = "core.text.AiDescriptionDisabled";

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
@@ -205,9 +206,35 @@ public sealed class VirtualCollectionService
         return removed;
     }
 
-    public VirtualCollectionDocument CreateDynamicCollection(string name, AdvancedCatalogQuery query)
+    public VirtualCollectionDocument CreateDynamicCollection(string name, AdvancedCatalogQuery query) =>
+        CreateDynamicCollection(name, SerializeQuery(query));
+
+    internal (VirtualCollectionDocument Collection, bool Created) FindOrCreateSavedSearch(
+        string baseName, AdvancedCatalogQuery query)
     {
         var json = SerializeQuery(query);
+        (VirtualCollectionDocument Collection, bool Created) result = default;
+        DatabaseGate.InBatch(collectionRepository.Collection.Database, () =>
+        {
+            var name = baseName;
+            for (var suffix = 2; collectionRepository.FindByName(name) is { } existing; suffix++)
+            {
+                if (existing.Kind == VirtualCollectionKind.Dynamic && existing.SavedQueryJson == json)
+                {
+                    result = (existing, false);
+                    return;
+                }
+
+                name = $"{baseName} {suffix}";
+            }
+
+            result = (CreateDynamicCollection(name, json), true);
+        });
+        return result;
+    }
+
+    private VirtualCollectionDocument CreateDynamicCollection(string name, string json)
+    {
         var collection = collectionRepository.CreateCollection(name);
         collection.Kind = VirtualCollectionKind.Dynamic;
         collection.SavedQueryJson = json;
