@@ -64,18 +64,24 @@ public sealed class PluginRuntimeSynchronizer(
         // Without re-injection the fresh instances would resolve from the new container without the host
         // APIs (catalog repository, dialogs, storage) they depend on.
         (Application.Current as App)?.InitializePluginConsumers(pluginManager);
-        ServiceProvider.Resolve<PluginConfigurationManager>().RefreshConsumers();
         ActivatePlugins(pluginManager);
     }
 
     /// <summary>
-    /// Starts capabilities of the current discovery pass and stops capabilities that are no longer present.
+    /// Applies persisted settings before starting capabilities of the current discovery pass.
     /// Discovery rebuilds instances, so the pass before the swap is stopped and the new one started.
     /// </summary>
     public static void ActivatePlugins(PluginManager pluginManager)
     {
         ArgumentNullException.ThrowIfNull(pluginManager);
-        var activation = ServiceProvider.Resolve<PluginActivationService>();
+        ActivatePlugins(pluginManager, ServiceProvider.Resolve<PluginConfigurationManager>(),
+            ServiceProvider.Resolve<PluginActivationService>());
+    }
+
+    internal static void ActivatePlugins(PluginManager pluginManager, PluginConfigurationManager configuration,
+        PluginActivationService activation)
+    {
+        configuration.RefreshConsumers();
         Task.Run(() => activation.ApplyAsync(pluginManager.Plugins))
             .GetAwaiter()
             .GetResult();
