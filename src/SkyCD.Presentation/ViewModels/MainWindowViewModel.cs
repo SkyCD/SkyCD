@@ -371,7 +371,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         searchFieldProvider = new MediaCacheSearchFieldProvider(mediaCacheStore);
         this.collectionService = this.collectionRepository is not null
             ? new VirtualCollectionService(this.catalogRepository, this.collectionRepository,
-                () => BuildAdvancedFindMetadata().Lookup, entries => ProjectLocations(entries), searchFieldProvider)
+                () => BuildAdvancedFindMetadata().Lookup, entries => ProjectLocations(entries), BuildContributedSearchFields, searchFieldProvider)
             : null;
 
         EnsureSeedData();
@@ -2383,7 +2383,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanUndo))]
     private async Task Undo()
     {
-        if (undoManager is null)
+        if (undoManager?.CanUndo != true)
         {
             return;
         }
@@ -4100,10 +4100,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        // In a real implementation, this would add a copy of the item to the current location
-        // For now, we'll just show a status message
-        MarkCatalogEdited(isUndoRecorded: false);
-        StatusText = LocalizationService.Current.Format(TextKeys.Pasted, ClipboardItem.Name);
+        StatusText = LocalizationService.Current.Get(TextKeys.PasteUnavailable);
     }
 
     [RelayCommand(CanExecute = nameof(CanNavigateToFolder))]
@@ -4151,7 +4148,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         ClipboardItem = SelectedBrowserItem;
-        MarkCatalogEdited(isUndoRecorded: false);
         StatusText = LocalizationService.Current.Format(TextKeys.Cut, SelectedBrowserItem.Name);
     }
 
@@ -6530,15 +6526,20 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var created = collectionService.CreateDynamicCollection(
+        var (collection, created) = collectionService.FindOrCreateSavedSearch(
             LocalizationService.Current.Format(TextKeys.SavedSearchCollectionName, text),
             BuildQuickFindCollectionQuery(text));
-        undoManager?.RecordCollectionCreated(collectionRepository, created);
-        MarkCatalogEdited(isUndoRecorded: true);
-        UpdateUndoRedoState();
-        RefreshCollectionsMenuItems();
-        StatusText = LocalizationService.Current.Format(TextKeys.CollectionSavedSearchCreated, created.Name);
-        ShowOptions(OptionsDialogViewModel.CollectionsCategoryId, created.Id);
+        if (created)
+        {
+            undoManager?.RecordCollectionCreated(collectionRepository, collection);
+            MarkCatalogEdited(isUndoRecorded: true);
+            UpdateUndoRedoState();
+            RefreshCollectionsMenuItems();
+        }
+
+        StatusText = LocalizationService.Current.Format(
+            created ? TextKeys.CollectionSavedSearchCreated : TextKeys.CollectionSavedSearchOpened, collection.Name);
+        ShowOptions(OptionsDialogViewModel.CollectionsCategoryId, collection.Id);
     }
 
     private AdvancedCatalogQuery BuildQuickFindCollectionQuery(string text)

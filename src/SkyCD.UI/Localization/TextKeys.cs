@@ -35,7 +35,7 @@ public static class TextKeys
     public const string ArrangeIconsBy = "core.text.ArrangeIconsBy";
     public const string UpdatingView = "core.text.UpdatingView";
     public const string Copied = "core.text.Copied";
-    public const string Pasted = "core.text.Pasted";
+    public const string PasteUnavailable = "core.text.PasteUnavailable";
     public const string NavigatedTo = "core.text.NavigatedTo";
     public const string Cut = "core.text.Cut";
     public const string SmallIcons = "core.text.SmallIcons";
@@ -263,6 +263,7 @@ public static class TextKeys
     public const string SaveCurrentSearchAsCollection = "core.text.SaveCurrentSearchAsCollection";
     public const string SavedSearchCollectionName = "core.text.SavedSearchCollectionName";
     public const string CollectionSavedSearchCreated = "core.text.CollectionSavedSearchCreated";
+    public const string CollectionSavedSearchOpened = "core.text.CollectionSavedSearchOpened";
     public const string AiDescriptionBatchNoTargets = "core.text.AiDescriptionBatchNoTargets";
     public const string AiDescriptionProvider = "core.text.AiDescriptionProvider";
     public const string AiDescriptionDisabled = "core.text.AiDescriptionDisabled";

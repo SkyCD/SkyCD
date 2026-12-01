@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net.Mail;
 using System.Text;
 using SkyCD.Plugin.EncodingProfiles;
 using SkyCD.Plugin.Feature.Loans.Models;
@@ -145,6 +146,18 @@ public static class VCardCodec
             parameters = RemoveParameters(parameters, "ENCODING", "CHARSET");
         }
 
+        if (name == "TEL" && value.StartsWith("tel:", StringComparison.OrdinalIgnoreCase))
+        {
+            var parts = value[4..].Split(';');
+            var extension = parts.Skip(1).FirstOrDefault(part =>
+                part.Length > 4 && part.StartsWith("ext=", StringComparison.OrdinalIgnoreCase));
+            if (extension is not null)
+            {
+                value = $"{parts[0]} ext. {extension[4..]}";
+                parameters = RemoveParameters(parameters, "VALUE=");
+            }
+        }
+
         normalized = parameters.Length == 0
             ? name + ":" + value
             : name + ";" + parameters + ":" + value;
@@ -286,9 +299,9 @@ public static class VCardCodec
             card.PhoneNumbers.Add(new TelephoneNumber(contact.Fax, TelephoneNumberType.Fax));
         }
 
-        if (!string.IsNullOrWhiteSpace(contact.Email))
+        foreach (var email in GetEmailValues(contact.Email))
         {
-            card.EmailAddresses.Add(new EmailAddress(contact.Email));
+            card.EmailAddresses.Add(new EmailAddress(email));
         }
 
         if (!string.IsNullOrWhiteSpace(contact.Address))
@@ -302,6 +315,33 @@ public static class VCardCodec
         }
 
         return card;
+    }
+
+    private static IEnumerable<string> GetEmailValues(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return [];
+        }
+
+        if (value.Contains(','))
+        {
+            var addresses = new MailAddressCollection();
+            try
+            {
+                addresses.Add(value);
+                if (addresses.Count > 1)
+                {
+                    return addresses.Select(static address => address.Address);
+                }
+            }
+            catch (FormatException)
+            {
+                // Keep free-form values from existing contacts.
+            }
+        }
+
+        return [value];
     }
 
     private static string FormatName(Name? name)
@@ -400,15 +440,16 @@ public static class VCardCodec
                 continue;
             }
 
-            if (lines.Count > 0 && rawLine[0] is ' ' or '\t')
+            var isIndented = rawLine[0] is ' ' or '\t';
+            if (lines.Count > 0 && lines[^1].EndsWith('=') && IsQuotedPrintable(lines[^1]))
             {
-                lines[^1] += rawLine[1..];
+                lines[^1] = lines[^1][..^1] + (isIndented ? rawLine[1..] : rawLine);
                 continue;
             }
 
-            if (lines.Count > 0 && lines[^1].EndsWith('=') && IsQuotedPrintable(lines[^1]))
+            if (lines.Count > 0 && isIndented)
             {
-                lines[^1] = lines[^1][..^1] + rawLine;
+                lines[^1] += rawLine[1..];
                 continue;
             }
 
