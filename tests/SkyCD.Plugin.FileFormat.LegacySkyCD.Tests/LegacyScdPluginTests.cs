@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.FileFormats;
@@ -10,6 +11,32 @@ namespace SkyCD.LegacyFormats.Tests;
 
 public class LegacyScdPluginTests
 {
+    [Theory]
+    [InlineData(false, "# Photos")]
+    [InlineData(true, "# Photos")]
+    [InlineData(false, "  # Photos")]
+    [InlineData(true, "  # Photos")]
+    public async Task WriteAsync_RejectsCommentPathsBeforeWriting(bool compressed, string name)
+    {
+        IFileFormatPluginCapability plugin = compressed ? new LegacyCscdPlugin() : new LegacyScdPlugin();
+        await using var target = new MemoryStream();
+        var result = await plugin.WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = plugin.SupportedFormat.FormatId,
+            Target = target,
+            Payload = new List<Dictionary<string, object?>>
+            {
+                new() { ["nodeId"] = "1", ["kind"] = "folder", ["name"] = "Photos" },
+                new() { ["nodeId"] = "2", ["kind"] = "folder", ["name"] = name }
+            }
+        });
+
+        Assert.False(result.Success);
+        Assert.Contains(name, result.Error);
+        Assert.Contains("read as a comment", result.Error);
+        Assert.Equal(0, target.Length);
+    }
+
     [Fact]
     public async Task ReadAsync_ParsesOwnedScdFixture()
     {
