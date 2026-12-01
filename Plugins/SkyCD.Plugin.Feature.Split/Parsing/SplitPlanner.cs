@@ -80,14 +80,15 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
             throw new ArgumentException("Splitting needs at least one catalog entry.", nameof(entries));
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         var outputFolder = Path.GetFullPath(request.OutputFolder);
-        Directory.CreateDirectory(outputFolder);
         var catalogScopeItems = saveHost.CollectCatalogScopeItems();
         var plans = await PlanAsync(entries, request,
                 (name, slice, token) => MeasureAsync(request.FormatId, name, slice, catalogScopeItems, token),
                 cancellationToken)
             .ConfigureAwait(false);
 
+        cancellationToken.ThrowIfCancellationRequested();
         var loss = saveHost.AssessDataLoss(request.FormatId, plans[0].FileName, entries, catalogScopeItems);
         if (loss.Count > 0)
         {
@@ -119,6 +120,8 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
             targets.Add(target);
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+        Directory.CreateDirectory(outputFolder);
         var written = new List<string>();
         try
         {

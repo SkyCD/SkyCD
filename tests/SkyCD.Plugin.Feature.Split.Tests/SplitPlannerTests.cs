@@ -228,19 +228,67 @@ public sealed class SplitPlannerTests
         Assert.Equal(3, result.Parts.Count);
     }
 
-    [Fact]
-    public async Task Split_DecliningTheLossConfirmationWritesNothing()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Split_DecliningTheLossConfirmationLeavesOutputUnchanged(bool outputExists)
     {
         using var workspace = new TestWorkspace();
         var catalog = SampleCatalog();
         catalog.ScopeItems = LossyScopeItems();
-        var output = workspace.CreateDirectory("parts");
+        var parent = Path.Combine(workspace.Root, "new");
+        var output = Path.Combine(parent, "nested", "parts");
+        if (outputExists)
+        {
+            Directory.CreateDirectory(output);
+        }
 
         await Assert.ThrowsAsync<OperationCanceledException>(() => Planner(catalog).SplitAsync(catalog.Entries(),
             Request(output, "part #N.scd", TestCatalog.LegacyFormatId, maxEntries: 5),
-            _ => Task.FromResult(false), progress: null, cancellationToken: CancellationToken.None));
+            _ =>
+            {
+                Assert.Equal(outputExists, Directory.Exists(output));
+                return Task.FromResult(false);
+            }));
 
-        Assert.Empty(Directory.GetFileSystemEntries(output));
+        if (outputExists)
+        {
+            Assert.Empty(Directory.GetFileSystemEntries(output));
+        }
+        else
+        {
+            Assert.False(Directory.Exists(parent));
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Split_TokenCanceledBeforeWritingDoesNotCreateOutputFolders(bool cancelBeforeSplit)
+    {
+        using var workspace = new TestWorkspace();
+        using var cancellation = new CancellationTokenSource();
+        var catalog = SampleCatalog();
+        catalog.ScopeItems = LossyScopeItems();
+        var parent = Path.Combine(workspace.Root, "new");
+        var output = Path.Combine(parent, "nested", "parts");
+        var confirmations = 0;
+        if (cancelBeforeSplit)
+        {
+            cancellation.Cancel();
+        }
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Planner(catalog).SplitAsync(catalog.Entries(),
+            Request(output, "part #N.scd", TestCatalog.LegacyFormatId, maxEntries: 5),
+            _ =>
+            {
+                confirmations++;
+                cancellation.Cancel();
+                return Task.FromResult(true);
+            }, cancellationToken: cancellation.Token));
+
+        Assert.Equal(cancelBeforeSplit ? 0 : 1, confirmations);
+        Assert.False(Directory.Exists(parent));
     }
 
     [Fact]
