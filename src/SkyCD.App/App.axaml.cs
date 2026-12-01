@@ -206,16 +206,13 @@ public partial class App : Avalonia.Application
         var translations = appServiceProvider!.Resolve<PluginTranslationRegistry>();
         // Options can show a plugin as soon as it is enabled in the draft, before the runtime activates it.
         pluginManager.PluginsChanged += (_, _) => translations.Refresh(pluginManager.AvailablePlugins);
-        var hostVersionProvider = ServiceProvider.Resolve<HostVersionProvider>();
-
         // Staged catalog installs and updates become visible to assembly discovery only here, before the scan.
         PluginServiceRegistrator.ApplyPendingOperationsBeforeDiscoveryAsync(
                 appServiceProvider!.Resolve<IPluginPackageInstaller>())
             .GetAwaiter()
             .GetResult();
 
-        pluginManager.Discover(PluginRuntimeSynchronizer.IncludeLegacyMarketplaceFolder(pluginPath),
-            hostVersionProvider.Current);
+        appServiceProvider.Resolve<PluginRuntimeSynchronizer>().DiscoverPlugins(pluginPath);
 
         ServiceProvider.ReregisterPluginsService();
         InitializePluginConsumers(pluginManager);
