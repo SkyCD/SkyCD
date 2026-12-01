@@ -403,8 +403,9 @@ internal sealed class PluginCatalogResolver
             ? FeedVersions.Unlisted()
             : await ResolveVersionsAsync(feed, package.Id, diagnostics, cancellationToken).ConfigureAwait(false);
 
-        Uri? projectUrl = null;
-        PublisherManifestDocuments.TryParseHttpsUri(package.ProjectUrl, out projectUrl);
+        var projectUrl = PublisherManifestDocuments.TryParseHttpsUri(package.ProjectUrl, out var parsedProjectUrl)
+            ? parsedProjectUrl
+            : null;
 
         var releases = new List<MarketplaceRelease>();
         foreach (var release in package.Releases)
@@ -557,6 +558,9 @@ internal sealed class PluginCatalogResolver
         var first = releases[0];
         Uri? feed = null;
         PublisherManifestDocuments.TryParseHttpsUri(first.FeedText, out feed);
+        var projectUrl = PublisherManifestDocuments.TryParseHttpsUri(first.ProjectUrl, out var parsedProjectUrl)
+            ? parsedProjectUrl
+            : null;
 
         var marketplaceReleases = new List<MarketplaceRelease>();
         foreach (var release in releases)
@@ -597,6 +601,7 @@ internal sealed class PluginCatalogResolver
             DisplayName = first.DisplayName,
             Summary = first.Summary,
             License = first.License,
+            ProjectUrl = projectUrl,
             Icon = first.Icon,
             FeedUri = feed,
             Releases = ordered,

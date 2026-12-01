@@ -582,6 +582,53 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
+    public void Cut_UpdatesTheClipboardWithoutChangingTheCatalog()
+    {
+        using var vm = CreateViewModel();
+        var movies = vm.TreeNodes[0].Children.Single(node => node.Key == "movies");
+        vm.SelectedTreeNode = movies;
+        var source = vm.BrowserItems.Single(item => item.Id == "arrival");
+        vm.SelectedBrowserItem = source;
+
+        vm.CutCommand.Execute(null);
+
+        Assert.Same(source, vm.ClipboardItem);
+        Assert.Contains(source, vm.BrowserItems);
+        Assert.False(vm.IsDirtyDocument);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void TreeContextMenu_PasteReportsNoEditAndPreservesDirtyState(bool cut, bool alreadyDirty)
+    {
+        using var vm = CreateViewModel();
+        var movies = vm.TreeNodes[0].Children.Single(node => node.Key == "movies");
+        var music = vm.TreeNodes[0].Children.Single(node => node.Key == "music");
+        vm.SelectedTreeNode = movies;
+        var source = vm.BrowserItems.Single(item => item.Id == "arrival");
+        vm.SelectedBrowserItem = source;
+        if (cut)
+            vm.CutCommand.Execute(null);
+        else
+            vm.CopyCommand.Execute(null);
+
+        vm.IsDirtyDocument = alreadyDirty;
+        vm.SelectedTreeNode = music;
+        var paste = Assert.Single(vm.TreeContextMenuItems, item => ReferenceEquals(item.Command, vm.PasteCommand));
+        Assert.True(paste.Command!.CanExecute(paste.CommandParameter));
+
+        paste.Command.Execute(paste.CommandParameter);
+
+        Assert.Equal(alreadyDirty, vm.IsDirtyDocument);
+        Assert.Equal(LocalizationService.Current.Get(TextKeys.PasteUnavailable), vm.StatusText);
+        Assert.DoesNotContain(vm.BrowserItems, item => item.Name == source.Name);
+        vm.SelectedTreeNode = movies;
+        Assert.Contains(vm.BrowserItems, item => item.Id == source.Id);
+    }
+
+    [Fact]
     public void ExpandAndCollapseSelectionCommand_UpdatesSelectedTreeNodeExpansion()
     {
         var vm = CreateViewModel();
