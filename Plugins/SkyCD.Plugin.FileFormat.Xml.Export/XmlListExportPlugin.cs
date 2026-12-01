@@ -129,6 +129,7 @@ public sealed class XmlListExportPlugin : IFileFormatPluginCapability, IDataLoss
         IReadOnlyList<string>? columns, int index)
     {
         var identity = DescribeRow(row, index);
+        row = XmlExportRules.ExpandProperties(row);
         var type = XmlExportRules.MapKindType(identity, XmlExportRules.GetValue(row, "kind"));
 
         await writer.WriteStartElementAsync(null, "Item", null);
