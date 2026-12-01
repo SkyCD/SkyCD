@@ -170,6 +170,17 @@ public sealed class CliHost(
         if (pluginCommand is not null && (requiredCommandPath is null ||
             string.Equals(pluginCommand.CommandPath, requiredCommandPath, StringComparison.OrdinalIgnoreCase)))
         {
+            var collisions = registry.GetCollisionErrors(pluginCommand.CommandPath);
+            if (collisions.Count > 0)
+            {
+                foreach (var collision in collisions)
+                {
+                    await stderr.WriteLineAsync(collision);
+                }
+
+                return new CliRunResult { Handled = true, ExitCode = CliExitCodes.ConfigurationError };
+            }
+
             var pluginArgs = routedTokens.Skip(consumedTokens).ToArray();
             var context = new CliCommandExecutionContext(
                 this,

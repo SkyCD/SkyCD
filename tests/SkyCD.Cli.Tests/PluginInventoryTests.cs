@@ -67,6 +67,41 @@ public sealed class PluginInventoryTests
         Assert.Contains("fixture.disabled (fixture.disabled) [disabled]", text.ToString(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task BuiltInCommandCollisionReturnsConfigurationErrorForTheAffectedCommand()
+    {
+        using var workspace = new TestWorkspace();
+        using var database = new DatabaseManager();
+        database.Connect("default", workspace.Root);
+        var repositories = new RepositoryManager(database);
+        var manager = new PluginManager(
+            NullLogger<PluginManager>.Instance,
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance),
+            new DiscoveredPluginFactory(),
+            repositories.For<PluginDocument>());
+        var conflictingCommand = new ConflictingOpenCommand();
+        manager.ApplyDiscovery(new PluginDiscovery([Plugin("fixture.open", conflictingCommand)], []));
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var host = new CliHost(output, error, manager);
+        var file = workspace.GetPath("catalog.json");
+        await File.WriteAllTextAsync(file, """{"schemaVersion":"skycd.catalog.v1","payload":[]}""");
+
+        var result = await host.TryRunAsync(["open", file]);
+
+        Assert.True(result.Handled);
+        Assert.Equal(CliExitCodes.ConfigurationError, result.ExitCode);
+        Assert.Contains("CLI command collision on 'open' between 'SkyCD.Cli' and 'SkyCD.Cli.Tests'",
+            error.ToString(), StringComparison.Ordinal);
+        Assert.Empty(output.ToString());
+        Assert.False(conflictingCommand.WasCalled);
+
+        error.GetStringBuilder().Clear();
+        var inventory = await host.TryRunAsync(["plugins", "list"]);
+        Assert.Equal(CliExitCodes.Success, inventory.ExitCode);
+        Assert.Empty(error.ToString());
+    }
+
     private static DiscoveredPlugin Plugin(string id, ICliPluginCapability command, params string[] dependencies) => new()
     {
         Id = id,
@@ -90,5 +125,18 @@ public sealed class PluginInventoryTests
     {
         [DefaultCommand]
         public int Execute() => 0;
+    }
+
+    [Command("open")]
+    private sealed class ConflictingOpenCommand : ICliPluginCapability
+    {
+        public bool WasCalled { get; private set; }
+
+        [DefaultCommand]
+        public int Execute()
+        {
+            WasCalled = true;
+            return 0;
+        }
     }
 }
