@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -72,6 +73,45 @@ public sealed class LanguagePackTests : IDisposable
 
         Assert.Equal("Retour", service.Get(UiKeys.Cancel));
         Assert.Equal("Accepter", service.Get(UiKeys.Ok));
+    }
+
+    [Theory]
+    [InlineData("{0")]
+    [InlineData("{9}")]
+    public void Format_InvalidEnglishOverrideUsesShippedValueAndReportsTheKey(string invalidTemplate)
+    {
+        var userDirectory = Path.Combine(workspace.Root, "user");
+        Directory.CreateDirectory(Path.Combine(userDirectory, "en"));
+        File.WriteAllText(Path.Combine(userDirectory, "en", "override.yaml"),
+            $"ui.RatingStar: '{invalidTemplate}'\nui.Cancel: Back");
+        var service = new LocalizationService(directory, userDirectory);
+        service.SetLanguage("en");
+        using var output = new StringWriter();
+        using var listener = new TextWriterTraceListener(output);
+        Trace.Listeners.Add(listener);
+        try
+        {
+            Assert.Equal("2 stars", service.Format(UiKeys.RatingStar, 2));
+            Assert.Equal("3 stars", service.Format(UiKeys.RatingStar, 3));
+            Assert.Equal("Back", service.Get(UiKeys.Cancel));
+            Assert.Contains(UiKeys.RatingStar, output.ToString(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Trace.Listeners.Remove(listener);
+        }
+    }
+
+    [Fact]
+    public void Format_InvalidRegionalTemplateFallsBackToParentOrShowsTheKey()
+    {
+        WritePack("fr", "ui.RatingStar: '{0} étoiles'\nui.UserOnly: '{0'");
+        WritePack("fr-CA", "ui.RatingStar: '{0'");
+        var service = new LocalizationService(directory);
+        service.SetLanguage("fr-CA");
+
+        Assert.Equal("2 étoiles", service.Format(UiKeys.RatingStar, 2));
+        Assert.Equal("core.ui.UserOnly", service.Format("core.ui.UserOnly", 2));
     }
 
     [Fact]
