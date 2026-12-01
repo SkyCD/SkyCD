@@ -1,4 +1,4 @@
-﻿text.Done: "Atlikta."
+text.Done: "Atlikta."
 text.Type: "Tipas"
 text.Size: "Dydis"
 text.CreatedANewCatalog: "Sukurtas naujas katalogas."
@@ -226,6 +226,12 @@ text.AdvancedFindDuplicateUniques: Unikalūs failai
 text.AdvancedFindAlgorithmSha256: SHA-256
 text.AdvancedFindAlgorithmCrc32: CRC32
 text.AdvancedFilterKeyRequired: "Savųjų savybių ir metaduomenų filtrams reikia rakto."
+text.AdvancedFieldFullPath: "Visas kelias"
+text.AdvancedFieldExtension: "Plėtinys"
+text.AdvancedFieldDocumentType: "Dokumento tipas"
+text.AdvancedFieldSizeBytes: "Dydis (baitais)"
+text.AdvancedFieldCustomProperty: "Pasirinktinė savybė"
+text.AdvancedFieldMetadata: "Metaduomenys"
 text.AdvancedFilterPluginField: "Papildinio laukas"
 text.AdvancedFilterValueRequired: "Šiam operatoriui reikia palyginimo reikšmės."
 text.AdvancedFilterOneOfRequired: "„OneOf“ reikalauja bent vienos reikšmės, atskirtos kabliataškiu."
