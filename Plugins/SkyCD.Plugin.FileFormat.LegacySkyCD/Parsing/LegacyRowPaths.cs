@@ -42,7 +42,7 @@ internal static class LegacyRowPaths
                 return cached;
             }
 
-            var name = ReadString(row, "name").Trim();
+            var name = ReadString(row, "name").TrimEnd();
             var parentId = ReadString(row, "parentId");
             var path = name;
             if (depth < 64 && !string.IsNullOrWhiteSpace(parentId) && byId.TryGetValue(parentId, out var parent))
