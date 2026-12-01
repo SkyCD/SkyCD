@@ -298,6 +298,7 @@ public static class TextKeys
     public const string PluginNotInstalled = "core.text.PluginNotInstalled";
     public const string PluginStagedMessage = "core.text.PluginStagedMessage";
     public const string PluginStillInstalled = "core.text.PluginStillInstalled";
+    public const string PluginUninstallPendingRestart = "core.text.PluginUninstallPendingRestart";
     public const string PluginInstallFailed = "core.text.PluginInstallFailed";
     public const string PluginInstallFailedDetail = "core.text.PluginInstallFailedDetail";
     public const string PluginInstallConfirmation = "core.text.PluginInstallConfirmation";
