@@ -7,6 +7,8 @@ using System.Threading.Tasks;
 using SkyCD.App.Plugins;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.Versioning;
+using SkyCD.Plugin.Feature.Loans;
+using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.ViewModels;
@@ -54,6 +56,41 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
             CreateSynchronizer().DiscoverPlugins(Path.Combine(pluginFolder, "missing"));
 
             Assert.Contains(pluginManager.AvailablePlugins, plugin => plugin.Id == "SkyCD.Plugin.Json");
+        }
+        finally
+        {
+            Directory.SetCurrentDirectory(originalDirectory);
+        }
+    }
+
+    [Fact]
+    public void OptionsDiscovery_KeepsLoansContactsAvailableWhenConfiguredFolderIsMissing()
+    {
+        const string pluginId = "skycd.loans";
+        var fallbackFolder = workspace.CreateDirectory("Plugins");
+        var loansAssemblyPath = typeof(LoansPlugin).Assembly.Location;
+        File.Copy(loansAssemblyPath, Path.Combine(fallbackFolder, Path.GetFileName(loansAssemblyPath)));
+        var missingFolder = Path.Combine(pluginFolder, "missing");
+        var synchronizer = CreateSynchronizer();
+        var originalDirectory = Directory.GetCurrentDirectory();
+        try
+        {
+            Directory.SetCurrentDirectory(workspace.Root);
+            synchronizer.DiscoverPlugins(missingFolder);
+            pluginManager.SavePluginEnabledStates([(pluginId, true)]);
+
+            pluginManager.ApplyDiscovery(synchronizer.BuildDiscovery(missingFolder));
+
+            using var options = new OptionsDialogViewModel(["English"]);
+            options.SetPlugins(pluginManager.GetPluginDescriptors().Select(plugin => new OptionsPluginItem(
+                plugin.Name, "test", "test", id: plugin.Id, isEnabled: plugin.IsEnabled)));
+            options.SetPluginConfigurations(ServiceProvider.Resolve<PluginConfigurationManager>(), TimeSpan.FromSeconds(1));
+            var categoryId = OptionsPluginPage.GetCategoryId(pluginId, "contacts");
+            options.RestoreSettingCategory(categoryId, legacyTabIndex: 0);
+            options.SettingsSearchText = "Contacts";
+
+            Assert.Equal(categoryId, options.SelectedSettingCategory?.Id);
+            Assert.Contains(options.FilteredSettingCategories, category => category.Id == categoryId);
         }
         finally
         {
