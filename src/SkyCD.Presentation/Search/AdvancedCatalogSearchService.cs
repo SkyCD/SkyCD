@@ -49,6 +49,18 @@ public static class AdvancedCatalogSearchService
         out int totalMatches,
         IReadOnlyList<ContributedSearchFieldDefinition>? contributedFields = null)
     {
+        var ordered = SearchAll(index, query, metadataLookup, cancellationToken, contributedFields);
+        totalMatches = ordered.Count;
+        return ordered.Skip(query.Skip).Take(query.Take).ToArray();
+    }
+
+    internal static IReadOnlyList<CatalogFindResult> SearchAll(
+        CatalogSearchIndex index,
+        AdvancedCatalogQuery query,
+        MetadataLookup? metadataLookup = null,
+        CancellationToken cancellationToken = default,
+        IReadOnlyList<ContributedSearchFieldDefinition>? contributedFields = null)
+    {
         ArgumentNullException.ThrowIfNull(index);
         ArgumentNullException.ThrowIfNull(query);
         Validate(query);
@@ -89,18 +101,8 @@ public static class AdvancedCatalogSearchService
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        totalMatches = matches.Count;
-        var ordered = AdvancedCatalogFindDialogViewModel.SortMatches(
+        return AdvancedCatalogFindDialogViewModel.SortMatches(
             matches.Select(match => match.Result).ToArray(), query.SortKey, query.SortDescending);
-
-        var take = Math.Clamp(query.Take <= 0 ? 200 : query.Take, 1, MaxTake);
-        var skip = Math.Max(0, query.Skip);
-        if (skip >= ordered.Count)
-        {
-            return [];
-        }
-
-        return ordered.Skip(skip).Take(take).ToArray();
     }
 
     public static void Validate(AdvancedCatalogQuery query)
