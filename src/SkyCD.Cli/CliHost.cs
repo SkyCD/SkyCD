@@ -58,7 +58,15 @@ public sealed class CliHost(
     internal TextWriter Stderr => stderr;
     internal JsonSerializerOptions JsonOptions => jsonOptions;
 
-    public async Task<CliRunResult> TryRunAsync(string[] args, CancellationToken cancellationToken = default)
+    public Task<CliRunResult> TryRunAsync(string[] args, CancellationToken cancellationToken = default) =>
+        TryRunAsync(args, cancellationToken, requiredCommandPath: null);
+
+    internal Task<CliRunResult> TryRunRegisteredCommandAsync(
+        string commandPath, string[] args, CancellationToken cancellationToken) =>
+        TryRunAsync(args, cancellationToken, requiredCommandPath: commandPath);
+
+    private async Task<CliRunResult> TryRunAsync(
+        string[] args, CancellationToken cancellationToken, string? requiredCommandPath)
     {
         using var cliServiceProvider = CreateCliExecutionServiceProvider();
 
@@ -71,20 +79,22 @@ public sealed class CliHost(
         var normalized = Normalize(commandTokens);
         var routedTokens = ExpandCompositeCommandToken(normalized);
 
-        if (routedTokens.Count == 1 && IsVersionToken(routedTokens[0]))
+        if (requiredCommandPath is null && routedTokens.Count == 1 && IsVersionToken(routedTokens[0]))
         {
             await stdout.WriteLineAsync(GetVersionText());
             return new CliRunResult { Handled = true, ExitCode = CliExitCodes.Success };
         }
 
-        if (TryGetConcatenatedSubcommandHint(routedTokens, out var invalidCommandEarly, out var suggestedCommandEarly))
+        if (requiredCommandPath is null &&
+            TryGetConcatenatedSubcommandHint(routedTokens, out var invalidCommandEarly, out var suggestedCommandEarly))
         {
             await stderr.WriteLineAsync(
                 $"Unknown command '{invalidCommandEarly}'. Did you mean '{suggestedCommandEarly}'?");
             return new CliRunResult { Handled = true, ExitCode = CliExitCodes.InvalidArguments };
         }
 
-        if (ShouldHandleWithSystemRunner(routedTokens) && CanRunWithoutPluginRuntime(routedTokens))
+        if (requiredCommandPath is null &&
+            ShouldHandleWithSystemRunner(routedTokens) && CanRunWithoutPluginRuntime(routedTokens))
         {
             var systemRunnerTokens = NormalizeImplicitNamespaceHelp(routedTokens);
             var lightweightFileFormatManager = cliServiceProvider.Resolve<FileFormatManager>();
@@ -137,8 +147,13 @@ public sealed class CliHost(
         // Do not fail built-in CLI command execution when optional plugin CLI
         // contributions are invalid. Invalid contributions are skipped by registry.
 
-        var pluginCommand = registry.ResolveCommand(routedTokens, out var consumedTokens);
-        if (pluginCommand is not null)
+        // A named tool selects the registered command before its arguments are considered.
+        var commandTokensToResolve = requiredCommandPath is null
+            ? routedTokens
+            : routedTokens.Take(requiredCommandPath.Count(character => character == ' ') + 1).ToArray();
+        var pluginCommand = registry.ResolveCommand(commandTokensToResolve, out var consumedTokens);
+        if (pluginCommand is not null && (requiredCommandPath is null ||
+            string.Equals(pluginCommand.CommandPath, requiredCommandPath, StringComparison.OrdinalIgnoreCase)))
         {
             var pluginArgs = routedTokens.Skip(consumedTokens).ToArray();
             var context = new CliCommandExecutionContext(
