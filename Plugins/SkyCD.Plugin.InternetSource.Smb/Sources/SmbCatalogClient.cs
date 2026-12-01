@@ -107,6 +107,11 @@ public sealed class SmbCatalogConnector : IRemoteCatalogConnector
         var resolved = ResolveCredentials(credentials);
         cancellationToken.ThrowIfCancellationRequested();
 
+        if (location.Port != DefaultPort)
+        {
+            throw new RemotePortNotSupportedException(Scheme, location.Port, DefaultPort);
+        }
+
         var shareRoot = ShareRoot(location);
         Action? releaseConnection = null;
         if (!credentials.Anonymous)
@@ -331,7 +336,7 @@ internal static class SmbNetworkConnection
     /// <summary>True when the logon session already has this share connected.</summary>
     public static bool IsShareConnected(string uncShareRoot)
     {
-        if (WNetOpenEnum(RESOURCE_CONNECTED, RESOURCETYPE_DISK, 0, null, out var handle) != 0)
+        if (WNetOpenEnum(RESOURCE_CONNECTED, RESOURCETYPE_DISK, 0, IntPtr.Zero, out var handle) != 0)
         {
             return false;
         }
@@ -399,7 +404,7 @@ internal static class SmbNetworkConnection
     private static extern int WNetCancelConnection2(string name, int flags, bool force);
 
     [DllImport("mpr.dll", CharSet = CharSet.Unicode)]
-    private static extern int WNetOpenEnum(int scope, int type, int usage, IntPtr? resources, out IntPtr enumHandle);
+    private static extern int WNetOpenEnum(int scope, int type, int usage, IntPtr resources, out IntPtr enumHandle);
 
     [DllImport("mpr.dll", CharSet = CharSet.Unicode)]
     private static extern int WNetEnumResource(IntPtr enumHandle, ref int count, IntPtr buffer, ref int bufferSize);

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using SkyCD.Couchbase.Repository;
 
@@ -8,6 +9,9 @@ namespace SkyCD.Documents.Repository;
 
 public sealed class LocationDocumentRepository : RepositoryBase<LocationDocument>
 {
+    // LiteCore limits IDs to 240 UTF-8 bytes. Leave room for a hyphen and an Int32 suffix.
+    private const int MaxLocationIdBaseBytes = 240 - 11;
+
     public IReadOnlyList<LocationDocument> GetOrdered()
     {
         return GetAll()
@@ -44,8 +48,9 @@ public sealed class LocationDocumentRepository : RepositoryBase<LocationDocument
 
     internal static string BuildLocationId(string name, IEnumerable<LocationDocument> existing)
     {
+        var normalizedName = name.Trim().ToLowerInvariant();
         var slug = new StringBuilder("loc-");
-        foreach (var character in name.Trim().ToLowerInvariant())
+        foreach (var character in normalizedName)
         {
             if (char.IsLetterOrDigit(character))
             {
@@ -61,6 +66,12 @@ public sealed class LocationDocumentRepository : RepositoryBase<LocationDocument
         if (candidate.Length <= 4)
         {
             candidate = "loc-unassigned";
+        }
+
+        if (Encoding.UTF8.GetByteCount(candidate) > MaxLocationIdBaseBytes)
+        {
+            var hash = SHA256.HashData(Encoding.UTF8.GetBytes(normalizedName));
+            candidate = "loc-" + Convert.ToHexStringLower(hash);
         }
 
         var taken = new HashSet<string>(
