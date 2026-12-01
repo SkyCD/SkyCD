@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.Loader;
+using Couchbase.Lite;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Couchbase;
 using SkyCD.Couchbase.Repository;
@@ -81,21 +82,25 @@ public sealed class PluginLoadContextTests : IDisposable
         }
     }
 
-    [Fact]
-    public void BundledUiAssembly_UsesHostLocalizationService()
+    [Theory]
+    [InlineData(typeof(LocalizationService))]
+    [InlineData(typeof(CatalogDocumentRepository))]
+    [InlineData(typeof(DatabaseManager))]
+    [InlineData(typeof(Collection))]
+    public void BundledSharedAssembly_UsesHostAssembly(Type sharedType)
     {
-        var pluginDir = workspace.CreateDirectory("shared-ui");
+        var pluginDir = workspace.CreateDirectory("shared-host");
         var entryAssembly = Assembly.GetExecutingAssembly().Location;
         var entryPath = Path.Combine(pluginDir, Path.GetFileName(entryAssembly));
         File.Copy(entryAssembly, entryPath);
         File.Copy(Path.ChangeExtension(entryAssembly, ".deps.json"), Path.ChangeExtension(entryPath, ".deps.json"));
 
-        var hostUi = typeof(LocalizationService).Assembly;
-        var bundledUiPath = Path.Combine(pluginDir, Path.GetFileName(hostUi.Location));
-        File.Copy(hostUi.Location, bundledUiPath);
-        var resolvedUiPath = new AssemblyDependencyResolver(entryPath).ResolveAssemblyToPath(hostUi.GetName());
+        var hostAssembly = sharedType.Assembly;
+        var bundledPath = Path.Combine(pluginDir, Path.GetFileName(hostAssembly.Location));
+        File.Copy(hostAssembly.Location, bundledPath);
+        var resolvedPath = new AssemblyDependencyResolver(entryPath).ResolveAssemblyToPath(hostAssembly.GetName());
         // macOS can resolve the temporary directory through /private/var rather than /var.
-        Assert.EndsWith(Path.Combine(Path.GetFileName(pluginDir), Path.GetFileName(bundledUiPath)), resolvedUiPath,
+        Assert.EndsWith(Path.Combine(Path.GetFileName(pluginDir), Path.GetFileName(bundledPath)), resolvedPath,
             StringComparison.Ordinal);
 
         var context = new PluginLoadContext(pluginDir);
@@ -103,7 +108,7 @@ public sealed class PluginLoadContextTests : IDisposable
         {
             context.LoadEntry(entryPath);
 
-            Assert.Same(hostUi, context.LoadFromAssemblyName(hostUi.GetName()));
+            Assert.Same(hostAssembly, context.LoadFromAssemblyName(hostAssembly.GetName()));
         }
         finally
         {
