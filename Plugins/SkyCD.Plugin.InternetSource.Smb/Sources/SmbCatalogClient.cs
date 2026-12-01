@@ -107,6 +107,11 @@ public sealed class SmbCatalogConnector : IRemoteCatalogConnector
         var resolved = ResolveCredentials(credentials);
         cancellationToken.ThrowIfCancellationRequested();
 
+        if (location.Port != DefaultPort)
+        {
+            throw new RemotePortNotSupportedException(Scheme, location.Port, DefaultPort);
+        }
+
         var shareRoot = ShareRoot(location);
         Action? releaseConnection = null;
         if (!credentials.Anonymous)
