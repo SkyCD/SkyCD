@@ -148,6 +148,7 @@ public static class TextKeys
     public const string SaveCatalog = "core.text.SaveCatalog";
     public const string FailedToSaveCatalog = "core.text.FailedToSaveCatalog";
     public const string FailedToSaveCatalogAccessDenied = "core.text.FailedToSaveCatalogAccessDenied";
+    public const string FailedToSaveCatalogAccessDeniedUnix = "core.text.FailedToSaveCatalogAccessDeniedUnix";
     public const string FailedToSaveCatalogNoWritableFileFormatCheckPluginSettings = "core.text.FailedToSaveCatalogNoWritableFileFormatCheckPluginSettings";
     public const string SaveCatalogAs = "core.text.SaveCatalogAs";
     public const string ExportFileMenu = "core.text.ExportFileMenu";

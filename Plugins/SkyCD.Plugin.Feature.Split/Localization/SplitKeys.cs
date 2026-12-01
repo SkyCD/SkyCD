@@ -7,7 +7,10 @@ public static class SplitKeys
 
     public const string MenuTitle = Prefix + "MenuTitle";
     public const string DialogTitle = Prefix + "DialogTitle";
-    public const string SourceCatalog = Prefix + "SourceCatalog";
+    public const string LimitsStep = Prefix + "LimitsStep";
+    public const string OutputStep = Prefix + "OutputStep";
+    public const string Back = Prefix + "Back";
+    public const string Next = Prefix + "Next";
     public const string EntrySummary = Prefix + "EntrySummary";
     public const string OutputFolder = Prefix + "OutputFolder";
     public const string FileNamePattern = Prefix + "FileNamePattern";

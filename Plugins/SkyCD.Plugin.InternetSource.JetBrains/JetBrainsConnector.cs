@@ -23,7 +23,7 @@ namespace SkyCD.Plugin.InternetSource.JetBrains;
 /// OAuth-first JetBrains connector: account sign-in, owned license sync, installed IDE discovery,
 /// ownership status and IDE launch. Commands are exposed as <c>skycd jetbrains ...</c>.
 /// </summary>
-[Command("jetbrains")]
+[Command("jetbrains", Description = "Manage the JetBrains account connection, check its status, or sync account data.")]
 public sealed class JetBrainsConnector : IOAuthClient, IAccountSession, ICliPluginCapability,
     ISupportsJsonOutput
 {

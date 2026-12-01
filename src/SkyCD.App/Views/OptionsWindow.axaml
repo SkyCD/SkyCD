@@ -145,6 +145,14 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+                    <TextBlock Grid.Row="1"
+                               IsVisible="{Binding ShowNoSearchResults}"
+                               Text="{i18n:Translate {x:Static i18n:UiKeys.NoMatchingCategories}}"
+                               Foreground="{DynamicResource ThemeForegroundLowBrush}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap" />
                 </Grid>
             </Border>
 
@@ -153,7 +161,7 @@
                     BorderThickness="1"
                     CornerRadius="{DynamicResource SkyCornerRadius}"
                     Padding="{DynamicResource SkyInsetMd}">
-                <Grid RowDefinitions="*,Auto,Auto"
+                <Grid RowDefinitions="*,Auto"
                       RowSpacing="{DynamicResource SkySpaceSm}">
                 <Grid
                       Tag="options:plugins" IsVisible="{Binding ShowPluginListSection}"
@@ -1714,8 +1722,6 @@
                                       VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled">
                             <StackPanel Spacing="{DynamicResource SkySpaceSm}">
-                                <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.ScanCompletionHeader}}"
-                                           FontWeight="SemiBold" />
                                 <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.EjectMediaAfterScan}}"
                                           IsChecked="{Binding EjectMediaAfterScan}"
                                           IsEnabled="{Binding IsMediaEjectionSupported}" />
@@ -1787,8 +1793,24 @@
                           Tag="options:toolbar" IsVisible="{Binding ShowToolbarSection}"
                           RowDefinitions="Auto,*"
                           RowSpacing="{DynamicResource SkySpaceSm}">
-                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.CustomizeToolbarHint}}"
-                                   TextWrapping="Wrap" />
+                        <StackPanel Spacing="{DynamicResource SkySpaceSm}">
+                            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}"
+                                        IsVisible="{Binding ShowToolbarSelector}">
+                                <TextBlock x:Name="ToolbarSelectorLabel" VerticalAlignment="Center"
+                                           Text="{i18n:Translate {x:Static i18n:UiKeys.Toolbar}}" />
+                                <ComboBox ItemsSource="{Binding ToolbarTargets}"
+                                          SelectedItem="{Binding SelectedToolbarTarget}"
+                                          AutomationProperties.LabeledBy="{Binding #ToolbarSelectorLabel}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ToolbarCustomizationTarget">
+                                            <TextBlock Text="{Binding Title}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </StackPanel>
+                            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.CustomizeToolbarHint}}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
 
                         <Grid Grid.Row="1" ColumnDefinitions="*,Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                             <DockPanel Grid.Column="0">
@@ -2020,41 +2042,55 @@
                                     BorderThickness="1"
                                     CornerRadius="{DynamicResource SkyCornerRadius}"
                                     Background="{DynamicResource ThemeControlLowBrush}">
-                                <ListBox ItemsSource="{Binding FilteredMcpTools}"
-                                         Background="Transparent"
-                                         BorderThickness="0"
-                                         ScrollViewer.VerticalScrollBarVisibility="Auto"
-                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                                    <ListBox.Styles>
-                                        <Style Selector="ListBoxItem">
-                                            <Setter Property="Padding" Value="{DynamicResource SkyInsetXs}" />
-                                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                        </Style>
-                                    </ListBox.Styles>
-                                    <ListBox.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:McpToolItemViewModel">
-                                            <Grid ColumnDefinitions="Auto,*"
-                                                  ColumnSpacing="{DynamicResource SkySpaceSm}">
-                                                <CheckBox IsChecked="{Binding IsExposed}"
-                                                          VerticalAlignment="Center"
-                                                          ToolTip.Tip="{Binding Name}" />
-                                                <StackPanel Grid.Column="1"
-                                                            Spacing="{DynamicResource SkySpaceXxs}"
-                                                            VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Name}"
-                                                               FontWeight="SemiBold"
-                                                               TextTrimming="CharacterEllipsis"
-                                                               ToolTip.Tip="{Binding Name}" />
-                                                    <TextBlock Text="{Binding CommandPath}"
-                                                               FontSize="{DynamicResource SkyFontSecondary}"
-                                                               Foreground="{DynamicResource ThemeForegroundLowBrush}"
-                                                               TextTrimming="CharacterEllipsis"
-                                                               ToolTip.Tip="{Binding CommandPath}" />
-                                                </StackPanel>
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ListBox.ItemTemplate>
-                                </ListBox>
+                                <Grid RowDefinitions="Auto,*">
+                                    <Grid Margin="{DynamicResource SkyInsetXs}"
+                                          ColumnSpacing="{DynamicResource SkySpaceSm}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="{DynamicResource SkyMcpToolNameColumnWidth}" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{i18n:Translate {x:Static i18n:TextKeys.Name}}"
+                                                   FontWeight="SemiBold" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{i18n:Translate {x:Static i18n:UiKeys.Description}}"
+                                                   FontWeight="SemiBold" />
+                                    </Grid>
+                                    <ListBox Grid.Row="1"
+                                             ItemsSource="{Binding FilteredMcpTools}"
+                                             Background="Transparent"
+                                             BorderThickness="0"
+                                             Padding="0"
+                                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                        <ListBox.Styles>
+                                            <Style Selector="ListBoxItem">
+                                                <Setter Property="Padding" Value="{DynamicResource SkyInsetXs}" />
+                                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                            </Style>
+                                        </ListBox.Styles>
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:McpToolItemViewModel">
+                                                <Grid ColumnSpacing="{DynamicResource SkySpaceSm}">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="{DynamicResource SkyMcpToolNameColumnWidth}" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <CheckBox IsChecked="{Binding IsExposed}"
+                                                              VerticalAlignment="Center"
+                                                              ToolTip.Tip="{Binding Name}">
+                                                        <TextBlock Text="{Binding Name}"
+                                                                   FontWeight="SemiBold"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                    </CheckBox>
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="{Binding Description}"
+                                                               VerticalAlignment="Center"
+                                                               TextWrapping="Wrap" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Grid>
                             </Border>
                             <TextBlock Grid.Row="1"
                                        IsVisible="{Binding ShowNoMatchingMcpTools}"
@@ -2063,15 +2099,13 @@
                                        TextWrapping="Wrap" />
                         </Grid>
                     </Grid>
-                    <Border Grid.Row="2"
-                            IsVisible="{Binding ShowNoSearchResults}"
-                            BorderBrush="{DynamicResource SkyAlertWarningBorder}"
-                            BorderThickness="1"
-                            CornerRadius="{DynamicResource SkyCornerRadius}"
-                            Padding="{DynamicResource SkyInsetMd}">
-                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.NoSettingsMatch}}"
-                                   TextWrapping="Wrap" />
-                    </Border>
+                    <TextBlock Grid.RowSpan="2"
+                               IsVisible="{Binding ShowNoSearchResults}"
+                               Text="{i18n:Translate {x:Static i18n:UiKeys.NoSettingsMatch}}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap" />
                 </Grid>
             </Border>
         </Grid>

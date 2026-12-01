@@ -22,7 +22,7 @@ namespace SkyCD.UI.Controls.Rating;
 /// <remarks>
 /// Keyboard: Left/Down decrease by one, Right/Up increase by one, Home (or Backspace/Delete) clears, End
 /// selects the maximum, and Space/Enter cycle through the stars and back to unrated. Pointer: clicking a
-/// star selects it and clicking the star that equals the current rating clears the rating; hovering
+/// star selects it and clicking the star that equals the current rating clears the rating. Hovering
 /// previews the value under the pointer. Assistive technology reads the current value, the selected star
 /// count and the rating label, and can set a value through the range value automation pattern.
 /// </remarks>
@@ -53,7 +53,7 @@ public class StarRatingControl : Control, IRangeValueProvider
     public static readonly StyledProperty<double> StarSizeProperty =
         AvaloniaProperty.Register<StarRatingControl, double>(nameof(StarSize), DefaultStarSize);
 
-    /// <summary>Raised after a keyboard, pointer, clear-button or automation change to <see cref="Value"/>.</summary>
+    /// <summary>Raised after a keyboard, pointer or automation change to <see cref="Value"/>.</summary>
     public static readonly RoutedEvent<RoutedEventArgs> ValueSubmittedEvent =
         RoutedEvent.Register<StarRatingControl, RoutedEventArgs>(nameof(ValueSubmitted), RoutingStrategies.Bubble);
 
@@ -78,7 +78,7 @@ public class StarRatingControl : Control, IRangeValueProvider
         UpdateAccessibility();
     }
 
-    /// <summary>Raised after a keyboard, pointer, clear-button or automation change to <see cref="Value"/>.</summary>
+    /// <summary>Raised after a keyboard, pointer or automation change to <see cref="Value"/>.</summary>
     public event EventHandler<RoutedEventArgs>? ValueSubmitted
     {
         add => AddHandler(ValueSubmittedEvent, value);
@@ -106,7 +106,9 @@ public class StarRatingControl : Control, IRangeValueProvider
     }
 
     /// <summary>Number of stars drawn filled right now, including any pointer hover preview.</summary>
-    public int FillLevel => Math.Max(Value, hoveredStar);
+    public int FillLevel => IsPreviewing ? hoveredStar : Value;
+
+    internal bool IsPreviewing => hoveredStar > 0;
 
     /// <summary>The five star cells, ordered left to right.</summary>
     public IReadOnlyList<StarRatingCell> Stars => cells;
@@ -395,7 +397,8 @@ public class StarRatingControl : Control, IRangeValueProvider
 
     internal IBrush HoverBrush => FindBrush("StarRatingHoverBrush", HoverColor);
 
-    internal IBrush EmptyBrush => FindBrush("StarRatingEmptyBrush", EmptyColor);
+    internal IBrush OutlineBrush => this.FindResource("StarRatingEmptyBrush") as IBrush
+        ?? FindBrush("ThemeForegroundBrush", EmptyColor);
 
     internal static readonly Color FilledColor = Color.Parse("#E5B045");
 
@@ -434,14 +437,21 @@ public sealed class StarRatingCell : Control
     public bool IsFilled => StarIndex <= owner.FillLevel;
 
     /// <summary>True while the pointer previews this star.</summary>
-    public bool IsHovered => owner.FillLevel == StarIndex && owner.Value != StarIndex;
+    public bool IsHovered => owner.IsPreviewing && owner.FillLevel == StarIndex;
 
     public override void Render(DrawingContext context)
     {
         base.Render(context);
-        var brush = IsFilled
-            ? (IsHovered ? owner.HoverBrush : owner.FilledBrush)
-            : (owner.IsPointerOver ? owner.HoverBrush : owner.EmptyBrush);
-        context.DrawGeometry(brush, null, StarRatingControl.CreateStarGeometry(new Rect(Bounds.Size)));
+        var bounds = new Rect(Bounds.Size);
+        context.FillRectangle(Brushes.Transparent, bounds);
+        var outline = new Pen(owner.OutlineBrush, 1.5);
+        var fill = IsFilled ? (owner.IsPreviewing ? owner.HoverBrush : owner.FilledBrush) : null;
+        context.DrawGeometry(fill, outline, StarRatingControl.CreateStarGeometry(bounds));
+
+        if (IsHovered)
+        {
+            var y = bounds.Bottom - 1;
+            context.DrawLine(outline, new Point(bounds.Width * 0.25, y), new Point(bounds.Width * 0.75, y));
+        }
     }
 }

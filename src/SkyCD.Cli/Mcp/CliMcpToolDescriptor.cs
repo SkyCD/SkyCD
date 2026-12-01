@@ -7,4 +7,7 @@ public sealed record CliMcpToolDescriptor(
     string Url,
     string CommandPath,
     JsonObject InputSchema,
-    JsonObject OutputSchema);
+    JsonObject OutputSchema)
+{
+    public string? Description { get; init; }
+}

@@ -39,6 +39,33 @@ public class SplitDialogViewModelTests
     }
 
     [Fact]
+    public void WizardValidatesLimitsBeforeAdvancingAndKeepsSettingsOnBack()
+    {
+        var viewModel = new SplitDialogViewModel("gamez", 13, "output", [Scd], "legacy-scd", UnusedRunner)
+        {
+            EntriesPerPart = "many"
+        };
+
+        viewModel.NextCommand.Execute(null);
+
+        Assert.False(viewModel.IsOutputStep);
+        Assert.Contains("positive whole number", viewModel.ErrorText);
+
+        viewModel.EntriesPerPart = "5";
+        viewModel.NextCommand.Execute(null);
+
+        Assert.True(viewModel.IsOutputStep);
+        Assert.Empty(viewModel.ErrorText);
+
+        viewModel.FileNamePattern = "disc #N.scd";
+        viewModel.BackCommand.Execute(null);
+
+        Assert.False(viewModel.IsOutputStep);
+        Assert.Equal("5", viewModel.EntriesPerPart);
+        Assert.Equal("disc #N.scd", viewModel.FileNamePattern);
+    }
+
+    [Fact]
     public async Task AnInvalidEntryLimitIsReportedWithoutRunning()
     {
         using var workspace = new TestWorkspace();

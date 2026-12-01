@@ -14,6 +14,7 @@ namespace SkyCD.Presentation.ViewModels;
 /// </summary>
 public sealed partial class ToolbarCustomizationViewModel : ObservableObject
 {
+    private readonly IReadOnlyList<ToolbarItemDocument> originalLayout;
     private readonly Dictionary<string, ToolbarCommandChoiceViewModel> choicesById;
     private readonly IReadOnlyList<ToolbarItemDocument> defaultLayout;
 
@@ -34,6 +35,7 @@ public sealed partial class ToolbarCustomizationViewModel : ObservableObject
         }
 
         LoadLayout(layout);
+        originalLayout = GetLayout();
     }
 
     public ObservableCollection<ToolbarCommandChoiceViewModel> AvailableCommands { get; } = [];
@@ -45,6 +47,9 @@ public sealed partial class ToolbarCustomizationViewModel : ObservableObject
     [ObservableProperty] private ToolbarEntryViewModel? selectedItem;
 
     public IReadOnlyList<ToolbarItemDocument> GetLayout() => SelectedItems.Select(entry => entry.ToDocument()).ToArray();
+
+    public bool HasLayoutChanges() => !GetLayout().Select(item => (item.Kind, item.CommandId))
+        .SequenceEqual(originalLayout.Select(item => (item.Kind, item.CommandId)));
 
     partial void OnSelectedCommandChanged(ToolbarCommandChoiceViewModel? value)
     {

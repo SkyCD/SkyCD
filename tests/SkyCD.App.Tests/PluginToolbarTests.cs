@@ -17,6 +17,47 @@ namespace SkyCD.App.Tests;
 public sealed class PluginToolbarTests
 {
     [Fact]
+    public void OptionsSave_PersistsEditsToBothToolbarsAfterSwitching()
+    {
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
+        var dialog = new OptionsDialogViewModel(["English"]);
+        dialog.SetToolbarCustomization(vm.CreateToolbarCustomizationTargets(), vm.ActiveToolbarId);
+        Assert.False(dialog.ShowToolbarSelector);
+
+        vm.RefreshCatalogFeatureServices(new CatalogFeatureExtensionManager([new TestFeature()]));
+        var toolbarMenu = Assert.Single(vm.ViewMenuItems, item => item.Key == "view_toolbars");
+        toolbarMenu.Items[1].Command!.Execute(null);
+        dialog.SetToolbarCustomization(vm.CreateToolbarCustomizationTargets(), vm.ActiveToolbarId);
+        dialog.ToolbarLayoutApplied += (_, args) => vm.ApplyToolbarLayouts(args.Layouts);
+
+        Assert.True(dialog.ShowToolbarSelector);
+        var plugin = Assert.IsType<ToolbarCustomizationTarget>(dialog.SelectedToolbarTarget);
+        Assert.Equal(TestFeature.ToolbarId, plugin.Id);
+        plugin.Editor.RemoveCommand.Execute(null);
+
+        var file = Assert.Single(dialog.ToolbarTargets, target => target.Id == MainWindowViewModel.FileToolbarId);
+        dialog.SelectedToolbarTarget = file;
+        Assert.Same(file.Editor, dialog.Toolbar);
+        file.Editor.SelectedCommand = Assert.Single(file.Editor.AvailableCommands,
+            command => command.Descriptor.Id == ToolbarCommandIds.Refresh);
+        file.Editor.AddCommand.Execute(null);
+
+        dialog.SelectedToolbarTarget = plugin;
+        Assert.Empty(dialog.Toolbar!.SelectedItems);
+        Assert.NotEmpty(vm.GetToolbarEntries(TestFeature.ToolbarId));
+        dialog.ConfirmCommand.Execute(null);
+
+        var saved = new AppOptionsDocument();
+        vm.SaveToolbarSettings(saved);
+        Assert.Equal(TestFeature.ToolbarId, saved.ActiveToolbarId);
+        Assert.NotNull(saved.Toolbar);
+        Assert.Contains(saved.Toolbar, item => item.CommandId == ToolbarCommandIds.Refresh);
+        var savedPlugin = Assert.Single(saved.PluginToolbarLayouts);
+        Assert.Equal(TestFeature.ToolbarId, savedPlugin.ToolbarId);
+        Assert.Empty(savedPlugin.Items);
+    }
+
+    [Fact]
     public async Task IndependentToolbarsRestoreVisibilityPlacementAndSelectionAwareCommands()
     {
         var plugin = new TestFeature();

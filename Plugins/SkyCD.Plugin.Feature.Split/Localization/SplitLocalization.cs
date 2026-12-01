@@ -10,7 +10,10 @@ internal static class SplitLocalization
     {
         ["ui.MenuTitle"] = "S_plit...",
         ["ui.DialogTitle"] = "Split",
-        ["ui.SourceCatalog"] = "Source catalog",
+        ["ui.LimitsStep"] = "Split limits",
+        ["ui.OutputStep"] = "Output files",
+        ["ui.Back"] = "_Back",
+        ["ui.Next"] = "_Next",
         ["ui.EntrySummary"] = "{0} entries",
         ["ui.OutputFolder"] = "Output folder",
         ["ui.FileNamePattern"] = "Part file name",
@@ -41,7 +44,10 @@ internal static class SplitLocalization
     {
         ["ui.MenuTitle"] = "S_kaidyti...",
         ["ui.DialogTitle"] = "Skaidymas",
-        ["ui.SourceCatalog"] = "Šaltinio katalogas",
+        ["ui.LimitsStep"] = "Skaidymo ribos",
+        ["ui.OutputStep"] = "Išvesties failai",
+        ["ui.Back"] = "_Atgal",
+        ["ui.Next"] = "_Toliau",
         ["ui.EntrySummary"] = "{0} elementų",
         ["ui.OutputFolder"] = "Išvesties aplankas",
         ["ui.FileNamePattern"] = "Dalies failo pavadinimas",

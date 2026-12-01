@@ -88,7 +88,7 @@
                                        VerticalAlignment="Center" />
                             <rating:StarRatingControl Grid.Column="1"
                                                       Classes="star-rating"
-                                                      StarSize="18"
+                                                      StarSize="{DynamicResource SkySpaceXl}"
                                                       HorizontalAlignment="Right"
                                                       VerticalAlignment="Center"
                                                       RatingName="{i18n:Translate {x:Static i18n:UiKeys.RatingName}}"

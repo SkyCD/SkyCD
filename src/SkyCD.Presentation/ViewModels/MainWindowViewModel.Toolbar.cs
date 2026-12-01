@@ -37,8 +37,18 @@ public partial class MainWindowViewModel
 
     public string ActiveToolbarId => ActivePluginToolbar?.Id ?? FileToolbarId;
 
-    public IReadOnlyList<ToolbarItemDocument> DefaultToolbarEntries =>
-        ActivePluginToolbar is { } toolbar ? PluginDefaultLayout(toolbar) : ToolbarLayout.CreateDefault();
+    public IReadOnlyList<ToolbarCustomizationTarget> CreateToolbarCustomizationTargets()
+    {
+        ToolbarCustomizationTarget Target(string id, string title, IReadOnlyList<ToolbarItemDocument> defaults) =>
+            new(id, title, new ToolbarCustomizationViewModel(GetToolbarCommands(id), GetToolbarEntries(id), defaults));
+
+        return
+        [
+            Target(FileToolbarId, ToolbarCategory(UiKeys.FileMenu), ToolbarLayout.CreateDefault()),
+            .. PluginToolbars.DistinctBy(toolbar => toolbar.Id, StringComparer.OrdinalIgnoreCase)
+                .Select(toolbar => Target(toolbar.Id, toolbar.Title, PluginDefaultLayout(toolbar)))
+        ];
+    }
 
     public IReadOnlyList<ToolbarItemDocument> ToolbarEntries => GetToolbarEntries(ActiveToolbarId);
 
@@ -67,7 +77,6 @@ public partial class MainWindowViewModel
         var destination = bottom ? bottomToolbarIds : topToolbarIds;
         var index = destination.FindIndex(item => StringComparer.OrdinalIgnoreCase.Equals(item, beforeId));
         destination.Insert(index < 0 ? destination.Count : index, id);
-        RaiseToolbarItemsChanged();
         ToolbarLayoutChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -187,41 +196,36 @@ public partial class MainWindowViewModel
         RaiseToolbarItemsChanged();
     }
 
-    public void SetStoredToolbarLayout(AppOptionsDocument options, IEnumerable<ToolbarItemDocument> layout)
+    public void ApplyToolbarLayouts(IReadOnlyDictionary<string, IReadOnlyList<ToolbarItemDocument>> layouts)
     {
-        if (ActivePluginToolbar is { } toolbar)
+        foreach (var (id, layout) in layouts)
         {
-            options.PluginToolbarLayouts.RemoveAll(saved =>
-                saved.ToolbarId.Equals(toolbar.Id, StringComparison.OrdinalIgnoreCase));
-            options.PluginToolbarLayouts.Add(new PluginToolbarLayoutDocument
-            {
-                ToolbarId = toolbar.Id,
-                Items = ToolbarLayout.Normalize(layout,
-                    toolbar.Buttons.Select(button => button.CommandId).ToArray(), PluginDefaultLayout(toolbar)).ToList()
-            });
+            UpdateToolbarLayout(id, layout);
         }
-        else
-        {
-            options.Toolbar = ToolbarLayout.Normalize(layout, ToolbarCommandIds.All).ToList();
-        }
+
+        RaiseToolbarItemsChanged();
     }
 
     /// <summary>Applies a layout confirmed in the customization dialog.</summary>
     public void ApplyToolbarLayout(IEnumerable<ToolbarItemDocument> layout)
     {
         ArgumentNullException.ThrowIfNull(layout);
-        if (ActivePluginToolbar is { } toolbar)
+        UpdateToolbarLayout(ActiveToolbarId, layout);
+        RaiseToolbarItemsChanged();
+        ToolbarLayoutChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void UpdateToolbarLayout(string id, IEnumerable<ToolbarItemDocument> layout)
+    {
+        if (FindPluginToolbar(id) is { } toolbar)
         {
             pluginToolbarLayouts[toolbar.Id] = ToolbarLayout.Normalize(layout,
                 toolbar.Buttons.Select(button => button.CommandId).ToArray(), PluginDefaultLayout(toolbar)).ToList();
         }
-        else
+        else if (StringComparer.OrdinalIgnoreCase.Equals(id, FileToolbarId))
         {
             toolbarEntries = ToolbarLayout.Normalize(layout, ToolbarCommandIds.All);
         }
-
-        RaiseToolbarItemsChanged();
-        ToolbarLayoutChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>

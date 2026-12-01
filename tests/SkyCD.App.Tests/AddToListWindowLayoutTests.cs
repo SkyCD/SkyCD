@@ -6,13 +6,6 @@ using Xunit;
 
 namespace SkyCD.App.Tests;
 
-/// <summary>
-/// Issue #942: the Add To List dialog must give every section its own sizing row. The source panel
-/// previously lived in a fixed 6 px row and drew over the name/Location block, and the overflowing
-/// content pushed the validation line out of the fixed 445x480 window.
-/// Issue #1150: the source panel owns the content column's star row, so the Internet form uses the
-/// full remaining height instead of stopping at a fixed cap.
-/// </summary>
 public class AddToListWindowLayoutTests
 {
     private static readonly XNamespace Avalonia = "https://github.com/avaloniaui";
@@ -20,52 +13,31 @@ public class AddToListWindowLayoutTests
     private static readonly XNamespace Xaml2006 = "http://schemas.microsoft.com/winfx/2006/xaml";
 
     [Fact]
-    public void ContentColumn_HasNoFixedPixelSpacerRow()
+    public void ContentColumn_ScrollsAllFieldsAbovePinnedActions()
     {
         var column = GetContentColumn();
-
-        Assert.DoesNotContain(((string?)column.Attribute("RowDefinitions") ?? string.Empty).Split(','),
-            definition => double.TryParse(definition, out _));
-        Assert.Equal("Auto,*,Auto", (string?)column.Attribute("RowDefinitions"));
-    }
-
-    [Fact]
-    public void EachSection_OwnsASizingRowInsideTheContentColumn()
-    {
-        var column = GetContentColumn();
-
+        var viewer = GetSourceRegion(column);
+        var form = Assert.Single(viewer.Elements(Avalonia + "Grid"));
         var nameBlock = GetNameBlock(column);
-        var sourceRegion = GetSourceRegion(column);
-        var destinationSection = GetDestinationSection(column);
+        var sourceDetails = Assert.Single(form.Elements(Avalonia + "Grid"));
+        var targetPlacement = GetTargetPlacement(column);
+        var actions = Assert.Single(column.Elements(Avalonia + "StackPanel"));
 
-        // The name/Location block, the source panel and the destination choices each own a row.
-        Assert.Equal("0", GridRowOf(nameBlock));
-        Assert.Equal("1", GridRowOf(sourceRegion));
-        Assert.Equal("2", (string?)destinationSection.Attribute("Grid.Row"));
-        Assert.Contains("UiKeys.SelectMediaName", nameBlock.ToString(), StringComparison.Ordinal);
-        Assert.Contains("UiKeys.PhysicalLocation", nameBlock.ToString(), StringComparison.Ordinal);
-        Assert.Contains(destinationSection.Descendants(Avalonia + "Button"),
+        Assert.Equal("*,Auto", (string?)column.Attribute("RowDefinitions"));
+        Assert.Equal("Auto,Auto,Auto", (string?)form.Attribute("RowDefinitions"));
+        Assert.Equal("0", (string?)nameBlock.Attribute("Grid.Row") ?? "0");
+        Assert.Equal("1", (string?)sourceDetails.Attribute("Grid.Row"));
+        Assert.Equal("2", (string?)targetPlacement.Attribute("Grid.Row"));
+        Assert.Equal("1", (string?)actions.Attribute("Grid.Row"));
+        Assert.Contains(actions.Elements(Avalonia + "Button"),
             button => (string?)button.Attribute("Command") == "{Binding ConfirmCommand}");
-    }
-
-    [Fact]
-    public void ContentColumn_KeepsTheActionsAnchoredToTheBottom()
-    {
-        var column = GetContentColumn();
-
-        // The star row between the fields and the action row absorbs the fixed window height, so the
-        // actions stay pinned to the bottom exactly as #823/#826 established.
-        Assert.Equal("Auto,*,Auto", (string?)column.Attribute("RowDefinitions"));
-        Assert.Equal("2", (string?)GetDestinationSection(column).Attribute("Grid.Row"));
-        Assert.Single(column.Elements(Avalonia + "StackPanel"),
-            panel => (string?)panel.Attribute(Xaml2006 + "Name") == "NameLocationBlock");
     }
 
     [Fact]
     public void DestinationRadios_RenderDirectlyWithoutATabStrip()
     {
         var column = GetContentColumn();
-        var destinationSection = GetDestinationSection(column);
+        var destinationSection = GetTargetPlacement(column);
 
         Assert.DoesNotContain(column.Descendants(Avalonia + "TabControl"), _ => true);
         Assert.DoesNotContain(column.Descendants(Avalonia + "TabItem"), _ => true);
@@ -83,11 +55,9 @@ public class AddToListWindowLayoutTests
     {
         // Issue #1314: the destination used to float as a dim line under both radios. It now renders
         // as the selected-folder option's own second line, so it lives and hides with that option.
-        var destinationSection = GetDestinationSection(GetContentColumn());
-        var group = Assert.Single(destinationSection.Elements(Avalonia + "StackPanel"),
-            panel => (string?)panel.Attribute(Xaml2006 + "Name") == "TargetPlacementGroup");
+        var group = GetTargetPlacement(GetContentColumn());
 
-        var caption = Assert.Single(destinationSection.Descendants(Avalonia + "TextBlock"),
+        var caption = Assert.Single(group.Descendants(Avalonia + "TextBlock"),
             textBlock => (string?)textBlock.Attribute(Xaml2006 + "Name") == "TargetParentDescriptionText");
         var owner = Assert.Single(caption.Ancestors(Avalonia + "RadioButton"));
         Assert.Equal("SelectedFolder", (string?)owner.Attribute("CommandParameter"));
@@ -99,19 +69,20 @@ public class AddToListWindowLayoutTests
     }
 
     [Fact]
-    public void SourcePanel_FillsTheStarRowAndScrollsInsideItsBorder()
+    public void SourcePanel_FillsTheStarRowAndScrollsVertically()
     {
         var column = GetContentColumn();
         var viewer = GetSourceRegion(column);
 
         Assert.Equal("ScrollViewer", viewer.Name.LocalName);
-        Assert.Equal("1", (string?)viewer.Attribute("Grid.Row"));
+        Assert.Equal("0", (string?)viewer.Attribute("Grid.Row") ?? "0");
         Assert.Null(viewer.Attribute("MaxHeight"));
         Assert.Equal("Auto", (string?)viewer.Attribute("VerticalScrollBarVisibility"));
         Assert.Equal("Disabled", (string?)viewer.Attribute("HorizontalScrollBarVisibility"));
 
         // Every source-specific tab keeps its own layout inside the scrolling region.
-        var details = Assert.Single(viewer.Elements(Avalonia + "Grid"));
+        var form = Assert.Single(viewer.Elements(Avalonia + "Grid"));
+        var details = Assert.Single(form.Elements(Avalonia + "Grid"));
         Assert.Equal("Top", (string?)details.Attribute("VerticalAlignment"));
 
         foreach (var source in new[]
@@ -126,8 +97,7 @@ public class AddToListWindowLayoutTests
                 element => (string?)element.Attribute("IsVisible") == source);
         }
 
-        // The Location picker stays outside the scrolling region, above it.
-        Assert.DoesNotContain(viewer.Descendants(Avalonia + "ComboBox"),
+        Assert.Contains(viewer.Descendants(Avalonia + "ComboBox"),
             comboBox => comboBox.Attribute("SelectedItem")?.Value == "{Binding SelectedLocation}");
     }
 
@@ -138,8 +108,7 @@ public class AddToListWindowLayoutTests
         var root = GetRootGrid();
         var contentColumn = Assert.Single(root.Elements(Avalonia + "Grid"),
             grid => (string?)grid.Attribute(Xaml2006 + "Name") == "ContentColumn");
-        var nameBlock = Assert.Single(contentColumn.Elements(Avalonia + "StackPanel"),
-            panel => (string?)panel.Attribute(Xaml2006 + "Name") == "NameLocationBlock");
+        var nameBlock = GetNameBlock(contentColumn);
         var sourceRegion = Assert.Single(contentColumn.Elements(Avalonia + "ScrollViewer"));
 
         Assert.Null(root.Attribute("RowDefinitions"));
@@ -245,12 +214,12 @@ public class AddToListWindowLayoutTests
     private static XElement GetContentColumn() => Assert.Single(GetRootGrid().Elements(Avalonia + "Grid"),
         grid => (string?)grid.Attribute(Xaml2006 + "Name") == "ContentColumn");
 
-    private static XElement GetDestinationSection(XElement column) =>
-        Assert.Single(column.Elements(Avalonia + "Grid"),
-            grid => (string?)grid.Attribute(Xaml2006 + "Name") == "DestinationSection");
+    private static XElement GetTargetPlacement(XElement column) =>
+        Assert.Single(GetSourceRegion(column).Elements(Avalonia + "Grid").Elements(Avalonia + "StackPanel"),
+            panel => (string?)panel.Attribute(Xaml2006 + "Name") == "TargetPlacementGroup");
 
     private static XElement GetNameBlock(XElement column) =>
-        Assert.Single(column.Elements(Avalonia + "StackPanel"),
+        Assert.Single(GetSourceRegion(column).Elements(Avalonia + "Grid").Elements(Avalonia + "StackPanel"),
             panel => (string?)panel.Attribute(Xaml2006 + "Name") == "NameLocationBlock");
 
     private static XElement GetSourceRegion(XElement column) =>
@@ -261,8 +230,6 @@ public class AddToListWindowLayoutTests
         var document = XDocument.Parse(ReadRepoFile("src", "SkyCD.App", "Views", "AddToListWindow.axaml"));
         return Assert.Single(document.Root!.Elements(Avalonia + "Grid"));
     }
-
-    private static string? GridRowOf(XElement element) => (string?)element.Attribute("Grid.Row") ?? "0";
 
     private static string ReadRepoFile(params string[] parts)
     {

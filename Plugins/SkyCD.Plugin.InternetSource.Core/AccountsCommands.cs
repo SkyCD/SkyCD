@@ -9,7 +9,7 @@ using SkyCD.Plugin.InternetSource.Core.Import;
 
 namespace SkyCD.Plugin.InternetSource.Core;
 
-[Command("sync")]
+[Command("sync", Description = "Sync licenses and subscriptions from an account provider or an import file.")]
 public sealed class AccountsSyncCommand : ICliPluginCapability, ISupportsJsonOutput, IAccountSyncProviderConsumer
 {
     public bool JsonOutput { get; set; }
@@ -40,7 +40,7 @@ public sealed class AccountsSyncCommand : ICliPluginCapability, ISupportsJsonOut
 /// <summary>
 /// Plugin-defined <c>list</c> commands: <c>list licenses</c> and <c>list subscriptions</c>.
 /// </summary>
-[Command("list")]
+[Command("list", Description = "Browse the commands for listing saved licenses and subscriptions.")]
 public sealed class AccountsListCommand : ICliPluginCapability
 {
     [Subcommand] public LicensesListCommand Licenses { get; } = new();
@@ -50,7 +50,7 @@ public sealed class AccountsListCommand : ICliPluginCapability
 /// <summary>
 /// Lists license records in human or JSON form.
 /// </summary>
-[Command("licenses")]
+[Command("licenses", Description = "List software licenses saved in the account inventory.")]
 public sealed class LicensesListCommand : ICliPluginCapability, ISupportsJsonOutput
 {
     public bool JsonOutput { get; set; }
@@ -65,7 +65,7 @@ public sealed class LicensesListCommand : ICliPluginCapability, ISupportsJsonOut
 /// <summary>
 /// Lists subscription records in human or JSON form.
 /// </summary>
-[Command("subscriptions")]
+[Command("subscriptions", Description = "List subscriptions saved in the account inventory.")]
 public sealed class SubscriptionsListCommand : ICliPluginCapability, ISupportsJsonOutput
 {
     public bool JsonOutput { get; set; }
@@ -80,7 +80,7 @@ public sealed class SubscriptionsListCommand : ICliPluginCapability, ISupportsJs
 /// <summary>
 /// Plugin-defined <c>export</c> commands: <c>export inventory</c>.
 /// </summary>
-[Command("export")]
+[Command("export", Description = "Browse the commands for exporting account inventory data.")]
 public sealed class AccountsExportCommand : ICliPluginCapability
 {
     [Subcommand] public InventoryExportCommand Inventory { get; } = new();
@@ -89,7 +89,7 @@ public sealed class AccountsExportCommand : ICliPluginCapability
 /// <summary>
 /// Exports the full ownership inventory as JSON to standard output or a file.
 /// </summary>
-[Command("inventory")]
+[Command("inventory", Description = "Export the full account inventory as JSON to the console or a file.")]
 public sealed class InventoryExportCommand : ICliPluginCapability
 {
     [DefaultCommand]

@@ -117,8 +117,8 @@ public sealed class SplitPlugin : IMenuPluginCapability, ICatalogApiConsumer, IC
 
         await dialogApi.ShowAsync(new HostWindowRequest(
             LocalizationService.Current.Get(SplitKeys.DialogTitle),
-            620,
-            560,
+            480,
+            340,
             () => new SplitEditor { DataContext = viewModel }));
 
         if (viewModel.OutcomeMessage is { Length: > 0 } outcome)

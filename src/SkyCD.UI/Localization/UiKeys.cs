@@ -279,6 +279,7 @@ public static class UiKeys
     public const string SearchIcons = "core.ui.SearchIcons";
     public const string SelectItemTypes = "core.ui.SelectItemTypes";
     public const string NoSettingsMatch = "core.ui.NoSettingsMatch";
+    public const string NoMatchingCategories = "core.ui.NoMatchingCategories";
     public const string Save = "core.ui.Save";
     public const string Properties = "core.ui.Properties";
     public const string Rename = "core.ui.Rename";
@@ -528,7 +529,6 @@ public static class UiKeys
     public const string SkipOnlineOnlyCloudFiles = "core.ui.SkipOnlineOnlyCloudFiles";
     public const string ShowScanErrorsAfterScan = "core.ui.ShowScanErrorsAfterScan";
     public const string SaveScanErrorsToComments = "core.ui.SaveScanErrorsToComments";
-    public const string ScanCompletionHeader = "core.ui.ScanCompletionHeader";
     public const string ScanCompletionPage = "core.ui.ScanCompletionPage";
     public const string EventsGroup = "core.ui.EventsGroup";
     public const string EjectMediaAfterScan = "core.ui.EjectMediaAfterScan";

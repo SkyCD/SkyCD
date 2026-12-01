@@ -191,8 +191,6 @@ public sealed class AddToListWindowLayoutTests
             var visibleContent = sourceHost.Children.OfType<Control>().Where(control => control.IsVisible).ToList();
             var okBounds = BoundsRelativeTo(ok, fixture.Root);
             var cancelBounds = BoundsRelativeTo(cancel, fixture.Root);
-            // Issue #942: the source fields scroll inside their viewport, so the viewport is what has
-            // to stay between the name block and the actions.
             var sourceBounds = BoundsRelativeTo(sourceViewer, fixture.Root);
             var columnBounds = BoundsRelativeTo(contentColumn, fixture.Root);
 
@@ -428,13 +426,39 @@ public sealed class AddToListWindowLayoutTests
         // Issue #1189: the name/Location block used to end exactly where the source panel begins.
         using var fixture = ShowWindow(mode);
         var nameBlock = fixture.Window.FindControl<StackPanel>("NameLocationBlock")!;
-        var viewer = fixture.Window.FindControl<ScrollViewer>("SourceFieldsScrollViewer")!;
+        var source = fixture.Window.FindControl<Grid>("SourceDetailsPanel")!;
 
         var nameBounds = BoundsRelativeTo(nameBlock, fixture.Root);
-        var viewerBounds = BoundsRelativeTo(viewer, fixture.Root);
+        var sourceBounds = BoundsRelativeTo(source, fixture.Root);
 
-        Assert.True(viewerBounds.Top - nameBounds.Bottom >= 3,
-            $"{mode}: source fields touch the name block (gap {viewerBounds.Top - nameBounds.Bottom}).");
+        Assert.True(sourceBounds.Top - nameBounds.Bottom >= 3,
+            $"{mode}: source fields touch the name block (gap {sourceBounds.Top - nameBounds.Bottom}).");
+    }
+
+    [AvaloniaFact]
+    public void InternetForm_ScrollsNameAndDestinationTogether()
+    {
+        using var fixture = ShowWindow(AddToListSourceMode.Internet);
+        var viewer = fixture.Window.FindControl<ScrollViewer>("SourceFieldsScrollViewer")!;
+        var name = fixture.Window.FindControl<StackPanel>("NameLocationBlock")!;
+        var target = fixture.Window.FindControl<StackPanel>("TargetPlacementGroup")!;
+        var actions = fixture.Window.FindControl<StackPanel>("DialogActions")!;
+        viewer.Height = 120;
+        fixture.Window.UpdateLayout();
+
+        var nameTop = BoundsRelativeTo(name, fixture.Root).Top;
+        var targetTop = BoundsRelativeTo(target, fixture.Root).Top;
+        var actionTop = BoundsRelativeTo(actions, fixture.Root).Top;
+        var scrollDistance = viewer.Extent.Height - viewer.Viewport.Height;
+        Assert.True(scrollDistance > 0);
+
+        viewer.Offset = new Vector(0, scrollDistance);
+        fixture.Window.UpdateLayout();
+
+        Assert.Equal(nameTop - viewer.Offset.Y, BoundsRelativeTo(name, fixture.Root).Top, 1);
+        Assert.Equal(targetTop - viewer.Offset.Y, BoundsRelativeTo(target, fixture.Root).Top, 1);
+        Assert.Equal(actionTop, BoundsRelativeTo(actions, fixture.Root).Top, 1);
+        Assert.True(BoundsRelativeTo(target, fixture.Root).Bottom <= BoundsRelativeTo(viewer, fixture.Root).Bottom + 1);
     }
 
     [AvaloniaFact]
@@ -546,7 +570,8 @@ public sealed class AddToListWindowLayoutTests
         var groupBounds = BoundsRelativeTo(fixture.Window.FindControl<StackPanel>("TargetPlacementGroup")!, fixture.Root);
         var actionBounds = BoundsRelativeTo(fixture.Window.FindControl<StackPanel>("DialogActions")!, fixture.Root);
 
-        foreach (var text in fixture.Root.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible))
+        var contentColumn = fixture.Window.FindControl<Grid>("ContentColumn")!;
+        foreach (var text in contentColumn.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible))
         {
             var bounds = BoundsRelativeTo(text, fixture.Root);
             Assert.False(bounds.Top >= groupBounds.Bottom - 0.5 && bounds.Bottom <= actionBounds.Top + 0.5,

@@ -622,6 +622,71 @@ public class ControlsContractTests
         }
     }
 
+    [AvaloniaFact]
+    public void ClassicToolbar_GripDrag_CommitsOnlyChangedDockLayout()
+    {
+        var top = new WrapPanel();
+        var bottom = new WrapPanel();
+        var toolbar = new ClassicToolbar { Width = 60, TopDock = top, BottomDock = bottom };
+        var neighbor = new ClassicToolbar { Width = 60 };
+        top.Children.Add(toolbar);
+        top.Children.Add(neighbor);
+        DockPanel.SetDock(top, Dock.Top);
+        DockPanel.SetDock(bottom, Dock.Bottom);
+        var window = new Window
+        {
+            Width = 300,
+            Height = 200,
+            Content = new DockPanel { Children = { top, bottom, new Border() } }
+        };
+        var drops = new List<WrapPanel>();
+        toolbar.DockDropped += (_, dock, _) => drops.Add(dock);
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        try
+        {
+            var start = toolbar.DragHandle.TranslatePoint(new Point(2, 10), window)!.Value;
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseUp(start, MouseButton.Left);
+            Assert.Empty(drops);
+
+            var reorder = new Point(140, start.Y);
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(reorder, RawInputModifiers.LeftMouseButton);
+            Assert.NotNull(toolbar.RenderTransform);
+            Assert.Same(toolbar, top.Children[0]);
+            Assert.Empty(drops);
+            window.MouseUp(reorder, MouseButton.Left);
+            Assert.Same(toolbar, top.Children[1]);
+            Assert.Null(toolbar.RenderTransform);
+            Assert.Equal(new[] { top }, drops);
+
+            Dispatcher.UIThread.RunJobs();
+            start = toolbar.DragHandle.TranslatePoint(new Point(2, 10), window)!.Value;
+            var lowerEdge = new Point(20, window.Bounds.Height - 10);
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(lowerEdge, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(lowerEdge, MouseButton.Left);
+            Assert.Same(toolbar, Assert.Single(bottom.Children));
+            Assert.Equal(new[] { top, bottom }, drops);
+
+            Dispatcher.UIThread.RunJobs();
+            start = toolbar.DragHandle.TranslatePoint(new Point(2, 10), window)!.Value;
+            var outside = new Point(-10, start.Y);
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(outside, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(outside, MouseButton.Left);
+            Assert.Same(toolbar, Assert.Single(bottom.Children));
+            Assert.Null(toolbar.RenderTransform);
+            Assert.Equal(new[] { top, bottom }, drops);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [Theory]
     [InlineData("&New", "_New")]
     [InlineData("&Open", "_Open")]
