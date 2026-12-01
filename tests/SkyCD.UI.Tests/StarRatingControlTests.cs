@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using SkyCD.UI.Controls.Rating;
@@ -42,17 +43,6 @@ public class StarRatingControlTests
 
         Assert.Equal(3, control.Value);
         Assert.Equal(3, control.FillLevel);
-    }
-
-    [AvaloniaFact]
-    public void ApplyStarClick_OnSelectedStar_ClearsRating()
-    {
-        var control = new StarRatingControl { Value = 4 };
-
-        control.ApplyStarClick(4);
-
-        Assert.Equal(0, control.Value);
-        Assert.DoesNotContain(control.Stars, star => star.IsFilled);
     }
 
     [AvaloniaTheory]
@@ -153,20 +143,23 @@ public class StarRatingControlTests
         Assert.Equal(2, control.Value);
     }
 
-    [AvaloniaFact]
-    public void Hover_PreviewsFillLevelWithoutChangingValue()
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(5)]
+    public void Hover_PreviewsFillLevelWithoutChangingValue(int savedRating)
     {
-        var control = new StarRatingControl { Value = 1 };
+        var control = new StarRatingControl { Value = savedRating };
 
         control.ApplyHover(4);
 
-        Assert.Equal(1, control.Value);
+        Assert.Equal(savedRating, control.Value);
         Assert.Equal(4, control.FillLevel);
-        Assert.True(control.Stars[3].IsFilled);
-        Assert.False(control.Stars[4].IsFilled);
+        Assert.Equal([true, true, true, true, false], control.Stars.Select(star => star.IsFilled));
+        Assert.Equal(4, Assert.Single(control.Stars, star => star.IsHovered).StarIndex);
 
         control.ApplyHover(0);
-        Assert.Equal(1, control.FillLevel);
+        Assert.Equal(savedRating, control.FillLevel);
+        Assert.DoesNotContain(control.Stars, star => star.IsHovered);
     }
 
     [AvaloniaFact]
@@ -265,9 +258,9 @@ public class StarRatingControlTests
     }
 
     [AvaloniaFact]
-    public void PointerClick_OnRenderedStar_SelectsAndClearsTheRating()
+    public void Pointer_AnywhereInStarCell_PreviewsSelectsAndClearsTheRating()
     {
-        var control = new StarRatingControl { Value = 0 };
+        var control = new StarRatingControl { Value = 5 };
         var window = new Window { Content = control, Width = 200, Height = 60 };
         try
         {
@@ -275,16 +268,21 @@ public class StarRatingControlTests
             Dispatcher.UIThread.RunJobs();
 
             var fourthStar = control.Stars[3];
-            var center = fourthStar.TranslatePoint(new Point(fourthStar.Bounds.Width / 2, fourthStar.Bounds.Height / 2), window);
-            Assert.NotNull(center);
-            window.MouseDown(center!.Value, MouseButton.Left);
-            window.MouseUp(center.Value, MouseButton.Left);
+            var corner = fourthStar.TranslatePoint(new Point(1, 1), window);
+            Assert.NotNull(corner);
+            window.MouseMove(corner!.Value, RawInputModifiers.None);
+            Assert.Equal(5, control.Value);
+            Assert.Equal(4, control.FillLevel);
+            Assert.True(fourthStar.IsHovered);
+
+            window.MouseDown(corner.Value, MouseButton.Left);
+            window.MouseUp(corner.Value, MouseButton.Left);
             Dispatcher.UIThread.RunJobs();
 
             Assert.Equal(4, control.Value);
 
-            window.MouseDown(center.Value, MouseButton.Left);
-            window.MouseUp(center.Value, MouseButton.Left);
+            window.MouseDown(corner.Value, MouseButton.Left);
+            window.MouseUp(corner.Value, MouseButton.Left);
             Dispatcher.UIThread.RunJobs();
 
             Assert.Equal(0, control.Value);
