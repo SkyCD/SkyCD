@@ -57,6 +57,27 @@ public sealed class ContactVCardTests
     }
 
     [Fact]
+    public void Write_ExportsImportedEmailAddressesAsSeparateProperties()
+    {
+        const string input = """
+            BEGIN:VCARD
+            VERSION:3.0
+            FN:Jane Doe
+            N:Doe;Jane;;;
+            EMAIL;TYPE=WORK:jane@example.com
+            EMAIL;TYPE=HOME:jane@example.net
+            END:VCARD
+            """;
+
+        var contact = Assert.Single(VCardCodec.Parse(input));
+        var output = VCardCodec.Write([contact]);
+
+        Assert.Equal(["EMAIL:jane@example.com", "EMAIL:jane@example.net"],
+            output.Split('\n').Select(line => line.TrimEnd('\r')).Where(line => line.StartsWith("EMAIL:")));
+        Assert.Equal("jane@example.com, jane@example.net", Assert.Single(VCardCodec.Parse(output)).Email);
+    }
+
+    [Fact]
     public void WriteAndParse_RoundTripsEscapedValuesAndLongLines()
     {
         var comments = string.Join(" ", Enumerable.Repeat("Follow up about the archived collection.", 8));

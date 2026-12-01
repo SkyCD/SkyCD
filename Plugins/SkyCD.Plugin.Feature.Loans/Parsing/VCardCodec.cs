@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net.Mail;
 using System.Text;
 using SkyCD.Plugin.Feature.Loans.Models;
 using vCardLib.Deserialization;
@@ -284,9 +285,9 @@ public static class VCardCodec
             card.PhoneNumbers.Add(new TelephoneNumber(contact.Fax, TelephoneNumberType.Fax));
         }
 
-        if (!string.IsNullOrWhiteSpace(contact.Email))
+        foreach (var email in GetEmailValues(contact.Email))
         {
-            card.EmailAddresses.Add(new EmailAddress(contact.Email));
+            card.EmailAddresses.Add(new EmailAddress(email));
         }
 
         if (!string.IsNullOrWhiteSpace(contact.Address))
@@ -300,6 +301,33 @@ public static class VCardCodec
         }
 
         return card;
+    }
+
+    private static IEnumerable<string> GetEmailValues(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return [];
+        }
+
+        if (value.Contains(','))
+        {
+            var addresses = new MailAddressCollection();
+            try
+            {
+                addresses.Add(value);
+                if (addresses.Count > 1)
+                {
+                    return addresses.Select(static address => address.Address);
+                }
+            }
+            catch (FormatException)
+            {
+                // Keep free-form values from existing contacts.
+            }
+        }
+
+        return [value];
     }
 
     private static string FormatName(Name? name)
