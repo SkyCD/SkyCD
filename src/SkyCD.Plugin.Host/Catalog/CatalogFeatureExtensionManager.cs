@@ -83,9 +83,34 @@ public sealed class CatalogFeatureExtensionManager
 
     /// <summary>Gets every contributed per-entry command, de-duplicated by id and ordered.</summary>
     public IReadOnlyList<EntryCommandContribution> GetEntryCommands() => Aggregate(
-        static capability => capability.GetEntryCommands(),
+        static capability => capability.GetEntryCommands()
+            .Select(command => GuardApplicability(command, capability.GetType())).ToArray(),
         static command => command.CommandId,
         static command => command.Order);
+
+    private static EntryCommandContribution GuardApplicability(EntryCommandContribution command, Type capabilityType)
+    {
+        if (command.AppliesTo is not { } appliesTo)
+        {
+            return command;
+        }
+
+        return command with
+        {
+            AppliesTo = entry =>
+            {
+                try
+                {
+                    return appliesTo(entry);
+                }
+                catch (Exception exception)
+                {
+                    PluginFailure.Publish(capabilityType, "catalog", exception);
+                    return false;
+                }
+            }
+        };
+    }
 
     public IReadOnlyList<ToolbarContribution> GetToolbars() => Aggregate(
         capability =>
