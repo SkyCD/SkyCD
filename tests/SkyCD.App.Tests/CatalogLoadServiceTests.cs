@@ -55,6 +55,33 @@ public sealed class CatalogLoadServiceTests
     }
 
     [Fact]
+    public async Task SaveAndReopenCscdKeepsOneSyntheticLibraryRoot()
+    {
+        using var workspace = new TestWorkspace();
+        var source = Path.Combine(AppContext.BaseDirectory, "FormatFixtures", "catalog-sample.cscd");
+        var formats = new FileFormatManager([new LegacyCscdPlugin()]);
+        var loader = new CatalogLoadService(formats);
+        var saver = new CatalogSaveService(formats);
+        var entries = await ReadCatalog(source);
+        var initial = entries.Select(entry => (entry.Id, entry.ParentId, entry.Name, entry.Type, entry.Size)).ToArray();
+        Assert.Contains(entries, entry => entry.Name == "Doom.exe");
+
+        for (var pass = 1; pass <= 2; pass++)
+        {
+            var destination = workspace.GetPath($"saved-{pass}.cscd");
+            Assert.True(await saver.SaveAsync(destination, entries, [], confirmLoss: null));
+            entries = await ReadCatalog(destination);
+
+            var root = Assert.Single(entries, entry => entry.Name == "Library");
+            Assert.Null(root.ParentId);
+            Assert.Equal(initial, entries.Select(entry => (entry.Id, entry.ParentId, entry.Name, entry.Type, entry.Size)));
+        }
+
+        Task<System.Collections.Generic.IReadOnlyList<CatalogDocument>> ReadCatalog(string path) =>
+            loader.LoadAsync(path, (payload, _) => CatalogImportTests.Extract(payload!), new RecordingProgress());
+    }
+
+    [Fact]
     public async Task LoadAsync_RejectsDuplicateJsonIdsBeforeCatalogReplacement()
     {
         using var workspace = new TestWorkspace();
