@@ -3960,6 +3960,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void SetSortMode(string sortKey)
     {
+        var selected = GetSelectedBrowserItems();
         var mode = NormalizeSortMode(sortKey);
         var columnChanged = !IsSortMode(mode);
         CurrentSortMode = mode;
@@ -3968,7 +3969,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             IsSortDescending = false;
         }
 
-        RefreshBrowserItemsForSelection();
+        RefreshBrowserItemsForSelection(selectionToRestore: selected);
         StatusText = LocalizationService.Current.Format(TextKeys.ArrangeIconsBy, GetSortColumnLabel(mode));
     }
 
@@ -3979,6 +3980,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void SortByColumn(string? columnId)
     {
+        var selected = GetSelectedBrowserItems();
         var mode = NormalizeSortMode(columnId);
         if (IsSortMode(mode))
         {
@@ -3990,7 +3992,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             IsSortDescending = false;
         }
 
-        RefreshBrowserItemsForSelection();
+        RefreshBrowserItemsForSelection(selectionToRestore: selected);
         StatusText = LocalizationService.Current.Format(TextKeys.ArrangeIconsBy, GetSortColumnLabel(mode));
     }
 
