@@ -219,10 +219,43 @@ public sealed class CatalogFeatureExtensionManager
         CancellationToken cancellationToken = default) =>
         ExecuteEntryCommandAsync(commandId, [entry], cancellationToken);
 
-    public async Task<bool> ExecuteEntryCommandAsync(string commandId, IReadOnlyList<CatalogEntry> entries,
-        CancellationToken cancellationToken = default)
+    public Task<bool> ExecuteEntryCommandAsync(string commandId, IReadOnlyList<CatalogEntry> entries,
+        CancellationToken cancellationToken = default) =>
+        ExecuteEntryCommandAsync(_capabilities, commandId, entries, cancellationToken);
+
+    /// <summary>Looks up an entry command only within its registered capability.</summary>
+    public EntryCommandContribution? GetOwnedEntryCommand(ICatalogFeaturePluginCapability owner, string commandId)
     {
-        foreach (var capability in _capabilities)
+        if (!_capabilities.Contains(owner, ReferenceEqualityComparer.Instance))
+        {
+            return null;
+        }
+
+        try
+        {
+            var command = owner.GetEntryCommands().FirstOrDefault(contribution =>
+                StringComparer.OrdinalIgnoreCase.Equals(contribution.CommandId, commandId));
+            return command is null ? null : GuardApplicability(command, owner.GetType());
+        }
+        catch (Exception exception)
+        {
+            PluginFailure.Publish(owner.GetType(), "catalog", exception);
+            return null;
+        }
+    }
+
+    /// <summary>Runs a registered entry command only on its owning capability.</summary>
+    public Task<bool> ExecuteOwnedEntryCommandAsync(ICatalogFeaturePluginCapability owner, string commandId,
+        IReadOnlyList<CatalogEntry> entries, CancellationToken cancellationToken = default) =>
+        _capabilities.Contains(owner, ReferenceEqualityComparer.Instance)
+            ? ExecuteEntryCommandAsync([owner], commandId, entries, cancellationToken)
+            : Task.FromResult(false);
+
+    private static async Task<bool> ExecuteEntryCommandAsync(
+        IReadOnlyList<ICatalogFeaturePluginCapability> capabilities, string commandId, IReadOnlyList<CatalogEntry> entries,
+        CancellationToken cancellationToken)
+    {
+        foreach (var capability in capabilities)
         {
             try
             {

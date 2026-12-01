@@ -1,9 +1,18 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using DryIoc;
+using SkyCD.Couchbase;
+using SkyCD.Couchbase.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
+using SkyCD.Documents.Repository;
+using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.SDK.Capabilities.Media;
+using SkyCD.TestSupport;
+using SkyCD.UI.Localization;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -89,6 +98,57 @@ public sealed class CatalogFindTests
     }
 
     [Fact]
+    public async Task QuickFind_CurrentListMatchesBothTheCapturedDisplayNameAndTheFileName()
+    {
+        const string bookId = "book";
+        const string fileName = "scan-001.epub";
+        const string title = "Orchard Atlas";
+        using var store = new InMemoryMediaCacheStore();
+        var record = new MediaCacheRecord
+        {
+            Id = MediaCacheRecord.CreateId(bookId, "ebook", "1.0", "Metadata", "ebook", 1),
+            EntryId = bookId,
+            Fingerprint = bookId,
+            PluginId = "ebook",
+            PluginVersion = "1.0",
+            Capability = "Metadata",
+            SchemaId = "ebook",
+            SchemaVersion = 1,
+            Metadata = [new MediaMetadataValueRecord { Key = "Title", Type = MediaMetadataType.Text, Text = title }],
+            SchemaFields =
+            [
+                new MediaMetadataFieldRecord
+                {
+                    Key = "Title", Type = MediaMetadataType.Text, Role = MediaMetadataFieldRole.PreferredName
+                }
+            ]
+        };
+        store.Save(new MediaCachePayload(record, new Dictionary<string, byte[]>()));
+
+        using var catalog = MainWindowViewModel.CreateForInMemoryCatalog(
+            [
+                new CatalogDocument { Id = "books", Name = "Books", Type = CatalogDocumentType.Media },
+                new CatalogDocument { Id = bookId, Name = fileName, ParentId = "books", Type = CatalogDocumentType.File },
+                new CatalogDocument { Id = "notes", Name = "notes.txt", ParentId = "books", Type = CatalogDocumentType.File }
+            ], mediaCacheStore: store);
+        catalog.SelectedTreeNode = catalog.TreeNodes.Single(node => node.Key == "books");
+        Assert.Equal(title, catalog.BrowserItems.Single(item => item.Id == bookId).DisplayName);
+        catalog.FindCatalogCommand.Execute(null);
+        Assert.False(catalog.SearchWholeCatalog);
+
+        foreach (var query in new[] { "  oRcHaRd AtLaS  ", "SCAN-001" })
+        {
+            catalog.QuickFindQuery = query;
+            await WaitForAsync(() => catalog.QuickFindStatus != LocalizationService.Current.Get(TextKeys.FindSearching));
+
+            var match = Assert.Single(catalog.VisibleBrowserItems);
+            Assert.Equal(bookId, match.Id);
+            Assert.Equal(fileName, match.Name);
+            Assert.Equal(title, match.DisplayName);
+        }
+    }
+
+    [Fact]
     public async Task QuickFind_UsesLatestQueryAndNavigatesToTheChosenDuplicate()
     {
         using var catalog = MainWindowViewModel.CreateForInMemoryCatalog(Documents);
@@ -107,6 +167,72 @@ public sealed class CatalogFindTests
         Assert.Equal("nested-a", catalog.SelectedTreeNode?.Key);
         Assert.Equal("file-a", catalog.SelectedBrowserItem?.Id);
         Assert.True(catalog.TreeNodes.Single(node => node.Key == "disc-a").Children.Single().IsExpanded);
+        Assert.False(catalog.IsDirtyDocument);
+    }
+
+    [Fact]
+    public async Task Find_NavigatesFromAnImportedFolderToARepositoryRootFile()
+    {
+        using var sandbox = new AppDataSandbox();
+        using var container = new Container();
+        new CouchbaseServiceRegistrator().RegisterServices(container);
+        var repositories = container.Resolve<RepositoryManager>();
+        var repository = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
+        repository.Save("folder", new CatalogDocument
+        {
+            Id = "folder",
+            Name = "Folder",
+            Type = CatalogDocumentType.Folder
+        });
+        repository.Save("nested", new CatalogDocument
+        {
+            Id = "nested",
+            ParentId = "folder",
+            Name = "nested.txt",
+            Type = CatalogDocumentType.File
+        });
+        repository.Save("loose", new CatalogDocument
+        {
+            Id = "loose",
+            Name = "root-file.txt",
+            Type = CatalogDocumentType.File
+        });
+        using var catalog = new MainWindowViewModel(repositories);
+        var root = Assert.Single(catalog.TreeNodes);
+        catalog.SelectedTreeNode = Assert.Single(root.Children);
+        Assert.Equal("nested", Assert.Single(catalog.BrowserItems).Id);
+
+        using var find = catalog.CreateCatalogFindDialogViewModel();
+        find.Query = "root-file.txt";
+        await find.SearchCommand.ExecuteAsync(null);
+        find.NavigateToResultCommand.Execute(Assert.Single(find.Results));
+
+        Assert.Same(root, catalog.SelectedTreeNode);
+        Assert.Equal("loose", catalog.SelectedBrowserItem?.Id);
+        Assert.Contains(catalog.BrowserItems, entry => entry.Id == "folder");
+        Assert.Null(repository.Get("loose")!.ParentId);
+        Assert.False(catalog.IsDirtyDocument);
+    }
+
+    [Fact]
+    public async Task QuickFind_NavigatesToAFileInACatalogWithoutFolders()
+    {
+        using var catalog = MainWindowViewModel.CreateForInMemoryCatalog(
+        [
+            new CatalogDocument { Id = "first", Name = "a.txt", Type = CatalogDocumentType.File },
+            new CatalogDocument { Id = "second", Name = "b.txt", Type = CatalogDocumentType.File, ParentId = "" }
+        ]);
+        catalog.FindCatalogCommand.Execute(null);
+        catalog.SearchWholeCatalog = true;
+        catalog.QuickFindQuery = "b.txt";
+        await WaitForAsync(() => catalog.QuickFindResults.Count == 1);
+
+        catalog.SelectedQuickFindResult = Assert.Single(catalog.QuickFindResults);
+        catalog.OpenQuickFindResultCommand.Execute(null);
+
+        Assert.Same(Assert.Single(catalog.TreeNodes), catalog.SelectedTreeNode);
+        Assert.Equal("second", catalog.SelectedBrowserItem?.Id);
+        Assert.Equal(2, catalog.BrowserItems.Count);
         Assert.False(catalog.IsDirtyDocument);
     }
 

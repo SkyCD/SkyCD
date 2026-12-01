@@ -22,7 +22,7 @@ public sealed class JsonCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
             CanRead: true,
             CanWrite: true);
 
-    public bool PreservesCatalogScope => true;
+    public bool PreservesCatalogScope => false;
 
     public FileFormatDataLossAssessment AssessDataLoss(FileFormatDataLossRequest request) =>
         new(FileFormatDataLossAssessmentBuilder.AssessEntries(request, FileFormatEntryFieldSupport.All));
@@ -92,11 +92,6 @@ public sealed class JsonCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
                 ["schemaVersion"] = SchemaVersion,
                 ["payload"] = request.Payload
             };
-            if (request.CatalogScopeItems.Count > 0)
-            {
-                envelope["catalogScope"] = request.CatalogScopeItems;
-            }
-
             await JsonSerializer.SerializeAsync(
                 request.Target,
                 envelope,

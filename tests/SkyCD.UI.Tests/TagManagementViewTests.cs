@@ -426,6 +426,50 @@ public sealed class TagManagementViewTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void ManagerDialog_ChangingTagSelectionClearsTheBoundMatchSummary()
+    {
+        var fixture = CreateFixture();
+        var unused = fixture.Service.CreateTag("Unused");
+        var dialog = new TagsDialogViewModel(
+            fixture.Service, new CatalogUndoManager(fixture.Catalog), fixture.Catalog, fixture.Tags);
+        var window = new TagsWindow { DataContext = dialog };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var tagList = Assert.Single(window.GetVisualDescendants().OfType<ListBox>(),
+                list => ReferenceEquals(list.ItemsSource, dialog.Tags));
+            var first = dialog.Tags.Single(tag => tag.TagId == fixture.SciFiTagId);
+            var second = dialog.Tags.Single(tag => tag.TagId == unused.Id);
+
+            tagList.SelectedItem = first;
+            dialog.ShowItemsCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            var summary = LocalizationService.Current.Format(TextKeys.TagFilterMatchCount, 1, first.Name);
+            var footer = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(),
+                text => text.Text == summary);
+
+            tagList.SelectedItem = second;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Same(second, dialog.SelectedTag);
+            Assert.Empty(dialog.FilterResults);
+            Assert.Equal(string.Empty, footer.Text);
+
+            dialog.ShowItemsCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(LocalizationService.Current.Format(TextKeys.TagFilterMatchCount, 0, second.Name), footer.Text);
+
+            tagList.SelectedItem = first;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(string.Empty, footer.Text);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void PropertiesTab_AssignsWithoutTouchingOnCancel()
     {
         var fixture = CreateFixture();

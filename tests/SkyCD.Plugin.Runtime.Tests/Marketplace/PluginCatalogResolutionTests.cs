@@ -440,20 +440,25 @@ public sealed class PluginCatalogResolutionTests
             recovered.Snapshot.Packages.Select(static package => package.PackageId).Order(StringComparer.Ordinal));
     }
 
-    [Fact]
-    public async Task OfflineSourceFallsBackToLastKnownGoodAfterABootstrap()
+    [Theory]
+    [InlineData("https://plugin.test/project", "https://plugin.test/project")]
+    [InlineData("http://plugin.test/project", null)]
+    [InlineData(null, null)]
+    public async Task OfflineSourceFallsBackToLastKnownGoodAfterABootstrap(string? projectUrl, string? expectedUrl)
     {
         var (catalog, feed) = PluginCatalogFixture.Create();
         feed.Serve(PluginCatalogFixture.CatalogUrl, PluginCatalogFixture.Catalog(PluginCatalogFixture.SourceAUri));
         feed.ServeNuGetFeed(PluginCatalogFixture.FeedA, PluginCatalogFixture.FeedABase,
             ("SkyCD.Plugin.A", ["1.0.0"]));
         feed.Serve(PluginCatalogFixture.SourceAUri, PluginCatalogFixture.Manifest(PluginCatalogFixture.FeedA,
-            PluginCatalogFixture.Package("SkyCD.Plugin.A", PluginCatalogFixture.Release("1.0.0"))));
+            PluginCatalogFixture.Package("SkyCD.Plugin.A", PluginCatalogFixture.Release("1.0.0"),
+                $$""" "displayName": "Fixture package", "projectUrl": {{System.Text.Json.JsonSerializer.Serialize(projectUrl)}} """)));
         using var _ = catalog;
 
         var online = await catalog.BootstrapAsync();
-        Assert.Equal(PluginCompatibilityStatus.Compatible,
-            Assert.Single(online.Snapshot.Packages).BestRelease!.Compatibility.Status);
+        var onlinePackage = Assert.Single(online.Snapshot.Packages);
+        Assert.Equal(PluginCompatibilityStatus.Compatible, onlinePackage.BestRelease!.Compatibility.Status);
+        Assert.Equal(expectedUrl, onlinePackage.ProjectUrl?.AbsoluteUri);
 
         feed.Remove(PluginCatalogFixture.SourceAUri);
         var offline = await catalog.RefreshAsync();
@@ -464,6 +469,7 @@ public sealed class PluginCatalogResolutionTests
         Assert.True(offline.Snapshot.HasTotalFailure);
         var package = Assert.Single(source.Packages);
         Assert.Equal("SkyCD.Plugin.A", package.PackageId);
+        Assert.Equal(expectedUrl, package.ProjectUrl?.AbsoluteUri);
         Assert.Equal(PluginCompatibilityStatus.Unknown, package.Releases[0].Compatibility.Status);
         Assert.Null(package.BestRelease);
         Assert.Empty(offline.Snapshot.BestReleases);

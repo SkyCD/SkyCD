@@ -310,6 +310,12 @@ public sealed class JetBrainsConnector : IOAuthClient, IAccountSession, ICliPlug
         CancellationToken cancellationToken)
     {
         var snapshot = new JetBrainsOwnershipStore(storePath).Load();
+        if (!string.Equals(snapshot.AccountKey, accountKey, StringComparison.OrdinalIgnoreCase))
+        {
+            snapshot = new JetBrainsOwnershipSnapshot();
+        }
+
+        snapshot.AccountKey = accountKey;
         snapshot.InstalledIdes = detector.Detect().ToList();
         snapshot.Connected = false;
 
@@ -327,7 +333,6 @@ public sealed class JetBrainsConnector : IOAuthClient, IAccountSession, ICliPlug
             }
         }
 
-        snapshot.AccountKey = string.IsNullOrWhiteSpace(snapshot.AccountKey) ? accountKey : snapshot.AccountKey;
         return snapshot;
     }
 
