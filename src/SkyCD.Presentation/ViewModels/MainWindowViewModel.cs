@@ -371,7 +371,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         searchFieldProvider = new MediaCacheSearchFieldProvider(mediaCacheStore);
         this.collectionService = this.collectionRepository is not null
             ? new VirtualCollectionService(this.catalogRepository, this.collectionRepository,
-                () => BuildAdvancedFindMetadata().Lookup, entries => ProjectLocations(entries), searchFieldProvider)
+                () => BuildAdvancedFindMetadata().Lookup, entries => ProjectLocations(entries), BuildContributedSearchFields, searchFieldProvider)
             : null;
 
         EnsureSeedData();
