@@ -9,6 +9,29 @@ namespace SkyCD.Plugin.Host.Tests;
 
 public sealed class ModalExtensionManagerTests
 {
+    [Theory]
+    [InlineData(false, true, null, null)]
+    [InlineData(false, false, "The plugin could not export.", "The plugin could not export.")]
+    [InlineData(true, false, null, "Output payload is required.")]
+    public async Task OpenAsync_ValidatesRequiredOutputOnlyForSuccessfulResults(
+        bool success, bool canceled, string? pluginError, string? expectedError)
+    {
+        var plugin = new RequiredOutputModal(new ModalOpenResult
+        {
+            Success = success,
+            Canceled = canceled,
+            Error = pluginError
+        });
+        var manager = new ModalExtensionManager([plugin]);
+        var request = new ModalOpenRequest { ModalId = plugin.Modal.ModalId };
+
+        var result = await manager.OpenAsync(request, TimeSpan.FromSeconds(10));
+
+        Assert.False(result.Success);
+        Assert.Equal(canceled, result.Canceled);
+        Assert.Equal(expectedError, result.Error);
+    }
+
     [Fact]
     public async Task OpenAsync_CancelingQueuedBlockingModal_ReturnsCanceledWithoutInvokingPlugin()
     {
@@ -35,6 +58,15 @@ public sealed class ModalExtensionManagerTests
         Assert.True(runningResult.Canceled);
         Assert.Equal(runningResult.Error, queuedResult.Error);
         Assert.Equal(1, plugin.InvocationCount);
+    }
+
+    private sealed class RequiredOutputModal(ModalOpenResult result) : IModalPluginCapability
+    {
+        public ModalDescriptor Modal { get; } =
+            new("test.required-output", "Required output modal", 300, 200, [], null, new("test.output", true), true, true);
+
+        public Task<ModalOpenResult> OpenModalAsync(ModalOpenRequest request, CancellationToken cancellationToken) =>
+            Task.FromResult(result);
     }
 
     private sealed class BlockingModal : IModalPluginCapability
