@@ -5,7 +5,7 @@ using SkyCD.Plugin.Feature.GenDesc.ViewModels;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Views;
 
-public partial class DescriptionDialogView : Window
+public partial class DescriptionDialogView : UserControl
 {
     public DescriptionDialogView()
     {
@@ -20,7 +20,7 @@ public partial class DescriptionDialogView : Window
 
     private async void OnCopyClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not DescriptionDialogViewModel viewModel || Clipboard is not { } clipboard)
+        if (DataContext is not DescriptionDialogViewModel viewModel || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
         {
             return;
         }
@@ -29,5 +29,5 @@ public partial class DescriptionDialogView : Window
         viewModel.MarkCopied();
     }
 
-    private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();
+    private void OnCloseClick(object? sender, RoutedEventArgs e) => (TopLevel.GetTopLevel(this) as Window)?.Close();
 }
