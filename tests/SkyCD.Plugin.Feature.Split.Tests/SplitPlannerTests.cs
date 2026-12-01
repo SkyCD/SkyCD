@@ -64,6 +64,25 @@ public sealed class SplitPlannerTests
     }
 
     [Fact]
+    public async Task Split_LegacyScdKeepsPathsWhenAncestorsAreInAnotherPart()
+    {
+        using var workspace = new TestWorkspace();
+        var catalog = new TestCatalog([
+            new CatalogDocument { Id = "root", Name = "Root", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "folder", ParentId = "root", Name = "Folder", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "file", ParentId = "folder", Name = "child.txt", Type = CatalogDocumentType.File }
+        ]);
+
+        var result = await Planner(catalog).SplitAsync(catalog.Entries(),
+            Request(workspace.Root, "part #N.scd", TestCatalog.LegacyFormatId, maxEntries: 1),
+            _ => Task.FromResult(true));
+
+        var parts = await ReadLegacyBackAsync(catalog, result.Parts);
+        Assert.Equal(3, parts.Count);
+        Assert.Equal(@"Root\Folder\child.txt", Assert.Single(parts[2].Entries).Path);
+    }
+
+    [Fact]
     public async Task Split_HonoursTheSizeLimitAgainstTheWrittenFiles()
     {
         using var workspace = new TestWorkspace();

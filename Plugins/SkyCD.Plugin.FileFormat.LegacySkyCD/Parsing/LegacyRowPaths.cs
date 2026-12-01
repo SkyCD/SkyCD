@@ -50,6 +50,14 @@ internal static class LegacyRowPaths
                 var parentPath = Resolve(parent, depth + 1);
                 path = parentPath.EndsWith('\\') ? parentPath + name : $"{parentPath}\\{name}";
             }
+            else if (!string.IsNullOrWhiteSpace(parentId))
+            {
+                var savedPath = ReadString(row, "path").TrimStart('/');
+                if (!string.IsNullOrWhiteSpace(savedPath))
+                {
+                    path = savedPath.Replace('/', '\\');
+                }
+            }
 
             if (!string.IsNullOrWhiteSpace(id))
             {
