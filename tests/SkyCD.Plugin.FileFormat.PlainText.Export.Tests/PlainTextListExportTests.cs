@@ -217,6 +217,32 @@ public class PlainTextListExportTests
     }
 
     [Fact]
+    public async Task LegacyEncodingRejectsUnrepresentableNamesAndUtf8PreservesThem()
+    {
+        var service = CreateService();
+        var request = new PlainTextListExportRequest
+        {
+            Columns = ["Name"],
+            EncodingName = "windows-1252",
+            Rows = [Row("café.txt", "D", "file", 1, null, null, "D"), Row("東京.txt", "D", "file", 1, null, null, "D")]
+        };
+        await using var target = new MemoryStream();
+
+        var exception = await Assert.ThrowsAsync<FileFormatWriteFailedException>(() => service.WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "skycd-txt-list",
+            Target = target,
+            Payload = request
+        }));
+        Assert.Contains("cannot represent", exception.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("UTF-8", exception.Message);
+
+        var text = await ExportToStringAsync(service, request with { EncodingName = "utf-8" });
+        Assert.Contains("café.txt", text);
+        Assert.Contains("東京.txt", text);
+    }
+
+    [Fact]
     public async Task DisplayCulture_FormatsSizesAndTimestamps()
     {
         var service = CreateService();
