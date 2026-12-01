@@ -387,11 +387,17 @@ public sealed class CliHost(
     private static (bool JsonOutput, IReadOnlyList<string> Tokens) ExtractJsonFlag(IReadOnlyList<string> args)
     {
         var json = false;
+        var optionsEnded = false;
         var tokens = new List<string>(args.Count);
 
         foreach (var token in args)
         {
-            if (token.Equals("--json", StringComparison.OrdinalIgnoreCase))
+            if (token == "--")
+            {
+                optionsEnded = true;
+            }
+
+            if (!optionsEnded && token.Equals("--json", StringComparison.OrdinalIgnoreCase))
             {
                 json = true;
                 continue;
