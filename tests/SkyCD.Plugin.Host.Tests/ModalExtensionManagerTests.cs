@@ -1,0 +1,56 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using SkyCD.Plugin.Host.Modal;
+using SkyCD.SDK.Capabilities.Modal;
+using Xunit;
+
+namespace SkyCD.Plugin.Host.Tests;
+
+public sealed class ModalExtensionManagerTests
+{
+    [Fact]
+    public async Task OpenAsync_CancelingQueuedBlockingModal_ReturnsCanceledWithoutInvokingPlugin()
+    {
+        var plugin = new BlockingModal();
+        var manager = new ModalExtensionManager([plugin]);
+        var request = new ModalOpenRequest { ModalId = plugin.Modal.ModalId };
+        var timeout = TimeSpan.FromSeconds(10);
+        using var runningCancellation = new CancellationTokenSource();
+        using var queuedCancellation = new CancellationTokenSource();
+
+        var running = manager.OpenAsync(request, timeout, runningCancellation.Token);
+        await plugin.Entered.Task.WaitAsync(timeout);
+
+        var queued = manager.OpenAsync(request, timeout, queuedCancellation.Token);
+        Assert.False(queued.IsCompleted);
+        queuedCancellation.Cancel();
+        var queuedResult = await queued.WaitAsync(timeout);
+
+        runningCancellation.Cancel();
+        var runningResult = await running.WaitAsync(timeout);
+
+        Assert.False(queuedResult.Success);
+        Assert.True(queuedResult.Canceled);
+        Assert.True(runningResult.Canceled);
+        Assert.Equal(runningResult.Error, queuedResult.Error);
+        Assert.Equal(1, plugin.InvocationCount);
+    }
+
+    private sealed class BlockingModal : IModalPluginCapability
+    {
+        public ModalDescriptor Modal { get; } = new("test.blocking", "Blocking modal", 300, 200, [], null, null, true, true);
+
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public int InvocationCount { get; private set; }
+
+        public async Task<ModalOpenResult> OpenModalAsync(ModalOpenRequest request, CancellationToken cancellationToken)
+        {
+            InvocationCount++;
+            Entered.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return new ModalOpenResult { Success = true };
+        }
+    }
+}

@@ -91,6 +91,7 @@ public sealed class ModalExtensionManager(IEnumerable<IModalPluginCapability> mo
             {
                 await _blockingModalGate.WaitAsync(cancellationToken);
                 enteredBlockingGate = true;
+                cancellationToken.ThrowIfCancellationRequested();
             }
 
             using var timeoutCts = new CancellationTokenSource(timeout);
@@ -143,6 +144,15 @@ public sealed class ModalExtensionManager(IEnumerable<IModalPluginCapability> mo
             }
 
             return result;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return new ModalOpenResult
+            {
+                Success = false,
+                Canceled = true,
+                Error = $"Modal '{modal.ModalId}' canceled."
+            };
         }
         finally
         {
