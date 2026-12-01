@@ -143,11 +143,22 @@ public sealed class XmlListExportPlugin : IFileFormatPluginCapability, IDataLoss
         }
         else
         {
+            var wroteSize = false;
             foreach (var (key, _) in row)
             {
                 if (XmlExportRules.IsStructuralListKey(key))
                 {
                     continue;
+                }
+
+                if (XmlExportRules.IsSizeKey(key))
+                {
+                    if (wroteSize)
+                    {
+                        continue;
+                    }
+
+                    wroteSize = true;
                 }
 
                 await WriteColumnAsync(writer, row, identity, key);
