@@ -212,6 +212,7 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
     private bool sortDescending;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDuplicateSearch))]
     private DuplicateFilterMode selectedDuplicateFilter = DuplicateFilterMode.None;
 
     [ObservableProperty]
@@ -221,7 +222,17 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
         Enum.GetValues<DuplicateFilterMode>();
 
     public IReadOnlyList<ComparisonAlgorithm> AvailableHashAlgorithms { get; } =
-        Enum.GetValues<ComparisonAlgorithm>();
+        [ComparisonAlgorithm.Sha256, ComparisonAlgorithm.Crc32];
+
+    public bool IsDuplicateSearch => SelectedDuplicateFilter != DuplicateFilterMode.None;
+
+    partial void OnSelectedDuplicateFilterChanged(DuplicateFilterMode value)
+    {
+        if (value != DuplicateFilterMode.None && SelectedHashAlgorithm == ComparisonAlgorithm.None)
+        {
+            SelectedHashAlgorithm = ComparisonAlgorithm.Sha256;
+        }
+    }
 
     [ObservableProperty]
     private IReadOnlyList<CatalogFindResult> results = [];
