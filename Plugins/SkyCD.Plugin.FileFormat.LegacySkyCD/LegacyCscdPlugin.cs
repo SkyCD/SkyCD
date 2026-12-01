@@ -69,14 +69,14 @@ public sealed class LegacyCscdPlugin : IFileFormatPluginCapability, IDataLossAwa
     public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
         CancellationToken cancellationToken = default)
     {
-        var catalog = ResolveCatalog(request.Payload);
-        if (catalog is null)
-        {
-            return new FileFormatWriteResult { Success = false, Error = "Payload must be LegacyCscdCatalog." };
-        }
-
         try
         {
+            var catalog = ResolveCatalog(request.Payload);
+            if (catalog is null)
+            {
+                return new FileFormatWriteResult { Success = false, Error = "Payload must be LegacyCscdCatalog." };
+            }
+
             using var compressed = new DeflateStream(request.Target, CompressionMode.Compress, leaveOpen: true);
             using var writer = new StreamWriter(compressed, Encoding.UTF8, leaveOpen: true);
             for (var i = 0; i < catalog.Entries.Count; i++)
