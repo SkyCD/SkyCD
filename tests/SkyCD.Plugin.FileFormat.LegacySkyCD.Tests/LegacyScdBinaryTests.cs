@@ -11,6 +11,36 @@ namespace SkyCD.LegacyFormats.Tests;
 
 public sealed class LegacyScdBinaryTests
 {
+    [Theory]
+    [InlineData(0L)]
+    [InlineData(1024L)]
+    public async Task BinaryRoundTrip_PreservesRootFile(long sizeBytes)
+    {
+        var catalog = new LegacyScdCatalog();
+        catalog.Entries.Add(new LegacyScdEntry { Path = "Readme.txt", SizeBytes = sizeBytes });
+        await using var stream = new MemoryStream();
+
+        var write = await new LegacyScdBinaryPlugin().WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "legacy-scd-binary",
+            Target = stream,
+            Payload = catalog
+        });
+        Assert.True(write.Success, write.Error);
+        stream.Position = 0;
+
+        var read = await new LegacyScdPlugin().ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "legacy-scd",
+            Source = stream
+        });
+        Assert.True(read.Success, read.Error);
+        var entry = Assert.Single(Assert.IsType<LegacyScdCatalog>(read.Payload).Entries);
+        Assert.Equal("Readme.txt", entry.Path);
+        Assert.Equal(sizeBytes, entry.SizeBytes);
+        Assert.False(entry.IsDirectory);
+    }
+
     [Fact]
     public async Task BinaryWriteAsync_UsesHistoricalLayoutAndIndependentDecoder()
     {
