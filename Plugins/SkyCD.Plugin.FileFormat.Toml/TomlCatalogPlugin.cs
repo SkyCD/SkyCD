@@ -59,6 +59,16 @@ public sealed class TomlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
                 };
             }
 
+            if (schema.TryGetValue("hierarchy", out var hierarchy) &&
+                (hierarchy is not string strategy || !HierarchyStrategy.Equals(strategy, StringComparison.Ordinal)))
+            {
+                return new FileFormatReadResult
+                {
+                    Success = false,
+                    Error = $"TOML_SCHEMA_ERROR: unsupported schema.hierarchy. Expected '{HierarchyStrategy}'."
+                };
+            }
+
             if (!model.TryGetValue("nodes", out var nodesObj) || nodesObj is not TomlTableArray nodes)
             {
                 return new FileFormatReadResult { Success = true, Payload = new List<Dictionary<string, object?>>() };
