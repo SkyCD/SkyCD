@@ -83,6 +83,36 @@ public class MarkdownCatalogExportPluginTests
     }
 
     [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    [InlineData("\r")]
+    public async Task WriteAsync_KeepsMultilineNameInItsNestedListItem(string lineEnding)
+    {
+        var service = CreateService();
+        var payload = new List<Dictionary<string, object?>>
+        {
+            new() { ["nodeId"] = "archive", ["parentId"] = "", ["kind"] = "media", ["name"] = "Photo archive" },
+            new() { ["nodeId"] = "notes", ["parentId"] = "archive", ["kind"] = "file", ["name"] = $"Lab notes{lineEnding}- annotated.txt", ["sizeBytes"] = "4096" }
+        };
+        await using var target = new MemoryStream();
+
+        var result = await service.WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "skycd-md",
+            Target = target,
+            Payload = payload
+        });
+
+        Assert.True(result.Success);
+        var nodeLines = Encoding.UTF8.GetString(target.ToArray())
+            .Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)
+            .Skip(2);
+        Assert.Collection(nodeLines,
+            line => Assert.StartsWith("- `media` Photo archive", line),
+            line => Assert.Equal("  - `file` Lab notes␊- annotated.txt (`nodeId=notes`) (`sizeBytes=4096`)", line));
+    }
+
+    [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData(" ")]
