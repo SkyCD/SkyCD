@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.FileFormats;
@@ -10,6 +11,30 @@ namespace SkyCD.LegacyFormats.Tests;
 
 public class LegacyScdPluginTests
 {
+    [Fact]
+    public void AssessDataLoss_ReportsSizePrecisionForLegacySizeFields()
+    {
+        IDataLossAwareFileFormatCapability[] plugins =
+            [new LegacyScdPlugin(), new LegacyCscdPlugin(), new LegacyScdBinaryPlugin()];
+        var properties = new Dictionary<string, string?>();
+        FileFormatDataLossEntry[] entries =
+        [
+            new("large", null, "large.dat", "file", 1234567890, null, properties),
+            new("exact", null, "exact.dat", "file", 1200, null, properties),
+            new("folder", null, "Folder", "folder", 1234567890, null, properties)
+        ];
+
+        foreach (var plugin in plugins)
+        {
+            var format = Assert.IsAssignableFrom<IFileFormatPluginCapability>(plugin);
+            var assessment = plugin.AssessDataLoss(new FileFormatDataLossRequest(
+                format.SupportedFormat.FormatId, null, entries, [], "en-US"));
+            var loss = Assert.Single(assessment.Items, item => item.Name == "Size precision");
+            Assert.Equal(1, loss.AffectedCount);
+            Assert.Contains("large.dat: 1234567890 bytes", loss.Sample);
+        }
+    }
+
     [Fact]
     public async Task ReadAsync_ParsesOwnedScdFixture()
     {
