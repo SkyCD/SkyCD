@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.Toolbars;
 using SkyCD.Plugin.Host.Catalog;
 using Xunit;
 
@@ -96,6 +97,27 @@ public class CatalogFeatureExtensionManagerTests
     }
 
     [Fact]
+    public void GetToolbars_OnlyExposesCommandsWithOneOwner()
+    {
+        var organizer = new FakeFeatureCapability(
+            commands: [new("organize.open", "Open", 0), new("organize.sort", "Sort", 1)],
+            toolbars: [new("organize", "Organize", 0,
+                [new("organize.open", "open"), new("organize.sort", "sort")])]);
+        var browser = new FakeFeatureCapability(
+            commands: [new("Organize.Open", "Open", 0), new("browse.back", "Back", 1)],
+            toolbars: [new("browse", "Browse", 1,
+                [new("Organize.Open", "open"), new("browse.back", "back")])]);
+
+        var manager = new CatalogFeatureExtensionManager([organizer, browser]);
+
+        var toolbars = manager.GetToolbars();
+        Assert.Equal("organize.sort", Assert.Single(toolbars[0].Buttons).CommandId);
+        Assert.Equal("browse.back", Assert.Single(toolbars[1].Buttons).CommandId);
+        Assert.Equal("organize.sort", Assert.Single(manager.GetToolbarCommands("organize")).Command.CommandId);
+        Assert.Equal("browse.back", Assert.Single(manager.GetToolbarCommands("browse")).Command.CommandId);
+    }
+
+    [Fact]
     public void GetEntryDetailsTabs_DeduplicatesByKeyAndOrders()
     {
         var a = new FakeFeatureCapability(tabs:
@@ -141,7 +163,8 @@ public class CatalogFeatureExtensionManagerTests
         IReadOnlyList<EntryDetailsTabContribution>? tabs = null,
         bool columnsError = false,
         bool commandError = false,
-        bool commandResult = false) : ICatalogFeaturePluginCapability
+        bool commandResult = false,
+        IReadOnlyList<ToolbarContribution>? toolbars = null) : ICatalogFeaturePluginCapability
     {
         public event EventHandler? DataChanged;
 
@@ -163,6 +186,7 @@ public class CatalogFeatureExtensionManagerTests
         public IReadOnlyList<AdvancedSearchFieldContribution> GetAdvancedSearchFields() => searchFields ?? [];
 
         public IReadOnlyList<EntryCommandContribution> GetEntryCommands() => commands ?? [];
+        public IReadOnlyList<ToolbarContribution> GetToolbars() => toolbars ?? [];
 
         public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogEntry entry) => tabs ?? [];
 

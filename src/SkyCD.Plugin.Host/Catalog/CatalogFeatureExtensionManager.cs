@@ -112,18 +112,96 @@ public sealed class CatalogFeatureExtensionManager
         };
     }
 
-    public IReadOnlyList<ToolbarContribution> GetToolbars() => Aggregate(
-        capability =>
+    public IReadOnlyList<ToolbarContribution> GetToolbars() =>
+        GetOwnedToolbars().Select(binding => binding.Toolbar).ToArray();
+
+    /// <summary>Returns commands bound to the capability that contributed the toolbar.</summary>
+    public IReadOnlyList<(
+        ToolbarButtonContribution Button,
+        EntryCommandContribution Command,
+        Func<IReadOnlyList<CatalogEntry>, CancellationToken, Task<bool>> ExecuteAsync)> GetToolbarCommands(string toolbarId)
+    {
+        var binding = GetOwnedToolbars().FirstOrDefault(candidate =>
+            StringComparer.OrdinalIgnoreCase.Equals(candidate.Toolbar.Id, toolbarId));
+        if (binding is null)
         {
-            var ids = capability.GetEntryCommands().Select(command => command.CommandId)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-            return capability.GetToolbars().Select(toolbar => toolbar with
+            return [];
+        }
+
+        return binding.Toolbar.Buttons.DistinctBy(button => button.CommandId, StringComparer.OrdinalIgnoreCase)
+            .Select(button =>
             {
-                Buttons = toolbar.Buttons.Where(button => ids.Contains(button.CommandId)).ToArray()
+                var command = GuardApplicability(binding.Commands[button.CommandId], binding.Owner.GetType());
+                Func<IReadOnlyList<CatalogEntry>, CancellationToken, Task<bool>> executeAsync =
+                    (entries, token) => ExecuteToolbarCommandAsync(binding.Owner, command, entries, token);
+                return (button, command, executeAsync);
             }).ToArray();
-        },
-        static toolbar => toolbar.Id,
-        static toolbar => toolbar.Order);
+    }
+
+    private IReadOnlyList<OwnedToolbar> GetOwnedToolbars()
+    {
+        var commandsByOwner = new Dictionary<ICatalogFeaturePluginCapability,
+            IReadOnlyDictionary<string, EntryCommandContribution>>(ReferenceEqualityComparer.Instance);
+        foreach (var owner in _capabilities.Distinct<ICatalogFeaturePluginCapability>(ReferenceEqualityComparer.Instance))
+        {
+            try
+            {
+                commandsByOwner.Add(owner, owner.GetEntryCommands()
+                    .DistinctBy(command => command.CommandId, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(command => command.CommandId, StringComparer.OrdinalIgnoreCase));
+            }
+            catch (Exception exception)
+            {
+                PluginFailure.Publish(owner.GetType(), "catalog", exception);
+            }
+        }
+
+        var ambiguousIds = commandsByOwner.Values.SelectMany(commands => commands.Keys)
+            .GroupBy(id => id, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Skip(1).Any())
+            .Select(group => group.Key)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        return Aggregate(
+            owner => commandsByOwner.TryGetValue(owner, out var commands)
+                ? owner.GetToolbars().Select(toolbar => new OwnedToolbar(
+                    toolbar with
+                    {
+                        Buttons = toolbar.Buttons.Where(button =>
+                            commands.ContainsKey(button.CommandId) && !ambiguousIds.Contains(button.CommandId)).ToArray()
+                    },
+                    owner,
+                    commands)).ToArray()
+                : [],
+            static binding => binding.Toolbar.Id,
+            static binding => binding.Toolbar.Order);
+    }
+
+    private static async Task<bool> ExecuteToolbarCommandAsync(
+        ICatalogFeaturePluginCapability owner, EntryCommandContribution command, IReadOnlyList<CatalogEntry> entries,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return CanExecute(command, entries)
+                && await owner.ExecuteEntryCommandAsync(command.CommandId, entries, cancellationToken)
+                    .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            PluginFailure.Publish(owner.GetType(), "catalog", exception);
+            return false;
+        }
+    }
+
+    private sealed record OwnedToolbar(
+        ToolbarContribution Toolbar,
+        ICatalogFeaturePluginCapability Owner,
+        IReadOnlyDictionary<string, EntryCommandContribution> Commands);
 
     public static bool CanExecute(EntryCommandContribution command, IReadOnlyList<CatalogEntry> entries) =>
         entries.Count > 0 && (command.AppliesTo is not { } predicate || entries.All(predicate));
