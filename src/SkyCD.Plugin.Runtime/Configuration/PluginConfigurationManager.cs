@@ -68,15 +68,16 @@ public sealed class PluginConfigurationManager(PluginManager pluginManager, Plug
 
         return RunAsync(pluginId, capability.GetType(), async token =>
         {
+            var settings = store.GetSettings(pluginId);
             var task = capability.CreatePageAsync(new PluginConfigurationRequest
             {
                 ConfigurationId = configurationId,
-                CurrentSettings = store.GetSettings(pluginId)
+                CurrentSettings = new Dictionary<string, string?>(settings, StringComparer.OrdinalIgnoreCase)
             }, token);
             try
             {
                 var page = await task.WaitAsync(token);
-                return new PluginConfigurationOutcome { Status = PluginConfigurationStatus.Succeeded, Page = page };
+                return new PluginConfigurationOutcome { Status = PluginConfigurationStatus.Succeeded, Page = page, Settings = settings };
             }
             catch (OperationCanceledException)
             {

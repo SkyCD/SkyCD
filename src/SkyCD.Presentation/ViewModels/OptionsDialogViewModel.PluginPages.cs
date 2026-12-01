@@ -179,12 +179,46 @@ public partial class OptionsDialogViewModel
                     SelectedSettingCategory = category;
                     return false;
                 default:
-                    settings[page.Registration.PluginId] = preparation.Settings!;
+                    MergePluginPageSettings(settings, page, preparation.Settings!);
                     if (page.Content is IDeferredPluginSettings) deferred.Add(category);
                     break;
             }
         }
         return true;
+    }
+
+    private static void MergePluginPageSettings(
+        Dictionary<string, IReadOnlyDictionary<string, string?>> settings,
+        OptionsPluginPage page,
+        IReadOnlyDictionary<string, string?> accepted)
+    {
+        var pluginId = page.Registration.PluginId;
+        if (!settings.TryGetValue(pluginId, out var previous))
+        {
+            settings[pluginId] = accepted;
+            return;
+        }
+
+        // Each draft is loaded independently. Apply only changes relative to this draft's own baseline
+        // so an unchanged value does not replace an edit accepted from another page.
+        var merged = new Dictionary<string, string?>(previous, StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, value) in accepted)
+        {
+            if (!page.InitialSettings.TryGetValue(key, out var initialValue) || value != initialValue)
+            {
+                merged[key] = value;
+            }
+        }
+
+        foreach (var key in page.InitialSettings.Keys)
+        {
+            if (!accepted.ContainsKey(key))
+            {
+                merged.Remove(key);
+            }
+        }
+
+        settings[pluginId] = merged;
     }
 
     private bool CommitDeferredPluginSettings(List<OptionsSettingCategory> deferred)
