@@ -133,7 +133,8 @@ public partial class MainWindowViewModel
             {
                 var items = BrowserItems.ToArray();
                 var matches = await Task.Run(() => items.Where(item =>
-                    item.Name.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray(), token);
+                    item.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                    item.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray(), token);
                 if (token.IsCancellationRequested) return;
 
                 filteredBrowserItems = matches;

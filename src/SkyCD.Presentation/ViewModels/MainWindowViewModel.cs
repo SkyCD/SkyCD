@@ -6414,8 +6414,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         && !string.IsNullOrWhiteSpace(QuickFindQuery);
 
     /// <summary>
-    /// Saves the current quick-find text as a dynamic collection whose name-contains query mirrors
-    /// the quick filter, then opens Options with the Collections page preselected on it.
+    /// Saves the current quick-find text as a dynamic collection with a file name predicate,
+    /// then opens Options with that collection selected.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanSaveCurrentSearchAsCollection))]
     private void SaveCurrentSearchAsCollection()
