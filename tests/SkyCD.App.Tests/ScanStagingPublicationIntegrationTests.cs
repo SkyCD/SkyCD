@@ -211,6 +211,48 @@ public sealed class ScanStagingPublicationIntegrationTests : IDisposable
     }
 
     [Fact]
+    public void RescanIncludesRetainedFilesInPersistedFolderTotals()
+    {
+        using var source = new TestWorkspace();
+        Directory.CreateDirectory(source.GetPath("Nested"));
+        File.WriteAllBytes(source.GetPath("keep.txt"), new byte[4]);
+        File.WriteAllBytes(source.GetPath("rename.txt"), new byte[6]);
+        var deletedPath = Path.Combine(source.GetPath("Nested"), "delete.txt");
+        File.WriteAllBytes(deletedPath, new byte[6]);
+
+        var scanner = new FolderCatalogScanner();
+        var options = new FolderScanOptions(source.Root, MediaName: "Rescanned");
+        var publisher = new CatalogScanPublisher();
+        string rootId;
+        using (var setup = InitializeRepositories())
+        {
+            var repository = setup.CatalogRepository;
+            rootId = publisher.PublishDirect(scanner.Scan(options), repository).RootDocumentId!;
+
+            File.Move(source.GetPath("rename.txt"), source.GetPath("renamed.txt"));
+            File.Delete(deletedPath);
+            File.WriteAllBytes(source.GetPath("added.txt"), new byte[3]);
+
+            Assert.Equal(rootId, publisher.PublishDirect(scanner.Scan(options), repository).RootDocumentId);
+        }
+
+        using var reopened = OpenRepositories();
+        var persisted = reopened.CatalogRepository.GetAll();
+        var root = Assert.Single(persisted, document => document.Id == rootId);
+        var children = persisted.Where(document => document.ParentId == rootId).ToArray();
+        Assert.Equal(5, root.ChildrenCount);
+        Assert.Equal(children.LongLength, root.ChildrenCount);
+        Assert.Equal(25, root.Size);
+        Assert.Equal(children.Sum(document => document.Size), root.Size);
+
+        var nested = Assert.Single(children, document => document.Name == "Nested");
+        var retained = Assert.Single(persisted, document => document.ParentId == nested.Id);
+        Assert.Equal("delete.txt", retained.Name);
+        Assert.Equal(1, nested.ChildrenCount);
+        Assert.Equal(retained.Size, nested.Size);
+    }
+
+    [Fact]
     public void StagingStore_IsolatesStagedDocuments_UntilPublished()
     {
         using var setup = InitializeRepositories();
