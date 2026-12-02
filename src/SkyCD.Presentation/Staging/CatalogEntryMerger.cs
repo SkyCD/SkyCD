@@ -92,7 +92,8 @@ public sealed class CatalogEntryMerger
                     ParentId = effectiveParentId,
                     Type = staged.Type,
                     Size = staged.Size,
-                    ChildrenCount = staged.ChildrenCount,
+                    ChildrenCount = staged.Type == CatalogDocumentType.File && existing.Type == CatalogDocumentType.File &&
+                        staged.ChildrenCount == 0 ? existing.ChildrenCount : staged.ChildrenCount,
                     ContentsState = completedRetry || effectiveState != CatalogContentsState.Known
                         ? effectiveState
                         : existing.ContentsState,

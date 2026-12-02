@@ -416,6 +416,15 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
             CustomPropertyAlertMessage = LocalizationService.Current.Get(UiKeys.InvalidPropertyNames);
             return;
         }
+
+        if (CustomProperties.Any(property =>
+                string.Equals(property.Name.Trim(), StarRating.PropertyKey, StringComparison.OrdinalIgnoreCase)))
+        {
+            CustomPropertyAlertMessage = LocalizationService.Current.Format(
+                UiKeys.ReservedCustomPropertyName, StarRating.PropertyKey);
+            return;
+        }
+
         CustomPropertyAlertMessage = string.Empty;
         if (!ValidateRequiredFieldRules())
         {

@@ -41,7 +41,7 @@ public class AnimeNewsNetworkMetadataPluginTests
     [Fact]
     public void QueryFallsBackToTheSearchPage()
     {
-        Assert.Equal("https://www.animenewsnetwork.com/encyclopedia/search.php?query=Cowboy%20Bebop",
+        Assert.Equal("https://www.animenewsnetwork.com/encyclopedia/search/name?q=Cowboy%20Bebop",
             Plugin().ResolveUrl(new OnlineMetadataRequest("Cowboy Bebop", null, "en")));
     }
 
@@ -67,20 +67,26 @@ public class AnimeNewsNetworkMetadataPluginTests
         Assert.Equal("Cowboy Bebop", result.Facts["Title"]);
     }
 
-    [Fact]
-    public async Task TitleSearch_FetchesTheUniqueDetailPage()
+    [Theory]
+    [InlineData("Cowboy Bebop", "Cowboy%20Bebop", "")]
+    [InlineData("Cowboy Bebop", "Cowboy%20Bebop%20%28TV%29", " (TV)")]
+    [InlineData("カウボーイビバップ", "%E3%82%AB%E3%82%A6%E3%83%9C%E3%83%BC%E3%82%A4%E3%83%93%E3%83%90%E3%83%83%E3%83%97%20%28TV%29", " (TV)")]
+    public async Task TitleSearch_FetchesTheUniqueDetailPage(string title, string encodedQuery, string qualifier)
     {
-        const string searchUrl = "https://www.animenewsnetwork.com/encyclopedia/search.php?query=Cowboy%20Bebop";
+        var searchUrl = "https://www.animenewsnetwork.com/encyclopedia/search/name?q=" + encodedQuery;
         const string detailUrl = "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=13";
         var fetcher = new StubFetcher(url => url switch
         {
-            searchUrl => OnlineMetadataFixtures.Read("ann-search.html"),
+            _ when url == searchUrl => $"""
+                <a href="/encyclopedia/anime.php?id=99">Another series</a>
+                <a href="/encyclopedia/anime.php?id=13"><b>{title}</b><i>{qualifier}</i></a>
+                """,
             detailUrl => OnlineMetadataFixtures.Read("ann-encyclopedia.html"),
             _ => null
         });
         IOnlineMetadataSourceCapability plugin = new AnimeNewsNetworkMetadataPlugin(fetcher);
 
-        var result = await plugin.FetchAsync(new OnlineMetadataRequest("Cowboy Bebop", null, "en"),
+        var result = await plugin.FetchAsync(new OnlineMetadataRequest(title + qualifier, null, "en"),
             CancellationToken.None);
 
         Assert.True(result.Succeeded, result.Error);

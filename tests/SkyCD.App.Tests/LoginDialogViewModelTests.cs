@@ -71,6 +71,24 @@ public class LoginDialogViewModelTests
         Assert.False(blank.ConfirmCommand.CanExecute(null));
     }
 
+    [Theory]
+    [InlineData("webdav")]
+    [InlineData("webdavs")]
+    public void FromAddress_OffersAnonymousAuthenticationForWebDav(string scheme)
+    {
+        var viewModel = LoginDialogViewModel.FromAddress($"{scheme}://example.com/public/");
+
+        Assert.True(viewModel.IsWebDav);
+        Assert.True(viewModel.IsAnonymousAvailable);
+        Assert.False(viewModel.UseAnonymous);
+        Assert.False(viewModel.ConfirmCommand.CanExecute(null));
+
+        viewModel.AnonymousAuthenticationIndex = 1;
+
+        Assert.False(viewModel.IsCredentialEntryEnabled);
+        Assert.True(viewModel.ConfirmCommand.CanExecute(null));
+    }
+
     [Fact]
     public void FromAddress_TlsModeDefaultsToTheSchemeAndEffectiveAddressKeepsTheChoice()
     {
