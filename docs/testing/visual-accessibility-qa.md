@@ -113,7 +113,9 @@ The Windows Release build at `ba211f9a` used the system theme and an isolated se
 
 ## Linux startup under WSLg
 
-The self-contained `linux-x64` Release package from `40fcede8` started on Ubuntu 24.04.5 LTS under WSLg with an isolated empty catalog. The minimal Ubuntu environment lacked `libICE.so.6`. The app opened its SkyCD window after loading Ubuntu's `libice6` and `libsm6` from the temporary QA directory. This verifies Linux startup under WSLg. The layout, window placement and native picker still need verification on a Linux desktop.
+The self-contained `linux-x64` Release package from `40fcede8` started on Ubuntu 24.04.5 LTS under WSLg with an isolated catalog. The minimal Ubuntu environment lacked `libICE.so.6`. The app opened its SkyCD window after loading Ubuntu's `libice6` and `libsm6` from the temporary QA directory.
+
+X11 reported a 1280 × 800 main window at (54, 96) on screen 0. The light-theme capture shows the menu, toolbar, catalog tree, details list, and status bar within the client area. The status shows the deletion of a synthetic Movies row during menu testing. Linux process file handles confirmed that the app used the disposable database. Open Catalog was disabled in this fixture, and the keyboard attempt did not open a picker. The native picker and other Linux layouts remain open. [Linux main window under WSLg](../screenshots/2087-linux-wslg-startup.png)
 
 ## Earlier desktop and package evidence
 
