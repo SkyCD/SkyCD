@@ -142,7 +142,7 @@ public partial class MainWindow
         if (hit is not null)
         {
             if (IsWithin(hit, MainTreeView) &&
-                FindAncestor<TreeViewItem>(hit) is { DataContext: BrowserTreeNode node } treeItem)
+                FindAncestor<CatalogTreeItem>(hit) is { DataContext: BrowserTreeNode node } treeItem)
             {
                 container = treeItem;
                 destination = DropDestination.FromTreeNode(node.Key, node.Title);

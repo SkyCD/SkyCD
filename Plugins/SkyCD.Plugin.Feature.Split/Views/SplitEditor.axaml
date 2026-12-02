@@ -105,20 +105,20 @@
             </ScrollViewer>
         </StackPanel>
         <Border Grid.Row="2" Padding="{DynamicResource SkyInsetLg}" Background="{DynamicResource ThemeControlLowBrush}">
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
-                        Spacing="{DynamicResource SkySpaceSm}">
+            <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                       ItemSpacing="{DynamicResource SkySpaceSm}" LineSpacing="{DynamicResource SkySpaceSm}">
                 <Button Content="{i18n:Translate {x:Static loc:SplitKeys.Back}}"
                         IsVisible="{Binding IsOutputStep}" IsEnabled="{Binding !IsBusy}"
-                        Command="{Binding BackCommand}" MinWidth="90" />
+                        Command="{Binding BackCommand}" MinWidth="{DynamicResource SkyWizardButtonMinWidth}" />
                 <Button Content="{i18n:Translate {x:Static loc:SplitKeys.Next}}"
                         IsVisible="{Binding !IsOutputStep}" IsDefault="True"
-                        Command="{Binding NextCommand}" MinWidth="90" />
+                        Command="{Binding NextCommand}" MinWidth="{DynamicResource SkyWizardButtonMinWidth}" />
                 <Button Content="{i18n:Translate {x:Static loc:SplitKeys.Action}}"
                         IsVisible="{Binding IsOutputStep}" IsDefault="True"
-                        Command="{Binding SplitCommand}" MinWidth="90" />
+                        Command="{Binding SplitCommand}" MinWidth="{DynamicResource SkyWizardButtonMinWidth}" />
                 <Button Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
-                        MinWidth="90" IsCancel="True" Click="OnCancelClicked" />
-            </StackPanel>
+                        MinWidth="{DynamicResource SkyWizardButtonMinWidth}" IsCancel="True" Click="OnCancelClicked" />
+            </WrapPanel>
         </Border>
     </Grid>
 </UserControl>

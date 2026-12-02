@@ -33,7 +33,12 @@ public sealed class CouchbasePersistenceTests : IDisposable
         var optionsRepository = (AppOptionsDocumentRepository)repositories.For<AppOptionsDocument>();
         var options = optionsRepository.GetOrCreateAppOptions();
         Assert.Null(options.Toolbar);
+        Assert.Empty(options.ToolbarPositions);
         options.ActiveToolbarId = "test.plugin.toolbar";
+        options.ToolbarPositions =
+        [
+            new() { ToolbarId = "test.plugin.toolbar", Row = 1, Offset = 75.5 }
+        ];
         options.PluginToolbarLayouts =
         [
             new() { ToolbarId = "test.plugin.toolbar", Items = [ToolbarItemDocument.Command("test.plugin.command")] }
@@ -49,6 +54,8 @@ public sealed class CouchbasePersistenceTests : IDisposable
         var restored = optionsRepository.GetOrCreateAppOptions();
 
         Assert.Equal("test.plugin.toolbar", restored.ActiveToolbarId);
+        var position = Assert.Single(restored.ToolbarPositions);
+        Assert.Equal(("test.plugin.toolbar", 1, 75.5), (position.ToolbarId, position.Row, position.Offset));
         var pluginLayout = Assert.Single(restored.PluginToolbarLayouts);
         Assert.Equal("test.plugin.toolbar", pluginLayout.ToolbarId);
         Assert.Equal("test.plugin.command", Assert.Single(pluginLayout.Items).CommandId);

@@ -161,7 +161,7 @@ public class BrowserViewModesTests
     }
 
     [AvaloniaFact]
-    public void ListMode_UsesVerticalWrapPanelAndHorizontalScrolling()
+    public void ListMode_UsesVerticalVirtualizingWrapPanelAndHorizontalScrolling()
     {
         var view = new BrowserItemsView
         {
@@ -174,7 +174,7 @@ public class BrowserViewModesTests
 
         var itemsPanel = listBox.ItemsPanel;
         var panel = itemsPanel.Build();
-        var wrapPanel = Assert.IsType<WrapPanel>(panel);
+        var wrapPanel = Assert.IsType<VirtualizingWrapPanel>(panel);
         Assert.Equal(Orientation.Vertical, wrapPanel.Orientation);
     }
 
