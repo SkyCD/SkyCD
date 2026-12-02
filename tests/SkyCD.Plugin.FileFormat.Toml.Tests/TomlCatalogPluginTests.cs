@@ -13,6 +13,43 @@ namespace SkyCD.Plugin.Host.Tests;
 
 public class TomlCatalogPluginTests
 {
+    [Theory]
+    [InlineData("hierarchy = \"nested-tree\"", false)]
+    [InlineData("hierarchy = true", false)]
+    [InlineData("hierarchy = \"adjacency-list\"", true)]
+    [InlineData("", true)]
+    public async Task ReadAsync_ValidatesExplicitHierarchyStrategy(string declaration, bool expectedSuccess)
+    {
+        var catalog = $"""
+                       [schema]
+                       version = "skycd.catalog.v1"
+                       {declaration}
+
+                       [[nodes]]
+                       nodeId = "root"
+                       kind = "folder"
+                       name = "Root"
+                       """;
+        await using var source = new MemoryStream(Encoding.UTF8.GetBytes(catalog));
+
+        var result = await new TomlCatalogPlugin().ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "skycd-toml",
+            Source = source
+        });
+
+        Assert.Equal(expectedSuccess, result.Success);
+        if (expectedSuccess)
+        {
+            Assert.Single(Assert.IsType<List<Dictionary<string, object?>>>(result.Payload));
+        }
+        else
+        {
+            Assert.Equal("TOML_SCHEMA_ERROR: unsupported schema.hierarchy. Expected 'adjacency-list'.", result.Error);
+            Assert.Null(result.Payload);
+        }
+    }
+
     [Fact]
     public async Task WriteAndReadAsync_PreservesUnicodeReplacementCharacter()
     {
