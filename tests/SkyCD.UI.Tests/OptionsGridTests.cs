@@ -1,0 +1,91 @@
+using System.Linq;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using SkyCD.App.Views;
+using SkyCD.Presentation.MediaCache;
+using SkyCD.Presentation.ViewModels;
+using SkyCD.UI.Controls.Grids;
+using Xunit;
+
+namespace SkyCD.UI.Tests;
+
+public sealed class OptionsGridTests
+{
+    [AvaloniaTheory]
+    [InlineData(1.0)]
+    [InlineData(1.5)]
+    [InlineData(2.0)]
+    public void HeaderStaysAlignedWithScrolledRows(double scaling)
+    {
+        using var model = new OptionsDialogViewModel(["English"]);
+        model.SetMimeTypes(new MimeTypeRegistry());
+        model.RestoreSettingCategory("mime-types", 0);
+        var window = new OptionsWindow { DataContext = model };
+        window.Show();
+        try
+        {
+            window.SetRenderScaling(scaling);
+            Dispatcher.UIThread.RunJobs();
+
+            var table = Assert.Single(window.GetVisualDescendants().OfType<SkyGrid>(), x => x.IsEffectivelyVisible);
+            var header = Assert.IsType<Grid>(table.Header);
+            var secondHeading = Assert.IsType<Border>(header.Children[1]);
+            Assert.Equal(FontWeight.SemiBold, Assert.IsType<TextBlock>(secondHeading.Child).FontWeight);
+            var headerOrigin = header.TranslatePoint(default, table);
+
+            var scroll = Assert.IsAssignableFrom<ScrollViewer>(table.Scroll);
+            Assert.True(scroll.Extent.Height > scroll.Viewport.Height);
+            scroll.Offset = new Vector(0, 120);
+            Dispatcher.UIThread.RunJobs();
+
+            var row = table.GetRealizedContainers().OfType<ListBoxItem>().First();
+            var cells = Assert.Single(row.GetVisualDescendants().OfType<Grid>());
+            Assert.Equal(new Thickness(0, 0, 1, 1), Assert.IsType<Border>(cells.Children[0]).BorderThickness);
+            Assert.Equal(headerOrigin, header.TranslatePoint(default, table));
+            Assert.Equal(secondHeading.TranslatePoint(default, table)!.Value.X,
+                cells.Children[1].TranslatePoint(default, table)!.Value.X, precision: 1);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void FocusingAnEditableCellSelectsItsRowAndTypingUpdatesTheModel()
+    {
+        using var model = new OptionsDialogViewModel(["English"]);
+        model.AddCustomPropertyCommand.Execute(null);
+        model.AddCustomPropertyCommand.Execute(null);
+        var first = model.CustomProperties[0];
+        first.Name = "Owner";
+        model.RestoreSettingCategory("custom-properties", 0);
+
+        var window = new OptionsWindow { DataContext = model };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var table = Assert.Single(window.GetVisualDescendants().OfType<SkyGrid>(), x => x.IsEffectivelyVisible);
+            Assert.NotSame(first, table.SelectedItem);
+            var editor = Assert.Single(table.GetVisualDescendants().OfType<TextBox>(), box => box.Text == "Owner");
+            Assert.True(editor.Focus());
+            editor.SelectAll();
+            window.KeyTextInput("Custodian");
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Same(first, table.SelectedItem);
+            Assert.Same(first, model.SelectedCustomProperty);
+            Assert.Equal("Custodian", first.Name);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+}
