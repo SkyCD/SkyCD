@@ -47,8 +47,7 @@ public sealed class SplitHierarchyRoundTripTests
             secondPart.Select(Links).OrderBy(link => link.Id));
         Assert.Equal("root", catalog.Documents[2].ParentId);
         var warning = Assert.Single(warnings);
-        Assert.Contains(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
-            FileFormatDataLossFields.ParentId, 1), warning.Items);
+        Assert.Equal(1, warning.PromotedEntryCount);
         if (formatId == "legacy-ascd")
         {
             var file = Assert.Single(secondPart, row => Links(row).Id == "second");

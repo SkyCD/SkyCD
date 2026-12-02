@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -16,12 +17,15 @@ using Avalonia.VisualTree;
 using SkyCD.App.PluginHost;
 using SkyCD.Plugin.Feature.Split;
 using SkyCD.Plugin.Feature.Split.Exceptions;
+using SkyCD.Plugin.Feature.Split.Localization;
 using SkyCD.Plugin.Feature.Split.Models;
 using SkyCD.Plugin.Feature.Split.ViewModels;
 using SkyCD.Plugin.Feature.Split.Views;
+using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.TestSupport;
 using SkyCD.UI.Controls.Wizards;
+using SkyCD.UI.Dialogs;
 using SkyCD.UI.Localization;
 using Xunit;
 
@@ -29,6 +33,60 @@ namespace SkyCD.UI.Tests;
 
 public sealed class SplitWindowTests
 {
+    [AvaloniaTheory]
+    [InlineData("en", 3, false)]
+    [InlineData("lt", 3, false)]
+    [InlineData("en", 0, true)]
+    [InlineData("lt", 0, true)]
+    [InlineData("en", 3, true)]
+    [InlineData("lt", 3, true)]
+    public void SplitWarningDistinguishesHierarchyChangesFromFormatLoss(
+        string cultureName, int promotedCount, bool hasFormatLoss)
+    {
+        const string localizationNamespace = "plugins.SkyCD.Plugin.Feature.Split";
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        localization.Register(localizationNamespace, new SplitPlugin());
+        try
+        {
+            localization.SetCulture(CultureInfo.GetCultureInfo(cultureName));
+            var formatName = hasFormatLoss ? "Example format" : "SkyCD JSON";
+            FileFormatDataLossItem[] losses = hasFormatLoss
+                ? [new(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.Status, 7)]
+                : [];
+            var request = SplitPlugin.BuildDataLossQuestion(new SplitDataLossPreview(formatName, losses, promotedCount));
+            var dialog = new QuestionDialog(request);
+
+            Assert.Equal(QuestionButtons.SaveAnywayCancel, request.Buttons);
+            Assert.Equal(cultureName == "lt" ? "Peržiūrėkite skaidymo pakeitimus" : "Review Split changes", dialog.Title);
+            var text = dialog.FindControl<TextBlock>("QuestionText")!.Text!;
+            var hierarchyExplanation = cultureName == "lt" ? "Atidarius dalį atskirai" : "opened independently";
+            var formatExplanation = cultureName == "lt" ? "negali išsaugoti" : "cannot store";
+            Assert.Equal(promotedCount > 0, text.Contains(hierarchyExplanation, StringComparison.Ordinal));
+            Assert.Equal(hasFormatLoss, text.Contains(formatExplanation, StringComparison.Ordinal));
+            if (promotedCount > 0)
+            {
+                Assert.Contains("3", text, StringComparison.Ordinal);
+            }
+
+            if (hasFormatLoss)
+            {
+                Assert.Contains(formatName, text, StringComparison.Ordinal);
+                Assert.Contains("7", Assert.Single(request.Details!), StringComparison.Ordinal);
+            }
+            else
+            {
+                Assert.DoesNotContain(formatName, text, StringComparison.Ordinal);
+                Assert.Empty(request.Details!);
+            }
+        }
+        finally
+        {
+            localization.SetCulture(previousCulture);
+            localization.Unregister(localizationNamespace);
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(1.0, "en")]
     [InlineData(1.5, "en")]
@@ -83,17 +141,30 @@ public sealed class SplitWindowTests
             Assert.Same(entries, window.FocusManager?.GetFocusedElement());
             Assert.Equal("invalid", entries.Text);
             Assert.NotEmpty(viewModel.ErrorText);
+            var entriesPeer = ControlAutomationPeer.CreatePeerForElement(entries);
+            Assert.Equal(viewModel.ErrorText, entriesPeer.GetHelpText());
+            Assert.True(firstAction.Focus());
+            PressEnter(window);
+            Assert.Same(entries, window.FocusManager?.GetFocusedElement());
+            Assert.Equal(viewModel.ErrorText, entriesPeer.GetHelpText());
             var error = Assert.Single(editor.GetVisualDescendants().OfType<TextBlock>(), control =>
                 control.IsEffectivelyVisible && control.Text == viewModel.ErrorText);
             Assert.Equal(AutomationLiveSetting.Assertive, AutomationProperties.GetLiveSetting(error));
 
             entries.Text = "5";
+            Assert.Empty(viewModel.ErrorText);
+            Assert.True(string.IsNullOrEmpty(entriesPeer.GetHelpText()));
             size.Text = "invalid";
             PressEnter(window);
             Assert.False(viewModel.IsOutputStep);
             Assert.Same(size, window.FocusManager?.GetFocusedElement());
             Assert.Equal("invalid", size.Text);
+            var sizePeer = ControlAutomationPeer.CreatePeerForElement(size);
+            var sizeHint = localization.Get(SplitKeys.PartSizeHint);
+            Assert.Equal(viewModel.ErrorText + Environment.NewLine + sizeHint, sizePeer.GetHelpText());
             size.Text = string.Empty;
+            Assert.Empty(viewModel.ErrorText);
+            Assert.Equal(sizeHint, sizePeer.GetHelpText());
             PressEnter(window);
             Dispatcher.UIThread.RunJobs();
             Assert.True(viewModel.IsOutputStep);
@@ -170,16 +241,25 @@ public sealed class SplitWindowTests
             Assert.Same(folder, window.FocusManager?.GetFocusedElement());
             Assert.Equal(existingFile, folder.Text);
             Assert.Contains("išvesties aplanko kelią", viewModel.ErrorText, StringComparison.Ordinal);
+            var folderPeer = ControlAutomationPeer.CreatePeerForElement(folder);
+            Assert.Equal(viewModel.ErrorText, folderPeer.GetHelpText());
 
             folder.Text = workspace.Root;
+            Assert.Empty(viewModel.ErrorText);
+            Assert.True(string.IsNullOrEmpty(folderPeer.GetHelpText()));
             pattern.Text = "bad.json";
             Assert.True(split.Focus());
             PressEnter(window);
             Assert.Same(pattern, window.FocusManager?.GetFocusedElement());
             Assert.Equal("bad.json", pattern.Text);
             Assert.Contains("Įveskite failo pavadinimą", viewModel.ErrorText, StringComparison.Ordinal);
+            var patternPeer = ControlAutomationPeer.CreatePeerForElement(pattern);
+            var patternHint = localization.Get(SplitKeys.PatternHint);
+            Assert.Equal(viewModel.ErrorText + Environment.NewLine + patternHint, patternPeer.GetHelpText());
 
             pattern.Text = "part {n}.json";
+            Assert.Empty(viewModel.ErrorText);
+            Assert.Equal(patternHint, patternPeer.GetHelpText());
             await viewModel.SplitCommand.ExecuteAsync(null);
             Dispatcher.UIThread.RunJobs();
             Assert.Same(pattern, window.FocusManager?.GetFocusedElement());
