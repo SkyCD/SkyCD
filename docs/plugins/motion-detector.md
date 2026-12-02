@@ -2,12 +2,14 @@
 
 Install **Motion Detector** from the marketplace. Its source, tests, translations, and package builds
 are maintained in the [Motion Detector repository](https://github.com/SkyCD/SkyCD.Plugin.Feature.MotionDetector).
-Each marketplace package contains the native libraries for one platform. SkyCD discovers the plugin
-from its assembly capabilities.
+Each marketplace package contains the native libraries for one platform. The [v3.0.0 release](https://github.com/SkyCD/SkyCD.Plugin.Feature.MotionDetector/releases/tag/v3.0.0)
+currently publishes packages for Windows x64, Linux x64 and macOS ARM64. These are the installable
+targets available from the release.
 
-The capture engine runs on Windows x64/arm64, Linux x64/arm64 and macOS x64/arm64. A runtime library that
-cannot load — for example on a Linux host without the GTK 3 stack OpenCV's highgui needs — degrades to
-the inline "OpenCV runtime could not be loaded" message instead of failing plugin discovery.
+Windows ARM64, Linux ARM64 and macOS x64 still need runtime validation before packages are published.
+A runtime library that cannot load — for example on a Linux host without the GTK 3 stack OpenCV's
+highgui needs — degrades to the inline "OpenCV runtime could not be loaded" message instead of failing
+plugin discovery.
 
 ## Capture source
 
