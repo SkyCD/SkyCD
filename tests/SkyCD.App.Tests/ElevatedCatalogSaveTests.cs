@@ -5,6 +5,20 @@ namespace SkyCD.App.Tests;
 
 public sealed class ElevatedCatalogSaveTests
 {
+    [Fact]
+    public void OpenStagingFile_WhenTempDirectoryIsUnavailable_ReportsTheDirectory()
+    {
+        var stagingDirectory = Path.Combine(Path.GetTempPath(), $"skycd-missing-{System.Guid.NewGuid():N}");
+
+        var exception = Assert.Throws<CatalogSaveStagingException>(() =>
+            ElevatedCatalogSave.OpenStagingFile(stagingDirectory));
+
+        Assert.Equal(stagingDirectory, exception.DirectoryPath);
+        Assert.Contains(stagingDirectory, exception.Message);
+        Assert.DoesNotContain(".tmp", exception.Message);
+        Assert.IsType<DirectoryNotFoundException>(exception.InnerException);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

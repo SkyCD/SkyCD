@@ -450,6 +450,23 @@
                                                Classes="caption"
                                                VerticalAlignment="Center" />
                                 </StackPanel>
+                                <StackPanel Spacing="{DynamicResource SkySpaceXs}"
+                                            IsVisible="{Binding SelectedInstalledMarketplacePackage, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                    <Button x:Name="InstalledPluginUpdateButton"
+                                            Content="{Binding SelectedInstalledMarketplacePackage.PrimaryActionLabel}"
+                                            Command="{Binding RequestMarketplaceInstallCommand}"
+                                            CommandParameter="{Binding SelectedInstalledMarketplacePackage}"
+                                            IsVisible="{Binding SelectedInstalledMarketplacePackage.CanRunPrimaryAction, FallbackValue=False}" />
+                                    <TextBlock Text="{Binding SelectedInstalledMarketplacePackage.StatusLabel}"
+                                               IsVisible="{Binding SelectedInstalledMarketplacePackage.ShowActivityStatus, FallbackValue=False}"
+                                               Classes="caption" />
+                                    <TextBlock Text="{Binding SelectedInstalledMarketplacePackage.StatusMessage}"
+                                               IsVisible="{Binding SelectedInstalledMarketplacePackage.HasStatusMessage, FallbackValue=False}"
+                                               TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding SelectedInstalledMarketplacePackage.ErrorMessage}"
+                                               IsVisible="{Binding SelectedInstalledMarketplacePackage.HasError, FallbackValue=False}"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
                                 <Border IsVisible="{Binding HasPluginUninstallConfirmation}"
                                         BorderBrush="{DynamicResource ThemeBorderLowBrush}"
                                         BorderThickness="1"

@@ -263,6 +263,17 @@ public partial class MainWindow
                 else vm.CompleteSaveCatalog(targetPath);
                 return true;
             }
+            catch (CatalogSaveStagingException ex)
+            {
+                await ShowSaveErrorAsync(LocalizationService.Current.Format(
+                    TextKeys.FailedToSaveCatalogStaging, ex.DirectoryPath));
+                if (!saveAs)
+                {
+                    return await SaveCatalogAsync(vm, saveAs: true);
+                }
+
+                return false;
+            }
             catch (CatalogSaveIOException ex)
             {
                 await ShowSaveErrorAsync(LocalizationService.Current.Format(

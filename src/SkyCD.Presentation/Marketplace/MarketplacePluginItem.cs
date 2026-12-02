@@ -109,6 +109,8 @@ public sealed partial class MarketplacePluginItem : ObservableObject
 
     public bool HasStatusMessage => !string.IsNullOrEmpty(StatusMessage);
 
+    public bool ShowActivityStatus => IsBusy || (IsPendingRestart && !HasStatusMessage);
+
     public MarketplacePluginItemState State
     {
         get
@@ -269,6 +271,7 @@ public sealed partial class MarketplacePluginItem : ObservableObject
         OnPropertyChanged(nameof(UpdateAvailable));
         OnPropertyChanged(nameof(HasError));
         OnPropertyChanged(nameof(HasStatusMessage));
+        OnPropertyChanged(nameof(ShowActivityStatus));
         OnPropertyChanged(nameof(CanInstallOrUpdate));
         OnPropertyChanged(nameof(ShowPrimaryAction));
         OnPropertyChanged(nameof(ShowRetryAction));

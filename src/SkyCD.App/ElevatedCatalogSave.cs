@@ -23,6 +23,19 @@ internal static class ElevatedCatalogSave
     internal static bool IsSupported =>
         OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() || OperatingSystem.IsLinux();
 
+    internal static FileStream OpenStagingFile(string directory)
+    {
+        var path = Path.Combine(directory, $"skycd-{Guid.NewGuid():N}.tmp");
+        try
+        {
+            return new FileStream(path, FileMode.CreateNew, FileAccess.Write);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new CatalogSaveStagingException(directory, exception);
+        }
+    }
+
     internal static async Task<bool> CommitAsync(string stagedFile, string destination)
     {
         if (Environment.ProcessPath is not { } executable) return false;
