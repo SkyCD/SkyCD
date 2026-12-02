@@ -8,6 +8,7 @@
     </PropertyGroup>
     <ItemGroup>
         <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyCatalogLossNames.cs" Link="Shared/FileFormatLoss/LegacyCatalogLossNames.cs" />
+        <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyPathLossNames.cs" Link="Shared/FileFormatLoss/LegacyPathLossNames.cs" />
         <PackageReference Include="Avalonia" Version="12.1.6"/>
         <PackageReference Include="YamlDotNet" Version="18.1.0"/>
         <PackageReference Include="SmartFormat" Version="3.6.2"/>

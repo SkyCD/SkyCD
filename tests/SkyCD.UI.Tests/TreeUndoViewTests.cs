@@ -6,9 +6,10 @@ using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Headless.XUnit;
-using Avalonia.Styling;
+using Avalonia.Input;
 using Avalonia.Threading;
 using DryIoc;
+using SkyCD.App.Views;
 using SkyCD.Couchbase;
 using SkyCD.Couchbase.DependencyInjection;
 using SkyCD.Documents;
@@ -16,13 +17,12 @@ using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
-using SkyCD.UI.Controls.Tree;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
 
 /// <summary>
-/// Reproduces catalog undo through the real <see cref="TreeView"/> wiring, because the view model can report a
+/// Reproduces catalog undo through the real <see cref="CatalogTreeView"/> wiring, because the view model can report a
 /// restored subtree while the pane the user is looking at stays unchanged.
 /// </summary>
 public sealed class TreeUndoViewTests : IDisposable
@@ -38,13 +38,17 @@ public sealed class TreeUndoViewTests : IDisposable
         Seed(catalog);
 
         using var viewModel = new MainWindowViewModel(catalog.Owner);
+        var selectedRoot = viewModel.SelectedTreeNode;
         var treeView = BuildTreeView(viewModel);
         var window = new Window { Width = 400, Height = 400, Content = treeView };
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
-        Expand(treeView, viewModel, "library");
-        Expand(treeView, viewModel, "movies");
+        Assert.NotNull(selectedRoot);
+        Assert.Same(selectedRoot, treeView.SelectedItem);
+
+        Expand(viewModel, "library");
+        Expand(viewModel, "movies");
         Dispatcher.UIThread.RunJobs();
 
         var deletedNode = FindNode(viewModel, "scifi");
@@ -52,7 +56,7 @@ public sealed class TreeUndoViewTests : IDisposable
         viewModel.SelectedTreeNode = deletedNode;
         Dispatcher.UIThread.RunJobs();
 
-        Assert.NotNull(TreeViewFocus.FindContainer(treeView, deletedNode));
+        Assert.NotNull(treeView.ContainerFromItem(deletedNode));
 
         await viewModel.DeleteItemCommand.ExecuteAsync("tree");
         Dispatcher.UIThread.RunJobs();
@@ -68,7 +72,7 @@ public sealed class TreeUndoViewTests : IDisposable
         // under an expanded parent, or the user sees an unchanged tree even though the record came back.
         Assert.NotNull(restored);
         Assert.NotNull(FindNode(viewModel, "movies"));
-        Assert.True(IsContainerRealized(treeView, restored!), "the restored node has no realized TreeViewItem");
+        Assert.True(IsContainerRealized(treeView, restored!), "the restored node has no realized tree item");
 
         window.Close();
     }
@@ -85,13 +89,13 @@ public sealed class TreeUndoViewTests : IDisposable
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
-        Expand(treeView, viewModel, "library");
-        Expand(treeView, viewModel, "movies");
+        Expand(viewModel, "library");
+        Expand(viewModel, "movies");
         Dispatcher.UIThread.RunJobs();
 
         var folderNode = FindNode(viewModel, "scifi");
         Assert.NotNull(folderNode);
-        Assert.NotNull(TreeViewFocus.FindContainer(treeView, folderNode));
+        Assert.NotNull(treeView.ContainerFromItem(folderNode));
 
         viewModel.SelectedTreeNode = FindNode(viewModel, "movies");
         viewModel.SelectedBrowserItem = viewModel.BrowserItems.Single(item => item.Id == "scifi");
@@ -104,15 +108,15 @@ public sealed class TreeUndoViewTests : IDisposable
         // tree keeps offering a node whose record is gone, and deleting that ghost next has nothing
         // authoritative left to snapshot.
         Assert.Null(FindNode(viewModel, "scifi"));
-        Assert.Null(TreeViewFocus.FindContainer(treeView, folderNode!));
-        Assert.NotNull(TreeViewFocus.FindContainer(treeView, FindNode(viewModel, "drama")!));
+        Assert.Null(treeView.ContainerFromItem(folderNode!));
+        Assert.NotNull(treeView.ContainerFromItem(FindNode(viewModel, "drama")!));
 
         await viewModel.UndoCommand.ExecuteAsync(null);
         Dispatcher.UIThread.RunJobs();
 
         var restored = FindNode(viewModel, "scifi");
         Assert.NotNull(restored);
-        Assert.True(IsContainerRealized(treeView, restored!), "the restored node has no realized TreeViewItem");
+        Assert.True(IsContainerRealized(treeView, restored!), "the restored node has no realized tree item");
 
         window.Close();
     }
@@ -170,16 +174,17 @@ public sealed class TreeUndoViewTests : IDisposable
             "the restored leaf is not re-attached under its original parent");
         Assert.True(FindNode(viewModel, "ftp-root")!.IsExpanded, "the parent chain is collapsed, hiding the node");
         Assert.Same(restored, viewModel.SelectedTreeNode);
+        Assert.Same(restored, treeView.SelectedItem);
+        Assert.True(IsContainerRealized(treeView, restored));
 
         window.Close();
     }
 
-    private static bool IsContainerRealized(TreeView treeView, BrowserTreeNode node) =>
-        TreeViewFocus.FindContainer(treeView, node) is not null;
+    private static bool IsContainerRealized(CatalogTreeView treeView, BrowserTreeNode node) =>
+        treeView.ContainerFromItem(node) is not null;
 
     /// <summary>
-    /// Expands the way a user does — through the realized container only — and reports whether the TwoWay
-    /// binding writes it back to the model. <see cref="MainWindowViewModel"/> preserves expansion across a
+    /// Expands using the keyboard and checks whether the expansion reaches the model. <see cref="MainWindowViewModel"/> preserves expansion across a
     /// tree rebuild by reading the model, so if this write-back does not happen, undo collapses the tree.
     /// </summary>
     [AvaloniaFact]
@@ -201,21 +206,23 @@ public sealed class TreeUndoViewTests : IDisposable
         library!.IsExpanded = false;
         Dispatcher.UIThread.RunJobs();
 
-        var libraryContainer = TreeViewFocus.FindContainer(treeView, library) as TreeViewItem;
+        var libraryContainer = treeView.ContainerFromItem(library) as CatalogTreeItem;
         Assert.NotNull(libraryContainer);
-        Assert.False(libraryContainer!.IsExpanded);
+        Assert.False(library.IsExpanded);
 
-        libraryContainer.IsExpanded = true;
+        treeView.SelectedItem = library;
+        libraryContainer!.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
         Dispatcher.UIThread.RunJobs();
 
-        Assert.True(library.IsExpanded, "the TwoWay IsExpanded binding did not write back to the model");
+        Assert.True(library.IsExpanded, "keyboard expansion did not update the model");
 
         var movies = FindNode(viewModel, "movies");
         Assert.NotNull(movies);
-        var moviesContainer = TreeViewFocus.FindContainer(treeView, movies) as TreeViewItem;
+        var moviesContainer = treeView.ContainerFromItem(movies) as CatalogTreeItem;
         Assert.NotNull(moviesContainer);
 
-        moviesContainer!.IsExpanded = true;
+        treeView.SelectedItem = movies;
+        moviesContainer!.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
         Dispatcher.UIThread.RunJobs();
 
         Assert.True(movies!.IsExpanded, "a nested node's expansion did not write back to the model");
@@ -223,48 +230,33 @@ public sealed class TreeUndoViewTests : IDisposable
         window.Close();
     }
 
-    private static TreeView BuildTreeView(MainWindowViewModel viewModel)
+    private static CatalogTreeView BuildTreeView(MainWindowViewModel viewModel)
     {
-        var treeView = new TreeView
+        var treeView = new CatalogTreeView
         {
-            ItemsSource = viewModel.TreeNodes,
-            ItemTemplate = new FuncTreeDataTemplate<BrowserTreeNode>(
-                (node, _) => new TextBlock { Text = node.Title },
-                node => node.Children)
+            Roots = viewModel.TreeNodes,
+            AutoScrollToSelectedItem = true,
+            ItemTemplate = new FuncDataTemplate<BrowserTreeNode>((node, _) => new TextBlock { Text = node?.Title })
         };
 
         // MainWindow.axaml also binds SelectedItem two-way. RefreshTreeNodes clears and refills the
         // collection, which drives SelectedItem to null and writes that straight back into the view model,
         // so omitting this binding hides re-entrancy the real window has to survive.
-        treeView.Bind(TreeView.SelectedItemProperty,
+        treeView.Bind(ListBox.SelectedItemProperty,
             new Binding(nameof(MainWindowViewModel.SelectedTreeNode))
             {
                 Source = viewModel,
                 Mode = BindingMode.TwoWay
             });
 
-        // Mirrors MainWindow.axaml, where TreeViewItem.IsExpanded follows BrowserTreeNode.IsExpanded.
-        var expansionStyle = new Style(x => x.OfType<TreeViewItem>());
-        expansionStyle.Setters.Add(new Setter(
-            TreeViewItem.IsExpandedProperty,
-            new Binding(nameof(BrowserTreeNode.IsExpanded)) { Mode = BindingMode.TwoWay }));
-        treeView.Styles.Add(expansionStyle);
-
         return treeView;
     }
 
-    private static void Expand(TreeView treeView, MainWindowViewModel viewModel, string key)
+    private static void Expand(MainWindowViewModel viewModel, string key)
     {
         var node = FindNode(viewModel, key);
         Assert.NotNull(node);
-        node!.IsExpanded = true;
-
-        var container = TreeViewFocus.FindContainer(treeView, node) as TreeViewItem;
-        if (container is not null)
-        {
-            container.IsExpanded = true;
-        }
-
+        node.IsExpanded = true;
         Dispatcher.UIThread.RunJobs();
     }
 

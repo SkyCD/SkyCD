@@ -35,12 +35,30 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
     public string ResolveCatalogSaveFormatId(string path, string? selectedFormatId)
     {
         var matches = GetCatalogSaveFormats()
-            .Where(format => format.Extensions.Any(extension => MatchesExtension(path, extension)));
-        var selected = selectedFormatId is null
-            ? matches.OrderByDescending(format => format.Extensions.Where(extension => MatchesExtension(path, extension))
-                .Max(extension => extension.Length)).FirstOrDefault()
-            : matches.FirstOrDefault(format => format.FormatId.Equals(selectedFormatId, StringComparison.OrdinalIgnoreCase));
-        return selected?.FormatId ?? throw new UnsupportedFileFormatException(path);
+            .Select(format => (Format: format, ExtensionLength: format.Extensions
+                .Where(extension => MatchesExtension(path, extension))
+                .Select(extension => NormalizeExtension(extension).Length)
+                .DefaultIfEmpty().Max()))
+            .Where(match => match.ExtensionLength > 0)
+            .ToList();
+
+        if (selectedFormatId is not null)
+        {
+            return matches.FirstOrDefault(match =>
+                match.Format.FormatId.Equals(selectedFormatId, StringComparison.OrdinalIgnoreCase))
+                .Format?.FormatId ?? throw new UnsupportedFileFormatException(path);
+        }
+
+        if (matches.Count == 0)
+        {
+            throw new UnsupportedFileFormatException(path);
+        }
+
+        var longestExtension = matches.Max(match => match.ExtensionLength);
+        var bestMatches = matches.Where(match => match.ExtensionLength == longestExtension).ToList();
+        return bestMatches.Count == 1
+            ? bestMatches[0].Format.FormatId
+            : throw new AmbiguousCatalogSaveFormatException(path);
     }
 
     private static bool IsLegacyBinarySaveFormat(FileFormatDescriptor format) =>

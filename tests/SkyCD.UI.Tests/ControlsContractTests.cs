@@ -626,8 +626,8 @@ public class ControlsContractTests
     [AvaloniaFact]
     public void ClassicToolbar_GripDrag_CommitsOnlyChangedDockLayout()
     {
-        var top = new WrapPanel();
-        var bottom = new WrapPanel();
+        var top = new ToolbarDockPanel();
+        var bottom = new ToolbarDockPanel();
         var toolbar = new ClassicToolbar { Width = 60, TopDock = top, BottomDock = bottom };
         var neighbor = new ClassicToolbar { Width = 60 };
         top.Children.Add(toolbar);
@@ -640,7 +640,7 @@ public class ControlsContractTests
             Height = 200,
             Content = new DockPanel { Children = { top, bottom, new Border() } }
         };
-        var drops = new List<WrapPanel>();
+        var drops = new List<ToolbarDockPanel>();
         toolbar.DockDropped += (_, dock, _) => drops.Add(dock);
         window.Show();
         Dispatcher.UIThread.RunJobs();
@@ -662,6 +662,38 @@ public class ControlsContractTests
             Assert.Same(toolbar, top.Children[1]);
             Assert.Null(toolbar.RenderTransform);
             Assert.Equal(new[] { top }, drops);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(reorder.X, toolbar.DragHandle.TranslatePoint(new Point(2, 10), window)!.Value.X, precision: 0);
+            Assert.Equal(neighbor.Bounds.Y, toolbar.Bounds.Y);
+
+            start = toolbar.DragHandle.TranslatePoint(new Point(2, 10), window)!.Value;
+            var fartherRight = new Point(205, start.Y);
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(fartherRight, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(fartherRight, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Same(toolbar, top.Children[1]);
+            Assert.Equal(fartherRight.X, toolbar.DragHandle.TranslatePoint(new Point(2, 10), window)!.Value.X, precision: 0);
+
+            start = toolbar.DragHandle.TranslatePoint(new Point(2, 10), window)!.Value;
+            var newRow = new Point(90, top.Bounds.Bottom + 10);
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(newRow, RawInputModifiers.LeftMouseButton);
+            Assert.Equal(newRow.Y - 10, toolbar.TranslatePoint(default, window)!.Value.Y, precision: 0);
+            window.MouseUp(newRow, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(neighbor.Bounds.Bottom, toolbar.Bounds.Top);
+            Assert.Equal(1, toolbar.DockRow);
+
+            start = toolbar.DragHandle.TranslatePoint(new Point(2, 10), window)!.Value;
+            var firstRow = new Point(115, reorder.Y);
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(firstRow, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(firstRow, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(neighbor.Bounds.Top, toolbar.Bounds.Top);
+            Assert.Equal(0, toolbar.DockRow);
+            Assert.Equal(new[] { top, top, top, top }, drops);
 
             Dispatcher.UIThread.RunJobs();
             start = toolbar.DragHandle.TranslatePoint(new Point(2, 10), window)!.Value;
@@ -670,7 +702,7 @@ public class ControlsContractTests
             window.MouseMove(lowerEdge, RawInputModifiers.LeftMouseButton);
             window.MouseUp(lowerEdge, MouseButton.Left);
             Assert.Same(toolbar, Assert.Single(bottom.Children));
-            Assert.Equal(new[] { top, bottom }, drops);
+            Assert.Equal(new[] { top, top, top, top, bottom }, drops);
 
             Dispatcher.UIThread.RunJobs();
             start = toolbar.DragHandle.TranslatePoint(new Point(2, 10), window)!.Value;
@@ -680,7 +712,7 @@ public class ControlsContractTests
             window.MouseUp(outside, MouseButton.Left);
             Assert.Same(toolbar, Assert.Single(bottom.Children));
             Assert.Null(toolbar.RenderTransform);
-            Assert.Equal(new[] { top, bottom }, drops);
+            Assert.Equal(new[] { top, top, top, top, bottom }, drops);
         }
         finally
         {
