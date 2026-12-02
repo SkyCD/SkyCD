@@ -281,6 +281,8 @@
                                         <Grid ColumnDefinitions="*,Auto">
                                             <TextBlock Text="{Binding MarketplacePluginsHeader}"
                                                        FontWeight="SemiBold"
+                                                       TextWrapping="Wrap"
+                                                       VerticalAlignment="Center"
                                                        Padding="{DynamicResource SkyInsetXs}" />
                                             <Button Grid.Column="1"
                                                     Content="{Binding MarketplaceSectionToggleText}"
