@@ -735,7 +735,7 @@ public sealed class CliHost(
         }
         catch (OperationCanceledException exception) when (cancellationToken.IsCancellationRequested)
         {
-            return new ContributionCommandExecutionResult(false, null, exception.Message, CliExitCodes.Cancelled);
+            return new ContributionCommandExecutionResult(false, exception.Message, CliExitCodes.Cancelled);
         }
         catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested)
         {
