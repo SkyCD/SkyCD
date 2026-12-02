@@ -147,6 +147,7 @@ public static class UiKeys
     public const string Options = "core.ui.Options";
     public const string Settings = "core.ui.Settings";
     public const string Search = "core.ui.Search";
+    public const string SearchOptionsCategories = "core.ui.SearchOptionsCategories";
     public const string AcpAgents = "core.ui.AcpAgents";
     public const string AcpAgentInstalled = "core.ui.AcpAgentInstalled";
     public const string SearchAcpAgents = "core.ui.SearchAcpAgents";

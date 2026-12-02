@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.IO.Compression;
 using System.Text;
 using System.Threading;
@@ -76,6 +77,9 @@ public sealed class LegacyCscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             {
                 return new FileFormatWriteResult { Success = false, Error = "Payload must be LegacyCscdCatalog." };
             }
+
+            LegacyCatalogLine.ValidateForWrite(
+                catalog.Entries.Select(entry => (entry.Path, entry.SizeBytes)), cancellationToken);
 
             using var compressed = new DeflateStream(request.Target, CompressionMode.Compress, leaveOpen: true);
             using var writer = new StreamWriter(compressed, Encoding.UTF8, leaveOpen: true);
