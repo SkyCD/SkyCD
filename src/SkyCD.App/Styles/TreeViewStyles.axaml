@@ -1,6 +1,7 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:converters="clr-namespace:SkyCD.App.Converters">
+        xmlns:converters="clr-namespace:SkyCD.App.Converters"
+        xmlns:vm="using:SkyCD.Presentation.ViewModels">
 
     <Styles.Resources>
         <ResourceDictionary>
@@ -54,6 +55,13 @@
     <Style Selector="TreeViewItem /template/ Border#SelectionBorder">
         <Setter Property="CornerRadius" Value="{DynamicResource SkyCornerRadius}" />
         <Setter Property="Margin" Value="{DynamicResource SkyControlPaddingTight}" />
+    </Style>
+
+    <Style Selector="TreeView.catalog-tree TreeViewItem" x:DataType="vm:BrowserTreeNode">
+        <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+    </Style>
+    <Style Selector="TreeView.catalog-tree TreeViewItem /template/ ToggleButton#PART_ExpandCollapseChevron">
+        <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
     </Style>
 
     <!-- Base selected state -->

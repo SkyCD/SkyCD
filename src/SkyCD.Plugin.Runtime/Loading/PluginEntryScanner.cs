@@ -26,7 +26,13 @@ public static class PluginEntryScanner
     public static IReadOnlyList<string> FindEntryAssemblyPaths(
         string directory,
         PathAssemblyResolver resolver,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        FindEntryAssemblies(directory, resolver, cancellationToken).Select(entry => entry.Path).ToArray();
+
+    internal static IReadOnlyList<(string Path, Guid ModuleVersionId)> FindEntryAssemblies(
+        string directory,
+        PathAssemblyResolver resolver,
+        CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
         ArgumentNullException.ThrowIfNull(resolver);
@@ -36,21 +42,30 @@ public static class PluginEntryScanner
             return [];
         }
 
-        var candidates = FindCandidateAssemblyPaths(directory, cancellationToken);
-        using var metadataContext = new MetadataLoadContext(resolver);
-        var entries = new List<string>();
-        foreach (var (path, _) in candidates
-                     .OrderBy(static candidate => GetPriority(candidate.RelativePath))
-                     .ThenBy(static candidate => candidate.FullPath, StringComparer.OrdinalIgnoreCase))
+        var paths = FindCandidateAssemblyPaths(directory, cancellationToken)
+            .OrderBy(static candidate => GetPriority(candidate.RelativePath))
+            .ThenBy(static candidate => candidate.FullPath, StringComparer.OrdinalIgnoreCase)
+            .Select(static candidate => candidate.FullPath)
+            .ToArray();
+
+        var entryModules = new Dictionary<string, Guid>(StringComparer.Ordinal);
+        // A metadata context binds one build per assembly identity, just like a runtime load context.
+        // Match the runtime's folder isolation while keeping the original candidate order.
+        foreach (var folderPaths in paths.GroupBy(Path.GetDirectoryName, StringComparer.Ordinal))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (DeclaresCapabilities(metadataContext, path))
+            using var metadataContext = new MetadataLoadContext(resolver);
+            foreach (var path in folderPaths)
             {
-                entries.Add(path);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (DeclaresCapabilities(metadataContext, path, out var moduleVersionId))
+                {
+                    entryModules.Add(path, moduleVersionId);
+                }
             }
         }
 
-        return entries;
+        return paths.Where(entryModules.ContainsKey).Select(path => (path, entryModules[path])).ToArray();
     }
 
     /// <summary>
@@ -118,12 +133,15 @@ public static class PluginEntryScanner
         return files;
     }
 
-    internal static bool DeclaresCapabilities(MetadataLoadContext metadataContext, string assemblyPath)
+    private static bool DeclaresCapabilities(
+        MetadataLoadContext metadataContext, string assemblyPath, out Guid moduleVersionId)
     {
+        moduleVersionId = default;
         System.Reflection.Assembly metadataAssembly;
         try
         {
             metadataAssembly = metadataContext.LoadFromAssemblyPath(assemblyPath);
+            moduleVersionId = metadataAssembly.ManifestModule.ModuleVersionId;
         }
         catch (Exception)
         {

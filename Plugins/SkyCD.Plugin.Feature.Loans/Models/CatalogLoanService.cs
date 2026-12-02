@@ -332,8 +332,12 @@ public sealed class CatalogLoanService(
             }
         }
 
-        return contacts.FirstOrDefault(contact =>
-            string.Equals(contact.Name, incoming.Name, StringComparison.OrdinalIgnoreCase));
+        var byName = contacts.Where(contact =>
+            string.Equals(contact.Name, incoming.Name, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+        return byName.Length == 1 &&
+               (string.IsNullOrWhiteSpace(incoming.Email) || string.IsNullOrWhiteSpace(byName[0].Email))
+            ? byName[0]
+            : null;
     }
 
     private static void MergeContact(BorrowerDocument target, BorrowerDocument source)
