@@ -85,7 +85,7 @@ public sealed class SplitPlugin : IMenuPluginCapability, ICatalogApiConsumer, IC
         var sourcePath = catalogApi.OpenedCatalogPath;
         var entries = await catalogApi.GetEntriesAsync(cancellationToken).ConfigureAwait(false);
         // A catalog can contain the host's Library root without any user entries.
-        if (entries.Count == 0 || (entries.Count == 1 && entries[0].Id == "library"))
+        if (entries.Count == 0 || (entries.Count == 1 && SplitPlanner.IsLibraryRoot(entries[0])))
         {
             await NotifyAsync(context, LocalizationService.Current.Get(SplitKeys.NoEntries),
                 cancellationToken);

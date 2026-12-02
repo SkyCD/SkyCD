@@ -31,6 +31,7 @@ public sealed class LegacyScdPlugin : IFileFormatPluginCapability, IDataLossAwar
     public async Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             using var buffered = new MemoryStream();
@@ -53,6 +54,7 @@ public sealed class LegacyScdPlugin : IFileFormatPluginCapability, IDataLossAwar
 
             while ((line = await reader.ReadLineAsync(cancellationToken)) is not null)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 processed++;
                 if (LegacyCatalogLine.IsIgnored(line))
                 {
@@ -76,7 +78,7 @@ public sealed class LegacyScdPlugin : IFileFormatPluginCapability, IDataLossAwar
             request.Progress?.Report(100);
             return new FileFormatReadResult { Success = true, Payload = catalog };
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             return new FileFormatReadResult { Success = false, Error = exception.Message };
         }
@@ -85,6 +87,7 @@ public sealed class LegacyScdPlugin : IFileFormatPluginCapability, IDataLossAwar
     public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var catalog = ResolveCatalog(request.Payload);
@@ -109,7 +112,7 @@ public sealed class LegacyScdPlugin : IFileFormatPluginCapability, IDataLossAwar
             request.Progress?.Report(100);
             return new FileFormatWriteResult { Success = true };
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             return new FileFormatWriteResult { Success = false, Error = exception.Message };
         }

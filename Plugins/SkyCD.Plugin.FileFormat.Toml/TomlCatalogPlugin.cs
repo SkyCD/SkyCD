@@ -122,6 +122,7 @@ public sealed class TomlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
     public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var rows = request.Payload is JsonElement { ValueKind: JsonValueKind.Array } jsonRows
@@ -145,6 +146,7 @@ public sealed class TomlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
             foreach (var row in rows.OrderBy(row => row.TryGetValue("nodeId", out var id) ? id?.ToString() : null,
                          StringComparer.Ordinal))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var nodeTable = new TomlTable();
 
                 if (row.TryGetValue("nodeId", out var nodeId) && nodeId is not null)
@@ -172,7 +174,7 @@ public sealed class TomlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
 
             return new FileFormatWriteResult { Success = true };
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             return new FileFormatWriteResult
             {

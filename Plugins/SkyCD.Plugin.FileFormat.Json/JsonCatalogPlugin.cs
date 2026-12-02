@@ -113,6 +113,7 @@ public sealed class JsonCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
     public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var envelope = new Dictionary<string, object?>
@@ -135,7 +136,7 @@ public sealed class JsonCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
                 Success = true
             };
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             return new FileFormatWriteResult
             {

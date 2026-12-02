@@ -102,6 +102,7 @@ public sealed class XmlCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
     public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var rows = ResolveRows(request.Payload)
@@ -123,6 +124,7 @@ public sealed class XmlCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
 
             foreach (var row in rows)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 await writer.WriteStartElementAsync("skycd", "node", NamespaceUri);
                 await writer.WriteAttributeStringAsync(null, "nodeId", null, GetValue(row, "NodeId"));
                 await writer.WriteAttributeStringAsync(null, "parentId", null, GetValue(row, "ParentId"));
@@ -141,9 +143,10 @@ public sealed class XmlCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
             await writer.WriteEndElementAsync();
             await writer.WriteEndDocumentAsync();
             await writer.FlushAsync();
+            cancellationToken.ThrowIfCancellationRequested();
             return new FileFormatWriteResult { Success = true };
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             return new FileFormatWriteResult
             {

@@ -70,6 +70,7 @@ public sealed partial class SplitDialogViewModel : ObservableObject
     [ObservableProperty] private string partSizeUnit = "MB";
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SplitCommand))]
     private bool isBusy;
+    [ObservableProperty] private bool isPlanning;
     [ObservableProperty] private int progressPercent;
     [ObservableProperty] private string statusText = string.Empty;
     [ObservableProperty] private string errorText = string.Empty;
@@ -120,7 +121,9 @@ public sealed partial class SplitDialogViewModel : ObservableObject
         using var cancellation = new CancellationTokenSource();
         runCancellation = cancellation;
         IsBusy = true;
+        IsPlanning = true;
         ProgressPercent = 0;
+        StatusText = LocalizationService.Current.Get(SplitKeys.Planning);
         IProgress<SplitProgress> progress = SynchronizationContext.Current is null
             ? new InlineProgress(Report)
             : new Progress<SplitProgress>(update =>
@@ -136,7 +139,7 @@ public sealed partial class SplitDialogViewModel : ObservableObject
                 runSplitAsync(request, progress, cancellation.Token), cancellation.Token).ConfigureAwait(true);
             ProgressPercent = 100;
             OutcomeMessage = LocalizationService.Current.Format(SplitKeys.Outcome,
-                SourceName, EntryCount, result.Parts.Count, request.OutputFolder);
+                SourceName, result.TotalEntries, result.Parts.Count, request.OutputFolder);
             StatusText = OutcomeMessage;
         }
         catch (OperationCanceledException)
@@ -153,6 +156,7 @@ public sealed partial class SplitDialogViewModel : ObservableObject
         finally
         {
             runCancellation = null;
+            IsPlanning = false;
             IsBusy = false;
         }
 
@@ -174,6 +178,7 @@ public sealed partial class SplitDialogViewModel : ObservableObject
 
     private void Report(SplitProgress progress)
     {
+        IsPlanning = false;
         ProgressPercent = progress.Percent;
         StatusText = LocalizationService.Current.Format(SplitKeys.ProgressStatus,
             progress.PartsWritten, progress.TotalParts, progress.EntriesWritten, progress.TotalEntries);
@@ -204,9 +209,9 @@ public sealed partial class SplitDialogViewModel : ObservableObject
         {
             pattern = SplitPattern.Normalize(FileNamePattern);
         }
-        catch (SplitPatternException exception)
+        catch (SplitPatternException)
         {
-            failure = exception.Message;
+            failure = LocalizationService.Current.Get(SplitKeys.PatternInvalid);
             return false;
         }
 
@@ -252,7 +257,8 @@ public sealed partial class SplitDialogViewModel : ObservableObject
             return true;
         }
 
-        if (!double.TryParse(sizeText, NumberStyles.Float, CultureInfo.InvariantCulture, out var size) || size <= 0)
+        if (!double.TryParse(sizeText, NumberStyles.Float, CultureInfo.CurrentCulture, out var size)
+            || !double.IsFinite(size) || size <= 0)
         {
             failure = LocalizationService.Current.Format(SplitKeys.SizeInvalid, sizeText);
             return false;

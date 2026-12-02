@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using SkyCD.Plugin.Feature.Split.Localization;
 using SkyCD.Plugin.Feature.Split.ViewModels;
 using SkyCD.UI.Localization;
@@ -69,6 +70,17 @@ public partial class SplitEditor : UserControl
         if (e.PropertyName == nameof(SplitDialogViewModel.IsOutputStep))
         {
             PageScroll.Offset = default;
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (boundViewModel is { IsOutputStep: true })
+                {
+                    FormatPicker.Focus();
+                }
+                else
+                {
+                    EntriesInput.Focus();
+                }
+            }, DispatcherPriority.Loaded);
         }
     }
 

@@ -147,6 +147,7 @@ public sealed class YamlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
     public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var rows = request.Payload is JsonElement { ValueKind: JsonValueKind.Array } jsonRows
@@ -191,7 +192,7 @@ public sealed class YamlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
 
             return new FileFormatWriteResult { Success = true };
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             return new FileFormatWriteResult
             {

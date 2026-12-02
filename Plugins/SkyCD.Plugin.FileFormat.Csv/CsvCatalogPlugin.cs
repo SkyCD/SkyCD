@@ -129,24 +129,25 @@ public sealed class CsvCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
     public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var rows = ResolveRows(request.Payload);
             using var writer = new StreamWriter(request.Target,
                 new UTF8Encoding(encoderShouldEmitUTF8Identifier: false), leaveOpen: true);
-            await writer.WriteLineAsync(string.Join(",", HeaderColumns));
+            await writer.WriteLineAsync(string.Join(",", HeaderColumns).AsMemory(), cancellationToken);
 
             foreach (var row in rows)
             {
                 var values = HeaderColumns
                     .Select(column => EscapeCsv(row.TryGetValue(column, out var value) ? value?.ToString() : null));
-                await writer.WriteLineAsync(string.Join(",", values));
+                await writer.WriteLineAsync(string.Join(",", values).AsMemory(), cancellationToken);
             }
 
             await writer.FlushAsync(cancellationToken);
             return new FileFormatWriteResult { Success = true };
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             return new FileFormatWriteResult
             {

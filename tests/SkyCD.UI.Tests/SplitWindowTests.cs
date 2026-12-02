@@ -1,11 +1,15 @@
 using System;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.App.PluginHost;
@@ -24,25 +28,28 @@ namespace SkyCD.UI.Tests;
 public sealed class SplitWindowTests
 {
     [AvaloniaTheory]
-    [InlineData(1.0)]
-    [InlineData(1.5)]
-    [InlineData(2.0)]
-    public async Task BothWizardStepsKeepNavigationInsideTheHostWindow(double scaling)
+    [InlineData(1.0, "en")]
+    [InlineData(1.5, "en")]
+    [InlineData(2.0, "lt")]
+    public async Task BothWizardStepsKeepKeyboardNavigationInsideTheHostWindow(double scaling, string cultureName)
     {
         const string localizationNamespace = "plugins.SkyCD.Plugin.Feature.Split";
         using var workspace = new TestWorkspace();
-        var viewModel = new SplitDialogViewModel("catalog", 12, workspace.CreateDirectory("parts"),
+        var viewModel = new SplitDialogViewModel("catalog", 12, workspace.CreateDirectory(new string('a', 100)),
             [new SplitFormatOption("json", "JSON", "json", [".json"])], "json",
             (_, _, _) => Task.FromResult(new SplitResult([], 0)))
         {
-            EntriesPerPart = "5"
+            EntriesPerPart = "invalid"
         };
         var editor = new SplitEditor { DataContext = viewModel };
         var owner = new Window();
-        LocalizationService.Current.Register(localizationNamespace, new SplitPlugin());
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        localization.Register(localizationNamespace, new SplitPlugin());
         owner.Show();
         try
         {
+            localization.SetCulture(CultureInfo.GetCultureInfo(cultureName));
             var host = new AvaloniaHostDialogApi(() => owner);
             var showing = host.ShowAsync(new HostWindowRequest("Split", 480, 340, () => editor));
             Dispatcher.UIThread.RunJobs();
@@ -58,10 +65,29 @@ public sealed class SplitWindowTests
             var firstAction = Assert.Single(editor.GetVisualDescendants().OfType<Button>(), button =>
                 button.IsDefault && button.IsEffectivelyVisible);
             Assert.Same(viewModel.NextCommand, firstAction.Command);
+            var entries = editor.FindControl<TextBox>("EntriesInput")!;
+            var format = editor.FindControl<ComboBox>("FormatPicker")!;
+            var size = Assert.Single(editor.GetVisualDescendants().OfType<TextBox>(), control =>
+                control.IsEffectivelyVisible && control != entries);
+            var unit = Assert.Single(editor.GetVisualDescendants().OfType<ComboBox>(), control =>
+                control.IsEffectivelyVisible);
+            Assert.False(string.IsNullOrWhiteSpace(AutomationProperties.GetName(size)));
+            Assert.False(string.IsNullOrWhiteSpace(AutomationProperties.GetName(unit)));
+            Assert.NotEqual(AutomationProperties.GetName(size), AutomationProperties.GetName(unit));
 
-            viewModel.NextCommand.Execute(null);
+            Assert.True(firstAction.Focus());
+            PressEnter(window);
+            Assert.False(viewModel.IsOutputStep);
+            Assert.NotEmpty(viewModel.ErrorText);
+            var error = Assert.Single(editor.GetVisualDescendants().OfType<TextBlock>(), control =>
+                control.IsEffectivelyVisible && control.Text == viewModel.ErrorText);
+            Assert.Equal(AutomationLiveSetting.Assertive, AutomationProperties.GetLiveSetting(error));
+
+            entries.Text = "5";
+            PressEnter(window);
             Dispatcher.UIThread.RunJobs();
             Assert.True(viewModel.IsOutputStep);
+            Assert.Same(format, window.FocusManager?.GetFocusedElement());
             Assert.Equal(firstCancelPosition, cancel.TranslatePoint(default, window));
             var visibleActions = editor.GetVisualDescendants().OfType<Button>()
                 .Where(button => button.IsEffectivelyVisible &&
@@ -78,14 +104,29 @@ public sealed class SplitWindowTests
                 Assert.InRange(bottom.Y, top.Y, window.ClientSize.Height);
             }
 
-            window.Close();
+            var back = Assert.Single(visibleActions, button => ReferenceEquals(button.Command, viewModel.BackCommand));
+            Assert.True(back.Focus());
+            PressEnter(window);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(viewModel.IsOutputStep);
+            Assert.Same(entries, window.FocusManager?.GetFocusedElement());
+
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
             await showing.WaitAsync(TimeSpan.FromSeconds(5));
         }
         finally
         {
             owner.Close();
-            LocalizationService.Current.Unregister(localizationNamespace);
+            localization.SetCulture(previousCulture);
+            localization.Unregister(localizationNamespace);
         }
+    }
+
+    private static void PressEnter(Window window)
+    {
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
+        window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
+        Dispatcher.UIThread.RunJobs();
     }
 
     [AvaloniaFact]
