@@ -84,15 +84,26 @@ public sealed partial class SplitDialogViewModel : ObservableObject
     [ObservableProperty, NotifyPropertyChangedFor(nameof(FeedbackText))]
     private string cleanupWarning = string.Empty;
 
-    public string FeedbackText => string.IsNullOrEmpty(ErrorText) ? CleanupWarning
-        : string.IsNullOrEmpty(CleanupWarning) ? ErrorText
-        : ErrorText + Environment.NewLine + Environment.NewLine + CleanupWarning;
+    public string FeedbackText
+    {
+        get
+        {
+            if (RequiresCleanupAcknowledgment)
+            {
+                return CleanupWarning + Environment.NewLine + Environment.NewLine + OutcomeMessage;
+            }
+
+            return string.IsNullOrEmpty(ErrorText) ? CleanupWarning
+                : string.IsNullOrEmpty(CleanupWarning) ? ErrorText
+                : ErrorText + Environment.NewLine + Environment.NewLine + CleanupWarning;
+        }
+    }
     [ObservableProperty] private (string Field, string Message)? fieldValidation;
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowOutputActions))]
     private bool isOutputStep;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowOutputActions))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowOutputActions), nameof(FeedbackText))]
     [NotifyCanExecuteChangedFor(nameof(SplitCommand))]
     private bool requiresCleanupAcknowledgment;
 

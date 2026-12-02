@@ -883,7 +883,7 @@ public sealed class SplitWindowTests
             Assert.Same(feedback, window.FocusManager?.GetFocusedElement());
             var hotkeys = Application.Current!.PlatformSettings!.HotkeyConfiguration;
             var clipboard = Assert.IsAssignableFrom<IClipboard>(window.Clipboard);
-            await AssertWarningCanBeCopiedAsync();
+            await AssertFeedbackCanBeCopiedAsync(viewModel.CleanupWarning);
 
             PressKey(PhysicalKey.Tab, RawInputModifiers.Shift);
             Assert.Same(pattern, window.FocusManager?.GetFocusedElement());
@@ -965,7 +965,15 @@ public sealed class SplitWindowTests
                 Assert.InRange(bottom.Y, top.Y + 1, window.ClientSize.Height);
             }
 
-            await AssertWarningCanBeCopiedAsync();
+            var expectedFeedback = viewModel.CleanupWarning + Environment.NewLine + Environment.NewLine
+                + viewModel.OutcomeMessage;
+            Assert.Equal(expectedFeedback, feedback.Text);
+            Assert.Contains(deepFolder, ControlAutomationPeer.CreatePeerForElement(feedback).GetName());
+            Assert.True(feedbackScroll.Extent.Height > feedbackScroll.Viewport.Height);
+            var priorOffset = feedbackScroll.Offset.Y;
+            PressKey(PhysicalKey.PageDown, RawInputModifiers.None);
+            Assert.True(feedbackScroll.Offset.Y > priorOffset);
+            await AssertFeedbackCanBeCopiedAsync(expectedFeedback);
             PressKey(PhysicalKey.Tab, RawInputModifiers.None);
             Assert.Same(close, window.FocusManager?.GetFocusedElement());
             Assert.Equal(cultureName == "lt" ? "Uždaryti" : "Close", close.Content);
@@ -981,10 +989,10 @@ public sealed class SplitWindowTests
 
             Assert.False(window.IsVisible);
 
-            async Task AssertWarningCanBeCopiedAsync()
+            async Task AssertFeedbackCanBeCopiedAsync(string expected)
             {
                 PressKey(PhysicalKey.A, GetShortcutModifier(hotkeys.SelectAll[0]));
-                Assert.Equal(viewModel.CleanupWarning, feedback.SelectedText);
+                Assert.Equal(expected, feedback.SelectedText);
                 Assert.Equal(theme, feedback.ActualThemeVariant);
                 var selectionForeground = Assert.IsAssignableFrom<ISolidColorBrush>(feedback.SelectionForegroundBrush);
                 var selectionBackground = Assert.IsAssignableFrom<ISolidColorBrush>(feedback.SelectionBrush);
@@ -1001,7 +1009,7 @@ public sealed class SplitWindowTests
                 try
                 {
                     PressKey(PhysicalKey.C, GetShortcutModifier(hotkeys.Copy[0]));
-                    Assert.Equal(viewModel.CleanupWarning, await clipboard.TryGetTextAsync());
+                    Assert.Equal(expected, await clipboard.TryGetTextAsync());
                 }
                 finally
                 {
