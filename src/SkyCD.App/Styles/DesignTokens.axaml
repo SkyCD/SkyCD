@@ -171,7 +171,9 @@
     <GridLength x:Key="SkyContactsLabelWidth">200</GridLength>
     <GridLength x:Key="SkyGenDescTemplateTreeWidth">220</GridLength>
     <GridLength x:Key="SkyWizardBrandColumnWidth">124</GridLength>
+    <x:Double x:Key="SkyWizardCompactWidth">400</x:Double>
     <x:Double x:Key="SkyWizardBrandIconSize">48</x:Double>
+    <x:Double x:Key="SkyWizardButtonMinWidth">90</x:Double>
     <Thickness x:Key="SkyGenDescLanguageIndentAdjustment">-8,0,0,0</Thickness>
 
     <!--

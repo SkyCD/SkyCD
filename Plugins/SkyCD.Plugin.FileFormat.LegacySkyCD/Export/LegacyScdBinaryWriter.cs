@@ -21,7 +21,7 @@ internal static class LegacyScdBinaryWriter
     public static void Write(Stream target, LegacyScdCatalog catalog, IProgress<int>? progress,
         CancellationToken cancellationToken)
     {
-        var nodes = CreateNodes(catalog);
+        var nodes = CreateNodes(catalog, cancellationToken);
         using var writer = new BinaryWriter(target, Ansi, leaveOpen: true);
         WriteFixed(writer, "# SkyCD File\r\n", HeaderLength);
         WriteFixed(writer, "3.0 release", 128);
@@ -47,12 +47,18 @@ internal static class LegacyScdBinaryWriter
         progress?.Report(100);
     }
 
-    private static List<Node> CreateNodes(LegacyScdCatalog catalog)
+    private static List<Node> CreateNodes(LegacyScdCatalog catalog, CancellationToken cancellationToken)
     {
         var nodes = new List<Node>();
         var keysByPath = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var entry in catalog.Entries)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (entry.Path.Contains('\0'))
+            {
+                throw new LegacyNullPathException();
+            }
+
             var segments = entry.Path.Split('\\', StringSplitOptions.RemoveEmptyEntries);
             var parentPath = string.Empty;
             var parentKey = string.Empty;

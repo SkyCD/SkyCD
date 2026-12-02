@@ -26,10 +26,16 @@ public partial class SplitEditor : UserControl
     private SplitDialogViewModel? boundViewModel;
     private Window? hostWindow;
     private bool isPickingFolder;
+    private long pickerGeneration;
 
     public SplitEditor()
     {
         InitializeComponent();
+        SizeUnitPicker.DisplayMemberBinding = new MultiBinding
+        {
+            Bindings = { new Binding("."), TranslateExtension.CreateBinding(SplitKeys.Bytes) },
+            Converter = new SizeUnitLabelConverter()
+        };
         BindInputHelp(EntriesInput, nameof(SplitDialogViewModel.EntriesPerPart));
         BindInputHelp(SizeInput, nameof(SplitDialogViewModel.PartSize), SplitKeys.PartSizeHint);
         BindInputHelp(SizeUnitPicker, nameof(SplitDialogViewModel.PartSizeUnit));
@@ -53,6 +59,15 @@ public partial class SplitEditor : UserControl
         input.Bind(AutomationProperties.HelpTextProperty, binding);
     }
 
+    private sealed class SizeUnitLabelConverter : IMultiValueConverter
+    {
+        public object? Convert(IList<object?> values, Type targetType, object? parameter, CultureInfo culture)
+        {
+            var unit = values[0] as string;
+            return unit == "Bytes" ? values[1] as string ?? unit : unit;
+        }
+    }
+
     private sealed class InputHelpConverter(string field) : IMultiValueConverter
     {
         public object? Convert(IList<object?> values, Type targetType, object? parameter, CultureInfo culture)
@@ -64,6 +79,21 @@ public partial class SplitEditor : UserControl
             }
 
             return string.IsNullOrEmpty(hint) ? failure.Item2 : failure.Item2 + Environment.NewLine + hint;
+        }
+    }
+
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        if (this.TryFindResource("SkyWizardCompactWidth", out var resource) && resource is double compactWidth)
+        {
+            var compact = e.NewSize.Width < compactWidth;
+            BrandColumn.IsVisible = !compact;
+            OutputFolderFields.Classes.Set("stacked", compact);
+            Grid.SetColumnSpan(OutputFolderInput, compact ? 2 : 1);
+            Grid.SetColumnSpan(OutputFolderBrowse, compact ? 2 : 1);
+            Grid.SetColumn(OutputFolderBrowse, compact ? 0 : 1);
+            Grid.SetRow(OutputFolderBrowse, compact ? 1 : 0);
         }
     }
 
@@ -79,6 +109,7 @@ public partial class SplitEditor : UserControl
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        pickerGeneration++;
         if (hostWindow is not null)
         {
             hostWindow.Closing -= OnHostWindowClosing;
@@ -95,6 +126,8 @@ public partial class SplitEditor : UserControl
         {
             return;
         }
+
+        pickerGeneration++;
 
         if (boundViewModel is not null)
         {
@@ -114,6 +147,12 @@ public partial class SplitEditor : UserControl
 
     private void OnStepChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(SplitDialogViewModel.IsOutputStep) or nameof(SplitDialogViewModel.IsBusy)
+            or nameof(SplitDialogViewModel.OutputFolder))
+        {
+            pickerGeneration++;
+        }
+
         if (e.PropertyName == nameof(SplitDialogViewModel.IsOutputStep))
         {
             PageScroll.Offset = default;
@@ -154,58 +193,59 @@ public partial class SplitEditor : UserControl
             return;
         }
 
+        var topLevel = TopLevel.GetTopLevel(this);
+        var originalFolder = viewModel.OutputFolder;
+        var generation = pickerGeneration;
+        bool IsCurrent() => ReferenceEquals(hostWindow, topLevel) && topLevel is { IsVisible: true } &&
+                            ReferenceEquals(DataContext, viewModel) && viewModel.IsOutputStep && !viewModel.IsBusy &&
+                            viewModel.OutputFolder == originalFolder && generation == pickerGeneration;
+
         isPickingFolder = true;
         try
         {
             await viewModel.ChooseOutputFolderAsync(async () =>
             {
-                var picker = TopLevel.GetTopLevel(this)?.StorageProvider;
-                if (picker is null || !picker.CanPickFolder)
-                {
-                    throw new InvalidOperationException("The folder picker is unavailable.");
-                }
-
-                IStorageFolder? suggestedStartLocation = null;
-                if (GetExistingOutputFolder(viewModel.OutputFolder) is { } folder)
-                {
-                    try
-                    {
-                        suggestedStartLocation = await picker.TryGetFolderFromPathAsync(folder);
-                    }
-                    catch (Exception exception) when (exception is not OperationCanceledException)
-                    {
-                        // A provider that cannot resolve the current folder will open at its default location.
-                    }
-                }
-
                 try
                 {
-                    var folders = await picker.OpenFolderPickerAsync(new FolderPickerOpenOptions
+                    var picker = topLevel?.StorageProvider;
+                    if (picker is null || !picker.CanPickFolder)
                     {
-                        Title = LocalizationService.Current.Get(SplitKeys.OutputFolder),
-                        AllowMultiple = false,
-                        SuggestedStartLocation = suggestedStartLocation
-                    });
+                        throw new InvalidOperationException("The folder picker is unavailable.");
+                    }
+
+                    var suggestedStartLocation = await SuggestedFolderLocator.FindAsync(originalFolder,
+                        picker.TryGetFolderFromPathAsync);
                     try
                     {
-                        return folders.Count == 0 || !ReferenceEquals(DataContext, viewModel)
-                            ? (false, null)
-                            : (true, folders[0].TryGetLocalPath());
-                    }
-                    finally
-                    {
-                        foreach (var selectedFolder in folders)
+                        if (!IsCurrent()) return (false, null);
+                        var folders = await picker.OpenFolderPickerAsync(new FolderPickerOpenOptions
                         {
-                            if (!ReferenceEquals(selectedFolder, suggestedStartLocation))
+                            Title = LocalizationService.Current.Get(SplitKeys.OutputFolder),
+                            AllowMultiple = false,
+                            SuggestedStartLocation = suggestedStartLocation
+                        });
+                        try
+                        {
+                            return folders.Count == 0 || !IsCurrent()
+                                ? (false, null)
+                                : (true, folders[0].TryGetLocalPath());
+                        }
+                        finally
+                        {
+                            foreach (var selectedFolder in folders)
                             {
-                                selectedFolder.Dispose();
+                                if (!ReferenceEquals(selectedFolder, suggestedStartLocation)) selectedFolder.Dispose();
                             }
                         }
                     }
+                    finally
+                    {
+                        suggestedStartLocation?.Dispose();
+                    }
                 }
-                finally
+                catch (Exception) when (!IsCurrent())
                 {
-                    suggestedStartLocation?.Dispose();
+                    return (false, null);
                 }
             });
         }
@@ -214,9 +254,6 @@ public partial class SplitEditor : UserControl
             isPickingFolder = false;
         }
     }
-
-    internal static string? GetExistingOutputFolder(string path) =>
-        !string.IsNullOrWhiteSpace(path) && Directory.Exists(path) ? Path.GetFullPath(path) : null;
 
     private void OnCancelClicked(object? sender, RoutedEventArgs e) => CloseHostWindow();
 

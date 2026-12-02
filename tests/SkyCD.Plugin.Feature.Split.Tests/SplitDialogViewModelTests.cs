@@ -11,7 +11,6 @@ using SkyCD.Plugin.Feature.Split.Exceptions;
 using SkyCD.Plugin.Feature.Split.Models;
 using SkyCD.Plugin.Feature.Split.Parsing;
 using SkyCD.Plugin.Feature.Split.ViewModels;
-using SkyCD.Plugin.Feature.Split.Views;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -78,7 +77,6 @@ public class SplitDialogViewModelTests
             await viewModel.ChooseOutputFolderAsync(() => Task.FromResult<(bool, string?)>((true, selected)));
         }
 
-        Assert.Equal(selected, SplitEditor.GetExistingOutputFolder(viewModel.OutputFolder));
         await viewModel.ChooseOutputFolderAsync(() => Task.FromResult<(bool, string?)>((false, null)));
         Assert.Equal(selected, viewModel.OutputFolder);
 

@@ -14,6 +14,7 @@ public partial class BrowserTreeNode : ObservableObject
         IconGlyph = iconGlyph;
         Children = new ObservableCollection<BrowserTreeNode>(children);
         this.isExpanded = isExpanded;
+        Children.CollectionChanged += (_, _) => OnPropertyChanged(nameof(CanExpand));
     }
 
     public BrowserTreeNode(string key, string title, string iconGlyph)
@@ -32,6 +33,8 @@ public partial class BrowserTreeNode : ObservableObject
     // Observable so a deleted node can be detached in place. Rebuilding the whole tree instead
     // destroys every realized TreeViewItem, including the one holding keyboard focus.
     public ObservableCollection<BrowserTreeNode> Children { get; }
+
+    public bool CanExpand => Children.Count > 0;
 
     [ObservableProperty] private bool isExpanded;
 
