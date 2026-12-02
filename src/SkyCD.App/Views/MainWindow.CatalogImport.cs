@@ -189,7 +189,7 @@ public partial class MainWindow
                 ReadString(row, "icon", "Icon"))).ToArray());
         }
 
-        var results = new List<CatalogDocument>(rows.Count);
+        var accepted = new List<(Dictionary<string, object?> Row, string Id, string Name, string? ParentId)>(rows.Count);
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var row in rows)
         {
@@ -212,6 +212,24 @@ public partial class MainWindow
                 parentId = null;
             }
 
+            accepted.Add((row, string.IsNullOrWhiteSpace(id) ? $"doc-{Guid.NewGuid():N}" : id, name, parentId));
+        }
+
+        // Some formats omit the archive count or retain a count from a larger catalog.
+        // Count only direct links between actual imported entries.
+        var acceptedIds = accepted.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
+        var childCounts = new Dictionary<string, long>(StringComparer.Ordinal);
+        foreach (var entry in accepted)
+        {
+            if (entry.ParentId is { } parentId && entry.Id != parentId && acceptedIds.Contains(parentId))
+            {
+                childCounts[parentId] = childCounts.GetValueOrDefault(parentId) + 1;
+            }
+        }
+
+        var results = new List<CatalogDocument>(accepted.Count);
+        foreach (var (row, id, name, parentId) in accepted)
+        {
             var normalizedType = ReadString(row, "type").ToLowerInvariant();
             if (string.IsNullOrWhiteSpace(normalizedType)) normalizedType = ReadString(row, "kind").ToLowerInvariant();
             var documentType = normalizedType switch
@@ -260,12 +278,14 @@ public partial class MainWindow
 
             results.Add(new CatalogDocument
             {
-                Id = string.IsNullOrWhiteSpace(id) ? $"doc-{Guid.NewGuid():N}" : id,
+                Id = id,
                 Name = name,
                 ParentId = parentId,
                 Type = documentType,
                 Size = ReadLong(row, "size", "sizeBytes"),
-                ChildrenCount = ReadLong(row, "childrenCount"),
+                ChildrenCount = documentType == CatalogDocumentType.File
+                    ? childCounts.GetValueOrDefault(id)
+                    : ReadLong(row, "childrenCount"),
                 ContentsState = ReadContentsState(row, properties),
                 Status = string.IsNullOrWhiteSpace(status) ? null : status,
                 Properties = properties
