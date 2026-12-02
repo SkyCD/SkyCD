@@ -159,7 +159,7 @@ public sealed class CatalogSaveHostApi(
         {
             cancellationToken.ThrowIfCancellationRequested();
             var documents = ResolveDocuments(part);
-            var rows = CatalogSaveSnapshot.BuildStandaloneRows(formatId, documents, part);
+            var rows = CatalogSaveSnapshot.BuildStandaloneRows(formatId, documents, part, GetSourceIndex());
             collisions.AddPart(rows, formatId, cancellationToken);
             sizeNames.AddPart(rows, formatId, cancellationToken);
         }
@@ -172,7 +172,7 @@ public sealed class CatalogSaveHostApi(
         IReadOnlyList<CatalogEntry> entries, IReadOnlyList<FileFormatDataLossItem> catalogScopeItems)
     {
         var locations = ReadLocations(catalogScopeItems);
-        return CatalogSaveService.BuildPayload(formatId, CatalogSaveSnapshot.BuildStandaloneRows(formatId, documents, entries),
+        return CatalogSaveService.BuildPayload(formatId, CatalogSaveSnapshot.BuildStandaloneRows(formatId, documents, entries, GetSourceIndex()),
             ReadTags(catalogScopeItems), locations.Count > 0 ? locations : null);
     }
 
@@ -199,7 +199,7 @@ public sealed class CatalogSaveHostApi(
     /// Maps the plugin's entry snapshot back to the stored documents, so the written rows keep the fields the
     /// neutral read model does not carry (status, child count, contents state).
     /// </summary>
-    private IReadOnlyList<CatalogDocument> ResolveDocuments(IReadOnlyList<CatalogEntry> entries)
+    private IReadOnlyDictionary<string, CatalogDocument> GetSourceIndex()
     {
         var repository = openCatalog.Repository;
         if (repository is null)
@@ -207,8 +207,13 @@ public sealed class CatalogSaveHostApi(
             throw new CatalogSaveSourceChangedException();
         }
 
-        var byId = snapshotIndexes.GetValue(repository.GetAll(), static snapshot =>
+        return snapshotIndexes.GetValue(repository.GetAll(), static snapshot =>
             snapshot.ToDictionary(static document => document.Id, StringComparer.Ordinal));
+    }
+
+    private IReadOnlyList<CatalogDocument> ResolveDocuments(IReadOnlyList<CatalogEntry> entries)
+    {
+        var byId = GetSourceIndex();
         var documents = new List<CatalogDocument>(entries.Count);
         foreach (var entry in entries)
         {

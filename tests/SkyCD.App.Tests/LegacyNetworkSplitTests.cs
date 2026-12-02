@@ -197,7 +197,7 @@ public sealed class LegacyNetworkSplitTests
             Assert.Equal(24L, remote.Size);
             // Path-format import interprets each absolute HTTPS record independently.
             Assert.Equal(host.Id, remote.ParentId);
-            var nested = Assert.Single(reopened, entry => entry.Name == url + "\\Nested");
+            var nested = Assert.Single(reopened, entry => entry.Name == url + "/Nested");
             Assert.Equal(CatalogDocumentType.NetworkResource, nested.Type);
             Assert.Equal(formatId == "legacy-scd-binary" ? 0L : 32L, nested.Size);
             Assert.Equal(host.Id, nested.ParentId);
@@ -283,6 +283,40 @@ public sealed class LegacyNetworkSplitTests
         var host = Assert.Single(reopened, entry => entry.Type == CatalogDocumentType.NetworkFolder);
         Assert.Equal("example.test", host.Name);
         Assert.Equal(host.Id, urlEntry.ParentId);
+    }
+
+    [Theory]
+    [InlineData("legacy-scd", ".scd")]
+    [InlineData("legacy-cscd", ".cscd")]
+    public async Task DirectLegacyTextProviderPreservesUntaggedSavedHttpsPaths(string formatId, string extension)
+    {
+        const string url = "https://example.test/branch?mode=x#part";
+        const string fileUrl = "https://files.example.test/report?version=1";
+        const string literalUrl = "https://literal.example.test/payload";
+        using var workspace = new TestWorkspace();
+        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin()]);
+        var output = workspace.GetPath("direct" + extension);
+        await formats.WriteFileAsync(formatId, output, new List<Dictionary<string, object?>>
+        {
+            new() { ["id"] = "network", ["parentId"] = "missing", ["name"] = "branch",
+                ["kind"] = "NetworkFolder", ["path"] = url, ["size"] = 24L },
+            new() { ["id"] = "file", ["parentId"] = "missing", ["name"] = "report",
+                ["kind"] = "File", ["path"] = fileUrl, ["size"] = 12L },
+            new() { ["id"] = "literal", ["parentId"] = "missing", ["name"] = literalUrl,
+                ["kind"] = "File", ["path"] = literalUrl, ["legacyHttpsPath"] = null, ["size"] = 48L },
+            new() { ["id"] = "tagged", ["parentId"] = "missing", ["name"] = "tagged",
+                ["kind"] = "NetworkFolder", ["path"] = "https://tagged.example.test/tagged",
+                ["legacyHttpsPath"] = null, ["size"] = 96L },
+        });
+        var reopened = await ReopenAsync(formats, output);
+        var resources = reopened.Where(entry => entry.Type == CatalogDocumentType.NetworkResource).ToArray();
+        Assert.Equal(2, resources.Length);
+        Assert.Equal(24L, Assert.Single(resources, entry => entry.Name == url).Size);
+        Assert.Equal(12L, Assert.Single(resources, entry => entry.Name == fileUrl).Size);
+        var literal = Assert.Single(reopened, entry => entry.Name == "payload");
+        Assert.Equal(CatalogDocumentType.File, literal.Type);
+        Assert.Equal(48L, literal.Size);
+        Assert.Equal(CatalogDocumentType.Folder, Assert.Single(reopened, entry => entry.Name == "tagged").Type);
     }
 
     private static void AssertWarnings(IReadOnlyList<FileFormatDataLossItem> warnings, bool includesLibrary)

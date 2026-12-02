@@ -28,7 +28,8 @@ internal sealed class LegacyPathCaseCollisions
         try
         {
             projected = LegacyRowPaths.Build(rows,
-                omitCatalogLibraryRoot: formatId.Equals("legacy-cscd", StringComparison.OrdinalIgnoreCase));
+                omitCatalogLibraryRoot: formatId.Equals("legacy-cscd", StringComparison.OrdinalIgnoreCase),
+                textFormat: !formatId.Equals("legacy-scd-binary", StringComparison.OrdinalIgnoreCase));
             paths = LegacyDecodedPaths.Read(projected, formatId, cancellationToken).ToList();
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException)
