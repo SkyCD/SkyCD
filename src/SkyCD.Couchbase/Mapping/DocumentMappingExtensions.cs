@@ -68,6 +68,18 @@ public static class DocumentMappingExtensions
         var nullableUnderlying = Nullable.GetUnderlyingType(targetType);
         var effectiveTarget = nullableUnderlying ?? targetType;
 
+        // Containers inside an object-valued array still belong to the query's native context.
+        // Materialize them before returning so callers can use them after that context is disposed.
+        if (effectiveTarget == typeof(object))
+        {
+            return raw switch
+            {
+                IDictionaryObject dictionary => ReadNestedDictionary(dictionary),
+                ArrayObject array => ConvertArray(array, typeof(List<object?>)),
+                _ => raw
+            };
+        }
+
         if (effectiveTarget.IsInstanceOfType(raw))
         {
             return raw;
@@ -129,16 +141,15 @@ public static class DocumentMappingExtensions
         if (raw is IDictionaryObject dictionaryObject &&
             typeof(IDictionary<string, object?>).IsAssignableFrom(effectiveTarget))
         {
-            var mapped = CreateDictionaryInstance(effectiveTarget);
-            foreach (var key in dictionaryObject.Keys)
+            var keys = dictionaryObject.Keys;
+            var mapped = CreateDictionaryInstance(effectiveTarget, keys);
+            foreach (var key in keys)
             {
                 var value = dictionaryObject.GetValue(key);
                 mapped[key] = value switch
                 {
-                    IDictionaryObject nestedDictionary => ConvertToTargetType(nestedDictionary,
-                        typeof(Dictionary<string, object?>)),
-                    ArrayObject nestedArray => ConvertArray(nestedArray, typeof(List<object?>)),
-                    _ => value
+                    null => null,
+                    _ => ConvertToTargetType(value, typeof(object))
                 };
             }
 
@@ -148,14 +159,12 @@ public static class DocumentMappingExtensions
         if (raw is ArrayObject dictionaryKeysArray &&
             typeof(IDictionary<string, object?>).IsAssignableFrom(effectiveTarget))
         {
-            var mapped = CreateDictionaryInstance(effectiveTarget);
-            for (var i = 0; i < dictionaryKeysArray.Count; i++)
+            var keys = Enumerable.Range(0, dictionaryKeysArray.Count)
+                .Select(dictionaryKeysArray.GetValue).OfType<string>().ToArray();
+            var mapped = CreateDictionaryInstance(effectiveTarget, keys);
+            foreach (var key in keys)
             {
-                var keyValue = dictionaryKeysArray.GetValue(i);
-                if (keyValue is string key && !mapped.ContainsKey(key))
-                {
-                    mapped[key] = null;
-                }
+                mapped.TryAdd(key, null);
             }
 
             return mapped;
@@ -188,7 +197,20 @@ public static class DocumentMappingExtensions
         };
     }
 
-    private static IDictionary<string, object?> CreateDictionaryInstance(Type dictionaryType)
+    private static Dictionary<string, object?> ReadNestedDictionary(IDictionaryObject dictionary)
+    {
+        var result = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var key in dictionary.Keys)
+        {
+            var value = dictionary.GetValue(key);
+            result.Add(key, value is null ? null : ConvertToTargetType(value, typeof(object)));
+        }
+
+        return result;
+    }
+
+    private static IDictionary<string, object?> CreateDictionaryInstance(
+        Type dictionaryType, IEnumerable<string> storedKeys)
     {
         if (dictionaryType == typeof(Dictionary<string, object?>))
         {
@@ -197,7 +219,9 @@ public static class DocumentMappingExtensions
 
         if (Activator.CreateInstance(dictionaryType) is IDictionary<string, object?> typedDictionary)
         {
-            return typedDictionary;
+            return typedDictionary is ICouchbaseDictionaryFactory factory
+                ? factory.CreateForStoredKeys(storedKeys)
+                : typedDictionary;
         }
 
         return new Dictionary<string, object?>(StringComparer.CurrentCultureIgnoreCase);

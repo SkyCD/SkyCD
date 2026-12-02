@@ -66,7 +66,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
         this.comments = comments;
         this.size = size;
         this.sizeKnown = sizeKnown;
-        sourceProperties = new PropertiesCollection(infoProperties.ToDictionary(item => item.Key, item => item.Value));
+        sourceProperties = new PropertiesCollection(infoProperties);
         catalogDescription = ReadCatalogDescription(sourceProperties);
         valueLocalizer = localizer ?? new PropertyValueLocalizer();
         // Imported or user-entered descriptions render without AI actions even when no provider is available.
@@ -218,14 +218,28 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
         CustomProperties.Clear();
         foreach (var property in properties ?? [])
         {
-            if (string.IsNullOrWhiteSpace(property.Name) ||
-                string.Equals(property.Name.Trim(), StarRating.PropertyKey, StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(property.Name))
             {
                 continue;
             }
-            var key = sourceProperties.Keys.FirstOrDefault(key => string.Equals(key, property.Name.Trim(), StringComparison.OrdinalIgnoreCase));
-            var name = key ?? property.Name.Trim();
-            if (CustomProperties.Any(item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase)))
+            var requestedName = property.Name.Trim();
+            var key = sourceProperties.Keys.FirstOrDefault(key => key.Equals(requestedName, StringComparison.Ordinal));
+            if (key is null)
+            {
+                var aliases = sourceProperties.Keys
+                    .Where(key => sourceProperties.Comparer.Compare(key, requestedName) == 0 ||
+                        key.Equals(requestedName, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+                if (aliases.Length > 1)
+                {
+                    continue;
+                }
+
+                key = aliases.SingleOrDefault();
+            }
+
+            var name = key ?? requestedName;
+            var comparison = key is null ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            if (IsRatingProperty(name) || CustomProperties.Any(item => item.Name.Equals(name, comparison)))
             {
                 continue;
             }
@@ -238,13 +252,17 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasCustomProperties));
     }
 
-    public PropertiesCollection GetProperties()
+    public PropertiesCollection GetProperties() => ApplyPropertyEdits(sourceProperties);
+
+    internal PropertiesCollection ApplyPropertyEdits(PropertiesCollection currentProperties)
     {
-        var result = new PropertiesCollection(sourceProperties);
-        ApplyRating(result);
+        var ratingProperties = new PropertiesCollection(currentProperties);
+        ApplyRating(ratingProperties);
+        var exact = ratingProperties.ToDictionary(property => property.Key, property => property.Value,
+            StringComparer.Ordinal);
         foreach (var property in CustomProperties)
         {
-            if (string.Equals(property.Name.Trim(), StarRating.PropertyKey, StringComparison.OrdinalIgnoreCase))
+            if (IsRatingProperty(property.Name.Trim()))
             {
                 continue;
             }
@@ -252,10 +270,12 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
             if (!sourceProperties.TryGetValue(property.Name, out var original) ||
                 property.DefaultValue != (Convert.ToString(original, CultureInfo.CurrentCulture) ?? string.Empty))
             {
-                result[property.Name] = property.DefaultValue;
+                exact[property.Name] = property.DefaultValue;
             }
         }
-        return result;
+
+        // Recreate the comparer only after both existing and newly added exact keys are known.
+        return new PropertiesCollection(exact);
     }
 
     /// <summary>
@@ -309,65 +329,56 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     /// </summary>
     private PropertiesCollection BuildInfoProperties()
     {
-        var infoProperties = NormalizeInfoProperties(sourceProperties, valueLocalizer);
         var header = DescriptionHeader;
-
-        // The stored key resolves to its label through the metadata catalog; take that row over so the
-        // description is shown once even in a locale where the label differs from the stored key.
-        var descriptionKey = infoProperties.Keys.FirstOrDefault(
-            key => string.Equals(key, header, StringComparison.CurrentCultureIgnoreCase) ||
-                   string.Equals(key, DescriptionPropertyKey, StringComparison.CurrentCultureIgnoreCase));
-        if (descriptionKey is not null)
-        {
-            infoProperties.Remove(descriptionKey);
-        }
-
         var sizeLabel = MediaMetadataValueFormatter.ResolveLabel(SizePropertyKey);
-        string? sizeText = null;
-        if (size is not null)
+        var excludedKeys = new HashSet<string>(StringComparer.Ordinal);
+        var reservedLabels = new HashSet<string>(StringComparer.Ordinal);
+
+        // These synthetic rows represent stored fields, not every custom property with a similar
+        // display label. Resolve their original keys before localizing the remaining rows.
+        if (FindStoredInfoProperty(DescriptionPropertyKey) is { } descriptionKey)
         {
-            // Folders carry their accumulated total only on the document, so the stored property is not the
-            // whole story. The row is projected from the catalog size instead; an unknown size has no row,
-            // which is how a title-only entry avoids claiming an empty 0 b.
-            var storedSizeKey = infoProperties.Keys.FirstOrDefault(
-                key => string.Equals(key, sizeLabel, StringComparison.CurrentCultureIgnoreCase) ||
-                       string.Equals(key, SizePropertyKey, StringComparison.CurrentCultureIgnoreCase));
-            if (storedSizeKey is not null)
+            excludedKeys.Add(descriptionKey);
+        }
+
+        if (size is not null && FindStoredInfoProperty(SizePropertyKey) is { } sizeKey)
+        {
+            excludedKeys.Add(sizeKey);
+        }
+
+        if (Description is { HasDescription: true })
+        {
+            reservedLabels.Add(DescriptionPropertyKey);
+            reservedLabels.Add(header);
+        }
+
+        if (size is not null && sizeKnown)
+        {
+            reservedLabels.Add(SizePropertyKey);
+            reservedLabels.Add(sizeLabel);
+        }
+
+        var rows = NormalizeInfoProperties(sourceProperties, valueLocalizer, excludedKeys, reservedLabels);
+        if (Description is { HasDescription: true } description &&
+            !rows.TryAdd(header, description.DescriptionText))
+        {
+            rows.Add(DescriptionPropertyKey, description.DescriptionText);
+        }
+
+        if (size is { } bytes && sizeKnown)
+        {
+            var text = FormatSize(bytes);
+            if (!rows.TryAdd(sizeLabel, text))
             {
-                infoProperties.Remove(storedSizeKey);
-            }
-
-            if (sizeKnown)
-            {
-                sizeText = FormatSize(size.Value);
+                rows.Add(SizePropertyKey, text);
             }
         }
 
-        var showDescription = Description is { HasDescription: true } description;
-        if (!showDescription && sizeText is null)
-        {
-            return infoProperties;
-        }
-
-        // The description and size lead the list so their positions stay deterministic in every locale.
-        var withRows = new PropertiesCollection();
-        if (showDescription)
-        {
-            withRows[header] = Description!.DescriptionText;
-        }
-
-        if (sizeText is not null)
-        {
-            withRows[sizeLabel] = sizeText;
-        }
-
-        foreach (var (key, value) in infoProperties)
-        {
-            withRows[key] = value;
-        }
-
-        return withRows;
+        return new PropertiesCollection(rows);
     }
+
+    private string? FindStoredInfoProperty(string name) =>
+        sourceProperties.Keys.FirstOrDefault(key => sourceProperties.Comparer.Compare(key, name) == 0);
 
     private static string FormatSize(long bytes) =>
         $"{SizeFormatting.FormatBytes(bytes, "0.##")} ({FormatExactByteCount((ulong)bytes, CultureInfo.CurrentCulture)})";
@@ -394,6 +405,11 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
         Rating <= StarRating.Unrated
             ? LocalizationService.Current.Get(UiKeys.RatingNotSet)
             : LocalizationService.Current.Format(UiKeys.RatingValue, Rating, StarRating.MaximumValue);
+
+    private bool IsRatingProperty(string name) =>
+        sourceProperties.Comparer.Compare(name, StarRating.PropertyKey) == 0 ||
+        (name.Equals(StarRating.PropertyKey, StringComparison.OrdinalIgnoreCase) &&
+            !sourceProperties.Keys.Contains(name, StringComparer.Ordinal));
 
     private int ReadStoredRating() =>
         sourceProperties.TryGetValue(StarRating.PropertyKey, out var stored) ? StarRating.Parse(stored) : StarRating.Unrated;
@@ -436,26 +452,35 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
         DialogAccepted = true;
     }
 
-    private static PropertiesCollection NormalizeInfoProperties(
+    private static Dictionary<string, object?> NormalizeInfoProperties(
         PropertiesCollection infoProperties,
-        IStringLocalizer localizer)
+        IStringLocalizer localizer,
+        IReadOnlySet<string> excludedKeys,
+        IReadOnlySet<string> reservedLabels)
     {
-        var normalizedDisplay = new Dictionary<string, string>(StringComparer.CurrentCultureIgnoreCase);
+        var cultureComparer = StringComparer.CurrentCultureIgnoreCase;
+        var rawGroups = infoProperties.Keys.ToLookup(key => key, cultureComparer);
+        var visible = infoProperties.Where(property => !excludedKeys.Contains(property.Key) &&
+                (rawGroups[property.Key].Skip(1).Any()
+                    ? !HiddenInfoPropertyKeys.Contains(property.Key, StringComparer.Ordinal)
+                    : !HiddenInfoPropertyKeys.Contains(property.Key)))
+            .Select(property => (property.Key, property.Value, Label: MediaMetadataValueFormatter.ResolveLabel(property.Key)))
+            .ToArray();
+        var labels = visible.ToLookup(property => property.Label, cultureComparer);
         var culture = CultureInfo.CurrentUICulture;
-        foreach (var (key, value) in infoProperties)
+        var display = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var (key, value, label) in visible)
         {
-            if (!HiddenInfoPropertyKeys.Contains(key))
-            {
-                // Display keys localize through the metadata catalog and fall back to the stored key.
-                normalizedDisplay[MediaMetadataValueFormatter.ResolveLabel(key)] =
-                    NormalizeDisplayValue(key, value, localizer, culture);
-            }
+            // A localized label may be shared or may be another property's exact name.
+            // Use stored names for those rows so every displayed value keeps its identity.
+            var displayKey = reservedLabels.Contains(label) || labels[label].Skip(1).Any() ||
+                rawGroups[label].Any(other => !other.Equals(key, StringComparison.Ordinal))
+                ? key
+                : label;
+            display.Add(displayKey, NormalizeDisplayValue(key, value, localizer, culture));
         }
 
-        return new PropertiesCollection(normalizedDisplay.ToDictionary(
-            item => item.Key,
-            item => (object?)item.Value,
-            StringComparer.CurrentCultureIgnoreCase));
+        return display;
     }
 
     private static string NormalizeDisplayValue(

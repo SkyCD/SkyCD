@@ -2297,34 +2297,33 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                             ?? inMemoryCatalogEntries?.FirstOrDefault(item => item.Id == selectedId);
                         if (document is not null)
                         {
-                            var previous = new PropertiesCollection(document.Properties);
-                            dialog.ApplyRating(document.Properties);
-                            var properties = dialog.GetProperties();
-                            foreach (var property in dialog.CustomProperties)
-                            {
-                                if (properties.TryGetValue(property.Name, out var value))
-                                {
-                                    document.Properties[property.Name] = value;
-                                }
-                            }
+                            var previous = document.Properties;
+                            var properties = dialog.ApplyPropertyEdits(previous);
                             if (dialog.HasInternetSourceSettings && dialog.InternetSourceSyncMinutes != originalSyncMinutes)
                             {
-                                document.Properties[InternetSourceRefreshSettings.IntervalKey] = (int)dialog.InternetSourceSyncMinutes;
+                                properties[InternetSourceRefreshSettings.IntervalKey] = (int)dialog.InternetSourceSyncMinutes;
                             }
                             if (!string.Equals(comments, originalComments, StringComparison.Ordinal))
                             {
-                                document.Properties["Comment"] = comments;
+                                properties["Comment"] = comments;
                             }
-                            if (!previous.SequenceEqual(document.Properties))
+                            if (!previous.SequenceEqual(properties))
                             {
-                                catalogRepository?.Save(document.Id, document);
-                                foreach (var key in previous.Keys.Union(document.Properties.Keys))
+                                var updated = document.WithProperties(properties);
+                                if (catalogRepository is not null)
                                 {
-                                    previous.TryGetValue(key, out var oldValue);
-                                    document.Properties.TryGetValue(key, out var newValue);
-                                    undoManager?.RecordPropertyChange(document, key, oldValue, newValue);
+                                    catalogRepository.Save(updated.Id, updated);
+                                }
+                                else if (inMemoryCatalogEntries is not null)
+                                {
+                                    var index = inMemoryCatalogEntries.IndexOf(document);
+                                    if (index >= 0)
+                                    {
+                                        inMemoryCatalogEntries[index] = updated;
+                                    }
                                 }
 
+                                undoManager?.RecordPropertyChanges(updated, previous);
                                 changed = true;
                             }
                         }
@@ -4278,12 +4277,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 foreach (var target in targets)
                 {
                     catalogRepository.Save(target.Id, target);
-                    foreach (var key in oldProperties[target.Id].Keys.Union(target.Properties.Keys))
-                    {
-                        oldProperties[target.Id].TryGetValue(key, out var oldValue);
-                        target.Properties.TryGetValue(key, out var newValue);
-                        undoManager?.RecordPropertyChange(target, key, oldValue, newValue);
-                    }
+                    undoManager?.RecordPropertyChanges(target, oldProperties[target.Id]);
                 }
             }
 
