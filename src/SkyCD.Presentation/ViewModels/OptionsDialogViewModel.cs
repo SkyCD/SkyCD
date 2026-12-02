@@ -589,6 +589,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
 
     partial void OnSelectedPluginChanged(OptionsPluginItem? value)
     {
+        OnPropertyChanged(nameof(SelectedInstalledMarketplacePackage));
         pluginSelectionIsAuto = isAutoSelectingPlugin;
         OnPropertyChanged(nameof(SelectedPluginDescription));
         OnPropertyChanged(nameof(HasPluginDescription));
