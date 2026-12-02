@@ -514,6 +514,127 @@ public sealed class CliHostTests
     }
 
     [Fact]
+    public async Task Convert_TaggedJsonToCsv_UnwrapsNodesAndWarnsAboutTagDefinitions()
+    {
+        using var workspace = new TestWorkspace();
+        var inputPath = workspace.GetPath("tagged.json");
+        var outputPath = workspace.GetPath("tagged.csv");
+        await File.WriteAllTextAsync(inputPath, """
+            {
+              "schemaVersion": "skycd.catalog.v1",
+              "payload": {
+                "nodes": [{"nodeId":"track","parentId":"library","kind":"File","name":"Track.mp3","sizeBytes":12}],
+                "tagDefinitions": [{"id":"tag-favorites","name":"Favorites"}]
+              }
+            }
+            """);
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var host = new CliHost(output, error);
+
+        var result = await host.TryRunAsync([
+            "convert", "--in", inputPath, "--out", outputPath, "--in-format", "skycd-json", "--format", "skycd-csv"
+        ]);
+
+        Assert.Equal(CliExitCodes.Success, result.ExitCode);
+        var converted = await File.ReadAllTextAsync(outputPath);
+        Assert.Contains("track,library,File,Track.mp3,12", converted, StringComparison.Ordinal);
+        Assert.Contains("cannot preserve catalog scope 'tagDefinitions' (1)", error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Convert_TaggedJsonToJson_PreservesTheTagWrapper()
+    {
+        using var workspace = new TestWorkspace();
+        var inputPath = workspace.GetPath("tagged-input.json");
+        var outputPath = workspace.GetPath("tagged-output.json");
+        await File.WriteAllTextAsync(inputPath, """
+            {"schemaVersion":"skycd.catalog.v1","payload":{"nodes":[],"tagDefinitions":[{"id":"tag-favorites","name":"Favorites"}]}}
+            """);
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var host = new CliHost(output, error);
+
+        var result = await host.TryRunAsync([
+            "convert", "--in", inputPath, "--out", outputPath, "--in-format", "skycd-json", "--format", "skycd-json"
+        ]);
+
+        Assert.Equal(CliExitCodes.Success, result.ExitCode);
+        using var converted = JsonDocument.Parse(await File.ReadAllTextAsync(outputPath));
+        Assert.Equal("tag-favorites", converted.RootElement.GetProperty("payload")
+            .GetProperty("tagDefinitions")[0].GetProperty("id").GetString());
+        Assert.Empty(error.ToString());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RelativePathArgumentsPreserveLeadingSpaces(bool convert)
+    {
+        using var workspace = new TestWorkspace();
+        const string inputName = " spaced.json";
+        const string outputName = " spaced-copy.csv";
+        const string trimmedOutputName = "spaced-copy.csv";
+        await File.WriteAllTextAsync(Path.Combine(workspace.Root, inputName),
+            """{"schemaVersion":"skycd.catalog.v1","payload":[]}""");
+        await File.WriteAllTextAsync(Path.Combine(workspace.Root, "spaced.json"), "invalid catalog");
+        await File.WriteAllTextAsync(Path.Combine(workspace.Root, trimmedOutputName), "leave this file alone");
+
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var host = new CliHost(output, error);
+        string[] args = convert
+            ? ["convert", "--in", inputName, "--out", outputName, "--in-format", "skycd-json", "--format", "skycd-csv"]
+            : ["open", inputName, "--format", "skycd-json"];
+
+        var originalDirectory = Directory.GetCurrentDirectory();
+        try
+        {
+            Directory.SetCurrentDirectory(workspace.Root);
+            var expectedPath = Path.GetFullPath(convert ? outputName : inputName);
+            var result = await host.TryRunAsync(args);
+
+            Assert.True(result.Handled);
+            Assert.Equal(CliExitCodes.Success, result.ExitCode);
+            Assert.Empty(error.ToString());
+            Assert.Contains(expectedPath, output.ToString(), StringComparison.Ordinal);
+            if (convert)
+            {
+                Assert.True(File.Exists(expectedPath));
+                Assert.Equal("leave this file alone", await File.ReadAllTextAsync(trimmedOutputName));
+            }
+        }
+        finally
+        {
+            Directory.SetCurrentDirectory(originalDirectory);
+        }
+    }
+
+    [Fact]
+    public async Task Convert_JsonToJson_WarnsWhenTheWriterDropsCatalogScope()
+    {
+        using var workspace = new TestWorkspace();
+        var inputPath = Path.Combine(workspace.Root, "input.json");
+        var outputPath = Path.Combine(workspace.Root, "output.json");
+        const string input = """
+                             {"schemaVersion":"skycd.catalog.v1","payload":[],"catalogScope":[{"category":"collections","name":"virtualCollections","affectedCount":4,"sample":"Collection 1, Collection 2, Collection 3"}]}
+                             """;
+        await File.WriteAllTextAsync(inputPath, input);
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var host = new CliHost(output, error);
+
+        var result = await host.TryRunAsync(["convert", "--in", inputPath, "--out", outputPath]);
+
+        Assert.Equal(CliExitCodes.Success, result.ExitCode);
+        using var actual = JsonDocument.Parse(await File.ReadAllTextAsync(outputPath));
+        Assert.Equal("skycd.catalog.v1", actual.RootElement.GetProperty("schemaVersion").GetString());
+        Assert.Equal(0, actual.RootElement.GetProperty("payload").GetArrayLength());
+        Assert.False(actual.RootElement.TryGetProperty("catalogScope", out _));
+        Assert.Contains("cannot preserve catalog scope 'virtualCollections' (4)", error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task PluginsList_ReturnsSuccess()
     {
         var output = new StringWriter();

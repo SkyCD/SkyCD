@@ -162,6 +162,8 @@ public sealed class SaveDataLossTests
             UiKeys.SaveDataLoss, UiKeys.SaveDataLossIntro, UiKeys.SaveDataLossSaveAnyway,
             UiKeys.SaveDataLossDoNotSave, UiKeys.DataLossItemLine, UiKeys.DataLossItemLineWithSample,
             UiKeys.DataLossCategoryEntries, UiKeys.DataLossCategoryCollections, UiKeys.DataLossCategoryStatuses,
+            UiKeys.DataLossCategoryTags,
+            UiKeys.DataLossTagDefinitions,
             UiKeys.DataLossCategoryLoans, UiKeys.DataLossCategoryBorrowers, UiKeys.DataLossCategoryScanExclusions,
             UiKeys.DataLossCategoryAiScanExclusions, UiKeys.DataLossFieldId, UiKeys.DataLossFieldParentId,
             UiKeys.DataLossFieldKind, UiKeys.DataLossFieldSize, UiKeys.DataLossFieldStatus,
@@ -176,6 +178,7 @@ public sealed class SaveDataLossTests
             new(FileFormatDataLossCategories.Entries, "property:custom-property", 2, "One, Two"),
             new(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.Size, 1, "Track.mp3"),
             new(FileFormatDataLossCategories.Collections, "virtualCollections", 3, "Favorites"),
+            new("tags", "tagDefinitions", 2, "Favorites, Wishlist"),
             new(FileFormatDataLossCategories.Statuses, "statusDefinitions", 1),
             new(FileFormatDataLossCategories.Loans, "activeLoans", 1, "Alice"),
             new(FileFormatDataLossCategories.Borrowers, "contacts", 2),
@@ -183,7 +186,7 @@ public sealed class SaveDataLossTests
             new(FileFormatDataLossCategories.AiScanExclusions, "customMimeTypes", 1, "image/png")
         ]);
 
-        Assert.Equal(8, lines.Count);
+        Assert.Equal(9, lines.Count);
         Assert.Contains(lines, line => line.Contains("custom-property", StringComparison.Ordinal));
         Assert.Contains(lines, line => line.Contains("One, Two", StringComparison.Ordinal));
         Assert.All(lines, line => Assert.DoesNotContain('_', line));
@@ -194,13 +197,13 @@ public sealed class SaveDataLossTests
     {
         using var workspace = new TestWorkspace();
         var service = new CatalogSaveService(new FileFormatManager(CreateProviders()));
-        var target = workspace.GetPath("catalog.txt");
+        var target = workspace.GetPath("catalog.csv");
 
         var confirmed = false;
         var saved = await service.SaveAsync(target, BuildDocuments(), [], preview =>
         {
             confirmed = true;
-            Assert.Equal("Catalog List Text Export (*.txt)", preview.FormatDisplayName);
+            Assert.Equal("SkyCD CSV", preview.FormatDisplayName);
             Assert.NotEmpty(preview.Items);
             return Task.FromResult(false);
         });
@@ -219,7 +222,7 @@ public sealed class SaveDataLossTests
     {
         using var workspace = new TestWorkspace();
         var service = new CatalogSaveService(new FileFormatManager(CreateProviders()));
-        var target = workspace.GetPath("catalog.txt");
+        var target = workspace.GetPath("catalog.csv");
 
         var saved = await service.SaveAsync(target, BuildDocuments(), CatalogScope(), confirmLoss: null);
 
@@ -271,7 +274,7 @@ public sealed class SaveDataLossTests
     {
         using var workspace = new TestWorkspace();
         var service = new CatalogSaveService(new FileFormatManager(CreateProviders()));
-        var target = workspace.GetPath("catalog.txt");
+        var target = workspace.GetPath("catalog.csv");
 
         var scope = CatalogScope();
         var preview = default(CatalogSavePreview);

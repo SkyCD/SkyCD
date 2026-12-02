@@ -52,7 +52,13 @@ public sealed class CsvCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
             }, leaveOpen: true);
 
             var rows = new List<Dictionary<string, object?>>();
-            if (!await csv.ReadAsync(cancellationToken))
+            bool hasHeader;
+            do
+            {
+                hasHeader = await csv.ReadAsync(cancellationToken);
+            } while (hasHeader && csv.FieldCount == 1 && string.IsNullOrWhiteSpace(csv.GetString(0)));
+
+            if (!hasHeader)
             {
                 return new FileFormatReadResult { Success = true, Payload = rows };
             }

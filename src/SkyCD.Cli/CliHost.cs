@@ -34,7 +34,8 @@ namespace SkyCD.Cli;
 
 public sealed class CliHost(
     TextWriter stdout,
-    TextWriter stderr)
+    TextWriter stderr,
+    IReadOnlyCollection<Assembly>? bundledAssemblies = null)
 {
     private sealed record SystemCommandNamespace(
         string BasePath,
@@ -84,8 +85,7 @@ public sealed class CliHost(
         }
 
         var (jsonOutput, commandTokens) = ExtractJsonFlag(args);
-        var normalized = Normalize(commandTokens);
-        var routedTokens = ExpandCompositeCommandToken(normalized);
+        var routedTokens = ExpandCompositeCommandToken(commandTokens);
 
         if (requiredCommandPath is null && routedTokens.Count == 1 && IsVersionToken(routedTokens[0]))
         {
@@ -137,6 +137,11 @@ public sealed class CliHost(
                     .GetAwaiter()
                     .GetResult();
                 var hostVersionProvider = ServiceProvider.Resolve<HostVersionProvider>();
+                foreach (var assembly in bundledAssemblies ?? [])
+                {
+                    pluginManager.RegisterBundledAssembly(assembly);
+                }
+
                 pluginManager.Discover(pluginPath ?? string.Empty, hostVersionProvider.Current);
                 ServiceProvider.ReregisterPluginsService();
                 ServiceProvider.Resolve<PluginConfigurationManager>().RefreshConsumers();
@@ -211,7 +216,7 @@ public sealed class CliHost(
 
     internal static string? TryReadPluginPathFromAppSettings(IResolverContext resolver)
     {
-        return ResolveInstalledPluginPath();
+        return ResolveInstalledPluginPath(AppContext.BaseDirectory);
     }
 
     private static IContainer CreateCliExecutionServiceProvider()
@@ -432,14 +437,6 @@ public sealed class CliHost(
         return (json, tokens);
     }
 
-    private static IReadOnlyList<string> Normalize(IReadOnlyList<string> args)
-    {
-        return args
-            .Where(static token => !string.IsNullOrWhiteSpace(token))
-            .Select(static token => token.Trim())
-            .ToArray();
-    }
-
     private static IReadOnlyList<string> ExpandCompositeCommandToken(IReadOnlyList<string> args)
     {
         if (args.Count != 1 || !args[0].Contains(' ', StringComparison.Ordinal))
@@ -552,21 +549,35 @@ public sealed class CliHost(
         return $"SkyCD {version}";
     }
 
-    private static string? ResolveInstalledPluginPath()
+    internal static string? ResolveInstalledPluginPath(string baseDirectory)
     {
-        var current = new DirectoryInfo(AppContext.BaseDirectory);
-        while (current is not null)
+        var applicationDirectory = new DirectoryInfo(baseDirectory);
+        var deployed = Path.Combine(applicationDirectory.FullName, "Plugins");
+        if (Directory.Exists(deployed))
+        {
+            return deployed;
+        }
+
+        string? nearest = null;
+        for (var current = applicationDirectory.Parent; current is not null; current = current.Parent)
         {
             var candidate = Path.Combine(current.FullName, "Plugins");
-            if (Directory.Exists(candidate))
+            if (!Directory.Exists(candidate))
+            {
+                continue;
+            }
+
+            // In a source build, the solution's Plugins directory contains the project outputs.
+            // A closer source folder such as src/SkyCD.App/Plugins only holds app code.
+            if (File.Exists(Path.Combine(current.FullName, "SkyCD.slnx")))
             {
                 return candidate;
             }
 
-            current = current.Parent;
+            nearest ??= candidate;
         }
 
-        return null;
+        return nearest;
     }
 
     private static async Task<CliExitCodes> ExecuteContributionCommandAsync(

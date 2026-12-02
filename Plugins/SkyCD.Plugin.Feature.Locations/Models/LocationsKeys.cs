@@ -26,6 +26,7 @@ public static class LocationsKeys
     public const string LocationNameDuplicate = Prefix + "LocationNameDuplicate";
     public const string LocationNotFound = Prefix + "LocationNotFound";
     public const string CatalogUnavailable = Prefix + "CatalogUnavailable";
+    public const string LocationSaveFailed = Prefix + "LocationSaveFailed";
     public const string LocationCreated = Prefix + "LocationCreated";
     public const string LocationRenamed = Prefix + "LocationRenamed";
     public const string LocationDeleted = Prefix + "LocationDeleted";
