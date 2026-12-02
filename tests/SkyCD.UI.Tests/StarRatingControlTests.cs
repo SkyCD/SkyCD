@@ -294,6 +294,44 @@ public class StarRatingControlTests
     }
 
     [AvaloniaFact]
+    public void Pointer_KeepsThePreviewAcrossAGapAndClearsItOnExit()
+    {
+        var control = new StarRatingControl { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
+        var window = new Window { Content = control, Width = 200, Height = 60 };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            var first = control.Stars[0];
+            var second = control.Stars[1];
+            var center = first.Bounds.Center;
+            var gap = new Point((first.Bounds.Right + second.Bounds.Left) / 2, center.Y);
+            var firstPoint = control.TranslatePoint(center, window)!.Value;
+            var gapPoint = control.TranslatePoint(gap, window)!.Value;
+            var secondPoint = control.TranslatePoint(second.Bounds.Center, window)!.Value;
+            var outside = control.TranslatePoint(new Point(control.Bounds.Width + 10, center.Y), window)!.Value;
+
+            window.MouseMove(firstPoint, RawInputModifiers.None);
+            Assert.Equal(1, control.FillLevel);
+
+            window.MouseMove(gapPoint, RawInputModifiers.None);
+            Assert.Equal(1, control.FillLevel);
+
+            window.MouseMove(secondPoint, RawInputModifiers.None);
+            Assert.Equal(2, control.FillLevel);
+            Assert.Equal(0, control.Value);
+
+            window.MouseMove(outside, RawInputModifiers.None);
+            Assert.Equal(0, control.FillLevel);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void Defaults_FollowTheLocalizationCatalog()
     {
         var control = new StarRatingControl();

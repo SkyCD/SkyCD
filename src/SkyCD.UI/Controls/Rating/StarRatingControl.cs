@@ -364,6 +364,26 @@ public class StarRatingControl : Control, IRangeValueProvider
         e.Handled = true;
     }
 
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        var point = e.GetPosition(this);
+        var star = GetStarAt(point);
+        var first = cells[0].Bounds;
+        var last = cells[^1].Bounds;
+        if (star != 0 || point.X < first.X || point.X >= last.Right ||
+            point.Y < first.Y || point.Y >= first.Bottom)
+        {
+            ApplyHover(star);
+        }
+    }
+
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        ApplyHover(0);
+    }
+
     internal void OnCellPointerPressed(StarRatingCell cell, PointerPressedEventArgs e)
     {
         if (!e.GetCurrentPoint(cell).Properties.IsLeftButtonPressed)
@@ -428,8 +448,6 @@ public sealed class StarRatingCell : Control
         Name = $"PART_Star{starIndex}";
         Focusable = false;
         Cursor = new Cursor(StandardCursorType.Hand);
-        PointerEntered += (_, _) => owner.ApplyHover(StarIndex);
-        PointerExited += (_, _) => owner.ApplyHover(0);
         PointerPressed += (_, e) => owner.OnCellPointerPressed(this, e);
     }
 
