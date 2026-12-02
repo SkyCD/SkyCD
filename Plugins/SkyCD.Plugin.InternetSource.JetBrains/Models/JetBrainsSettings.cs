@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using SkyCD.SDK.OAuth;
 
 namespace SkyCD.Plugin.InternetSource.JetBrains.Models;
@@ -17,6 +18,10 @@ public sealed class JetBrainsSettings
     private const string ScopesVariable = "SKYCD_JETBRAINS_OAUTH_SCOPES";
     private const string ApiBaseVariable = "SKYCD_JETBRAINS_API_BASE";
     private const string LicensesPathVariable = "SKYCD_JETBRAINS_LICENSES_PATH";
+
+    private static readonly string DefaultClientId = typeof(JetBrainsSettings).Assembly
+        .GetCustomAttributes<AssemblyMetadataAttribute>()
+        .FirstOrDefault(attribute => attribute.Key == "OAuthClientId")?.Value ?? "ide";
 
     public string ClientId { get; init; } = "ide";
 
@@ -35,7 +40,7 @@ public sealed class JetBrainsSettings
     {
         return new JetBrainsSettings
         {
-            ClientId = Read(ClientIdVariable) ?? "ide",
+            ClientId = Read(ClientIdVariable) ?? DefaultClientId,
             AuthorizationEndpoint = ReadUri(AuthorizationEndpointVariable,
                 "https://account.jetbrains.com/oauth/login"),
             TokenEndpoint = ReadUri(TokenEndpointVariable,

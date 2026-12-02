@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <ItemGroup>
+        <Compile Include="..\Shared\FileFormatLoss\LegacyCatalogLossNames.cs" Link="Shared/FileFormatLoss/LegacyCatalogLossNames.cs" />
         <Compile Include="..\Shared\FileFormatLoss\LegacyPathLossNames.cs" Link="Shared/FileFormatLoss/LegacyPathLossNames.cs" />
         <Compile Include="..\Shared\EncodingProfiles\LegacyEncoding.cs" Link="Shared\EncodingProfiles\LegacyEncoding.cs" />
     </ItemGroup>

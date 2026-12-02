@@ -169,3 +169,29 @@ Sign-in requires a public native client ID. Configuration can be overridden with
 `SKYCD_MICROSOFT365_SKUS_PATH`. `connect`/`sync` exit with code 2 when sign-in is
 required or denied, and 3 on Graph or store failures; provider response bodies
 and tokens are never written to output or disk.
+
+### Build-time OAuth client IDs
+
+Set `SKYCD_JETBRAINS_OAUTH_CLIENT_ID` and `SKYCD_MICROSOFT365_OAUTH_CLIENT_ID` as
+GitHub Actions repository variables. CI passes them to the build step. For local
+builds, set the same environment variables or create the ignored
+`OAuthClientIds.local.props` in the repository root:
+
+```xml
+<Project>
+    <PropertyGroup>
+        <SKYCD_JETBRAINS_OAUTH_CLIENT_ID>your-public-client-id</SKYCD_JETBRAINS_OAUTH_CLIENT_ID>
+        <SKYCD_MICROSOFT365_OAUTH_CLIENT_ID>your-public-client-id</SKYCD_MICROSOFT365_OAUTH_CLIENT_ID>
+    </PropertyGroup>
+</Project>
+```
+
+The build includes each public client ID in its connector assembly so an installed
+copy can start OAuth without environment setup. Runtime overrides still take
+precedence. Use provider-approved public client IDs only. Client secrets, API
+keys, passwords and account tokens must stay out of distributed assemblies.
+
+Microsoft Graph subscription discovery uses an organizational Microsoft 365
+tenant with delegated directory permissions. Register SkyCD as a public desktop
+client and add `http://127.0.0.1/oauth/callback` as a native redirect URI in its
+application manifest. SkyCD assigns the callback port dynamically.

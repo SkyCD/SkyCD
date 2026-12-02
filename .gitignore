@@ -438,3 +438,7 @@ sessions/**
 .junie
 .skycd-rider-data/
 .skycd-recovered-*/
+
+# Local OAuth build configuration
+/.env
+/OAuthClientIds.local.props

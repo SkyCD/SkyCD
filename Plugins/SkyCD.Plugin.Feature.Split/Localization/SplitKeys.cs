@@ -19,6 +19,7 @@ public static class SplitKeys
     public const string PartSize = Prefix + "PartSize";
     public const string PartSizeHint = Prefix + "PartSizeHint";
     public const string PartSizeUnit = Prefix + "PartSizeUnit";
+    public const string Bytes = Prefix + "Bytes";
     public const string SavingFormat = Prefix + "SavingFormat";
     public const string Action = Prefix + "Action";
     public const string NoEntries = Prefix + "NoEntries";
@@ -41,6 +42,9 @@ public static class SplitKeys
     public const string OutputConflict = Prefix + "OutputConflict";
     public const string PatternExtensionMismatch = Prefix + "PatternExtensionMismatch";
     public const string PatternInvalid = Prefix + "PatternInvalid";
+    public const string ExpandedPatternInvalid = Prefix + "ExpandedPatternInvalid";
+    public const string TargetPathTooLong = Prefix + "TargetPathTooLong";
+    public const string OutputFolderTooLong = Prefix + "OutputFolderTooLong";
     public const string ProgressStatus = Prefix + "ProgressStatus";
     public const string LossWarningTitle = Prefix + "LossWarningTitle";
     public const string HierarchyWarning = Prefix + "HierarchyWarning";

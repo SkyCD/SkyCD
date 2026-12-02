@@ -14,4 +14,8 @@
     <ItemGroup>
         <PackageReference Include="CommandDotNet" Version="8.1.1"/>
     </ItemGroup>
+    <Import Project="../../OAuthClientIds.local.props" Condition="Exists('../../OAuthClientIds.local.props')"/>
+    <ItemGroup Condition="'$(SKYCD_MICROSOFT365_OAUTH_CLIENT_ID)' != ''">
+        <AssemblyMetadata Include="OAuthClientId" Value="$(SKYCD_MICROSOFT365_OAUTH_CLIENT_ID)"/>
+    </ItemGroup>
 </Project>

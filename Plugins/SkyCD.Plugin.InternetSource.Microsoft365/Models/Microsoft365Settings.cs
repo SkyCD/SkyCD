@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using SkyCD.SDK.OAuth;
 
 namespace SkyCD.Plugin.InternetSource.Microsoft365.Models;
@@ -31,6 +32,10 @@ public sealed class Microsoft365Settings
         "Directory.Read.All"
     ];
 
+    private static readonly string DefaultClientId = typeof(Microsoft365Settings).Assembly
+        .GetCustomAttributes<AssemblyMetadataAttribute>()
+        .FirstOrDefault(attribute => attribute.Key == "OAuthClientId")?.Value ?? string.Empty;
+
     public string ClientId { get; init; } = string.Empty;
 
     public string Tenant { get; init; } = "common";
@@ -52,7 +57,7 @@ public sealed class Microsoft365Settings
         var tenant = Read(TenantVariable) ?? "common";
         return new Microsoft365Settings
         {
-            ClientId = Read(ClientIdVariable) ?? string.Empty,
+            ClientId = Read(ClientIdVariable) ?? DefaultClientId,
             Tenant = tenant,
             AuthorizationEndpoint = ReadUri(AuthorizationEndpointVariable, DefaultAuthorizationEndpoint(tenant)),
             TokenEndpoint = ReadUri(TokenEndpointVariable, DefaultTokenEndpoint(tenant)),
