@@ -28,6 +28,20 @@ namespace SkyCD.App.Views;
 
 public partial class MainWindow
 {
+    internal static QuestionRequest BuildCatalogOpenErrorRequest(string path, Exception failure)
+    {
+        var localization = LocalizationService.Current;
+        var detail = failure switch
+        {
+            DuplicateCatalogEntryIdException duplicate =>
+                localization.Format(TextKeys.CatalogOpenDuplicateEntry, duplicate.EntryId),
+            InvalidCatalogPayloadException => localization.Get(TextKeys.CatalogOpenUnsupportedPayload),
+            _ => failure.Message
+        };
+        return new QuestionRequest(localization.Get(TextKeys.OpenCatalog),
+            localization.Get(TextKeys.FailedToReadSelectedCatalog), QuestionButtons.Ok, [path, detail]);
+    }
+
     private void OnNewCatalogRequested(object? sender, EventArgs e) => _ = RunUiActionAsync(catalogFiles.NewAsync);
 
     private void OnOpenCatalogRequested(object? sender, EventArgs e) => _ = RunUiActionAsync(catalogFiles.OpenAsync);
@@ -122,7 +136,27 @@ public partial class MainWindow
             window.DataContext = newCatalog;
         }
 
+        private bool isOpening;
+
         public async Task OpenAsync()
+        {
+            if (isOpening || LoadTask is { IsCompleted: false })
+            {
+                return;
+            }
+
+            isOpening = true;
+            try
+            {
+                await OpenCoreAsync();
+            }
+            finally
+            {
+                isOpening = false;
+            }
+        }
+
+        private async Task OpenCoreAsync()
         {
             if (window.DataContext is not MainWindowViewModel vm)
             {
@@ -158,14 +192,20 @@ public partial class MainWindow
             });
 
             var localPath = files.FirstOrDefault()?.TryGetLocalPath();
-            if (string.IsNullOrWhiteSpace(localPath))
+            if (string.IsNullOrWhiteSpace(localPath) || LoadTask is { IsCompleted: false })
             {
                 return;
             }
 
+            var previousStatus = vm.StatusText;
             try
             {
                 await LoadAsync(localPath);
+            }
+            catch (OperationCanceledException)
+            {
+                vm.StatusText = previousStatus;
+                return;
             }
             catch (UnsupportedFileFormatException)
             {
@@ -194,6 +234,12 @@ public partial class MainWindow
             catch (FileFormatReadFailedException ex)
             {
                 vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalogPluginReadError, ex.Message);
+                await QuestionDialog.AskAsync(window, BuildCatalogOpenErrorRequest(localPath, ex));
+            }
+            catch (Exception ex) when (ex is DuplicateCatalogEntryIdException or InvalidCatalogPayloadException)
+            {
+                vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalog, ex.Message);
+                await QuestionDialog.AskAsync(window, BuildCatalogOpenErrorRequest(localPath, ex));
             }
             catch (Exception ex)
             {

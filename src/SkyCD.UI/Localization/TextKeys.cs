@@ -143,6 +143,9 @@ public static class TextKeys
     public const string FailedToOpenCatalogFileFormatHandlerIsUnavailableCheckPluginSettings = "core.text.FailedToOpenCatalogFileFormatHandlerIsUnavailableCheckPluginSettings";
     public const string FailedToOpenCatalogPluginCannotReadThisFormat = "core.text.FailedToOpenCatalogPluginCannotReadThisFormat";
     public const string FailedToOpenCatalogPluginReadError = "core.text.FailedToOpenCatalogPluginReadError";
+    public const string FailedToReadSelectedCatalog = "core.text.FailedToReadSelectedCatalog";
+    public const string CatalogOpenDuplicateEntry = "core.text.CatalogOpenDuplicateEntry";
+    public const string CatalogOpenUnsupportedPayload = "core.text.CatalogOpenUnsupportedPayload";
     public const string FailedToOpenCatalog = "core.text.FailedToOpenCatalog";
     public const string SaveCatalog = "core.text.SaveCatalog";
     public const string FailedToSaveCatalog = "core.text.FailedToSaveCatalog";
