@@ -113,6 +113,8 @@ The Windows Release build at `9114dd79` exposed both editable fields by name in 
 
 The Windows Release build at `ba211f9a` used the system theme and an isolated seeded catalog on a 1920 × 1080 display. Windows reported 96 DPI (100% scale) for both the main window and Add To List. In the default From Folder view, Tab moved through From Folder, From Internet, Title only, Media name, Folder path, and the named Browse for folder button. Shift+Tab moved from Browse back to Folder path. Escape closed the blank dialog and returned focus to the main window. The native high-scaling matrix remains open.
 
+The Windows Release build at `9114dd79` also accepted a folder through the nested native picker. Ctrl+L focused the address field. Enter navigated to the empty synthetic folder, and Tab reached Select Folder. Space accepted the selection. Add To List resumed, displayed the selected folder in Folder path, and restored focus to Browse for folder.
+
 ## Linux startup under WSLg
 
 The self-contained `linux-x64` Release package from `40fcede8` started on Ubuntu 24.04.5 LTS under WSLg with an isolated catalog. The minimal Ubuntu environment lacked `libICE.so.6`. The app opened its SkyCD window after loading Ubuntu's `libice6` and `libsm6` from the temporary QA directory.
