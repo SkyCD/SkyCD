@@ -78,7 +78,17 @@ internal static class OpenSubtitlesVideoLookup
             if (confirmedIdentity is { } previous && previous != identity) return null;
             confirmedIdentity = identity;
 
-            var title = Text(feature, parentId is null ? "title" : "parent_title");
+            string? title;
+            try
+            {
+                title = Text(feature, parentId is null ? "title" : "parent_title");
+            }
+            catch (InvalidOperationException)
+            {
+                // JsonDocument defers decoding escaped string values until GetString is called.
+                return null;
+            }
+
             if (!string.IsNullOrWhiteSpace(title))
             {
                 match ??= new VideoMatch(id.Value, parentId, title, PositiveId(feature, "year"));
