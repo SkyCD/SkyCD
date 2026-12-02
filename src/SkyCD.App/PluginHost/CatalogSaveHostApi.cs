@@ -69,6 +69,7 @@ public sealed class CatalogSaveHostApi(
         return CatalogScopeDataService.Collect(
             ((VirtualCollectionDocumentRepository)repositories.For<VirtualCollectionDocument>()).GetOrdered(),
             ((StatusVariantDocumentRepository)repositories.For<StatusVariantDocument>()).GetOrdered(),
+            ((TagDocumentRepository)repositories.For<TagDocument>()).GetOrdered(),
             ((ScanExclusionRuleDocumentRepository)repositories.For<ScanExclusionRuleDocument>()).GetOrdered(),
             ((AiScanExclusionDocumentRepository)repositories.For<AiScanExclusionDocument>()).GetOrdered(),
             pluginManager().GetCapabilities<ICatalogAuxiliaryDataProvider>());
@@ -106,7 +107,7 @@ public sealed class CatalogSaveHostApi(
             FormatId = formatId,
             FileName = fileName,
             Target = target,
-            Payload = CatalogSaveSnapshot.BuildRows(documents, entries),
+            Payload = CatalogSaveSnapshot.BuildStandaloneRows(formatId, documents, entries),
             CatalogScopeItems = catalogScopeItems
         }, cancellationToken).ConfigureAwait(false);
     }
@@ -125,7 +126,7 @@ public sealed class CatalogSaveHostApi(
         await formats().WriteFileAsync(
                 formatId,
                 path,
-                CatalogSaveSnapshot.BuildRows(documents, entries),
+                CatalogSaveSnapshot.BuildStandaloneRows(formatId, documents, entries),
                 cancellationToken: cancellationToken,
                 catalogScopeItems: catalogScopeItems)
             .ConfigureAwait(false);

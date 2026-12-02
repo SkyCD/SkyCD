@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using System.Threading;
@@ -80,8 +81,36 @@ internal sealed class ConvertCommand : ICliPluginCapability
 
         var payload = readResult.Payload
                       ?? throw new CliSourcePayloadMissingException();
+        var catalogScopeItems = new List<FileFormatDataLossItem>();
+        if (string.Equals(resolvedInputFormat, "skycd-json", StringComparison.OrdinalIgnoreCase))
+        {
+            // The SDK read result exposes only the payload, so recover scope from the same input stream.
+            source.Position = 0;
+            using var reader = new StreamReader(source, leaveOpen: true);
+            using var envelope = JsonDocument.Parse(await reader.ReadToEndAsync(cancellationToken));
+            if (envelope.RootElement.TryGetProperty("catalogScope", out var scope))
+            {
+                catalogScopeItems.AddRange(scope.Deserialize<FileFormatDataLossItem[]>(new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true
+                }) ?? []);
+            }
+
+            payload = NativeJsonCatalogPayload.NormalizeForOutput(payload, resolvedOutputFormat, catalogScopeItems);
+        }
+
+        var scopeLoss = catalogScopeItems.Count == 0
+            ? []
+            : fileFormatManager.AssessDataLoss(resolvedOutputFormat, Path.GetFileName(fullOutputPath), [],
+                catalogScopeItems);
         await fileFormatManager.WriteFileAsync(resolvedOutputFormat, fullOutputPath, payload,
-            cancellationToken: cancellationToken);
+            cancellationToken: cancellationToken, catalogScopeItems: catalogScopeItems);
+
+        foreach (var item in scopeLoss)
+        {
+            await stderr.WriteLineAsync(
+                $"Warning: '{resolvedOutputFormat}' cannot preserve catalog scope '{item.Name}' ({item.AffectedCount}).");
+        }
 
         if (jsonOutput)
         {

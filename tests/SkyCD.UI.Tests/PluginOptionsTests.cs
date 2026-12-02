@@ -632,6 +632,42 @@ public sealed class PluginOptionsTests : IDisposable
         Assert.Equal("changed", Assert.IsType<TextBox>(reopened.SelectedPluginPage.Content).Text);
     }
 
+    [AvaloniaTheory]
+    [InlineData("second edited")]
+    [InlineData(null)]
+    public async Task Save_MergesFullSnapshotsFromMultiplePagesOfOnePlugin(string? secondEdit)
+    {
+        OptionsTestCapability.UseMultiplePages = true;
+        store.SaveSettings(TestPluginId, new Dictionary<string, string?>
+        {
+            ["value"] = "first old",
+            ["other"] = "second old",
+            ["unrelated"] = "kept"
+        });
+
+        using var vm = CreateViewModel();
+        var pages = vm.SettingCategories.Select(category => category.PluginPage)
+            .OfType<OptionsPluginPage>()
+            .Where(page => page.Registration.PluginId == TestPluginId).ToArray();
+        Assert.Equal(2, pages.Length);
+        await pages[0].LoadAsync();
+        await pages[1].LoadAsync();
+        Assert.IsType<TextBox>(pages[0].Content).Text = "first edited";
+        if (secondEdit is not null)
+        {
+            Assert.IsType<TextBox>(pages[1].Content).Text = secondEdit;
+        }
+
+        await vm.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.True(vm.DialogAccepted);
+        var persisted = store.GetSettings(TestPluginId);
+        Assert.Equal("first edited", persisted["value"]);
+        Assert.Equal(secondEdit ?? "second old", persisted["other"]);
+        Assert.Equal("kept", persisted["unrelated"]);
+        Assert.Equal(persisted.OrderBy(pair => pair.Key), OptionsTestCapability.Applied!.OrderBy(pair => pair.Key));
+    }
+
     [AvaloniaFact]
     public async Task Save_CommitsDeferredSettingsOnlyAfterLaterPagesAccept()
     {
@@ -660,14 +696,59 @@ public sealed class PluginOptionsTests : IDisposable
         Assert.Equal(1, deferred.CommitCount);
     }
 
+    [AvaloniaFact]
+    public async Task Save_DoesNotPersistPluginSettingsWhenDeferredCommitFails()
+    {
+        store.SaveSettings(TestPluginId, new Dictionary<string, string?>
+        {
+            ["value"] = "previously saved",
+            ["unrelated"] = "kept"
+        });
+        using var vm = CreateViewModel();
+        var page = TestCategory(vm).PluginPage!;
+        await page.LoadAsync();
+        Assert.IsType<TextBox>(page.Content).Text = "draft value";
+        var deferred = new DeferredSettingsView { CommitError = "The deferred save failed." };
+        page.Content = deferred;
+
+        await vm.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.False(vm.DialogAccepted);
+        Assert.Equal(TestCategory(vm).Id, vm.SelectedSettingCategory?.Id);
+        Assert.Equal(1, deferred.CommitCount);
+        Assert.Equal("previously saved", store.GetSettings(TestPluginId)["value"]);
+        Assert.Equal("kept", store.GetSettings(TestPluginId)["unrelated"]);
+    }
+
+    [AvaloniaFact]
+    public async Task Save_PersistedCatalogEditsFollowOtherDeferredSettings()
+    {
+        using var vm = CreateViewModel();
+        var catalogPage = vm.SettingCategories.Single(c =>
+            c.PluginPage?.Registration.PluginId == "SkyCD.Plugin.Sample.Configuration").PluginPage!;
+        var settingsPage = TestCategory(vm).PluginPage!;
+        await catalogPage.LoadAsync();
+        await settingsPage.LoadAsync();
+        var catalogEdit = new DeferredSettingsView { CommitOrder = int.MaxValue };
+        catalogPage.Content = catalogEdit;
+        settingsPage.Content = new DeferredSettingsView { CommitError = "Could not write settings." };
+
+        await vm.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.False(vm.DialogAccepted);
+        Assert.Equal(0, catalogEdit.CommitCount);
+    }
+
     private sealed class DeferredSettingsView : Border, IDeferredPluginSettings
     {
         public int CommitCount { get; private set; }
+        public int CommitOrder { get; init; }
+        public string? CommitError { get; init; }
 
         public string? CommitPreparedSettings()
         {
             CommitCount++;
-            return null;
+            return CommitError;
         }
     }
 
@@ -840,6 +921,7 @@ public sealed class PluginOptionsTests : IDisposable
 
 public sealed class OptionsTestCapability : IPluginConfigurationCapability, IPluginSettingsConsumer
 {
+    public static bool UseMultiplePages { get; set; }
     public static bool Invalid { get; set; }
     public static bool FailCreation { get; set; }
     public static bool DelayCreation { get; set; }
@@ -852,11 +934,13 @@ public sealed class OptionsTestCapability : IPluginConfigurationCapability, IPlu
     public static string? Group { get; set; }
     public PluginConfigurationDescriptor Configuration => new("options.test", Title, Group);
 
-    public IReadOnlyList<PluginConfigurationDescriptor> Configurations => [Configuration];
+    public IReadOnlyList<PluginConfigurationDescriptor> Configurations => UseMultiplePages
+        ? [Configuration, new("options.second", "Second page", Order: 1)]
+        : [Configuration];
 
     public static void Reset()
     {
-        Invalid = FailCreation = DelayCreation = DelayAcceptance = ThrowOnCancellation = NonEmbeddableContent = false;
+        UseMultiplePages = Invalid = FailCreation = DelayCreation = DelayAcceptance = ThrowOnCancellation = NonEmbeddableContent = false;
         Title = "Plugins";
         Group = null;
         Disposals = 0;
@@ -868,11 +952,12 @@ public sealed class OptionsTestCapability : IPluginConfigurationCapability, IPlu
     {
         if (FailCreation) throw new InvalidOperationException("Deliberate test creation failure");
         if (DelayCreation) await Task.Delay(TimeSpan.FromSeconds(10), cancellationToken);
+        var key = request.ConfigurationId == "options.second" ? "other" : "value";
         TextBox? input = null;
         object CreateContent()
         {
             if (NonEmbeddableContent) return "not an Avalonia control";
-            return input = new TextBox { Text = request.CurrentSettings.GetValueOrDefault("value") ?? "initial" };
+            return input = new TextBox { Text = request.CurrentSettings.GetValueOrDefault(key) ?? "initial" };
         }
 
         return new PluginConfigurationPage(
@@ -887,7 +972,10 @@ public sealed class OptionsTestCapability : IPluginConfigurationCapability, IPlu
                 {
                     Success = !Invalid,
                     Error = Invalid ? "Invalid test draft" : null,
-                    Settings = new Dictionary<string, string?> { ["value"] = input?.Text ?? "initial" }
+                    Settings = new Dictionary<string, string?>(request.CurrentSettings, StringComparer.OrdinalIgnoreCase)
+                    {
+                        [key] = input?.Text ?? "initial"
+                    }
                 };
             }, () => Disposals++);
     }

@@ -48,9 +48,13 @@ internal static class TitleLookup
 
             var facts = new DescriptionFacts();
             parse(body, facts);
-            return isSearch && !facts.Has("Title")
-                ? OnlineMetadataResult.Failure(sourceId, url, "the detail page did not provide a title")
-                : OnlineMetadataResult.Success(sourceId, url, facts.Snapshot());
+            if (isSearch && !facts.Has("Title"))
+                return OnlineMetadataResult.Failure(sourceId, url, "the detail page did not provide a title");
+
+            var extractedFacts = facts.Snapshot();
+            return extractedFacts.Count == 0
+                ? OnlineMetadataResult.Failure(sourceId, url, "the detail page did not provide metadata facts")
+                : OnlineMetadataResult.Success(sourceId, url, extractedFacts);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

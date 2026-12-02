@@ -207,7 +207,8 @@ public sealed class TemplateStore
         {
             score += 80;
         }
-        else if (template.MatchesMime(mimeType))
+        else if (!string.Equals(mimeType, "application/octet-stream", StringComparison.OrdinalIgnoreCase) &&
+                 template.MatchesMime(mimeType))
         {
             score += 400;
         }

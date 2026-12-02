@@ -153,7 +153,9 @@ public sealed class TomlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
 
             table["nodes"] = array;
 
-            var text = TomlSerializer.Serialize(table);
+            // Catalog values are emitted as basic strings. Tomlyn 2.11.1 rejects a literal U+FFFD
+            // when parsing its own output, but accepts the equivalent Unicode escape.
+            var text = TomlSerializer.Serialize(table).Replace("\uFFFD", "\\uFFFD", StringComparison.Ordinal);
             await using var writer = new StreamWriter(request.Target, new UTF8Encoding(false), leaveOpen: true);
             await writer.WriteAsync(text.AsMemory(), cancellationToken);
             await writer.FlushAsync(cancellationToken);

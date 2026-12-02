@@ -65,10 +65,14 @@ public sealed class DatabaseRecoveryWindow : Window
         };
     }
 
-    internal static bool IsDatabaseFailure(Exception exception)
+    internal static bool IsDatabaseFailure(Exception exception, bool databaseInitializationIsActive = false)
     {
         for (var current = exception; current is not null; current = current.InnerException)
-            if (current is CouchbaseException or IOException or UnauthorizedAccessException) return true;
+            if (current is CouchbaseException ||
+                databaseInitializationIsActive && current is (IOException or UnauthorizedAccessException))
+            {
+                return true;
+            }
         return false;
     }
 }
