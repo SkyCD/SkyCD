@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -238,6 +239,37 @@ public class SplitDialogViewModelTests
         Assert.Contains("part file(s)", viewModel.OutcomeMessage);
         Assert.Equal(1, closed);
         Assert.False(viewModel.IsBusy);
+    }
+
+    [Fact]
+    public async Task SplitWithoutSynchronizationContextDeliversProgressInOrderBeforeCompletion()
+    {
+        using var workspace = new TestWorkspace();
+        var updates = new ConcurrentQueue<(int Percent, int Thread)>();
+        var viewModel = new SplitDialogViewModel("catalog", 2, workspace.Root, [Scd], "legacy-scd",
+            (_, progress, _) =>
+            {
+                var producerThread = Environment.CurrentManagedThreadId;
+                progress.Report(new SplitProgress(1, 2, 1, 2));
+                Assert.Equal([(50, producerThread)], updates.ToArray());
+                progress.Report(new SplitProgress(2, 2, 2, 2));
+                Assert.Equal([(50, producerThread), (100, producerThread)], updates.ToArray());
+                return Task.FromResult(new SplitResult([new SplitPart("a", 1, 1), new SplitPart("b", 1, 1)], 2));
+            });
+        viewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(SplitDialogViewModel.ProgressPercent))
+            {
+                updates.Enqueue((viewModel.ProgressPercent, Environment.CurrentManagedThreadId));
+            }
+        };
+
+        await Task.Run(() => viewModel.SplitCommand.ExecuteAsync(null));
+
+        Assert.Empty(viewModel.ErrorText);
+        Assert.Equal(100, viewModel.ProgressPercent);
+        Assert.Equal([50, 100], updates.Select(update => update.Percent));
+        Assert.Equal(viewModel.OutcomeMessage, viewModel.StatusText);
     }
 
     [Fact]
