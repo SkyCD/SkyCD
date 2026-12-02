@@ -302,6 +302,16 @@ public sealed class CatalogTagService(
             return NormalizeIds(ids);
         }
 
+        if (raw is string serialized && TryReadSerializedIds(serialized, out var serializedIds))
+        {
+            return NormalizeIds(serializedIds);
+        }
+
+        if (raw is string)
+        {
+            return [];
+        }
+
         if (raw is System.Collections.IEnumerable values)
         {
             return NormalizeIds(values.Cast<object?>()
@@ -309,6 +319,30 @@ public sealed class CatalogTagService(
         }
 
         return [];
+    }
+
+    private static bool TryReadSerializedIds(string value, out IReadOnlyList<string?> ids)
+    {
+        try
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(value);
+            if (document.RootElement.ValueKind == System.Text.Json.JsonValueKind.Array)
+            {
+                ids = document.RootElement.EnumerateArray()
+                    .Select(static item => item.ValueKind == System.Text.Json.JsonValueKind.String
+                        ? item.GetString()
+                        : item.GetRawText())
+                    .ToArray();
+                return true;
+            }
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            // Legacy imports could persist arrays as JSON text in the Tags property.
+        }
+
+        ids = [];
+        return false;
     }
 
     private static IReadOnlyList<string> NormalizeIds(IEnumerable<string?> ids)

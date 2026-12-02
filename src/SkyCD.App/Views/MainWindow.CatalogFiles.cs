@@ -238,6 +238,7 @@ public partial class MainWindow
                 var scopeItems = CatalogScopeDataService.Collect(
                     window.virtualCollectionRepository.GetOrdered(),
                     window.statusVariantRepository.GetOrdered(),
+                    ((TagDocumentRepository)window.repositoryManager.For<TagDocument>()).GetOrdered(),
                     window.scanExclusionRuleRepository.GetOrdered(),
                     window.aiScanExclusionRepository.GetOrdered(),
                     window.pluginManager.GetCapabilities<ICatalogAuxiliaryDataProvider>());
@@ -250,7 +251,8 @@ public partial class MainWindow
                             CatalogDataLossText.BuildLines(preview.Items))
                         : null,
                     retryElevatedOnAccessDenied: true,
-                    selectedFormatId: selectedFormatId);
+                    selectedFormatId: selectedFormatId,
+                    tagDefinitions: ((TagDocumentRepository)window.repositoryManager.For<TagDocument>()).GetOrdered());
                 if (!saved)
                 {
                     return false;
@@ -318,6 +320,7 @@ public partial class MainWindow
                 var scopeItems = CatalogScopeDataService.Collect(
                     window.virtualCollectionRepository.GetOrdered(),
                     window.statusVariantRepository.GetOrdered(),
+                    ((TagDocumentRepository)window.repositoryManager.For<TagDocument>()).GetOrdered(),
                     window.scanExclusionRuleRepository.GetOrdered(),
                     window.aiScanExclusionRepository.GetOrdered(),
                     window.pluginManager.GetCapabilities<ICatalogAuxiliaryDataProvider>());
@@ -391,9 +394,11 @@ public partial class MainWindow
                 reloadedViewModel = await new CatalogLoadService(window.fileFormatManager).LoadAsync(localPath, (payload, importProgress) =>
                 {
                     var entries = ExtractCatalogEntries(payload);
+                    var tagDefinitions = ExtractTagDefinitions(payload);
                     DatabaseGate.InBatch(window.catalogRepository.Collection.Database, () =>
                     {
                         ReplaceCatalogContent(entries, importProgress);
+                        ReplaceTagDefinitions(tagDefinitions);
                     });
 
                     // The plugin sees the entries after they are written, so its own storage and warnings stay
@@ -476,6 +481,16 @@ public partial class MainWindow
                     locationService.CanonicalizeImportedLocation(entry);
                 }
             }
+        }
+
+        private void ReplaceTagDefinitions(IReadOnlyList<TagDocument> definitions)
+        {
+            if (window.repositoryManager.For<TagDocument>() is not TagDocumentRepository repository)
+            {
+                throw new InvalidOperationException("Tag repository must be TagDocumentRepository.");
+            }
+
+            CatalogTagDefinitionRestoreService.Replace(repository, definitions);
         }
 
         /// <summary>
