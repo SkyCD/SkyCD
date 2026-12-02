@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using DryIoc;
 using SkyCD.SDK.Capabilities.Modal;
 using SkyCD.Plugin.Host.Modal;
+using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Sample.Modal;
 using Xunit;
 
@@ -10,6 +12,20 @@ namespace SkyCD.Plugin.Host.Tests.Samples;
 
 public class SampleModalPluginTests
 {
+    [Fact]
+    public void RegisteredSampleModalAppearsOnceWithBothKeyedAndUnkeyedServices()
+    {
+        using var services = new Container();
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(typeof(SampleModalPlugin).Assembly);
+        plugin.RegisterPluginServices(services);
+        services.Register<ModalExtensionManager>();
+
+        var keyed = services.Resolve<IModalPluginCapability>(serviceKey: typeof(IModalPluginCapability));
+        Assert.IsType<SampleModalPlugin>(keyed);
+        var registration = Assert.Single(services.Resolve<ModalExtensionManager>().GetModalRegistrations());
+        Assert.Equal("sample.modal.confirm-export", registration.ModalId);
+    }
+
     [Fact]
     public async Task OpenAsync_ReturnsConfirmedOutput_ForSampleModal()
     {

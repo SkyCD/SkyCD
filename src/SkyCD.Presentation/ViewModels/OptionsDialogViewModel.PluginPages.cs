@@ -223,7 +223,8 @@ public partial class OptionsDialogViewModel
 
     private bool CommitDeferredPluginSettings(List<OptionsSettingCategory> deferred)
     {
-        foreach (var category in deferred)
+        foreach (var category in deferred.OrderBy(static category =>
+                     (category.PluginPage?.Content as IDeferredPluginSettings)?.CommitOrder ?? 0))
         {
             var page = category.PluginPage!;
             if (page.Content is IDeferredPluginSettings settings && settings.CommitPreparedSettings() is { } error)
@@ -238,12 +239,14 @@ public partial class OptionsDialogViewModel
         return true;
     }
 
-    private bool SavePluginSettings(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string?>> settings)
+    private bool SavePluginSettings(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string?>> settings,
+        Func<bool> commitDeferredSettings)
     {
         try
         {
-            configurationManager?.SaveSettings(settings);
-            return true;
+            return configurationManager is null
+                ? commitDeferredSettings()
+                : configurationManager.SaveSettings(settings, commitDeferredSettings);
         }
         catch (Exception exception)
         {

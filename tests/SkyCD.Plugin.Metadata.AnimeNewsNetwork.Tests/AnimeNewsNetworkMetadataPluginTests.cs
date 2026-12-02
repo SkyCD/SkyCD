@@ -24,6 +24,9 @@ public class AnimeNewsNetworkMetadataPluginTests
         Assert.Equal("26", facts.Get("Episodes"));
         Assert.Equal("Sunrise", facts.Get("Studio"));
         Assert.Equal("Watanabe Shinichiro", facts.Get("Director"));
+        Assert.DoesNotContain("Aoi Tada", facts.Get("Episodes"));
+        Assert.DoesNotContain("Aoi Tada", facts.Get("Studio"));
+        Assert.DoesNotContain("Aoi Tada", facts.Get("Director"));
         Assert.Contains("bounty hunters", facts.Get("Plot"));
     }
 

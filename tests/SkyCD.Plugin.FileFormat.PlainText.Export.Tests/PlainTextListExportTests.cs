@@ -125,10 +125,11 @@ public class PlainTextListExportTests
     }
 
     [Theory]
-    [InlineData(118, "\U0001F600", false)]
-    [InlineData(117, "\U0001F600", true)]
-    [InlineData(118, "e\u0301", false)]
-    public async Task FixedWidth_TruncatesAtCompleteTextElements(int prefixLength, string element, bool fits)
+    [InlineData(118, "\U0001F600", 2, false)]
+    [InlineData(117, "\U0001F600", 2, true)]
+    [InlineData(118, "e\u0301", 1, true)]
+    [InlineData(118, "資", 2, false)]
+    public async Task FixedWidth_TruncatesAtCompleteTextElements(int prefixLength, string element, int elementWidth, bool fits)
     {
         var prefix = new string('a', prefixLength);
         var text = await ExportToStringAsync(CreateService(), new PlainTextListExportRequest
@@ -138,7 +139,23 @@ public class PlainTextListExportTests
         });
 
         var expectedName = prefix + (fits ? element : string.Empty) + "…";
-        Assert.Equal(expectedName.PadRight(120) + "  D   ", SplitLines(text)[2]);
+        var padding = 120 - prefixLength - (fits ? elementWidth : 0) - 1;
+        Assert.Equal(expectedName + new string(' ', padding) + "  D   ", SplitLines(text)[2]);
+    }
+
+    [Fact]
+    public async Task FixedWidth_AlignsWideAndCombiningFilenamesByDisplayCell()
+    {
+        var text = await ExportToStringAsync(CreateService(), new PlainTextListExportRequest
+        {
+            Rows = [Row("archive.txt", "D", "file", 1, null, null, "D"),
+                Row("資料.txt", "D", "file", 1, null, null, "D"),
+                Row("cafe\u0301.txt", "D", "file", 1, null, null, "D")],
+            Columns = ["Name", "Kind"]
+        });
+
+        Assert.Equal(["archive.txt  file", "資料.txt     file", "cafe\u0301.txt     file"],
+            SplitLines(text).Skip(2).Take(3));
     }
 
     [Fact]
