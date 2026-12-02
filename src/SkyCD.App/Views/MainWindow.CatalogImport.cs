@@ -200,8 +200,8 @@ public partial class MainWindow
                 throw new DuplicateCatalogEntryIdException(id);
             }
 
-            var name = ReadString(row, "name");
-            if (string.IsNullOrWhiteSpace(name))
+            var name = ReadEntryName(row);
+            if (string.IsNullOrEmpty(name))
             {
                 continue;
             }
@@ -496,6 +496,11 @@ public partial class MainWindow
             ? parsed
             : CatalogContentsState.Known;
     }
+
+    private static string? ReadEntryName(IReadOnlyDictionary<string, object?> row) =>
+        row.TryGetValue("name", out var value) && value is not JsonElement { ValueKind: JsonValueKind.Null }
+            ? value?.ToString()
+            : null;
 
     private static string ReadString(IReadOnlyDictionary<string, object?> row, params string[] keys)
     {
