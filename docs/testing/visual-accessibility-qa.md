@@ -115,7 +115,9 @@ The Windows Release build at `ba211f9a` used the system theme and an isolated se
 
 The self-contained `linux-x64` Release package from `40fcede8` started on Ubuntu 24.04.5 LTS under WSLg with an isolated catalog. The minimal Ubuntu environment lacked `libICE.so.6`. The app opened its SkyCD window after loading Ubuntu's `libice6` and `libsm6` from the temporary QA directory.
 
-X11 reported a 1280 × 800 main window at (54, 96) on screen 0. The light-theme capture shows the menu, toolbar, catalog tree, details list, and status bar within the client area. The status shows the deletion of a synthetic Movies row during menu testing. Linux process file handles confirmed that the app used the disposable database. Open Catalog was disabled in this fixture, and the keyboard attempt did not open a picker. The native picker and other Linux layouts remain open. [Linux main window under WSLg](../screenshots/2087-linux-wslg-startup.png)
+X11 reported a 1280 × 800 main window at (54, 96) on screen 0. The light-theme capture shows the menu, toolbar, catalog tree, details list, and status bar within the client area. The status shows the deletion of a synthetic Movies row during menu testing. Linux process file handles confirmed that the app used the disposable database. Open Catalog was disabled because the package had no readable catalog format plugin. [Linux main window under WSLg](../screenshots/2087-linux-wslg-startup.png)
+
+Adding the first-party JSON format plugin to the temporary deployment enabled Open Catalog. Clicking it opened the Linux picker at 1096 × 822 and (178, 117) on X11 screen 0. The picker received focus, and Escape closed it and returned focus to SkyCD. Accepting a file and checking picker behavior on other Linux desktops remain open.
 
 ## Earlier desktop and package evidence
 
