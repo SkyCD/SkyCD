@@ -39,7 +39,7 @@
     </Styles.Resources>
 
     <!-- TreeView container styling -->
-    <Style Selector="TreeView">
+    <Style Selector="TreeView, ListBox.catalog-tree">
         <Setter Property="Background" Value="{DynamicResource ThemeBackgroundBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource ThemeBorderMidBrush}" />
         <Setter Property="Padding" Value="{DynamicResource SkyInsetXs}" />
@@ -57,11 +57,28 @@
         <Setter Property="Margin" Value="{DynamicResource SkyControlPaddingTight}" />
     </Style>
 
-    <Style Selector="TreeView.catalog-tree TreeViewItem" x:DataType="vm:BrowserTreeNode">
+    <Style Selector="ListBoxItem.catalog-tree-row" x:DataType="vm:BrowserTreeNode">
         <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+        <Setter Property="MinHeight" Value="24" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Foreground" Value="{DynamicResource ThemeForegroundBrush}" />
     </Style>
-    <Style Selector="TreeView.catalog-tree TreeViewItem /template/ ToggleButton#PART_ExpandCollapseChevron">
-        <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
+    <Style Selector="ListBoxItem.catalog-tree-row:selected, ListBoxItem.catalog-tree-row.drop-target">
+        <Setter Property="Foreground" Value="{DynamicResource TreeViewActiveSelectionForegroundBrush}" />
+    </Style>
+    <Style Selector="ListBoxItem.catalog-tree-row:selected /template/ ContentPresenter,
+                     ListBoxItem.catalog-tree-row.drop-target /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource TreeViewActiveSelectionBackgroundBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.catalog-tree-chevron">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ToggleButton.catalog-tree-chevron:checked TextBlock.catalog-tree-chevron-glyph">
+        <Setter Property="RenderTransform" Value="rotate(90deg)" />
     </Style>
 
     <!-- Base selected state -->

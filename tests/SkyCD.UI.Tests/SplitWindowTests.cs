@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -16,6 +17,7 @@ using Avalonia.VisualTree;
 using SkyCD.App.PluginHost;
 using SkyCD.Plugin.Feature.Split;
 using SkyCD.Plugin.Feature.Split.Exceptions;
+using SkyCD.Plugin.Feature.Split.Localization;
 using SkyCD.Plugin.Feature.Split.Models;
 using SkyCD.Plugin.Feature.Split.ViewModels;
 using SkyCD.Plugin.Feature.Split.Views;
@@ -139,17 +141,30 @@ public sealed class SplitWindowTests
             Assert.Same(entries, window.FocusManager?.GetFocusedElement());
             Assert.Equal("invalid", entries.Text);
             Assert.NotEmpty(viewModel.ErrorText);
+            var entriesPeer = ControlAutomationPeer.CreatePeerForElement(entries);
+            Assert.Equal(viewModel.ErrorText, entriesPeer.GetHelpText());
+            Assert.True(firstAction.Focus());
+            PressEnter(window);
+            Assert.Same(entries, window.FocusManager?.GetFocusedElement());
+            Assert.Equal(viewModel.ErrorText, entriesPeer.GetHelpText());
             var error = Assert.Single(editor.GetVisualDescendants().OfType<TextBlock>(), control =>
                 control.IsEffectivelyVisible && control.Text == viewModel.ErrorText);
             Assert.Equal(AutomationLiveSetting.Assertive, AutomationProperties.GetLiveSetting(error));
 
             entries.Text = "5";
+            Assert.Empty(viewModel.ErrorText);
+            Assert.True(string.IsNullOrEmpty(entriesPeer.GetHelpText()));
             size.Text = "invalid";
             PressEnter(window);
             Assert.False(viewModel.IsOutputStep);
             Assert.Same(size, window.FocusManager?.GetFocusedElement());
             Assert.Equal("invalid", size.Text);
+            var sizePeer = ControlAutomationPeer.CreatePeerForElement(size);
+            var sizeHint = localization.Get(SplitKeys.PartSizeHint);
+            Assert.Equal(viewModel.ErrorText + Environment.NewLine + sizeHint, sizePeer.GetHelpText());
             size.Text = string.Empty;
+            Assert.Empty(viewModel.ErrorText);
+            Assert.Equal(sizeHint, sizePeer.GetHelpText());
             PressEnter(window);
             Dispatcher.UIThread.RunJobs();
             Assert.True(viewModel.IsOutputStep);
@@ -179,6 +194,99 @@ public sealed class SplitWindowTests
 
             window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
             await showing.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        finally
+        {
+            owner.Close();
+            localization.SetCulture(previousCulture);
+            localization.Unregister(localizationNamespace);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en")]
+    [InlineData("lt")]
+    public async Task ResizingTheHostedOutputStepKeepsEveryActionVisibleAndKeyboardReachable(string cultureName)
+    {
+        const string localizationNamespace = "plugins.SkyCD.Plugin.Feature.Split";
+        using var workspace = new TestWorkspace();
+        var viewModel = new SplitDialogViewModel("catalog", 12, workspace.Root,
+            [new SplitFormatOption("json", "JSON", "json", [".json"])], "json",
+            (_, _, _) => Task.FromResult(new SplitResult([], 0)));
+        var editor = new SplitEditor { DataContext = viewModel };
+        var owner = new Window();
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        localization.Register(localizationNamespace, new SplitPlugin());
+        owner.Show();
+        try
+        {
+            localization.SetCulture(CultureInfo.GetCultureInfo(cultureName));
+            var host = new AvaloniaHostDialogApi(() => owner);
+            var showing = host.ShowAsync(new HostWindowRequest("Split", 480, 340, () => editor));
+            Dispatcher.UIThread.RunJobs();
+            var window = Assert.IsType<Window>(TopLevel.GetTopLevel(editor));
+            viewModel.NextCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+
+            var actions = editor.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible)
+                .ToArray();
+            var back = Assert.Single(actions, button => ReferenceEquals(button.Command, viewModel.BackCommand));
+            var split = Assert.Single(actions, button => ReferenceEquals(button.Command, viewModel.SplitCommand));
+            var cancel = Assert.Single(actions, button => button.IsCancel);
+
+            foreach (var width in new[] { 480, 300, 280 })
+            {
+                window.Width = width;
+                window.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+
+                Assert.Equal(width, window.ClientSize.Width, 0);
+                foreach (var button in new[] { back, split, cancel })
+                {
+                    var top = button.TranslatePoint(default, window)!.Value;
+                    var bottom = button.TranslatePoint(new Point(button.Bounds.Width, button.Bounds.Height), window)!.Value;
+                    Assert.InRange(top.X, 0, bottom.X);
+                    Assert.InRange(top.Y, 0, bottom.Y);
+                    Assert.InRange(bottom.X, top.X, window.ClientSize.Width);
+                    Assert.InRange(bottom.Y, top.Y, window.ClientSize.Height);
+                }
+
+                if (width == 480)
+                {
+                    Assert.True(Application.Current!.TryGetResource("SkyInsetLg", null, out var resource));
+                    var inset = Assert.IsType<Thickness>(resource);
+                    var cancelRight = cancel.TranslatePoint(new Point(cancel.Bounds.Width, 0), window)!.Value.X;
+                    Assert.Equal(inset.Right, window.ClientSize.Width - cancelRight, 1);
+                }
+                else
+                {
+                    Assert.True(cancel.TranslatePoint(default, window)!.Value.Y >
+                        back.TranslatePoint(default, window)!.Value.Y);
+                }
+            }
+
+            Assert.True(back.Focus());
+            Tab(RawInputModifiers.None);
+            Assert.Same(split, window.FocusManager?.GetFocusedElement());
+            Tab(RawInputModifiers.None);
+            Assert.Same(cancel, window.FocusManager?.GetFocusedElement());
+            Tab(RawInputModifiers.Shift);
+            Assert.Same(split, window.FocusManager?.GetFocusedElement());
+            Tab(RawInputModifiers.Shift);
+            Assert.Same(back, window.FocusManager?.GetFocusedElement());
+            PressEnter(window);
+            Assert.False(viewModel.IsOutputStep);
+
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            await showing.WaitAsync(TimeSpan.FromSeconds(5));
+
+            void Tab(RawInputModifiers modifiers)
+            {
+                window.KeyPressQwerty(PhysicalKey.Tab, modifiers);
+                window.KeyReleaseQwerty(PhysicalKey.Tab, modifiers);
+                Dispatcher.UIThread.RunJobs();
+            }
         }
         finally
         {
@@ -226,16 +334,25 @@ public sealed class SplitWindowTests
             Assert.Same(folder, window.FocusManager?.GetFocusedElement());
             Assert.Equal(existingFile, folder.Text);
             Assert.Contains("išvesties aplanko kelią", viewModel.ErrorText, StringComparison.Ordinal);
+            var folderPeer = ControlAutomationPeer.CreatePeerForElement(folder);
+            Assert.Equal(viewModel.ErrorText, folderPeer.GetHelpText());
 
             folder.Text = workspace.Root;
+            Assert.Empty(viewModel.ErrorText);
+            Assert.True(string.IsNullOrEmpty(folderPeer.GetHelpText()));
             pattern.Text = "bad.json";
             Assert.True(split.Focus());
             PressEnter(window);
             Assert.Same(pattern, window.FocusManager?.GetFocusedElement());
             Assert.Equal("bad.json", pattern.Text);
             Assert.Contains("Įveskite failo pavadinimą", viewModel.ErrorText, StringComparison.Ordinal);
+            var patternPeer = ControlAutomationPeer.CreatePeerForElement(pattern);
+            var patternHint = localization.Get(SplitKeys.PatternHint);
+            Assert.Equal(viewModel.ErrorText + Environment.NewLine + patternHint, patternPeer.GetHelpText());
 
             pattern.Text = "part {n}.json";
+            Assert.Empty(viewModel.ErrorText);
+            Assert.Equal(patternHint, patternPeer.GetHelpText());
             await viewModel.SplitCommand.ExecuteAsync(null);
             Dispatcher.UIThread.RunJobs();
             Assert.Same(pattern, window.FocusManager?.GetFocusedElement());

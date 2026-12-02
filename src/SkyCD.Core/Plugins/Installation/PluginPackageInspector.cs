@@ -30,7 +30,7 @@ internal sealed class PluginPackageInspector
     // Standalone media plugins can carry a single platform-native library larger than 72 MiB.
     public const long MaxEntryBytes = 128L * 1024 * 1024;
 
-    public const long MaxTotalUncompressedBytes = 288L * 1024 * 1024;
+    public const long MaxTotalUncompressedBytes = 640L * 1024 * 1024;
 
     private static readonly string[] ExcludedPrefixes = ["_rels/", "package/", "build/", "buildTransitive/"];
 

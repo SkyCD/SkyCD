@@ -29,7 +29,8 @@ internal static class LegacyDecodedPaths
     private static IEnumerable<LegacyDecodedPath> ReadText(
         IReadOnlyList<LegacyRowEntry> rows, bool rejectNull, CancellationToken cancellationToken)
     {
-        LegacyCatalogLine.ValidateForWrite(rows.Select(row => (row.Path, row.SizeBytes)), cancellationToken);
+        LegacyCatalogLine.ValidateForWrite(rows.Select(row => (row.Path, row.SizeBytes)), cancellationToken,
+            rejectNullCharacters: rejectNull);
         var encoding = Encoding.UTF8;
         for (var index = 0; index < rows.Count; index++)
         {
@@ -47,11 +48,6 @@ internal static class LegacyDecodedPaths
                 if (LegacyCatalogLine.IsIgnored(line))
                 {
                     continue;
-                }
-
-                if (rejectNull && line.Contains('\0'))
-                {
-                    throw new InvalidLegacyScdBinaryException("unrecognized binary header");
                 }
 
                 var trimmed = line.Trim();

@@ -31,9 +31,11 @@ public sealed class PluginInstallService(
     long maxPackageBytes = PluginInstallService.DefaultMaxPackageBytes)
     : IPluginPackageInstaller, IPluginInstallStateSource, IPluginPackageUninstaller
 {
-    public const long DefaultMaxPackageBytes = 128L * 1024 * 1024;
+    // Multi-platform packages can contain several native runtimes. Keep a bounded download while
+    // allowing a single release to carry the supported platform payloads.
+    public const long DefaultMaxPackageBytes = 320L * 1024 * 1024;
 
-    public static readonly TimeSpan DefaultDownloadTimeout = TimeSpan.FromSeconds(60);
+    public static readonly TimeSpan DefaultDownloadTimeout = TimeSpan.FromMinutes(5);
 
     private readonly PluginInstallStore store = new(layout);
     private readonly PluginPackageStager stager = new(httpHandler, hostVersion,
