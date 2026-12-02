@@ -117,7 +117,9 @@ public sealed class CliHost(
             return new CliRunResult { Handled = true, ExitCode = exitCode };
         }
 
-        var pluginPath = TryReadPluginPathFromAppSettings(cliServiceProvider);
+        var pluginPath = IncludeLegacyMarketplaceFolder(
+            TryReadPluginPathFromAppSettings(cliServiceProvider),
+            PluginServiceRegistrator.CreatePluginInstallLayout().PluginRoot);
         IReadOnlyList<DiscoveredPlugin> discoveredPlugins;
         IReadOnlyList<CliPluginInventoryEntry> pluginInventory = [];
         FileFormatManager fileFormatManager;
@@ -223,6 +225,21 @@ public sealed class CliHost(
     internal static string? TryReadPluginPathFromAppSettings(IResolverContext resolver)
     {
         return ResolveInstalledPluginPath(AppContext.BaseDirectory);
+    }
+
+    internal static string IncludeLegacyMarketplaceFolder(string? configuredPath, string legacyPluginRoot)
+    {
+        var paths = (configuredPath ?? string.Empty)
+            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(Path.GetFullPath)
+            .ToList();
+        var legacyPath = Path.GetFullPath(legacyPluginRoot);
+        if (Directory.Exists(legacyPath) && !paths.Contains(legacyPath, StringComparer.OrdinalIgnoreCase))
+        {
+            paths.Add(legacyPath);
+        }
+
+        return string.Join(Path.PathSeparator, paths);
     }
 
     private static IContainer CreateCliExecutionServiceProvider()
