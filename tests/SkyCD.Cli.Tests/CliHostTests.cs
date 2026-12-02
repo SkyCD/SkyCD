@@ -513,6 +513,59 @@ public sealed class CliHostTests
         Assert.DoesNotContain("Command failed", error.ToString(), StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task Convert_TaggedJsonToCsv_UnwrapsNodesAndWarnsAboutTagDefinitions()
+    {
+        using var workspace = new TestWorkspace();
+        var inputPath = workspace.GetPath("tagged.json");
+        var outputPath = workspace.GetPath("tagged.csv");
+        await File.WriteAllTextAsync(inputPath, """
+            {
+              "schemaVersion": "skycd.catalog.v1",
+              "payload": {
+                "nodes": [{"nodeId":"track","parentId":"library","kind":"File","name":"Track.mp3","sizeBytes":12}],
+                "tagDefinitions": [{"id":"tag-favorites","name":"Favorites"}]
+              }
+            }
+            """);
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var host = new CliHost(output, error);
+
+        var result = await host.TryRunAsync([
+            "convert", "--in", inputPath, "--out", outputPath, "--in-format", "skycd-json", "--format", "skycd-csv"
+        ]);
+
+        Assert.Equal(CliExitCodes.Success, result.ExitCode);
+        var converted = await File.ReadAllTextAsync(outputPath);
+        Assert.Contains("track,library,File,Track.mp3,12", converted, StringComparison.Ordinal);
+        Assert.Contains("cannot preserve catalog scope 'tagDefinitions' (1)", error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Convert_TaggedJsonToJson_PreservesTheTagWrapper()
+    {
+        using var workspace = new TestWorkspace();
+        var inputPath = workspace.GetPath("tagged-input.json");
+        var outputPath = workspace.GetPath("tagged-output.json");
+        await File.WriteAllTextAsync(inputPath, """
+            {"schemaVersion":"skycd.catalog.v1","payload":{"nodes":[],"tagDefinitions":[{"id":"tag-favorites","name":"Favorites"}]}}
+            """);
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var host = new CliHost(output, error);
+
+        var result = await host.TryRunAsync([
+            "convert", "--in", inputPath, "--out", outputPath, "--in-format", "skycd-json", "--format", "skycd-json"
+        ]);
+
+        Assert.Equal(CliExitCodes.Success, result.ExitCode);
+        using var converted = JsonDocument.Parse(await File.ReadAllTextAsync(outputPath));
+        Assert.Equal("tag-favorites", converted.RootElement.GetProperty("payload")
+            .GetProperty("tagDefinitions")[0].GetProperty("id").GetString());
+        Assert.Empty(error.ToString());
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

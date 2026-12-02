@@ -17,7 +17,7 @@ public sealed class PluginConfigurationOutcome
     public SkyCD.SDK.Capabilities.Configuration.PluginConfigurationPage? Page { get; init; }
 
     /// <summary>
-    /// Gets the validated settings snapshot. Creation and acceptance do not persist this snapshot.
+    /// Gets the persisted settings used to create a draft, or the validated settings returned on acceptance.
     /// </summary>
     public IReadOnlyDictionary<string, string?> Settings { get; init; } =
         new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);

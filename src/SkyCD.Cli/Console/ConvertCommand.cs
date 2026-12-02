@@ -84,7 +84,7 @@ internal sealed class ConvertCommand : ICliPluginCapability
                       ?? throw new CliSourcePayloadMissingException();
         var dataLoss = fileFormatManager.AssessDataLoss(
             resolvedOutputFormat, Path.GetFileName(fullOutputPath), BuildLossEntries(payload), []);
-        FileFormatDataLossItem[] catalogScopeItems = [];
+        var catalogScopeItems = new List<FileFormatDataLossItem>();
         if (string.Equals(resolvedInputFormat, "skycd-json", StringComparison.OrdinalIgnoreCase))
         {
             // The SDK read result exposes only the payload, so recover scope from the same input stream.
@@ -93,14 +93,16 @@ internal sealed class ConvertCommand : ICliPluginCapability
             using var envelope = JsonDocument.Parse(await reader.ReadToEndAsync(cancellationToken));
             if (envelope.RootElement.TryGetProperty("catalogScope", out var scope))
             {
-                catalogScopeItems = scope.Deserialize<FileFormatDataLossItem[]>(new JsonSerializerOptions
+                catalogScopeItems.AddRange(scope.Deserialize<FileFormatDataLossItem[]>(new JsonSerializerOptions
                 {
                     PropertyNameCaseInsensitive = true
-                }) ?? [];
+                }) ?? []);
             }
+
+            payload = NativeJsonCatalogPayload.NormalizeForOutput(payload, resolvedOutputFormat, catalogScopeItems);
         }
 
-        var scopeLoss = catalogScopeItems.Length == 0
+        var scopeLoss = catalogScopeItems.Count == 0
             ? []
             : fileFormatManager.AssessDataLoss(resolvedOutputFormat, Path.GetFileName(fullOutputPath), [],
                 catalogScopeItems);

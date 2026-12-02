@@ -40,8 +40,13 @@ public sealed class CsvCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
         {
             using var reader = new StreamReader(request.Source, StrictUtf8, detectEncodingFromByteOrderMarks: true,
                 leaveOpen: true);
-            var headerLine = await reader.ReadLineAsync(cancellationToken);
-            if (string.IsNullOrWhiteSpace(headerLine))
+            string? headerLine;
+            do
+            {
+                headerLine = await reader.ReadLineAsync(cancellationToken);
+            } while (headerLine is not null && string.IsNullOrWhiteSpace(headerLine));
+
+            if (headerLine is null)
             {
                 return new FileFormatReadResult { Success = true, Payload = new List<Dictionary<string, object?>>() };
             }

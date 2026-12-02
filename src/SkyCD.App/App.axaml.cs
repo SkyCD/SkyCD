@@ -73,9 +73,13 @@ public partial class App : Avalonia.Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             string? lastOpenedCatalogPath = null;
+            var databaseInitializationIsActive = false;
             try
             {
                 appServiceProvider = CreateAppServiceProvider();
+                databaseInitializationIsActive = true;
+                appServiceProvider.Resolve<DatabaseManager>();
+                databaseInitializationIsActive = false;
                 var optionsRepository = (AppOptionsDocumentRepository)appServiceProvider.Resolve<RepositoryManager>().For<AppOptionsDocument>();
                 var options = optionsRepository.GetOrCreateAppOptions();
                 ApplyPluginRepositorySources(appServiceProvider.Resolve<PluginCatalog>(),
@@ -119,12 +123,20 @@ public partial class App : Avalonia.Application
                 backgroundServicesStarted = StartBackgroundServicesAsync(backgroundServiceHost,
                     appServiceProvider.Resolve<ILogger<AppBackgroundServiceHost>>());
             }
-            catch (Exception exception) when (DatabaseRecoveryWindow.IsDatabaseFailure(exception))
+            catch (Exception exception) when (DatabaseRecoveryWindow.IsDatabaseFailure(
+                                                   exception, databaseInitializationIsActive))
             {
                 try { appServiceProvider?.Resolve<DatabaseManager>().GetDatabase().Dispose(); }
                 catch (Exception) { /* The database may never have opened. */ }
                 desktop.ShutdownMode = ShutdownMode.OnLastWindowClose;
                 desktop.MainWindow = new DatabaseRecoveryWindow(exception, lastOpenedCatalogPath);
+            }
+            catch (Exception exception)
+            {
+                try { appServiceProvider?.Dispose(); }
+                catch (Exception) { /* Startup failed; cleanup must not hide the visible error. */ }
+                desktop.ShutdownMode = ShutdownMode.OnLastWindowClose;
+                desktop.MainWindow = new StartupErrorWindow(exception);
             }
         }
 
