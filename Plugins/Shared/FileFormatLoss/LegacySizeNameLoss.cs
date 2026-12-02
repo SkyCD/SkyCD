@@ -4,7 +4,11 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
+#if SKYCD_APP_LEGACY_ENCODING
+using SkyCD.App.EncodingProfiles;
+#else
 using SkyCD.Plugin.EncodingProfiles;
+#endif
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 using SkyCD.SDK.Capabilities.FileFormats;
 
