@@ -26,6 +26,7 @@ namespace SkyCD.App.Tests;
 
 public sealed class SplitLegacyPathCaseCollisionTests
 {
+    private const string FileFolderLoss = "File paths also needed as folders on reopen";
     private const string NormalizedLoss = "Entries merged on reopen because paths normalize to the same name";
     private const string ReservedLoss = "Entry names changed by legacy path syntax";
     private const string CaseLoss = "Paths merged on reopen because their capitalization differs";
@@ -254,6 +255,74 @@ public sealed class SplitLegacyPathCaseCollisionTests
                 return Task.FromResult(false);
             }));
         Assert.False(Directory.Exists(output));
+    }
+
+    [Theory]
+    [InlineData("legacy-scd", ".scd")]
+    [InlineData("legacy-cscd", ".cscd")]
+    [InlineData("legacy-scd-binary", ".scd")]
+    public async Task SplitWarnsWhenAFilePathIsAlsoNeededByADescendantInTheSamePart(
+        string formatId, string extension)
+    {
+        using var workspace = new TestWorkspace();
+        using var catalog = await CreateCatalog(workspace, [
+            new CatalogDocument { Id = "item", Name = "branch", Size = 24 },
+            new CatalogDocument { Id = "child", Name = "child", ParentId = "directory", Size = 48 },
+            new CatalogDocument { Id = "directory", Name = "branch", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "other", Name = "other", Size = 96 }
+        ]);
+        var output = workspace.GetPath("together");
+        var planner = new SplitPlanner(catalog.SaveHost);
+        var request = Request(output, formatId, extension, 2);
+        await Assert.ThrowsAsync<OperationCanceledException>(() => planner.SplitAsync(catalog.Entries, request,
+            preview => Confirm(preview, false)));
+        Assert.False(Directory.Exists(output));
+
+        using var cancellation = new CancellationTokenSource();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => planner.SplitAsync(catalog.Entries, request,
+            preview =>
+            {
+                cancellation.Cancel();
+                return Confirm(preview, true);
+            }, cancellationToken: cancellation.Token));
+        Assert.False(Directory.Exists(output));
+
+        var result = await planner.SplitAsync(catalog.Entries, request, preview => Confirm(preview, true));
+        Assert.Equal(2, result.Parts.Count);
+        var opened = await new CatalogLoadService(catalog.Formats).LoadAsync(result.Parts[0].Path,
+            (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>(_ => { }));
+        var child = Assert.Single(opened, entry => entry.Name == "child");
+        var parent = Assert.Single(opened, entry => entry.Id == child.ParentId);
+        if (formatId == "legacy-scd-binary")
+        {
+            Assert.Equal(CatalogDocumentType.Folder, parent.Type);
+            Assert.EndsWith("branch", parent.Name);
+            Assert.DoesNotContain(opened, entry => entry.Name == "branch" && entry.Type == CatalogDocumentType.File);
+        }
+        else
+        {
+            Assert.Equal("branch", parent.Name);
+            Assert.Equal(CatalogDocumentType.File, parent.Type);
+            Assert.Equal(24L, parent.Size);
+            Assert.Equal(0L, parent.ChildrenCount);
+        }
+
+        var separated = await planner.SplitAsync(catalog.Entries,
+            Request(workspace.GetPath("separate"), formatId, extension, 1), preview =>
+            {
+                Assert.DoesNotContain(preview.FormatLosses, item => item.Name == FileFolderLoss);
+                return Task.FromResult(true);
+            });
+        Assert.Equal(4, separated.Parts.Count);
+
+        static Task<bool> Confirm(SplitDataLossPreview preview, bool accept)
+        {
+            var loss = Assert.Single(preview.FormatLosses, item => item.Name == FileFolderLoss);
+            Assert.Equal(1, loss.AffectedCount);
+            Assert.Contains("branch", loss.Sample);
+            Assert.DoesNotContain(preview.FormatLosses, item => item.Name == NormalizedLoss);
+            return Task.FromResult(accept);
+        }
     }
 
     private static Task<bool> NoCaseCollision(SplitDataLossPreview preview)

@@ -14,6 +14,8 @@ internal sealed class LegacyPathCaseCollisions
     private string? sample;
     private int normalizedAffected;
     private string? normalizedSample;
+    private int fileFolderAffected;
+    private string? fileFolderSample;
 
     internal static bool SupportsFormat(string formatId) =>
         formatId.ToLowerInvariant() is "legacy-scd" or "legacy-cscd" or "legacy-scd-binary";
@@ -21,10 +23,11 @@ internal sealed class LegacyPathCaseCollisions
     public void AddPart(IEnumerable<Dictionary<string, object?>> rows, string formatId,
         CancellationToken cancellationToken)
     {
+        List<LegacyRowEntry> projected;
         List<LegacyDecodedPath> paths;
         try
         {
-            var projected = LegacyRowPaths.Build(rows,
+            projected = LegacyRowPaths.Build(rows,
                 omitCatalogLibraryRoot: formatId.Equals("legacy-cscd", StringComparison.OrdinalIgnoreCase));
             paths = LegacyDecodedPaths.Read(projected, formatId, cancellationToken).ToList();
         }
@@ -36,7 +39,7 @@ internal sealed class LegacyPathCaseCollisions
 
         var byComponent = new Dictionary<(PathNode? Parent, string FoldedName), PathNode>();
         var nodes = new List<PathNode>();
-        var leaves = new List<(PathNode Node, int SourceIndex)>(paths.Count);
+        var leaves = new List<(PathNode Node, int SourceIndex, string? FilePath)>(paths.Count);
         var exactTerminals = new Dictionary<(PathNode Node, string Spelling), HashSet<int>>();
         foreach (var row in paths)
         {
@@ -45,6 +48,11 @@ internal sealed class LegacyPathCaseCollisions
             var components = GetIdentityParts(row.Path.Trim()).ToArray();
             foreach (var (spelling, identity) in components)
             {
+                if (parent is not null)
+                {
+                    parent.HasChildren = true;
+                }
+
                 var key = (parent, identity);
                 if (!byComponent.TryGetValue(key, out var node))
                 {
@@ -63,7 +71,10 @@ internal sealed class LegacyPathCaseCollisions
 
             if (parent is not null && row.SourceIndex is { } sourceIndex)
             {
-                leaves.Add((parent, sourceIndex));
+                var filePath = !projected[sourceIndex].IsDirectory &&
+                    !LegacyImportPathIdentity.TryGetHttpsUri(row.Path.Trim(), out _)
+                    ? projected[sourceIndex].Path : null;
+                leaves.Add((parent, sourceIndex, filePath));
                 // Filesystem components contain no slash. HTTPS always has one canonical
                 // resource component below its canonical host.
                 var exactPath = string.Join('/', components.Select(component => component.Spelling));
@@ -96,6 +107,18 @@ internal sealed class LegacyPathCaseCollisions
             }
         }
 
+        var fileFolderSources = new HashSet<int>();
+        foreach (var leaf in leaves)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (leaf.Node.HasChildren && leaf.FilePath is { } filePath &&
+                fileFolderSources.Add(leaf.SourceIndex))
+            {
+                fileFolderSample ??= filePath;
+            }
+        }
+
+        fileFolderAffected += fileFolderSources.Count;
         normalizedAffected += normalizedSources.Count;
         affected += leaves.Where(leaf => leaf.Node.IsAliased && !normalizedSources.Contains(leaf.SourceIndex))
             .Select(leaf => leaf.SourceIndex).Distinct().Count();
@@ -114,6 +137,12 @@ internal sealed class LegacyPathCaseCollisions
         {
             items.Add(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
                 LegacyCaseLossNames.NormalizedPathCollision, normalizedAffected, normalizedSample));
+        }
+
+        if (fileFolderAffected > 0)
+        {
+            items.Add(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
+                LegacyCaseLossNames.FileFolderConflict, fileFolderAffected, fileFolderSample));
         }
 
         return items;
@@ -140,5 +169,6 @@ internal sealed class LegacyPathCaseCollisions
         public PathNode? Parent { get; } = parent;
         public string Spelling { get; } = spelling;
         public bool IsAliased { get; set; }
+        public bool HasChildren { get; set; }
     }
 }
