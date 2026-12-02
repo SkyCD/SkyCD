@@ -19,6 +19,7 @@ public partial class AddingProgressWindow : Window
     public AddingProgressWindow()
     {
         InitializeComponent();
+        Opened += (_, _) => ReportTaskbarProgress();
         Closing += (_, e) =>
         {
             if (DataContext is AddingProgressDialogViewModel vm)
@@ -62,7 +63,6 @@ public partial class AddingProgressWindow : Window
         if (subscribedProgressVm is not null)
         {
             subscribedProgressVm.PropertyChanged += OnProgressViewModelPropertyChanged;
-            ReportTaskbarProgress();
         }
     }
 
@@ -80,12 +80,17 @@ public partial class AddingProgressWindow : Window
             subscribedProgressVm = null;
         }
 
+        ClearTaskbarProgress();
+
+        base.OnClosed(e);
+    }
+
+    internal void ClearTaskbarProgress()
+    {
         if (OperatingSystem.IsWindows())
         {
             WindowsTaskbarProgress.Clear(TaskbarWindowHandle);
         }
-
-        base.OnClosed(e);
     }
 
     private void OnLogEntriesChanged(object? sender, NotifyCollectionChangedEventArgs e) => RequestScrollToEnd();

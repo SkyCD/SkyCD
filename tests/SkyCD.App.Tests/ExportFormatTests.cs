@@ -136,6 +136,32 @@ public sealed class ExportFormatTests
     }
 
     [Fact]
+    public async Task DesktopXmlExportsIncludeEntryProperties()
+    {
+        const string dimensions = "4000 × 3000";
+        var service = new CatalogSaveService(new FileFormatManager(
+            [new XmlListExportPlugin(), new XmlCatalogExportPlugin()]));
+        using var workspace = new TestWorkspace();
+        var documents = BuildDocuments();
+        documents[1].Properties["Dimensions"] = dimensions;
+
+        var list = workspace.GetPath("list.xml");
+        var catalog = workspace.GetPath("catalog.xml");
+        await service.ExportAsync(list, "skycd-xml-list", documents, []);
+        await service.ExportAsync(catalog, "skycd-xml-catalog", documents, []);
+
+        var listXml = XDocument.Load(list);
+        var catalogXml = XDocument.Load(catalog);
+        Assert.Equal(dimensions, Assert.Single(listXml.Descendants("Dimensions")).Value);
+        Assert.Empty(listXml.Descendants("properties"));
+        var metadata = Assert.Single(catalogXml.Descendants("Metadata"),
+            item => (string?)item.Attribute("Name") == "Dimensions");
+        Assert.Equal(dimensions, (string?)metadata.Attribute("Value"));
+        Assert.DoesNotContain(catalogXml.Descendants("Metadata"),
+            item => (string?)item.Attribute("Name") == "properties");
+    }
+
+    [Fact]
     public async Task DesktopXmlListExportWritesOneSizePerItem()
     {
         var service = new CatalogSaveService(new FileFormatManager([new XmlListExportPlugin()]));

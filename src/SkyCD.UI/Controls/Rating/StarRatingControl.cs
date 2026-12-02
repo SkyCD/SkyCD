@@ -75,6 +75,7 @@ public class StarRatingControl : Control, IRangeValueProvider
             LogicalChildren.Add(cell);
         }
 
+        ActualThemeVariantChanged += (_, _) => InvalidateStars();
         UpdateAccessibility();
     }
 
@@ -259,6 +260,11 @@ public class StarRatingControl : Control, IRangeValueProvider
         }
 
         hoveredStar = next;
+        InvalidateStars();
+    }
+
+    private void InvalidateStars()
+    {
         foreach (var cell in cells)
         {
             cell.InvalidateVisual();
@@ -322,10 +328,7 @@ public class StarRatingControl : Control, IRangeValueProvider
         {
             hoveredStar = 0;
             UpdateAccessibility();
-            foreach (var cell in cells)
-            {
-                cell.InvalidateVisual();
-            }
+            InvalidateStars();
         }
         else if (change.Property == RatingNameProperty)
         {
@@ -397,7 +400,7 @@ public class StarRatingControl : Control, IRangeValueProvider
 
     internal IBrush HoverBrush => FindBrush("StarRatingHoverBrush", HoverColor);
 
-    internal IBrush OutlineBrush => this.FindResource("StarRatingEmptyBrush") as IBrush
+    internal IBrush OutlineBrush => this.FindResource(ActualThemeVariant, "StarRatingEmptyBrush") as IBrush
         ?? FindBrush("ThemeForegroundBrush", EmptyColor);
 
     internal static readonly Color FilledColor = Color.Parse("#E5B045");
@@ -407,7 +410,7 @@ public class StarRatingControl : Control, IRangeValueProvider
     internal static readonly Color EmptyColor = Color.Parse("#8A8F98");
 
     private IBrush FindBrush(string resourceKey, Color fallback) =>
-        this.FindResource(resourceKey) as IBrush ?? new SolidColorBrush(fallback);
+        this.FindResource(ActualThemeVariant, resourceKey) as IBrush ?? new SolidColorBrush(fallback);
 }
 
 /// <summary>

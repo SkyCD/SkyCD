@@ -87,6 +87,7 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <TreeView x:Name="MainTreeView"
+                      Classes="catalog-tree"
                       Grid.Column="0"
                       MinWidth="50"
                       ScrollViewer.HorizontalScrollBarVisibility="Disabled"

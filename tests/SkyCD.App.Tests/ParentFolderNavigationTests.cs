@@ -151,4 +151,34 @@ public class ParentFolderNavigationTests
         Assert.False(keyEventArgs.Handled);
         Assert.Equal("library", vm.SelectedTreeNode?.Key);
     }
+
+    [Theory]
+    [InlineData(Key.C)]
+    [InlineData(Key.V)]
+    public void MainWindow_ClipboardShortcutsLeaveTextBoxInputUnhandled(Key key)
+    {
+        var window = (MainWindow)RuntimeHelpers.GetUninitializedObject(typeof(MainWindow));
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
+        typeof(MainWindow).GetField("subscribedViewModel", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .SetValue(window, vm);
+
+        vm.SelectedTreeNode = vm.TreeNodes[0].Children.Single(node => node.Key == "movies");
+        vm.CopyCommand.Execute(ActivePane.Tree);
+        var status = vm.StatusText;
+        var keyEventArgs = new KeyEventArgs
+        {
+            RoutedEvent = InputElement.KeyDownEvent,
+            Key = key,
+            KeyModifiers = KeyModifiers.Control,
+            Source = new TextBox()
+        };
+
+        typeof(MainWindow).GetMethod("OnMainWindowKeyDown", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .Invoke(window, [window, keyEventArgs]);
+
+        Assert.False(keyEventArgs.Handled);
+        Assert.Equal(status, vm.StatusText);
+        var shortcut = Assert.Single(vm.TreeContextMenuItems, item => item.InputGesture == $"Ctrl+{key}");
+        Assert.Null(shortcut.HotKey);
+    }
 }

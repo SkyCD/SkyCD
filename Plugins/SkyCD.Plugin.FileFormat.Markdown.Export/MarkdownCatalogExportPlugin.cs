@@ -145,6 +145,8 @@ public sealed class MarkdownCatalogExportPlugin : IFileFormatPluginCapability, I
             .Replace("*", "\\*", StringComparison.Ordinal)
             .Replace("[", "\\[", StringComparison.Ordinal)
             .Replace("]", "\\]", StringComparison.Ordinal)
+            .Replace("<", "\\<", StringComparison.Ordinal)
+            .Replace(">", "\\>", StringComparison.Ordinal)
             .Replace("(", "\\(", StringComparison.Ordinal)
             .Replace(")", "\\)", StringComparison.Ordinal)
             .Replace("`", "\\`", StringComparison.Ordinal);

@@ -68,15 +68,16 @@ public sealed class PluginConfigurationManager(PluginManager pluginManager, Plug
 
         return RunAsync(pluginId, capability.GetType(), async token =>
         {
+            var settings = store.GetSettings(pluginId);
             var task = capability.CreatePageAsync(new PluginConfigurationRequest
             {
                 ConfigurationId = configurationId,
-                CurrentSettings = store.GetSettings(pluginId)
+                CurrentSettings = new Dictionary<string, string?>(settings, StringComparer.OrdinalIgnoreCase)
             }, token);
             try
             {
                 var page = await task.WaitAsync(token);
-                return new PluginConfigurationOutcome { Status = PluginConfigurationStatus.Succeeded, Page = page };
+                return new PluginConfigurationOutcome { Status = PluginConfigurationStatus.Succeeded, Page = page, Settings = settings };
             }
             catch (OperationCanceledException)
             {
@@ -108,7 +109,26 @@ public sealed class PluginConfigurationManager(PluginManager pluginManager, Plug
     /// </summary>
     public void SaveSettings(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string?>> settings)
     {
-        store.SaveBatch(settings);
+        _ = SaveSettings(settings, static () => true);
+    }
+
+    /// <summary>Persists a settings batch only when its deferred external settings commit succeeds.</summary>
+    public bool SaveSettings(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string?>> settings,
+        Func<bool> commitDeferredSettings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(commitDeferredSettings);
+        try
+        {
+            store.SaveBatch(settings, () =>
+            {
+                if (!commitDeferredSettings()) throw new PluginSettingsCommitRejectedException();
+            });
+        }
+        catch (PluginSettingsCommitRejectedException)
+        {
+            return false;
+        }
 
         foreach (var plugin in pluginManager.AvailablePlugins)
         {
@@ -119,6 +139,8 @@ public sealed class PluginConfigurationManager(PluginManager pluginManager, Plug
                 catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "configure", exception); }
             }
         }
+
+        return true;
     }
 
     /// <summary>Refreshes newly discovered enabled consumers after the host rebuilds runtime registrations.</summary>

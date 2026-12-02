@@ -34,7 +34,8 @@ namespace SkyCD.Cli;
 
 public sealed class CliHost(
     TextWriter stdout,
-    TextWriter stderr)
+    TextWriter stderr,
+    IReadOnlyCollection<Assembly>? bundledAssemblies = null)
 {
     private sealed record SystemCommandNamespace(
         string BasePath,
@@ -49,7 +50,6 @@ public sealed class CliHost(
     private static readonly Lock ConsoleRedirectLock = new();
     private static readonly Lock PluginRuntimeLock = new();
 
-    private readonly OutputTrackingTextWriter trackedStdout = new(stdout);
     private readonly JsonSerializerOptions jsonOptions = new()
     {
         WriteIndented = true
@@ -63,8 +63,6 @@ public sealed class CliHost(
         pluginManagerOverride = pluginManager;
     }
 
-    internal TextWriter Stdout => trackedStdout;
-    internal TextWriter Stderr => stderr;
     internal JsonSerializerOptions JsonOptions => jsonOptions;
 
     public Task<CliRunResult> TryRunAsync(string[] args, CancellationToken cancellationToken = default) =>
@@ -89,7 +87,7 @@ public sealed class CliHost(
 
         if (requiredCommandPath is null && routedTokens.Count == 1 && IsVersionToken(routedTokens[0]))
         {
-            await trackedStdout.WriteLineAsync(GetVersionText());
+            await stdout.WriteLineAsync(GetVersionText());
             return new CliRunResult { Handled = true, ExitCode = CliExitCodes.Success };
         }
 
@@ -137,6 +135,11 @@ public sealed class CliHost(
                     .GetAwaiter()
                     .GetResult();
                 var hostVersionProvider = ServiceProvider.Resolve<HostVersionProvider>();
+                foreach (var assembly in bundledAssemblies ?? [])
+                {
+                    pluginManager.RegisterBundledAssembly(assembly);
+                }
+
                 pluginManager.Discover(pluginPath ?? string.Empty, hostVersionProvider.Current);
                 ServiceProvider.ReregisterPluginsService();
                 ServiceProvider.Resolve<PluginConfigurationManager>().RefreshConsumers();
@@ -185,7 +188,7 @@ public sealed class CliHost(
                 CliCommandExecutionContextScope.Current = context;
                 var exitCode = await ExecuteContributionCommandAsync(
                     ConsoleRedirectLock,
-                    trackedStdout,
+                    stdout,
                     stderr,
                     jsonOptions,
                     pluginCommand,
@@ -200,6 +203,14 @@ public sealed class CliHost(
             }
         }
 
+        if (requiredCommandPath is null &&
+            routedTokens.TakeWhile(token => token != "--").Any(IsHelpToken))
+        {
+            await stderr.WriteLineAsync(
+                $"Help is unavailable for '{routedTokens[0]}'. Check the command name and whether its plugin is enabled.");
+            return new CliRunResult { Handled = true, ExitCode = CliExitCodes.InvalidArguments };
+        }
+
         return new CliRunResult { Handled = false, ExitCode = CliExitCodes.Success };
     }
 
@@ -211,7 +222,7 @@ public sealed class CliHost(
 
     internal static string? TryReadPluginPathFromAppSettings(IResolverContext resolver)
     {
-        return ResolveInstalledPluginPath();
+        return ResolveInstalledPluginPath(AppContext.BaseDirectory);
     }
 
     private static IContainer CreateCliExecutionServiceProvider()
@@ -250,7 +261,7 @@ public sealed class CliHost(
                 CommandInstance: new RootCommand());
             return await ExecuteContributionCommandAsync(
                 ConsoleRedirectLock,
-                trackedStdout,
+                stdout,
                 stderr,
                 jsonOptions,
                 systemContribution,
@@ -544,21 +555,35 @@ public sealed class CliHost(
         return $"SkyCD {version}";
     }
 
-    private static string? ResolveInstalledPluginPath()
+    internal static string? ResolveInstalledPluginPath(string baseDirectory)
     {
-        var current = new DirectoryInfo(AppContext.BaseDirectory);
-        while (current is not null)
+        var applicationDirectory = new DirectoryInfo(baseDirectory);
+        var deployed = Path.Combine(applicationDirectory.FullName, "Plugins");
+        if (Directory.Exists(deployed))
+        {
+            return deployed;
+        }
+
+        string? nearest = null;
+        for (var current = applicationDirectory.Parent; current is not null; current = current.Parent)
         {
             var candidate = Path.Combine(current.FullName, "Plugins");
-            if (Directory.Exists(candidate))
+            if (!Directory.Exists(candidate))
+            {
+                continue;
+            }
+
+            // In a source build, the solution's Plugins directory contains the project outputs.
+            // A closer source folder such as src/SkyCD.App/Plugins only holds app code.
+            if (File.Exists(Path.Combine(current.FullName, "SkyCD.slnx")))
             {
                 return candidate;
             }
 
-            current = current.Parent;
+            nearest ??= candidate;
         }
 
-        return null;
+        return nearest;
     }
 
     private static async Task<CliExitCodes> ExecuteContributionCommandAsync(
@@ -571,9 +596,10 @@ public sealed class CliHost(
         bool jsonOutput,
         CancellationToken cancellationToken)
     {
-        var outputCountBeforeExecution = GetOutputCount(stdout);
+        var commandOutput = jsonOutput ? new CommandOutputWriter(stdout) : null;
         var executionResult = await ExecuteWithTimeoutAsync(
-            token => InvokeContributionCommandAsync(consoleRedirectLock, stdout, stderr, command, pluginArgs, jsonOutput, token),
+            token => InvokeContributionCommandAsync(
+                consoleRedirectLock, commandOutput ?? stdout, stderr, command, pluginArgs, jsonOutput, token),
             cancellationToken);
 
         if (!executionResult.Success)
@@ -582,11 +608,7 @@ public sealed class CliHost(
             return executionResult.ExitCode;
         }
 
-        if (!string.IsNullOrWhiteSpace(executionResult.Output))
-        {
-            await stdout.WriteLineAsync(executionResult.Output);
-        }
-        else if (jsonOutput && GetOutputCount(stdout) == outputCountBeforeExecution)
+        if (commandOutput is { HasWritten: false })
         {
             await stdout.WriteJsonAsync(new
             {
@@ -638,18 +660,18 @@ public sealed class CliHost(
                 ? (CliExitCodes)exitCode
                 : CliExitCodes.InvalidArguments;
             return mappedExitCode == CliExitCodes.Success
-                ? new ContributionCommandExecutionResult(true, null, null, mappedExitCode)
-                : new ContributionCommandExecutionResult(false, null, $"Plugin command returned {mappedExitCode}.",
+                ? new ContributionCommandExecutionResult(true, null, mappedExitCode)
+                : new ContributionCommandExecutionResult(false, $"Plugin command returned {mappedExitCode}.",
                     mappedExitCode);
         }
         catch (TargetInvocationException exception)
         {
-            return new ContributionCommandExecutionResult(false, null,
+            return new ContributionCommandExecutionResult(false,
                 exception.InnerException?.Message ?? exception.Message, CliExitCodes.CommandFailed);
         }
         catch (Exception exception)
         {
-            return new ContributionCommandExecutionResult(false, null, exception.Message, CliExitCodes.CommandFailed);
+            return new ContributionCommandExecutionResult(false, exception.Message, CliExitCodes.CommandFailed);
         }
     }
 
@@ -666,12 +688,12 @@ public sealed class CliHost(
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return new ContributionCommandExecutionResult(false, null, "Plugin CLI handler timed out after 5 seconds.",
+            return new ContributionCommandExecutionResult(false, "Plugin CLI handler timed out after 5 seconds.",
                 CliExitCodes.CommandFailed);
         }
         catch (Exception exception)
         {
-            return new ContributionCommandExecutionResult(false, null, exception.Message, CliExitCodes.CommandFailed);
+            return new ContributionCommandExecutionResult(false, exception.Message, CliExitCodes.CommandFailed);
         }
     }
 
@@ -721,113 +743,6 @@ public sealed class CliHost(
         return canonical;
     }
 
-    private static long GetOutputCount(TextWriter writer) =>
-        writer is OutputTrackingTextWriter trackingWriter ? trackingWriter.WriteCount : 0;
-
-    private sealed class OutputTrackingTextWriter(TextWriter innerWriter) : TextWriter
-    {
-        private long writeCount;
-
-        public override System.Text.Encoding Encoding => innerWriter.Encoding;
-
-        public long WriteCount => Interlocked.Read(ref writeCount);
-
-        public override void Write(char value)
-        {
-            innerWriter.Write(value);
-            Interlocked.Increment(ref writeCount);
-        }
-
-        public override void Write(string? value)
-        {
-            innerWriter.Write(value);
-            if (!string.IsNullOrEmpty(value))
-            {
-                Interlocked.Add(ref writeCount, value.Length);
-            }
-        }
-
-        public override void Write(char[] buffer, int index, int count)
-        {
-            innerWriter.Write(buffer, index, count);
-            Interlocked.Add(ref writeCount, count);
-        }
-
-        public override void Write(ReadOnlySpan<char> buffer)
-        {
-            innerWriter.Write(buffer);
-            Interlocked.Add(ref writeCount, buffer.Length);
-        }
-
-        public override void WriteLine()
-        {
-            innerWriter.WriteLine();
-            Interlocked.Increment(ref writeCount);
-        }
-
-        public override void WriteLine(string? value)
-        {
-            innerWriter.WriteLine(value);
-            Interlocked.Add(ref writeCount, (value?.Length ?? 0) + 1);
-        }
-
-        public override Task WriteAsync(char value)
-        {
-            Interlocked.Increment(ref writeCount);
-            return innerWriter.WriteAsync(value);
-        }
-
-        public override Task WriteAsync(string? value)
-        {
-            if (!string.IsNullOrEmpty(value))
-            {
-                Interlocked.Add(ref writeCount, value.Length);
-            }
-
-            return innerWriter.WriteAsync(value);
-        }
-
-        public override Task WriteAsync(char[] buffer, int index, int count)
-        {
-            Interlocked.Add(ref writeCount, count);
-            return innerWriter.WriteAsync(buffer, index, count);
-        }
-
-        public override Task WriteAsync(ReadOnlyMemory<char> buffer, CancellationToken cancellationToken = default)
-        {
-            Interlocked.Add(ref writeCount, buffer.Length);
-            return innerWriter.WriteAsync(buffer, cancellationToken);
-        }
-
-        public override Task WriteLineAsync()
-        {
-            Interlocked.Increment(ref writeCount);
-            return innerWriter.WriteLineAsync();
-        }
-
-        public override Task WriteLineAsync(string? value)
-        {
-            Interlocked.Add(ref writeCount, (value?.Length ?? 0) + 1);
-            return innerWriter.WriteLineAsync(value);
-        }
-
-        public override Task WriteLineAsync(char[] buffer, int index, int count)
-        {
-            Interlocked.Add(ref writeCount, count + 1);
-            return innerWriter.WriteLineAsync(buffer, index, count);
-        }
-
-        public override Task WriteLineAsync(ReadOnlyMemory<char> buffer, CancellationToken cancellationToken = default)
-        {
-            Interlocked.Add(ref writeCount, buffer.Length + 1);
-            return innerWriter.WriteLineAsync(buffer, cancellationToken);
-        }
-
-        public override void Flush() => innerWriter.Flush();
-
-        public override Task FlushAsync() => innerWriter.FlushAsync();
-    }
-
     internal static AppRunner CreateContributionRunner(object commandInstance) =>
         new AppRunner(commandInstance.GetType(), new AppSettings(), new Resources())
             .UseDependencyResolver(new CliContributionDependencyResolver(commandInstance));
@@ -852,7 +767,6 @@ public sealed class CliHost(
 
     private sealed record ContributionCommandExecutionResult(
         bool Success,
-        string? Output,
         string? Error,
         CliExitCodes ExitCode);
 }
