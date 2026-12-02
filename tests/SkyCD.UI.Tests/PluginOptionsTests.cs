@@ -697,6 +697,30 @@ public sealed class PluginOptionsTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task Save_DoesNotPersistPluginSettingsWhenDeferredCommitFails()
+    {
+        store.SaveSettings(TestPluginId, new Dictionary<string, string?>
+        {
+            ["value"] = "previously saved",
+            ["unrelated"] = "kept"
+        });
+        using var vm = CreateViewModel();
+        var page = TestCategory(vm).PluginPage!;
+        await page.LoadAsync();
+        Assert.IsType<TextBox>(page.Content).Text = "draft value";
+        var deferred = new DeferredSettingsView { CommitError = "The deferred save failed." };
+        page.Content = deferred;
+
+        await vm.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.False(vm.DialogAccepted);
+        Assert.Equal(TestCategory(vm).Id, vm.SelectedSettingCategory?.Id);
+        Assert.Equal(1, deferred.CommitCount);
+        Assert.Equal("previously saved", store.GetSettings(TestPluginId)["value"]);
+        Assert.Equal("kept", store.GetSettings(TestPluginId)["unrelated"]);
+    }
+
+    [AvaloniaFact]
     public async Task Save_PersistedCatalogEditsFollowOtherDeferredSettings()
     {
         using var vm = CreateViewModel();
