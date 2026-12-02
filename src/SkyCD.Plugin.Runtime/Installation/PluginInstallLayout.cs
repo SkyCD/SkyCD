@@ -7,7 +7,7 @@ namespace SkyCD.Plugin.Runtime.Installation;
 /// Location rules for catalog-owned plugin folders and the bounded staging area.
 /// </summary>
 /// <remarks>
-/// Plugin root layout (assembly discovery scans every folder recursively):
+/// Plugin root layout (assembly discovery skips Marketplace working folders):
 /// <code>
 /// &lt;plugin root&gt;/&lt;plugin id&gt;/                    install folder of one catalog plugin
 /// &lt;plugin root&gt;/&lt;plugin id&gt;/.skycd-install.json    receipt; marks the folder as catalog-owned
