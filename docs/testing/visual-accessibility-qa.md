@@ -80,6 +80,10 @@ The Windows 11 build 26300 Release checkout passed all seven targeted contribute
 
 The Windows 11 build 26300 Release checkout passed all 44 targeted dialog, Add To List and Advanced Find tests. The headless tests sent keyboard input to the actual hosted windows. In Advanced Find, Enter on a focused result opened that result, while Escape dismissed the modal. Add To List now declares OK as its default action and Cancel as its Escape action. Enter accepted a valid title and left the empty-title modal open. Escape dismissed the invalid draft. Both dialogs restored focus to the previously focused owner field after closing. Native modal keyboard testing and tab-order coverage remain open.
 
+## Add To List folder tab order
+
+The Windows 11 build 26300 Release checkout passed all three targeted folder accessibility tests. In the headless From Folder form, Tab moved from the media name to the folder path and then to Browse, which entered the keyboard focus-visible state. Shift+Tab traversed the same controls in reverse. This verifies the actual dialog controls and Avalonia focus state. Native focus-ring appearance and the remaining dialogs' tab order remain open.
+
 ## Earlier desktop and package evidence
 
 The earlier partial passes cover [Windows dark-theme findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329819618), [Lithuanian layout findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7328283584) and [cross-publish results](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329270015). These were recorded against older commits. The Windows visual findings reference locally retained screenshots. The cross-publish verified binaries for Windows, Linux and macOS from a Windows host. Native Linux and macOS validation is still open.

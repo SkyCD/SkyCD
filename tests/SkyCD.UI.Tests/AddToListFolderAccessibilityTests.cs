@@ -2,7 +2,10 @@ using System.Globalization;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Threading;
 using SkyCD.App.Views;
 using SkyCD.Presentation.Scanning;
@@ -14,6 +17,39 @@ namespace SkyCD.UI.Tests;
 
 public sealed class AddToListFolderAccessibilityTests
 {
+    [AvaloniaFact]
+    public void TabAndShiftTabReachTheFolderPickerInFormOrder()
+    {
+        using var viewModel = new AddToListDialogViewModel(initialSourceMode: AddToListSourceMode.Folder);
+        var window = new AddToListWindow { DataContext = viewModel };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var name = window.FindControl<TextBox>("MediaNameTextBox")!;
+            var path = window.FindControl<TextBox>("FolderPathTextBox")!;
+            var browse = window.FindControl<Button>("BrowseFolderButton")!;
+            Assert.True(name.Focus());
+
+            window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            Assert.Same(path, window.FocusManager?.GetFocusedElement());
+
+            window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            Assert.Same(browse, window.FocusManager?.GetFocusedElement());
+            Assert.Contains(":focus-visible", browse.Classes);
+
+            window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.Shift);
+            Assert.Same(path, window.FocusManager?.GetFocusedElement());
+
+            window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.Shift);
+            Assert.Same(name, window.FocusManager?.GetFocusedElement());
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData("en", "Select full name for selected media:", "Select Folder:", "Browse for folder",
         "Folder path is required for folder source.")]
