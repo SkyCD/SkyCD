@@ -12,6 +12,11 @@ $hostFilters = @{
     'SkyCD.Plugin.Sample.Menu' = 'SampleMenuPluginTests'
     'SkyCD.Plugin.Sample.Modal' = 'SampleModalPluginTests'
     'SkyCD.Plugin.Feature.WebBrowser' = 'WebBrowserMenuPluginTests'
+    'SkyCD.Plugin.FileFormat.Access.Export' = 'AccessListExportTests|FullyQualifiedName~ExportFormatTests'
+    'SkyCD.Plugin.FileFormat.Html.Export' = 'HtmlCatalogExportPluginTests'
+    'SkyCD.Plugin.FileFormat.Markdown.Export' = 'MarkdownCatalogExportPluginTests'
+    'SkyCD.Plugin.FileFormat.PlainText.Export' = 'PlainTextListExportTests'
+    'SkyCD.Plugin.FileFormat.Xml.Export' = 'XmlExportTests'
 }
 
 if (-not $hostFilters.ContainsKey($pluginId) -or [IO.Path]::GetExtension($pluginPath) -ne '.csproj') {
@@ -22,6 +27,11 @@ $hostRoot = Resolve-Path (Join-Path $PSScriptRoot '../../..')
 $properties = @("-p:SkyCdStandalonePluginId=$pluginId", "-p:SkyCdStandalonePluginProject=$pluginPath")
 $testProjects = [ordered]@{
     'SkyCD.Plugin.Host.Tests' = $hostFilters[$pluginId]
+}
+if ($pluginId.StartsWith('SkyCD.Plugin.FileFormat.')) {
+    $testProjects.Clear()
+    $testProject = if ($pluginId -eq 'SkyCD.Plugin.FileFormat.Access.Export') { 'SkyCD.App.Tests' } else { "$pluginId.Tests" }
+    $testProjects[$testProject] = $hostFilters[$pluginId]
 }
 if ($pluginId -eq 'SkyCD.Plugin.Sample.Config') {
     $testProjects['SkyCD.UI.Tests'] = 'PluginOptionsTests'

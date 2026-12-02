@@ -11,16 +11,11 @@
         <Project Path="Plugins/SkyCD.Plugin.Feature.Loans/SkyCD.Plugin.Feature.Loans.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Feature.Locations/SkyCD.Plugin.Feature.Locations.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Feature.Split/SkyCD.Plugin.Feature.Split.csproj"/>
-        <Project Path="Plugins/SkyCD.Plugin.FileFormat.Access.Export/SkyCD.Plugin.FileFormat.Access.Export.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.FileFormat.Csv/SkyCD.Plugin.FileFormat.Csv.csproj"/>
-        <Project Path="Plugins/SkyCD.Plugin.FileFormat.Html.Export/SkyCD.Plugin.FileFormat.Html.Export.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.FileFormat.Json/SkyCD.Plugin.FileFormat.Json.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.FileFormat.LegacySkyCD/SkyCD.Plugin.FileFormat.LegacySkyCD.csproj"/>
-        <Project Path="Plugins/SkyCD.Plugin.FileFormat.Markdown.Export/SkyCD.Plugin.FileFormat.Markdown.Export.csproj"/>
-        <Project Path="Plugins/SkyCD.Plugin.FileFormat.PlainText.Export/SkyCD.Plugin.FileFormat.PlainText.Export.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.FileFormat.Toml/SkyCD.Plugin.FileFormat.Toml.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.FileFormat.Xml/SkyCD.Plugin.FileFormat.Xml.csproj"/>
-        <Project Path="Plugins/SkyCD.Plugin.FileFormat.Xml.Export/SkyCD.Plugin.FileFormat.Xml.Export.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.FileFormat.Yaml/SkyCD.Plugin.FileFormat.Yaml.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Metadata.AniDb/SkyCD.Plugin.Metadata.AniDb.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Metadata.AnimeNewsNetwork/SkyCD.Plugin.Metadata.AnimeNewsNetwork.csproj"/>

@@ -1,5 +1,7 @@
 # Microsoft Access list export
 
+The exporter is maintained in [SkyCD.Plugin.FileFormat.Access.Export](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.Access.Export).
+
 The assembly-discovered `skycd-access-list` capability is export-only for `.mdb`.
 It creates a Jet 4-compatible database with one user table, `ItemList`, on Windows,
 macOS and Linux. No Microsoft Access installation, ACE/Jet OLE DB provider, ADOX,
