@@ -20,11 +20,16 @@ internal static class LegacyCatalogLine
 
     public static void ValidateForWrite(
         IEnumerable<(string Path, long? SizeBytes)> entries,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool rejectNullCharacters = false)
     {
         foreach (var (path, sizeBytes) in entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (rejectNullCharacters && path.Contains('\0'))
+            {
+                throw new LegacyNullPathException();
+            }
             if (IsComment(path) && IsComment(Format(path, sizeBytes)))
             {
                 throw new LegacyCommentPathException(path);

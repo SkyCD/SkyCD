@@ -226,7 +226,7 @@ public partial class MainWindow : Window
             var appOptions = LoadAppOptions();
             subscribedViewModel.IsBackgroundMediaSyncEnabled = appOptions.IsBackgroundMediaSyncEnabled;
             subscribedViewModel.LoadToolbarLayout(appOptions.Toolbar, appOptions.ActiveToolbarId, appOptions.PluginToolbarLayouts,
-                appOptions.VisibleToolbarIds, appOptions.TopToolbarIds, appOptions.BottomToolbarIds);
+                appOptions.VisibleToolbarIds, appOptions.TopToolbarIds, appOptions.BottomToolbarIds, appOptions.ToolbarPositions);
             PushFileFormatAvailability();
             UpdateWindowTitle();
         }

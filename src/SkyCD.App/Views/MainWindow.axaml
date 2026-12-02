@@ -4,6 +4,7 @@
         xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
         xmlns:ct="clr-namespace:SkyCD.UI.Controls.Toolbars;assembly=SkyCD.UI"
         xmlns:cl="clr-namespace:SkyCD.UI.Controls.Lists;assembly=SkyCD.UI"
+        xmlns:views="using:SkyCD.App.Views"
         xmlns:cs="clr-namespace:SkyCD.UI.Controls.StatusBar;assembly=SkyCD.UI"
         xmlns:search="clr-namespace:SkyCD.UI.Controls.SearchTextBox;assembly=SkyCD.UI"
         xmlns:converters="clr-namespace:SkyCD.App.Converters"
@@ -65,9 +66,9 @@
                       ItemContainerTheme="{StaticResource AppMenuItemTheme}" />
         </Menu>
 
-        <WrapPanel x:Name="TopToolbarDock" DockPanel.Dock="Top">
+        <ct:ToolbarDockPanel x:Name="TopToolbarDock" DockPanel.Dock="Top">
             <ct:ClassicToolbar x:Name="MainToolbar" />
-        </WrapPanel>
+        </ct:ToolbarDockPanel>
 
         <cs:StatusBar x:Name="MainStatusBar"
                       DockPanel.Dock="Bottom"
@@ -78,7 +79,7 @@
                       IsProgressVisible="{Binding IsProgressVisible}"
                       ProgressValue="{Binding ProgressValue}" />
 
-        <WrapPanel x:Name="BottomToolbarDock" DockPanel.Dock="Bottom" />
+        <ct:ToolbarDockPanel x:Name="BottomToolbarDock" DockPanel.Dock="Bottom" />
 
         <Grid x:Name="MainLayoutGrid" RowDefinitions="*" IsEnabled="{Binding IsCatalogInteractionEnabled}">
             <Grid.ColumnDefinitions>
@@ -86,47 +87,55 @@
                 <ColumnDefinition Width="3" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <TreeView x:Name="MainTreeView"
+            <views:CatalogTreeView x:Name="MainTreeView"
                       Classes="catalog-tree"
                       Grid.Column="0"
                       MinWidth="50"
                       ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                       ScrollViewer.VerticalScrollBarVisibility="Auto"
-                      ItemsSource="{Binding TreeNodes}"
+                      Roots="{Binding TreeNodes}"
+                      IndentStep="{DynamicResource SkySpaceMd}"
+                      AutoScrollToSelectedItem="True"
                       SelectedItem="{Binding SelectedTreeNode}"
                       ContextRequested="OnTreeContextRequested"
                       GotFocus="OnTreeGotFocus"
                       PointerPressed="OnTreePointerPressed">
-                <TreeView.Styles>
-                    <Style Selector="TreeViewItem" x:DataType="vm:BrowserTreeNode">
-                        <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
-                    </Style>
-                </TreeView.Styles>
-                <TreeView.ItemTemplate>
-                    <TreeDataTemplate x:DataType="vm:BrowserTreeNode" ItemsSource="{Binding Children}">
-                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}" ToolTip.Tip="{Binding Title}">
-                            <Image Width="16" Height="16"
-                                   VerticalAlignment="Center"
-                                   Source="{Binding IconGlyph, Converter={StaticResource IconConverter}}" />
-                            <TextBlock Text="{Binding Title}" VerticalAlignment="Center"
-                                       IsVisible="{Binding !IsRenaming}" />
-                            <TextBox Classes="rename-editor"
-                                     Classes.invalid="{Binding HasRenameError}"
-                                     Text="{Binding RenameText, Mode=TwoWay}"
-                                     IsVisible="{Binding IsRenaming}"
-                                     VerticalAlignment="Center"
-                                     ToolTip.Tip="{Binding RenameError}"
-                                     AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Rename}}"
-                                     KeyDown="OnRenameEditorKeyDown"
-                                     LostFocus="OnRenameEditorLostFocus" />
-                            <TextBlock Text="{Binding DecorationIndicator}" FontSize="{DynamicResource SkyFontCaption}" Opacity="0.8" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </TreeDataTemplate>
-                </TreeView.ItemTemplate>
-                <TreeView.ContextMenu>
+                <views:CatalogTreeView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:BrowserTreeNode">
+                        <Grid ColumnDefinitions="Auto,*" Margin="{Binding $parent[views:CatalogTreeItem].Indent}">
+                            <Panel Width="{DynamicResource SkyIconSize}">
+                                <ToggleButton Classes="catalog-tree-chevron"
+                                              IsVisible="{Binding CanExpand}"
+                                              IsChecked="{Binding IsExpanded, Mode=TwoWay}"
+                                              Focusable="False"
+                                              AutomationProperties.AccessibilityView="Raw">
+                                    <TextBlock Classes="catalog-tree-chevron-glyph" Text="›" />
+                                </ToggleButton>
+                            </Panel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}" ToolTip.Tip="{Binding Title}">
+                                <Image Width="16" Height="16"
+                                       VerticalAlignment="Center"
+                                       Source="{Binding IconGlyph, Converter={StaticResource IconConverter}}" />
+                                <TextBlock Text="{Binding Title}" VerticalAlignment="Center"
+                                           IsVisible="{Binding !IsRenaming}" />
+                                <TextBox Classes="rename-editor"
+                                         Classes.invalid="{Binding HasRenameError}"
+                                         Text="{Binding RenameText, Mode=TwoWay}"
+                                         IsVisible="{Binding IsRenaming}"
+                                         VerticalAlignment="Center"
+                                         ToolTip.Tip="{Binding RenameError}"
+                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Rename}}"
+                                         KeyDown="OnRenameEditorKeyDown"
+                                         LostFocus="OnRenameEditorLostFocus" />
+                                <TextBlock Text="{Binding DecorationIndicator}" FontSize="{DynamicResource SkyFontCaption}" Opacity="0.8" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </views:CatalogTreeView.ItemTemplate>
+                <views:CatalogTreeView.ContextMenu>
                     <ContextMenu ItemsSource="{Binding TreeContextMenuItems}" />
-                </TreeView.ContextMenu>
-            </TreeView>
+                </views:CatalogTreeView.ContextMenu>
+            </views:CatalogTreeView>
 
             <GridSplitter Grid.Column="1"
                           Width="3"

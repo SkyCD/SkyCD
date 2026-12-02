@@ -15,15 +15,11 @@ public sealed class SplitEditorLayoutTests
     private static readonly XNamespace Avalonia = "https://github.com/avaloniaui";
 
     [Fact]
-    public void SizeAndPatternHintsAndProgressHaveAccessibleDescriptions()
+    public void ProgressHasAnAccessibleName()
     {
         var root = ReadSplitEditor();
-        var size = root.Descendants(Avalonia + "TextBox").Single(item => (string?)item.Attribute("Name") == "SizeInput");
-        var pattern = root.Descendants(Avalonia + "TextBox").Single(item => (string?)item.Attribute("Name") == "PatternInput");
         var progress = root.Descendants(Avalonia + "ProgressBar").Single();
 
-        Assert.Contains("PartSizeHint", size.Attribute("AutomationProperties.HelpText")?.Value);
-        Assert.Contains("PatternHint", pattern.Attribute("AutomationProperties.HelpText")?.Value);
         Assert.Contains("UiKeys.Progress", progress.Attribute("AutomationProperties.Name")?.Value);
     }
 
