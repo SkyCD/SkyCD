@@ -18,11 +18,21 @@ namespace SkyCD.App.Views;
 
 public partial class MainWindow
 {
-    private static IReadOnlyList<CatalogDocument> ExtractCatalogEntries(object? payload)
+    private static IReadOnlyList<CatalogDocument> ExtractCatalogEntries(object? payload) =>
+        ExtractCatalogEntriesCore(payload, nativeJsonPropertyFallback: null);
+
+    internal static IReadOnlyList<CatalogDocument> ExtractCatalogEntriesForFormat(
+        object? payload, string formatId, Action reportPropertyFallback) =>
+        formatId.Equals("skycd-json", StringComparison.OrdinalIgnoreCase)
+            ? ExtractCatalogEntriesCore(payload, reportPropertyFallback)
+            : ExtractCatalogEntries(payload);
+
+    private static IReadOnlyList<CatalogDocument> ExtractCatalogEntriesCore(
+        object? payload, Action? nativeJsonPropertyFallback)
     {
         if (TryExtractRows(payload, out var rows))
         {
-            return BuildEntriesFromRows(rows);
+            return BuildEntriesFromRows(rows, nativeJsonPropertyFallback);
         }
 
         if (TryExtractPathEntries(payload, out var pathEntries))
@@ -179,7 +189,8 @@ public partial class MainWindow
         return new PathEntry(normalizedPath, size, isHttps, isHttps ? uri!.Host : null, isDirectory, icon);
     }
 
-    private static IReadOnlyList<CatalogDocument> BuildEntriesFromRows(IReadOnlyList<Dictionary<string, object?>> rows)
+    private static IReadOnlyList<CatalogDocument> BuildEntriesFromRows(
+        IReadOnlyList<Dictionary<string, object?>> rows, Action? nativeJsonPropertyFallback)
     {
         if (rows.Count > 0 && rows.All(row => !string.IsNullOrWhiteSpace(ReadString(row, "fullPath"))))
         {
@@ -259,11 +270,11 @@ public partial class MainWindow
             var properties = new SkyCD.Documents.Collections.PropertiesCollection();
             if (row.TryGetValue("properties", out var rawProps) && rawProps is not null)
             {
-                CopyProperties(properties, rawProps);
+                CopyProperties(properties, rawProps, nativeJsonPropertyFallback);
             }
             else if (row.TryGetValue("Properties", out rawProps) && rawProps is not null)
             {
-                CopyProperties(properties, rawProps);
+                CopyProperties(properties, rawProps, nativeJsonPropertyFallback);
             }
 
             if (!string.IsNullOrWhiteSpace(status))
@@ -295,11 +306,39 @@ public partial class MainWindow
         return results;
     }
 
-    private static void CopyProperties(SkyCD.Documents.Collections.PropertiesCollection target, object rawProps)
+    private static void CopyProperties(
+        SkyCD.Documents.Collections.PropertiesCollection target, object rawProps, Action? nativeJsonPropertyFallback)
     {
         if (rawProps is JsonElement { ValueKind: JsonValueKind.String } text)
         {
             rawProps = text.GetString() ?? string.Empty;
+        }
+
+        if (rawProps is JsonElement { ValueKind: JsonValueKind.Object } nativeJson &&
+            nativeJsonPropertyFallback is not null)
+        {
+            // The PropertiesCollection uses the current culture. Save snapshots also compare names
+            // with OrdinalIgnoreCase, so reject collisions in either representation.
+            var savePropertyNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var prop in nativeJson.EnumerateObject())
+            {
+                if (target.ContainsKey(prop.Name) || !savePropertyNames.Add(prop.Name))
+                {
+                    throw new DuplicateNativeJsonPropertyException(prop.Name);
+                }
+
+                if (NativeJsonPropertyValue.TryRead(prop.Value, out var value))
+                {
+                    target[prop.Name] = value;
+                }
+                else
+                {
+                    target[prop.Name] = prop.Value.GetRawText();
+                    nativeJsonPropertyFallback();
+                }
+            }
+
+            return;
         }
 
         if (rawProps is JsonElement json && json.ValueKind == JsonValueKind.Object)

@@ -331,6 +331,8 @@ public static class UiKeys
     public const string Hue = "core.ui.Hue";
     public const string Hex = "core.ui.Hex";
     public const string PluginImportWarnings = "core.ui.PluginImportWarnings";
+    public const string NativeJsonPropertiesImportedAsText = "core.ui.NativeJsonPropertiesImportedAsText";
+    public const string DuplicateNativeJsonProperty = "core.ui.DuplicateNativeJsonProperty";
 
     public const string CustomProperties = "core.ui.CustomProperties";
     public const string MimeTypes = "core.ui.MimeTypes";
