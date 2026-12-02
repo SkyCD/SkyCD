@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -52,12 +53,22 @@ public partial class SplitEditor : UserControl
         if (boundViewModel is not null)
         {
             boundViewModel.CloseRequested -= CloseHostWindow;
+            boundViewModel.PropertyChanged -= OnStepChanged;
         }
 
         boundViewModel = DataContext as SplitDialogViewModel;
         if (boundViewModel is not null)
         {
             boundViewModel.CloseRequested += CloseHostWindow;
+            boundViewModel.PropertyChanged += OnStepChanged;
+        }
+    }
+
+    private void OnStepChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(SplitDialogViewModel.IsOutputStep))
+        {
+            PageScroll.Offset = default;
         }
     }
 

@@ -13,6 +13,7 @@ using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.TestSupport;
+using SkyCD.UI.Controls.Wizards;
 using SkyCD.UI.Localization;
 using Xunit;
 
@@ -52,7 +53,7 @@ public sealed class MissingDataWindowLayoutTests
             var next = window.FindControl<Button>("NextButton")!;
             var close = window.FindControl<Button>("CloseButton")!;
             var navigation = window.FindControl<Border>("NavigationBar")!;
-            var branding = window.FindControl<Border>("BrandPanel")!;
+            var branding = window.FindControl<WizardBrandPanel>("BrandPanel")!;
             var page = window.FindControl<ScrollViewer>("PageScroll")!;
             var navigationTop = navigation.Bounds.Top;
 

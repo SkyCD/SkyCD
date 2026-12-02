@@ -1,8 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
-        xmlns:iconPacks="https://github.com/MahApps/IconPacks.Avalonia"
-        xmlns:lucide="clr-namespace:IconPacks.Avalonia.Lucide;assembly=IconPacks.Avalonia.Lucide"
+        xmlns:wizard="clr-namespace:SkyCD.UI.Controls.Wizards;assembly=SkyCD.UI"
         x:Class="SkyCD.App.Views.MissingDataWindow"
         Width="620" Height="440" MinWidth="480" MinHeight="360"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
@@ -14,18 +13,7 @@
                 <ColumnDefinition Width="{DynamicResource SkyWizardBrandColumnWidth}" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <Border Name="BrandPanel" Padding="{DynamicResource SkyInsetLg}"
-                    Background="{DynamicResource ThemeControlLowBrush}">
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
-                            Spacing="{DynamicResource SkySpaceSm}">
-                    <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Puzzle}"
-                                               Width="{DynamicResource SkyWizardBrandIconSize}"
-                                               Height="{DynamicResource SkyWizardBrandIconSize}"
-                                               Foreground="{DynamicResource ThemeForegroundBrush}"
-                                               HorizontalAlignment="Center" />
-                    <TextBlock Text="SkyCD" Classes="h2" HorizontalAlignment="Center" />
-                </StackPanel>
-            </Border>
+            <wizard:WizardBrandPanel Name="BrandPanel" />
             <ScrollViewer Name="PageScroll" Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="{DynamicResource SkyInsetLg}" Spacing="{DynamicResource SkySpaceMd}">
                     <TextBlock Name="Heading" Classes="h1" TextWrapping="Wrap" />
