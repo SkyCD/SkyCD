@@ -25,6 +25,8 @@
                         Height="28"
                         ToolTip.Tip="{i18n:Translate {x:Static models:LocationsKeys.AddLocationTooltip}}"
                         Command="{Binding AddLocationCommand}" />
+                <Button Content="{i18n:Translate {x:Static models:LocationsKeys.Edit}}"
+                        Command="{Binding EditLocationCommand}" />
                 <Button Content="-"
                         FontSize="{DynamicResource SkyFontSubtitle}"
                         Width="34"
@@ -41,8 +43,7 @@
                     ItemsSource="{Binding Locations}"
                     SelectedItem="{Binding SelectedLocation}"
                     KeyDown="OnLocationsListKeyDown"
-                    DoubleTapped="OnLocationsListDoubleTapped"
-                    SelectionChanged="OnLocationsSelectionChanged">
+                    DoubleTapped="OnLocationsListDoubleTapped">
             <sg:SkyGrid.Header>
                 <Grid ColumnDefinitions="*,180" UseLayoutRounding="False">
                     <Border Classes="grid-cell heading">
@@ -56,16 +57,8 @@
             <sg:SkyGrid.ItemTemplate>
                 <DataTemplate x:DataType="models:LocationRow">
                     <Grid ColumnDefinitions="*,180" UseLayoutRounding="False">
-                        <Border Classes="grid-cell editor">
-                            <Panel>
-                                <TextBlock Padding="{DynamicResource SkyControlPadding}" Text="{Binding Name}"
-                                           VerticalAlignment="Center"
-                                           IsVisible="{Binding !IsEditing}" />
-                                <TextBox Classes="grid-editor" Text="{Binding EditName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                         IsVisible="{Binding IsEditing}"
-                                         AutomationProperties.Name="{i18n:Translate {x:Static models:LocationsKeys.LocationName}}"
-                                         KeyDown="OnLocationNameEditorKeyDown" />
-                            </Panel>
+                        <Border Classes="grid-cell">
+                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
                         </Border>
                         <Border Grid.Column="1" Classes="grid-cell last">
                             <TextBlock Classes="caption"
