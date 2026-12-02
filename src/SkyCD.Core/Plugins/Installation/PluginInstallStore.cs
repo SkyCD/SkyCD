@@ -321,6 +321,102 @@ internal sealed class PluginInstallStore(PluginInstallLayout layout)
         return trashFolder;
     }
 
+    /// <summary>Finds a same-volume uninstall transaction left by an interrupted folder rename or delete.</summary>
+    public string? FindUninstallFolder(string pluginId)
+    {
+        if (!Directory.Exists(Layout.PluginRoot))
+        {
+            return null;
+        }
+
+        var prefix = $"{UninstallFolderPrefix}{pluginId}-";
+        return Directory.EnumerateDirectories(Layout.PluginRoot, "*", SearchOption.TopDirectoryOnly)
+            .Where(path => IsNonceFolderOf(path, prefix))
+            .OrderByDescending(static path => Directory.GetLastWriteTimeUtc(path))
+            .FirstOrDefault();
+    }
+
+    public void DeleteUninstallFolders(string pluginId)
+    {
+        if (!Directory.Exists(Layout.PluginRoot))
+        {
+            return;
+        }
+
+        var prefix = $"{UninstallFolderPrefix}{pluginId}-";
+        foreach (var path in Directory.EnumerateDirectories(Layout.PluginRoot, "*", SearchOption.TopDirectoryOnly)
+                     .Where(path => IsNonceFolderOf(path, prefix)))
+        {
+            TryDeleteDirectory(path);
+        }
+    }
+
+    /// <summary>
+    /// Returns false when files cannot currently be removed. Opening every file without sharing catches loaded
+    /// assemblies on Windows before any recursive delete can remove part of the receipt-owned installation.
+    /// </summary>
+    public bool CanDeleteUninstallFolder(string installFolder)
+    {
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(installFolder, "*", SearchOption.AllDirectories))
+            {
+                if ((File.GetAttributes(file) & FileAttributes.ReadOnly) != 0)
+                {
+                    return false;
+                }
+
+                using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None);
+            }
+
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Deletes an uninstall transaction folder, removing the receipt only after every other file was deleted.
+    /// A failed delete therefore keeps the ownership marker available for startup recovery and retry.
+    /// </summary>
+    public bool TryDeleteUninstallFolder(string uninstallFolder)
+    {
+        if (!Directory.Exists(uninstallFolder))
+        {
+            return true;
+        }
+
+        var receiptPath = Path.Combine(uninstallFolder, PluginInstallLayout.ReceiptFileName);
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(uninstallFolder, "*", SearchOption.AllDirectories)
+                         .Where(file => !string.Equals(file, receiptPath, StringComparison.OrdinalIgnoreCase)))
+            {
+                File.Delete(file);
+            }
+
+            foreach (var directory in Directory.EnumerateDirectories(uninstallFolder, "*", SearchOption.AllDirectories)
+                         .OrderByDescending(static path => path.Length))
+            {
+                Directory.Delete(directory);
+            }
+
+            if (File.Exists(receiptPath))
+            {
+                File.Delete(receiptPath);
+            }
+
+            Directory.Delete(uninstallFolder);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Removes the side backups kept for replaced installs; used after the plugin is uninstalled.</summary>
     public void DeleteBackups(string pluginId)
     {

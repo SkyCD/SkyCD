@@ -84,6 +84,15 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
                     continue;
                 }
 
+                if (trimmedLine.StartsWith('{'))
+                {
+                    return new FileFormatReadResult
+                    {
+                        Success = false,
+                        Error = $"Line {lineNumber}: Invalid JSON record."
+                    };
+                }
+
                 if (!LooksLikeLegacyRecord(trimmedLine))
                 {
                     continue;
@@ -200,9 +209,9 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
         var inQuotes = false;
         for (var i = openParen + 1; i < line.Length; i++)
         {
-            if (line[i] == '\'' && (i == 0 || line[i - 1] != '\\'))
+            if (line[i] == '\'')
             {
-                // Quote tracking for legacy escaped quotes ('')
+                // Doubled quotes toggle twice. Backslashes are literal.
                 inQuotes = !inQuotes;
             }
 
@@ -342,6 +351,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             ["size"] = entry.SizeBytes,
             ["childrenCount"] = 0L,
             ["properties"] = entry.PropertiesXml,
+            ["contentsState"] = entry.ContentsState,
             // Compatibility
             ["legacyType"] = entry.Type,
             ["applicationId"] = string.IsNullOrWhiteSpace(entry.ApplicationId) ? Guid.Empty.ToString() : entry.ApplicationId
@@ -431,16 +441,17 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
 
     private static LegacyAscdEntry FromDocument(Dictionary<string, object?> row)
     {
-        var normalizedType = GetString(row, "type", defaultValue: "File");
+        var normalizedType = GetString(row, "type", defaultValue: GetString(row, "kind", defaultValue: "File"));
 
         return new LegacyAscdEntry
         {
-            Id = GetString(row, "id", defaultValue: Guid.NewGuid().ToString()),
+            Id = GetString(row, "id", defaultValue: GetString(row, "nodeId", defaultValue: Guid.NewGuid().ToString())),
             Name = GetString(row, "name"),
             ParentId = GetString(row, "parentId", defaultValue: "-1"),
             Type = GetString(row, "legacyType", defaultValue: DenormalizeLegacyType(normalizedType)),
             PropertiesXml = SerializeProperties(row.GetValueOrDefault("properties"), GetString(row, "propertiesXml")),
             SizeBytes = GetLong(row, "size", "sizeBytes"),
+            ContentsState = GetString(row, "contentsState"),
             ApplicationId = GetString(row, "applicationId", defaultValue: Guid.Empty.ToString())
         };
     }
@@ -489,6 +500,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
                 element.TryGetProperty("properties", out var properties) ? properties : null,
                 ReadJsonString(element, "propertiesXml") ?? string.Empty),
             SizeBytes = ReadJsonLong(element, "size") ?? ReadJsonLong(element, "sizeBytes") ?? 0L,
+            ContentsState = ReadJsonString(element, "contentsState"),
             ApplicationId = ReadJsonString(element, "applicationId") ?? Guid.Empty.ToString()
         };
     }

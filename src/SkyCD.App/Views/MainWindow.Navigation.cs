@@ -258,22 +258,29 @@ public partial class MainWindow
 
     private void UpdateActivePaneFromFocusedElement(IInputElement? focused)
     {
-        if (focused is not Visual visual || subscribedViewModel is null)
+        if (subscribedViewModel is { } viewModel && GetPaneFromFocusedElement(focused) is { } pane)
         {
-            return;
+            viewModel.ActivePane = pane;
+        }
+    }
+
+    private ActivePane? GetPaneFromFocusedElement(IInputElement? focused)
+    {
+        if (focused is not Visual visual)
+        {
+            return null;
         }
 
         var treeView = this.FindControl<TreeView>("MainTreeView");
-        var browserView = this.FindControl<BrowserItemsView>("MainBrowserItemsView");
-
         if (treeView is not null && (visual == treeView || treeView.IsVisualAncestorOf(visual)))
         {
-            subscribedViewModel.ActivePane = ActivePane.Tree;
+            return ActivePane.Tree;
         }
-        else if (browserView is not null && (visual == browserView || browserView.IsVisualAncestorOf(visual)))
-        {
-            subscribedViewModel.ActivePane = ActivePane.Browser;
-        }
+
+        var browserView = this.FindControl<BrowserItemsView>("MainBrowserItemsView");
+        return browserView is not null && (visual == browserView || browserView.IsVisualAncestorOf(visual))
+            ? ActivePane.Browser
+            : null;
     }
 
     private void OnTreeGotFocus(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
@@ -473,6 +480,28 @@ public partial class MainWindow
                 if (window.subscribedViewModel?.RedoCommand.CanExecute(null) == true)
                 {
                     window.subscribedViewModel.RedoCommand.Execute(null);
+                    e.Handled = true;
+                }
+            }
+            else if (e.Key is Key.C or Key.V && e.KeyModifiers == KeyModifiers.Control)
+            {
+                var focused = window.GetFocusedElement() ?? e.Source as IInputElement;
+                if (FindAncestor<TextBox>(focused as Visual) is not null ||
+                    FindAncestor<TextBox>(e.Source as Visual) is not null ||
+                    window.subscribedViewModel is not { } viewModel ||
+                    window.GetPaneFromFocusedElement(focused) is not { } pane)
+                {
+                    return;
+                }
+
+                if (e.Key == Key.C && viewModel.CopyCommand.CanExecute(pane))
+                {
+                    viewModel.CopyCommand.Execute(pane);
+                    e.Handled = true;
+                }
+                else if (e.Key == Key.V && viewModel.PasteCommand.CanExecute(null))
+                {
+                    viewModel.PasteCommand.Execute(null);
                     e.Handled = true;
                 }
             }

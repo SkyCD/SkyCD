@@ -1,4 +1,4 @@
-﻿text.Done: "Atlikta."
+text.Done: "Atlikta."
 text.Type: "Tipas"
 text.Size: "Dydis"
 text.CreatedANewCatalog: "Sukurtas naujas katalogas."
@@ -227,14 +227,18 @@ text.AdvancedFindDuplicateUniques: Unikalūs failai
 text.AdvancedFindAlgorithmSha256: SHA-256
 text.AdvancedFindAlgorithmCrc32: CRC32
 text.AdvancedFilterKeyRequired: "Savųjų savybių ir metaduomenų filtrams reikia rakto."
+text.AdvancedFieldFullPath: "Visas kelias"
+text.AdvancedFieldExtension: "Plėtinys"
+text.AdvancedFieldDocumentType: "Dokumento tipas"
+text.AdvancedFieldSizeBytes: "Dydis (baitais)"
+text.AdvancedFieldCustomProperty: "Pasirinktinė savybė"
+text.AdvancedFieldMetadata: "Metaduomenys"
 text.AdvancedFilterPluginField: "Papildinio laukas"
 text.AdvancedFilterValueRequired: "Šiam operatoriui reikia palyginimo reikšmės."
 text.AdvancedFilterOneOfRequired: "„OneOf“ reikalauja bent vienos reikšmės, atskirtos kabliataškiu."
 text.AdvancedFilterInvalidSize: "Įveskite tinkamą dydį baitais arba naudokite matavimo vienetą, pvz., KB, MB, GB ar TB."
 
 text.ScanCanceled: Nuskaitymas atšauktas.
-
-text.ScanFailedItems: "Nuskaitymo metu nepavyko apdoroti {0} elementų. Katalogas nepakeistas."
 
 text.Tags: "Žymos"
 text.TagAddedToItems: "Žyma {0} pridėta elementams: {1}."
@@ -294,6 +298,7 @@ text.PluginUnavailable: "Nepasiekiama"
 text.PluginNotInstalled: "Įskiepis neįdiegtas."
 text.PluginStagedMessage: "{0} {1} bus aktyvuota paleidus SkyCD iš naujo."
 text.PluginStillInstalled: "Versija {0} vis dar įdiegta."
+text.PluginUninstallPendingRestart: "{0} bus pašalintas paleidus SkyCD iš naujo."
 text.PluginInstallFailed: "Įskiepio įdiegti nepavyko."
 text.PluginInstallFailedDetail: "Įskiepio įdiegti nepavyko: {0}"
 text.PluginInstallConfirmation: "Įdiegti {0} iš {1}?"

@@ -741,6 +741,11 @@
           "System.Text.Encodings.Web": "11.0.0"
         }
       },
+      "Wcwidth": {
+        "type": "Transitive",
+        "resolved": "4.0.1",
+        "contentHash": "PMU8u3pGf9nUkee39KMrB8qqId7u7kyGWaZpOh9E4Mal3xChq+relS/hHQOicGAswyzi7F5DjXjac0mTnRBX8Q=="
+      },
       "xunit.abstractions": {
         "type": "Transitive",
         "resolved": "2.0.3",
@@ -827,7 +832,8 @@
       "skycd.plugin.fileformat.plaintext.export": {
         "type": "Project",
         "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.6, 3.0.0-alpha.6]"
+          "SkyCD.SDK": "[3.0.0-alpha.6, 3.0.0-alpha.6]",
+          "Wcwidth": "[4.0.1, )"
         }
       },
       "skycd.plugin.host": {

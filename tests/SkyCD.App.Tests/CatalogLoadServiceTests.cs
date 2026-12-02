@@ -54,12 +54,67 @@ public sealed class CatalogLoadServiceTests
         }
     }
 
+    [Fact]
+    public async Task SaveAndReopenCscdKeepsOneSyntheticLibraryRoot()
+    {
+        using var workspace = new TestWorkspace();
+        var source = Path.Combine(AppContext.BaseDirectory, "FormatFixtures", "catalog-sample.cscd");
+        var formats = new FileFormatManager([new LegacyCscdPlugin()]);
+        var loader = new CatalogLoadService(formats);
+        var saver = new CatalogSaveService(formats);
+        var entries = await ReadCatalog(source);
+        var initial = entries.Select(entry => (entry.Id, entry.ParentId, entry.Name, entry.Type, entry.Size)).ToArray();
+        Assert.Contains(entries, entry => entry.Name == "Doom.exe");
+
+        for (var pass = 1; pass <= 2; pass++)
+        {
+            var destination = workspace.GetPath($"saved-{pass}.cscd");
+            Assert.True(await saver.SaveAsync(destination, entries, [], confirmLoss: null));
+            entries = await ReadCatalog(destination);
+
+            var root = Assert.Single(entries, entry => entry.Name == "Library");
+            Assert.Null(root.ParentId);
+            Assert.Equal(initial, entries.Select(entry => (entry.Id, entry.ParentId, entry.Name, entry.Type, entry.Size)));
+        }
+
+        Task<System.Collections.Generic.IReadOnlyList<CatalogDocument>> ReadCatalog(string path) =>
+            loader.LoadAsync(path, (payload, _) => CatalogImportTests.Extract(payload!), new RecordingProgress());
+    }
+
+    [Fact]
+    public async Task LoadAsync_RejectsDuplicateJsonIdsBeforeCatalogReplacement()
+    {
+        using var workspace = new TestWorkspace();
+        var path = workspace.GetPath("duplicate-ids.json");
+        await File.WriteAllTextAsync(path, """
+            {"schemaVersion":"skycd.catalog.v1","payload":[
+              {"nodeId":"library","kind":"folder","name":"Library"},
+              {"nodeId":"record","parentId":"library","kind":"file","name":"January.pdf"},
+              {"id":"record","parentId":"library","kind":"file","name":"February.pdf"}
+            ]}
+            """);
+        var service = new CatalogLoadService(new FileFormatManager([new JsonCatalogPlugin()]));
+        var replaced = false;
+
+        var error = await Assert.ThrowsAsync<System.Reflection.TargetInvocationException>(() =>
+            service.LoadAsync(path, (payload, _) =>
+            {
+                var documents = CatalogImportTests.Extract(payload!);
+                replaced = true;
+                return documents;
+            }, new RecordingProgress()));
+
+        Assert.False(replaced);
+        var duplicate = Assert.IsType<DuplicateCatalogEntryIdException>(error.InnerException);
+        Assert.Contains("'record'", duplicate.Message);
+    }
+
     [Theory]
     [InlineData("binary-sample.scd")]
     [InlineData("text-sample.scd")]
     public async Task LoadAsync_ImportsLegacyCatalogAndBuildsPersistedTree(string file)
     {
-        var service = new CatalogLoadService(new FileFormatManager([new LegacyScdPlugin()]));
+        var service = new CatalogLoadService(new FileFormatManager([new LegacyScdBinaryPlugin(), new LegacyScdPlugin()]));
         var progress = new RecordingProgress();
         var count = await service.LoadAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", file), (payload, importing) =>
         {
@@ -72,6 +127,28 @@ public sealed class CatalogLoadServiceTests
         Assert.Equal(5, count);
         Assert.Equal(progress.Values.Order(), progress.Values);
         Assert.Equal(100, progress.Values.Last());
+    }
+
+    [Fact]
+    public async Task LoadAsync_ReopensBothNewlySavedScdEncodings()
+    {
+        using var workspace = new TestWorkspace();
+        var formats = new FileFormatManager([new LegacyScdBinaryPlugin(), new LegacyScdPlugin()]);
+        var saver = new CatalogSaveService(formats);
+        var loader = new CatalogLoadService(formats);
+        var folder = new CatalogDocument { Id = "dir", Name = "Folder", Type = CatalogDocumentType.Folder };
+        var file = new CatalogDocument { Id = "file", ParentId = folder.Id, Name = "note.txt", Size = 24 };
+
+        foreach (var formatId in new[] { "legacy-scd", "legacy-scd-binary" })
+        {
+            var path = workspace.GetPath(formatId + ".scd");
+            Assert.True(await saver.SaveAsync(path, [folder, file], [], confirmLoss: null, selectedFormatId: formatId));
+
+            var imported = await loader.LoadAsync(path, (payload, _) => CatalogImportTests.Extract(payload!),
+                new RecordingProgress());
+
+            Assert.Contains(imported, entry => entry.Name == "note.txt" && entry.Type == CatalogDocumentType.File);
+        }
     }
 
     [Fact]

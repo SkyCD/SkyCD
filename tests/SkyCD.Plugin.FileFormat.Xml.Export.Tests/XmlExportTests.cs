@@ -20,6 +20,35 @@ namespace SkyCD.Plugin.Host.Tests;
 
 public class XmlExportTests
 {
+    [Theory]
+    [InlineData("a", "a")]
+    [InlineData("b", "a")]
+    public async Task Catalog_WriteAsync_RejectsCircularParentsBeforeWriting(string firstParent, string secondParent)
+    {
+        var rows = new List<Dictionary<string, object?>>
+        {
+            Row(("nodeId", "root"), ("kind", "folder"), ("name", "Library")),
+            Row(("nodeId", "a"), ("parentId", firstParent), ("kind", "folder"), ("name", "Folder A")),
+            Row(("nodeId", "b"), ("parentId", secondParent), ("kind", "folder"), ("name", "Folder B")),
+            Row(("nodeId", "lost"), ("parentId", "a"), ("kind", "file"), ("name", "lost.txt"))
+        };
+        await using var target = new MemoryStream();
+
+        var result = await new XmlCatalogExportPlugin().WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "skycd-xml-catalog",
+            Target = target,
+            Payload = rows
+        });
+
+        Assert.False(result.Success);
+        Assert.Contains("Circular parent relationship", result.Error, StringComparison.Ordinal);
+        Assert.Contains("Folder A", result.Error, StringComparison.Ordinal);
+        Assert.Contains("Folder B", result.Error, StringComparison.Ordinal);
+        Assert.Contains("lost.txt", result.Error, StringComparison.Ordinal);
+        Assert.Equal(0, target.Length);
+    }
+
     private const string CatalogXsd = """
         <?xml version="1.0" encoding="utf-8"?>
         <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">

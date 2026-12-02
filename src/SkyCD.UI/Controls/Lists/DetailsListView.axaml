@@ -8,6 +8,8 @@
             <Setter Property="Padding" Value="0" />
         </Style>
         <Style Selector="ListBoxItem">
+            <Setter Property="AutomationProperties.Name"
+                    Value="{ReflectionBinding Content.Name, RelativeSource={RelativeSource Self}}" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="Margin" Value="{DynamicResource SkyGapYXxs}" />
             <Setter Property="MinHeight" Value="22" />
