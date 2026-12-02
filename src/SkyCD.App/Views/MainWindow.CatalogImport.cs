@@ -319,7 +319,11 @@ public partial class MainWindow
                 }
             }
 
-            ApplyHistoricalAscdPathParents(entries, pathTerminalParents);
+            if (!allHavePaths)
+            {
+                ApplyHistoricalAscdPathParents(entries, pathTerminalParents);
+            }
+
             retainedIds.UnionWith(pathTerminalParents.Keys);
         }
 
@@ -388,27 +392,30 @@ public partial class MainWindow
             entries[id] = CopyImportedDocument(entry, id, parentId, entry.ChildrenCount);
         }
 
-        // Check cycles and missing ancestors only on chains with an explicit historical path parent.
+        // A projected path or matched anchor can create an edge even without an explicit
+        // parentId on the path record. Validate every participating chain after joining.
         var validated = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var (id, requestedParent) in pathTerminalParents)
+        foreach (var id in pathTerminalParents.Keys)
         {
-            if (requestedParent is null)
-            {
-                continue;
-            }
-
             var chain = new HashSet<string>(StringComparer.Ordinal);
+            var firstParent = entries[id].ParentId ?? id;
             string? currentId = id;
             while (currentId is not null && !validated.Contains(currentId))
             {
                 if (!chain.Add(currentId))
                 {
-                    throw new InvalidHistoricalAscdParentException(id, requestedParent, InvalidHistoricalAscdParentException.Cycle);
+                    throw new InvalidHistoricalAscdParentException(id, firstParent, InvalidHistoricalAscdParentException.Cycle);
                 }
 
                 if (!entries.TryGetValue(currentId, out var current))
                 {
                     throw new InvalidHistoricalAscdParentException(id, currentId, InvalidHistoricalAscdParentException.Missing);
+                }
+
+                if (current.ParentId is { } parentId && entries.TryGetValue(parentId, out var parent) &&
+                    parent.Type == CatalogDocumentType.NetworkResource)
+                {
+                    throw new InvalidHistoricalAscdParentException(id, parentId, InvalidHistoricalAscdParentException.NotContainer);
                 }
 
                 currentId = current.ParentId;

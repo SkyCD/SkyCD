@@ -669,6 +669,37 @@ public sealed class LegacyAscdHistoricalPropertiesTests
         Assert.False(replacementStarted);
     }
 
+    [Theory]
+    [InlineData("cycle", "parent links form a cycle")]
+    [InlineData("non-container", "parent is a network resource")]
+    [InlineData("missing-ancestor", "parent entry is missing")]
+    public async Task MixedHistoricalPathAnchorValidatesInferredParentChain(string scenario, string detail)
+    {
+        using var workspace = new TestWorkspace();
+        var input = workspace.GetPath("invalid-anchor.ascd");
+        var anchor = scenario switch
+        {
+            "cycle" => """{"id":"folder","name":"Folder","parentId":"leaf","kind":"Folder","fullPath":"Folder","properties":{"e":true}}""",
+            "non-container" => """{"id":"folder","name":"URL","type":"NetworkResource","fullPath":"Folder","properties":{"e":true}}""",
+            _ => """{"id":"folder","name":"Folder","parentId":"missing","kind":"Folder","fullPath":"Folder","properties":{"e":true}}"""
+        };
+        await WriteCatalogAsync(input, anchor,
+            """{"id":"leaf","fullPath":"Folder/child.txt"}""",
+            """{"id":"outside","name":"Unrelated structured row"}""");
+        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var replacementStarted = false;
+        var error = await Record.ExceptionAsync(() => new CatalogLoadService(formats).LoadAsync(input, (payload, _) =>
+        {
+            var entries = CatalogImportTests.Extract(payload!);
+            replacementStarted = true;
+            return entries;
+        }, new Progress<int>()));
+        var underlying = Assert.IsType<InvalidHistoricalAscdParentException>(
+            Assert.IsAssignableFrom<Exception>(error).GetBaseException());
+        Assert.Contains(detail, underlying.Message);
+        Assert.False(replacementStarted);
+    }
+
     private static void AssertProperties(IReadOnlyList<CatalogDocument> entries)
     {
         Assert.Equal(2, entries.Count);
