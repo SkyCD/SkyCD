@@ -40,7 +40,7 @@
 
     <Window.Styles>
         <Style Selector="Button.source">
-            <Setter Property="Height" Value="68" />
+            <Setter Property="MinHeight" Value="{DynamicResource SkySourceButtonMinHeight}" />
             <Setter Property="Padding" Value="{DynamicResource SkyInsetXxs}" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="Transparent" />
