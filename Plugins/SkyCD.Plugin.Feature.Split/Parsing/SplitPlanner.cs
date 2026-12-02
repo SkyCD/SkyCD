@@ -135,15 +135,9 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
             // Keep other metadata warnings from the source snapshot. These warnings describe written entries.
             var writtenEntryLosses = saveHost.AssessDataLoss(request.FormatId, firstPartName, entries, [])
                 .Where(IsLegacyWrittenEntryLoss).ToArray();
-            for (var index = formatLosses.Count - 1; index >= 0; index--)
-            {
-                var loss = formatLosses[index];
-                if (IsLegacyWrittenEntryLoss(loss))
-                {
-                    formatLosses.RemoveAt(index);
-                    formatLosses.InsertRange(index, writtenEntryLosses.Where(item => item.Name == loss.Name));
-                }
-            }
+            var firstWrittenEntryLoss = formatLosses.FindIndex(IsLegacyWrittenEntryLoss);
+            formatLosses.RemoveAll(IsLegacyWrittenEntryLoss);
+            formatLosses.InsertRange(firstWrittenEntryLoss, writtenEntryLosses);
         }
 
         var promoted = 0;
@@ -211,7 +205,8 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
 
     private static bool IsLegacyWrittenEntryLoss(FileFormatDataLossItem item) =>
         item.Category == FileFormatDataLossCategories.Entries &&
-        item.Name is LegacyPathLossNames.ReservedPathSyntax or LegacyCatalogLossNames.DirectorySizes;
+        item.Name is LegacyPathLossNames.ReservedPathSyntax or LegacyCatalogLossNames.DirectorySizes
+            or LegacyCatalogLossNames.SizePrecision;
 
     internal static bool IsLibraryRoot(CatalogEntry entry) =>
         // The desktop reserves this ID for the wrapper, and users can rename it.

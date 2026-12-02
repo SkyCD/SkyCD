@@ -10,15 +10,22 @@ namespace SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 internal static class LegacyTextDataLoss
 {
     internal static FileFormatDataLossAssessment Assess(
-        FileFormatDataLossRequest request, bool preservesMediaKind = false, bool omitCatalogLibraryRoot = false)
+        FileFormatDataLossRequest request, bool preservesMediaKind = false, bool omitCatalogLibraryRoot = false,
+        bool textFormat = false)
     {
+        var library = request.Entries.FirstOrDefault(entry => entry.Id == "library");
+        var includesLibrary = library is not null && !(omitCatalogLibraryRoot &&
+            LegacyRowPaths.IsCatalogLibraryRoot(library.Id, library.ParentId, library.Name, library.Kind));
+        bool WritesSize(FileFormatDataLossEntry entry) => !LegacyRowPaths.IsDirectoryKind(entry.Kind) ||
+            (textFormat && LegacyRowPaths.UsesTextSizePrefix(entry.Name, entry.Kind, entry.ParentId, includesLibrary));
+
         var fieldLosses = FileFormatDataLossAssessmentBuilder.AssessEntries(request,
             FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Size);
         var items = fieldLosses.ToList();
         AddNameLoss(request, items);
         AddLoss(request, items, LegacyCatalogLossNames.NetworkKinds, entry => LegacyRowPaths.IsNetworkKind(entry.Kind));
         AddLoss(request, items, LegacyCatalogLossNames.DirectorySizes,
-            entry => entry.Size > 0 && LegacyRowPaths.IsDirectoryKind(entry.Kind) &&
+            entry => entry.Size > 0 && !WritesSize(entry) &&
                 !(omitCatalogLibraryRoot && LegacyRowPaths.IsCatalogLibraryRoot(
                     entry.Id, entry.ParentId, entry.Name, entry.Kind)));
         if (!preservesMediaKind)
@@ -34,7 +41,7 @@ internal static class LegacyTextDataLoss
         string? sample = null;
         foreach (var entry in request.Entries)
         {
-            if (entry.Size < 0 || LegacyRowPaths.IsDirectoryKind(entry.Kind))
+            if (entry.Size < 0 || !WritesSize(entry))
             {
                 continue;
             }
@@ -52,7 +59,7 @@ internal static class LegacyTextDataLoss
         if (affected > 0)
         {
             items.Add(new FileFormatDataLossItem(
-                FileFormatDataLossCategories.Entries, "Size precision", affected, sample));
+                FileFormatDataLossCategories.Entries, LegacyCatalogLossNames.SizePrecision, affected, sample));
         }
 
         return new FileFormatDataLossAssessment(items);

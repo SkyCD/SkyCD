@@ -143,15 +143,136 @@ public sealed class LegacyNetworkSplitTests
             new() { Id = "file", Name = "remote.txt", ParentId = "folder", Type = CatalogDocumentType.NetworkResource, Size = 24 }
         ];
         Assert.True(await new CatalogSaveService(formats).SaveAsync(path, entries, [],
-            _ => Task.FromResult(true), selectedFormatId: formatId));
+            preview =>
+            {
+                AssertSizeWarning(preview.Items);
+                return Task.FromResult(true);
+            }, selectedFormatId: formatId));
+        await AssertReopenedAsync(path);
 
-        var reopened = await ReopenAsync(formats, path);
-        var urlEntry = Assert.Single(reopened, entry => entry.Name == url);
-        Assert.Equal(CatalogDocumentType.NetworkResource, urlEntry.Type);
-        Assert.Equal(0L, urlEntry.Size);
-        var remote = Assert.Single(reopened, entry => entry.Name.EndsWith("remote.txt", StringComparison.Ordinal));
-        Assert.Equal(CatalogDocumentType.NetworkResource, remote.Type);
-        Assert.Equal(24L, remote.Size);
+        using var database = new DatabaseManager();
+        using var connection = database.Connect("default", workspace.GetPath("catalog"));
+        var repositories = new RepositoryManager(database);
+        var source = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
+        foreach (var entry in entries)
+        {
+            source.Save(entry.Id, entry);
+        }
+        var state = new OpenCatalogState();
+        state.Attach(source);
+        var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
+            repositories.For<PluginDocument>());
+        var hostApi = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
+        var snapshot = (await new CatalogApiAdapter(state).GetEntriesAsync()).OrderBy(entry => entry.Id, StringComparer.Ordinal).ToArray();
+        var split = await new SplitPlanner(hostApi).SplitAsync(snapshot, new SplitRequest
+        {
+            FormatId = formatId,
+            SourceName = "catalog",
+            OutputFolder = workspace.GetPath("parts"),
+            FileNamePattern = "part {n}" + extension,
+            MaxEntriesPerPart = 2
+        }, preview =>
+        {
+            AssertSizeWarning(preview.FormatLosses);
+            return Task.FromResult(true);
+        });
+
+        await AssertReopenedAsync(Assert.Single(split.Parts).Path);
+
+        async Task AssertReopenedAsync(string outputPath)
+        {
+            var reopened = await ReopenAsync(formats, outputPath);
+            var urlEntry = Assert.Single(reopened, entry => entry.Name == url);
+            Assert.Equal(CatalogDocumentType.NetworkResource, urlEntry.Type);
+            Assert.Equal(formatId == "legacy-scd-binary" ? 0L : 24L, urlEntry.Size);
+            var host = Assert.Single(reopened, entry => entry.Name == "example.test");
+            Assert.Equal(host.Id, urlEntry.ParentId);
+            var remote = Assert.Single(reopened, entry => entry.Name.EndsWith("remote.txt", StringComparison.Ordinal));
+            Assert.Equal(CatalogDocumentType.NetworkResource, remote.Type);
+            Assert.Equal(24L, remote.Size);
+            // Path-format import interprets each absolute HTTPS record independently.
+            Assert.Equal(host.Id, remote.ParentId);
+        }
+
+        void AssertSizeWarning(IReadOnlyList<FileFormatDataLossItem> items)
+        {
+            if (formatId == "legacy-scd-binary")
+            {
+                var loss = Assert.Single(items, item => item.Name == "Stored folder sizes");
+                Assert.Equal(1, loss.AffectedCount);
+            }
+            else
+            {
+                Assert.DoesNotContain(items, item => item.Name == "Stored folder sizes");
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("legacy-scd", ".scd")]
+    [InlineData("legacy-cscd", ".cscd")]
+    public async Task LegacyTextSplitReportsSizePrecisionOfAnHttpsFolderDetachedFromLibrary(
+        string formatId, string extension)
+    {
+        const string url = "https://example.test/branch";
+        const long sourceSize = 1_234_567_890_123L;
+        const long roundedSize = 1_234_567_884_575L;
+        using var workspace = new TestWorkspace();
+        using var database = new DatabaseManager();
+        using var connection = database.Connect("default", workspace.GetPath("catalog"));
+        var repositories = new RepositoryManager(database);
+        var source = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
+        source.Save("library", new CatalogDocument
+        {
+            Id = "library",
+            Name = "Library",
+            Type = CatalogDocumentType.Folder
+        });
+        source.Save("https-folder", new CatalogDocument
+        {
+            Id = "https-folder",
+            ParentId = "library",
+            Name = url,
+            Type = CatalogDocumentType.NetworkFolder,
+            Size = sourceSize
+        });
+
+        var state = new OpenCatalogState();
+        state.Attach(source);
+        var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
+            repositories.For<PluginDocument>());
+        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin()]);
+        var hostApi = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
+        var entries = await new CatalogApiAdapter(state).GetEntriesAsync();
+        var confirmationCount = 0;
+        var result = await new SplitPlanner(hostApi).SplitAsync(entries, new SplitRequest
+        {
+            FormatId = formatId,
+            SourceName = "catalog",
+            OutputFolder = workspace.GetPath("parts"),
+            FileNamePattern = "part {n}" + extension,
+            MaxEntriesPerPart = 1
+        }, preview =>
+        {
+            confirmationCount++;
+            Assert.DoesNotContain(preview.FormatLosses, item => item.Name == "Stored folder sizes");
+            var precision = Assert.Single(preview.FormatLosses, item => item.Name == "Size precision");
+            Assert.Equal(1, precision.AffectedCount);
+            Assert.Contains(url, precision.Sample);
+            return Task.FromResult(true);
+        });
+
+        Assert.Equal(1, confirmationCount);
+        var part = Assert.Single(result.Parts);
+        var reopened = await ReopenAsync(formats, part.Path);
+        var urlEntry = Assert.Single(reopened, entry => entry.Type == CatalogDocumentType.NetworkResource);
+        Assert.Equal(url, urlEntry.Name);
+        Assert.Equal(roundedSize, urlEntry.Size);
+        var host = Assert.Single(reopened, entry => entry.Type == CatalogDocumentType.NetworkFolder);
+        Assert.Equal("example.test", host.Name);
+        Assert.Equal(host.Id, urlEntry.ParentId);
     }
 
     private static void AssertWarnings(IReadOnlyList<FileFormatDataLossItem> warnings, bool includesLibrary)

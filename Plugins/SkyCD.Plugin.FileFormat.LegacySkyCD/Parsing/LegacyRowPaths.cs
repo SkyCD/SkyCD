@@ -11,7 +11,7 @@ namespace SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 internal static class LegacyRowPaths
 {
     public static List<LegacyRowEntry> Build(
-        IEnumerable<Dictionary<string, object?>> rows, bool omitCatalogLibraryRoot = false)
+        IEnumerable<Dictionary<string, object?>> rows, bool omitCatalogLibraryRoot = false, bool textFormat = false)
     {
         var list = rows.ToList();
         var byId = new Dictionary<string, Dictionary<string, object?>>(System.StringComparer.Ordinal);
@@ -40,6 +40,8 @@ internal static class LegacyRowPaths
             paths[wrapper] = string.Empty;
         }
 
+        var includesLibrary = wrapper is null && byId.ContainsKey("library");
+
         string Resolve(Dictionary<string, object?> row)
         {
             var pending = new Stack<Dictionary<string, object?>>();
@@ -61,9 +63,12 @@ internal static class LegacyRowPaths
                 }
 
                 var savedPath = ReadString(current, "path").TrimStart('/');
-                paths[current] = !string.IsNullOrWhiteSpace(parentId) && !string.IsNullOrWhiteSpace(savedPath)
+                var name = ReadString(current, "name").TrimEnd();
+                // A detached Library child may have a slash-delimited snapshot path.
+                var restoreUrl = textFormat && UsesTextSizePrefix(name, ReadKind(current), parentId, includesLibrary);
+                paths[current] = !restoreUrl && !string.IsNullOrWhiteSpace(parentId) && !string.IsNullOrWhiteSpace(savedPath)
                     ? savedPath.Replace('/', '\\')
-                    : ReadString(current, "name").TrimEnd();
+                    : name;
                 break;
             }
 
@@ -86,29 +91,36 @@ internal static class LegacyRowPaths
                 continue;
             }
 
-            var kind = ReadString(row, "kind");
-            if (string.IsNullOrWhiteSpace(kind))
-            {
-                kind = ReadString(row, "type");
-            }
+            var kind = ReadKind(row);
 
             var isFolder = IsDirectoryKind(kind);
             var path = Resolve(row);
-            // The desktop treats absolute HTTPS records as resources under a host. Suppress the
-            // size prefix for network folders, but avoid adding a slash to an existing HTTPS URL.
-            var networkUrl = kind.Equals("NetworkFolder", System.StringComparison.OrdinalIgnoreCase) &&
-                System.Uri.TryCreate(path, System.UriKind.Absolute, out var uri) && uri.Scheme == System.Uri.UriSchemeHttps;
+            var parentId = ReadString(row, "parentId");
+            var writeAsResource = textFormat &&
+                UsesTextSizePrefix(ReadString(row, "name"), kind, parentId, includesLibrary);
+
+            var networkUrl = IsHttpsNetworkFolder(path, kind);
             if (isFolder && !networkUrl && !path.EndsWith('\\'))
             {
                 path += "\\";
             }
 
-            long? size = isFolder ? null : ReadSize(row);
-            result.Add(new LegacyRowEntry(path, size, isFolder));
+            // The desktop imports absolute HTTPS paths as sibling resources beneath their host.
+            // Text records can keep their size, but do not encode the URL folder hierarchy.
+            long? size = isFolder && !writeAsResource ? null : ReadSize(row);
+            result.Add(new LegacyRowEntry(path, size, isFolder && !writeAsResource));
         }
 
         return result;
     }
+
+    internal static bool UsesTextSizePrefix(string name, string kind, string? parentId, bool includesLibrary) =>
+        (string.IsNullOrWhiteSpace(parentId) || (parentId == "library" && !includesLibrary)) &&
+        IsHttpsNetworkFolder(name.TrimEnd(), kind);
+
+    private static bool IsHttpsNetworkFolder(string path, string kind) =>
+        kind.Equals("NetworkFolder", System.StringComparison.OrdinalIgnoreCase) &&
+        System.Uri.TryCreate(path, System.UriKind.Absolute, out var uri) && uri.Scheme == System.Uri.UriSchemeHttps;
 
     internal static bool IsCatalogLibraryRoot(string id, string? parentId, string name, string kind) =>
         id == "library" && string.IsNullOrEmpty(parentId) && name == "Library" &&
@@ -122,6 +134,12 @@ internal static class LegacyRowPaths
     internal static bool IsNetworkKind(string kind) =>
         kind.Equals("NetworkFolder", System.StringComparison.OrdinalIgnoreCase) ||
         kind.Equals("NetworkResource", System.StringComparison.OrdinalIgnoreCase);
+
+    private static string ReadKind(Dictionary<string, object?> row)
+    {
+        var kind = ReadString(row, "kind");
+        return string.IsNullOrWhiteSpace(kind) ? ReadString(row, "type") : kind;
+    }
 
     private static long? ReadSize(Dictionary<string, object?> row)
     {
