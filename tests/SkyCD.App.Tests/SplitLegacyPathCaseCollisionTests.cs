@@ -26,6 +26,48 @@ namespace SkyCD.App.Tests;
 public sealed class SplitLegacyPathCaseCollisionTests
 {
     private const string CaseLoss = "Paths merged on reopen because their capitalization differs";
+    private const string SizeNameLoss = "Paths changed because names resemble legacy size prefixes";
+
+    [Theory]
+    [InlineData("legacy-scd", ".scd")]
+    [InlineData("legacy-cscd", ".cscd")]
+    [InlineData("legacy-scd-binary", ".scd")]
+    public async Task SplitDeclinedSizeNameWarningDoesNotCreateOutput(string formatId, string extension)
+    {
+        using var workspace = new TestWorkspace();
+        using var catalog = await CreateCatalog(workspace, [
+            new CatalogDocument { Id = "file", Name = "[1 Bytes] report", Size = -1 }
+        ]);
+        var output = workspace.GetPath("parts");
+        await Assert.ThrowsAsync<OperationCanceledException>(() => new SplitPlanner(catalog.SaveHost).SplitAsync(
+            catalog.Entries, Request(output, formatId, extension, 1), preview =>
+            {
+                Assert.Equal(1, Assert.Single(preview.FormatLosses, item => item.Name == SizeNameLoss).AffectedCount);
+                return Task.FromResult(false);
+            }));
+        Assert.False(Directory.Exists(output));
+    }
+
+    [Theory]
+    [InlineData(2, 0)]
+    [InlineData(1, 1)]
+    public async Task BinarySplitWarnsOnlyWhenSizeShapedFolderBecomesALeaf(int limit, int expected)
+    {
+        using var workspace = new TestWorkspace();
+        using var catalog = await CreateCatalog(workspace, [
+            new CatalogDocument { Id = "folder", Name = "[1 Bytes] report", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "child", ParentId = "folder", Name = "file.txt", Size = 24 }
+        ]);
+        var result = await new SplitPlanner(catalog.SaveHost).SplitAsync(catalog.Entries,
+            Request(workspace.Root, "legacy-scd-binary", ".scd", limit), preview =>
+            {
+                var warning = preview.FormatLosses.Where(item => item.Name == SizeNameLoss).ToArray();
+                if (expected == 0) Assert.Empty(warning);
+                else Assert.Equal(expected, Assert.Single(warning).AffectedCount);
+                return Task.FromResult(true);
+            });
+        Assert.Equal(2 / limit, result.Parts.Count);
+    }
 
     [Theory]
     [InlineData("legacy-scd", ".scd")]

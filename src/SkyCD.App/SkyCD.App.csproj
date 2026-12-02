@@ -17,6 +17,7 @@
         <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyImportPathIdentity.cs" Link="Shared/FileFormatLoss/LegacyImportPathIdentity.cs" />
         <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyCaseLossNames.cs" Link="Shared/FileFormatLoss/LegacyCaseLossNames.cs" />
         <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyPathCaseCollisions.cs" Link="Shared/FileFormatLoss/LegacyPathCaseCollisions.cs" />
+        <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacySizeNameLoss.cs" Link="Shared/FileFormatLoss/LegacySizeNameLoss.cs" />
         <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyDecodedPaths.cs" Link="Shared/FileFormatLoss/LegacyDecodedPaths.cs" />
         <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyScdBinaryPaths.cs" Link="Shared/FileFormatLoss/LegacyScdBinaryPaths.cs" />
         <Compile Include="..\..\Plugins\Shared\EncodingProfiles\LegacyEncoding.cs" Link="Shared/FileFormatLoss/LegacyEncoding.cs" />
