@@ -27,6 +27,7 @@
         <Compile Include="..\..\Plugins\SkyCD.Plugin.FileFormat.LegacySkyCD\Models\LegacyScdSize.cs" Link="Shared/FileFormatLoss/LegacyScdSize.cs" />
         <Compile Include="..\..\Plugins\SkyCD.Plugin.FileFormat.LegacySkyCD\Parsing\LegacyCatalogLine.cs" Link="Shared/FileFormatLoss/LegacyCatalogLine.cs" />
         <Compile Include="..\..\Plugins\SkyCD.Plugin.FileFormat.LegacySkyCD\Parsing\LegacyRowPaths.cs" Link="Shared/FileFormatLoss/LegacyRowPaths.cs" />
+        <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyAscdPropertyValueCodec.cs" Link="Shared/FileFormatLoss/LegacyAscdPropertyValueCodec.cs" />
         <InternalsVisibleTo Include="SkyCD.App.Tests" />
         <InternalsVisibleTo Include="SkyCD.UI.Tests" />
     </ItemGroup>

@@ -346,7 +346,7 @@ public partial class MainWindow
                     if ((string?)property.Attribute("name") is { Length: > 0 } name &&
                         (string?)property.Attribute("value") is { } value)
                     {
-                        target[name] = value;
+                        target[name] = LegacyAscdPropertyValueCodec.ReadProperty(property, value);
                     }
                 }
             }

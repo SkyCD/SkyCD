@@ -95,10 +95,11 @@ public sealed class CatalogSaveHostApi(
         ArgumentNullException.ThrowIfNull(entries);
         ArgumentNullException.ThrowIfNull(catalogScopeItems);
         var documents = ResolveDocuments(entries);
-        return formats().AssessDataLoss(
+        return [.. formats().AssessDataLoss(
             formatId, fileName, CatalogSaveSnapshot.BuildEntries(documents),
             CatalogSaveService.GetLossScopeItems(formatId, catalogScopeItems, ReadTags(catalogScopeItems),
-                ReadLocations(catalogScopeItems)));
+                ReadLocations(catalogScopeItems))),
+            .. LegacyAscdPropertyLoss.Assess(formatId, documents)];
     }
 
     /// <inheritdoc />
