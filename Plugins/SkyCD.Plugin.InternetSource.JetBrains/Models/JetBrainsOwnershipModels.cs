@@ -94,6 +94,8 @@ public sealed class JetBrainsOwnershipSnapshot
     public int Version { get; set; } = 1;
 
     public string AccountKey { get; set; } = JetBrainsSettings.DefaultAccountKey;
+    // Binds licenses to the grant used by Sync without storing the access token itself.
+    public string? AccessTokenFingerprint { get; set; }
 
     public string? AccountEmail { get; set; }
 

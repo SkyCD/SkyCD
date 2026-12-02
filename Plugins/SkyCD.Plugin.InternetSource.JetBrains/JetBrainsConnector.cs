@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -291,6 +293,7 @@ public sealed class JetBrainsConnector : IOAuthClient, IAccountSession, ICliPlug
         var snapshot = new JetBrainsOwnershipSnapshot
         {
             AccountKey = accountKey,
+            AccessTokenFingerprint = Fingerprint(token),
             AccountEmail = licenses
                 .Select(license => license.AssigneeEmail)
                 .FirstOrDefault(email => !string.IsNullOrWhiteSpace(email)),
@@ -309,32 +312,57 @@ public sealed class JetBrainsConnector : IOAuthClient, IAccountSession, ICliPlug
         string? storePath,
         CancellationToken cancellationToken)
     {
-        var snapshot = new JetBrainsOwnershipStore(storePath).Load();
-        if (!string.Equals(snapshot.AccountKey, accountKey, StringComparison.OrdinalIgnoreCase))
+        var status = new JetBrainsOwnershipSnapshot
         {
-            snapshot = new JetBrainsOwnershipSnapshot();
+            AccountKey = accountKey,
+            InstalledIdes = detector.Detect().ToList()
+        };
+
+        if (oauth is null)
+        {
+            return status;
         }
 
-        snapshot.AccountKey = accountKey;
-        snapshot.InstalledIdes = detector.Detect().ToList();
-        snapshot.Connected = false;
-
-        if (oauth is not null)
+        try
         {
-            try
+            var provider = settings.CreateOAuthProvider();
+            var accounts = await oauth.GetAccountsAsync(provider, cancellationToken);
+            status.Connected = accounts.Any(id => string.Equals(id, accountKey, StringComparison.OrdinalIgnoreCase));
+            if (!status.Connected)
             {
-                var accounts = await oauth.GetAccountsAsync(settings.CreateOAuthProvider(), cancellationToken);
-                snapshot.Connected = accounts.Any(id =>
-                    string.Equals(id, accountKey, StringComparison.OrdinalIgnoreCase));
+                return status;
             }
-            catch (OAuthException)
+
+            var cached = new JetBrainsOwnershipStore(storePath).Load();
+            if (cached.AccessTokenFingerprint is not null &&
+                string.Equals(cached.AccountKey, accountKey, StringComparison.OrdinalIgnoreCase))
             {
-                snapshot.Connected = false;
+                var token = await oauth.GetAccessTokenAsync(provider, accountKey, cancellationToken);
+                if (string.Equals(cached.AccessTokenFingerprint, Fingerprint(token), StringComparison.Ordinal))
+                {
+                    status.AccountEmail = cached.AccountEmail;
+                    status.LastSyncedUtc = cached.LastSyncedUtc;
+                    status.Licenses = cached.Licenses;
+                }
             }
         }
+        catch (OAuthException exception)
+        {
+            if (exception.Failure == OAuthFailure.LoginRequired)
+            {
+                status.Connected = false;
+            }
+        }
+        catch (HttpRequestException)
+        {
+            // A failed token refresh leaves the cached ownership unverified.
+        }
 
-        return snapshot;
+        return status;
     }
+
+    private static string Fingerprint(string accessToken) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(accessToken)));
 
     private static IReadOnlyList<AccountOwnedProduct> BuildOwnedProducts(
         JetBrainsOwnershipSnapshot snapshot,

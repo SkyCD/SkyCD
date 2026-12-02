@@ -1,6 +1,7 @@
 using SkyCD.UI.Localization;
 using SkyCD.UI.Capture;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -64,9 +65,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             backgroundMediaSync = new BackgroundMediaSyncService(catalogRepository,
                 async (documents, token, canPublish) =>
                 {
-                    var published = await PublishWithMetadataAsync(documents, () =>
+                    var published = await PublishWithMetadataAsync(documents, enriched =>
                     {
-                        var result = new CatalogScanPublisher().PublishDirect(documents, catalogRepository,
+                        var result = new CatalogScanPublisher().PublishDirect(enriched, catalogRepository,
                             new ScanPublishOptions { CancellationToken = token }, undoManager?.History);
                         MarkCatalogEdited(result.IsUndoRecorded);
                         UpdateUndoRedoState();
@@ -2570,21 +2571,22 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         var staged = store.GetStagedDocuments(sessionId);
         var cancellationToken = options?.CancellationToken ?? CancellationToken.None;
-        var result = await PublishWithMetadataAsync(staged, () =>
+        var result = await PublishWithMetadataAsync(staged, enriched =>
         {
             if (catalogRepository is null)
             {
-                PublishImportedDocuments(staged, cancellationToken);
+                PublishImportedDocuments(enriched, cancellationToken);
                 store.DropSession(sessionId);
                 return new ScanPublishResult
                 {
                     GenerationId = $"gen-{Guid.NewGuid():N}",
-                    PublishedDocumentsCount = staged.Count,
-                    PublishedDocuments = staged
+                    PublishedDocumentsCount = enriched.Count,
+                    PublishedDocuments = enriched
                 };
             }
 
-            return new CatalogScanPublisher().Publish(store, sessionId, catalogRepository, options, undoManager?.History);
+            return new CatalogScanPublisher().PublishStaged(
+                store, sessionId, catalogRepository, options, undoManager?.History, enriched);
         }, null, cancellationToken, sessionId, describeNewFiles: true);
 
         UpdateUndoRedoState();
@@ -2618,9 +2620,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        await PublishWithMetadataAsync(documents, () =>
+        await PublishWithMetadataAsync(documents, enriched =>
         {
-            PublishImportedDocuments(documents, cancellationToken);
+            PublishImportedDocuments(enriched, cancellationToken);
             return true;
         }, progress, cancellationToken, describeNewFiles: true, traversal: traversal);
         InvalidatePreviewImageCache();
@@ -2658,7 +2660,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private async Task<T> PublishWithMetadataAsync<T>(
         IReadOnlyList<CatalogDocument> documents,
-        Func<T> publish,
+        Func<IReadOnlyList<CatalogDocument>, T> publish,
         IOperationProgress? progress,
         CancellationToken cancellationToken,
         string? sessionId = null,
@@ -2680,7 +2682,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 var prepared = catalogRepository is null ? documents : new CatalogEntryMerger().Merge(documents, existing);
                 var preparedIds = prepared.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
                 var catalog = existing.Where(entry => !preparedIds.Contains(entry.Id)).Concat(prepared).ToArray();
-                var batchId = await StageMetadataAsync(prepared, catalog, progress, token, sessionId, traversal);
+                var workItems = new ConcurrentDictionary<string, IReadOnlyList<IndexedCatalogMember>>(StringComparer.Ordinal);
+                var batchId = await StageMetadataAsync(prepared, catalog, progress, token, sessionId, traversal, workItems);
                 try
                 {
                     token.ThrowIfCancellationRequested();
@@ -2703,7 +2706,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
                     IReadOnlyList<MediaCacheRecord> stagedRecords =
                         batchId is null ? [] : mediaCacheStore.GetStagedRecords(batchId);
-                    result = publish();
+                    var enriched = IndexedCatalogEntries.AddToScan(documents, prepared, workItems, token);
+                    result = publish(enriched);
                     if (batchId is not null)
                     {
                         try
@@ -2738,7 +2742,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                         var existingIds = existing.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
                         var published = result is ScanPublishResult scan ? scan.PublishedDocuments : prepared;
                         addedFileIds = published.Where(entry => entry.Type == CatalogDocumentType.File &&
-                            !existingIds.Contains(entry.Id)).Select(entry => entry.Id).ToArray();
+                            preparedIds.Contains(entry.Id) && !existingIds.Contains(entry.Id)).Select(entry => entry.Id).ToArray();
                     }
                     break;
                 }
@@ -2796,7 +2800,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         IOperationProgress? progress,
         CancellationToken cancellationToken,
         string? sessionId,
-        ScanTraversalOptions? traversal)
+        ScanTraversalOptions? traversal,
+        ConcurrentDictionary<string, IReadOnlyList<IndexedCatalogMember>> workItems)
     {
         var service = mediaMetadataService is { CanCollect: true } ? mediaMetadataService : null;
         var audioCdService = audioCdMetadataService is { CanCollect: true } ? audioCdMetadataService : null;
@@ -2859,6 +2864,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                         ? new Progress<MediaThumbnail>(thumbnail => _ = thumbnailTarget.ReportThumbnail(thumbnail))
                         : null;
                     var outcome = await service!.CollectAsync(file, catalog, itemProgress, token, batchId, thumbnailProgress);
+                    if (outcome.Members.Count > 0)
+                    {
+                        workItems[file.Id] = outcome.Members;
+                    }
+
                     if (outcome.SkipReason == MediaMetadataSkipReason.Failed)
                     {
                         progress?.ReportWarning(outcome.FailureReason ?? outcome.SkipReason.ToString(), itemPath: file.Name);
@@ -4453,15 +4463,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private bool TryResolveNodeFromBrowserSelection([NotNullWhen(true)] out BrowserTreeNode? targetNode)
     {
-        if (SelectedBrowserItem is not null &&
-            SelectedBrowserItem.Type is CatalogDocumentType.Folder
-                or CatalogDocumentType.NetworkFolder
-                or CatalogDocumentType.Media)
+        if (SelectedBrowserItem is not null && treeNodesByKey.TryGetValue(SelectedBrowserItem.Id, out targetNode))
         {
-            if (treeNodesByKey.TryGetValue(SelectedBrowserItem.Id, out targetNode))
-            {
-                return true;
-            }
+            return true;
         }
 
         targetNode = null;
@@ -6215,9 +6219,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private static bool IsTreeVisibleType(CatalogDocument entry)
     {
-        return entry.Type is CatalogDocumentType.Folder
-            or CatalogDocumentType.NetworkFolder
-            or CatalogDocumentType.Media;
+        return entry.Type is CatalogDocumentType.Folder or CatalogDocumentType.NetworkFolder or CatalogDocumentType.Media ||
+            (entry.Type == CatalogDocumentType.File && entry.ChildrenCount > 0);
     }
 
     private static bool HasAssignedStatus(CatalogDocument? item)
