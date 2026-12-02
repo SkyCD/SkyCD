@@ -664,6 +664,24 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
+    public void ExpansionMenuCommands_OnlyAppearForTreeNodesWithChildren()
+    {
+        using var vm = CreateViewModel();
+        var root = Assert.Single(vm.TreeNodes);
+        vm.SelectedTreeNode = root;
+
+        Assert.Contains(vm.TreeContextMenuItems, item => item.Command == vm.ExpandSelectionCommand);
+        Assert.Contains(vm.TreeContextMenuItems, item => item.Command == vm.CollapseSelectionCommand);
+        Assert.DoesNotContain(vm.BrowserContextMenuItems, item =>
+            item.Command == vm.ExpandSelectionCommand || item.Command == vm.CollapseSelectionCommand);
+
+        root.Children.Clear();
+
+        Assert.DoesNotContain(vm.TreeContextMenuItems, item =>
+            item.Command == vm.ExpandSelectionCommand || item.Command == vm.CollapseSelectionCommand);
+    }
+
+    [Fact]
     public void ExpandSelectionCommand_FromListContext_TargetsMatchingFolderNode()
     {
         var vm = CreateViewModel();
