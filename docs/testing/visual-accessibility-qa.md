@@ -40,6 +40,10 @@ All 40 selected headless UI tests passed, including live language switching, Adv
 
 The publish script completed for all three configured framework-dependent Release targets at `6b2023ab` on Windows 11 build 26300 with .NET SDK 10.0.404. The app launchers had PE, ELF and Mach-O headers for `win-x64`, `linux-x64` and `osx-x64` respectively, and each dependency manifest declared the matching runtime target. Each output included Loans, Locations, FTP, SMB and WebDAV. The Windows package opened natively with an isolated profile, and UI Automation exposed the seeded Library tree and Movies details row. This verifies package creation and Windows startup. Native picker behavior and window placement across packages, and Linux and macOS desktop execution, remain open.
 
+## Windows native folder picker cancellation
+
+The `win-x64` framework-dependent Release package at `6b2023ab` ran on Windows 11 build 26300 with an isolated profile. On Add To List > From Folder, Browse opened a native Select Folder dialog. Clicking its Cancel button returned to Add To List, left the folder path empty and restored focus to Browse for folder in Windows UI Automation. The picker was accessible as a child of the app, but the automation tool could not set its folder field, so accepting a selection and keyboard-only picker navigation remain open.
+
 ## Earlier desktop and package evidence
 
 The earlier partial passes cover [Windows dark-theme findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329819618), [Lithuanian layout findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7328283584) and [cross-publish results](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329270015). These were recorded against older commits. The Windows visual findings reference locally retained screenshots. The cross-publish verified binaries for Windows, Linux and macOS from a Windows host. Native Linux and macOS validation is still open.
