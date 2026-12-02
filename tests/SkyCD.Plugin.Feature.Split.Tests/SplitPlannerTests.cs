@@ -8,10 +8,12 @@ using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
+using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
 using SkyCD.Plugin.Feature.Split.Exceptions;
 using SkyCD.Plugin.Feature.Split.Models;
 using SkyCD.Plugin.Feature.Split.Parsing;
+using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.TestSupport;
@@ -54,10 +56,18 @@ public sealed class SplitPlannerTests
         ]);
         var request = Request(workspace.Root, "part #N.json", TestCatalog.JsonFormatId, maxEntries: 2);
 
-        var result = await Planner(catalog).SplitAsync(catalog.Entries(), request, _ => Task.FromResult(true));
+        var confirmations = new List<SplitDataLossPreview>();
+        var result = await Planner(catalog).SplitAsync(catalog.Entries(), request, preview =>
+        {
+            confirmations.Add(preview);
+            return Task.FromResult(true);
+        });
         var rows = await ReadJsonBackAsync(catalog, result.Parts);
 
         Assert.Equal([null, "root", null, "child"], rows.Select(row => row.GetProperty("parentId").GetString()));
+        var warning = Assert.Single(Assert.Single(confirmations).Items);
+        Assert.Equal(FileFormatDataLossFields.ParentId, warning.Name);
+        Assert.Equal(1, warning.AffectedCount);
         Assert.Equal("root", catalog.Documents[2].ParentId);
 
         var singleEntryParts = await Planner(catalog).SplitAsync(catalog.Entries(),
@@ -105,6 +115,51 @@ public sealed class SplitPlannerTests
         var parts = await ReadLegacyBackAsync(catalog, result.Parts);
         Assert.Equal(3, parts.Count);
         Assert.Equal(@"Root\Folder\child.txt", Assert.Single(parts[2].Entries).Path);
+    }
+
+    [Theory]
+    [InlineData("legacy-scd", ".scd", 1)]
+    [InlineData("legacy-scd", ".scd", 3)]
+    [InlineData("legacy-cscd", ".cscd", 1)]
+    [InlineData("legacy-cscd", ".cscd", 3)]
+    public async Task Split_LegacyPartsKeepMediaPathsRelativeToTheSyntheticLibrary(
+        string formatId, string extension, int maxEntries)
+    {
+        using var workspace = new TestWorkspace();
+        var catalog = new TestCatalog([
+            new CatalogDocument { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "disc", ParentId = "library", Name = "[Disc]", Type = CatalogDocumentType.Media },
+            new CatalogDocument { Id = "folder", ParentId = "disc", Name = "Library", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "file", ParentId = "folder", Name = "Song.txt", Type = CatalogDocumentType.File }
+        ], new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin()]));
+        var request = Request(workspace.Root, "part #N" + extension, formatId, maxEntries);
+
+        var result = await Planner(catalog).SplitAsync(catalog.Entries(), request, _ => Task.FromResult(true));
+
+        Assert.Equal(3, result.TotalEntries);
+        Assert.Equal(maxEntries == 1 ? 3 : 1, result.Parts.Count);
+        var paths = new List<string>();
+        foreach (var part in result.Parts)
+        {
+            await using var stream = File.OpenRead(part.Path);
+            var read = await catalog.Manager.ReadAsync(new FileFormatReadRequest
+            {
+                FormatId = formatId,
+                FileName = Path.GetFileName(part.Path),
+                Source = stream
+            });
+            Assert.True(read.Success, read.Error);
+            var partPaths = read.Payload switch
+            {
+                LegacyScdCatalog text => text.Entries.Select(entry => entry.Path),
+                LegacyCscdCatalog compressed => compressed.Entries.Select(entry => entry.Path),
+                _ => throw new InvalidOperationException("The legacy reader returned an unexpected catalog.")
+            };
+            paths.AddRange(partPaths);
+        }
+
+        Assert.Equal([@"[Disc]\", @"[Disc]\Library\", @"[Disc]\Library\Song.txt"], paths);
+        Assert.Equal(4, catalog.Documents.Count);
     }
 
     [Fact]

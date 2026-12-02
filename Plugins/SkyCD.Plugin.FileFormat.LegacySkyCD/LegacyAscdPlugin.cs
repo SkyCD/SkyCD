@@ -39,6 +39,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
     public async Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             using var compressed = new DeflateStream(request.Source, CompressionMode.Decompress, leaveOpen: true);
@@ -69,6 +70,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             var processed = 0;
             while ((line = await reader.ReadLineAsync(cancellationToken)) is not null)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 lineNumber++;
                 if (string.IsNullOrWhiteSpace(line))
                 {
@@ -119,7 +121,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
                 Payload = documents
             };
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             return new FileFormatReadResult
             {
@@ -132,6 +134,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
     public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var entries = ResolveEntries(request.Payload, out var versionHint);
@@ -139,7 +142,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             using var writer = new StreamWriter(compressed, Encoding.UTF8, leaveOpen: true);
 
             var version = string.IsNullOrWhiteSpace(versionHint) ? "1.0" : versionHint.Trim();
-            await writer.WriteLineAsync($"{FormatHeaderPrefix} {version}");
+            await writer.WriteLineAsync($"{FormatHeaderPrefix} {version}".AsMemory(), cancellationToken);
 
             for (var index = 0; index < entries.Count; index++)
             {
@@ -153,7 +156,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             request.Progress?.Report(100);
             return new FileFormatWriteResult { Success = true };
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             return new FileFormatWriteResult
             {

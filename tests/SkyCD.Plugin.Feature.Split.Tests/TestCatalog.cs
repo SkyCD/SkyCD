@@ -21,8 +21,7 @@ namespace SkyCD.Plugin.Feature.Split.Tests;
 
 /// <summary>
 /// Stands in for the host: exposes the catalog through <see cref="ICatalogApi"/> and writes through
-/// <see cref="ICatalogSaveHostApi"/> using the real JSON and legacy SCD format plugins, so every split writes
-/// files a loaded format reads back.
+/// <see cref="ICatalogSaveHostApi"/> using real format plugins, so every split writes files a loaded format reads back.
 /// </summary>
 internal sealed class TestCatalog
 {
@@ -31,11 +30,11 @@ internal sealed class TestCatalog
 
     private readonly Dictionary<string, CatalogDocument> byId;
 
-    public TestCatalog(IReadOnlyList<CatalogDocument> documents)
+    public TestCatalog(IReadOnlyList<CatalogDocument> documents, FileFormatManager? manager = null)
     {
         Documents = documents;
         byId = documents.ToDictionary(static document => document.Id, StringComparer.Ordinal);
-        Manager = new FileFormatManager([new LegacyScdPlugin(), new JsonCatalogPlugin()]);
+        Manager = manager ?? new FileFormatManager([new LegacyScdPlugin(), new JsonCatalogPlugin()]);
         Api = new TestCatalogApi(this);
         SaveHost = new TestSaveHost(this);
     }
@@ -106,8 +105,7 @@ internal sealed class TestCatalog
 
         public int MeasureCalls { get; private set; }
 
-        public IReadOnlyList<FileFormatDescriptor> GetRewritableFormats() =>
-            catalog.Manager.GetSaveFormats().Where(static format => format.CanRead).ToList();
+        public IReadOnlyList<FileFormatDescriptor> GetRewritableFormats() => catalog.Manager.GetRewritableFormats();
 
         public string ResolveRewritableFormatId(string? path)
         {

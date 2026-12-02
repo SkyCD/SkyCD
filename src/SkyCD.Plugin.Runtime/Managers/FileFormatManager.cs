@@ -72,8 +72,15 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
             .ToList();
     }
 
-    public IReadOnlyList<FileFormatDescriptor> GetRewritableFormats() =>
-        GetSaveFormats().Where(static format => format.CanRead).ToList();
+    public IReadOnlyList<FileFormatDescriptor> GetRewritableFormats()
+    {
+        var hasSharedScdReader = GetOpenFormats().Any(static format =>
+            format.FormatId.Equals("legacy-scd", StringComparison.OrdinalIgnoreCase));
+        return GetSaveFormats()
+            .Where(format => format.CanRead || (hasSharedScdReader && IsLegacyBinarySaveFormat(format)))
+            .OrderByDescending(static format => format.CanRead)
+            .ToList();
+    }
 
     /// <summary>
     /// Write-only export formats. Legacy binary SCD is a catalog save format whose reader is

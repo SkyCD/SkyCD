@@ -8,7 +8,7 @@
         x:Class="SkyCD.Plugin.Feature.Split.Views.SplitEditor"
         x:DataType="vm:SplitDialogViewModel">
 
-    <Grid RowDefinitions="*,Auto">
+    <Grid RowDefinitions="*,Auto,Auto">
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="{DynamicResource SkyWizardBrandColumnWidth}" />
@@ -28,7 +28,7 @@
                         <StackPanel IsVisible="{Binding !IsOutputStep}" Spacing="{DynamicResource SkySpaceMd}">
                             <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
                                 <TextBlock Text="{i18n:Translate {x:Static loc:SplitKeys.EntriesPerPart}}" />
-                                <TextBox Text="{Binding EntriesPerPart, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                <TextBox Name="EntriesInput" Text="{Binding EntriesPerPart, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                          AutomationProperties.Name="{i18n:Translate {x:Static loc:SplitKeys.EntriesPerPart}}" />
                             </StackPanel>
                             <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
@@ -39,8 +39,10 @@
                                     <ComboBox Grid.Column="1" MinWidth="88"
                                               ItemsSource="{Binding SizeUnits}"
                                               SelectedItem="{Binding PartSizeUnit, Mode=TwoWay}"
-                                              AutomationProperties.Name="{i18n:Translate {x:Static loc:SplitKeys.PartSize}}" />
+                                              AutomationProperties.Name="{i18n:Translate {x:Static loc:SplitKeys.PartSizeUnit}}" />
                                 </Grid>
+                                <TextBlock Classes="caption" TextWrapping="Wrap"
+                                           Text="{i18n:Translate {x:Static loc:SplitKeys.PartSizeHint}}" />
                             </StackPanel>
                         </StackPanel>
                         <StackPanel IsVisible="{Binding IsOutputStep}" IsEnabled="{Binding !IsBusy}"
@@ -77,17 +79,20 @@
                                            Classes="caption" TextWrapping="Wrap" />
                             </StackPanel>
                         </StackPanel>
-                        <ProgressBar IsVisible="{Binding IsBusy}" Value="{Binding ProgressPercent}" />
-                        <TextBlock IsVisible="{Binding StatusText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
-                                   Text="{Binding StatusText}" TextWrapping="Wrap" />
-                        <TextBlock IsVisible="{Binding ErrorText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
-                                   Text="{Binding ErrorText}" TextWrapping="Wrap"
-                                   Foreground="{DynamicResource SkyErrorForeground}" />
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>
         </Grid>
-        <Border Grid.Row="1" Padding="{DynamicResource SkyInsetLg}" Background="{DynamicResource ThemeControlLowBrush}">
+        <StackPanel Grid.Row="1" Margin="{DynamicResource SkyInsetSm}" Spacing="{DynamicResource SkySpaceXs}">
+            <ProgressBar IsVisible="{Binding IsBusy}" Value="{Binding ProgressPercent}"
+                         IsIndeterminate="{Binding IsPlanning}" />
+            <TextBlock IsVisible="{Binding StatusText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
+                       Text="{Binding StatusText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock IsVisible="{Binding ErrorText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
+                       Text="{Binding ErrorText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"
+                       Foreground="{DynamicResource SkyErrorForeground}" />
+        </StackPanel>
+        <Border Grid.Row="2" Padding="{DynamicResource SkyInsetLg}" Background="{DynamicResource ThemeControlLowBrush}">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
                         Spacing="{DynamicResource SkySpaceSm}">
                 <Button Content="{i18n:Translate {x:Static loc:SplitKeys.Back}}"

@@ -75,12 +75,13 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         ArgumentNullException.ThrowIfNull(entries);
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(confirmLoss);
+        cancellationToken.ThrowIfCancellationRequested();
+        entries = OmitLegacyLibraryRoot(entries, request.FormatId);
         if (entries.Count == 0)
         {
             throw new ArgumentException("Splitting needs at least one catalog entry.", nameof(entries));
         }
 
-        cancellationToken.ThrowIfCancellationRequested();
         var outputFolder = Path.GetFullPath(request.OutputFolder);
         var catalogScopeItems = saveHost.CollectCatalogScopeItems();
         var plans = await PlanAsync(entries, request,
@@ -89,7 +90,25 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
             .ConfigureAwait(false);
 
         cancellationToken.ThrowIfCancellationRequested();
-        var loss = saveHost.AssessDataLoss(request.FormatId, plans[0].FileName, entries, catalogScopeItems);
+        var loss = saveHost.AssessDataLoss(request.FormatId, plans[0].FileName, entries, catalogScopeItems).ToList();
+        if (request.FormatId.ToLowerInvariant() is not ("legacy-scd" or "legacy-cscd" or "legacy-scd-binary"))
+        {
+            var sourceIds = entries.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
+            var promoted = 0;
+            foreach (var plan in plans)
+            {
+                var part = entries.Skip(plan.FirstEntry).Take(plan.EntryCount).ToArray();
+                var partIds = part.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
+                promoted += part.Count(entry => entry.ParentId is { } parent && sourceIds.Contains(parent)
+                    && !partIds.Contains(parent));
+            }
+
+            if (promoted > 0)
+            {
+                loss.Add(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
+                    FileFormatDataLossFields.ParentId, promoted));
+            }
+        }
         if (loss.Count > 0)
         {
             var displayName = saveHost.GetRewritableFormats()
@@ -148,6 +167,44 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
             Rollback(written);
             throw;
         }
+    }
+
+    internal static bool IsLibraryRoot(CatalogEntry entry) =>
+        entry is { Id: "library", Name: "Library", ParentId: null, Kind: CatalogEntryKind.Folder };
+
+    private static IReadOnlyList<CatalogEntry> OmitLegacyLibraryRoot(
+        IReadOnlyList<CatalogEntry> entries, string formatId)
+    {
+        if (formatId.ToLowerInvariant() is not ("legacy-scd" or "legacy-cscd" or "legacy-scd-binary") ||
+            entries.FirstOrDefault(IsLibraryRoot) is not { } root)
+        {
+            return entries;
+        }
+
+        var byId = entries.ToDictionary(entry => entry.Id, StringComparer.Ordinal);
+        var rootPrefix = root.Path + "/";
+        // The legacy importer creates the Library wrapper. Store paths relative to it even when a part
+        // lacks an ancestor, and leave an unrelated top-level folder named Library alone.
+        return entries.Where(entry => entry.Id != root.Id).Select(entry =>
+        {
+            if (!entry.Path.StartsWith(rootPrefix, StringComparison.Ordinal))
+            {
+                return entry;
+            }
+
+            var ancestor = entry;
+            var remainingSegments = entry.Path.Count(character => character == '/');
+            while (remainingSegments-- > 0 && ancestor.ParentId is { } parent &&
+                   byId.TryGetValue(parent, out ancestor))
+            {
+                if (ancestor.Id == root.Id)
+                {
+                    return entry with { Path = entry.Path[root.Path.Length..] };
+                }
+            }
+
+            return entry;
+        }).ToArray();
     }
 
     private async Task WritePartAsync(
