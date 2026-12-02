@@ -49,7 +49,7 @@ internal static class LegacyScdBinaryReader
             if (node.Parent.Length > 0) directories.Add(node.Parent);
 
         var catalog = new LegacyScdCatalog();
-        foreach (var (key, node) in nodes)
+        foreach (var key in nodes.Keys)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var chain = new Stack<string>();
@@ -77,7 +77,7 @@ internal static class LegacyScdBinaryReader
             {
                 Path = node.Parent.Length == 0 ? entry.Path : paths[node.Parent] + "\\" + entry.Path,
                 SizeBytes = entry.SizeBytes,
-                IsDirectory = node.Parent.Length == 0 || directories.Contains(key) || entry.IsDirectory
+                IsDirectory = directories.Contains(key) || entry.IsDirectory
             });
         }
 
