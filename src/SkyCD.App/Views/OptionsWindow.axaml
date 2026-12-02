@@ -259,11 +259,17 @@
                                                             </StackPanel>
                                                             <ToggleSwitch Grid.Column="2"
                                                                           IsChecked="{Binding IsEnabled, Mode=TwoWay}"
+                                                                          IsVisible="{Binding IsAvailable}"
                                                                           OnContent=""
                                                                           OffContent=""
                                                                           MinWidth="0"
                                                                           VerticalAlignment="Center"
                                                                           AutomationProperties.Name="{Binding Name}" />
+                                                            <TextBlock Grid.Column="2"
+                                                                       Text="{Binding AvailabilityLabel}"
+                                                                       IsVisible="{Binding !IsAvailable}"
+                                                                       Classes="caption"
+                                                                       VerticalAlignment="Center" />
                                                         </Grid>
                                                     </Border>
                                                 </DataTemplate>
@@ -434,7 +440,7 @@
                                                                PrimaryContent="{Binding PluginPrimaryActionLabel}"
                                                                PrimaryCommand="{Binding ToggleSelectedPluginEnabledCommand}"
                                                                PrimaryToolTip="{Binding PluginPrimaryActionToolTip}"
-                                                               IsPrimaryEnabled="{Binding !IsPluginActionBusy}"
+                                                               IsPrimaryEnabled="{Binding CanToggleSelectedPlugin}"
                                                                IsSecondaryVisible="True"
                                                                IsSecondaryEnabled="{Binding !IsPluginActionBusy}"
                                                                SecondaryContent="{i18n:Translate {x:Static i18n:TextKeys.PluginUninstallAction}}"
