@@ -317,7 +317,8 @@
             </TabControl>
 
             <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Width="80" Command="{Binding ConfirmCommand}" Content="{i18n:Translate {x:Static i18n:UiKeys.Close}}" />
+                <Button Width="80" Command="{Binding ConfirmCommand}" IsCancel="True"
+                        Content="{i18n:Translate {x:Static i18n:UiKeys.Close}}" />
             </StackPanel>
         </Grid>
     </DockPanel>
