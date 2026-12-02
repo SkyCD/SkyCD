@@ -269,6 +269,8 @@ ui.DataLossFieldLegacyNormalizedPathCollision: "Atveriant sujungiami elementai, 
 ui.DataLossFieldLegacyPathCaseCollision: "Atveriant sujungiami keliai, kurie skiriasi didžiosiomis ir mažosiomis raidėmis"
 ui.DataLossFieldLegacySizeShapedPath: "Keliai pasikeičia, nes pavadinimai panašūs į senojo formato dydžio žymas"
 ui.DataLossFieldWindows1252Names: "Įrašų pavadinimai, kuriuos pakeis „Windows-1252“ koduotė"
+ui.DataLossFieldLegacyNetworkKinds: "Tinklo įrašų tipai (nustatomi tik pagal kelius)"
+ui.DataLossFieldLegacyDirectorySizes: "Išsaugoti aplankų dydžiai"
 ui.DataLossFieldLegacyPathNames: "Įrašų pavadinimai, kuriuos pakeis senojo formato kelio sintaksė"
 ui.DataLossFieldStatus: "Elementų būsenos"
 ui.DataLossFieldProperties: "Pasirinktinės savybės"
