@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
+using System.Threading;
+using SkyCD.Plugin.FileFormat.LegacySkyCD.Exceptions;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
 
 namespace SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
@@ -10,7 +13,24 @@ internal static class LegacyCatalogLine
     private static readonly Regex SizePrefix = new(@"^\[(?<size>[^\]]+)\][ \t]?(?<path>.*)$", RegexOptions.Compiled);
 
     public static bool IsIgnored(string line) =>
-        string.IsNullOrWhiteSpace(line) || line.TrimStart().StartsWith("#", StringComparison.Ordinal);
+        string.IsNullOrWhiteSpace(line) || IsComment(line);
+
+    private static bool IsComment(string line) =>
+        line.AsSpan().TrimStart().StartsWith("#", StringComparison.Ordinal);
+
+    public static void ValidateForWrite(
+        IEnumerable<(string Path, long? SizeBytes)> entries,
+        CancellationToken cancellationToken)
+    {
+        foreach (var (path, sizeBytes) in entries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (IsComment(path) && IsComment(Format(path, sizeBytes)))
+            {
+                throw new LegacyCommentPathException(path);
+            }
+        }
+    }
 
     public static LegacyCatalogLineEntry Parse(string path)
     {
