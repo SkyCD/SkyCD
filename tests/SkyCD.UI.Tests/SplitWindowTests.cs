@@ -262,8 +262,8 @@ public sealed class SplitWindowTests
                 Assert.NotNull(completion);
                 await completion;
                 Dispatcher.UIThread.RunJobs();
-                Assert.Same(expectedFocus, window.FocusManager?.GetFocusedElement());
                 Assert.Contains(expectedMessage, viewModel.ErrorText, StringComparison.Ordinal);
+                Assert.Same(expectedFocus, window.FocusManager?.GetFocusedElement());
                 Assert.StartsWith(viewModel.ErrorText, ControlAutomationPeer.CreatePeerForElement(expectedFocus).GetHelpText());
             }
         }

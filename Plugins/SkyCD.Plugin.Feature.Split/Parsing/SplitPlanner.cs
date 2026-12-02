@@ -95,6 +95,13 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         foreach (var plan in plans)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            // Windows can return a generic I/O error for a name beyond the filename component limit.
+            const int windowsMaxFileNameLength = 255;
+            if (OperatingSystem.IsWindows() && plan.FileName.Length > windowsMaxFileNameLength)
+            {
+                throw new SplitTargetPathTooLongException();
+            }
+
             string target;
             try
             {
