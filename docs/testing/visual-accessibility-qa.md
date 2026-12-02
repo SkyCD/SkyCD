@@ -101,7 +101,9 @@ The Release QA tree at `3704d54d` includes main at `828b2b0a`. On Windows 11 bui
 
 A diagnostic Release build from `8cad5d44` forced the app's Light theme and used a separate profile with the same seeded folder. At the default dialog size, the light dialog showed clear unselected rating outlines on a light background, preserved OK before Cancel, and exposed the same rating description through UI Automation. The dialog showed no visible clipping in this fixture. Native keyboard navigation, screen-reader use, and display scaling remain open. [Native light Properties](../screenshots/2087-properties-native-light.jpg)
 
-In the same light build, native Tab traversal moved through File, New, Find, the Library tree item, the splitter thumb, and the Movies details row before returning to File. Shift+Tab traversed those controls in reverse. Shift+F10 from Library opened its context menu, which exposed Properties in UI Automation, and Escape returned focus to Library. This covers the main-window focus loop and context-menu dismissal. Keyboard activation of Properties and focus traversal inside the dialog remain open.
+In the same light build, native Tab traversal moved through File, New, Find, the Library tree item, the splitter thumb, and the Movies details row before returning to File. Shift+Tab traversed those controls in reverse. Shift+F10 from Library opened its context menu, which exposed Properties in UI Automation, and Escape returned focus to Library.
+
+With the Movies details row focused, Shift+F10 opened its context menu and End followed by Enter opened Properties. UI Automation reported the dialog as focused and exposed the Rating slider as “Not rated.” The desktop automation listed only the owner as a keyboard target. Its next Tab moved focus to File in the owner, and Escape left Properties open. Focus traversal, default actions, and dismissal inside the native dialog still require a test that can send keys to the modal itself.
 
 ## Earlier desktop and package evidence
 
