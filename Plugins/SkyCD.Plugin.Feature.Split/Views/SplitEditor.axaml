@@ -96,11 +96,11 @@
                          IsIndeterminate="{Binding IsPlanning}" />
             <TextBlock IsVisible="{Binding StatusText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
                        Text="{Binding StatusText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-            <ScrollViewer IsVisible="{Binding ErrorText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
+            <ScrollViewer IsVisible="{Binding FeedbackText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
                           MaxHeight="{DynamicResource SkyWizardErrorMaxHeight}"
                           HorizontalScrollBarVisibility="Disabled" Focusable="True"
                           AutomationProperties.Name="{i18n:Translate {x:Static loc:SplitKeys.ValidationFeedback}}">
-                <TextBlock Text="{Binding ErrorText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"
+                <TextBlock Text="{Binding FeedbackText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"
                            Foreground="{DynamicResource SkyErrorForeground}" />
             </ScrollViewer>
         </StackPanel>

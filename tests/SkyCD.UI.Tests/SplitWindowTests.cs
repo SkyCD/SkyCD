@@ -740,17 +740,17 @@ public sealed class SplitWindowTests
             Assert.Equal(status, viewModel.StatusText);
             Assert.Equal([stagingPath, firstPart], failure.Failures.Select(item => item.Path));
             Assert.All(failure.Failures, item => Assert.Same(deletionFailure, item.Error));
-            Assert.Contains(warning, viewModel.ErrorText);
-            Assert.Contains(stagingPath, viewModel.ErrorText);
-            Assert.Contains(firstPart, viewModel.ErrorText);
-            Assert.DoesNotContain(secondPart, viewModel.ErrorText);
-            Assert.DoesNotContain(unrelated, viewModel.ErrorText);
+            Assert.Contains(warning, viewModel.CleanupWarning);
+            Assert.Contains(stagingPath, viewModel.CleanupWarning);
+            Assert.Contains(firstPart, viewModel.CleanupWarning);
+            Assert.DoesNotContain(secondPart, viewModel.CleanupWarning);
+            Assert.DoesNotContain(unrelated, viewModel.CleanupWarning);
             Assert.False(File.Exists(secondPart));
             Assert.Equal([firstPart, stagingPath, unrelated], Directory.GetFiles(output)
                 .OrderBy(path => path == firstPart ? 0 : path == stagingPath ? 1 : 2));
             Dispatcher.UIThread.RunJobs();
             Assert.Contains(editor.GetVisualDescendants().OfType<TextBlock>(), block =>
-                block.IsEffectivelyVisible && block.Text == viewModel.ErrorText);
+                block.IsEffectivelyVisible && block.Text == viewModel.FeedbackText);
         }
         finally
         {
@@ -771,10 +771,13 @@ public sealed class SplitWindowTests
         var output = workspace.CreateDirectory("parts");
         var firstPart = Path.Combine(output, "part #1.json");
         var secondPart = Path.Combine(output, "part #2.json");
+        var retryFirstPart = Path.Combine(output, "renamed-1.json");
+        var retrySecondPart = Path.Combine(output, "renamed-2.json");
+        var retryStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var targetFailure = new PathTooLongException("The destination exceeds the volume limit.");
         var planner = new SplitPlanner(new StagingSaveHost(), path =>
         {
-            if (path == firstPart)
+            if (path == firstPart || path == retryFirstPart)
             {
                 throw new IOException("The first part is locked.");
             }
@@ -782,9 +785,9 @@ public sealed class SplitWindowTests
             File.Delete(path);
         }, (source, target) =>
         {
-            if (target == secondPart)
+            if (target == secondPart || target == retrySecondPart)
             {
-                Assert.True(File.Exists(firstPart));
+                Assert.True(File.Exists(target == secondPart ? firstPart : retryFirstPart));
                 Assert.True(File.Exists(source));
                 throw targetFailure;
             }
@@ -799,6 +802,12 @@ public sealed class SplitWindowTests
             [new SplitFormatOption("json", "JSON", "json", [".json"])], "json",
             async (request, progress, token) =>
             {
+                if (request.FileNamePattern == "cancel-{n}.json")
+                {
+                    retryStarted.SetResult();
+                    await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                }
+
                 try
                 {
                     return await planner.SplitAsync(entries, request, _ => Task.FromResult(true), progress, token);
@@ -839,12 +848,54 @@ public sealed class SplitWindowTests
             Assert.Equal(firstPart, Assert.Single(Directory.GetFiles(output)));
             Assert.Equal(status, viewModel.StatusText);
             Assert.Contains(targetGuidance, viewModel.ErrorText);
-            Assert.Contains(cleanupWarning, viewModel.ErrorText);
-            Assert.Contains(firstPart, viewModel.ErrorText);
-            var pattern = editor.FindControl<TextBox>("PatternInput");
+            Assert.Contains(cleanupWarning, viewModel.CleanupWarning);
+            Assert.Contains(firstPart, viewModel.CleanupWarning);
+            var pattern = editor.FindControl<TextBox>("PatternInput")!;
             Assert.Same(pattern, window.FocusManager?.GetFocusedElement());
-            Assert.Contains(editor.GetVisualDescendants().OfType<TextBlock>(), block =>
-                block.IsEffectivelyVisible && block.Text == viewModel.ErrorText);
+            var patternPeer = ControlAutomationPeer.CreatePeerForElement(pattern);
+            var patternHint = localization.Get(SplitKeys.PatternHint);
+            Assert.Equal(viewModel.ErrorText + Environment.NewLine + patternHint, patternPeer.GetHelpText());
+            var feedback = Assert.Single(editor.GetVisualDescendants().OfType<TextBlock>(), block =>
+                block.IsEffectivelyVisible && block.Text == viewModel.FeedbackText);
+            Assert.Contains(targetGuidance, feedback.Text);
+            Assert.Contains(firstPart, feedback.Text);
+
+            pattern.Text = "renamed-{n}.json";
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("renamed-{n}.json", viewModel.FileNamePattern);
+            Assert.Empty(viewModel.ErrorText);
+            Assert.Equal(patternHint, patternPeer.GetHelpText());
+            Assert.True(feedback.IsEffectivelyVisible);
+            Assert.Equal(viewModel.CleanupWarning, feedback.Text);
+            Assert.Contains(firstPart, feedback.Text);
+            Assert.DoesNotContain(targetGuidance, feedback.Text);
+
+            pattern.Text = "cancel-{n}.json";
+            var retry = viewModel.SplitCommand.ExecuteAsync(null);
+            try
+            {
+                await retryStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                Assert.Contains(firstPart, feedback.Text);
+            }
+            finally
+            {
+                window.Close();
+                await retry.WaitAsync(TimeSpan.FromSeconds(5));
+            }
+
+            Assert.True(window.IsVisible);
+            Assert.Equal(localization.Get(SplitKeys.CancelledIncomplete), viewModel.StatusText);
+            Assert.Equal(viewModel.CleanupWarning, feedback.Text);
+            Assert.Contains(firstPart, feedback.Text);
+
+            pattern.Text = "renamed-{n}.json";
+            await viewModel.SplitCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(5));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(status, viewModel.StatusText);
+            Assert.Contains(targetGuidance, feedback.Text);
+            Assert.Contains(firstPart, feedback.Text);
+            Assert.Contains(retryFirstPart, feedback.Text);
+            Assert.Equal([firstPart, retryFirstPart], Directory.GetFiles(output).Order());
         }
         finally
         {
