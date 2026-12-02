@@ -111,6 +111,10 @@ The patched Windows Release build at `2560f22f` used the system theme and a disp
 
 The Windows Release build at `ba211f9a` used the system theme and an isolated seeded catalog on a 1920 × 1080 display. Windows reported 96 DPI (100% scale) for both the main window and Add To List. In the default From Folder view, Tab moved through From Folder, From Internet, Title only, Media name, Folder path, and the named Browse for folder button. Shift+Tab moved from Browse back to Folder path. Escape closed the blank dialog and returned focus to the main window. The native high-scaling matrix remains open.
 
+## Linux startup under WSLg
+
+The self-contained `linux-x64` Release package from `40fcede8` started on Ubuntu 24.04.5 LTS under WSLg with an isolated empty catalog. The minimal Ubuntu environment lacked `libICE.so.6`. The app opened its SkyCD window after loading Ubuntu's `libice6` and `libsm6` from the temporary QA directory. This verifies Linux startup under WSLg. The layout, window placement and native picker still need verification on a Linux desktop.
+
 ## Earlier desktop and package evidence
 
 The earlier partial passes cover [Windows dark-theme findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329819618), [Lithuanian layout findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7328283584) and [cross-publish results](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329270015). These were recorded against older commits. The Windows visual findings reference locally retained screenshots. The cross-publish verified binaries for Windows, Linux and macOS from a Windows host. Native Linux and macOS validation is still open.
