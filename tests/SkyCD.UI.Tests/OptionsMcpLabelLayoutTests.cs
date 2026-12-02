@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
@@ -17,9 +18,13 @@ namespace SkyCD.UI.Tests;
 public sealed class OptionsMcpLabelLayoutTests
 {
     [AvaloniaTheory]
-    [InlineData("en")]
-    [InlineData("lt")]
-    public void StatusIconLabelFitsAndSettingsFieldsRemainAligned(string language)
+    [InlineData("en", 1.0)]
+    [InlineData("lt", 1.0)]
+    [InlineData("en", 1.5)]
+    [InlineData("lt", 1.5)]
+    [InlineData("en", 2.0)]
+    [InlineData("lt", 2.0)]
+    public void StatusIconLabelFitsAndSettingsFieldsRemainAligned(string language, double scaling)
     {
         var localization = LocalizationService.Current;
         var originalServiceCulture = localization.CurrentCulture;
@@ -33,10 +38,17 @@ public sealed class OptionsMcpLabelLayoutTests
             using var vm = new OptionsDialogViewModel(["English"]);
             vm.SelectedTabIndex = vm.SettingCategories.ToList().FindIndex(category => category.Id == "mcp");
             var window = new OptionsWindow { DataContext = vm };
+            if (scaling > 1)
+            {
+                window.Width = window.MinWidth;
+                window.Height = window.MinHeight;
+            }
             window.Show();
             try
             {
+                window.SetRenderScaling(scaling);
                 Dispatcher.UIThread.RunJobs();
+                Assert.Equal(scaling, window.RenderScaling);
                 var label = window.FindControl<TextBlock>("McpStatusIconLabel")!;
                 Assert.True(label.IsEffectivelyVisible);
                 using var layout = new TextLayout(label.Text!,

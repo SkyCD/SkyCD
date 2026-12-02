@@ -64,6 +64,10 @@ The Windows 11 build 26300 Release checkout passed all seven targeted saved-sear
 
 The Windows 11 build 26300 Release checkout passed all 40 targeted Add To List and GenDesc UI tests. At simulated 100%, 150% and 200% render scaling, Add To List kept its English and Lithuanian source labels inside the buttons and all five fixture source buttons within the dialog. The packaged GenDesc Description (640 × 520) and NFO Save (520 × 240) views were loaded through the plugin assembly context with their translation catalog registered. At all three scales their visible buttons stayed inside the host client area and Close dismissed each modal. These checks cover fixed-size headless fixtures. Native scaling and real description or NFO content remain open.
 
+## Properties, Options and Locations render scaling
+
+The Windows 11 build 26300 Release checkout passed all 32 targeted tests for these views. At simulated 100%, 150% and 200% render scaling, Properties (411 × 560) retained the stored description and kept OK and Cancel inside the client area. The Options MCP status-icon label fit in English and Lithuanian, and its checkbox and URL field remained aligned, including at the 700 × 460 minimum at 150% and 200%. In a 600 × 300 Locations fixture with 30 existing rows, Add focused the new inline editor and accepted keyboard text at each scale. These results cover the named controls in headless fixtures. Native scaling and equivalent coverage for other pages remain open.
+
 ## Earlier desktop and package evidence
 
 The earlier partial passes cover [Windows dark-theme findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329819618), [Lithuanian layout findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7328283584) and [cross-publish results](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329270015). These were recorded against older commits. The Windows visual findings reference locally retained screenshots. The cross-publish verified binaries for Windows, Linux and macOS from a Windows host. Native Linux and macOS validation is still open.
