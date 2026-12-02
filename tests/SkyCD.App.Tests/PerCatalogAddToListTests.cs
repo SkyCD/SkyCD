@@ -26,9 +26,11 @@ public class PerCatalogAddToListTests
         Assert.False(noSources.IsInternetSourceSection);
         Assert.Empty(noSources.InternetSourceGroups);
 
+        var session = new FakeAccountSession(ConnectedStatus());
         using var accountOnly = new AddToListDialogViewModel(
-            accountSessions: [new FakeAccountSession(ConnectedStatus())], internetProviders: registry);
+            accountSessions: [session], internetProviders: registry);
         await accountOnly.RefreshAccountsAsync();
+        Assert.Equal(1, session.StatusReads);
         accountOnly.SelectSourceCommand.Execute("Internet");
         Assert.True(accountOnly.IsSourceFromAccount);
         Assert.Equal("JetBrains", accountOnly.SelectedInternetSource?.DisplayName);
@@ -76,8 +78,13 @@ public class PerCatalogAddToListTests
         public Task<AccountConnectionResult> ConnectAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(new AccountConnectionResult { Success = true, AccountId = status.AccountId });
 
-        public Task<AccountSessionStatus> GetStatusAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(status);
+        public int StatusReads { get; private set; }
+
+        public Task<AccountSessionStatus> GetStatusAsync(CancellationToken cancellationToken = default)
+        {
+            StatusReads++;
+            return Task.FromResult(status);
+        }
 
         public Task SignOutAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 

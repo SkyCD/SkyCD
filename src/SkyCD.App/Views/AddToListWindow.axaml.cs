@@ -69,10 +69,11 @@ public partial class AddToListWindow : Window
 
     private async void OnOpened(object? sender, EventArgs e)
     {
-        subscribedViewModel?.RefreshDrives();
         refreshTimer.Start();
         ScheduleCapturePreview();
-        await RefreshClipboardAsync();
+        await Task.WhenAll(
+            subscribedViewModel is { IsLoadingDrives: true } vm ? vm.RefreshDrivesAsync() : Task.CompletedTask,
+            RefreshClipboardAsync());
     }
 
     private void OnClosed(object? sender, EventArgs e)
@@ -87,11 +88,8 @@ public partial class AddToListWindow : Window
         }
     }
 
-    private async void OnRefreshTimerTick(object? sender, EventArgs e)
-    {
-        subscribedViewModel?.RefreshDrives();
-        await RefreshClipboardAsync();
-    }
+    private async void OnRefreshTimerTick(object? sender, EventArgs e) =>
+        await Task.WhenAll(subscribedViewModel?.RefreshDrivesAsync() ?? Task.CompletedTask, RefreshClipboardAsync());
 
     private async Task RefreshClipboardAsync()
     {

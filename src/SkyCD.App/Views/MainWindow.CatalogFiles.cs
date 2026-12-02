@@ -235,10 +235,11 @@ public partial class MainWindow
 
             try
             {
+                var tags = ((TagDocumentRepository)window.repositoryManager.For<TagDocument>()).GetOrdered();
                 var scopeItems = CatalogScopeDataService.Collect(
                     window.virtualCollectionRepository.GetOrdered(),
                     window.statusVariantRepository.GetOrdered(),
-                    ((TagDocumentRepository)window.repositoryManager.For<TagDocument>()).GetOrdered(),
+                    tags,
                     window.scanExclusionRuleRepository.GetOrdered(),
                     window.aiScanExclusionRepository.GetOrdered(),
                     window.repositoryManager.For<LocationDocument>().GetAll(),
@@ -253,7 +254,7 @@ public partial class MainWindow
                         : null,
                     retryElevatedOnAccessDenied: true,
                     selectedFormatId: selectedFormatId,
-                    tagDefinitions: ((TagDocumentRepository)window.repositoryManager.For<TagDocument>()).GetOrdered());
+                    tagDefinitions: tags);
                 if (!saved)
                 {
                     return false;
