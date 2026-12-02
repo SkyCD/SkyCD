@@ -586,6 +586,7 @@ public static class UiKeys
     public const string ResetMimeTypesConfirmation = "core.ui.ResetMimeTypesConfirmation";
     public const string NewMimeType = "core.ui.NewMimeType";
     public const string NoPluginDescription = "core.ui.NoPluginDescription";
+    public const string QuestionDetails = "core.ui.QuestionDetails";
     public const string DetailsColumns = "core.ui.DetailsColumns";
     public const string DetailsColumnsDescription = "core.ui.DetailsColumnsDescription";
     public const string DetailsColumnRequiredHeader = "core.ui.DetailsColumnRequiredHeader";
