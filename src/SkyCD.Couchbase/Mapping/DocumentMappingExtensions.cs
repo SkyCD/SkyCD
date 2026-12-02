@@ -68,6 +68,18 @@ public static class DocumentMappingExtensions
         var nullableUnderlying = Nullable.GetUnderlyingType(targetType);
         var effectiveTarget = nullableUnderlying ?? targetType;
 
+        // Containers inside an object-valued array still belong to the query's native context.
+        // Materialize them before returning so callers can use them after that context is disposed.
+        if (effectiveTarget == typeof(object))
+        {
+            return raw switch
+            {
+                IDictionaryObject dictionary => ReadNestedDictionary(dictionary),
+                ArrayObject array => ConvertArray(array, typeof(List<object?>)),
+                _ => raw
+            };
+        }
+
         if (effectiveTarget.IsInstanceOfType(raw))
         {
             return raw;
@@ -135,10 +147,8 @@ public static class DocumentMappingExtensions
                 var value = dictionaryObject.GetValue(key);
                 mapped[key] = value switch
                 {
-                    IDictionaryObject nestedDictionary => ConvertToTargetType(nestedDictionary,
-                        typeof(Dictionary<string, object?>)),
-                    ArrayObject nestedArray => ConvertArray(nestedArray, typeof(List<object?>)),
-                    _ => value
+                    null => null,
+                    _ => ConvertToTargetType(value, typeof(object))
                 };
             }
 
@@ -186,6 +196,18 @@ public static class DocumentMappingExtensions
             ArrayObject rawArray => ConvertArray(rawArray, effectiveTarget),
             _ => raw
         };
+    }
+
+    private static Dictionary<string, object?> ReadNestedDictionary(IDictionaryObject dictionary)
+    {
+        var result = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var key in dictionary.Keys)
+        {
+            var value = dictionary.GetValue(key);
+            result.Add(key, value is null ? null : ConvertToTargetType(value, typeof(object)));
+        }
+
+        return result;
     }
 
     private static IDictionary<string, object?> CreateDictionaryInstance(Type dictionaryType)
