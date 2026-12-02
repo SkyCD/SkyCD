@@ -82,6 +82,7 @@ public static class CatalogDataLossText
             FileFormatDataLossFields.Size => localization.Get(UiKeys.DataLossFieldSize),
             LegacyCaseLossNames.NormalizedPathCollision => localization.Get(UiKeys.DataLossFieldLegacyNormalizedPathCollision),
             LegacyCaseLossNames.PathCaseCollision => localization.Get(UiKeys.DataLossFieldLegacyPathCaseCollision),
+            LegacyCaseLossNames.SizeShapedPath => localization.Get(UiKeys.DataLossFieldLegacySizeShapedPath),
             LegacyCatalogLossNames.Windows1252Names => localization.Get(UiKeys.DataLossFieldWindows1252Names),
             LegacyPathLossNames.ReservedPathSyntax => localization.Get(UiKeys.DataLossFieldLegacyPathNames),
             FileFormatDataLossFields.Status => localization.Get(UiKeys.DataLossFieldStatus),

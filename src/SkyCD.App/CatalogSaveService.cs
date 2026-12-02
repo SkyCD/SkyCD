@@ -60,6 +60,12 @@ public sealed class CatalogSaveService(FileFormatManager formats)
                 var caseCollisions = new LegacyPathCaseCollisions();
                 caseCollisions.AddPart(rows, formatId, cancellationToken);
                 loss.AddRange(caseCollisions.CreateLossItems());
+                var sizeNames = new LegacySizeNameLoss();
+                sizeNames.AddPart(rows, formatId, cancellationToken);
+                if (sizeNames.CreateLossItem() is { } sizeLoss)
+                {
+                    loss.Add(sizeLoss);
+                }
             }
 
             if (loss.Count > 0)

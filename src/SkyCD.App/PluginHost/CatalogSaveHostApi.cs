@@ -153,15 +153,18 @@ public sealed class CatalogSaveHostApi(
         }
 
         var collisions = new LegacyPathCaseCollisions();
+        var sizeNames = new LegacySizeNameLoss();
         foreach (var part in parts)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var documents = ResolveDocuments(part);
             var rows = CatalogSaveSnapshot.BuildStandaloneRows(formatId, documents, part);
             collisions.AddPart(rows, formatId, cancellationToken);
+            sizeNames.AddPart(rows, formatId, cancellationToken);
         }
 
-        return collisions.CreateLossItems();
+        var losses = collisions.CreateLossItems();
+        return sizeNames.CreateLossItem() is { } sizeLoss ? [.. losses, sizeLoss] : losses;
     }
 
     private object BuildPayload(string formatId, IReadOnlyList<CatalogDocument> documents,

@@ -44,20 +44,23 @@ internal static class LegacyCatalogLine
             : Parse(path);
 
     public static LegacyCatalogLineEntry Parse(string path)
+        => ParseWithPrefixOffset(path).Entry;
+
+    internal static (LegacyCatalogLineEntry Entry, int? PrefixOffset) ParseWithPrefixOffset(string path)
     {
         var segmentStart = path.LastIndexOf('\\') + 1;
         var sizeMatch = SizePrefix.Match(path[segmentStart..]);
         if (sizeMatch.Success && LegacyScdSize.TryParse(sizeMatch.Groups["size"].Value, out var parsedBytes))
         {
-            return new LegacyCatalogLineEntry(path[..segmentStart] + sizeMatch.Groups["path"].Value.TrimEnd(), parsedBytes,
-                false);
+            return (new LegacyCatalogLineEntry(path[..segmentStart] + sizeMatch.Groups["path"].Value.TrimEnd(), parsedBytes,
+                false), segmentStart);
         }
 
         var prefix = SizePrefix.Match(path);
         if (prefix.Success && LegacyScdSize.TryParse(prefix.Groups["size"].Value, out var prefixBytes))
-            return new LegacyCatalogLineEntry(prefix.Groups["path"].Value.TrimEnd(), prefixBytes, false);
+            return (new LegacyCatalogLineEntry(prefix.Groups["path"].Value.TrimEnd(), prefixBytes, false), 0);
 
-        return new LegacyCatalogLineEntry(path, null, true);
+        return (new LegacyCatalogLineEntry(path, null, true), null);
     }
 
     public static string Format(string path, long? sizeBytes)
