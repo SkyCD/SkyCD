@@ -10,6 +10,7 @@ using Avalonia.VisualTree;
 using SkyCD.App.Views;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
+using SkyCD.UI.Controls.Grids;
 using SkyCD.UI.Localization;
 using Xunit;
 
@@ -43,16 +44,15 @@ public sealed class OptionsPluginsSettingsPageLayoutTests : IDisposable
 
         try
         {
-            var list = window.GetVisualDescendants().OfType<ListBox>()
+            var list = window.GetVisualDescendants().OfType<SkyGrid>()
                 .Single(control => ReferenceEquals(control.ItemsSource, viewModel.PluginRepositories));
-            var container = list.GetVisualAncestors().OfType<Border>().First();
-            var section = container.GetVisualAncestors().OfType<Grid>().First();
-            var buttons = section.GetVisualDescendants().OfType<Button>()
-                .Where(button => button.Content is "+" or "-")
+            var buttons = window.GetVisualDescendants().OfType<Button>()
+                .Where(button => ReferenceEquals(button.Command, viewModel.AddPluginRepositoryCommand) ||
+                                 ReferenceEquals(button.Command, viewModel.RemovePluginRepositoryCommand))
                 .ToArray();
             Assert.Equal(2, buttons.Length);
 
-            var containerRight = Right(container, window);
+            var containerRight = Right(list, window);
             var actions = buttons[0].GetVisualAncestors().OfType<StackPanel>().First();
             Assert.InRange(Math.Abs(Right(actions, window) - containerRight), 0, 1.5);
             foreach (var button in buttons)

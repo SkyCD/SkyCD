@@ -1,0 +1,90 @@
+<ListBox xmlns="https://github.com/avaloniaui"
+         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+         xmlns:g="clr-namespace:SkyCD.UI.Controls.Grids"
+         x:Class="SkyCD.UI.Controls.Grids.SkyGrid"
+         Padding="0"
+         BorderBrush="{DynamicResource ThemeBorderLowBrush}"
+         BorderThickness="1"
+         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+         ScrollViewer.VerticalScrollBarVisibility="Auto">
+    <ListBox.Styles>
+        <Style Selector="ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="Border.grid-cell">
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBorderLowBrush}" />
+            <Setter Property="BorderThickness" Value="0,0,1,1" />
+            <Setter Property="Padding" Value="{DynamicResource SkyControlPadding}" />
+            <Setter Property="ClipToBounds" Value="True" />
+        </Style>
+        <Style Selector="Border.grid-cell.last">
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+        </Style>
+        <Style Selector="Border.grid-cell.editor">
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <Style Selector="Border.grid-cell.heading">
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBorderMidBrush}" />
+        </Style>
+        <Style Selector="Border.grid-cell.heading > TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style Selector=":is(TextBox).grid-editor, ComboBox.grid-editor, Button.grid-editor">
+            <Setter Property="Padding" Value="{DynamicResource SkyControlPadding}" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="CornerRadius" Value="{DynamicResource SkyCornerRadiusNone}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="TextBox.grid-editor">
+            <Setter Property="Padding" Value="{DynamicResource SkyGridTextEditorPadding}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="TextBox.grid-editor:pointerover:not(:focus):not(:error) /template/ Border#border">
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="TextBox.grid-editor:focus:not(:error) /template/ Border#border">
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}" />
+        </Style>
+        <Style Selector="CheckBox.grid-editor">
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </ListBox.Styles>
+    <ListBox.Template>
+        <ControlTemplate TargetType="g:SkyGrid">
+            <Border Name="border"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    Background="{TemplateBinding Background}">
+                <Grid RowDefinitions="Auto,*">
+                    <Border Background="{DynamicResource ThemeControlMidBrush}"
+                            IsVisible="{TemplateBinding Header, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <ContentPresenter Content="{TemplateBinding Header}"
+                                          HorizontalAlignment="Left"
+                                          Width="{Binding Viewport.Width, ElementName=PART_ScrollViewer}" />
+                    </Border>
+                    <ScrollViewer Grid.Row="1"
+                                  Name="PART_ScrollViewer"
+                                  AllowAutoHide="{TemplateBinding ScrollViewer.AllowAutoHide}"
+                                  BringIntoViewOnFocusChange="{TemplateBinding ScrollViewer.BringIntoViewOnFocusChange}"
+                                  IsScrollChainingEnabled="{TemplateBinding ScrollViewer.IsScrollChainingEnabled}"
+                                  HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                  VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+                        <ItemsPresenter Name="PART_ItemsPresenter"
+                                        Margin="{TemplateBinding Padding}"
+                                        ItemsPanel="{TemplateBinding ItemsPanel}" />
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </ControlTemplate>
+    </ListBox.Template>
+</ListBox>
