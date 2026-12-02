@@ -164,8 +164,8 @@ public sealed class CatalogSaveHostApi(
             sizeNames.AddPart(rows, formatId, cancellationToken);
         }
 
-        return new[] { collisions.CreateLossItem(), sizeNames.CreateLossItem() }
-            .OfType<FileFormatDataLossItem>().ToArray();
+        var losses = collisions.CreateLossItems();
+        return sizeNames.CreateLossItem() is { } sizeLoss ? [.. losses, sizeLoss] : losses;
     }
 
     private object BuildPayload(string formatId, IReadOnlyList<CatalogDocument> documents,

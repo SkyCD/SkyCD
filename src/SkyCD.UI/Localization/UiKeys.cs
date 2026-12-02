@@ -318,6 +318,7 @@ public static class UiKeys
     public const string DataLossFieldParentId = "core.ui.DataLossFieldParentId";
     public const string DataLossFieldKind = "core.ui.DataLossFieldKind";
     public const string DataLossFieldSize = "core.ui.DataLossFieldSize";
+    public const string DataLossFieldLegacyNormalizedPathCollision = "core.ui.DataLossFieldLegacyNormalizedPathCollision";
     public const string DataLossFieldLegacyPathCaseCollision = "core.ui.DataLossFieldLegacyPathCaseCollision";
     public const string DataLossFieldLegacySizeShapedPath = "core.ui.DataLossFieldLegacySizeShapedPath";
     public const string DataLossFieldWindows1252Names = "core.ui.DataLossFieldWindows1252Names";
