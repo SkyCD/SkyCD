@@ -92,8 +92,10 @@ internal sealed class ConvertCommand : ICliPluginCapability
 
         var payload = readResult.Payload
                       ?? throw new CliSourcePayloadMissingException();
-        var dataLoss = fileFormatManager.AssessDataLoss(
+        var entryLoss = fileFormatManager.AssessDataLoss(
             resolvedOutputFormat, Path.GetFileName(fullOutputPath), BuildLossEntries(payload), []);
+        var wrappedPayloadLoss = CsvCatalogPayloadLossInspector.Assess(
+            fileFormatManager, resolvedOutputFormat, Path.GetFileName(fullOutputPath), payload);
         var catalogScopeItems = new List<FileFormatDataLossItem>();
         if (string.Equals(resolvedInputFormat, "skycd-json", StringComparison.OrdinalIgnoreCase))
         {
@@ -116,6 +118,15 @@ internal sealed class ConvertCommand : ICliPluginCapability
             ? []
             : fileFormatManager.AssessDataLoss(resolvedOutputFormat, Path.GetFileName(fullOutputPath), [],
                 catalogScopeItems);
+        var additionalWrappedLoss = wrappedPayloadLoss.Where(item => !scopeLoss.Any(scopeItem =>
+                scopeItem.Category == item.Category && scopeItem.Name == item.Name &&
+                scopeItem.AffectedCount == item.AffectedCount))
+            .ToArray();
+        var payloadLoss = additionalWrappedLoss.Concat(entryLoss)
+            .DistinctBy(static item => (item.Category, item.Name, item.AffectedCount))
+            .ToArray();
+        var dataLoss = scopeLoss.Concat(payloadLoss)
+            .DistinctBy(static item => (item.Category, item.Name, item.AffectedCount));
         await fileFormatManager.WriteFileAsync(resolvedOutputFormat, fullOutputPath, payload, overwrite,
             cancellationToken: cancellationToken, catalogScopeItems: catalogScopeItems);
 
@@ -123,6 +134,12 @@ internal sealed class ConvertCommand : ICliPluginCapability
         {
             await stderr.WriteLineAsync(
                 $"Warning: '{resolvedOutputFormat}' cannot preserve catalog scope '{item.Name}' ({item.AffectedCount}).");
+        }
+
+        foreach (var item in jsonOutput ? additionalWrappedLoss : payloadLoss)
+        {
+            await stderr.WriteLineAsync(
+                $"Warning: '{resolvedOutputFormat}' cannot preserve '{item.Name}' ({item.AffectedCount} affected).");
         }
 
         if (jsonOutput)
@@ -135,7 +152,7 @@ internal sealed class ConvertCommand : ICliPluginCapability
                 outputPath = fullOutputPath,
                 inputFormatId = resolvedInputFormat,
                 outputFormatId = resolvedOutputFormat,
-                dataLoss = dataLoss.Select(item => new
+                dataLoss = dataLoss.Select(static item => new
                 {
                     category = item.Category,
                     name = item.Name,
@@ -147,11 +164,6 @@ internal sealed class ConvertCommand : ICliPluginCapability
         {
             await stdout.WriteLineAsync(
                 $"Converted '{fullInputPath}' ({resolvedInputFormat}) -> '{fullOutputPath}' ({resolvedOutputFormat}).");
-            foreach (var item in dataLoss)
-            {
-                await stderr.WriteLineAsync(
-                    $"Warning: '{resolvedOutputFormat}' cannot preserve {item.Name} ({item.AffectedCount} affected).");
-            }
         }
 
         return CliExitCodes.Success;

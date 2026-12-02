@@ -177,14 +177,37 @@ public sealed class CsvCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
                 .ToList();
         }
 
+        if (payload is JsonElement { ValueKind: JsonValueKind.Object } objectElement &&
+            TryGetJsonProperty(objectElement, "nodes", out var nodesElement) &&
+            nodesElement.ValueKind == JsonValueKind.Array)
+        {
+            return ResolveRows(nodesElement);
+        }
+
         throw new InvalidOperationException("CSV payload must be a row list or JSON array.");
     }
 
     private static string? ReadJsonValue(JsonElement element, string propertyName)
     {
-        if (element.TryGetProperty(propertyName, out var property))
+        if (TryGetJsonProperty(element, propertyName, out var property))
         {
             return property.ToString();
+        }
+
+        return null;
+    }
+
+    private static bool TryGetJsonProperty(JsonElement element, string propertyName, out JsonElement property)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            property = default;
+            return false;
+        }
+
+        if (element.TryGetProperty(propertyName, out property))
+        {
+            return true;
         }
 
         foreach (var candidate in element.EnumerateObject())
@@ -192,10 +215,12 @@ public sealed class CsvCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
             if (candidate.Name.Equals(propertyName, StringComparison.OrdinalIgnoreCase))
             {
                 property = candidate.Value;
+                return true;
             }
         }
 
-        return property.ValueKind == JsonValueKind.Undefined ? null : property.ToString();
+        property = default;
+        return false;
     }
 
     private static string EscapeCsv(string? value) => CsvParser.Escape(value, ',');
