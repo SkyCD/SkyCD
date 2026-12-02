@@ -5324,13 +5324,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 { Header = LocalizationService.Current.Get(TextKeys.Options), HotKey = "Ctrl+Alt+O", InputGesture = "Ctrl+Alt+O", Command = OpenOptionsCommand },
             new MainMenuItemViewModel
             {
-                Header = "Automatically sync mounted media",
-                Command = ToggleBackgroundMediaSyncCommand,
-                ToggleType = MenuItemToggleType.CheckBox,
-                IsChecked = IsBackgroundMediaSyncEnabled
-            },
-            new MainMenuItemViewModel
-            {
                 Header = LocalizationService.Current.Get(TextKeys.SaveCurrentSearchAsCollection),
                 Command = SaveCurrentSearchAsCollectionCommand
             },
