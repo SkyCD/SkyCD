@@ -97,7 +97,9 @@ The Loans follow-up moved the note label and localized date-format hint into per
 
 ## Native Windows Properties after updating main
 
-The Release QA tree at `3704d54d` includes main at `828b2b0a`. On Windows 11 build 26300, an isolated profile opened Properties for the seeded Movies folder from the details-list context menu. The native dark dialog placed OK before Cancel and displayed clear unselected rating outlines. Windows UI Automation exposed Rating as a slider with the current description “Not rated.” The formatting toolbar exposed descriptions for the Bold, Italic and Underline controls. Clicking Cancel closed the dialog. The corresponding light-theme capture and native keyboard path remain open. [Native dark Properties](../screenshots/2087-properties-native-dark.jpg)
+The Release QA tree at `3704d54d` includes main at `828b2b0a`. On Windows 11 build 26300, an isolated profile opened Properties for the seeded Movies folder from the details-list context menu. The native dark dialog placed OK before Cancel and displayed clear unselected rating outlines. Windows UI Automation exposed Rating as a slider with the current description “Not rated.” The formatting toolbar exposed descriptions for the Bold, Italic and Underline controls. Clicking Cancel closed the dialog. [Native dark Properties](../screenshots/2087-properties-native-dark.jpg)
+
+A diagnostic Release build from `8cad5d44` forced the app's Light theme and used a separate profile with the same seeded folder. At the default dialog size, the light dialog showed clear unselected rating outlines on a light background, preserved OK before Cancel, and exposed the same rating description through UI Automation. The dialog showed no visible clipping in this fixture. Native keyboard navigation, screen-reader use, and display scaling remain open. [Native light Properties](../screenshots/2087-properties-native-light.jpg)
 
 ## Earlier desktop and package evidence
 
