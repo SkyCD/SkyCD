@@ -107,6 +107,10 @@ With the Movies details row focused, Shift+F10 opened its context menu and End f
 
 The patched Windows Release build at `2560f22f` used the system theme and a disposable copy of the Movies catalog. Tab moved from Comments to OK and then Cancel. Shift+Tab moved back to OK, and Enter closed the dialog and restored focus to Movies. Enter from the Name field also took the default action and restored focus to Movies. When Rating held focus, Enter exercised the rating control's own action and Escape dismissed the dialog and restored focus to Movies.
 
+## Native Windows Add To List at 100% scale
+
+The Windows Release build at `ba211f9a` used the system theme and an isolated seeded catalog on a 1920 × 1080 display. Windows reported 96 DPI (100% scale) for both the main window and Add To List. In the default From Folder view, Tab moved through From Folder, From Internet, Title only, Media name, Folder path, and the named Browse for folder button. Shift+Tab moved from Browse back to Folder path. Escape closed the blank dialog and returned focus to the main window. The native high-scaling matrix remains open.
+
 ## Earlier desktop and package evidence
 
 The earlier partial passes cover [Windows dark-theme findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329819618), [Lithuanian layout findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7328283584) and [cross-publish results](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329270015). These were recorded against older commits. The Windows visual findings reference locally retained screenshots. The cross-publish verified binaries for Windows, Linux and macOS from a Windows host. Native Linux and macOS validation is still open.
