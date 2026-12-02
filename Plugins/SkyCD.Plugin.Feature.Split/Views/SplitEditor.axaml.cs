@@ -116,19 +116,8 @@ public partial class SplitEditor : UserControl
             return;
         }
 
-        IStorageFolder? suggestedStartLocation = null;
-        var folder = viewModel.OutputFolder.Trim();
-        if (Directory.Exists(folder))
-        {
-            try
-            {
-                suggestedStartLocation = await picker.TryGetFolderFromPathAsync(Path.GetFullPath(folder));
-            }
-            catch (Exception exception) when (exception is not OperationCanceledException)
-            {
-                // A provider that cannot resolve the current folder will open at its default location.
-            }
-        }
+        var suggestedStartLocation = await SuggestedFolderLocator.FindAsync(viewModel.OutputFolder,
+            picker.TryGetFolderFromPathAsync);
 
         var folders = await picker.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
