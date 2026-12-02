@@ -55,9 +55,9 @@ public sealed class AboutStoryLayoutTests
             Assert.Contains(key, markup, StringComparison.Ordinal);
         }
 
-        var email = Assert.Single(story.Descendants(Avalonia + "TextBlock"),
+        var email = Assert.Single(story.Descendants(Avalonia + "HyperlinkButton"),
             text => ((string?)text.Attribute("Tag"))?.StartsWith("mailto:", StringComparison.Ordinal) == true);
-        Assert.Equal("OnOpenRepositoryUrl", (string?)email.Attribute("PointerPressed"));
+        Assert.Equal("OnOpenRepositoryUrl", (string?)email.Attribute("Click"));
     }
 
     [Fact]
@@ -122,14 +122,14 @@ public sealed class AboutStoryLayoutTests
     public void OverviewTab_ReferenceLinksOpenThroughTheSharedHandler()
     {
         var story = OverviewTab();
-        var links = story.Descendants(Avalonia + "TextBlock")
-            .Where(text => (string?)text.Attribute("PointerPressed") == "OnOpenRepositoryUrl")
+        var links = story.Descendants(Avalonia + "HyperlinkButton")
+            .Where(link => (string?)link.Attribute("Click") == "OnOpenRepositoryUrl")
             .ToArray();
 
         Assert.Equal(4, links.Length);
-        Assert.Contains(links, link => (string?)link.Attribute("Text") == "https://github.com/SkyCD/SkyCD");
-        Assert.Contains(links, link => (string?)link.Attribute("Text") == "https://sourceforge.net/projects/skycd/");
-        Assert.Contains(links, link => (string?)link.Attribute("Text") == "http://skycd.sf.net");
+        Assert.Contains(links, link => (string?)link.Attribute("Content") == "https://github.com/SkyCD/SkyCD");
+        Assert.Contains(links, link => (string?)link.Attribute("Content") == "https://sourceforge.net/projects/skycd/");
+        Assert.Contains(links, link => (string?)link.Attribute("Content") == "http://skycd.sf.net");
         Assert.Contains(links, link => (string?)link.Attribute("Tag") == "mailto:skycd@mekdrop.name");
     }
 

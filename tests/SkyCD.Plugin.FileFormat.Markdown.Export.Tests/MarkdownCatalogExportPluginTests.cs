@@ -82,6 +82,29 @@ public class MarkdownCatalogExportPluginTests
             markdown);
     }
 
+    [Fact]
+    public async Task WriteAsync_EscapesAngleBracketsInNames()
+    {
+        var service = CreateService();
+        var payload = new List<Dictionary<string, object?>>
+        {
+            new() { ["nodeId"] = "folder", ["parentId"] = "", ["kind"] = "folder", ["name"] = "Notes & drafts" },
+            new() { ["nodeId"] = "file", ["parentId"] = "folder", ["kind"] = "file", ["name"] = "Notes <draft>.txt" }
+        };
+        await using var target = new MemoryStream();
+
+        var result = await service.WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "skycd-md",
+            Target = target,
+            Payload = payload
+        });
+
+        Assert.True(result.Success);
+        var markdown = Encoding.UTF8.GetString(target.ToArray());
+        Assert.Contains("  - `file` Notes \\<draft\\>.txt (`nodeId=file`)", markdown);
+    }
+
     [Theory]
     [InlineData("\n")]
     [InlineData("\r\n")]

@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Linq;
+using System.Reflection;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -8,6 +9,8 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.App.Views;
@@ -26,6 +29,35 @@ namespace SkyCD.UI.Tests;
 /// </summary>
 public class PropertiesWindowRatingTests
 {
+    [AvaloniaFact]
+    public void UnselectedStarOutlinesFollowThePropertiesWindowTheme()
+    {
+        var (window, _, stars) = ShowProperties(new PropertiesCollection());
+        try
+        {
+            var outline = typeof(StarRatingControl).GetProperty("OutlineBrush", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            window.RequestedThemeVariant = ThemeVariant.Dark;
+            Dispatcher.UIThread.RunJobs();
+            var darkOutline = Assert.IsAssignableFrom<ISolidColorBrush>(outline.GetValue(stars));
+            var darkForeground = Assert.IsAssignableFrom<ISolidColorBrush>(
+                window.FindResource(ThemeVariant.Dark, "ThemeForegroundBrush"));
+            Assert.Equal(darkForeground.Color, darkOutline.Color);
+            Assert.All(stars.Stars, star => Assert.False(star.IsFilled));
+
+            window.RequestedThemeVariant = ThemeVariant.Light;
+            Dispatcher.UIThread.RunJobs();
+            var lightOutline = Assert.IsAssignableFrom<ISolidColorBrush>(outline.GetValue(stars));
+            var lightForeground = Assert.IsAssignableFrom<ISolidColorBrush>(
+                window.FindResource(ThemeVariant.Light, "ThemeForegroundBrush"));
+            Assert.Equal(lightForeground.Color, lightOutline.Color);
+            Assert.NotEqual(darkOutline.Color, lightOutline.Color);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaFact]
     public void GeneralTab_ShowsStarControlBoundToTheDraftRating()
     {

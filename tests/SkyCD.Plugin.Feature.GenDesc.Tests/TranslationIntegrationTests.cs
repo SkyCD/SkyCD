@@ -195,6 +195,74 @@ public sealed class TranslationIntegrationTests
         Assert.Contains("service returned an empty result", exception.Message);
     }
 
+    [Theory]
+    [InlineData("azure", 26000, 'a', 2, 2)]
+    [InlineData("google", 48000, 'a', 3, 2)]
+    [InlineData("google", 12000, 'é', 3, 3)]
+    public async Task ProviderBatchesWithinRequestLimitsInOrder(
+        string backend, int length, char character, int count, int expectedRequests)
+    {
+        using var handler = new RequestLimitHandler(backend);
+        using var client = new HttpClient(handler);
+        var provider = new TranslationPlugin(client);
+        provider.ApplySettings(new Dictionary<string, string?>
+        {
+            ["backend"] = backend,
+            [$"{backend}.apiKey"] = "test-key"
+        });
+        var values = Enumerable.Range(0, count).Select(index => index + new string(character, length)).ToArray();
+
+        var translated = await provider.TranslateAsync(values, "lt", CancellationToken.None);
+
+        Assert.Equal(Enumerable.Range(0, count).Select(index => index.ToString(CultureInfo.InvariantCulture)), translated);
+        Assert.Equal(expectedRequests, handler.RequestCount);
+    }
+
+    [Theory]
+    [InlineData("azure", 50_001)]
+    [InlineData("google", 100_000)]
+    public async Task IndividuallyOversizedValueFailsBeforeSending(string backend, int length)
+    {
+        using var handler = new RequestLimitHandler(backend);
+        using var client = new HttpClient(handler);
+        var provider = new TranslationPlugin(client);
+        provider.ApplySettings(new Dictionary<string, string?>
+        {
+            ["backend"] = backend,
+            [$"{backend}.apiKey"] = "test-key"
+        });
+
+        var failure = await Assert.ThrowsAnyAsync<InvalidOperationException>(() =>
+            provider.TranslateAsync([new string('a', length)], "lt", CancellationToken.None));
+
+        Assert.Contains("request limit", failure.Message);
+        Assert.Equal(0, handler.RequestCount);
+    }
+
+    private sealed class RequestLimitHandler(string backend) : HttpMessageHandler
+    {
+        public int RequestCount { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            RequestCount++;
+            var bytes = await request.Content!.ReadAsByteArrayAsync(cancellationToken);
+            using var json = JsonDocument.Parse(bytes);
+            var azure = backend == "azure";
+            var values = azure
+                ? json.RootElement.EnumerateArray().Select(item => item.GetProperty("Text").GetString()!).ToArray()
+                : json.RootElement.GetProperty("q").EnumerateArray().Select(item => item.GetString()!).ToArray();
+            if (azure ? values.Sum(value => value.Length) > 50_000 : bytes.Length > 100_000)
+                return new HttpResponseMessage(HttpStatusCode.BadRequest);
+
+            var response = azure
+                ? JsonSerializer.Serialize(values.Select(value => new { translations = new[] { new { text = value[..1] } } }))
+                : JsonSerializer.Serialize(new { data = new { translations = values.Select(value => new { translatedText = value[..1] }) } });
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(response) };
+        }
+    }
+
     [Fact]
     public void PackagedGenDescOnlyActivatesWithItsEnabledProvider()
     {
