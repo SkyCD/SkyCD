@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Threading;
@@ -76,6 +77,7 @@ public sealed partial class SplitDialogViewModel : ObservableObject
     [ObservableProperty] private int progressPercent;
     [ObservableProperty] private string statusText = string.Empty;
     [ObservableProperty] private string errorText = string.Empty;
+    [ObservableProperty] private (string Field, string Message)? fieldValidation;
 
     [ObservableProperty] private bool isOutputStep;
 
@@ -209,7 +211,58 @@ public sealed partial class SplitDialogViewModel : ObservableObject
     private void ReportValidation(string message, string field)
     {
         ErrorText = message;
+        FieldValidation = (field, message);
         ValidationFailed?.Invoke(field);
+    }
+
+    internal async Task ChooseOutputFolderAsync(Func<Task<(bool Selected, string? Path)>> chooseFolder)
+    {
+        try
+        {
+            var (selected, path) = await chooseFolder();
+            if (!selected)
+            {
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                ReportValidation(LocalizationService.Current.Get(SplitKeys.FolderPickerNotLocal), nameof(OutputFolder));
+                return;
+            }
+
+            OutputFolder = path;
+            ErrorText = string.Empty;
+        }
+        catch (OperationCanceledException)
+        {
+            // Canceling the picker leaves the current selection unchanged.
+        }
+        catch (Exception)
+        {
+            ReportValidation(LocalizationService.Current.Get(SplitKeys.FolderPickerUnavailable), nameof(OutputFolder));
+        }
+    }
+
+    partial void OnErrorTextChanged(string value)
+    {
+        if (FieldValidation is { } validation && validation.Message != value)
+        {
+            FieldValidation = null;
+        }
+    }
+
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        if (FieldValidation is { } validation &&
+            (e.PropertyName == validation.Field ||
+                (e.PropertyName is nameof(PartSize) or nameof(PartSizeUnit) &&
+                    validation.Field is nameof(PartSize) or nameof(PartSizeUnit))))
+        {
+            ErrorText = string.Empty;
+        }
+
+        base.OnPropertyChanged(e);
     }
 
     private bool TryBuildRequest(SplitFormatOption format, out SplitRequest request, out string failure, out string field)
