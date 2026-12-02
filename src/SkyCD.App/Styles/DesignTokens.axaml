@@ -161,6 +161,7 @@
     <GridLength x:Key="SkyMainSplitterWidth">3</GridLength>
     <GridLength x:Key="SkyOptionsSidebarWidth">250</GridLength>
     <GridLength x:Key="SkyAddToListSourceWidth">89</GridLength>
+    <x:Double x:Key="SkySourceButtonMinHeight">68</x:Double>
     <GridLength x:Key="SkyAdvancedFindLabelWidth">150</GridLength>
     <x:Double x:Key="SkySavedSearchNameWidth">192</x:Double>
     <GridLength x:Key="SkyRemoteCredentialsLabelWidth">130</GridLength>
