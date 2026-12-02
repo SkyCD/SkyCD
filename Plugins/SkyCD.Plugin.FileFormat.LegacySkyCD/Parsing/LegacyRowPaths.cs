@@ -1,7 +1,5 @@
 using System.Collections.Generic;
 using System.Linq;
-using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
-
 namespace SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 
 /// <summary>
@@ -40,8 +38,6 @@ internal static class LegacyRowPaths
             paths[wrapper] = string.Empty;
         }
 
-        var includesLibrary = wrapper is null && byId.ContainsKey("library");
-
         string Resolve(Dictionary<string, object?> row)
         {
             var pending = new Stack<Dictionary<string, object?>>();
@@ -64,11 +60,11 @@ internal static class LegacyRowPaths
 
                 var savedPath = ReadString(current, "path").TrimStart('/');
                 var name = ReadString(current, "name").TrimEnd();
-                // A detached Library child may have a slash-delimited snapshot path.
-                var restoreUrl = textFormat && UsesTextSizePrefix(name, ReadKind(current), parentId, includesLibrary);
-                paths[current] = !restoreUrl && !string.IsNullOrWhiteSpace(parentId) && !string.IsNullOrWhiteSpace(savedPath)
-                    ? savedPath.Replace('/', '\\')
-                    : name;
+                // A standalone part can carry an absolute HTTPS path when an ancestor is absent.
+                // Keep its scheme and URL separators intact for the desktop importer.
+                paths[current] = string.IsNullOrWhiteSpace(parentId) || string.IsNullOrWhiteSpace(savedPath)
+                    ? name
+                    : textFormat && IsHttpsPath(savedPath) ? savedPath : savedPath.Replace('/', '\\');
                 break;
             }
 
@@ -84,8 +80,9 @@ internal static class LegacyRowPaths
         }
 
         var result = new List<LegacyRowEntry>(list.Count);
-        foreach (var row in list)
+        for (var index = 0; index < list.Count; index++)
         {
+            var row = list[index];
             if (ReferenceEquals(row, wrapper))
             {
                 continue;
@@ -95,11 +92,8 @@ internal static class LegacyRowPaths
 
             var isFolder = IsDirectoryKind(kind);
             var path = Resolve(row);
-            var parentId = ReadString(row, "parentId");
-            var writeAsResource = textFormat &&
-                UsesTextSizePrefix(ReadString(row, "name"), kind, parentId, includesLibrary);
-
-            var networkUrl = IsHttpsNetworkFolder(path, kind);
+            var networkUrl = kind.Equals("NetworkFolder", System.StringComparison.OrdinalIgnoreCase) && IsHttpsPath(path);
+            var writeAsResource = textFormat && networkUrl;
             if (isFolder && !networkUrl && !path.EndsWith('\\'))
             {
                 path += "\\";
@@ -108,19 +102,14 @@ internal static class LegacyRowPaths
             // The desktop imports absolute HTTPS paths as sibling resources beneath their host.
             // Text records can keep their size, but do not encode the URL folder hierarchy.
             long? size = isFolder && !writeAsResource ? null : ReadSize(row);
-            result.Add(new LegacyRowEntry(path, size, isFolder && !writeAsResource));
+            result.Add(new LegacyRowEntry(path, size, isFolder && !writeAsResource) { SourceIndex = index });
         }
 
         return result;
     }
 
-    internal static bool UsesTextSizePrefix(string name, string kind, string? parentId, bool includesLibrary) =>
-        (string.IsNullOrWhiteSpace(parentId) || (parentId == "library" && !includesLibrary)) &&
-        IsHttpsNetworkFolder(name.TrimEnd(), kind);
-
-    private static bool IsHttpsNetworkFolder(string path, string kind) =>
-        kind.Equals("NetworkFolder", System.StringComparison.OrdinalIgnoreCase) &&
-        System.Uri.TryCreate(path, System.UriKind.Absolute, out var uri) && uri.Scheme == System.Uri.UriSchemeHttps;
+    private static bool IsHttpsPath(string path) =>
+        System.Uri.TryCreate(path.Trim(), System.UriKind.Absolute, out var uri) && uri.Scheme == System.Uri.UriSchemeHttps;
 
     internal static bool IsCatalogLibraryRoot(string id, string? parentId, string name, string kind) =>
         id == "library" && string.IsNullOrEmpty(parentId) && name == "Library" &&
@@ -183,4 +172,7 @@ internal static class LegacyRowPaths
     }
 }
 
-internal readonly record struct LegacyRowEntry(string Path, long? SizeBytes, bool IsDirectory);
+internal readonly record struct LegacyRowEntry(string Path, long? SizeBytes, bool IsDirectory)
+{
+    internal int SourceIndex { get; init; }
+}

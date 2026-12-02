@@ -140,7 +140,11 @@ public sealed class LegacyNetworkSplitTests
         CatalogDocument[] entries =
         [
             new() { Id = "folder", Name = url, Type = CatalogDocumentType.NetworkFolder, Size = 24 },
-            new() { Id = "file", Name = "remote.txt", ParentId = "folder", Type = CatalogDocumentType.NetworkResource, Size = 24 }
+            new() { Id = "file", Name = "remote.txt", ParentId = "folder", Type = CatalogDocumentType.NetworkResource, Size = 24 },
+            new() { Id = "nested", Name = "Nested", ParentId = "folder", Type = CatalogDocumentType.NetworkFolder, Size = 32 },
+            new() { Id = "local", Name = "Local", Type = CatalogDocumentType.Folder },
+            new() { Id = "local-nested", Name = "LocalNested", ParentId = "local",
+                Type = CatalogDocumentType.NetworkFolder, Size = 48 }
         ];
         Assert.True(await new CatalogSaveService(formats).SaveAsync(path, entries, [],
             preview =>
@@ -171,7 +175,7 @@ public sealed class LegacyNetworkSplitTests
             SourceName = "catalog",
             OutputFolder = workspace.GetPath("parts"),
             FileNamePattern = "part {n}" + extension,
-            MaxEntriesPerPart = 2
+            MaxEntriesPerPart = entries.Length
         }, preview =>
         {
             AssertSizeWarning(preview.FormatLosses);
@@ -193,18 +197,24 @@ public sealed class LegacyNetworkSplitTests
             Assert.Equal(24L, remote.Size);
             // Path-format import interprets each absolute HTTPS record independently.
             Assert.Equal(host.Id, remote.ParentId);
+            var nested = Assert.Single(reopened, entry => entry.Name == url + "\\Nested");
+            Assert.Equal(CatalogDocumentType.NetworkResource, nested.Type);
+            Assert.Equal(formatId == "legacy-scd-binary" ? 0L : 32L, nested.Size);
+            Assert.Equal(host.Id, nested.ParentId);
+            var local = Assert.Single(reopened, entry => entry.Name == "Local");
+            var localNested = Assert.Single(reopened, entry => entry.Name == "LocalNested");
+            Assert.Equal(CatalogDocumentType.Folder, localNested.Type);
+            Assert.Equal(local.Id, localNested.ParentId);
+            Assert.Equal(0L, localNested.Size);
         }
 
         void AssertSizeWarning(IReadOnlyList<FileFormatDataLossItem> items)
         {
-            if (formatId == "legacy-scd-binary")
+            var loss = Assert.Single(items, item => item.Name == "Stored folder sizes");
+            Assert.Equal(formatId == "legacy-scd-binary" ? 3 : 1, loss.AffectedCount);
+            if (formatId != "legacy-scd-binary")
             {
-                var loss = Assert.Single(items, item => item.Name == "Stored folder sizes");
-                Assert.Equal(1, loss.AffectedCount);
-            }
-            else
-            {
-                Assert.DoesNotContain(items, item => item.Name == "Stored folder sizes");
+                Assert.Contains("LocalNested", loss.Sample);
             }
         }
     }

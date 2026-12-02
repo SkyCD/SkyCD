@@ -13,11 +13,12 @@ internal static class LegacyTextDataLoss
         FileFormatDataLossRequest request, bool preservesMediaKind = false, bool omitCatalogLibraryRoot = false,
         bool textFormat = false)
     {
-        var library = request.Entries.FirstOrDefault(entry => entry.Id == "library");
-        var includesLibrary = library is not null && !(omitCatalogLibraryRoot &&
-            LegacyRowPaths.IsCatalogLibraryRoot(library.Id, library.ParentId, library.Name, library.Kind));
-        bool WritesSize(FileFormatDataLossEntry entry) => !LegacyRowPaths.IsDirectoryKind(entry.Kind) ||
-            (textFormat && LegacyRowPaths.UsesTextSizePrefix(entry.Name, entry.Kind, entry.ParentId, includesLibrary));
+        var httpsFolders = textFormat && request.Entries.Any(entry =>
+            entry.Kind.Equals("NetworkFolder", StringComparison.OrdinalIgnoreCase))
+            ? GetHttpsFolders(request.Entries, omitCatalogLibraryRoot)
+            : [];
+        bool WritesSize(FileFormatDataLossEntry entry) =>
+            !LegacyRowPaths.IsDirectoryKind(entry.Kind) || httpsFolders.Contains(entry.Id);
 
         var fieldLosses = FileFormatDataLossAssessmentBuilder.AssessEntries(request,
             FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Size);
@@ -63,6 +64,32 @@ internal static class LegacyTextDataLoss
         }
 
         return new FileFormatDataLossAssessment(items);
+    }
+
+    private static HashSet<string> GetHttpsFolders(
+        IReadOnlyList<FileFormatDataLossEntry> entries, bool omitCatalogLibraryRoot)
+    {
+        var rows = entries.Select(entry => new Dictionary<string, object?>
+        {
+            ["id"] = entry.Id,
+            ["parentId"] = entry.ParentId,
+            ["name"] = entry.Name,
+            ["kind"] = entry.Kind,
+            ["size"] = entry.Size,
+            ["path"] = entry.Properties.GetValueOrDefault("Path")
+        });
+        try
+        {
+            return LegacyRowPaths.Build(rows, omitCatalogLibraryRoot, textFormat: true)
+                .Where(row => !row.IsDirectory && LegacyRowPaths.IsDirectoryKind(entries[row.SourceIndex].Kind))
+                .Select(row => entries[row.SourceIndex].Id)
+                .ToHashSet(StringComparer.Ordinal);
+        }
+        catch (System.IO.InvalidDataException)
+        {
+            // The writer already reports an invalid hierarchy.
+            return [];
+        }
     }
 
     private static void AddLoss(FileFormatDataLossRequest request, List<FileFormatDataLossItem> items,
