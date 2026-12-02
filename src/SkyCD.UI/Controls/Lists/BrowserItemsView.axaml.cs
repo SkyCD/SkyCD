@@ -417,17 +417,11 @@ public partial class BrowserItemsView : UserControl
 
         active.Focus();
 
-        // Focus the specific selected item so keyboard navigation works immediately
-        if (active is ListBox listBox && listBox.SelectedItem is not null)
+        // A selected row can be outside the viewport when focus returns to the browser.
+        if (SelectedItem is { } item)
         {
-            var container = listBox.ContainerFromItem(listBox.SelectedItem) as ListBoxItem;
-            container?.Focus();
-        }
-        else if (active is DetailsListView details && details.SelectedItem is not null)
-        {
-            var inner = details.FindControl<ListBox>("InnerListBox");
-            var container = inner?.ContainerFromItem(details.SelectedItem) as ListBoxItem;
-            container?.Focus();
+            RevealSelectedItem(active, item);
+            GetItemContainer(active, item)?.Focus();
         }
     }
 
@@ -593,6 +587,7 @@ public partial class BrowserItemsView : UserControl
             return;
         }
 
+        const double itemWidth = 240;
         listModeListBox.ItemTemplate = new FuncDataTemplate<object?>((item, _) =>
         {
             var panel = new StackPanel
@@ -601,8 +596,7 @@ public partial class BrowserItemsView : UserControl
                 Spacing = 6,
                 Margin = new Thickness(4, 2),
                 Height = 22,
-                MinWidth = 120,
-                MaxWidth = 240,
+                Width = itemWidth,
                 VerticalAlignment = VerticalAlignment.Center
             };
 
@@ -611,6 +605,7 @@ public partial class BrowserItemsView : UserControl
             var name = new TextBlock
             {
                 FontSize = 13,
+                MaxWidth = itemWidth - 16 - panel.Spacing,
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis
             };
@@ -641,6 +636,7 @@ public partial class BrowserItemsView : UserControl
 
     private IDataTemplate BuildSmallIconsTemplate()
     {
+        var itemWidth = BrowserGridItemWidth > 0 ? Math.Max(100, BrowserGridItemWidth) : 160;
         return new FuncDataTemplate<object?>((item, _) =>
         {
             var panel = new StackPanel
@@ -649,8 +645,7 @@ public partial class BrowserItemsView : UserControl
                 Spacing = 6,
                 Margin = new Thickness(4, 2),
                 Height = 22,
-                MinWidth = 100,
-                MaxWidth = BrowserGridItemWidth > 0 ? BrowserGridItemWidth : 160,
+                Width = itemWidth,
                 VerticalAlignment = VerticalAlignment.Center
             };
 
@@ -659,6 +654,7 @@ public partial class BrowserItemsView : UserControl
             var name = new TextBlock
             {
                 FontSize = 13,
+                MaxWidth = itemWidth - 16 - panel.Spacing,
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis
             };
@@ -680,6 +676,7 @@ public partial class BrowserItemsView : UserControl
                 Orientation = Orientation.Vertical,
                 Margin = new Thickness(4),
                 Width = BrowserGridItemWidth > 0 ? Math.Min(BrowserGridItemWidth, 120) : 90,
+                Height = 68,
                 HorizontalAlignment = HorizontalAlignment.Center
             };
 
