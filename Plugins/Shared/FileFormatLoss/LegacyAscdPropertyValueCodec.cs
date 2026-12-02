@@ -232,24 +232,25 @@ internal static class LegacyAscdPropertyValueCodec
             integer.Exponent + integer.Digits.Length <= 20 &&
             ulong.TryParse(integer.Digits, NumberStyles.None, CultureInfo.InvariantCulture, out var magnitude))
         {
+            var fits = true;
             for (var i = 0L; i < integer.Exponent; i++)
             {
                 if (magnitude > ulong.MaxValue / 10)
                 {
-                    number = null;
-                    return false;
+                    fits = false;
+                    break;
                 }
 
                 magnitude *= 10;
             }
 
-            if (integer.Negative && magnitude <= (ulong)long.MaxValue + 1)
+            if (fits && integer.Negative && magnitude <= (ulong)long.MaxValue + 1)
             {
                 number = magnitude == (ulong)long.MaxValue + 1 ? long.MinValue : -(long)magnitude;
                 return true;
             }
 
-            if (!integer.Negative)
+            if (fits && !integer.Negative)
             {
                 number = magnitude <= long.MaxValue ? (object)(long)magnitude : magnitude;
                 return true;

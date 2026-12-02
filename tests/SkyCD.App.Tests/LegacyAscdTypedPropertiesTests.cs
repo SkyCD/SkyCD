@@ -38,7 +38,7 @@ public sealed class LegacyAscdTypedPropertiesTests
     public async Task SaveAs_PreservesWholeJsonNumberSpellingsInFreshCatalog()
     {
         using var workspace = new TestWorkspace();
-        using var json = JsonDocument.Parse("""{"decimal":9007199254740993.0,"exponent":9007199254740993e0,"min":-9223372036854775808.0,"max":18446744073709551615.000,"negativeZero":-0.00e42}""");
+        using var json = JsonDocument.Parse("""{"decimal":9007199254740993.0,"exponent":9007199254740993e0,"min":-9223372036854775808.0,"max":18446744073709551615.000,"negativeZero":-0.00e42,"largeFloat":2e19,"negativeLargeFloat":-2e19}""");
         var entry = new CatalogDocument { Id = "numbers", Name = "numbers", Properties = new PropertiesCollection() };
         foreach (var property in json.RootElement.EnumerateObject())
         {
@@ -60,6 +60,8 @@ public sealed class LegacyAscdTypedPropertiesTests
         Assert.Equal(long.MinValue, Assert.IsType<long>(persisted.Properties["min"]));
         Assert.Equal(ulong.MaxValue, Assert.IsType<ulong>(persisted.Properties["max"]));
         Assert.Equal(long.MinValue, BitConverter.DoubleToInt64Bits(Assert.IsType<double>(persisted.Properties["negativeZero"])));
+        Assert.Equal(2e19, Assert.IsType<double>(persisted.Properties["largeFloat"]));
+        Assert.Equal(-2e19, Assert.IsType<double>(persisted.Properties["negativeLargeFloat"]));
     }
 
     [Fact]
