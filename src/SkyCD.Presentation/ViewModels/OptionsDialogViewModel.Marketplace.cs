@@ -139,6 +139,7 @@ public partial class OptionsDialogViewModel
             }
 
             item.ApplyResult(result);
+            RefreshFilteredMarketplacePlugins(keepSelection: true);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -264,9 +265,13 @@ public partial class OptionsDialogViewModel
     private void RefreshFilteredMarketplacePlugins(bool keepSelection = false)
     {
         var previousPackageId = keepSelection ? SelectedMarketplacePlugin?.PackageId : null;
-        var filtered = allMarketplaceItems
+        var browseItems = allMarketplaceItems
+            .Where(item => !item.IsInstalled || item.UpdateAvailable || item.IsPendingRestart || item.IsBusy)
+            .ToArray();
+        var filtered = browseItems
             .Where(item => item.MatchesFilter(MarketplaceFilterText))
             .ToArray();
+        marketplaceHasBrowseItems = browseItems.Length > 0;
 
         FilteredMarketplacePlugins.Clear();
         foreach (var item in filtered)

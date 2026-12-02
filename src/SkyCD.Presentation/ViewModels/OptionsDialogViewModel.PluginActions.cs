@@ -156,6 +156,9 @@ public partial class OptionsDialogViewModel
             item.ApplyResult(PluginInstallResult.Success(PluginInstallState.NotInstalled(pluginId)));
         }
 
+        var wasBrowsingMarketplace = IsMarketplaceBrowseSelected;
+        RefreshFilteredMarketplacePlugins(keepSelection: true);
+        IsMarketplaceBrowseSelected = wasBrowsingMarketplace;
         OnPropertyChanged(nameof(HasAvailableMarketplaceUpdates));
         UpdateAllPluginsCommand.NotifyCanExecuteChanged();
 

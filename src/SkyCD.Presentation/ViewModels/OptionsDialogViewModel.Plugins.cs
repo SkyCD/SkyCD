@@ -30,6 +30,7 @@ public partial class OptionsDialogViewModel
 
     [ObservableProperty] private bool isMarketplaceSectionExpanded;
 
+    private bool marketplaceHasBrowseItems;
 
     public bool ShowInstalledPluginSection => PluginSectionFilter != PluginSectionFilter.Marketplace;
 
@@ -53,11 +54,12 @@ public partial class OptionsDialogViewModel
     public bool ShowMarketplaceSectionContent => IsMarketplaceSectionExpanded;
 
     public bool ShowMarketplacePaneEmptyState =>
-        IsMarketplaceSectionExpanded && !IsMarketplaceLoading && marketplaceCatalogIsEmpty;
+        IsMarketplaceSectionExpanded && !IsMarketplaceLoading &&
+        (marketplaceCatalogIsEmpty || allMarketplaceItems.Count > 0 && !marketplaceHasBrowseItems);
 
     public bool ShowMarketplacePaneFilterEmptyState =>
         IsMarketplaceSectionExpanded && !IsMarketplaceLoading &&
-        allMarketplaceItems.Count > 0 && FilteredMarketplacePlugins.Count == 0;
+        marketplaceHasBrowseItems && FilteredMarketplacePlugins.Count == 0;
 
     public bool ShowMarketplacePaneList =>
         IsMarketplaceSectionExpanded && FilteredMarketplacePlugins.Count > 0;
