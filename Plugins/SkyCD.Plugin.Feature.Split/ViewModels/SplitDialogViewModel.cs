@@ -171,8 +171,26 @@ public sealed partial class SplitDialogViewModel : ObservableObject
                 nameof(FileNamePattern));
             return;
         }
+        catch (SplitPatternException)
+        {
+            StatusText = LocalizationService.Current.Get(cleanup is null ? SplitKeys.Failed : SplitKeys.FailedIncomplete);
+            ReportValidation(LocalizationService.Current.Get(SplitKeys.ExpandedPatternInvalid), nameof(FileNamePattern));
+            return;
+        }
+        catch (SplitTargetPathTooLongException)
+        {
+            StatusText = LocalizationService.Current.Get(cleanup is null ? SplitKeys.Failed : SplitKeys.FailedIncomplete);
+            ReportValidation(LocalizationService.Current.Get(SplitKeys.TargetPathTooLong), nameof(FileNamePattern));
+            return;
+        }
+        catch (SplitOutputFolderException exception) when (exception.InnerException is PathTooLongException)
+        {
+            StatusText = LocalizationService.Current.Get(cleanup is null ? SplitKeys.Failed : SplitKeys.FailedIncomplete);
+            ReportValidation(LocalizationService.Current.Get(SplitKeys.OutputFolderTooLong), nameof(OutputFolder));
+            return;
+        }
         catch (Exception exception) when (exception is SplitOutputFolderException or UnauthorizedAccessException
-            or DirectoryNotFoundException or PathTooLongException)
+            or DirectoryNotFoundException)
         {
             StatusText = LocalizationService.Current.Get(cleanup is null ? SplitKeys.Failed : SplitKeys.FailedIncomplete);
             ReportValidation(LocalizationService.Current.Format(SplitKeys.OutputFolderUnavailable, request.OutputFolder),
@@ -296,8 +314,8 @@ public sealed partial class SplitDialogViewModel : ObservableObject
         }
 
         field = nameof(OutputFolder);
-        var folder = OutputFolder.Trim();
-        if (folder.Length == 0)
+        var folder = OutputFolder;
+        if (string.IsNullOrWhiteSpace(folder))
         {
             failure = LocalizationService.Current.Get(SplitKeys.OutputFolderRequired);
             return false;
@@ -307,7 +325,12 @@ public sealed partial class SplitDialogViewModel : ObservableObject
         {
             folder = Path.GetFullPath(folder);
         }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        catch (PathTooLongException)
+        {
+            failure = LocalizationService.Current.Get(SplitKeys.OutputFolderTooLong);
+            return false;
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException)
         {
             failure = LocalizationService.Current.Get(SplitKeys.OutputFolderInvalid);
             return false;
