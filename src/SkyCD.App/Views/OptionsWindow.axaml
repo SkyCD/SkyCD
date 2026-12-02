@@ -102,6 +102,7 @@
                              SelectedItem="{Binding SelectedSidebarEntry}">
                         <ListBox.Styles>
                             <Style Selector="ListBoxItem">
+                                <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Title}" />
                                 <Setter Property="Padding" Value="{DynamicResource SkyInsetXs}" />
                                 <Setter Property="MinHeight" Value="0" />
                                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -280,6 +281,8 @@
                                         <Grid ColumnDefinitions="*,Auto">
                                             <TextBlock Text="{Binding MarketplacePluginsHeader}"
                                                        FontWeight="SemiBold"
+                                                       TextWrapping="Wrap"
+                                                       VerticalAlignment="Center"
                                                        Padding="{DynamicResource SkyInsetXs}" />
                                             <Button Grid.Column="1"
                                                     Content="{Binding MarketplaceSectionToggleText}"
@@ -782,6 +785,7 @@
 
                     <StackPanel
                                 Tag="options:mcp" IsVisible="{Binding ShowMcpSection}"
+                                Grid.IsSharedSizeScope="True"
                                 Spacing="{DynamicResource SkySpaceSm}">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                             <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.McpServerSettings}}" FontSize="{DynamicResource SkyFontBody}" />
@@ -789,7 +793,7 @@
                         </Grid>
                         <Grid ColumnSpacing="{DynamicResource SkySpaceSm}">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="{StaticResource SkySettingsLabelWidth}" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="McpSettingsLabels" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Enabled}}" VerticalAlignment="Center" />
@@ -800,10 +804,11 @@
                         </Grid>
                         <Grid ColumnSpacing="{DynamicResource SkySpaceSm}">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="{StaticResource SkySettingsLabelWidth}" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="McpSettingsLabels" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.ShowStatusIcon}}" VerticalAlignment="Center" />
+                            <TextBlock Name="McpStatusIconLabel"
+                                       Text="{i18n:Translate {x:Static i18n:UiKeys.ShowStatusIcon}}" VerticalAlignment="Center" />
                             <CheckBox Grid.Column="1"
                                       IsChecked="{Binding IsMcpStatusIconVisible}"
                                       VerticalAlignment="Center"
@@ -811,7 +816,7 @@
                         </Grid>
                         <Grid ColumnSpacing="{DynamicResource SkySpaceSm}">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="{StaticResource SkySettingsLabelWidth}" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="McpSettingsLabels" />
                                 <ColumnDefinition Width="120" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
@@ -822,7 +827,7 @@
                         </Grid>
                         <Grid ColumnSpacing="{DynamicResource SkySpaceSm}">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="{StaticResource SkySettingsLabelWidth}" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="McpSettingsLabels" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
@@ -1753,16 +1758,23 @@
                         <Border Grid.Row="2"
                                 BorderBrush="{DynamicResource ThemeBorderLowBrush}"
                                 BorderThickness="1">
-                            <ListBox ItemsSource="{Binding DetailsColumns}"
+                            <ListBox x:Name="DetailsColumnsList"
+                                     ItemsSource="{Binding DetailsColumns}"
                                      SelectedItem="{Binding SelectedDetailsColumn}"
                                      ScrollViewer.VerticalScrollBarVisibility="Auto"
                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ListBox.Styles>
+                                    <Style Selector="ListBoxItem">
+                                        <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Header}" />
+                                    </Style>
+                                </ListBox.Styles>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate x:DataType="vm:DetailsColumnOptionItemViewModel">
                                         <Border BorderBrush="{DynamicResource ThemeBorderLowBrush}" BorderThickness="0,0,0,1" Padding="{DynamicResource SkyRowPadding}">
                                             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
                                                 <CheckBox IsChecked="{Binding IsVisible, Mode=TwoWay}"
                                                           IsEnabled="{Binding IsRemovable}"
+                                                          AutomationProperties.Name="{Binding Header}"
                                                           VerticalAlignment="Center" />
                                                 <TextBlock Grid.Column="1"
                                                            Text="{Binding Header}"
@@ -1807,9 +1819,15 @@
                                 <TextBlock DockPanel.Dock="Top"
                                            Text="{i18n:Translate {x:Static i18n:UiKeys.ToolbarCommands}}"
                                            Margin="{DynamicResource SkyGapBottomXs}" />
-                                <ListBox ItemsSource="{Binding Toolbar.AvailableCommands}"
+                                <ListBox x:Name="ToolbarCommandsList"
+                                         ItemsSource="{Binding Toolbar.AvailableCommands}"
                                          SelectedItem="{Binding Toolbar.SelectedCommand}"
                                          DoubleTapped="OnToolbarCommandDoubleTapped">
+                                    <ListBox.Styles>
+                                        <Style Selector="ListBoxItem">
+                                            <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Label}" />
+                                        </Style>
+                                    </ListBox.Styles>
                                     <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="vm:ToolbarCommandChoiceViewModel">
                                             <!-- Every command carries an icon (issue #933); it shares the toolbar slot. -->
@@ -1860,8 +1878,14 @@
                                 <TextBlock DockPanel.Dock="Top"
                                            Text="{i18n:Translate {x:Static i18n:UiKeys.ToolbarButtons}}"
                                            Margin="{DynamicResource SkyGapBottomXs}" />
-                                <ListBox ItemsSource="{Binding Toolbar.SelectedItems}"
+                                <ListBox x:Name="ToolbarLayoutList"
+                                         ItemsSource="{Binding Toolbar.SelectedItems}"
                                          SelectedItem="{Binding Toolbar.SelectedItem}">
+                                    <ListBox.Styles>
+                                        <Style Selector="ListBoxItem">
+                                            <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Label}" />
+                                        </Style>
+                                    </ListBox.Styles>
                                     <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="vm:ToolbarEntryViewModel">
                                             <Grid Margin="{DynamicResource SkyInsetXxs}"

@@ -30,14 +30,19 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         Func<CatalogSavePreview, Task<bool>>? confirmLoss,
         CancellationToken cancellationToken = default,
         bool retryElevatedOnAccessDenied = false,
-        string? selectedFormatId = null)
+        string? selectedFormatId = null,
+        IReadOnlyList<TagDocument>? tagDefinitions = null)
     {
         var formatId = formats.ResolveCatalogSaveFormatId(path, selectedFormatId);
         var rows = CatalogSaveSnapshot.BuildRows(documents);
         if (confirmLoss is not null)
         {
             var entries = CatalogSaveSnapshot.BuildEntries(documents);
-            var loss = formats.AssessDataLoss(formatId, System.IO.Path.GetFileName(path), entries, catalogScopeItems);
+            var lossScopeItems = IsNativeJson(formatId)
+                ? catalogScopeItems.Where(static item => item.Category != CatalogScopeDataService.TagDefinitionsCategory ||
+                    item.Name != CatalogScopeDataService.TagDefinitionsName).ToArray()
+                : catalogScopeItems;
+            var loss = formats.AssessDataLoss(formatId, System.IO.Path.GetFileName(path), entries, lossScopeItems);
             if (loss.Count > 0)
             {
                 var displayName = formats.GetSaveFormats()
@@ -52,7 +57,8 @@ public sealed class CatalogSaveService(FileFormatManager formats)
 
         try
         {
-            await formats.WriteFileAsync(formatId, path, rows, cancellationToken: cancellationToken,
+            var payload = BuildPayload(formatId, rows, tagDefinitions);
+            await formats.WriteFileAsync(formatId, path, payload, cancellationToken: cancellationToken,
                 catalogScopeItems: catalogScopeItems);
         }
         catch (CatalogSaveIOException) when (retryElevatedOnAccessDenied && ElevatedCatalogSave.IsSupported)
@@ -71,7 +77,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
                         FormatId = formatId,
                         FileName = Path.GetFileName(destination),
                         Target = stream,
-                        Payload = rows,
+                        Payload = BuildPayload(formatId, rows, tagDefinitions),
                         CatalogScopeItems = catalogScopeItems
                     }, cancellationToken);
                 }
@@ -96,8 +102,42 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         string? selectedFormatId,
         IReadOnlyList<CatalogDocument> documents,
         IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
-        CancellationToken cancellationToken = default) =>
-        formats.WriteFileAsync(formats.ResolveExportFormatId(path, selectedFormatId), path,
-            CatalogSaveSnapshot.BuildRows(documents), cancellationToken: cancellationToken,
+        CancellationToken cancellationToken = default)
+    {
+        var formatId = formats.ResolveExportFormatId(path, selectedFormatId);
+        var rows = CatalogSaveSnapshot.BuildRows(documents);
+        foreach (var row in rows)
+        {
+            if (row["properties"] is Dictionary<string, object?> properties
+                && properties.TryGetValue("LastWriteTime", out var modified) && modified is not null)
+            {
+                row["modified"] = modified;
+            }
+        }
+
+        return formats.WriteFileAsync(formatId, path, rows, cancellationToken: cancellationToken,
             catalogScopeItems: catalogScopeItems);
+    }
+
+    private static bool IsNativeJson(string formatId) =>
+        string.Equals(formatId, "skycd-json", StringComparison.OrdinalIgnoreCase);
+
+    private static object BuildPayload(string formatId, List<Dictionary<string, object?>> rows,
+        IReadOnlyList<TagDocument>? tagDefinitions)
+    {
+        if (!IsNativeJson(formatId) || tagDefinitions is not { Count: > 0 })
+        {
+            return rows;
+        }
+
+        return new Dictionary<string, object?>
+        {
+            ["nodes"] = rows,
+            ["tagDefinitions"] = tagDefinitions.Select(static tag => new Dictionary<string, object?>
+            {
+                ["id"] = tag.Id,
+                ["name"] = tag.Name
+            }).ToArray()
+        };
+    }
 }

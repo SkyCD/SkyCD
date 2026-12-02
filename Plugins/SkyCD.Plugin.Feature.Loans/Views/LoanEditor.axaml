@@ -39,7 +39,15 @@
             <TextBlock Text="{Binding Error}" Foreground="{DynamicResource SkyErrorForeground}" TextWrapping="Wrap" />
             <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.LoanHistory}}" IsVisible="{Binding !IsPopup}" />
         </StackPanel>
-        <ListBox Grid.Row="1" IsVisible="{Binding !IsPopup}" ItemsSource="{Binding History}" SelectedItem="{Binding SelectedLoan}" MinHeight="160"
+        <TextBlock x:Name="EmptyLoanHistoryText"
+                   Grid.Row="1"
+                   Classes="caption"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   TextWrapping="Wrap"
+                   Text="{i18n:Translate {x:Static loans:LoansKeys.NoLoanHistory}}"
+                   IsVisible="{Binding IsEmptyHistoryVisible}" />
+        <ListBox Grid.Row="1" IsVisible="{Binding HasHistory}" ItemsSource="{Binding History}" SelectedItem="{Binding SelectedLoan}" MinHeight="160"
                  AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.LoanHistory}}">
             <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="loans:LoanHistoryRow">
