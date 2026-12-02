@@ -90,7 +90,9 @@
                     BorderThickness="0,0,1,0"
                     Padding="{DynamicResource SkyInsetXs}">
                 <Grid RowDefinitions="Auto,*" RowSpacing="{DynamicResource SkySpaceXs}">
-                    <search:SearchTextBox PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.Search}}"
+                    <search:SearchTextBox Name="SettingsSearchBox"
+                                                 PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.Search}}"
+                                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SearchOptionsCategories}}"
                                                  Text="{Binding SettingsSearchText, UpdateSourceTrigger=PropertyChanged}" />
 
                     <ListBox Grid.Row="1"
@@ -2036,7 +2038,9 @@
                           Tag="options:mcp-tools" IsVisible="{Binding ShowMcpToolsSection}"
                           RowDefinitions="Auto,Auto,*"
                           RowSpacing="{DynamicResource SkySpaceSm}">
-                        <search:SearchTextBox PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.SearchMcpTools}}"
+                        <search:SearchTextBox Name="McpToolSearchBox"
+                                                 PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.SearchMcpTools}}"
+                                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SearchMcpTools}}"
                                                  Text="{Binding McpToolSearchText, UpdateSourceTrigger=PropertyChanged}" />
 
                         <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
