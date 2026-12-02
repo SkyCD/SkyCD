@@ -208,6 +208,12 @@ internal static class LegacyAscdPropertyValueCodec
 
     private static bool TryReadNumber(JsonElement value, out object? number)
     {
+        if (value.GetRawText() == "-0")
+        {
+            number = -0.0d;
+            return true;
+        }
+
         if (value.TryGetInt64(out var signed))
         {
             number = signed;

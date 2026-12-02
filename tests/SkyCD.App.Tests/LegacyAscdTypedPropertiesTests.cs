@@ -297,6 +297,7 @@ public sealed class LegacyAscdTypedPropertiesTests
             ["Unsigned maximum"] = ulong.MaxValue,
             ["Fraction"] = 0.125,
             ["Small positive"] = 1e-310,
+            ["Negative zero"] = -0.0d,
             ["Flag"] = true,
             ["Null"] = null,
             ["Note"] = "{\"literal\":true}",
@@ -319,6 +320,7 @@ public sealed class LegacyAscdTypedPropertiesTests
         Assert.Equal(ulong.MaxValue, Assert.IsType<ulong>(document.Properties["Unsigned maximum"]));
         Assert.Equal(0.125, Assert.IsType<double>(document.Properties["Fraction"]));
         Assert.Equal(1e-310, Assert.IsType<double>(document.Properties["Small positive"]));
+        Assert.Equal(long.MinValue, BitConverter.DoubleToInt64Bits(Assert.IsType<double>(document.Properties["Negative zero"])));
         Assert.True(Assert.IsType<bool>(document.Properties["Flag"]));
         Assert.Null(document.Properties["Null"]);
         Assert.Equal("{\"literal\":true}", Assert.IsType<string>(document.Properties["Note"]));
