@@ -75,13 +75,18 @@ public sealed class CliHost(
     private async Task<CliRunResult> TryRunAsync(
         string[] args, CancellationToken cancellationToken, string? requiredCommandPath)
     {
-        using var cliServiceProvider = CreateCliExecutionServiceProvider();
-
         if (args.Length == 0)
         {
             return new CliRunResult { Handled = false, ExitCode = CliExitCodes.Success };
         }
 
+        if (cancellationToken.IsCancellationRequested)
+        {
+            await stderr.WriteLineAsync("Operation cancelled.");
+            return new CliRunResult { Handled = true, ExitCode = CliExitCodes.Cancelled };
+        }
+
+        using var cliServiceProvider = CreateCliExecutionServiceProvider();
         var (jsonOutput, commandTokens) = ExtractJsonFlag(args);
         var routedTokens = ExpandCompositeCommandToken(commandTokens);
 
@@ -117,7 +122,9 @@ public sealed class CliHost(
             return new CliRunResult { Handled = true, ExitCode = exitCode };
         }
 
-        var pluginPath = TryReadPluginPathFromAppSettings(cliServiceProvider);
+        var pluginPath = IncludeLegacyMarketplaceFolder(
+            TryReadPluginPathFromAppSettings(cliServiceProvider),
+            PluginServiceRegistrator.CreatePluginInstallLayout().PluginRoot);
         IReadOnlyList<DiscoveredPlugin> discoveredPlugins;
         IReadOnlyList<CliPluginInventoryEntry> pluginInventory = [];
         FileFormatManager fileFormatManager;
@@ -174,6 +181,17 @@ public sealed class CliHost(
         if (pluginCommand is not null && (requiredCommandPath is null ||
             string.Equals(pluginCommand.CommandPath, requiredCommandPath, StringComparison.OrdinalIgnoreCase)))
         {
+            var collisions = registry.GetCollisionErrors(pluginCommand.CommandPath);
+            if (collisions.Count > 0)
+            {
+                foreach (var collision in collisions)
+                {
+                    await stderr.WriteLineAsync(collision);
+                }
+
+                return new CliRunResult { Handled = true, ExitCode = CliExitCodes.ConfigurationError };
+            }
+
             var pluginArgs = routedTokens.Skip(consumedTokens).ToArray();
             var context = new CliCommandExecutionContext(
                 this,
@@ -223,6 +241,21 @@ public sealed class CliHost(
     internal static string? TryReadPluginPathFromAppSettings(IResolverContext resolver)
     {
         return ResolveInstalledPluginPath(AppContext.BaseDirectory);
+    }
+
+    internal static string IncludeLegacyMarketplaceFolder(string? configuredPath, string legacyPluginRoot)
+    {
+        var paths = (configuredPath ?? string.Empty)
+            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(Path.GetFullPath)
+            .ToList();
+        var legacyPath = Path.GetFullPath(legacyPluginRoot);
+        if (Directory.Exists(legacyPath) && !paths.Contains(legacyPath, StringComparer.OrdinalIgnoreCase))
+        {
+            paths.Add(legacyPath);
+        }
+
+        return string.Join(Path.PathSeparator, paths);
     }
 
     private static IContainer CreateCliExecutionServiceProvider()
@@ -659,10 +692,24 @@ public sealed class CliHost(
             var mappedExitCode = System.Enum.IsDefined(typeof(CliExitCodes), exitCode)
                 ? (CliExitCodes)exitCode
                 : CliExitCodes.InvalidArguments;
+            if (mappedExitCode != CliExitCodes.Success)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+
             return mappedExitCode == CliExitCodes.Success
                 ? new ContributionCommandExecutionResult(true, null, mappedExitCode)
                 : new ContributionCommandExecutionResult(false, $"Plugin command returned {mappedExitCode}.",
                     mappedExitCode);
+        }
+        catch (TargetInvocationException exception) when (exception.InnerException is OperationCanceledException &&
+                                                          cancellationToken.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(exception.InnerException.Message, exception, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (TargetInvocationException exception)
         {
@@ -686,7 +733,11 @@ public sealed class CliHost(
         {
             return await executor(timeoutCts.Token);
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException exception) when (cancellationToken.IsCancellationRequested)
+        {
+            return new ContributionCommandExecutionResult(false, exception.Message, CliExitCodes.Cancelled);
+        }
+        catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested)
         {
             return new ContributionCommandExecutionResult(false, "Plugin CLI handler timed out after 5 seconds.",
                 CliExitCodes.CommandFailed);

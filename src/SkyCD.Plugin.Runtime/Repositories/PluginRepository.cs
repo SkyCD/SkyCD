@@ -62,6 +62,7 @@ public sealed class PluginRepository : RepositoryBase<PluginDocument>
         foreach (var existing in existingById.Values.Where(existing => !discoveredIds.Contains(existing.Id)))
         {
             existing.IsAvailable = false;
+            existing.IsHostIncompatible = false;
             repository.Save(existing.Id, existing);
         }
     }

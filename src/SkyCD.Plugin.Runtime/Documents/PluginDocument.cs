@@ -35,5 +35,7 @@ public sealed class PluginDocument
 
     public bool IsAvailable { get; set; } = true;
 
+    public bool IsHostIncompatible { get; set; }
+
     public DateTimeOffset LastDiscoveredAt { get; set; }
 }

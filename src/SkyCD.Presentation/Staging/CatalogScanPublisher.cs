@@ -43,7 +43,16 @@ public sealed class CatalogScanPublisher(CatalogEntryMerger? entryMerger = null)
         string sessionId,
         CatalogDocumentRepository repository,
         ScanPublishOptions? options = null,
-        UndoRedoHistory? undoHistory = null)
+        UndoRedoHistory? undoHistory = null) =>
+        PublishStaged(store, sessionId, repository, options, undoHistory);
+
+    internal ScanPublishResult PublishStaged(
+        IStagingStore store,
+        string sessionId,
+        CatalogDocumentRepository repository,
+        ScanPublishOptions? options,
+        UndoRedoHistory? undoHistory,
+        IReadOnlyList<CatalogDocument>? enrichedDocuments = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
@@ -63,7 +72,7 @@ public sealed class CatalogScanPublisher(CatalogEntryMerger? entryMerger = null)
         }
 
         options ??= new ScanPublishOptions();
-        var stagedDocs = store.GetStagedDocuments(sessionId);
+        var stagedDocs = enrichedDocuments ?? store.GetStagedDocuments(sessionId);
 
         var result = PublishDocumentsInternal(
             stagedDocs,
@@ -324,7 +333,8 @@ public sealed class CatalogScanPublisher(CatalogEntryMerger? entryMerger = null)
         var mergedIds = merged.Select(document => document.Id).ToHashSet(StringComparer.Ordinal);
         var scannedContainers = merged
             .Where(document => document.ContentsState == CatalogContentsState.Known &&
-                document.Type is CatalogDocumentType.Folder or CatalogDocumentType.Media)
+                (document.Type is CatalogDocumentType.Folder or CatalogDocumentType.Media ||
+                    (document.Type == CatalogDocumentType.File && document.ChildrenCount > 0)))
             .Select(document => document.Id).ToHashSet(StringComparer.Ordinal);
         var retained = existing.Where(document => !mergedIds.Contains(document.Id)).ToArray();
         var affectedParents = retained

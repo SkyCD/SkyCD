@@ -125,7 +125,8 @@ public static class AdvancedCatalogSearchService
 
         if (query.Scope is null || !Enum.IsDefined(query.SortKey)
             || query.Scope.Types?.Any(type => !Enum.IsDefined(type)) == true
-            || (query.Scope.ImmediateChildrenOnly && string.IsNullOrWhiteSpace(query.Scope.RootId)))
+            || (query.Scope.ImmediateChildrenOnly && query.Scope.RootId != string.Empty
+                && string.IsNullOrWhiteSpace(query.Scope.RootId)))
         {
             throw new AdvancedCatalogQueryException("Query scope or sort settings are invalid.");
         }
@@ -860,7 +861,9 @@ public static class AdvancedCatalogSearchService
         if (raw is int or long)
         {
             var num = Convert.ToInt64(raw, CultureInfo.InvariantCulture);
-            return ((uint)num).ToString("x8", CultureInfo.InvariantCulture);
+            return num is >= 0 and <= uint.MaxValue
+                ? ((uint)num).ToString("x8", CultureInfo.InvariantCulture)
+                : null;
         }
 
         if (raw is not string text)
@@ -901,9 +904,9 @@ public static class AdvancedCatalogSearchService
 
         // All digits, not 8 chars → decimal.
         if (IsAllDigits(trimmed) && trimmed.Length != 8
-            && long.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out var decimalVal))
+            && uint.TryParse(trimmed, NumberStyles.None, CultureInfo.InvariantCulture, out var decimalVal))
         {
-            return ((uint)decimalVal).ToString("x8", CultureInfo.InvariantCulture);
+            return decimalVal.ToString("x8", CultureInfo.InvariantCulture);
         }
 
         return null;

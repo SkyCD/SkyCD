@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -91,6 +92,9 @@ public sealed class LegacyScdPlugin : IFileFormatPluginCapability, IDataLossAwar
             {
                 return new FileFormatWriteResult { Success = false, Error = "Payload must be LegacyScdCatalog." };
             }
+
+            LegacyCatalogLine.ValidateForWrite(
+                catalog.Entries.Select(entry => (entry.Path, entry.SizeBytes)), cancellationToken);
 
             using var writer = new StreamWriter(request.Target, Encoding.UTF8, leaveOpen: true);
             for (var i = 0; i < catalog.Entries.Count; i++)

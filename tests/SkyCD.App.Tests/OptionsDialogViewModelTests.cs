@@ -420,6 +420,19 @@ public class OptionsDialogViewModelTests
     }
 
     [Fact]
+    public void Confirm_RejectsTheReservedRatingPropertyName()
+    {
+        using var vm = new OptionsDialogViewModel(["English"]);
+        vm.SetCustomProperties([new CustomPropertyDocument { Name = " rAtInG " }]);
+
+        vm.ConfirmCommand.Execute(null);
+
+        Assert.False(vm.DialogAccepted);
+        Assert.True(vm.ShowCustomPropertyAlert);
+        Assert.Contains("Rating", vm.CustomPropertyAlertMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Confirm_ClearsCustomPropertyAlert_WhenNamesBecomeValid()
     {
         var vm = new OptionsDialogViewModel(["English"]);

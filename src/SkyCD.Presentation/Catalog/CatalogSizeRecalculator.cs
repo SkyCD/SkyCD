@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Documents;
+using SkyCD.Documents.Enum;
 
 namespace SkyCD.Presentation.Catalog;
 
@@ -124,6 +125,14 @@ public static class CatalogSizeRecalculator
 
     private static CatalogDocument? RecalculateOne(CatalogDocument document, IReadOnlyList<CatalogDocument> children)
     {
+        // A container file contributes its on-disk size, independent of the sizes of its entries.
+        if (document.Type == CatalogDocumentType.File)
+        {
+            return document.ChildrenCount == children.Count
+                ? null
+                : document.WithSize(document.Size, document.HasKnownSize, children.Count);
+        }
+
         if (children.Count == 0)
         {
             // Nothing to sum. An unknown entry stays unknown (an empty manual folder is not a known zero);

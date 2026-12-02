@@ -15,7 +15,8 @@ using SkyCD.SDK.Capabilities.Cli;
 
 namespace SkyCD.Cli.Console.Plugins;
 
-[Command("list", Description = "List installed plugins, their capabilities, supported formats, and available CLI commands.")]
+[Command("list", Description = "List installed plugins, their capabilities, supported formats, and available CLI commands.",
+    Usage = "%AppName% %CmdPath% [--json]")]
 internal sealed class PluginsListSubcommand : ICliPluginCapability
 {
     [DefaultCommand]

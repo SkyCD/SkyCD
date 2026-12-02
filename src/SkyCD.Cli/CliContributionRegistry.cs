@@ -13,6 +13,7 @@ internal sealed class CliContributionRegistry : IDisposable
     private readonly HashSet<string> commandPaths = new(CommandComparer);
     private readonly Dictionary<string, string> commandOwners = new(CommandComparer);
     private readonly Dictionary<string, RegisteredCliContribution> commandHandlers = new(CommandComparer);
+    private readonly Dictionary<string, List<string>> collisionErrors = new(CommandComparer);
 
     public IReadOnlyList<string> Errors { get; private set; } = [];
 
@@ -28,6 +29,7 @@ internal sealed class CliContributionRegistry : IDisposable
         commandPaths.Clear();
         commandOwners.Clear();
         commandHandlers.Clear();
+        collisionErrors.Clear();
 
         var capabilitySet = capabilities
             .Where(static capability => capability is not null)
@@ -63,6 +65,9 @@ internal sealed class CliContributionRegistry : IDisposable
         return null;
     }
 
+    public IReadOnlyList<string> GetCollisionErrors(string commandPath) =>
+        collisionErrors.TryGetValue(commandPath, out var messages) ? messages : [];
+
     public void Dispose()
     {
         // Kept for compatibility with existing call sites and lifecycle patterns.
@@ -86,8 +91,14 @@ internal sealed class CliContributionRegistry : IDisposable
         if (!commandPaths.Add(normalizedPath))
         {
             var existingOwner = commandOwners.TryGetValue(normalizedPath, out var owner) ? owner : "unknown";
-            errors.Add(
-                $"CLI command collision on '{normalizedPath}' between '{existingOwner}' and '{ownerId}'.");
+            var message = $"CLI command collision on '{normalizedPath}' between '{existingOwner}' and '{ownerId}'.";
+            errors.Add(message);
+            if (!collisionErrors.TryGetValue(normalizedPath, out var messages))
+            {
+                collisionErrors.Add(normalizedPath, messages = []);
+            }
+
+            messages.Add(message);
             return;
         }
 
