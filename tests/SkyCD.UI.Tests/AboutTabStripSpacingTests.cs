@@ -18,6 +18,25 @@ namespace SkyCD.UI.Tests;
 public sealed class AboutTabStripSpacingTests
 {
     [AvaloniaFact]
+    public void About_LongVersionStaysWithinHeader()
+    {
+        var vm = new AboutDialogViewModel("SkyCD", "3.0.0-" + new string('a', 500) + "+revision", "");
+        var window = Show(new AboutWindow { Width = 620, DataContext = vm });
+        try
+        {
+            var version = Assert.IsType<TextBlock>(window.FindControl<TextBlock>("DisplayVersionText"));
+            var position = version.TranslatePoint(new Point(0, 0), window)!.Value;
+            Assert.Equal(vm.DisplayVersion, version.Text);
+            Assert.True(position.X + version.Bounds.Width <= window.ClientSize.Width);
+            Assert.Equal(Avalonia.Media.TextTrimming.CharacterEllipsis, version.TextTrimming);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void About_TabStripIsSeparatedFromTheProductRow()
     {
         var window = Show(new AboutWindow { DataContext = new AboutDialogViewModel() });
