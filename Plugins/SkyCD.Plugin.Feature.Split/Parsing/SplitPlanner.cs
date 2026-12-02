@@ -171,7 +171,8 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
     }
 
     internal static bool IsLibraryRoot(CatalogEntry entry) =>
-        entry is { Id: "library", Name: "Library", ParentId: null, Kind: CatalogEntryKind.Folder };
+        // The desktop reserves this ID for the wrapper, and users can rename it.
+        entry is { Id: "library", ParentId: null, Kind: CatalogEntryKind.Folder };
 
     private static IReadOnlyList<CatalogEntry> OmitLegacyLibraryRoot(
         IReadOnlyList<CatalogEntry> entries, string formatId)

@@ -118,16 +118,20 @@ public sealed class SplitPlannerTests
     }
 
     [Theory]
-    [InlineData("legacy-scd", ".scd", 1)]
-    [InlineData("legacy-scd", ".scd", 3)]
-    [InlineData("legacy-cscd", ".cscd", 1)]
-    [InlineData("legacy-cscd", ".cscd", 3)]
+    [InlineData("legacy-scd", ".scd", 1, "Library")]
+    [InlineData("legacy-scd", ".scd", 3, "Library")]
+    [InlineData("legacy-cscd", ".cscd", 1, "Library")]
+    [InlineData("legacy-cscd", ".cscd", 3, "Library")]
+    [InlineData("legacy-scd", ".scd", 1, "My renamed library")]
+    [InlineData("legacy-scd", ".scd", 3, "My renamed library")]
+    [InlineData("legacy-cscd", ".cscd", 1, "My renamed library")]
+    [InlineData("legacy-cscd", ".cscd", 3, "My renamed library")]
     public async Task Split_LegacyPartsKeepMediaPathsRelativeToTheSyntheticLibrary(
-        string formatId, string extension, int maxEntries)
+        string formatId, string extension, int maxEntries, string libraryName)
     {
         using var workspace = new TestWorkspace();
         var catalog = new TestCatalog([
-            new CatalogDocument { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "library", Name = libraryName, Type = CatalogDocumentType.Folder },
             new CatalogDocument { Id = "disc", ParentId = "library", Name = "[Disc]", Type = CatalogDocumentType.Media },
             new CatalogDocument { Id = "folder", ParentId = "disc", Name = "Library", Type = CatalogDocumentType.Folder },
             new CatalogDocument { Id = "file", ParentId = "folder", Name = "Song.txt", Type = CatalogDocumentType.File }
