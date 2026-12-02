@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using SkyCD.FileFormats;
 using SkyCD.SDK.Capabilities.FileFormats;
 
 namespace SkyCD.UI.Localization;
@@ -79,6 +80,8 @@ public static class CatalogDataLossText
             FileFormatDataLossFields.ParentId => localization.Get(UiKeys.DataLossFieldParentId),
             FileFormatDataLossFields.Kind => localization.Get(UiKeys.DataLossFieldKind),
             FileFormatDataLossFields.Size => localization.Get(UiKeys.DataLossFieldSize),
+            LegacyCatalogLossNames.Windows1252Names => localization.Get(UiKeys.DataLossFieldWindows1252Names),
+            LegacyPathLossNames.ReservedPathSyntax => localization.Get(UiKeys.DataLossFieldLegacyPathNames),
             FileFormatDataLossFields.Status => localization.Get(UiKeys.DataLossFieldStatus),
             FileFormatDataLossFields.Properties => localization.Get(UiKeys.DataLossFieldProperties),
             "propertyNameCollisions" => localization.Get(UiKeys.DataLossFieldPropertyNameCollisions),

@@ -17,6 +17,8 @@
         <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2"/>
     </ItemGroup>
     <ItemGroup>
+        <AvaloniaResource Include="Assets/world-land.png"/>
         <InternalsVisibleTo Include="SkyCD.Plugin.Feature.Locations.Tests"/>
+        <InternalsVisibleTo Include="SkyCD.UI.Tests"/>
     </ItemGroup>
 </Project>

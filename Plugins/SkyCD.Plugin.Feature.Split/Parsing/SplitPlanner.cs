@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.FileFormats;
 using SkyCD.Plugin.Feature.Split.Exceptions;
 using SkyCD.Plugin.Feature.Split.Models;
 using SkyCD.SDK.Capabilities.Catalog;
@@ -94,7 +95,23 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         foreach (var plan in plans)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var target = Path.GetFullPath(Path.Combine(outputFolder, plan.FileName));
+            // Windows can return a generic I/O error for a name beyond the filename component limit.
+            const int windowsMaxFileNameLength = 255;
+            if (OperatingSystem.IsWindows() && plan.FileName.Length > windowsMaxFileNameLength)
+            {
+                throw new SplitTargetPathTooLongException();
+            }
+
+            string target;
+            try
+            {
+                target = Path.GetFullPath(Path.Combine(outputFolder, plan.FileName));
+            }
+            catch (PathTooLongException exception)
+            {
+                throw new SplitTargetPathTooLongException(exception);
+            }
+
             if (!IsInside(target, outputFolder))
             {
                 throw new SplitPatternException(request.FileNamePattern,
@@ -110,7 +127,19 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        var formatLosses = saveHost.AssessDataLoss(request.FormatId, plans[0].FileName, sourceEntries, catalogScopeItems);
+        var firstPartName = plans[0].FileName;
+        var formatLosses = saveHost.AssessDataLoss(request.FormatId, firstPartName, sourceEntries, catalogScopeItems)
+            .ToList();
+        var pathLossIndex = entries.Count == sourceEntries.Count ? -1 : formatLosses.FindIndex(IsLegacyPathNameLoss);
+        if (pathLossIndex >= 0)
+        {
+            // Keep the omitted Library root's metadata warnings. Only count path syntax changes on names written.
+            var writtenNameLoss = saveHost.AssessDataLoss(request.FormatId, firstPartName, entries, [])
+                .Where(IsLegacyPathNameLoss);
+            formatLosses.RemoveAt(pathLossIndex);
+            formatLosses.InsertRange(pathLossIndex, writtenNameLoss);
+        }
+
         var promoted = 0;
         if (request.FormatId.ToLowerInvariant() is not ("legacy-scd" or "legacy-cscd" or "legacy-scd-binary"))
         {
@@ -174,6 +203,9 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         }
     }
 
+    private static bool IsLegacyPathNameLoss(FileFormatDataLossItem item) =>
+        item.Category == FileFormatDataLossCategories.Entries && item.Name == LegacyPathLossNames.ReservedPathSyntax;
+
     internal static bool IsLibraryRoot(CatalogEntry entry) =>
         // The desktop reserves this ID for the wrapper, and users can rename it.
         entry is { Id: "library", ParentId: null, Kind: CatalogEntryKind.Folder };
@@ -220,8 +252,18 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
         CancellationToken cancellationToken)
     {
-        var temporary = Path.Combine(Path.GetDirectoryName(target)!, $".skycd-split-{Guid.NewGuid():N}.tmp");
-        var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        var folder = Path.GetDirectoryName(target)!;
+        var temporary = Path.Combine(folder, $".skycd-split-{Guid.NewGuid():N}.tmp");
+        FileStream stream;
+        try
+        {
+            stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        }
+        catch (PathTooLongException exception)
+        {
+            throw new SplitOutputFolderException(folder, exception);
+        }
+
         try
         {
             await using (stream.ConfigureAwait(false))
@@ -235,6 +277,10 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
             try
             {
                 File.Move(temporary, target, overwrite: false);
+            }
+            catch (PathTooLongException exception)
+            {
+                throw new SplitTargetPathTooLongException(exception);
             }
             catch (IOException) when (File.Exists(target) || Directory.Exists(target))
             {

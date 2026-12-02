@@ -236,13 +236,14 @@ public partial class MainWindow
             try
             {
                 var tags = ((TagDocumentRepository)window.repositoryManager.For<TagDocument>()).GetOrdered();
+                var locationDefinitions = window.repositoryManager.For<LocationDocument>().GetAll();
                 var scopeItems = CatalogScopeDataService.Collect(
                     window.virtualCollectionRepository.GetOrdered(),
                     window.statusVariantRepository.GetOrdered(),
                     tags,
                     window.scanExclusionRuleRepository.GetOrdered(),
                     window.aiScanExclusionRepository.GetOrdered(),
-                    window.repositoryManager.For<LocationDocument>().GetAll(),
+                    locationDefinitions,
                     window.pluginManager.GetCapabilities<ICatalogAuxiliaryDataProvider>());
                 var savedFormatId = await new CatalogSaveService(window.fileFormatManager).SaveWithFormatAsync(
                     targetPath,
@@ -254,7 +255,8 @@ public partial class MainWindow
                         : null,
                     retryElevatedOnAccessDenied: true,
                     selectedFormatId: selectedFormatId,
-                    tagDefinitions: tags);
+                    tagDefinitions: tags,
+                    locationDefinitions: locationDefinitions);
                 if (savedFormatId is null)
                 {
                     return false;
@@ -410,9 +412,16 @@ public partial class MainWindow
                     {
                         var entries = ExtractCatalogEntries(payload);
                         var tagDefinitions = ExtractTagDefinitions(payload);
+                        var locationDefinitions = CatalogLocationDefinitionRestoreService.Extract(payload);
                         DatabaseGate.InBatch(window.catalogRepository.Collection.Database, () =>
                         {
-                            ReplaceCatalogContent(entries, importProgress);
+                            if (locationDefinitions is not null)
+                            {
+                                CatalogLocationDefinitionRestoreService.Replace(
+                                    window.repositoryManager.For<LocationDocument>(), locationDefinitions);
+                            }
+
+                            ReplaceCatalogContent(entries, importProgress, canonicalizeLocations: locationDefinitions is null);
                             ReplaceTagDefinitions(tagDefinitions);
                         });
 
@@ -467,7 +476,8 @@ public partial class MainWindow
             }
         }
 
-        private void ReplaceCatalogContent(IReadOnlyList<CatalogDocument> entries, IProgress<int>? progress = null)
+        private void ReplaceCatalogContent(IReadOnlyList<CatalogDocument> entries, IProgress<int>? progress = null,
+            bool canonicalizeLocations = true)
         {
             var existingEntries = window.catalogRepository.GetAll();
             var total = Math.Max(1, existingEntries.Count + entries.Count);
@@ -492,7 +502,7 @@ public partial class MainWindow
             // Imported rows may carry source-specific location data (PhysicalLocation, ZdcStorageLocation);
             // canonicalize it into the location model now that the entries are persisted. The raw source
             // keys stay in Properties so export round-trips remain lossless.
-            if (CreateLocationService() is { } locationService)
+            if (canonicalizeLocations && CreateLocationService() is { } locationService)
             {
                 foreach (var entry in entries)
                 {

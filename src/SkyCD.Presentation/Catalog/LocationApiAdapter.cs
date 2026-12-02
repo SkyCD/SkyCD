@@ -17,7 +17,7 @@ namespace SkyCD.Presentation.Catalog;
 /// and inheritance resolution host-internal. Caches the effective projection for one projection pass and
 /// invalidates it after every mutation or catalog change.
 /// </summary>
-public sealed class LocationApiAdapter : ILocationApi, ILocationEditBatch, IDisposable
+public sealed class LocationApiAdapter : ILocationApi, ILocationEditBatch, ILocationGeographyApi, IDisposable
 {
     private readonly OpenCatalogState state;
     private CatalogDocumentRepository? boundRepository;
@@ -158,6 +158,47 @@ public sealed class LocationApiAdapter : ILocationApi, ILocationEditBatch, IDisp
         try
         {
             locations.SetEntryLocation(entryId, locationId);
+            Invalidate();
+        }
+        catch (LocationNotFoundException exception)
+        {
+            throw new LocationApiNotFoundException(exception.LocationId);
+        }
+    }
+
+    public LocationGeography? GetGeography(string locationId)
+    {
+        try
+        {
+            var location = RequireService().GetLocation(locationId);
+            return location.IsGeographic
+                ? new LocationGeography(location.Address, location.Latitude, location.Longitude)
+                : null;
+        }
+        catch (LocationNotFoundException exception)
+        {
+            throw new LocationApiNotFoundException(exception.LocationId);
+        }
+    }
+
+    public void SetGeography(string locationId, LocationGeography? geography)
+    {
+        if (geography is not null &&
+            (geography.Latitude.HasValue || geography.Longitude.HasValue) &&
+            !LocationGeography.HasValidCoordinates(geography.Latitude, geography.Longitude))
+        {
+            throw new ArgumentOutOfRangeException(nameof(geography));
+        }
+
+        var locations = RequireService();
+        try
+        {
+            var location = locations.GetLocation(locationId);
+            location.IsGeographic = geography is not null;
+            location.Address = geography?.Address;
+            location.Latitude = geography?.Latitude;
+            location.Longitude = geography?.Longitude;
+            locations.SaveLocation(location);
             Invalidate();
         }
         catch (LocationNotFoundException exception)
