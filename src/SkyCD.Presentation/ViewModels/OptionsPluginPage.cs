@@ -48,6 +48,8 @@ public sealed partial class OptionsPluginPage(PluginConfigurationRegistration re
     public string? Group => Registration.Descriptor.Group;
     public int Order => Registration.Descriptor.Order;
     public bool IsVisited => visited;
+    internal IReadOnlyDictionary<string, string?> InitialSettings { get; private set; } =
+        new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HostVerticalScrollBarVisibility))]
     private object? content;
@@ -126,6 +128,7 @@ public sealed partial class OptionsPluginPage(PluginConfigurationRegistration re
                 return;
             }
 
+            InitialSettings = outcome.Settings;
             page = created;
             Content = view;
         }

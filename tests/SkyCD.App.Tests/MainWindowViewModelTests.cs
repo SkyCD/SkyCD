@@ -24,6 +24,25 @@ public class MainWindowViewModelTests
     private readonly MenuHotKeyConverter gestureConverter = new();
 
     [Fact]
+    public void Constructor_PreservesFoldersWithCaseDistinctIds()
+    {
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(
+        [
+            new CatalogDocument { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "Folder", Name = "First", ParentId = "library", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "folder", Name = "Second", ParentId = "library", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "nested", Name = "second-child.txt", ParentId = "folder", Type = CatalogDocumentType.File }
+        ]);
+
+        var children = vm.TreeNodes.Single().Children;
+        vm.SelectedTreeNode = children.Single(node => node.Key == "Folder");
+        Assert.Empty(vm.BrowserItems);
+
+        vm.SelectedTreeNode = children.Single(node => node.Key == "folder");
+        Assert.Equal("nested", Assert.Single(vm.BrowserItems).Id);
+    }
+
+    [Fact]
     public void Constructor_InitializesLegacyShellDefaults()
     {
         var vm = CreateViewModel();
@@ -554,7 +573,7 @@ public class MainWindowViewModelTests
             vm.SelectedBrowserItem = item;
 
             // Copy command targets selection
-            vm.CopyCommand.Execute(null);
+            vm.CopyCommand.Execute(ActivePane.Browser);
             Assert.Same(item, vm.ClipboardItem);
 
             // Delete command targets selection
@@ -1669,7 +1688,7 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
-    public void MenuItems_WithShortcut_SetBothHotKeyAndInputGesture()
+    public void MenuItems_WithShortcut_DisplayGestureAndRegisterItUnlessWindowHandlesIt()
     {
         var vm = CreateViewModel();
 
@@ -1678,12 +1697,22 @@ public class MainWindowViewModelTests
             .ToList();
 
         Assert.NotEmpty(shortcutItems);
-        // The menu theme binds HotKey (registers the key binding) and InputGesture (renders the
-        // shortcut text); an item declaring only one of them either does nothing or shows nothing.
+        var treeCopy = Assert.Single(vm.TreeContextMenuItems, item => ReferenceEquals(item.Command, vm.CopyCommand));
+        var treePaste = Assert.Single(vm.TreeContextMenuItems, item => ReferenceEquals(item.Command, vm.PasteCommand));
+        Assert.Equal("Ctrl+C", treeCopy.InputGesture);
+        Assert.Equal("Ctrl+V", treePaste.InputGesture);
+        Assert.Null(treeCopy.HotKey);
+        Assert.Null(treePaste.HotKey);
+
+        // The window routes these two clipboard shortcuts according to focus.
         Assert.All(shortcutItems, item =>
         {
-            Assert.Equal(item.InputGesture, item.HotKey);
-            Assert.IsType<KeyGesture>(gestureConverter.Convert(item.HotKey, typeof(KeyGesture), null, CultureInfo.InvariantCulture));
+            if (!ReferenceEquals(item, treeCopy) && !ReferenceEquals(item, treePaste))
+            {
+                Assert.Equal(item.InputGesture, item.HotKey);
+            }
+
+            Assert.IsType<KeyGesture>(gestureConverter.Convert(item.InputGesture, typeof(KeyGesture), null, CultureInfo.InvariantCulture));
         });
     }
 

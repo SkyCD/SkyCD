@@ -204,6 +204,7 @@ public partial class MainWindow
         public async Task<bool> SaveCatalogAsync(MainWindowViewModel vm, bool saveAs = false)
         {
             var targetPath = saveAs ? null : vm.CurrentCatalogPath;
+            string? selectedFormatId = null;
             if (string.IsNullOrWhiteSpace(targetPath))
             {
                 var options = CatalogSavePicker.Create(
@@ -212,9 +213,9 @@ public partial class MainWindow
                         window.EnsureFileFormatProvidersLoaded();
                         return window.fileFormatManager;
                     },
-                    saveAs,
                     LocalizationService.Current.Get(saveAs ? TextKeys.SaveCatalogAs : TextKeys.SaveCatalog),
-                    saveAs ? PickerLocalizer["AllFiles"].Value : null);
+                    saveAs ? PickerLocalizer["AllFiles"].Value : null,
+                    out var saveFormats);
                 if (options is null)
                 {
                     await ShowSaveErrorAsync(LocalizationService.Current.Get(
@@ -222,8 +223,9 @@ public partial class MainWindow
                     return false;
                 }
 
-                var file = await window.StorageProvider.SaveFilePickerAsync(options);
-                targetPath = file?.TryGetLocalPath();
+                var result = await window.StorageProvider.SaveFilePickerWithResultAsync(options);
+                targetPath = result.File?.TryGetLocalPath();
+                selectedFormatId = CatalogSavePicker.ResolveSelectedFormatId(options, saveFormats, result.SelectedFileType);
             }
 
             if (string.IsNullOrWhiteSpace(targetPath))
@@ -236,8 +238,10 @@ public partial class MainWindow
                 var scopeItems = CatalogScopeDataService.Collect(
                     window.virtualCollectionRepository.GetOrdered(),
                     window.statusVariantRepository.GetOrdered(),
+                    ((TagDocumentRepository)window.repositoryManager.For<TagDocument>()).GetOrdered(),
                     window.scanExclusionRuleRepository.GetOrdered(),
                     window.aiScanExclusionRepository.GetOrdered(),
+                    window.repositoryManager.For<LocationDocument>().GetAll(),
                     window.pluginManager.GetCapabilities<ICatalogAuxiliaryDataProvider>());
                 var saved = await new CatalogSaveService(window.fileFormatManager).SaveAsync(
                     targetPath,
@@ -247,7 +251,9 @@ public partial class MainWindow
                         ? preview => ConfirmSaveDataLossAsync(window, preview.FormatDisplayName,
                             CatalogDataLossText.BuildLines(preview.Items))
                         : null,
-                    retryElevatedOnAccessDenied: true);
+                    retryElevatedOnAccessDenied: true,
+                    selectedFormatId: selectedFormatId,
+                    tagDefinitions: ((TagDocumentRepository)window.repositoryManager.For<TagDocument>()).GetOrdered());
                 if (!saved)
                 {
                     return false;
@@ -315,8 +321,10 @@ public partial class MainWindow
                 var scopeItems = CatalogScopeDataService.Collect(
                     window.virtualCollectionRepository.GetOrdered(),
                     window.statusVariantRepository.GetOrdered(),
+                    ((TagDocumentRepository)window.repositoryManager.For<TagDocument>()).GetOrdered(),
                     window.scanExclusionRuleRepository.GetOrdered(),
                     window.aiScanExclusionRepository.GetOrdered(),
+                    window.repositoryManager.For<LocationDocument>().GetAll(),
                     window.pluginManager.GetCapabilities<ICatalogAuxiliaryDataProvider>());
                 await new CatalogSaveService(manager).ExportAsync(
                     targetPath,
@@ -385,28 +393,34 @@ public partial class MainWindow
             var loaded = false;
             try
             {
-                reloadedViewModel = await new CatalogLoadService(window.fileFormatManager).LoadAsync(localPath, (payload, importProgress) =>
-                {
-                    var entries = ExtractCatalogEntries(payload);
-                    DatabaseGate.InBatch(window.catalogRepository.Collection.Database, () =>
+                reloadedViewModel = await CatalogScopeLifecycle.LoadAndResetForDifferentCatalogAsync(
+                    () => new CatalogLoadService(window.fileFormatManager).LoadAsync(localPath, (payload, importProgress) =>
                     {
-                        ReplaceCatalogContent(entries, importProgress);
-                    });
+                        var entries = ExtractCatalogEntries(payload);
+                        var tagDefinitions = ExtractTagDefinitions(payload);
+                        DatabaseGate.InBatch(window.catalogRepository.Collection.Database, () =>
+                        {
+                            ReplaceCatalogContent(entries, importProgress);
+                            ReplaceTagDefinitions(tagDefinitions);
+                        });
 
-                    // The plugin sees the entries after they are written, so its own storage and warnings stay
-                    // a plugin concern; the host only folds the warnings into the status line.
-                    var byId = entries
-                        .GroupBy(static entry => entry.Id, StringComparer.Ordinal)
-                        .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.Ordinal);
-                    var imported = entries.Select(entry => CatalogApiAdapter.Project(entry, byId)).ToArray();
-                    importWarnings = ServiceProvider.Resolve<CatalogImportExtensionManager>()
-                        .RunAsync(imported, TimeSpan.FromSeconds(30))
-                        .GetAwaiter()
-                        .GetResult()
-                        .Warnings;
-                    importProgress.Report(90);
-                    return new MainWindowViewModel(window.repositoryManager);
-                }, progress);
+                        // The plugin sees the entries after they are written, so its own storage and warnings stay
+                        // a plugin concern; the host only folds the warnings into the status line.
+                        var byId = entries
+                            .GroupBy(static entry => entry.Id, StringComparer.Ordinal)
+                            .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.Ordinal);
+                        var imported = entries.Select(entry => CatalogApiAdapter.Project(entry, byId)).ToArray();
+                        importWarnings = ServiceProvider.Resolve<CatalogImportExtensionManager>()
+                            .RunAsync(imported, TimeSpan.FromSeconds(30))
+                            .GetAwaiter()
+                            .GetResult()
+                            .Warnings;
+                        importProgress.Report(90);
+                        return new MainWindowViewModel(window.repositoryManager);
+                    }, progress),
+                    previousCatalogPath,
+                    localPath,
+                    window.virtualCollectionRepository);
                 reloadedViewModel.RefreshPluginMenuServices(ServiceProvider.Resolve<MenuExtensionManager>());
                 reloadedViewModel.RefreshCatalogFeatureServices(ServiceProvider.Resolve<CatalogFeatureExtensionManager>());
                 reloadedViewModel.RefreshMediaServices(ServiceProvider.Resolve<MediaExtensionManager>(),
@@ -473,6 +487,16 @@ public partial class MainWindow
                     locationService.CanonicalizeImportedLocation(entry);
                 }
             }
+        }
+
+        private void ReplaceTagDefinitions(IReadOnlyList<TagDocument> definitions)
+        {
+            if (window.repositoryManager.For<TagDocument>() is not TagDocumentRepository repository)
+            {
+                throw new InvalidOperationException("Tag repository must be TagDocumentRepository.");
+            }
+
+            CatalogTagDefinitionRestoreService.Replace(repository, definitions);
         }
 
         /// <summary>

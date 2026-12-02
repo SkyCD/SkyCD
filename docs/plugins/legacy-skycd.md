@@ -32,8 +32,8 @@ valid size token in its final segment is a directory.
 
 Accepted size units are `Bits`, `Bytes`/`B`, `KB`, `MB`, `GB` and `TB`, case-insensitive, with `.`
 or `,` as the decimal separator. Sizes are written back with the original ten-character numeric field
-and unit padding (`[1.171875   KB   ]`), which is why files edited through SkyCD may differ in
-spacing from the original catalog while keeping identical entry data.
+and unit padding (`[1.171875   KB   ]`). The Save As preview reports size precision loss when
+that field cannot preserve the original byte count.
 
 Reading `.scd` first checks for the `# SkyCD File` signature and delegates binary catalogs to the
 VB6 binary reader, so both variants open through `legacy-scd`. Writing offers the text and binary
