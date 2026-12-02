@@ -5350,8 +5350,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private static readonly HashSet<string> InteractivePluginCommands = new(StringComparer.OrdinalIgnoreCase)
     {
         "motion-detector.capture",
+        "skycd.loans.contacts",
         SplitPluginCommandId
     };
+
+    internal static TimeSpan PluginMenuTimeout(string commandId) =>
+        CatalogDescriptionCommands.Contains(commandId) || InteractivePluginCommands.Contains(commandId)
+            ? Timeout.InfiniteTimeSpan
+            : TimeSpan.FromSeconds(30);
 
     internal async Task ExecutePluginMenuCommandAsync(string commandId)
     {
@@ -5397,9 +5403,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             };
 
             var result = await menuExtensionManager.ExecuteAsync(commandId, context,
-                isCatalogDescriptionCommand || InteractivePluginCommands.Contains(commandId)
-                    ? Timeout.InfiniteTimeSpan
-                    : TimeSpan.FromSeconds(30), cancellation.Token);
+                PluginMenuTimeout(commandId), cancellation.Token);
 
             if (result.TimedOut)
             {
