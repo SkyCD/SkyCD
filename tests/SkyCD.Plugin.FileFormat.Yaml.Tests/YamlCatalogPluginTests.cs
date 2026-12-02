@@ -15,6 +15,43 @@ namespace SkyCD.Plugin.Host.Tests;
 public class YamlCatalogPluginTests
 {
     [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task ReadAsync_ValidatesUtf8WithOrWithoutBom(bool withBom, bool validUtf8)
+    {
+        const string catalog = """
+                               schemaVersion: skycd.catalog.v1
+                               payload:
+                                 - nodeId: 1
+                                   name: café.txt
+                               """;
+        var encoding = validUtf8 ? Encoding.UTF8 : Encoding.Latin1;
+        var bytes = (withBom ? Encoding.UTF8.GetPreamble() : []).Concat(encoding.GetBytes(catalog)).ToArray();
+        await using var source = new MemoryStream(bytes);
+
+        var result = await new YamlCatalogPlugin().ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "skycd-yaml",
+            Source = source
+        });
+
+        if (validUtf8)
+        {
+            Assert.True(result.Success, result.Error);
+            var row = Assert.Single(Assert.IsType<List<Dictionary<string, object?>>>(result.Payload));
+            Assert.Equal("café.txt", row["name"]);
+        }
+        else
+        {
+            Assert.False(result.Success);
+            Assert.Contains("invalid UTF-8", result.Error, StringComparison.Ordinal);
+            Assert.Null(result.Payload);
+        }
+    }
+
+    [Theory]
     [InlineData("schemaVersion: skycd.catalog.v1\nschemaVersion: skycd.catalog.v1\npayload: []", "schemaVersion")]
     [InlineData("schemaVersion: skycd.catalog.v1\npayload:\n  - nodeId: '1'\n    name: First\n    name: Second", "name")]
     public async Task ReadAsync_RejectsDuplicateMappingKeys(string yaml, string key)
