@@ -10,4 +10,9 @@ public interface IPlannedCatalogPartLossAssessment
 {
     IReadOnlyList<FileFormatDataLossItem> AssessPlannedPartLosses(string formatId,
         IReadOnlyList<IReadOnlyList<CatalogEntry>> parts, CancellationToken cancellationToken);
+
+    /// <summary>Uses the run snapshot for path losses and identifies whether size losses are authoritative.</summary>
+    (bool HasExactSizes, IReadOnlyList<FileFormatDataLossItem> Losses)? AssessPlannedPartLossesWithExactSizes(string formatId,
+        IReadOnlyList<IReadOnlyList<CatalogEntry>> parts, IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
+        CancellationToken cancellationToken) => null;
 }

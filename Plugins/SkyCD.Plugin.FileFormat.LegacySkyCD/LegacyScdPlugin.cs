@@ -25,6 +25,9 @@ public sealed class LegacyScdPlugin : IFileFormatPluginCapability, IDataLossAwar
 
     public bool PreservesCatalogScope => false;
 
+    /// <summary>Version of the desktop final-row size projection supported by this writer.</summary>
+    public int LegacyFinalSizeProjectionVersion => 1;
+
     public FileFormatDataLossAssessment AssessDataLoss(FileFormatDataLossRequest request) =>
         LegacyTextDataLoss.Assess(request, textFormat: true);
 
