@@ -107,6 +107,8 @@ With the Movies details row focused, Shift+F10 opened its context menu and End f
 
 The patched Windows Release build at `2560f22f` used the system theme and a disposable copy of the Movies catalog. Tab moved from Comments to OK and then Cancel. Shift+Tab moved back to OK, and Enter closed the dialog and restored focus to Movies. Enter from the Name field also took the default action and restored focus to Movies. When Rating held focus, Enter exercised the rating control's own action and Escape dismissed the dialog and restored focus to Movies.
 
+The Windows Release build at `9114dd79` exposed both editable fields by name in native UI Automation. The Name field reported “Name:” with the value “Movies,” and the editable Comments field reported “Comments:”. Screen-reader speech remains open.
+
 ## Native Windows Add To List at 100% scale
 
 The Windows Release build at `ba211f9a` used the system theme and an isolated seeded catalog on a 1920 × 1080 display. Windows reported 96 DPI (100% scale) for both the main window and Add To List. In the default From Folder view, Tab moved through From Folder, From Internet, Title only, Media name, Folder path, and the named Browse for folder button. Shift+Tab moved from Browse back to Folder path. Escape closed the blank dialog and returned focus to the main window. The native high-scaling matrix remains open.
