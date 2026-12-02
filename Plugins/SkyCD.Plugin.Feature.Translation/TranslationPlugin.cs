@@ -87,14 +87,30 @@ public sealed class TranslationPlugin : IPluginSettingsConsumer, ITranslator, IA
 
                 foreach (var item in items.EnumerateArray())
                 {
-                    var value = selected.Id switch
+                    JsonElement value;
+                    if (selected.Id == "azure")
                     {
-                        "azure" => item.GetProperty("translations")[0].GetProperty("text"),
-                        "deepl-free" or "deepl-pro" => item.GetProperty("text"),
-                        _ => item.GetProperty("translatedText")
-                    };
-                    translated.Add(value.GetString()
-                        ?? throw new TranslationRequestException("the service returned an empty result"));
+                        if (!item.TryGetProperty("translations", out var translations) ||
+                            translations.ValueKind != JsonValueKind.Array || translations.GetArrayLength() == 0)
+                        {
+                            throw new TranslationRequestException("the service returned an empty result");
+                        }
+
+                        value = translations[0].GetProperty("text");
+                    }
+                    else
+                    {
+                        value = selected.Id is "deepl-free" or "deepl-pro"
+                            ? item.GetProperty("text")
+                            : item.GetProperty("translatedText");
+                    }
+
+                    if (value.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(value.GetString()))
+                    {
+                        throw new TranslationRequestException("the service returned an empty result");
+                    }
+
+                    translated.Add(value.GetString()!);
                 }
             }
             catch (Exception exception) when (exception is HttpRequestException or JsonException or KeyNotFoundException ||
