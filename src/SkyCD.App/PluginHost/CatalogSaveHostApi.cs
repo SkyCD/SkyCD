@@ -98,7 +98,8 @@ public sealed class CatalogSaveHostApi(
             formatId, fileName, CatalogSaveSnapshot.BuildEntries(documents),
             CatalogSaveService.GetLossScopeItems(formatId, catalogScopeItems, ReadTags(catalogScopeItems),
                 ReadLocations(catalogScopeItems))),
-            .. LegacyAscdPropertyLoss.Assess(formatId, documents)];
+            .. LegacyAscdPropertyLoss.Assess(formatId, documents),
+            .. CatalogPropertyCollisionLoss.Assess(documents)];
     }
 
     /// <inheritdoc />
