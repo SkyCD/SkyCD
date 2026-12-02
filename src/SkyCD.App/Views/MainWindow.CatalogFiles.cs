@@ -241,6 +241,7 @@ public partial class MainWindow
                     ((TagDocumentRepository)window.repositoryManager.For<TagDocument>()).GetOrdered(),
                     window.scanExclusionRuleRepository.GetOrdered(),
                     window.aiScanExclusionRepository.GetOrdered(),
+                    window.repositoryManager.For<LocationDocument>().GetAll(),
                     window.pluginManager.GetCapabilities<ICatalogAuxiliaryDataProvider>());
                 var saved = await new CatalogSaveService(window.fileFormatManager).SaveAsync(
                     targetPath,
@@ -323,6 +324,7 @@ public partial class MainWindow
                     ((TagDocumentRepository)window.repositoryManager.For<TagDocument>()).GetOrdered(),
                     window.scanExclusionRuleRepository.GetOrdered(),
                     window.aiScanExclusionRepository.GetOrdered(),
+                    window.repositoryManager.For<LocationDocument>().GetAll(),
                     window.pluginManager.GetCapabilities<ICatalogAuxiliaryDataProvider>());
                 await new CatalogSaveService(manager).ExportAsync(
                     targetPath,

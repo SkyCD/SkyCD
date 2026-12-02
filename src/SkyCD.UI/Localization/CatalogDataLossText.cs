@@ -34,6 +34,7 @@ public static class CatalogDataLossText
         FileFormatDataLossCategories.Statuses => LocalizationService.Current.Get(UiKeys.DataLossCategoryStatuses),
         FileFormatDataLossCategories.Loans => LocalizationService.Current.Get(UiKeys.DataLossCategoryLoans),
         FileFormatDataLossCategories.Borrowers => LocalizationService.Current.Get(UiKeys.DataLossCategoryBorrowers),
+        "locations" => LocalizationService.Current.Get(UiKeys.PhysicalLocation),
         FileFormatDataLossCategories.ScanExclusions =>
             LocalizationService.Current.Get(UiKeys.DataLossCategoryScanExclusions),
         FileFormatDataLossCategories.AiScanExclusions =>
@@ -54,6 +55,7 @@ public static class CatalogDataLossText
             "virtualCollections" => localization.Get(UiKeys.DataLossVirtualCollections),
             "tagDefinitions" => localization.Get(UiKeys.DataLossTagDefinitions),
             "statusDefinitions" => localization.Get(UiKeys.DataLossStatusDefinitions),
+            "locationDefinitions" => localization.Get(UiKeys.DataLossLocationDefinitions),
             "customRules" => localization.Get(UiKeys.DataLossScanRules),
             "customMimeTypes" => localization.Get(UiKeys.DataLossAiExclusions),
             "activeLoans" => localization.Get(UiKeys.DataLossActiveLoans),
