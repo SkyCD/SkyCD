@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
+using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -44,6 +45,9 @@ public sealed partial class OptionsPluginItem : ObservableObject
 
     public string Id { get; }
     public bool IsAvailable { get; init; } = true;
+    public bool IsHostIncompatible { get; init; }
+    public string AvailabilityLabel => IsAvailable ? string.Empty : LocalizationService.Current.Get(
+        IsHostIncompatible ? TextKeys.PluginIncompatible : TextKeys.PluginUnavailable);
     public IReadOnlyList<string> RequiredPluginIds { get; init; } = [];
 
     public string Name { get; }

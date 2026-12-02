@@ -76,9 +76,10 @@ public sealed class PluginManager(
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
-        var discovered = DiscoverByAssemblyScan(normalizedDirectories, hostVersion, cancellationToken);
+        var incompatible = new List<PluginDocument>();
+        var discovered = DiscoverByAssemblyScan(normalizedDirectories, hostVersion, incompatible, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        return new PluginDiscovery(discovered, assembliesListFactory.LoadedContexts);
+        return new PluginDiscovery(discovered, assembliesListFactory.LoadedContexts) { IncompatiblePlugins = incompatible };
     }
 
     /// <summary>Swaps the live plugin set to a completed <see cref="BuildDiscovery"/> result.</summary>
@@ -88,7 +89,11 @@ public sealed class PluginManager(
 
         RotateLoadContexts(discovery.LoadedContexts);
         availablePlugins = discovery.Discovered;
-        PluginRepository.UpsertPluginDocuments(pluginRepository, MapToPluginDocuments(discovery.Discovered));
+        var descriptorsById = discovery.Discovered.Select(plugin => plugin.ToDocument())
+            .Concat(discovery.IncompatiblePlugins)
+            .DistinctBy(plugin => plugin.Id, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        PluginRepository.UpsertPluginDocuments(pluginRepository, descriptorsById);
         var descriptors = GetPluginDescriptors();
         plugins.Import(discovery.Discovered, descriptors);
         aiTextPlugins = plugins.ToArray();
@@ -172,22 +177,26 @@ public sealed class PluginManager(
         }
     }
 
-    private IReadOnlyCollection<PluginDocument> MapToPluginDocuments(IReadOnlyCollection<DiscoveredPlugin> discovered)
-    {
-        return new List<PluginDocument>(
-            discovered.Select(plugin => plugin.ToDocument())
-        );
-    }
-
-    private DiscoveredPlugin? DiscoverFromAssembly(Assembly assembly, Version hostVersion)
+    private DiscoveredPlugin? DiscoverFromAssembly(
+        Assembly assembly, Version hostVersion, ICollection<PluginDocument> incompatible)
     {
         try
         {
             var plugin = discoveredPluginFactory.BuildFromAssembly(assembly);
 
-            return !PluginCompatibilityEvaluator.IsCompatible(plugin.MinHostVersion, plugin.MaxHostVersion, hostVersion)
-                ? null
-                : plugin;
+            if (PluginCompatibilityEvaluator.IsCompatible(plugin.MinHostVersion, plugin.MaxHostVersion, hostVersion))
+            {
+                return plugin;
+            }
+
+            logger.LogWarning(
+                "Skipped plugin '{PluginId}' on host version {HostVersion}: required host versions {MinimumHostVersion} to {MaximumHostVersion}.",
+                plugin.Id, hostVersion, plugin.MinHostVersion, plugin.MaxHostVersion?.ToString() ?? "unbounded");
+            var descriptor = plugin.ToDocument();
+            descriptor.IsAvailable = false;
+            descriptor.IsHostIncompatible = true;
+            incompatible.Add(descriptor);
+            return null;
         }
         catch (Exception exception)
         {
@@ -203,6 +212,7 @@ public sealed class PluginManager(
     private DiscoveredPluginCollection DiscoverByAssemblyScan(
         IEnumerable<string> directories,
         Version hostVersion,
+        ICollection<PluginDocument> incompatible,
         CancellationToken cancellationToken)
     {
         var discovered = new DiscoveredPluginCollection();
@@ -213,7 +223,7 @@ public sealed class PluginManager(
         foreach (var assembly in bundledAssemblies.Concat(assemblies).Distinct())
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var plugin = DiscoverFromAssembly(assembly, hostVersion);
+            var plugin = DiscoverFromAssembly(assembly, hostVersion, incompatible);
             if (plugin is null)
             {
                 continue;
