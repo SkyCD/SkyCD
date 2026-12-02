@@ -879,20 +879,8 @@ public sealed class SplitWindowTests
             PressKey(PhysicalKey.Tab, RawInputModifiers.None);
             Assert.Same(feedback, window.FocusManager?.GetFocusedElement());
             var hotkeys = Application.Current!.PlatformSettings!.HotkeyConfiguration;
-            PressKey(PhysicalKey.A, GetShortcutModifier(hotkeys.SelectAll[0]));
-            Assert.Equal(viewModel.CleanupWarning, feedback.SelectedText);
-
             var clipboard = Assert.IsAssignableFrom<IClipboard>(window.Clipboard);
-            var priorClipboardText = await clipboard.TryGetTextAsync();
-            try
-            {
-                PressKey(PhysicalKey.C, GetShortcutModifier(hotkeys.Copy[0]));
-                Assert.Equal(viewModel.CleanupWarning, await clipboard.TryGetTextAsync());
-            }
-            finally
-            {
-                await clipboard.SetTextAsync(priorClipboardText);
-            }
+            await AssertWarningCanBeCopiedAsync();
 
             PressKey(PhysicalKey.Tab, RawInputModifiers.Shift);
             Assert.Same(pattern, window.FocusManager?.GetFocusedElement());
@@ -924,6 +912,10 @@ public sealed class SplitWindowTests
             Assert.Contains(retryFirstPart, feedback.Text);
             Assert.Equal([firstPart, retryFirstPart], Directory.GetFiles(output).Order());
 
+            var deepFolder = Path.Combine(output, Path.Combine(Enumerable.Repeat(new string('m', 92), 15).ToArray()));
+            window.Width = 240;
+            window.UpdateLayout();
+            viewModel.OutputFolder = deepFolder;
             pattern.Text = "completed-{n}.json";
             bool? acknowledgmentRequiredWhenIdle = null;
             viewModel.PropertyChanged += (_, args) =>
@@ -939,8 +931,9 @@ public sealed class SplitWindowTests
             Assert.True(window.IsVisible);
             Assert.True(viewModel.RequiresCleanupAcknowledgment);
             Assert.True(acknowledgmentRequiredWhenIdle);
-            Assert.NotNull(viewModel.OutcomeMessage);
-            Assert.Equal(viewModel.OutcomeMessage, viewModel.StatusText);
+            Assert.Contains(deepFolder, viewModel.OutcomeMessage);
+            var completedStatus = cultureName == "lt" ? "Skaidymas baigtas." : "Split complete.";
+            Assert.Equal(completedStatus, viewModel.StatusText);
             Assert.False(viewModel.SplitCommand.CanExecute(null));
             Assert.False(split.IsEffectivelyVisible);
             Assert.True(feedback.IsEffectivelyVisible);
@@ -949,17 +942,28 @@ public sealed class SplitWindowTests
             Assert.Contains(retryFirstPart, feedback.Text);
             var expectedFiles = new[]
             {
-                Path.Combine(output, "completed-1.json"), Path.Combine(output, "completed-2.json"),
-                firstPart, retryFirstPart
+                Path.Combine(deepFolder, "completed-1.json"), Path.Combine(deepFolder, "completed-2.json")
             };
-            Assert.Equal(expectedFiles, Directory.GetFiles(output).Order());
+            Assert.Equal(expectedFiles, Directory.GetFiles(deepFolder).Order());
+            Assert.Equal([firstPart, retryFirstPart], Directory.GetFiles(output).Order());
 
             await viewModel.SplitCommand.ExecuteAsync(null);
-            Assert.Equal(expectedFiles, Directory.GetFiles(output).Order());
-            Assert.Equal(viewModel.OutcomeMessage, viewModel.StatusText);
+            Assert.Equal(expectedFiles, Directory.GetFiles(deepFolder).Order());
+            Assert.Equal(completedStatus, viewModel.StatusText);
 
-            PressKey(PhysicalKey.Tab, RawInputModifiers.None);
+            Assert.Equal(240, window.ClientSize.Width, 0);
             var close = editor.FindControl<Button>("DismissButton")!;
+            var feedbackScroll = feedback.FindAncestorOfType<ScrollViewer>()!;
+            foreach (var control in new Control[] { feedbackScroll, close })
+            {
+                var top = control.TranslatePoint(default, window)!.Value;
+                var bottom = control.TranslatePoint(new Point(control.Bounds.Width, control.Bounds.Height), window)!.Value;
+                Assert.InRange(top.Y, 0, bottom.Y);
+                Assert.InRange(bottom.Y, top.Y + 1, window.ClientSize.Height);
+            }
+
+            await AssertWarningCanBeCopiedAsync();
+            PressKey(PhysicalKey.Tab, RawInputModifiers.None);
             Assert.Same(close, window.FocusManager?.GetFocusedElement());
             Assert.Equal(cultureName == "lt" ? "Uždaryti" : "Close", close.Content);
             if (cultureName == "lt")
@@ -973,6 +977,22 @@ public sealed class SplitWindowTests
             }
 
             Assert.False(window.IsVisible);
+
+            async Task AssertWarningCanBeCopiedAsync()
+            {
+                PressKey(PhysicalKey.A, GetShortcutModifier(hotkeys.SelectAll[0]));
+                Assert.Equal(viewModel.CleanupWarning, feedback.SelectedText);
+                var priorClipboardText = await clipboard.TryGetTextAsync();
+                try
+                {
+                    PressKey(PhysicalKey.C, GetShortcutModifier(hotkeys.Copy[0]));
+                    Assert.Equal(viewModel.CleanupWarning, await clipboard.TryGetTextAsync());
+                }
+                finally
+                {
+                    await clipboard.SetTextAsync(priorClipboardText);
+                }
+            }
 
             void PressKey(PhysicalKey key, RawInputModifiers modifiers)
             {

@@ -178,8 +178,10 @@ public sealed partial class SplitDialogViewModel : ObservableObject
             ProgressPercent = 100;
             OutcomeMessage = LocalizationService.Current.Format(SplitKeys.Outcome,
                 SourceName, result.TotalEntries, result.Parts.Count, request.OutputFolder);
-            StatusText = OutcomeMessage;
             RequiresCleanupAcknowledgment = cleanupPaths.Count > 0;
+            StatusText = RequiresCleanupAcknowledgment
+                ? LocalizationService.Current.Get(SplitKeys.Completed)
+                : OutcomeMessage;
         }
         catch (OperationCanceledException)
         {
