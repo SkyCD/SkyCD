@@ -58,7 +58,7 @@ public sealed class SuggestedFolderLocatorTests
     {
         using var workspace = new TestWorkspace();
         var parent = workspace.CreateDirectory("parent");
-        var child = workspace.CreateDirectory("parent/child");
+        var child = workspace.CreateDirectory(Path.Combine("parent", "child"));
         var seen = new List<string>();
         Task<string?> Resolve(string path)
         {
