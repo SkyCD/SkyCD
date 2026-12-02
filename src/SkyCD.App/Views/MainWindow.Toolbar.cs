@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using Avalonia.Controls;
 using Avalonia.Media;
 using SkyCD.App.Icons;
 using SkyCD.Documents;
@@ -56,7 +55,7 @@ public partial class MainWindow
         PopulateToolbarDock(BottomToolbarDock, viewModel, bottom: true);
     }
 
-    private void PopulateToolbarDock(WrapPanel dock, MainWindowViewModel viewModel, bool bottom)
+    private void PopulateToolbarDock(ToolbarDockPanel dock, MainWindowViewModel viewModel, bool bottom)
     {
         foreach (var id in viewModel.GetDockedToolbarIds(bottom).Where(viewModel.IsToolbarVisible))
         {
@@ -64,6 +63,9 @@ public partial class MainWindow
                 ? MainToolbar
                 : new ClassicToolbar();
             toolbar.Tag = id;
+            var position = viewModel.GetToolbarPosition(id);
+            toolbar.DockRow = position?.Row ?? 0;
+            toolbar.DockOffset = position?.Offset ?? 0;
             toolbar.TopDock = TopToolbarDock;
             toolbar.BottomDock = BottomToolbarDock;
             toolbar.DockDropped += OnToolbarDropped;
@@ -72,11 +74,11 @@ public partial class MainWindow
         }
     }
 
-    private void OnToolbarDropped(ClassicToolbar toolbar, WrapPanel dock, ClassicToolbar? before)
+    private void OnToolbarDropped(ClassicToolbar toolbar, ToolbarDockPanel dock, ClassicToolbar? before)
     {
         if (toolbar.Tag is string id && DataContext is MainWindowViewModel viewModel)
         {
-            viewModel.MoveToolbar(id, dock == BottomToolbarDock, before?.Tag as string);
+            viewModel.MoveToolbar(id, dock == BottomToolbarDock, before?.Tag as string, toolbar.DockRow, toolbar.DockOffset);
         }
     }
 

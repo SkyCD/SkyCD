@@ -106,7 +106,7 @@ public sealed class PluginToolbarTests
         Assert.Equal(1, plugin.Executions);
 
         vm.ApplyToolbarLayout([]);
-        vm.MoveToolbar(TestFeature.ToolbarId, bottom: true, beforeId: null);
+        vm.MoveToolbar(TestFeature.ToolbarId, bottom: true, beforeId: null, row: 1, offset: 75);
         var options = new AppOptionsDocument();
         vm.SaveToolbarSettings(options);
         toolbarMenu.Items[0].Command!.Execute(null);
@@ -115,7 +115,9 @@ public sealed class PluginToolbarTests
         Assert.All(toolbarMenu.Items, item => Assert.False(item.IsChecked));
 
         vm.LoadToolbarLayout(options.Toolbar, options.ActiveToolbarId, options.PluginToolbarLayouts,
-            options.VisibleToolbarIds, options.TopToolbarIds, options.BottomToolbarIds);
+            options.VisibleToolbarIds, options.TopToolbarIds, options.BottomToolbarIds, options.ToolbarPositions);
+        var position = Assert.IsType<ToolbarPositionDocument>(vm.GetToolbarPosition(TestFeature.ToolbarId));
+        Assert.Equal((1, 75d), (position.Row, position.Offset));
         Assert.Equal(TestFeature.ToolbarId, vm.ActiveToolbarId);
         Assert.Empty(vm.ToolbarEntries);
         Assert.All(toolbarMenu.Items, item => Assert.True(item.IsChecked));
