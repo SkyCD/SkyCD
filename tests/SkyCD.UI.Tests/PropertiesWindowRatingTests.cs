@@ -245,6 +245,26 @@ public class PropertiesWindowRatingTests
     }
 
     [AvaloniaFact]
+    public void GeneralTab_ExposesLocalizedNamesForEditableFields()
+    {
+        var (window, _, _) = ShowProperties(new PropertiesCollection());
+        try
+        {
+            var fields = window.GetVisualDescendants().OfType<TextBox>()
+                .Where(textBox => textBox.IsEffectivelyVisible).ToArray();
+            var comments = Assert.Single(fields, textBox => textBox.Name == "EditorTextBox");
+            var name = Assert.Single(fields, textBox => !ReferenceEquals(textBox, comments));
+
+            Assert.Equal(LocalizationService.Current.Get(UiKeys.NameLabel), AutomationProperties.GetName(name));
+            Assert.Equal(LocalizationService.Current.Get(UiKeys.CommentsLabel), AutomationProperties.GetName(comments));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void TabFromCommentsMovesFocusToOk()
     {
         var (window, _, _) = ShowProperties(new PropertiesCollection());
