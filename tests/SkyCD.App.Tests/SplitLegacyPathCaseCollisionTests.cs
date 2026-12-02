@@ -44,7 +44,7 @@ public sealed class SplitLegacyPathCaseCollisionTests
         await Assert.ThrowsAsync<OperationCanceledException>(() => planner.SplitAsync(entries,
             Request(output, formatId, extension, 2), preview =>
             {
-                Assert.Equal(2, Assert.Single(preview.Items, item => item.Name == CaseLoss).AffectedCount);
+                Assert.Equal(2, Assert.Single(preview.FormatLosses, item => item.Name == CaseLoss).AffectedCount);
                 return Task.FromResult(false);
             }));
         Assert.False(Directory.Exists(output));
@@ -82,10 +82,10 @@ public sealed class SplitLegacyPathCaseCollisionTests
             Request(workspace.Root, formatId, extension, 2), preview =>
             {
                 confirmations++;
-                Assert.Equal(1, Assert.Single(preview.Items, item =>
+                Assert.Equal(1, Assert.Single(preview.FormatLosses, item =>
                     item.Category == FileFormatDataLossCategories.Collections && item.Name == "virtualCollections")
                     .AffectedCount);
-                var collisions = preview.Items.Where(item => item.Name == CaseLoss);
+                var collisions = preview.FormatLosses.Where(item => item.Name == CaseLoss);
                 if (expectedCount > 0)
                 {
                     Assert.Equal(expectedCount, Assert.Single(collisions).AffectedCount);
@@ -129,7 +129,7 @@ public sealed class SplitLegacyPathCaseCollisionTests
         var result = await new SplitPlanner(catalog.SaveHost).SplitAsync(catalog.Entries,
             Request(workspace.Root, "legacy-scd-binary", ".scd", 2), preview =>
             {
-                Assert.Equal(2, Assert.Single(preview.Items, item => item.Name == CaseLoss).AffectedCount);
+                Assert.Equal(2, Assert.Single(preview.FormatLosses, item => item.Name == CaseLoss).AffectedCount);
                 return Task.FromResult(true);
             });
         Assert.Single(result.Parts);
@@ -137,7 +137,7 @@ public sealed class SplitLegacyPathCaseCollisionTests
 
     private static Task<bool> NoCaseCollision(SplitDataLossPreview preview)
     {
-        Assert.DoesNotContain(preview.Items, item => item.Name == CaseLoss);
+        Assert.DoesNotContain(preview.FormatLosses, item => item.Name == CaseLoss);
         return Task.FromResult(true);
     }
 
