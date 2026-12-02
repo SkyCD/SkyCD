@@ -352,7 +352,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             ["parentId"] = parentId,
             ["type"] = normalizedType,
             ["size"] = entry.SizeBytes,
-            ["childrenCount"] = 0L,
+            ["childrenCount"] = entry.ChildrenCount,
             ["properties"] = entry.PropertiesXml,
             ["contentsState"] = entry.ContentsState,
             // Compatibility
@@ -454,6 +454,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             Type = GetString(row, "legacyType", defaultValue: DenormalizeLegacyType(normalizedType)),
             PropertiesXml = SerializeProperties(row.GetValueOrDefault("properties"), GetString(row, "propertiesXml")),
             SizeBytes = GetLong(row, "size", "sizeBytes"),
+            ChildrenCount = GetLong(row, "childrenCount"),
             ContentsState = GetString(row, "contentsState"),
             ApplicationId = GetString(row, "applicationId", defaultValue: Guid.Empty.ToString())
         };
@@ -503,6 +504,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
                 element.TryGetProperty("properties", out var properties) ? properties : null,
                 ReadJsonString(element, "propertiesXml") ?? string.Empty),
             SizeBytes = ReadJsonLong(element, "size") ?? ReadJsonLong(element, "sizeBytes") ?? 0L,
+            ChildrenCount = ReadJsonLong(element, "childrenCount") ?? 0L,
             ContentsState = ReadJsonString(element, "contentsState"),
             ApplicationId = ReadJsonString(element, "applicationId") ?? Guid.Empty.ToString()
         };

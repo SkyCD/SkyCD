@@ -145,6 +145,77 @@ public sealed class CatalogImportTests
         Persist(entries);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData(",\"childrenCount\":0")]
+    [InlineData(",\"childrenCount\":99")]
+    public void Import_ArchiveCanNavigateItsIndexedChildren(string countField)
+    {
+        using var json = System.Text.Json.JsonDocument.Parse($$"""
+            [
+              {"id":"archive","kind":"file","name":"Bundle.zip","sizeBytes":200,"contentsState":"Incomplete"{{countField}}},
+              {"id":"folder","parentId":"archive","kind":"folder","name":"Nested"},
+              {"id":"leaf","parentId":"folder","kind":"file","name":"Leaf.txt","sizeBytes":500},
+              {"id":"unscanned","kind":"file","name":"Unscanned.zip","sizeBytes":42,"childrenCount":12,"contentsState":"NotScanned"}
+            ]
+            """);
+
+        var entries = Extract(json.RootElement);
+        var archive = Assert.Single(entries, entry => entry.Id == "archive");
+        Assert.Equal(1L, archive.ChildrenCount);
+        Assert.Equal(200L, archive.Size);
+        Assert.Equal(CatalogContentsState.Incomplete, archive.ContentsState);
+        var unscanned = Assert.Single(entries, entry => entry.Id == "unscanned");
+        Assert.Equal(0L, unscanned.ChildrenCount);
+        Assert.Equal(CatalogContentsState.NotScanned, unscanned.ContentsState);
+
+        Persist(entries);
+        using var viewModel = MainWindowViewModel.CreateForInMemoryCatalog(entries);
+        var rootNode = Assert.Single(viewModel.TreeNodes);
+        var archiveNode = Assert.Single(rootNode.Children);
+        Assert.Equal(archive.Id, archiveNode.Key);
+        viewModel.SelectedTreeNode = archiveNode;
+        Assert.Contains(viewModel.BrowserItems, entry => entry.Id == "folder");
+    }
+
+    [Fact]
+    public void Import_ArchiveCountsOnlyAcceptedNonSelfChildLinks()
+    {
+        using var json = System.Text.Json.JsonDocument.Parse("""
+            [
+              {"id":"archive","kind":"file","name":"Bundle.zip","childrenCount":7},
+              {"parentId":"archive","kind":"file","name":"Generated.txt"},
+              {"id":"discarded","parentId":"archive","kind":"file","name":" "},
+              {"id":"orphan","parentId":"discarded","kind":"file","name":"Orphan.txt"},
+              {"id":"self","parentId":"self","kind":"file","name":"Self.zip","childrenCount":3}
+            ]
+            """);
+
+        var entries = Extract(json.RootElement);
+
+        Assert.Equal(4, entries.Count);
+        Assert.Equal(1L, Assert.Single(entries, entry => entry.Id == "archive").ChildrenCount);
+        var generated = Assert.Single(entries, entry => entry.Name == "Generated.txt");
+        Assert.StartsWith("doc-", generated.Id, StringComparison.Ordinal);
+        Assert.Equal("archive", generated.ParentId);
+        Assert.Equal(0L, Assert.Single(entries, entry => entry.Id == "self").ChildrenCount);
+        Assert.DoesNotContain(entries, entry => entry.Id == "discarded");
+    }
+
+    [Fact]
+    public void Import_StillRejectsDuplicateExplicitIdsWhenOneRowIsDiscarded()
+    {
+        using var json = System.Text.Json.JsonDocument.Parse("""
+            [
+              {"id":"same","name":""},
+              {"id":"same","name":"Named.txt"}
+            ]
+            """);
+
+        var exception = Assert.Throws<TargetInvocationException>(() => Extract(json.RootElement));
+        Assert.IsType<DuplicateCatalogEntryIdException>(exception.InnerException);
+    }
+
     internal static IReadOnlyList<CatalogDocument> Extract(object payload)
     {
         var method = typeof(MainWindow).GetMethod("ExtractCatalogEntries", BindingFlags.NonPublic | BindingFlags.Static)!;

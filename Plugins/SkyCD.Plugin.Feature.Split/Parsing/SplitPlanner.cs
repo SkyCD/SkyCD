@@ -91,52 +91,10 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
                 cancellationToken)
             .ConfigureAwait(false);
 
-        cancellationToken.ThrowIfCancellationRequested();
-        var firstPartName = plans[0].FileName;
-        var loss = saveHost.AssessDataLoss(request.FormatId, firstPartName, sourceEntries, catalogScopeItems).ToList();
-        var pathLossIndex = entries.Count == sourceEntries.Count ? -1 : loss.FindIndex(IsLegacyPathNameLoss);
-        if (pathLossIndex >= 0)
-        {
-            // Keep the omitted Library root's metadata warnings. Only count path syntax changes on names written.
-            var writtenNameLoss = saveHost.AssessDataLoss(request.FormatId, firstPartName, entries, [])
-                .Where(IsLegacyPathNameLoss);
-            loss.RemoveAt(pathLossIndex);
-            loss.InsertRange(pathLossIndex, writtenNameLoss);
-        }
-
-        if (request.FormatId.ToLowerInvariant() is not ("legacy-scd" or "legacy-cscd" or "legacy-scd-binary"))
-        {
-            var sourceIds = entries.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
-            var promoted = 0;
-            foreach (var plan in plans)
-            {
-                var part = entries.Skip(plan.FirstEntry).Take(plan.EntryCount).ToArray();
-                var partIds = part.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
-                promoted += part.Count(entry => entry.ParentId is { } parent && sourceIds.Contains(parent)
-                    && !partIds.Contains(parent));
-            }
-
-            if (promoted > 0)
-            {
-                loss.Add(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
-                    FileFormatDataLossFields.ParentId, promoted));
-            }
-        }
-        if (loss.Count > 0)
-        {
-            var displayName = saveHost.GetRewritableFormats()
-                .FirstOrDefault(format =>
-                    format.FormatId.Equals(request.FormatId, StringComparison.OrdinalIgnoreCase))
-                ?.DisplayName ?? request.FormatId;
-            if (!await confirmLoss(new SplitDataLossPreview(displayName, loss)).ConfigureAwait(false))
-            {
-                throw new OperationCanceledException("The split was declined at the data-loss confirmation.");
-            }
-        }
-
         var targets = new List<string>(plans.Count);
         foreach (var plan in plans)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var target = Path.GetFullPath(Path.Combine(outputFolder, plan.FileName));
             if (!IsInside(target, outputFolder))
             {
@@ -144,12 +102,51 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
                     "it addresses a location outside the output folder");
             }
 
-            if (File.Exists(target))
+            if (File.Exists(target) || Directory.Exists(target))
             {
                 throw new SplitOutputConflictException(target);
             }
 
             targets.Add(target);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var firstPartName = plans[0].FileName;
+        var formatLosses = saveHost.AssessDataLoss(request.FormatId, firstPartName, sourceEntries, catalogScopeItems)
+            .ToList();
+        var pathLossIndex = entries.Count == sourceEntries.Count ? -1 : formatLosses.FindIndex(IsLegacyPathNameLoss);
+        if (pathLossIndex >= 0)
+        {
+            // Keep the omitted Library root's metadata warnings. Only count path syntax changes on names written.
+            var writtenNameLoss = saveHost.AssessDataLoss(request.FormatId, firstPartName, entries, [])
+                .Where(IsLegacyPathNameLoss);
+            formatLosses.RemoveAt(pathLossIndex);
+            formatLosses.InsertRange(pathLossIndex, writtenNameLoss);
+        }
+
+        var promoted = 0;
+        if (request.FormatId.ToLowerInvariant() is not ("legacy-scd" or "legacy-cscd" or "legacy-scd-binary"))
+        {
+            var sourceIds = entries.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
+            foreach (var plan in plans)
+            {
+                var part = entries.Skip(plan.FirstEntry).Take(plan.EntryCount).ToArray();
+                var partIds = part.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
+                promoted += part.Count(entry => entry.ParentId is { } parent && sourceIds.Contains(parent)
+                    && !partIds.Contains(parent));
+            }
+        }
+
+        if (promoted > 0 || formatLosses.Count > 0)
+        {
+            var displayName = saveHost.GetRewritableFormats()
+                .FirstOrDefault(format =>
+                    format.FormatId.Equals(request.FormatId, StringComparison.OrdinalIgnoreCase))
+                ?.DisplayName ?? request.FormatId;
+            if (!await confirmLoss(new SplitDataLossPreview(displayName, formatLosses, promoted)).ConfigureAwait(false))
+            {
+                throw new OperationCanceledException("The split was declined at the data-loss confirmation.");
+            }
         }
 
         cancellationToken.ThrowIfCancellationRequested();

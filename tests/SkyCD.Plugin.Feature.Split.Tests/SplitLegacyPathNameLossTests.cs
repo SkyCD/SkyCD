@@ -59,9 +59,9 @@ public sealed class SplitLegacyPathNameLossTests
             }, preview =>
             {
                 confirmations++;
-                Assert.Contains(preview.Items, item => item.Category == FileFormatDataLossCategories.Entries &&
+                Assert.Contains(preview.FormatLosses, item => item.Category == FileFormatDataLossCategories.Entries &&
                     item.Name == FileFormatDataLossFields.PropertyKeyPrefix + "Note" && item.AffectedCount == 1);
-                var pathWarnings = preview.Items.Where(item => item.Name == "Entry names changed by legacy path syntax");
+                var pathWarnings = preview.FormatLosses.Where(item => item.Name == "Entry names changed by legacy path syntax");
                 if (unsafeChild)
                 {
                     var item = Assert.Single(pathWarnings);
