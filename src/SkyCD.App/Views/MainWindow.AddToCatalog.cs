@@ -40,6 +40,7 @@ public partial class MainWindow
         progressVm.FlushPendingReports();
         progressVm.FinishCancellation();
         UntrackAddingDialog(progressVm);
+        progressDialog.ClearTaskbarProgress();
 
         if (progressVm.HasErrors)
         {
