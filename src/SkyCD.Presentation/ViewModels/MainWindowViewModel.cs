@@ -1724,8 +1724,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] private string? currentCatalogPath;
 
+    public string? CurrentCatalogFormatId { get; private set; }
+
     partial void OnCurrentCatalogPathChanged(string? value)
     {
+        CurrentCatalogFormatId = null;
+
         if (openCatalogState is { } state)
         {
             state.Path = value;
@@ -2176,7 +2180,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         CompleteSaveCatalog(CurrentCatalogPath);
     }
 
-    public void CompleteSaveCatalog(string filePath)
+    public void CompleteSaveCatalog(string filePath, string? formatId = null)
     {
         if (string.IsNullOrWhiteSpace(filePath))
         {
@@ -2189,6 +2193,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         CompleteOperation();
 
         CurrentCatalogPath = filePath;
+        CurrentCatalogFormatId = formatId;
         StatusText = LocalizationService.Current.Format(TextKeys.SavedCatalogTo, GetDisplayFileName(filePath));
         undoManager?.MarkAsSaved();
         IsDirtyDocument = false;
@@ -2206,7 +2211,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         CompleteSaveCatalogAs("catalog.scd");
     }
 
-    public void CompleteSaveCatalogAs(string filePath)
+    public void CompleteSaveCatalogAs(string filePath, string? formatId = null)
     {
         if (string.IsNullOrWhiteSpace(filePath))
         {
@@ -2219,6 +2224,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         CompleteOperation();
 
         CurrentCatalogPath = filePath;
+        CurrentCatalogFormatId = formatId;
         StatusText = LocalizationService.Current.Format(TextKeys.SavedCatalogAs, GetDisplayFileName(filePath));
         undoManager?.MarkAsSaved();
         IsDirtyDocument = false;

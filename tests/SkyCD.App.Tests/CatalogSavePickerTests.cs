@@ -10,6 +10,8 @@ using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.TestSupport;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.Runtime.Managers;
+using SkyCD.Plugin.Runtime.Exceptions;
+using SkyCD.Presentation.ViewModels;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -76,7 +78,7 @@ public sealed class CatalogSavePickerTests
     [Theory]
     [InlineData("legacy-scd", false)]
     [InlineData("legacy-scd-binary", true)]
-    public async Task SaveAs_UsesTheSelectedScdWriter(string formatId, bool binary)
+    public async Task SaveAs_AndSubsequentSaveUseTheSelectedScdWriter(string formatId, bool binary)
     {
         var manager = new FileFormatManager([new LegacyScdPlugin(), new LegacyScdBinaryPlugin()]);
         var options = CatalogSavePicker.Create(() => manager, "Save catalog as", "All files", out var formats);
@@ -97,20 +99,48 @@ public sealed class CatalogSavePickerTests
         documents[1].Properties["Dimensions"] = "4000 × 3000";
         string? assessedFormat = null;
 
-        var saved = await new CatalogSaveService(manager).SaveAsync(target, documents, [], preview =>
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(documents);
+        var service = new CatalogSaveService(manager);
+        var savedFormatId = await service.SaveWithFormatAsync(target, documents, [], preview =>
         {
             assessedFormat = preview.FormatDisplayName;
             return Task.FromResult(true);
         }, selectedFormatId: selectedFormatId);
 
-        Assert.True(saved);
+        Assert.Equal(formatId, savedFormatId);
         Assert.Equal(formats[index].DisplayName, assessedFormat);
-        var bytes = await File.ReadAllBytesAsync(target);
-        Assert.Equal(binary, bytes.Take(14).SequenceEqual("# SkyCD File\r\n"u8.ToArray()));
-        if (!binary)
-        {
-            Assert.Contains("Track.mp3", await File.ReadAllTextAsync(target));
-        }
+        vm.CompleteSaveCatalogAs(target, savedFormatId);
+        var originalBytes = await File.ReadAllBytesAsync(target);
+        Assert.Equal(binary, originalBytes.Take(14).SequenceEqual("# SkyCD File\r\n"u8.ToArray()));
+
+        documents[1] = new CatalogDocument { Id = "file", ParentId = "folder", Name = "Updated.mp3", Type = CatalogDocumentType.File, Size = 10 };
+        var subsequentFormatId = await service.SaveWithFormatAsync(vm.CurrentCatalogPath!, documents, [],
+            confirmLoss: null, selectedFormatId: vm.CurrentCatalogFormatId);
+        Assert.Equal(formatId, subsequentFormatId);
+        var updatedBytes = await File.ReadAllBytesAsync(target);
+        Assert.Equal(binary, updatedBytes.Take(14).SequenceEqual("# SkyCD File\r\n"u8.ToArray()));
+        Assert.False(originalBytes.SequenceEqual(updatedBytes));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SaveWithoutSpecificPickerType_RejectsAmbiguousExtension(bool allFilesSelected)
+    {
+        var manager = new FileFormatManager([new LegacyScdPlugin(), new LegacyScdBinaryPlugin()]);
+        var options = CatalogSavePicker.Create(() => manager, "Save catalog as", "All files", out var formats);
+        Assert.NotNull(options);
+        var selectedFileType = allFilesSelected ? options.FileTypeChoices!.Last() : null;
+        var selectedFormatId = CatalogSavePicker.ResolveSelectedFormatId(options, formats, selectedFileType);
+
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("Archive.scd");
+        await File.WriteAllTextAsync(target, "Existing catalog");
+
+        await Assert.ThrowsAsync<AmbiguousCatalogSaveFormatException>(() =>
+            new CatalogSaveService(manager).SaveAsync(target, [], [], confirmLoss: null,
+                selectedFormatId: selectedFormatId));
+        Assert.Equal("Existing catalog", await File.ReadAllTextAsync(target));
     }
 
     private sealed class FakeWritablePlugin(string formatId, string displayName, params string[] extensions)
