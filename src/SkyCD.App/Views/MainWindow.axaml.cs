@@ -348,7 +348,14 @@ public partial class MainWindow : Window
             DataContext = dialogVm
         };
 
-        await dialog.ShowDialog<bool?>(this);
+        dialog.FitToOwnerScreen(this);
+        var dialogTask = dialog.ShowDialog<bool?>(this);
+        if (openCatalogState.Repository is { } repository)
+        {
+            _ = UpdateAboutCatalogCountAsync(dialogVm, repository, dialogTask);
+        }
+
+        await dialogTask;
 
         options.AboutTabKey = dialogVm.SelectedTabKey;
         SaveAppOptions(options);
@@ -368,8 +375,25 @@ public partial class MainWindow : Window
             HostVersion: hostVersionProvider.Current.ToString(),
             LoadedPluginCount: pluginManager.Plugins.Count,
             EnabledPluginCount: enabledPluginCount,
-            CatalogName: string.IsNullOrWhiteSpace(catalogPath) ? null : Path.GetFileName(catalogPath),
-            CatalogEntryCount: openCatalogState.Repository?.GetAll().Count);
+            CatalogName: string.IsNullOrWhiteSpace(catalogPath) ? null : Path.GetFileName(catalogPath));
+    }
+
+    private async Task UpdateAboutCatalogCountAsync(
+        AboutDialogViewModel viewModel, CatalogDocumentRepository repository, Task dialogTask)
+    {
+        try
+        {
+            var count = await Task.Run(() => DatabaseGate.Run(repository.Collection.Database,
+                () => checked((int)repository.Collection.Count)));
+            if (!dialogTask.IsCompleted && ReferenceEquals(openCatalogState.Repository, repository))
+            {
+                viewModel.SetCatalogEntryCount(count);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not read the catalog entry count for the About dialog.");
+        }
     }
 
     private void ApplyWindowBounds(AppOptionsDocument options) =>

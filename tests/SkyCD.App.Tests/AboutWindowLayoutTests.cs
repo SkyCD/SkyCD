@@ -77,7 +77,8 @@ public sealed class AboutWindowLayoutTests
     public void SystemInfo_CardGridHasFourStretchingDiagnosticCards()
     {
         var cardGrid = SystemInfoTab().Descendants(Avalonia + "Grid")
-            .Single(grid => (string?)grid.Attribute("RowDefinitions") == "*,*");
+            .Single(grid => (string?)grid.Attribute("RowDefinitions") == "Auto,Auto"
+                && (string?)grid.Attribute("ColumnDefinitions") == "*,*");
         var cards = cardGrid.Elements(Avalonia + "ContentControl").ToArray();
 
         Assert.Equal("*,*", (string?)cardGrid.Attribute("ColumnDefinitions"));

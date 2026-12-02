@@ -185,32 +185,35 @@
                                        VerticalAlignment="Center" />
                         </Grid>
 
-                        <Grid Grid.Row="1"
-                              RowDefinitions="*,*"
-                              ColumnDefinitions="*,*"
-                              RowSpacing="{DynamicResource SkySpaceSm}"
-                              ColumnSpacing="{DynamicResource SkySpaceSm}">
-                            <ContentControl Grid.Row="0" Grid.Column="0"
-                                            Content="{Binding BuildGroup}"
-                                            ContentTemplate="{StaticResource DiagnosticCardTemplate}"
-                                            HorizontalContentAlignment="Stretch"
-                                            VerticalContentAlignment="Stretch" />
-                            <ContentControl Grid.Row="0" Grid.Column="1"
-                                            Content="{Binding RuntimeGroup}"
-                                            ContentTemplate="{StaticResource DiagnosticCardTemplate}"
-                                            HorizontalContentAlignment="Stretch"
-                                            VerticalContentAlignment="Stretch" />
-                            <ContentControl Grid.Row="1" Grid.Column="0"
-                                            Content="{Binding ProcessGroup}"
-                                            ContentTemplate="{StaticResource DiagnosticCardTemplate}"
-                                            HorizontalContentAlignment="Stretch"
-                                            VerticalContentAlignment="Stretch" />
-                            <ContentControl Grid.Row="1" Grid.Column="1"
-                                            Content="{Binding ApplicationGroup}"
-                                            ContentTemplate="{StaticResource DiagnosticCardTemplate}"
-                                            HorizontalContentAlignment="Stretch"
-                                            VerticalContentAlignment="Stretch" />
-                        </Grid>
+                        <ScrollViewer Grid.Row="1" x:Name="SystemInfoScroll"
+                                      HorizontalScrollBarVisibility="Disabled"
+                                      VerticalScrollBarVisibility="Auto">
+                            <Grid RowDefinitions="Auto,Auto"
+                                  ColumnDefinitions="*,*"
+                                  RowSpacing="{DynamicResource SkySpaceSm}"
+                                  ColumnSpacing="{DynamicResource SkySpaceSm}">
+                                <ContentControl Grid.Row="0" Grid.Column="0"
+                                                Content="{Binding BuildGroup}"
+                                                ContentTemplate="{StaticResource DiagnosticCardTemplate}"
+                                                HorizontalContentAlignment="Stretch"
+                                                VerticalContentAlignment="Stretch" />
+                                <ContentControl Grid.Row="0" Grid.Column="1"
+                                                Content="{Binding RuntimeGroup}"
+                                                ContentTemplate="{StaticResource DiagnosticCardTemplate}"
+                                                HorizontalContentAlignment="Stretch"
+                                                VerticalContentAlignment="Stretch" />
+                                <ContentControl Grid.Row="1" Grid.Column="0"
+                                                Content="{Binding ProcessGroup}"
+                                                ContentTemplate="{StaticResource DiagnosticCardTemplate}"
+                                                HorizontalContentAlignment="Stretch"
+                                                VerticalContentAlignment="Stretch" />
+                                <ContentControl Grid.Row="1" Grid.Column="1"
+                                                Content="{Binding ApplicationGroup}"
+                                                ContentTemplate="{StaticResource DiagnosticCardTemplate}"
+                                                HorizontalContentAlignment="Stretch"
+                                                VerticalContentAlignment="Stretch" />
+                            </Grid>
+                        </ScrollViewer>
                     </Grid>
                 </TabItem>
                 <TabItem Header="{i18n:Translate {x:Static i18n:UiKeys.LoadedAssemblies}}">
@@ -314,7 +317,7 @@
             </TabControl>
 
             <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Width="80" Command="{Binding ConfirmCommand}" IsCancel="True"
+                <Button x:Name="CloseButton" Width="80" Command="{Binding ConfirmCommand}" IsCancel="True"
                         Content="{i18n:Translate {x:Static i18n:UiKeys.Close}}" />
             </StackPanel>
         </Grid>

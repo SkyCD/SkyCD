@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
@@ -6,6 +7,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using SkyCD.App.Views;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.UI.Localization;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -66,6 +68,54 @@ public sealed class AboutTabStripSpacingTests
                         $"Adjacent About tab headers are only {gap}px apart; expected at least 4px.");
                 }
             }
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en")]
+    [InlineData("lt")]
+    public void About_CompactWindowKeepsHeadersAndCloseButtonAccessible(string cultureName)
+    {
+        var previousCulture = LocalizationService.Current.CurrentCulture;
+        LocalizationService.Current.SetCulture(CultureInfo.GetCultureInfo(cultureName));
+        var window = Show(new AboutWindow { Width = 620, Height = 360, DataContext = new AboutDialogViewModel() });
+        try
+        {
+            var tabs = Assert.IsType<TabControl>(window.FindControl<Control>("MainTabs"));
+            var strip = (Panel)tabs.ItemsPanelRoot!;
+            var headers = strip.Children.OfType<TabItem>().ToArray();
+            Assert.Equal(5, headers.Length);
+            Assert.All(headers, header => Assert.True(header.Bounds.Right <= strip.Bounds.Width + 1));
+
+            var close = Assert.IsType<Button>(window.FindControl<Button>("CloseButton"));
+            var position = close.TranslatePoint(new Point(0, 0), window)!.Value;
+            Assert.True(position.X >= 0 && position.X + close.Bounds.Width <= window.ClientSize.Width);
+            Assert.True(position.Y >= 0 && position.Y + close.Bounds.Height <= window.ClientSize.Height);
+        }
+        finally
+        {
+            window.Close();
+            LocalizationService.Current.SetCulture(previousCulture);
+        }
+    }
+
+    [AvaloniaFact]
+    public void About_CompactSystemInfoCanScrollToBottom()
+    {
+        var vm = new AboutDialogViewModel();
+        vm.RestoreSelectedTab(AboutDialogViewModel.SystemInfoTabKey);
+        var window = Show(new AboutWindow { Width = 620, Height = 300, DataContext = vm });
+        try
+        {
+            var scroll = Assert.IsType<ScrollViewer>(window.FindControl<ScrollViewer>("SystemInfoScroll"));
+            Assert.True(scroll.Extent.Height > scroll.Viewport.Height);
+            scroll.Offset = new Vector(0, scroll.Extent.Height);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(scroll.Offset.Y > 0);
         }
         finally
         {

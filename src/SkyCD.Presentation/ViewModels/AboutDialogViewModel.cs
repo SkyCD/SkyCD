@@ -37,7 +37,7 @@ public partial class AboutDialogViewModel : ObservableObject
     private const string FallbackWebsite = "";
     private readonly Process currentProcess;
     private readonly TimeProvider timeProvider;
-    private readonly AboutApplicationSnapshot applicationSnapshot;
+    private AboutApplicationSnapshot applicationSnapshot;
     private readonly string unavailableText;
     private string privateMemoryText = "0 B";
     private string handleCountText = "0";
@@ -168,6 +168,13 @@ public partial class AboutDialogViewModel : ObservableObject
     public AboutDiagnosticGroup RuntimeGroup { get; private set; } = AboutDiagnosticGroup.Empty;
 
     public AboutDiagnosticGroup ApplicationGroup { get; private set; } = AboutDiagnosticGroup.Empty;
+
+    public void SetCatalogEntryCount(int count)
+    {
+        applicationSnapshot = applicationSnapshot with { CatalogEntryCount = count };
+        RefreshStaticGroups();
+        OnPropertyChanged(nameof(ApplicationGroup));
+    }
 
     [ObservableProperty] private AboutDiagnosticGroup processGroup = AboutDiagnosticGroup.Empty;
 
