@@ -240,7 +240,6 @@ text.AdvancedFilterInvalidSize: "Enter a valid size in bytes or use a unit such 
 
 text.ScanCanceled: Scan canceled.
 
-text.ScanFailedItems: "Scan found {0} failed items. The catalog was not changed."
 text.Tags: "Tags"
 text.TagAddedToItems: "Added tag {0} to {1} items."
 text.TagRemovedFromItems: "Removed tag {0} from {1} items."
