@@ -1,0 +1,29 @@
+# Visual and accessibility QA
+
+[Issue #2087](https://github.com/SkyCD/SkyCD/issues/2087) tracks the remaining desktop checks.
+
+## Windows headless pass
+
+The Release solution build succeeded at `bf0081d4d` on Windows 11 build 26300 with .NET SDK 10.0.404. All 416 tests in `SkyCD.UI.Tests` passed. The fixtures instantiate Avalonia views with synthetic data.
+
+| Area | Verified by the headless suite | Desktop checks still open |
+| --- | --- | --- |
+| Theme and contrast | Advanced Find verifies that the name, path, type and status use the same foreground within each selected and unselected row in both themes. | Compare core and plugin dialogs in both themes, including button order, contrast, status and empty states. |
+| Layout | Add To List checks the source-switch layout. Properties, Find and Options have targeted layout checks. | Compare File Picker, Add To List, Properties, Find, Options, Split, Loans, Locations and GenDesc at common window sizes and high display scaling. |
+| Keyboard | Escape closes the About modal. Locations moves focus into a newly added inline editor. Advanced Find has result navigation coverage. | Exercise Tab and Shift+Tab order, visible focus, Enter and Escape, default actions and focus restoration across nested dialogs. |
+| Automation | Tests check localized search and folder field names, folder validation, Options list rows and visibility checkboxes, and catalog tree and list rows. | Check reading order, icon-only controls, reorder actions and validation or progress announcements with a screen reader. |
+| Localization | Switching Options to Lithuanian updates bound text and cancelling restores English. Layout regressions for Lithuanian labels have targeted coverage. | Check long names and supported translations for clipping, mixed language and mismatched placeholders across core and plugin dialogs. |
+| Packaging | The suite opens both GenDesc dialogs in their host window and checks cancellation while Split is busy. | Run supported package variants on each supported desktop OS and compare layout, native pickers and window placement. |
+
+Reproduce the headless pass after restoring dependencies.
+
+```powershell
+dotnet build SkyCD.slnx --configuration Release --no-restore
+dotnet test tests/SkyCD.UI.Tests/SkyCD.UI.Tests.csproj --configuration Release --no-build
+```
+
+## Earlier desktop and package evidence
+
+The earlier partial passes cover [Windows dark-theme findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329819618), [Lithuanian layout findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7328283584) and [cross-publish results](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329270015). These were recorded against older commits. The Windows visual findings reference locally retained screenshots. The cross-publish verified binaries for Windows, Linux and macOS from a Windows host. Native Linux and macOS validation is still open.
+
+For each remaining desktop pass, record the commit, OS, package variant, theme, display scaling, window size, language, fixture and outcome. Attach screenshots for visual findings using synthetic catalog data.
