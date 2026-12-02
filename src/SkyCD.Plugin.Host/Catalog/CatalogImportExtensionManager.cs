@@ -15,10 +15,17 @@ namespace SkyCD.Plugin.Host.Catalog;
 public sealed class CatalogImportExtensionManager
 {
     private readonly IReadOnlyList<ICatalogImportPluginCapability> _capabilities;
+    private readonly TimeProvider _clock;
 
     public CatalogImportExtensionManager(IEnumerable<ICatalogImportPluginCapability> importCapabilities)
+        : this(importCapabilities, TimeProvider.System)
+    {
+    }
+
+    public CatalogImportExtensionManager(IEnumerable<ICatalogImportPluginCapability> importCapabilities, TimeProvider clock)
     {
         _capabilities = importCapabilities.ToList();
+        _clock = clock;
     }
 
     public async Task<CatalogImportResult> RunAsync(
@@ -32,7 +39,7 @@ public sealed class CatalogImportExtensionManager
         foreach (var capability in _capabilities)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            using var timeoutCts = new CancellationTokenSource(timeout);
+            using var timeoutCts = new CancellationTokenSource(timeout, _clock);
             using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
             try
             {
