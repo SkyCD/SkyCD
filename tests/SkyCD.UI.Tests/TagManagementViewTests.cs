@@ -9,6 +9,7 @@ using Avalonia.Data;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DryIoc;
@@ -364,6 +365,43 @@ public sealed class TagManagementViewTests : IDisposable
         using var second = new MainWindowViewModel(fixture.Repositories);
         Assert.Contains(fixture.Service.GetTags(), tag => tag.Name == "SciFi");
         _ = second;
+    }
+
+    [AvaloniaFact]
+    public async Task ManagerDialog_EscapeClosesTheActualModalAndKeepsAppliedEdits()
+    {
+        var fixture = CreateFixture();
+        var dialog = new TagsDialogViewModel(
+            fixture.Service, new CatalogUndoManager(fixture.Catalog), fixture.Catalog, fixture.Tags);
+        var owner = new Window();
+        owner.Show();
+        try
+        {
+            var window = new TagsWindow { DataContext = dialog };
+            var result = window.ShowDialog<bool?>(owner);
+            Dispatcher.UIThread.RunJobs();
+
+            var close = window.GetVisualDescendants().OfType<Button>()
+                .Single(button => ReferenceEquals(button.Command, dialog.ConfirmCommand));
+            Assert.True(close.IsCancel);
+            Assert.False(close.IsDefault);
+
+            dialog.NewTagName = "Noir";
+            dialog.CreateTagCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Contains(fixture.Service.GetTags(), tag => tag.Name == "Noir");
+
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(result.IsCompleted);
+            Assert.True(await result);
+            Assert.Contains(fixture.Service.GetTags(), tag => tag.Name == "Noir");
+        }
+        finally
+        {
+            owner.Close();
+        }
     }
 
     [AvaloniaFact]
