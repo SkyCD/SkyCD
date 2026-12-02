@@ -64,7 +64,7 @@ public sealed class LegacyScdPlugin : IFileFormatPluginCapability, IDataLossAwar
                 if (line.Contains('\0'))
                     throw new InvalidLegacyScdBinaryException("unrecognized binary header");
 
-                var parsed = LegacyCatalogLine.Parse(line.Trim());
+                var parsed = LegacyCatalogLine.ParseTextRecord(line.Trim());
                 catalog.Entries.Add(new LegacyScdEntry
                 {
                     Path = parsed.Path,

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -149,6 +150,81 @@ public sealed class CatalogLoadServiceTests
 
             Assert.Contains(imported, entry => entry.Name == "note.txt" && entry.Type == CatalogDocumentType.File);
         }
+    }
+
+    [Theory]
+    [InlineData("legacy-scd", ".scd")]
+    [InlineData("legacy-cscd", ".cscd")]
+    public async Task SaveAndLoadLegacyText_KeepsSizeShapedRootAndNestedDirectoryNames(string formatId, string extension)
+    {
+        using var workspace = new TestWorkspace();
+        var path = workspace.GetPath("catalog" + extension);
+        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin()]);
+        var media = new CatalogDocument { Id = "media", Name = "[1MB]", Type = CatalogDocumentType.Media };
+        var folder = new CatalogDocument
+        {
+            Id = "folder",
+            ParentId = media.Id,
+            Name = "[2MB]",
+            Type = CatalogDocumentType.Folder
+        };
+        var file = new CatalogDocument
+        {
+            Id = "file",
+            ParentId = folder.Id,
+            Name = "note.txt",
+            Type = CatalogDocumentType.File,
+            Size = 24
+        };
+
+        Assert.True(await new CatalogSaveService(formats).SaveAsync(path, [media, folder, file], [],
+            confirmLoss: null, selectedFormatId: formatId));
+
+        var entries = await new CatalogLoadService(formats).LoadAsync(path,
+            (payload, _) => CatalogImportTests.Extract(payload!), new RecordingProgress());
+        var root = Assert.Single(entries, entry => entry.Name == "Library");
+        var importedMedia = Assert.Single(entries, entry => entry.Name == media.Name);
+        var importedFolder = Assert.Single(entries, entry => entry.Name == folder.Name);
+        var importedFile = Assert.Single(entries, entry => entry.Name == file.Name);
+        Assert.Equal(4, entries.Count);
+        Assert.Equal((root.Id, media.Type), (importedMedia.ParentId, importedMedia.Type));
+        Assert.Equal((importedMedia.Id, folder.Type), (importedFolder.ParentId, importedFolder.Type));
+        Assert.Equal((importedFolder.Id, file.Type, file.Size),
+            (importedFile.ParentId, importedFile.Type, importedFile.Size));
+    }
+
+    [Theory]
+    [InlineData(false, ".scd")]
+    [InlineData(true, ".cscd")]
+    public async Task LoadLegacyText_AcceptsHistoricalFileSizePrefixes(bool compressed, string extension)
+    {
+        using var workspace = new TestWorkspace();
+        var path = workspace.GetPath("catalog" + extension);
+        const string historicalText = """
+            [24 Bytes] C:\Games\whole-path.dat
+            C:\Games\[48 Bytes] last-segment.dat
+            """;
+        if (compressed)
+        {
+            await using var target = File.Create(path);
+            await using var deflate = new DeflateStream(target, CompressionLevel.Optimal);
+            await using var writer = new StreamWriter(deflate);
+            await writer.WriteAsync(historicalText);
+        }
+        else
+        {
+            await File.WriteAllTextAsync(path, historicalText);
+        }
+
+        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin()]);
+        var entries = await new CatalogLoadService(formats).LoadAsync(path,
+            (payload, _) => CatalogImportTests.Extract(payload!), new RecordingProgress());
+        var folder = Assert.Single(entries, entry => entry.Name == "Games");
+        var wholePath = Assert.Single(entries, entry => entry.Name == "whole-path.dat");
+        var lastSegment = Assert.Single(entries, entry => entry.Name == "last-segment.dat");
+        Assert.Equal((folder.Id, CatalogDocumentType.File, 24L), (wholePath.ParentId, wholePath.Type, wholePath.Size));
+        Assert.Equal((folder.Id, CatalogDocumentType.File, 48L),
+            (lastSegment.ParentId, lastSegment.Type, lastSegment.Size));
     }
 
     [Fact]
