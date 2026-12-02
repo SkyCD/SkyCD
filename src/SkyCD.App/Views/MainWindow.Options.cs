@@ -489,6 +489,7 @@ public partial class MainWindow
             listIcon: discovered?.GetIconNearest(PluginListIconSize) ?? persistedIcon)
         {
             IsAvailable = discovered is not null,
+            IsHostIncompatible = descriptor.IsHostIncompatible,
             RequiredPluginIds = discovered?.RequiredPluginIds ?? []
         };
     }

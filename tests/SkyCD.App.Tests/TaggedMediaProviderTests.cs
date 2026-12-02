@@ -55,6 +55,23 @@ public sealed class TaggedMediaProviderTests
         Assert.Equal(accepted, result.Succeeded);
     }
 
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task OpenLibraryRequiresAnExactSearchHitCount(bool numFoundExact, bool accepted)
+    {
+        var provider = new OpenLibraryMetadataPlugin(new StubFetcher($$"""
+            {"numFound":1,"numFoundExact":{{numFoundExact.ToString().ToLowerInvariant()}},"start":0,"docs":[
+              {"key":"/works/OL1W","title":"Example","author_name":["Alice"]}
+            ]}
+            """));
+
+        var result = await provider.FetchAsync(new OnlineMetadataRequest(
+            "{\"Title\":\"Example\",\"Creator\":\"Alice\"}", null, "en"), CancellationToken.None);
+
+        Assert.Equal(accepted, result.Succeeded);
+    }
+
     [Fact]
     public async Task MusicBrainzUsesTheNestedArtistNameWhenTheCreditHasNoName()
     {

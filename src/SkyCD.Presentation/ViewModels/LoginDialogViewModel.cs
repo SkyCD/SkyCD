@@ -50,7 +50,11 @@ public partial class LoginDialogViewModel : ObservableObject
         string.Equals(provider?.Scheme, "ftp", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(provider?.Scheme, "ftps", StringComparison.OrdinalIgnoreCase);
 
-    public bool IsAnonymousAvailable => IsFtp;
+    public bool IsWebDav =>
+        string.Equals(provider?.Scheme, "webdav", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(provider?.Scheme, "webdavs", StringComparison.OrdinalIgnoreCase);
+
+    public bool IsAnonymousAvailable => IsFtp || IsWebDav;
 
     public bool IsHostKeyTrustAvailable => CanTrustHostKey();
 
@@ -67,13 +71,13 @@ public partial class LoginDialogViewModel : ObservableObject
         LocalizationService.Current.Get(UiKeys.PrivateKey),
     ];
 
-    public string[] FtpAuthenticationNames =>
+    public string[] AnonymousAuthenticationNames =>
     [
         LocalizationService.Current.Get(UiKeys.UsernameAndPassword),
         LocalizationService.Current.Get(UiKeys.AnonymousAccess),
     ];
 
-    public int FtpAuthenticationIndex
+    public int AnonymousAuthenticationIndex
     {
         get => UseAnonymous ? 1 : 0;
         set => UseAnonymous = value == 1;
@@ -183,6 +187,7 @@ public partial class LoginDialogViewModel : ObservableObject
         KeyFilePath = string.Empty;
         KeyFilePassphrase = string.Empty;
         OnPropertyChanged(nameof(IsFtp));
+        OnPropertyChanged(nameof(IsWebDav));
         OnPropertyChanged(nameof(IsSmb));
         OnPropertyChanged(nameof(IsSftp));
         OnPropertyChanged(nameof(IsAnonymousAvailable));
@@ -328,7 +333,7 @@ public partial class LoginDialogViewModel : ObservableObject
     partial void OnUseAnonymousChanged(bool value)
     {
         OnPropertyChanged(nameof(IsCredentialEntryEnabled));
-        OnPropertyChanged(nameof(FtpAuthenticationIndex));
+        OnPropertyChanged(nameof(AnonymousAuthenticationIndex));
         ConfirmCommand.NotifyCanExecuteChanged();
     }
 

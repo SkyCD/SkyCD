@@ -62,13 +62,13 @@ public class CustomPropertyTests
         vm.ApplyCustomPropertyDefaults([
             new() { Name = "owner", DefaultValue = "Alex" },
             new() { Name = "Count", DefaultValue = "0" },
-            new() { Name = "Rating", DefaultValue = "Good" }]);
+            new() { Name = "Review", DefaultValue = "Good" }]);
         Assert.True(vm.HasCustomProperties);
         Assert.Equal("Sam", vm.CustomProperties.First(p => p.Name == "Owner").DefaultValue);
-        Assert.False(source.ContainsKey("Rating"));
-        vm.CustomProperties.First(p => p.Name == "Rating").DefaultValue = "Great";
+        Assert.False(source.ContainsKey("Review"));
+        vm.CustomProperties.First(p => p.Name == "Review").DefaultValue = "Great";
         var result = vm.GetProperties();
-        Assert.Equal("Great", result["Rating"]);
+        Assert.Equal("Great", result["Review"]);
         Assert.Equal(42, Assert.IsType<int>(result["Count"]));
         Assert.Equal("Sam", result["Owner"]);
     }

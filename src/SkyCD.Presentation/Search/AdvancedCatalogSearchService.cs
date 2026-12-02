@@ -125,7 +125,8 @@ public static class AdvancedCatalogSearchService
 
         if (query.Scope is null || !Enum.IsDefined(query.SortKey)
             || query.Scope.Types?.Any(type => !Enum.IsDefined(type)) == true
-            || (query.Scope.ImmediateChildrenOnly && string.IsNullOrWhiteSpace(query.Scope.RootId)))
+            || (query.Scope.ImmediateChildrenOnly && query.Scope.RootId != string.Empty
+                && string.IsNullOrWhiteSpace(query.Scope.RootId)))
         {
             throw new AdvancedCatalogQueryException("Query scope or sort settings are invalid.");
         }
