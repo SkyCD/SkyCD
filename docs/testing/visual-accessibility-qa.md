@@ -60,6 +60,10 @@ The Release build on Windows 11 build 26300 passed all 11 targeted Add To List f
 
 The Windows 11 build 26300 Release checkout passed all seven targeted saved-search tests. An isolated saved-search repository exercised English and Lithuanian at the default 760 × 580 window size and at the 640 × 440 minimum. The Avalonia headless platform applied 100% render scaling to the default window and 150% and 200% to the minimum window. The saved-search placeholder fit, and Save, Load, Update, Open and Close all remained within the client area in all six layout cases. Physical monitor scaling and the other dialogs remain open.
 
+## Add To List and GenDesc render scaling
+
+The Windows 11 build 26300 Release checkout passed all 40 targeted Add To List and GenDesc UI tests. At simulated 100%, 150% and 200% render scaling, Add To List kept its English and Lithuanian source labels inside the buttons and all five fixture source buttons within the dialog. The packaged GenDesc Description (640 × 520) and NFO Save (520 × 240) views were loaded through the plugin assembly context with their translation catalog registered. At all three scales their visible buttons stayed inside the host client area and Close dismissed each modal. These checks cover fixed-size headless fixtures. Native scaling and real description or NFO content remain open.
+
 ## Earlier desktop and package evidence
 
 The earlier partial passes cover [Windows dark-theme findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329819618), [Lithuanian layout findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7328283584) and [cross-publish results](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329270015). These were recorded against older commits. The Windows visual findings reference locally retained screenshots. The cross-publish verified binaries for Windows, Linux and macOS from a Windows host. Native Linux and macOS validation is still open.
