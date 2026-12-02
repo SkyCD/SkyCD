@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Documents;
+using SkyCD.Documents.Enum;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 
@@ -24,11 +25,27 @@ public static class CatalogSaveSnapshot
         }
 
         var ids = documents.Select(document => document.Id).ToHashSet(StringComparer.Ordinal);
+        var childCounts = new Dictionary<string, long>(StringComparer.Ordinal);
+        foreach (var document in documents)
+        {
+            if (document.ParentId is { } parentId && document.Id != parentId)
+            {
+                childCounts[parentId] = childCounts.GetValueOrDefault(parentId) + 1;
+            }
+        }
+
         for (var index = 0; index < documents.Count; index++)
         {
-            if (documents[index].ParentId is { } parentId && !ids.Contains(parentId))
+            var document = documents[index];
+            if (document.ParentId is { } parentId && !ids.Contains(parentId))
             {
                 rows[index]["parentId"] = null;
+            }
+
+            // Archive files are expandable only when the standalone part has indexed children.
+            if (document.Type == CatalogDocumentType.File)
+            {
+                rows[index]["childrenCount"] = childCounts.GetValueOrDefault(document.Id);
             }
         }
 

@@ -34,9 +34,9 @@
                             <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
                                 <TextBlock Text="{i18n:Translate {x:Static loc:SplitKeys.PartSize}}" />
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceXs}">
-                                    <TextBox Text="{Binding PartSize, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                    <TextBox Name="SizeInput" Text="{Binding PartSize, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                              AutomationProperties.Name="{i18n:Translate {x:Static loc:SplitKeys.PartSize}}" />
-                                    <ComboBox Grid.Column="1" MinWidth="88"
+                                    <ComboBox Name="SizeUnitPicker" Grid.Column="1" MinWidth="88"
                                               ItemsSource="{Binding SizeUnits}"
                                               SelectedItem="{Binding PartSizeUnit, Mode=TwoWay}"
                                               AutomationProperties.Name="{i18n:Translate {x:Static loc:SplitKeys.PartSizeUnit}}" />
@@ -64,7 +64,7 @@
                             <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
                                 <TextBlock Text="{i18n:Translate {x:Static loc:SplitKeys.OutputFolder}}" />
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceXs}">
-                                    <TextBox Text="{Binding OutputFolder, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                    <TextBox Name="OutputFolderInput" Text="{Binding OutputFolder, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                              AutomationProperties.Name="{i18n:Translate {x:Static loc:SplitKeys.OutputFolder}}" />
                                     <Button Grid.Column="1" Content="{i18n:Translate {x:Static i18n:UiKeys.Browse}}"
                                             Click="OnBrowseClicked" />
@@ -73,7 +73,7 @@
 
                             <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
                                 <TextBlock Text="{i18n:Translate {x:Static loc:SplitKeys.FileNamePattern}}" />
-                                <TextBox Text="{Binding FileNamePattern, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                <TextBox Name="PatternInput" Text="{Binding FileNamePattern, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                          AutomationProperties.Name="{i18n:Translate {x:Static loc:SplitKeys.FileNamePattern}}" />
                                 <TextBlock Text="{i18n:Translate {x:Static loc:SplitKeys.PatternHint}}"
                                            Classes="caption" TextWrapping="Wrap" />
@@ -84,13 +84,18 @@
             </ScrollViewer>
         </Grid>
         <StackPanel Grid.Row="1" Margin="{DynamicResource SkyInsetSm}" Spacing="{DynamicResource SkySpaceXs}">
-            <ProgressBar IsVisible="{Binding IsBusy}" Value="{Binding ProgressPercent}"
+            <ProgressBar AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Progress}}"
+                         IsVisible="{Binding IsBusy}" Value="{Binding ProgressPercent}"
                          IsIndeterminate="{Binding IsPlanning}" />
             <TextBlock IsVisible="{Binding StatusText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
                        Text="{Binding StatusText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-            <TextBlock IsVisible="{Binding ErrorText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
-                       Text="{Binding ErrorText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"
-                       Foreground="{DynamicResource SkyErrorForeground}" />
+            <ScrollViewer IsVisible="{Binding ErrorText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
+                          MaxHeight="{DynamicResource SkyWizardErrorMaxHeight}"
+                          HorizontalScrollBarVisibility="Disabled" Focusable="True"
+                          AutomationProperties.Name="{i18n:Translate {x:Static loc:SplitKeys.ValidationFeedback}}">
+                <TextBlock Text="{Binding ErrorText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"
+                           Foreground="{DynamicResource SkyErrorForeground}" />
+            </ScrollViewer>
         </StackPanel>
         <Border Grid.Row="2" Padding="{DynamicResource SkyInsetLg}" Background="{DynamicResource ThemeControlLowBrush}">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"

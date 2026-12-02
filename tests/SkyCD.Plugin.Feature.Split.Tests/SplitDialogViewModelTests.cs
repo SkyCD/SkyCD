@@ -22,6 +22,35 @@ public class SplitDialogViewModelTests
     static SplitDialogViewModelTests() => SplitTestLocalization.EnsureRegistered();
 
     [Fact]
+    public async Task FolderPickerPreservesThePathOnCancelAndReportsUnavailableOrNonlocalSelection()
+    {
+        var viewModel = new SplitDialogViewModel("catalog", 1, "original", [Scd], "legacy-scd", UnusedRunner);
+        string? focusedField = null;
+        viewModel.ValidationFailed += field => focusedField = field;
+
+        await viewModel.ChooseOutputFolderAsync(() => Task.FromResult<(bool, string?)>((false, null)));
+        Assert.Equal("original", viewModel.OutputFolder);
+        Assert.Empty(viewModel.ErrorText);
+
+        await viewModel.ChooseOutputFolderAsync(() => throw new OperationCanceledException());
+        Assert.Equal("original", viewModel.OutputFolder);
+        Assert.Empty(viewModel.ErrorText);
+
+        await viewModel.ChooseOutputFolderAsync(() => throw new IOException());
+        Assert.Equal("original", viewModel.OutputFolder);
+        Assert.Contains("folder picker", viewModel.ErrorText);
+        Assert.Equal(nameof(viewModel.OutputFolder), focusedField);
+
+        await viewModel.ChooseOutputFolderAsync(() => Task.FromResult<(bool, string?)>((true, null)));
+        Assert.Equal("original", viewModel.OutputFolder);
+        Assert.Contains("local folder", viewModel.ErrorText);
+
+        await viewModel.ChooseOutputFolderAsync(() => Task.FromResult<(bool, string?)>((true, "selected")));
+        Assert.Equal("selected", viewModel.OutputFolder);
+        Assert.Empty(viewModel.ErrorText);
+    }
+
+    [Fact]
     public void TheDefaultsPointAtTheSourceFolderAndTheDefaultFormatExtension()
     {
         using var workspace = new TestWorkspace();

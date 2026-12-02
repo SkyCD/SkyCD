@@ -44,8 +44,10 @@ public sealed class SplitPlannerTests
             (await ReadJsonBackAsync(catalog, result.Parts)).Select(Describe));
     }
 
-    [Fact]
-    public async Task Split_JsonPartsKeepLocalParentsAndPromoteEntriesWithMissingParents()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Split_JsonPartsKeepLocalParentsAndPromoteEntriesWithMissingParents(bool includeFormatLoss)
     {
         using var workspace = new TestWorkspace();
         var catalog = new TestCatalog([
@@ -54,6 +56,8 @@ public sealed class SplitPlannerTests
             new CatalogDocument { Id = "child", ParentId = "root", Name = "Nested", Type = CatalogDocumentType.Folder },
             new CatalogDocument { Id = "leaf", ParentId = "child", Name = "Second.txt" }
         ]);
+        var formatLosses = includeFormatLoss ? LossyScopeItems() : [];
+        catalog.ScopeItems = formatLosses;
         var request = Request(workspace.Root, "part #N.json", TestCatalog.JsonFormatId, maxEntries: 2);
 
         var confirmations = new List<SplitDataLossPreview>();
@@ -65,9 +69,9 @@ public sealed class SplitPlannerTests
         var rows = await ReadJsonBackAsync(catalog, result.Parts);
 
         Assert.Equal([null, "root", null, "child"], rows.Select(row => row.GetProperty("parentId").GetString()));
-        var warning = Assert.Single(Assert.Single(confirmations).Items);
-        Assert.Equal(FileFormatDataLossFields.ParentId, warning.Name);
-        Assert.Equal(1, warning.AffectedCount);
+        var warning = Assert.Single(confirmations);
+        Assert.Equal(1, warning.PromotedEntryCount);
+        Assert.Equal(formatLosses, warning.FormatLosses);
         Assert.Equal("root", catalog.Documents[2].ParentId);
 
         var singleEntryParts = await Planner(catalog).SplitAsync(catalog.Entries(),
@@ -190,7 +194,7 @@ public sealed class SplitPlannerTests
         });
 
         Assert.NotNull(preview);
-        Assert.Contains(preview.Items, item => item.Category == FileFormatDataLossCategories.Entries &&
+        Assert.Contains(preview.FormatLosses, item => item.Category == FileFormatDataLossCategories.Entries &&
             item.Name == FileFormatDataLossFields.PropertyKeyPrefix + "Note" && item.AffectedCount == 1);
         Assert.Equal(1, result.TotalEntries);
     }
@@ -301,20 +305,38 @@ public sealed class SplitPlannerTests
         Assert.Equal([competingFile], Directory.GetFileSystemEntries(output));
     }
 
-    [Fact]
-    public async Task Split_FailureRollsBackThePartsAlreadyWritten()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Split_PreflightsExistingTargetsBeforeConfirmingLoss(bool targetIsDirectory)
     {
         using var workspace = new TestWorkspace();
         var catalog = SampleCatalog();
+        catalog.ScopeItems = LossyScopeItems();
         var output = workspace.CreateDirectory("parts");
-        var collision = workspace.CreateFile(Path.Combine("parts", "part #2.json"), "taken");
+        var target = Path.Combine("parts", "part #2.scd");
+        if (targetIsDirectory)
+        {
+            workspace.CreateDirectory(target);
+        }
 
-        await Assert.ThrowsAsync<SplitOutputConflictException>(() => Planner(catalog).SplitAsync(catalog.Entries(),
-            Request(output, "part #N.json", TestCatalog.JsonFormatId, maxEntries: 4),
-            _ => Task.FromResult(true), progress: null, cancellationToken: CancellationToken.None));
+        var sentinel = workspace.CreateFile(targetIsDirectory ? Path.Combine(target, "sentinel") : target, "taken");
+        var confirmations = 0;
+        var progress = new List<SplitProgress>();
 
-        Assert.Equal("taken", File.ReadAllText(collision));
-        Assert.Equal(["part #2.json"], Directory.GetFiles(output).Select(Path.GetFileName));
+        var conflict = await Assert.ThrowsAsync<SplitOutputConflictException>(() => Planner(catalog).SplitAsync(
+            catalog.Entries(), Request(output, "part #N.scd", TestCatalog.LegacyFormatId, maxEntries: 4),
+            _ =>
+            {
+                confirmations++;
+                return Task.FromResult(true);
+            }, new CollectProgress(progress)));
+
+        Assert.Contains(workspace.GetPath(target), conflict.Message);
+        Assert.Equal(0, confirmations);
+        Assert.Empty(progress);
+        Assert.Equal("taken", File.ReadAllText(sentinel));
+        Assert.Equal([workspace.GetPath(target)], Directory.GetFileSystemEntries(output));
     }
 
     [Fact]
@@ -352,7 +374,7 @@ public sealed class SplitPlannerTests
             preview =>
             {
                 confirmations++;
-                Assert.NotEmpty(preview.Items);
+                Assert.NotEmpty(preview.FormatLosses);
                 return Task.FromResult(true);
             }, progress: null, cancellationToken: CancellationToken.None);
 
@@ -374,7 +396,7 @@ public sealed class SplitPlannerTests
             preview =>
             {
                 confirmations++;
-                Assert.Equal(catalog.ScopeItems, preview.Items);
+                Assert.Equal(catalog.ScopeItems, preview.FormatLosses);
                 return Task.FromResult(true);
             }, progress: null, cancellationToken: CancellationToken.None);
 

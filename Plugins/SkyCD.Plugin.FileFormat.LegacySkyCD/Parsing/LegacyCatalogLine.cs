@@ -32,6 +32,12 @@ internal static class LegacyCatalogLine
         }
     }
 
+    // Text writers explicitly mark directories with a trailing separator.
+    public static LegacyCatalogLineEntry ParseTextRecord(string path) =>
+        path.EndsWith('\\')
+            ? new LegacyCatalogLineEntry(path, null, true)
+            : Parse(path);
+
     public static LegacyCatalogLineEntry Parse(string path)
     {
         var segmentStart = path.LastIndexOf('\\') + 1;

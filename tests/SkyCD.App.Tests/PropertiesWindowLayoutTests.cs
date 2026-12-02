@@ -72,12 +72,12 @@ public class PropertiesWindowLayoutTests
         Assert.Contains("Text=\"{Binding DefaultValue}\"", window, StringComparison.Ordinal);
         Assert.Contains("IsVisible=\"{Binding IsEditing}\"", window, StringComparison.Ordinal);
         Assert.Contains("Text=\"{Binding EditValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}\"", window, StringComparison.Ordinal);
-        Assert.Contains("Classes=\"value-cell\"", table, StringComparison.Ordinal);
+        Assert.Contains("Classes=\"grid-cell last value-cell\"", table, StringComparison.Ordinal);
         Assert.Contains("PropertyHeader=\"{i18n:Translate {x:Static i18n:UiKeys.Property}}\"", window, StringComparison.Ordinal);
         Assert.Contains("ValueHeader=\"{i18n:Translate {x:Static i18n:UiKeys.Value}}\"", window, StringComparison.Ordinal);
         Assert.Contains("ContentTemplate=\"{Binding PropertyCellTemplate, ElementName=Root}\"", table, StringComparison.Ordinal);
         Assert.Contains("ContentTemplate=\"{Binding ValueCellTemplate, ElementName=Root}\"", table, StringComparison.Ordinal);
-        Assert.Contains("ScrollViewer.VerticalScrollBarVisibility=\"Auto\"", table, StringComparison.Ordinal);
+        Assert.Contains("<sg:SkyGrid", table, StringComparison.Ordinal);
     }
 
     [Fact]

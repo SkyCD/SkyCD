@@ -90,41 +90,10 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
                 cancellationToken)
             .ConfigureAwait(false);
 
-        cancellationToken.ThrowIfCancellationRequested();
-        var loss = saveHost.AssessDataLoss(request.FormatId, plans[0].FileName, sourceEntries, catalogScopeItems).ToList();
-        if (request.FormatId.ToLowerInvariant() is not ("legacy-scd" or "legacy-cscd" or "legacy-scd-binary"))
-        {
-            var sourceIds = entries.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
-            var promoted = 0;
-            foreach (var plan in plans)
-            {
-                var part = entries.Skip(plan.FirstEntry).Take(plan.EntryCount).ToArray();
-                var partIds = part.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
-                promoted += part.Count(entry => entry.ParentId is { } parent && sourceIds.Contains(parent)
-                    && !partIds.Contains(parent));
-            }
-
-            if (promoted > 0)
-            {
-                loss.Add(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
-                    FileFormatDataLossFields.ParentId, promoted));
-            }
-        }
-        if (loss.Count > 0)
-        {
-            var displayName = saveHost.GetRewritableFormats()
-                .FirstOrDefault(format =>
-                    format.FormatId.Equals(request.FormatId, StringComparison.OrdinalIgnoreCase))
-                ?.DisplayName ?? request.FormatId;
-            if (!await confirmLoss(new SplitDataLossPreview(displayName, loss)).ConfigureAwait(false))
-            {
-                throw new OperationCanceledException("The split was declined at the data-loss confirmation.");
-            }
-        }
-
         var targets = new List<string>(plans.Count);
         foreach (var plan in plans)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var target = Path.GetFullPath(Path.Combine(outputFolder, plan.FileName));
             if (!IsInside(target, outputFolder))
             {
@@ -132,7 +101,7 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
                     "it addresses a location outside the output folder");
             }
 
-            if (File.Exists(target))
+            if (File.Exists(target) || Directory.Exists(target))
             {
                 throw new SplitOutputConflictException(target);
             }
@@ -141,7 +110,42 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        Directory.CreateDirectory(outputFolder);
+        var formatLosses = saveHost.AssessDataLoss(request.FormatId, plans[0].FileName, sourceEntries, catalogScopeItems);
+        var promoted = 0;
+        if (request.FormatId.ToLowerInvariant() is not ("legacy-scd" or "legacy-cscd" or "legacy-scd-binary"))
+        {
+            var sourceIds = entries.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
+            foreach (var plan in plans)
+            {
+                var part = entries.Skip(plan.FirstEntry).Take(plan.EntryCount).ToArray();
+                var partIds = part.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
+                promoted += part.Count(entry => entry.ParentId is { } parent && sourceIds.Contains(parent)
+                    && !partIds.Contains(parent));
+            }
+        }
+
+        if (promoted > 0 || formatLosses.Count > 0)
+        {
+            var displayName = saveHost.GetRewritableFormats()
+                .FirstOrDefault(format =>
+                    format.FormatId.Equals(request.FormatId, StringComparison.OrdinalIgnoreCase))
+                ?.DisplayName ?? request.FormatId;
+            if (!await confirmLoss(new SplitDataLossPreview(displayName, formatLosses, promoted)).ConfigureAwait(false))
+            {
+                throw new OperationCanceledException("The split was declined at the data-loss confirmation.");
+            }
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            Directory.CreateDirectory(outputFolder);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new SplitOutputFolderException(outputFolder, exception);
+        }
+
         var written = new List<string>();
         try
         {

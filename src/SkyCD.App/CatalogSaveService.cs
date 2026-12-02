@@ -38,10 +38,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         if (confirmLoss is not null)
         {
             var entries = CatalogSaveSnapshot.BuildEntries(documents);
-            var lossScopeItems = IsNativeJson(formatId)
-                ? catalogScopeItems.Where(static item => item.Category != CatalogScopeDataService.TagDefinitionsCategory ||
-                    item.Name != CatalogScopeDataService.TagDefinitionsName).ToArray()
-                : catalogScopeItems;
+            var lossScopeItems = GetLossScopeItems(formatId, catalogScopeItems, tagDefinitions);
             var loss = formats.AssessDataLoss(formatId, System.IO.Path.GetFileName(path), entries, lossScopeItems);
             if (loss.Count > 0)
             {
@@ -118,13 +115,18 @@ public sealed class CatalogSaveService(FileFormatManager formats)
             catalogScopeItems: catalogScopeItems);
     }
 
-    private static bool IsNativeJson(string formatId) =>
-        string.Equals(formatId, "skycd-json", StringComparison.OrdinalIgnoreCase);
+    internal static IReadOnlyList<FileFormatDataLossItem> GetLossScopeItems(
+        string formatId, IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
+        IReadOnlyList<TagDocument>? tagDefinitions) =>
+        WritesTagDefinitions(formatId, tagDefinitions)
+            ? catalogScopeItems.Where(static item => item.Category != CatalogScopeDataService.TagDefinitionsCategory ||
+                item.Name != CatalogScopeDataService.TagDefinitionsName).ToArray()
+            : catalogScopeItems;
 
-    private static object BuildPayload(string formatId, List<Dictionary<string, object?>> rows,
+    internal static object BuildPayload(string formatId, List<Dictionary<string, object?>> rows,
         IReadOnlyList<TagDocument>? tagDefinitions)
     {
-        if (!IsNativeJson(formatId) || tagDefinitions is not { Count: > 0 })
+        if (!WritesTagDefinitions(formatId, tagDefinitions))
         {
             return rows;
         }
@@ -132,11 +134,14 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         return new Dictionary<string, object?>
         {
             ["nodes"] = rows,
-            ["tagDefinitions"] = tagDefinitions.Select(static tag => new Dictionary<string, object?>
+            ["tagDefinitions"] = tagDefinitions!.Select(static tag => new Dictionary<string, object?>
             {
                 ["id"] = tag.Id,
                 ["name"] = tag.Name
             }).ToArray()
         };
     }
+
+    private static bool WritesTagDefinitions(string formatId, IReadOnlyList<TagDocument>? tagDefinitions) =>
+        tagDefinitions is { Count: > 0 } && string.Equals(formatId, "skycd-json", StringComparison.OrdinalIgnoreCase);
 }

@@ -46,37 +46,28 @@ public sealed class LocationsViewLayoutTests
     }
 
     [Fact]
-    public void LocationsView_Table_HasBoldHeaderRowAndDividedRows()
+    public void LocationsView_UsesSharedGridCellsForNamesAndUsage()
     {
         var document = XDocument.Parse(ReadView());
+        XNamespace grids = "clr-namespace:SkyCD.UI.Controls.Grids;assembly=SkyCD.UI";
+        var table = Assert.Single(document.Descendants(grids + "SkyGrid"));
+        Assert.Equal("{Binding Locations}", (string?)table.Attribute("ItemsSource"));
 
-        var table = Assert.Single(document.Descendants(Avalonia + "Border"),
-            border => (string?)border.Attribute("BorderThickness") == "1" &&
-                      (string?)border.Attribute("BorderBrush") == "{DynamicResource ThemeBorderLowBrush}" &&
-                      border.Descendants(Avalonia + "ListBox").Any(list =>
-                          (string?)list.Attribute("ItemsSource") == "{Binding Locations}"));
+        var headers = Assert.Single(table.Elements(grids + "SkyGrid.Header"))
+            .Descendants(Avalonia + "TextBlock")
+            .Select(text => (string?)text.Attribute("Text"));
+        Assert.Contains(headers, text => text?.Contains("LocationsKeys.LocationName", StringComparison.Ordinal) == true);
+        Assert.Contains(headers, text => text?.Contains("LocationsKeys.UsageColumn", StringComparison.Ordinal) == true);
 
-        var header = Assert.Single(table.Descendants(Avalonia + "Border"),
-            border => (string?)border.Attribute("BorderThickness") == "0,0,0,1" &&
-                      (string?)border.Attribute("Padding") == "{DynamicResource SkyRowPadding}" &&
-                      border.Descendants(Avalonia + "TextBlock").Any(textBlock =>
-                          ((string?)textBlock.Attribute("Text"))?.Contains("LocationsKeys.LocationName", StringComparison.Ordinal) == true));
-
-        Assert.Contains(header.Descendants(Avalonia + "TextBlock"),
-            textBlock => ((string?)textBlock.Attribute("Text"))?.Contains("LocationsKeys.LocationName", StringComparison.Ordinal) == true &&
-                         (string?)textBlock.Attribute("FontWeight") == "SemiBold");
-        Assert.Contains(header.Descendants(Avalonia + "TextBlock"),
-            textBlock => ((string?)textBlock.Attribute("Text"))?.Contains("LocationsKeys.UsageColumn", StringComparison.Ordinal) == true &&
-                         (string?)textBlock.Attribute("FontWeight") == "SemiBold");
-
-        var row = Assert.Single(table.Descendants(Avalonia + "DataTemplate").Descendants(Avalonia + "Border"));
-        Assert.Equal("0,0,0,1", (string?)row.Attribute("BorderThickness"));
-        Assert.Equal("{DynamicResource SkyRowPadding}", (string?)row.Attribute("Padding"));
-        Assert.Contains(row.Descendants(Avalonia + "TextBlock"),
-            textBlock => (string?)textBlock.Attribute("Text") == "{Binding Name}");
-        Assert.Contains(row.Descendants(Avalonia + "TextBlock"),
-            textBlock => (string?)textBlock.Attribute("Text") == "{Binding UsageText}" &&
-                         (string?)textBlock.Attribute("Classes") == "caption");
+        var cells = Assert.Single(table.Descendants(Avalonia + "DataTemplate"))
+            .Descendants(Avalonia + "Border").ToArray();
+        Assert.Equal(2, cells.Length);
+        Assert.Equal("grid-cell editor", (string?)cells[0].Attribute("Classes"));
+        Assert.Single(cells[0].Descendants(Avalonia + "TextBox"),
+            editor => ((string?)editor.Attribute("Text"))?.Contains("{Binding EditName,", StringComparison.Ordinal) == true);
+        Assert.Equal("grid-cell last", (string?)cells[1].Attribute("Classes"));
+        Assert.Single(cells[1].Elements(Avalonia + "TextBlock"),
+            text => (string?)text.Attribute("Text") == "{Binding UsageText}");
     }
 
     [Fact]
