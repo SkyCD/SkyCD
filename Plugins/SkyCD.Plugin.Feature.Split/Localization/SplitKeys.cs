@@ -34,7 +34,7 @@ public static class SplitKeys
     public const string SizeTooLarge = Prefix + "SizeTooLarge";
     public const string SizeTooSmall = Prefix + "SizeTooSmall";
     public const string OutputFolderRequired = Prefix + "OutputFolderRequired";
-    public const string ValidationFeedback = Prefix + "ValidationFeedback";
+    public const string SplitFeedback = Prefix + "SplitFeedback";
     public const string OutputFolderInvalid = Prefix + "OutputFolderInvalid";
     public const string OutputFolderUnavailable = Prefix + "OutputFolderUnavailable";
     public const string FolderPickerUnavailable = Prefix + "FolderPickerUnavailable";
@@ -53,6 +53,10 @@ public static class SplitKeys
     public const string WritingParts = Prefix + "WritingParts";
     public const string Cancelling = Prefix + "Cancelling";
     public const string Outcome = Prefix + "Outcome";
+    public const string Completed = Prefix + "Completed";
     public const string Cancelled = Prefix + "Cancelled";
+    public const string CancelledIncomplete = Prefix + "CancelledIncomplete";
+    public const string CleanupIncomplete = Prefix + "CleanupIncomplete";
+    public const string FailedIncomplete = Prefix + "FailedIncomplete";
     public const string Failed = Prefix + "Failed";
 }

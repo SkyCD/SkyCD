@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
+using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -24,6 +25,7 @@ public sealed partial class SplitDialogViewModel : ObservableObject
 {
     private readonly Func<SplitRequest, IProgress<SplitProgress>, CancellationToken, Task<SplitResult>> runSplitAsync;
     private CancellationTokenSource? runCancellation;
+    private readonly List<string> cleanupPaths = [];
 
     public SplitDialogViewModel(
         string sourceName,
@@ -76,10 +78,36 @@ public sealed partial class SplitDialogViewModel : ObservableObject
     [ObservableProperty] private bool isPlanning;
     [ObservableProperty] private int progressPercent;
     [ObservableProperty] private string statusText = string.Empty;
-    [ObservableProperty] private string errorText = string.Empty;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(FeedbackText))]
+    private string errorText = string.Empty;
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(FeedbackText))]
+    private string cleanupWarning = string.Empty;
+
+    public string FeedbackText
+    {
+        get
+        {
+            if (RequiresCleanupAcknowledgment)
+            {
+                return CleanupWarning + Environment.NewLine + Environment.NewLine + OutcomeMessage;
+            }
+
+            return string.IsNullOrEmpty(ErrorText) ? CleanupWarning
+                : string.IsNullOrEmpty(CleanupWarning) ? ErrorText
+                : ErrorText + Environment.NewLine + Environment.NewLine + CleanupWarning;
+        }
+    }
     [ObservableProperty] private (string Field, string Message)? fieldValidation;
 
-    [ObservableProperty] private bool isOutputStep;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowOutputActions))]
+    private bool isOutputStep;
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowOutputActions), nameof(FeedbackText))]
+    [NotifyCanExecuteChangedFor(nameof(SplitCommand))]
+    private bool requiresCleanupAcknowledgment;
+
+    public bool ShowOutputActions => IsOutputStep && !RequiresCleanupAcknowledgment;
 
     [RelayCommand]
     private void Next()
@@ -102,11 +130,16 @@ public sealed partial class SplitDialogViewModel : ObservableObject
         IsOutputStep = false;
     }
 
-    private bool CanSplit => !IsBusy && EntryCount > 0;
+    private bool CanSplit => !IsBusy && !RequiresCleanupAcknowledgment && EntryCount > 0;
 
     [RelayCommand(CanExecute = nameof(CanSplit))]
     private async Task SplitAsync()
     {
+        if (!CanSplit)
+        {
+            return;
+        }
+
         ErrorText = string.Empty;
         StatusText = string.Empty;
         OutcomeMessage = null;
@@ -139,49 +172,65 @@ public sealed partial class SplitDialogViewModel : ObservableObject
                 Report(update);
             }
         }
+
+        SplitCleanupException? cleanup = null;
+        bool HasIncompleteCleanup() => cleanup is not null || cleanupPaths.Count > 0;
         try
         {
-            var result = await Task.Run(() =>
-                runSplitAsync(request, progress, cancellation.Token), cancellation.Token).ConfigureAwait(true);
+            SplitResult result;
+            try
+            {
+                result = await Task.Run(() =>
+                    runSplitAsync(request, progress, cancellation.Token), cancellation.Token).ConfigureAwait(true);
+            }
+            catch (SplitCleanupException exception)
+            {
+                cleanup = exception;
+                ExceptionDispatchInfo.Throw(exception.OriginalFailure);
+                throw;
+            }
             ProgressPercent = 100;
             OutcomeMessage = LocalizationService.Current.Format(SplitKeys.Outcome,
                 SourceName, result.TotalEntries, result.Parts.Count, request.OutputFolder);
-            StatusText = OutcomeMessage;
+            RequiresCleanupAcknowledgment = cleanupPaths.Count > 0;
+            StatusText = RequiresCleanupAcknowledgment
+                ? LocalizationService.Current.Get(SplitKeys.Completed)
+                : OutcomeMessage;
         }
         catch (OperationCanceledException)
         {
-            StatusText = LocalizationService.Current.Get(SplitKeys.Cancelled);
+            StatusText = LocalizationService.Current.Get(HasIncompleteCleanup() ? SplitKeys.CancelledIncomplete : SplitKeys.Cancelled);
             return;
         }
         catch (SplitOutputConflictException exception)
         {
-            StatusText = LocalizationService.Current.Get(SplitKeys.Failed);
+            StatusText = LocalizationService.Current.Get(HasIncompleteCleanup() ? SplitKeys.FailedIncomplete : SplitKeys.Failed);
             ReportValidation(LocalizationService.Current.Format(SplitKeys.OutputConflict, exception.TargetPath),
                 nameof(FileNamePattern));
             return;
         }
         catch (SplitPatternException)
         {
-            StatusText = LocalizationService.Current.Get(SplitKeys.Failed);
+            StatusText = LocalizationService.Current.Get(HasIncompleteCleanup() ? SplitKeys.FailedIncomplete : SplitKeys.Failed);
             ReportValidation(LocalizationService.Current.Get(SplitKeys.ExpandedPatternInvalid), nameof(FileNamePattern));
             return;
         }
         catch (SplitTargetPathTooLongException)
         {
-            StatusText = LocalizationService.Current.Get(SplitKeys.Failed);
+            StatusText = LocalizationService.Current.Get(HasIncompleteCleanup() ? SplitKeys.FailedIncomplete : SplitKeys.Failed);
             ReportValidation(LocalizationService.Current.Get(SplitKeys.TargetPathTooLong), nameof(FileNamePattern));
             return;
         }
         catch (SplitOutputFolderException exception) when (exception.InnerException is PathTooLongException)
         {
-            StatusText = LocalizationService.Current.Get(SplitKeys.Failed);
+            StatusText = LocalizationService.Current.Get(HasIncompleteCleanup() ? SplitKeys.FailedIncomplete : SplitKeys.Failed);
             ReportValidation(LocalizationService.Current.Get(SplitKeys.OutputFolderTooLong), nameof(OutputFolder));
             return;
         }
         catch (Exception exception) when (exception is SplitOutputFolderException or UnauthorizedAccessException
             or DirectoryNotFoundException)
         {
-            StatusText = LocalizationService.Current.Get(SplitKeys.Failed);
+            StatusText = LocalizationService.Current.Get(HasIncompleteCleanup() ? SplitKeys.FailedIncomplete : SplitKeys.Failed);
             ReportValidation(LocalizationService.Current.Format(SplitKeys.OutputFolderUnavailable, request.OutputFolder),
                 nameof(OutputFolder));
             return;
@@ -189,17 +238,34 @@ public sealed partial class SplitDialogViewModel : ObservableObject
         catch (Exception exception)
         {
             ErrorText = exception.Message;
-            StatusText = LocalizationService.Current.Get(SplitKeys.Failed);
+            StatusText = LocalizationService.Current.Get(HasIncompleteCleanup() ? SplitKeys.FailedIncomplete : SplitKeys.Failed);
             return;
         }
         finally
         {
+            if (cleanup is not null)
+            {
+                foreach (var (path, _) in cleanup.Failures)
+                {
+                    if (!cleanupPaths.Contains(path))
+                    {
+                        cleanupPaths.Add(path);
+                    }
+                }
+
+                CleanupWarning = LocalizationService.Current.Format(SplitKeys.CleanupIncomplete,
+                    string.Join(Environment.NewLine, cleanupPaths));
+            }
+
             runCancellation = null;
             IsPlanning = false;
             IsBusy = false;
         }
 
-        CloseRequested?.Invoke();
+        if (!RequiresCleanupAcknowledgment)
+        {
+            CloseRequested?.Invoke();
+        }
     }
 
     [RelayCommand(CanExecute = nameof(IsBusy))]
