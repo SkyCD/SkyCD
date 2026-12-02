@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using SkyCD.FileFormats;
 
 namespace SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 
@@ -60,20 +61,42 @@ internal static class LegacyRowPaths
                 }
 
                 var savedPath = ReadString(current, "path").TrimStart('/');
-                var name = ReadString(current, "name").TrimEnd();
-                // A standalone part can carry an absolute HTTPS path when an ancestor is absent.
-                // Keep its scheme and URL separators intact for the desktop importer.
-                paths[current] = string.IsNullOrWhiteSpace(parentId) || string.IsNullOrWhiteSpace(savedPath)
-                    ? name
-                    : textFormat && IsHttpsPath(savedPath) ? savedPath : savedPath.Replace('/', '\\');
+                var name = ReadString(current, "name");
+                var hasDetachedHttpsPath = TryGet(current, "legacyHttpsPath", out var detachedPath);
+                var detachedHttpsPath = detachedPath?.ToString();
+                var isNetwork = IsNetworkRow(current);
+                var explicitHttpsPath = LegacyHttpsPaths.Compose(string.Empty, name,
+                    allowExplicitUrl: string.IsNullOrWhiteSpace(parentId) || isNetwork);
+                if (explicitHttpsPath is not null || !string.IsNullOrEmpty(detachedHttpsPath))
+                {
+                    paths[current] = explicitHttpsPath ?? detachedHttpsPath!;
+                }
+                else if (string.IsNullOrWhiteSpace(parentId))
+                {
+                    paths[current] = name.TrimEnd();
+                }
+                else if (string.IsNullOrWhiteSpace(savedPath))
+                {
+                    paths[current] = FormatLiteralRootName(name);
+                }
+                else
+                {
+                    // Untagged saved paths can also describe literal filesystem names.
+                    paths[current] = !hasDetachedHttpsPath && textFormat && IsHttpsPath(savedPath)
+                        ? savedPath : savedPath.Replace('/', '\\');
+                }
+
                 break;
             }
 
             var resolved = paths[current];
             while (pending.TryPop(out var child))
             {
-                var name = ReadString(child, "name").TrimEnd();
-                resolved = resolved.Length == 0 || resolved.EndsWith('\\') ? resolved + name : $"{resolved}\\{name}";
+                var name = ReadString(child, "name");
+                resolved = LegacyHttpsPaths.Compose(resolved, name, allowExplicitUrl: IsNetworkRow(child)) ??
+                    (resolved.Length == 0
+                        ? FormatLiteralRootName(name)
+                        : resolved.EndsWith('\\') ? resolved + name.TrimEnd() : $"{resolved}\\{name.TrimEnd()}");
                 paths[child] = resolved;
             }
 
@@ -130,6 +153,11 @@ internal static class LegacyRowPaths
         var kind = ReadString(row, "kind");
         return string.IsNullOrWhiteSpace(kind) ? ReadString(row, "type") : kind;
     }
+
+    private static string FormatLiteralRootName(string name) =>
+        IsHttpsPath(name) ? name.TrimEnd().Replace('/', '\\') : name.TrimEnd();
+
+    private static bool IsNetworkRow(Dictionary<string, object?> row) => IsNetworkKind(ReadKind(row));
 
     private static long? ReadSize(Dictionary<string, object?> row)
     {

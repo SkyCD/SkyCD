@@ -146,6 +146,7 @@ public static class TextKeys
     public const string FailedToOpenCatalog = "core.text.FailedToOpenCatalog";
     public const string SaveCatalog = "core.text.SaveCatalog";
     public const string FailedToSaveCatalog = "core.text.FailedToSaveCatalog";
+    public const string LegacyHttpsDotSegment = "core.text.LegacyHttpsDotSegment";
     public const string FailedToSaveCatalogAccessDenied = "core.text.FailedToSaveCatalogAccessDenied";
     public const string FailedToSaveCatalogAccessDeniedUnix = "core.text.FailedToSaveCatalogAccessDeniedUnix";
     public const string FailedToSaveCatalogStaging = "core.text.FailedToSaveCatalogStaging";

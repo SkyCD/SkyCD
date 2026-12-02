@@ -25,7 +25,13 @@ internal static class LegacyScdBinaryPaths
                 throw new LegacyNullPathException();
             }
 
-            var segments = entry.Path.Split('\\', StringSplitOptions.RemoveEmptyEntries);
+            // A raw backslash in a valid URL can be part of a query or fragment. Emit the
+            // canonical URI in this case so the binary path separator cannot create extra nodes.
+            var pathText = entry.Path.Contains('\\') && Uri.TryCreate(entry.Path, UriKind.Absolute, out var uri) &&
+                uri.Scheme == Uri.UriSchemeHttps
+                ? uri.AbsoluteUri
+                : entry.Path;
+            var segments = pathText.Split('\\', StringSplitOptions.RemoveEmptyEntries);
             var parentPath = string.Empty;
             var parentKey = string.Empty;
             for (var index = 0; index < segments.Length; index++)

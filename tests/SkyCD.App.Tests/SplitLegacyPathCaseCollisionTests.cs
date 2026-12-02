@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.PluginHost;
+using SkyCD.App.Views;
 using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
@@ -14,12 +16,15 @@ using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Presentation.Catalog;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.Plugin.Feature.Split;
 using SkyCD.Plugin.Feature.Split.Models;
 using SkyCD.Plugin.Feature.Split.Parsing;
+using SkyCD.Plugin.Feature.Split.ViewModels;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.TestSupport;
+using SkyCD.UI.Localization;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -323,6 +328,205 @@ public sealed class SplitLegacyPathCaseCollisionTests
             Assert.DoesNotContain(preview.FormatLosses, item => item.Name == NormalizedLoss);
             return Task.FromResult(accept);
         }
+    }
+
+    [Theory]
+    [InlineData("legacy-scd", ".scd")]
+    [InlineData("legacy-cscd", ".cscd")]
+    [InlineData("legacy-scd-binary", ".scd")]
+    public async Task HttpsPathsAndCollisionWarningsFollowTheActualSplitParts(string formatId, string extension)
+    {
+        const string firstParent = "https://example.test/branch//?mode=a#first";
+        const string secondParent = "https://example.test/branch//?mode=b#second";
+        const string mergedPath = "https://example.test/branch//report%20%3F%23";
+        const string explicitPath = "https://other.example.test/report?mode=c#selection";
+        using var workspace = new TestWorkspace();
+        using var catalog = await CreateCatalog(workspace, [
+            new CatalogDocument { Id = "a", Name = firstParent, Type = CatalogDocumentType.NetworkFolder, Size = 24 },
+            new CatalogDocument { Id = "a-child", ParentId = "a", Name = "report ?#", Type = CatalogDocumentType.NetworkResource, Size = 48 },
+            new CatalogDocument { Id = "b", Name = secondParent, Type = CatalogDocumentType.NetworkFolder, Size = 24 },
+            new CatalogDocument { Id = "b-child", ParentId = "b", Name = "report ?#", Type = CatalogDocumentType.NetworkResource, Size = 96 },
+            new CatalogDocument { Id = "domain", Name = "other.example.test", Type = CatalogDocumentType.NetworkFolder },
+            new CatalogDocument { Id = "explicit", ParentId = "domain", Name = explicitPath, Type = CatalogDocumentType.NetworkResource, Size = 12 },
+            new CatalogDocument { Id = "local", Name = "Local", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "literal", ParentId = "local", Name = "https://literal.example.test/payload", Size = 128 },
+            new CatalogDocument { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "bare-literal", ParentId = "library", Name = "https://bare.example.test/literal-name", Size = 256 }
+        ]);
+        var destination = workspace.CreateFile("existing" + extension, "original");
+        var documents = catalog.Repositories.For<CatalogDocument>().GetAll();
+        Assert.False(await new CatalogSaveService(catalog.Formats).SaveAsync(destination, documents, [], preview =>
+        {
+            Assert.Equal(2, Assert.Single(preview.Items, item => item.Name == NormalizedLoss).AffectedCount);
+            return Task.FromResult(false);
+        }, selectedFormatId: formatId));
+        Assert.Equal("original", File.ReadAllText(destination));
+
+        var output = workspace.GetPath("together");
+        var planner = new SplitPlanner(catalog.SaveHost);
+        var request = Request(output, formatId, extension, catalog.Entries.Count);
+        await Assert.ThrowsAsync<OperationCanceledException>(() => planner.SplitAsync(catalog.Entries, request,
+            preview =>
+            {
+                Assert.Equal(2, Assert.Single(preview.FormatLosses, item => item.Name == NormalizedLoss).AffectedCount);
+                return Task.FromResult(false);
+            }));
+        Assert.False(Directory.Exists(output));
+
+        using var cancellation = new CancellationTokenSource();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => planner.SplitAsync(catalog.Entries, request,
+            preview =>
+            {
+                Assert.Contains(preview.FormatLosses, item => item.Name == NormalizedLoss);
+                cancellation.Cancel();
+                return Task.FromResult(true);
+            }, cancellationToken: cancellation.Token));
+        Assert.False(Directory.Exists(output));
+
+        foreach (var limit in new[] { 2, 1 })
+        {
+            var result = await planner.SplitAsync(catalog.Entries,
+                Request(workspace.GetPath($"separate-{limit}"), formatId, extension, limit),
+                preview =>
+                {
+                    Assert.DoesNotContain(preview.FormatLosses, item => item.Name == NormalizedLoss);
+                    Assert.Contains(preview.FormatLosses, item => item.Name == ReservedLoss);
+                    return Task.FromResult(true);
+                });
+
+            var resources = new List<CatalogDocument>();
+            var literalFiles = new List<CatalogDocument>();
+            foreach (var part in result.Parts)
+            {
+                var reopened = await new CatalogLoadService(catalog.Formats).LoadAsync(part.Path,
+                    (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>(_ => { }));
+                resources.AddRange(reopened.Where(entry => entry.Type == CatalogDocumentType.NetworkResource));
+                literalFiles.AddRange(reopened.Where(entry => entry.Name is "payload" or "literal-name"));
+            }
+
+            Assert.Contains(resources, entry => entry.Name == firstParent);
+            Assert.Contains(resources, entry => entry.Name == secondParent);
+            Assert.Equal(new[] { 48L, 96L }, resources.Where(entry => entry.Name == mergedPath)
+                .Select(entry => entry.Size).Order());
+            Assert.Contains(resources, entry => entry.Name == explicitPath && entry.Size == 12);
+            Assert.Equal(2, literalFiles.Count);
+            Assert.All(literalFiles, entry => Assert.Equal(CatalogDocumentType.File, entry.Type));
+            Assert.DoesNotContain(resources, entry => entry.Name.Contains("literal.example.test", StringComparison.Ordinal) ||
+                entry.Name.Contains("bare.example.test", StringComparison.Ordinal));
+        }
+    }
+
+    [Theory]
+    [InlineData("legacy-scd", ".scd", ".", "en")]
+    [InlineData("legacy-cscd", ".cscd", "..", "en")]
+    [InlineData("legacy-scd-binary", ".scd", ".", "en")]
+    [InlineData("legacy-scd", ".scd", ".", "lt")]
+    [InlineData("legacy-cscd", ".cscd", "..", "lt")]
+    [InlineData("legacy-scd-binary", ".scd", ".", "lt")]
+    public async Task LegacySaveAndSplitExplainAmbiguousHttpsDotSegmentsBeforeWriting(
+        string formatId, string extension, string name, string cultureName)
+    {
+        using var workspace = new TestWorkspace();
+        using var catalog = await CreateCatalog(workspace, [
+            new CatalogDocument { Id = "parent", Name = "https://example.test/branch", Type = CatalogDocumentType.NetworkFolder },
+            new CatalogDocument { Id = "dot", ParentId = "parent", Name = name, Type = CatalogDocumentType.NetworkResource },
+        ]);
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        const string localizationNamespace = "plugins.SkyCD.Plugin.Feature.Split";
+        localization.Register(localizationNamespace, new SplitPlugin());
+        try
+        {
+            localization.SetCulture(CultureInfo.GetCultureInfo(cultureName));
+            var expected = cultureName == "lt"
+                ? $"Senaisiais SCD ir CSCD formatais negalima įrašyti elemento „{name}“ po HTTPS adresu. Pervadinkite elementą arba pasirinkite kitą formatą."
+                : $"Legacy SCD and CSCD cannot save the entry ‘{name}’ below an HTTPS address. Rename the entry or choose another format.";
+            var destination = workspace.CreateFile("existing" + extension, "original");
+            var documents = catalog.Repositories.For<CatalogDocument>().GetAll();
+            var saver = new CatalogSaveService(catalog.Formats);
+            var saveFailure = await Assert.ThrowsAnyAsync<Exception>(() =>
+                saver.SaveWithFormatAsync(destination, documents, [], _ => Task.FromResult(true),
+                    selectedFormatId: formatId));
+            var saveError = MainWindow.BuildSaveErrorRequest(saveFailure);
+            Assert.Equal((cultureName == "lt" ? "Nepavyko įrašyti katalogo: " : "Failed to save catalog: ") + expected,
+                saveError.Question);
+            Assert.Equal("original", File.ReadAllText(destination));
+
+            foreach (var (limit, size) in new[] { (1, ""), (2, ""), (2, "1") })
+            {
+                var output = workspace.GetPath($"parts-{limit}-{size}");
+                var planner = new SplitPlanner(catalog.SaveHost);
+                var viewModel = new SplitDialogViewModel("catalog", catalog.Entries.Count, output,
+                    [new SplitFormatOption(formatId, "Legacy", extension, [extension])], formatId,
+                    (request, progress, token) => planner.SplitAsync(catalog.Entries, request,
+                        _ => Task.FromResult(true), progress, token))
+                {
+                    EntriesPerPart = limit.ToString(CultureInfo.InvariantCulture),
+                    PartSize = size,
+                    FileNamePattern = "part {n}" + extension
+                };
+                await viewModel.SplitCommand.ExecuteAsync(null);
+
+                Assert.Equal(expected, viewModel.ErrorText);
+                Assert.Null(viewModel.OutcomeMessage);
+                Assert.False(Directory.Exists(output));
+            }
+        }
+        finally
+        {
+            localization.SetCulture(previousCulture);
+            localization.Unregister(localizationNamespace);
+        }
+    }
+
+    [Theory]
+    [InlineData("legacy-scd", ".scd")]
+    [InlineData("legacy-cscd", ".cscd")]
+    [InlineData("legacy-scd-binary", ".scd")]
+    public async Task LegacySaveAsAndSplitKeepLiteralFileKindAndHttpsQueryIdentity(string formatId, string extension)
+    {
+        const string literal = "https://bare.example.test/literal-name";
+        const string explicitPath = @"https://other.example.test/report?mode=a\b#frag\ment";
+        const string canonical = "https://other.example.test/report?mode=a%5Cb#frag%5Cment";
+        using var workspace = new TestWorkspace();
+        using var catalog = await CreateCatalog(workspace, [
+            new CatalogDocument { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "literal", ParentId = "library", Name = literal, Size = 24 },
+            new CatalogDocument { Id = "remote", Name = explicitPath, Type = CatalogDocumentType.NetworkResource, Size = 48 }
+        ]);
+        var destination = workspace.GetPath("save" + extension);
+        var documents = catalog.Repositories.For<CatalogDocument>().GetAll();
+        Assert.True(await new CatalogSaveService(catalog.Formats).SaveAsync(destination, documents, [], preview =>
+        {
+            AssertReservedWarning(preview.Items);
+            return Task.FromResult(true);
+        }, selectedFormatId: formatId));
+        await AssertReopened(destination);
+
+        var split = await new SplitPlanner(catalog.SaveHost).SplitAsync(catalog.Entries,
+            Request(workspace.GetPath("parts"), formatId, extension, 2), preview =>
+            {
+                AssertReservedWarning(preview.FormatLosses);
+                return Task.FromResult(true);
+            });
+        await AssertReopened(Assert.Single(split.Parts).Path);
+
+        async Task AssertReopened(string path)
+        {
+            var entries = await new CatalogLoadService(catalog.Formats).LoadAsync(path,
+                (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>(_ => { }));
+            var local = Assert.Single(entries, entry => entry.Name == "literal-name");
+            Assert.Equal(CatalogDocumentType.File, local.Type);
+            Assert.Equal(24L, local.Size);
+            var expected = formatId == "legacy-scd-binary" ? canonical : explicitPath;
+            var remote = Assert.Single(entries, entry => entry.Type == CatalogDocumentType.NetworkResource);
+            Assert.Equal(expected, remote.Name);
+            Assert.Equal(canonical, new Uri(remote.Name).AbsoluteUri);
+            Assert.Equal(48L, remote.Size);
+        }
+
+        static void AssertReservedWarning(IReadOnlyList<FileFormatDataLossItem> items) =>
+            Assert.Equal(2, Assert.Single(items, item => item.Name == ReservedLoss).AffectedCount);
     }
 
     private static Task<bool> NoCaseCollision(SplitDataLossPreview preview)

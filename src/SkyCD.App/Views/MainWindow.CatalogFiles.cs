@@ -28,6 +28,14 @@ namespace SkyCD.App.Views;
 
 public partial class MainWindow
 {
+    internal static QuestionRequest BuildSaveErrorRequest(Exception failure)
+    {
+        var localization = LocalizationService.Current;
+        return new QuestionRequest(localization.Get(TextKeys.SaveCatalog),
+            localization.Format(TextKeys.FailedToSaveCatalog, CatalogWriteErrorText.Describe(failure)),
+            QuestionButtons.Ok);
+    }
+
     private void OnNewCatalogRequested(object? sender, EventArgs e) => _ = RunUiActionAsync(catalogFiles.NewAsync);
 
     private void OnOpenCatalogRequested(object? sender, EventArgs e) => _ = RunUiActionAsync(catalogFiles.OpenAsync);
@@ -293,7 +301,7 @@ public partial class MainWindow
             }
             catch (Exception ex)
             {
-                await ShowSaveErrorAsync(LocalizationService.Current.Format(TextKeys.FailedToSaveCatalog, ex.Message));
+                await QuestionDialog.AskAsync(window, BuildSaveErrorRequest(ex));
                 return false;
             }
         }

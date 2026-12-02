@@ -11,6 +11,8 @@ using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Presentation.Catalog;
 
+using SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
+
 namespace SkyCD.App;
 
 /// <summary>
@@ -163,6 +165,16 @@ public sealed class CatalogSaveService(FileFormatManager formats)
     internal static object BuildPayload(string formatId, List<Dictionary<string, object?>> rows,
         IReadOnlyList<TagDocument>? tagDefinitions, IReadOnlyList<LocationDocument>? locationDefinitions = null)
     {
+        // Validate the exceptional URL segment before the provider converts typed errors
+        // into text. This also covers byte-cap measurement and saves without confirmation.
+        if (LegacyPathCaseCollisions.SupportsFormat(formatId) &&
+            rows.Any(row => row["name"] is "." or ".."))
+        {
+            LegacyRowPaths.Build(rows,
+                omitCatalogLibraryRoot: formatId.Equals("legacy-cscd", StringComparison.OrdinalIgnoreCase),
+                textFormat: !formatId.Equals("legacy-scd-binary", StringComparison.OrdinalIgnoreCase));
+        }
+
         if (!IsNativeJson(formatId) || (tagDefinitions is not { Count: > 0 } && locationDefinitions is null))
         {
             return LegacyAscdPropertyLoss.PrepareRows(formatId, rows);
