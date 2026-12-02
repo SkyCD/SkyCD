@@ -7,6 +7,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Xml;
+using System.Xml.Linq;
 using System.Xml.Schema;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.Runtime.Exceptions;
@@ -19,6 +20,35 @@ namespace SkyCD.Plugin.Host.Tests;
 
 public class XmlExportTests
 {
+    [Theory]
+    [InlineData("a", "a")]
+    [InlineData("b", "a")]
+    public async Task Catalog_WriteAsync_RejectsCircularParentsBeforeWriting(string firstParent, string secondParent)
+    {
+        var rows = new List<Dictionary<string, object?>>
+        {
+            Row(("nodeId", "root"), ("kind", "folder"), ("name", "Library")),
+            Row(("nodeId", "a"), ("parentId", firstParent), ("kind", "folder"), ("name", "Folder A")),
+            Row(("nodeId", "b"), ("parentId", secondParent), ("kind", "folder"), ("name", "Folder B")),
+            Row(("nodeId", "lost"), ("parentId", "a"), ("kind", "file"), ("name", "lost.txt"))
+        };
+        await using var target = new MemoryStream();
+
+        var result = await new XmlCatalogExportPlugin().WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "skycd-xml-catalog",
+            Target = target,
+            Payload = rows
+        });
+
+        Assert.False(result.Success);
+        Assert.Contains("Circular parent relationship", result.Error, StringComparison.Ordinal);
+        Assert.Contains("Folder A", result.Error, StringComparison.Ordinal);
+        Assert.Contains("Folder B", result.Error, StringComparison.Ordinal);
+        Assert.Contains("lost.txt", result.Error, StringComparison.Ordinal);
+        Assert.Equal(0, target.Length);
+    }
+
     private const string CatalogXsd = """
         <?xml version="1.0" encoding="utf-8"?>
         <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
@@ -168,6 +198,24 @@ public class XmlExportTests
         Assert.Contains("a &amp; b &lt;c&gt; &quot;d&quot; 'e' \U0001F600 \u4E2D\u6587", xml);
         Assert.Contains("<Metadata Name=\"comment\" Value=\"x &gt; y &amp; &quot;z&quot;\" />", xml);
         Assert.Empty(ValidateAgainstSchema(xml, CatalogXsd));
+    }
+
+    [Fact]
+    public async Task Catalog_WriteAsync_PreservesLeadingAndTrailingSpacesInNames()
+    {
+        var payload = new List<Dictionary<string, object?>>
+        {
+            Row(("nodeId", "1"), ("kind", "disk"), ("name", "Disk")),
+            Row(("nodeId", "2"), ("parentId", "1"), ("kind", "file"), ("name", " report.txt ")),
+            Row(("nodeId", "3"), ("parentId", "1"), ("kind", "file"), ("name", "report.txt"))
+        };
+
+        var xml = await WriteAsync(CreateService(), "skycd-xml-catalog", new XmlExportRequest { Rows = payload });
+        var disk = Assert.Single(XDocument.Parse(xml).Descendants("Disk"));
+
+        Assert.Collection(disk.Elements("File"),
+            file => Assert.Equal(" report.txt ", (string?)file.Attribute("Name")),
+            file => Assert.Equal("report.txt", (string?)file.Attribute("Name")));
     }
 
     [Fact]

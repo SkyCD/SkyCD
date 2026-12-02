@@ -193,10 +193,12 @@ public sealed partial class MarketplacePluginItem : ObservableObject
         if (result.IsSuccess)
         {
             ErrorMessage = null;
-            StatusMessage = result.Status == PluginInstallOperationStatus.PendingRestart
-                ? LocalizationService.Current.Format(TextKeys.PluginStagedMessage, Title,
-                    result.State.PendingVersion ?? AvailableVersion)
-                : string.Empty;
+            StatusMessage = result.State.IsUninstallPending
+                ? LocalizationService.Current.Format(TextKeys.PluginUninstallPendingRestart, Title)
+                : result.Status == PluginInstallOperationStatus.PendingRestart
+                    ? LocalizationService.Current.Format(TextKeys.PluginStagedMessage, Title,
+                        result.State.PendingVersion ?? AvailableVersion)
+                    : string.Empty;
         }
         else
         {

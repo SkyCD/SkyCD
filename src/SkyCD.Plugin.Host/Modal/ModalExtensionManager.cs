@@ -16,6 +16,7 @@ namespace SkyCD.Plugin.Host.Modal;
 public sealed class ModalExtensionManager(IEnumerable<IModalPluginCapability> modalCapabilities)
 {
     private readonly IReadOnlyList<ModalBinding> _bindings = modalCapabilities
+        .Distinct<IModalPluginCapability>(ReferenceEqualityComparer.Instance)
         .Select(capability =>
         {
             var pluginId = capability.GetType().Assembly.GetName().Name ?? capability.GetType().FullName ?? "unknown";

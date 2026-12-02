@@ -1,6 +1,9 @@
 using System;
 using Avalonia;
 using SkyCD.Cli;
+using SkyCD.Plugin.InternetSource.Ftp;
+using SkyCD.Plugin.InternetSource.Smb;
+using SkyCD.Plugin.InternetSource.WebDav;
 
 namespace SkyCD.App;
 
@@ -23,7 +26,13 @@ sealed class Program
         var cliResult = args.Length == 0 ? null : CliEntryPoint.TryRun(
             args,
             stdout: CliStdIo.CreateOutputWriter(),
-            stderr: CliStdIo.CreateErrorWriter());
+            stderr: CliStdIo.CreateErrorWriter(),
+            bundledAssemblies:
+            [
+                typeof(FtpInternetSource).Assembly,
+                typeof(SmbInternetSource).Assembly,
+                typeof(WebDavInternetSource).Assembly
+            ]);
         if (cliResult is { Handled: true })
         {
             Environment.ExitCode = (int)cliResult.ExitCode;

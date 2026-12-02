@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -6,6 +7,8 @@ using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using SkyCD.Plugin.InternetSource.WebDav.Sources;
 using SkyCD.Presentation.Scanning;
 using SkyCD.UI.Localization;
@@ -15,10 +18,8 @@ namespace SkyCD.App.Tests;
 
 /// <summary>
 /// Integration coverage for the WebDav.Client-based WebDAV transport (#625). Every test drives
-/// the real <c>WebDavCatalogConnector</c> against a fake <see cref="HttpMessageHandler"/>, so the
-/// PROPFIND requests, the 207 Multi-Status mapping and the exception semantics are exercised
-/// without a live server. Basic/Digest authentication itself is delegated to
-/// <see cref="HttpClientHandler"/>; live-server verification is documented in the PR.
+/// the real <c>WebDavCatalogConnector</c>. A fake <see cref="HttpMessageHandler"/> covers request
+/// and response mapping, and a loopback server covers authentication after redirects.
 /// </summary>
 public sealed class WebDavCatalogTransportTests
 {
@@ -32,6 +33,47 @@ public sealed class WebDavCatalogTransportTests
 
     private static RemoteCredentials Credentials(string? password = Password, bool anonymous = false) =>
         new(Username, password, anonymous);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RedirectReauthenticatesOnlyOnTheConfiguredOrigin(bool sameOrigin)
+    {
+        await using var server = WebApplication.CreateSlimBuilder().Build();
+        server.Urls.Add("http://127.0.0.1:0");
+        var receivedAuth = new ConcurrentQueue<string>();
+        var expectedAuth = "Basic " + Convert.ToBase64String(Encoding.ASCII.GetBytes($"{Username}:{Password}"));
+        server.MapMethods("/alias/", ["PROPFIND"], (HttpContext context) => Results.Redirect(
+            sameOrigin ? "/pub/docs/" : $"http://localhost:{context.Request.Host.Port}/pub/docs/",
+            preserveMethod: true));
+        server.MapMethods("/pub/docs/", ["PROPFIND"], (HttpContext context) =>
+        {
+            var authorization = context.Request.Headers.Authorization.ToString();
+            receivedAuth.Enqueue(authorization);
+            if (authorization == expectedAuth)
+            {
+                return Results.Text(ListingBody, "application/xml", statusCode: StatusCodes.Status207MultiStatus);
+            }
+
+            context.Response.Headers.WWWAuthenticate = "Basic realm=\"fixture\"";
+            return Results.Unauthorized();
+        });
+        await server.StartAsync();
+
+        var location = Location(new Uri(server.Urls.Single()).Port, "/alias");
+        var connector = new WebDavCatalogConnector();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        if (sameOrigin)
+        {
+            using var session = connector.Connect(location, Credentials(), timeout.Token);
+            Assert.Contains(expectedAuth, receivedAuth);
+        }
+        else
+        {
+            Assert.Throws<RemoteAuthenticationException>(() => connector.Connect(location, Credentials(), timeout.Token));
+            Assert.Equal([string.Empty], receivedAuth);
+        }
+    }
 
     private static WebDavCatalogConnector Connector(FakeWebDavHandler handler) =>
         new("webdav", 80, handler);

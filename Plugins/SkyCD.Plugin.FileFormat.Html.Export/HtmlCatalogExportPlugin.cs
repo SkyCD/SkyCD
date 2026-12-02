@@ -56,7 +56,7 @@ public sealed class HtmlCatalogExportPlugin : IFileFormatPluginCapability, IData
             builder.AppendLine("<!doctype html>");
             builder.AppendLine("<html lang=\"en\">");
             builder.AppendLine("<head><meta charset=\"utf-8\"><title>SkyCD Catalog Export</title>");
-            builder.AppendLine("<style>.catalog-name { white-space: pre-wrap; }</style></head>");
+            builder.AppendLine("<style>.catalog-name { white-space: pre-wrap; overflow-wrap: anywhere; }</style></head>");
             builder.AppendLine("<body>");
             builder.AppendLine("<h1>SkyCD Catalog Export</h1>");
             builder.AppendLine("<nav><ul>");

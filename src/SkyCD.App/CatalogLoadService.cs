@@ -28,7 +28,7 @@ public sealed class CatalogLoadService(FileFormatManager formats)
             await using (source)
             {
                 var stream = source ?? Stream.Null;
-                var format = formats.GetInstanceFor(path, source).SupportedFormat;
+                var format = formats.GetReaderFor(path, source).SupportedFormat;
                 if (source is not null && source.CanSeek)
                 {
                     source.Position = 0;

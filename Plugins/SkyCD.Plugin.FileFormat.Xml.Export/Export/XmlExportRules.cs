@@ -33,6 +33,40 @@ internal static class XmlExportRules
         "id", "nodeid", "parentid", "kind"
     };
 
+    internal static Dictionary<string, object?> ExpandProperties(Dictionary<string, object?> row)
+    {
+        foreach (var (key, value) in row)
+        {
+            if (!key.Equals("properties", StringComparison.OrdinalIgnoreCase)
+                || value is not IReadOnlyDictionary<string, object?> properties)
+            {
+                continue;
+            }
+
+            var expanded = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (column, field) in row)
+            {
+                if (!column.Equals("properties", StringComparison.OrdinalIgnoreCase))
+                {
+                    expanded.TryAdd(column, field);
+                }
+            }
+
+            foreach (var (column, field) in properties)
+            {
+                if (!IsStructuralCatalogKey(column) && !IsStructuralListKey(column)
+                    && !column.Equals("properties", StringComparison.OrdinalIgnoreCase))
+                {
+                    expanded.TryAdd(column, field);
+                }
+            }
+
+            return expanded;
+        }
+
+        return row;
+    }
+
     internal static string? GetValue(Dictionary<string, object?> row, string key)
     {
         if (row.TryGetValue(key, out var direct))
