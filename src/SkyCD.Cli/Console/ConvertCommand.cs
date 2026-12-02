@@ -24,7 +24,8 @@ internal sealed class ConvertCommand : ICliPluginCapability
         [Option("in")] string? inputPath = null,
         [Option("out")] string? outputPath = null,
         [Option("in-format")] string? inputFormat = null,
-        [Option("format")] string? outputFormat = null)
+        [Option("format")] string? outputFormat = null,
+        [Option("overwrite", Description = "Allow replacing an existing output file.")] bool overwrite = false)
     {
         var context = CliCommandExecutionContextScope.Current
                       ?? throw new CliCommandContextMissingException();
@@ -36,6 +37,7 @@ internal sealed class ConvertCommand : ICliPluginCapability
             outputPath,
             inputFormat,
             outputFormat,
+            overwrite,
             context.JsonOutput,
             context.FileFormatManager,
             context.CancellationToken);
@@ -49,6 +51,7 @@ internal sealed class ConvertCommand : ICliPluginCapability
         string? outputPath,
         string? inputFormat,
         string? outputFormat,
+        bool overwrite,
         bool jsonOutput,
         FileFormatManager fileFormatManager,
         CancellationToken cancellationToken)
@@ -68,10 +71,16 @@ internal sealed class ConvertCommand : ICliPluginCapability
             return CliExitCodes.InvalidArguments;
         }
 
+        if (!overwrite && File.Exists(fullOutputPath))
+        {
+            await stderr.WriteLineAsync($"Output file already exists: {fullOutputPath}. Use --overwrite to replace it.");
+            return CliExitCodes.InvalidArguments;
+        }
+
         var resolvedInputFormat = fileFormatManager.ResolveFormatId(inputFormat, fullInputPath, forWrite: false);
         var resolvedOutputFormat = fileFormatManager.ResolveFormatId(outputFormat, fullOutputPath, forWrite: true);
 
-        await using var source = File.OpenRead(fullInputPath);
+        await using var source = File.Open(fullInputPath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
         var readResult = await fileFormatManager.ReadAsync(new FileFormatReadRequest
         {
             FormatId = resolvedInputFormat,
@@ -106,7 +115,7 @@ internal sealed class ConvertCommand : ICliPluginCapability
             ? []
             : fileFormatManager.AssessDataLoss(resolvedOutputFormat, Path.GetFileName(fullOutputPath), [],
                 catalogScopeItems);
-        await fileFormatManager.WriteFileAsync(resolvedOutputFormat, fullOutputPath, payload,
+        await fileFormatManager.WriteFileAsync(resolvedOutputFormat, fullOutputPath, payload, overwrite,
             cancellationToken: cancellationToken, catalogScopeItems: catalogScopeItems);
 
         foreach (var item in scopeLoss)

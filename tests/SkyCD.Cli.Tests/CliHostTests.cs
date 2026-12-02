@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
@@ -175,6 +176,7 @@ public sealed class CliHostTests
         Assert.Contains("--in", text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("--out", text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("--in-format", text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("--overwrite", text, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(string.Empty, error.ToString());
     }
 
@@ -531,6 +533,32 @@ public sealed class CliHostTests
     }
 
     [Fact]
+    public async Task Convert_OnlyReplacesAnExistingOutputWithOverwritePermission()
+    {
+        using var workspace = new TestWorkspace();
+        var inputPath = workspace.GetPath("catalog.json");
+        var outputPath = workspace.GetPath("catalog.csv");
+        await File.WriteAllTextAsync(inputPath, """{"schemaVersion":"skycd.catalog.v1","payload":[]}""");
+        await File.WriteAllTextAsync(outputPath, "existing output");
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var host = new CliHost(output, error);
+        string[] command = ["convert", "--in", inputPath, "--out", outputPath, "--format", "skycd-csv"];
+
+        var protectedResult = await host.TryRunAsync(command);
+
+        Assert.Equal(CliExitCodes.InvalidArguments, protectedResult.ExitCode);
+        Assert.Contains("--overwrite", error.ToString(), StringComparison.Ordinal);
+        Assert.Equal("existing output", await File.ReadAllTextAsync(outputPath));
+
+        var overwriteResult = await host.TryRunAsync([.. command, "--overwrite"]);
+
+        Assert.Equal(CliExitCodes.Success, overwriteResult.ExitCode);
+        Assert.Contains("NodeId,ParentId,Kind,Name,SizeBytes", await File.ReadAllTextAsync(outputPath),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Convert_JsonToCsv_PreservesHierarchyAcrossPropertyCasings()
     {
         using var workspace = new TestWorkspace();
@@ -612,6 +640,47 @@ public sealed class CliHostTests
             var result = await host.TryRunAsync(args);
             Assert.True(result.Handled);
             Assert.True(result.ExitCode == CliExitCodes.Success, error.ToString());
+        }
+    }
+
+    [Fact]
+    public async Task Convert_CsvToAscd_PreservesHierarchyAndFolderKinds()
+    {
+        using var workspace = new TestWorkspace();
+        var inputPath = Path.Combine(workspace.Root, "catalog.csv");
+        var outputPath = Path.Combine(workspace.Root, "catalog.ascd");
+        await File.WriteAllTextAsync(inputPath, """
+            NodeId,ParentId,Kind,Name,SizeBytes
+            1,,Folder,Root,0
+            2,1,Folder,Child,0
+            3,2,File,Track.mp3,1234
+            """);
+
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var host = new CliHost(output, error);
+        var result = await host.TryRunAsync([
+            "convert", "--in", inputPath, "--out", outputPath, "--in-format", "skycd-csv", "--format", "legacy-ascd"
+        ]);
+
+        Assert.True(result.Handled);
+        Assert.True(result.ExitCode == CliExitCodes.Success, error.ToString());
+        await using var saved = File.OpenRead(outputPath);
+        await using var compressed = new DeflateStream(saved, CompressionMode.Decompress);
+        using var reader = new StreamReader(compressed);
+        Assert.StartsWith("# format: skycd-nf", await reader.ReadLineAsync());
+        await AssertEntryAsync("1", null, "Folder");
+        await AssertEntryAsync("2", "1", "Folder");
+        await AssertEntryAsync("3", "2", "File");
+        Assert.Null(await reader.ReadLineAsync());
+
+        async Task AssertEntryAsync(string id, string? parentId, string type)
+        {
+            var line = Assert.IsType<string>(await reader.ReadLineAsync());
+            using var document = JsonDocument.Parse(line);
+            Assert.Equal(id, document.RootElement.GetProperty("id").GetString());
+            Assert.Equal(parentId, document.RootElement.GetProperty("parentId").GetString());
+            Assert.Equal(type, document.RootElement.GetProperty("type").GetString());
         }
     }
 
@@ -810,5 +879,40 @@ public sealed class CliHostTests
         Assert.Equal(CliExitCodes.Success, result.ExitCode);
         Assert.Contains("skycd-json", output.ToString(), StringComparison.OrdinalIgnoreCase);
         Assert.Equal(string.Empty, error.ToString());
+    }
+
+    [Fact]
+    public void FileFormatsList_WithJson_WritesOneJsonValueToStdout()
+    {
+        using var sandbox = new AppDataSandbox();
+        using var outputStream = new MemoryStream();
+        using var output = new StreamWriter(outputStream, new UTF8Encoding(false), leaveOpen: true);
+        using var error = new StringWriter();
+        using var consoleOutput = new StringWriter();
+        using var consoleError = new StringWriter();
+        var previousConsoleOutput = System.Console.Out;
+        var previousConsoleError = System.Console.Error;
+
+        CliRunResult result;
+        try
+        {
+            System.Console.SetOut(consoleOutput);
+            System.Console.SetError(consoleError);
+            result = CliEntryPoint.TryRun(["fileformats", "list", "--json"], output, error);
+        }
+        finally
+        {
+            System.Console.SetOut(previousConsoleOutput);
+            System.Console.SetError(previousConsoleError);
+        }
+
+        output.Flush();
+        outputStream.Position = 0;
+        using var json = JsonDocument.Parse(outputStream);
+
+        Assert.True(result.Handled);
+        Assert.Equal(CliExitCodes.Success, result.ExitCode);
+        Assert.Equal(JsonValueKind.Array, json.RootElement.ValueKind);
+        Assert.Empty(consoleOutput.ToString());
     }
 }

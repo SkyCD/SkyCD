@@ -154,6 +154,48 @@ public sealed class TranslationIntegrationTests
     }
 
     [Theory]
+    [InlineData("google", "{\"data\":{\"translations\":[{\"translatedText\":\"\"}]}}")]
+    [InlineData("google", "{\"data\":{\"translations\":[{\"translatedText\":\"   \"}]}}")]
+    [InlineData("azure", "[{\"translations\":[{\"text\":\"\"}]}]")]
+    [InlineData("azure", "[{\"translations\":[{\"text\":\"   \"}]}]")]
+    [InlineData("deepl-free", "{\"translations\":[{\"text\":\"\"}]}")]
+    [InlineData("deepl-free", "{\"translations\":[{\"text\":\"   \"}]}")]
+    [InlineData("deepl-pro", "{\"translations\":[{\"text\":\"\"}]}")]
+    [InlineData("deepl-pro", "{\"translations\":[{\"text\":\"   \"}]}")]
+    public async Task ProviderRejectsBlankTranslationResults(string backend, string response)
+    {
+        using var client = new HttpClient(new FixedResponseHandler(response));
+        var provider = new TranslationPlugin(client);
+        provider.ApplySettings(new Dictionary<string, string?>
+        {
+            ["backend"] = backend,
+            [$"{backend}.apiKey"] = "test-key"
+        });
+
+        var exception = await Assert.ThrowsAnyAsync<InvalidOperationException>(
+            () => provider.TranslateAsync(["Hello world"], "de", CancellationToken.None));
+
+        Assert.Contains("service returned an empty result", exception.Message);
+    }
+
+    [Fact]
+    public async Task MicrosoftProviderRejectsMissingTranslationEntry()
+    {
+        using var client = new HttpClient(new FixedResponseHandler("[{\"translations\":[]}]"));
+        var provider = new TranslationPlugin(client);
+        provider.ApplySettings(new Dictionary<string, string?>
+        {
+            ["backend"] = "azure",
+            ["azure.apiKey"] = "test-key"
+        });
+
+        var exception = await Assert.ThrowsAnyAsync<InvalidOperationException>(
+            () => provider.TranslateAsync(["Hello world"], "de", CancellationToken.None));
+
+        Assert.Contains("service returned an empty result", exception.Message);
+    }
+
+    [Theory]
     [InlineData("azure", 26000, 'a', 2, 2)]
     [InlineData("google", 48000, 'a', 3, 2)]
     [InlineData("google", 12000, 'é', 3, 3)]
@@ -305,5 +347,14 @@ public sealed class TranslationIntegrationTests
                 Content = new StringContent(response)
             };
         }
+    }
+
+    private sealed class FixedResponseHandler(string response) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
+            CancellationToken cancellationToken) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(response)
+            });
     }
 }
