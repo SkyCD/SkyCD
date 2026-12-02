@@ -78,7 +78,7 @@ public static class PluginCatalogRules
         return null;
     }
 
-    /// <summary>Whether a release's platform list admits the running platform.</summary>
+    /// <summary>Whether a release admits the exact runtime or explicitly names its generic OS.</summary>
     public static bool IsPlatformEligible(IReadOnlyList<string> platforms, string runtimeIdentifier)
     {
         if (platforms.Count == 0)
@@ -90,7 +90,7 @@ public static class PluginCatalogRules
         foreach (var candidate in platforms)
         {
             if (string.Equals(candidate, runtimeIdentifier, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(PlatformOf(candidate), platform, StringComparison.OrdinalIgnoreCase))
+                string.Equals(candidate, platform, StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }
