@@ -148,6 +148,46 @@ public sealed class LegacyAscdTypedPropertiesTests
     }
 
     [Fact]
+    public async Task SaveAsAndSplitPreserveCustomStatusNameInOrdinaryAscd()
+    {
+        using var workspace = new TestWorkspace();
+        using var database = new DatabaseManager();
+        using var connection = database.Connect("default", workspace.GetPath("ordinary-profile"));
+        var repositories = new RepositoryManager(database);
+        var source = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
+        source.Save("ordinary", new CatalogDocument
+        {
+            Id = "ordinary",
+            Name = "Ordinary row",
+            Status = "wrapper value",
+            Properties = new PropertiesCollection { ["StatusName"] = "custom value" }
+        });
+        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var save = workspace.GetPath("ordinary.ascd");
+        Assert.True(await new CatalogSaveService(formats).SaveAsync(save, source.GetAll(), [],
+            _ => Task.FromResult(true), selectedFormatId: FormatId));
+        Assert.Equal("custom value", Assert.Single(await LoadEntriesAsync(formats, save)).Properties["StatusName"]);
+
+        var state = new OpenCatalogState();
+        state.Attach(source);
+        var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
+            repositories.For<PluginDocument>());
+        var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
+        var result = await new SplitPlanner(host).SplitAsync(await new CatalogApiAdapter(state).GetEntriesAsync(),
+            new SplitRequest
+            {
+                SourceName = "ordinary",
+                OutputFolder = workspace.GetPath("parts"),
+                FormatId = FormatId,
+                FileNamePattern = "part {n}.ascd",
+                MaxEntriesPerPart = 1
+            }, _ => Task.FromResult(true));
+        var reopened = Assert.Single(await LoadEntriesAsync(formats, Assert.Single(result.Parts).Path));
+        Assert.Equal("custom value", reopened.Properties["StatusName"]);
+    }
+
+    [Fact]
     public async Task Split_ConfirmsPersistedUnsupportedValuesOnceBeforeWritingAnyPart()
     {
         using var workspace = new TestWorkspace();

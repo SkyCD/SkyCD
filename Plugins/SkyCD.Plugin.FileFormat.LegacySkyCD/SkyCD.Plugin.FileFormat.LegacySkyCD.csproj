@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <ItemGroup>
+        <Compile Include="..\Shared\FileFormatLoss\DuplicateLegacyAscdPropertyException.cs" Link="Shared/FileFormatLoss/DuplicateLegacyAscdPropertyException.cs" />
+        <Compile Include="..\Shared\FileFormatLoss\UnsupportedHistoricalAscdPropertyException.cs" Link="Shared/FileFormatLoss/UnsupportedHistoricalAscdPropertyException.cs" />
         <Compile Include="..\Shared\FileFormatLoss\LegacyAscdPropertyValueCodec.cs" Link="Shared/FileFormatLoss/LegacyAscdPropertyValueCodec.cs" />
         <Compile Include="..\Shared\FileFormatLoss\LegacyWriteErrorData.cs" Link="Shared/FileFormatLoss/LegacyWriteErrorData.cs" />
         <Compile Include="..\Shared\FileFormatLoss\LegacyHttpsPaths.cs" Link="Shared/FileFormatLoss/LegacyHttpsPaths.cs" />

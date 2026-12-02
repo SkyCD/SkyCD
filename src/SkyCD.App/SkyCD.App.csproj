@@ -14,6 +14,8 @@
         <DefineConstants>$(DefineConstants);SKYCD_APP_LEGACY_ENCODING</DefineConstants>
     </PropertyGroup>
     <ItemGroup>
+        <Compile Include="..\..\Plugins\Shared\FileFormatLoss\DuplicateLegacyAscdPropertyException.cs" Link="Shared/FileFormatLoss/DuplicateLegacyAscdPropertyException.cs" />
+        <Compile Include="..\..\Plugins\Shared\FileFormatLoss\UnsupportedHistoricalAscdPropertyException.cs" Link="Shared/FileFormatLoss/UnsupportedHistoricalAscdPropertyException.cs" />
         <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyAscdPropertyValueCodec.cs" Link="Shared/FileFormatLoss/LegacyAscdPropertyValueCodec.cs" />
         <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyWriteErrorData.cs" Link="Shared/FileFormatLoss/LegacyWriteErrorData.cs" />
         <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyHttpsPaths.cs" Link="Shared/FileFormatLoss/LegacyHttpsPaths.cs" />

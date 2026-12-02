@@ -6,6 +6,14 @@ public sealed class LegacyAscdEntry
 
     public required string Name { get; init; }
 
+    public string? FullPath { get; init; }
+
+    public string? Kind { get; init; }
+
+    public string? Status { get; init; }
+
+    public string? Icon { get; init; }
+
     public required string ParentId { get; init; }
 
     public required string Type { get; init; }
