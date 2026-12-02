@@ -16,7 +16,8 @@
                 </Grid.ColumnDefinitions>
                 <wizard:WizardBrandPanel />
             </Grid>
-            <ScrollViewer Name="PageScroll" Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer Name="PageScroll" Grid.Column="1" HorizontalScrollBarVisibility="Disabled"
+                          IsVisible="{Binding !RequiresCleanupAcknowledgment}">
                 <StackPanel Margin="{DynamicResource SkyInsetLg}" Spacing="{DynamicResource SkySpaceMd}">
                     <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
                         <TextBlock Classes="h1" TextWrapping="Wrap" IsVisible="{Binding !IsOutputStep}"
@@ -100,7 +101,7 @@
                           MaxHeight="{DynamicResource SkyWizardErrorMaxHeight}"
                           HorizontalScrollBarVisibility="Disabled" Focusable="True" IsTabStop="False"
                           AutomationProperties.Name="{i18n:Translate {x:Static loc:SplitKeys.ValidationFeedback}}">
-                <SelectableTextBlock Text="{Binding FeedbackText}" TextWrapping="Wrap" Focusable="True"
+                <SelectableTextBlock Name="FeedbackMessage" Text="{Binding FeedbackText}" TextWrapping="Wrap" Focusable="True"
                                      AutomationProperties.LiveSetting="Assertive"
                                      Foreground="{DynamicResource SkyErrorForeground}" />
             </ScrollViewer>
@@ -109,16 +110,26 @@
             <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right"
                        ItemSpacing="{DynamicResource SkySpaceSm}" LineSpacing="{DynamicResource SkySpaceSm}">
                 <Button Content="{i18n:Translate {x:Static loc:SplitKeys.Back}}"
-                        IsVisible="{Binding IsOutputStep}" IsEnabled="{Binding !IsBusy}"
+                        IsVisible="{Binding ShowOutputActions}" IsEnabled="{Binding !IsBusy}"
                         Command="{Binding BackCommand}" MinWidth="{DynamicResource SkyWizardButtonMinWidth}" />
                 <Button Content="{i18n:Translate {x:Static loc:SplitKeys.Next}}"
                         IsVisible="{Binding !IsOutputStep}" IsDefault="True"
                         Command="{Binding NextCommand}" MinWidth="{DynamicResource SkyWizardButtonMinWidth}" />
                 <Button Content="{i18n:Translate {x:Static loc:SplitKeys.Action}}"
-                        IsVisible="{Binding IsOutputStep}" IsDefault="True"
+                        IsVisible="{Binding ShowOutputActions}" IsDefault="True"
                         Command="{Binding SplitCommand}" MinWidth="{DynamicResource SkyWizardButtonMinWidth}" />
-                <Button Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
-                        MinWidth="{DynamicResource SkyWizardButtonMinWidth}" IsCancel="True" Click="OnCancelClicked" />
+                <Button Name="DismissButton" Classes.close="{Binding RequiresCleanupAcknowledgment}"
+                        IsDefault="{Binding RequiresCleanupAcknowledgment}" IsCancel="True"
+                        MinWidth="{DynamicResource SkyWizardButtonMinWidth}" Click="OnCancelClicked">
+                    <Button.Styles>
+                        <Style Selector="Button">
+                            <Setter Property="Content" Value="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}" />
+                        </Style>
+                        <Style Selector="Button.close">
+                            <Setter Property="Content" Value="{i18n:Translate {x:Static i18n:UiKeys.Close}}" />
+                        </Style>
+                    </Button.Styles>
+                </Button>
             </WrapPanel>
         </Border>
     </Grid>

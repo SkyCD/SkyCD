@@ -153,6 +153,12 @@ public partial class SplitEditor : UserControl
             pickerGeneration++;
         }
 
+        if (e.PropertyName == nameof(SplitDialogViewModel.RequiresCleanupAcknowledgment)
+            && boundViewModel is { RequiresCleanupAcknowledgment: true })
+        {
+            Dispatcher.UIThread.Post(() => FeedbackMessage.Focus(), DispatcherPriority.Loaded);
+        }
+
         if (e.PropertyName == nameof(SplitDialogViewModel.IsOutputStep))
         {
             PageScroll.Offset = default;

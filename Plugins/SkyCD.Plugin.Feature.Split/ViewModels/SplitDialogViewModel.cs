@@ -89,7 +89,14 @@ public sealed partial class SplitDialogViewModel : ObservableObject
         : ErrorText + Environment.NewLine + Environment.NewLine + CleanupWarning;
     [ObservableProperty] private (string Field, string Message)? fieldValidation;
 
-    [ObservableProperty] private bool isOutputStep;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowOutputActions))]
+    private bool isOutputStep;
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowOutputActions))]
+    [NotifyCanExecuteChangedFor(nameof(SplitCommand))]
+    private bool requiresCleanupAcknowledgment;
+
+    public bool ShowOutputActions => IsOutputStep && !RequiresCleanupAcknowledgment;
 
     [RelayCommand]
     private void Next()
@@ -112,11 +119,16 @@ public sealed partial class SplitDialogViewModel : ObservableObject
         IsOutputStep = false;
     }
 
-    private bool CanSplit => !IsBusy && EntryCount > 0;
+    private bool CanSplit => !IsBusy && !RequiresCleanupAcknowledgment && EntryCount > 0;
 
     [RelayCommand(CanExecute = nameof(CanSplit))]
     private async Task SplitAsync()
     {
+        if (!CanSplit)
+        {
+            return;
+        }
+
         ErrorText = string.Empty;
         StatusText = string.Empty;
         OutcomeMessage = null;
@@ -167,6 +179,7 @@ public sealed partial class SplitDialogViewModel : ObservableObject
             OutcomeMessage = LocalizationService.Current.Format(SplitKeys.Outcome,
                 SourceName, result.TotalEntries, result.Parts.Count, request.OutputFolder);
             StatusText = OutcomeMessage;
+            RequiresCleanupAcknowledgment = cleanupPaths.Count > 0;
         }
         catch (OperationCanceledException)
         {
@@ -233,7 +246,10 @@ public sealed partial class SplitDialogViewModel : ObservableObject
             IsBusy = false;
         }
 
-        CloseRequested?.Invoke();
+        if (!RequiresCleanupAcknowledgment)
+        {
+            CloseRequested?.Invoke();
+        }
     }
 
     [RelayCommand(CanExecute = nameof(IsBusy))]

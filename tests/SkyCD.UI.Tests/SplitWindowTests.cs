@@ -179,7 +179,8 @@ public sealed class SplitWindowTests
             Assert.Equal(scaling, window.RenderScaling);
             var branding = Assert.Single(editor.GetVisualDescendants().OfType<WizardBrandPanel>());
             Assert.True(branding.Bounds.Width > 0);
-            var cancel = Assert.Single(editor.GetVisualDescendants().OfType<Button>(), button => button.IsCancel);
+            var cancel = Assert.Single(editor.GetVisualDescendants().OfType<Button>(), button =>
+                button.IsCancel && button.IsEffectivelyVisible);
             var firstCancelPosition = cancel.TranslatePoint(default, window);
             var firstAction = Assert.Single(editor.GetVisualDescendants().OfType<Button>(), button =>
                 button.IsDefault && button.IsEffectivelyVisible);
@@ -570,7 +571,11 @@ public sealed class SplitWindowTests
     private static void PressEnter(Window window)
     {
         window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
-        window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
+        if (window.IsVisible)
+        {
+            window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
+        }
+
         Dispatcher.UIThread.RunJobs();
     }
 
@@ -918,6 +923,56 @@ public sealed class SplitWindowTests
             Assert.Contains(firstPart, feedback.Text);
             Assert.Contains(retryFirstPart, feedback.Text);
             Assert.Equal([firstPart, retryFirstPart], Directory.GetFiles(output).Order());
+
+            pattern.Text = "completed-{n}.json";
+            bool? acknowledgmentRequiredWhenIdle = null;
+            viewModel.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(SplitDialogViewModel.IsBusy) && !viewModel.IsBusy)
+                {
+                    acknowledgmentRequiredWhenIdle = viewModel.RequiresCleanupAcknowledgment;
+                }
+            };
+            await viewModel.SplitCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(5));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(window.IsVisible);
+            Assert.True(viewModel.RequiresCleanupAcknowledgment);
+            Assert.True(acknowledgmentRequiredWhenIdle);
+            Assert.NotNull(viewModel.OutcomeMessage);
+            Assert.Equal(viewModel.OutcomeMessage, viewModel.StatusText);
+            Assert.False(viewModel.SplitCommand.CanExecute(null));
+            Assert.False(split.IsEffectivelyVisible);
+            Assert.True(feedback.IsEffectivelyVisible);
+            Assert.Same(feedback, window.FocusManager?.GetFocusedElement());
+            Assert.Contains(firstPart, feedback.Text);
+            Assert.Contains(retryFirstPart, feedback.Text);
+            var expectedFiles = new[]
+            {
+                Path.Combine(output, "completed-1.json"), Path.Combine(output, "completed-2.json"),
+                firstPart, retryFirstPart
+            };
+            Assert.Equal(expectedFiles, Directory.GetFiles(output).Order());
+
+            await viewModel.SplitCommand.ExecuteAsync(null);
+            Assert.Equal(expectedFiles, Directory.GetFiles(output).Order());
+            Assert.Equal(viewModel.OutcomeMessage, viewModel.StatusText);
+
+            PressKey(PhysicalKey.Tab, RawInputModifiers.None);
+            var close = editor.FindControl<Button>("DismissButton")!;
+            Assert.Same(close, window.FocusManager?.GetFocusedElement());
+            Assert.Equal(cultureName == "lt" ? "Uždaryti" : "Close", close.Content);
+            if (cultureName == "lt")
+            {
+                window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+                Dispatcher.UIThread.RunJobs();
+            }
+            else
+            {
+                PressEnter(window);
+            }
+
+            Assert.False(window.IsVisible);
 
             void PressKey(PhysicalKey key, RawInputModifiers modifiers)
             {
