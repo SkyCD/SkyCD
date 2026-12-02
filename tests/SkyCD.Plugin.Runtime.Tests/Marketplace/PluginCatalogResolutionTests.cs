@@ -186,6 +186,41 @@ public sealed class PluginCatalogResolutionTests
             packages["SkyCD.Plugin.Linux"].Releases[0].Compatibility.Reason);
     }
 
+    [Theory]
+    [InlineData("win-x64", "win-arm64", false)]
+    [InlineData("win-arm64", "win-x64", false)]
+    [InlineData("osx-arm64", "osx-x64", false)]
+    [InlineData("linux-x64", "linux-arm64", false)]
+    [InlineData("linux-x64", "linux-musl-x64", false)]
+    [InlineData("win-x64", "win-x64", true)]
+    [InlineData("WIN-X64", "win-x64", true)]
+    [InlineData("win", "win-arm64", true)]
+    [InlineData("osx", "osx-x64", true)]
+    [InlineData("linux", "linux-musl-x64", true)]
+    [InlineData("linux", "win-x64", false)]
+    public async Task RuntimeSpecificPlatformsRequireAnExactMatch(string platform, string runtime, bool compatible)
+    {
+        var (catalog, feed) = PluginCatalogFixture.Create(options => options with { RuntimeIdentifier = runtime });
+        feed.Serve(PluginCatalogFixture.CatalogUrl, PluginCatalogFixture.Catalog(PluginCatalogFixture.SourceAUri));
+        feed.ServeNuGetFeed(PluginCatalogFixture.FeedA, PluginCatalogFixture.FeedABase,
+            ("SkyCD.Plugin.Native", ["1.0.0"]));
+        feed.Serve(PluginCatalogFixture.SourceAUri, PluginCatalogFixture.Manifest(PluginCatalogFixture.FeedA,
+            PluginCatalogFixture.Package("SkyCD.Plugin.Native",
+                PluginCatalogFixture.Release("1.0.0", platforms: PluginCatalogFixture.Platforms(platform)))));
+        using var _ = catalog;
+
+        var snapshot = (await catalog.GetCatalogAsync()).Snapshot;
+        var package = Assert.Single(snapshot.Packages);
+
+        Assert.Equal(compatible, package.BestRelease is not null);
+        Assert.Equal(compatible, snapshot.BestReleases.Count == 1);
+        if (!compatible)
+        {
+            Assert.Equal(PluginReleaseIncompatibility.PlatformMismatch,
+                Assert.Single(package.Releases).Compatibility.Reason);
+        }
+    }
+
     [Fact]
     public async Task ReleaseMissingFromTheFeedIsUnavailable()
     {

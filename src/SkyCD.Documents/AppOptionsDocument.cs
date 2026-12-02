@@ -35,6 +35,8 @@ public sealed class AppOptionsDocument
 
     public System.Collections.Generic.List<string> BottomToolbarIds { get; set; } = [];
 
+    public System.Collections.Generic.List<ToolbarPositionDocument> ToolbarPositions { get; set; } = [];
+
     public System.Collections.Generic.List<PluginToolbarLayoutDocument> PluginToolbarLayouts { get; set; } = [];
 
     public string PluginPath { get; set; } = string.Empty;

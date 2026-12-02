@@ -36,10 +36,15 @@ public static class SplitKeys
     public const string ValidationFeedback = Prefix + "ValidationFeedback";
     public const string OutputFolderInvalid = Prefix + "OutputFolderInvalid";
     public const string OutputFolderUnavailable = Prefix + "OutputFolderUnavailable";
+    public const string FolderPickerUnavailable = Prefix + "FolderPickerUnavailable";
+    public const string FolderPickerNotLocal = Prefix + "FolderPickerNotLocal";
     public const string OutputConflict = Prefix + "OutputConflict";
     public const string PatternExtensionMismatch = Prefix + "PatternExtensionMismatch";
     public const string PatternInvalid = Prefix + "PatternInvalid";
     public const string ProgressStatus = Prefix + "ProgressStatus";
+    public const string LossWarningTitle = Prefix + "LossWarningTitle";
+    public const string HierarchyWarning = Prefix + "HierarchyWarning";
+    public const string FormatLossWarning = Prefix + "FormatLossWarning";
     public const string Planning = Prefix + "Planning";
     public const string Outcome = Prefix + "Outcome";
     public const string Cancelled = Prefix + "Cancelled";

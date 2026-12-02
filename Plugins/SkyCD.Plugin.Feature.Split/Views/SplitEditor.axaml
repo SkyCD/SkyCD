@@ -84,7 +84,8 @@
             </ScrollViewer>
         </Grid>
         <StackPanel Grid.Row="1" Margin="{DynamicResource SkyInsetSm}" Spacing="{DynamicResource SkySpaceXs}">
-            <ProgressBar IsVisible="{Binding IsBusy}" Value="{Binding ProgressPercent}"
+            <ProgressBar AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Progress}}"
+                         IsVisible="{Binding IsBusy}" Value="{Binding ProgressPercent}"
                          IsIndeterminate="{Binding IsPlanning}" />
             <TextBlock IsVisible="{Binding StatusText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
                        Text="{Binding StatusText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
