@@ -23,6 +23,7 @@ public static class CatalogScopeDataService
         IReadOnlyList<TagDocument> tags,
         IReadOnlyList<ScanExclusionRuleDocument> scanRules,
         IReadOnlyList<AiScanExclusionDocument> aiExclusions,
+        IReadOnlyList<LocationDocument> locations,
         IEnumerable<ICatalogAuxiliaryDataProvider> auxiliaryProviders)
     {
         var items = new List<FileFormatDataLossItem>();
@@ -34,6 +35,13 @@ public static class CatalogScopeDataService
                 "virtualCollections",
                 collections.Count,
                 Sample(collections.Select(static collection => collection.Name))));
+        }
+
+        if (locations.Count > 0)
+        {
+            items.Add(new FileFormatDataLossItem(
+                "locations", "locationDefinitions", locations.Count,
+                Sample(locations.Select(static location => location.Name))));
         }
 
         if (tags.Count > 0)

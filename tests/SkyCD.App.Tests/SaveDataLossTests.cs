@@ -56,8 +56,8 @@ public sealed class SaveDataLossTests
     [InlineData("skycd-md", ".md", "status|property:custom-property|property:Path", false)]
     [InlineData("skycd-txt-list", ".txt",
         "id|parentId|status|property:custom-property|property:Path", false)]
-    [InlineData("skycd-xml-catalog", ".xml", "property:custom-property|property:Path", false)]
-    [InlineData("skycd-xml-list", ".xml", "id|parentId|property:custom-property|property:Path", false)]
+    [InlineData("skycd-xml-catalog", ".xml", "", false)]
+    [InlineData("skycd-xml-list", ".xml", "id|parentId", false)]
     public async Task DeclaredLoss_MatchesWhatTheWriterActuallyDrops(string formatId, string extension,
         string expectedLostText, bool preservesCatalogScope)
     {
@@ -110,6 +110,37 @@ public sealed class SaveDataLossTests
         {
             Assert.DoesNotContain("Wishlist", text);
         }
+    }
+
+    [Fact]
+    public async Task NativeJsonSaveWarnsAboutLocationDefinitionLoss()
+    {
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("catalog.json");
+        var service = new CatalogSaveService(new FileFormatManager([new JsonCatalogPlugin()]));
+        var locations = new[] { new LocationDocument { Id = "shelf", Name = "Shelf A" } };
+        var scope = CatalogScopeDataService.Collect([], [], [], [], [], locations, []);
+        var entry = new CatalogDocument
+        {
+            Id = "disc",
+            Name = "Disc",
+            Type = CatalogDocumentType.Media,
+            Properties = new PropertiesCollection { ["LocationId"] = "shelf" }
+        };
+        CatalogSavePreview? warning = null;
+
+        var saved = await service.SaveAsync(target, [entry], scope, preview =>
+        {
+            warning = preview;
+            return Task.FromResult(false);
+        });
+
+        Assert.False(saved);
+        Assert.False(File.Exists(target));
+        Assert.NotNull(warning);
+        var lost = Assert.Single(warning.Items, item => item.Name == "locationDefinitions");
+        Assert.Equal(1, lost.AffectedCount);
+        Assert.Equal("Shelf A", lost.Sample);
     }
 
     [Theory]

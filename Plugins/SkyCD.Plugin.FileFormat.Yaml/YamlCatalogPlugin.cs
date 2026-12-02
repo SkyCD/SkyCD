@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.FileFormats;
@@ -17,6 +18,8 @@ namespace SkyCD.Plugin.FileFormat.Yaml;
 public sealed class YamlCatalogPlugin : IFileFormatPluginCapability, IDataLossAwareFileFormatCapability
 {
     private const string SchemaVersion = "skycd.catalog.v1";
+    private static readonly Encoding StrictUtf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true,
+        throwOnInvalidBytes: true);
 
     private static readonly IDeserializer Deserializer = new DeserializerBuilder()
         .WithNamingConvention(CamelCaseNamingConvention.Instance)
@@ -44,7 +47,7 @@ public sealed class YamlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
     {
         try
         {
-            using var reader = new StreamReader(request.Source, Encoding.UTF8, detectEncodingFromByteOrderMarks: true,
+            using var reader = new StreamReader(request.Source, StrictUtf8, detectEncodingFromByteOrderMarks: true,
                 leaveOpen: true);
             var yaml = await reader.ReadToEndAsync(cancellationToken);
 
@@ -78,6 +81,14 @@ public sealed class YamlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
             {
                 Success = true,
                 Payload = rows
+            };
+        }
+        catch (DecoderFallbackException)
+        {
+            return new FileFormatReadResult
+            {
+                Success = false,
+                Error = "YAML contains invalid UTF-8. Convert the source file to UTF-8 before importing."
             };
         }
         catch (Exception exception)
@@ -138,8 +149,13 @@ public sealed class YamlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
     {
         try
         {
-            var rows = request.Payload as List<Dictionary<string, object?>>
-                       ?? throw new InvalidOperationException("YAML payload must be a list of row dictionaries.");
+            var rows = request.Payload is JsonElement { ValueKind: JsonValueKind.Array } jsonRows
+                ? jsonRows.Deserialize<List<Dictionary<string, object?>>>()
+                : request.Payload as List<Dictionary<string, object?>>;
+            if (rows is null)
+            {
+                throw new InvalidOperationException("YAML payload must be a list of row dictionaries.");
+            }
 
             var orderedRows = rows
                 .Select(row => new SortedDictionary<string, string?>(StringComparer.Ordinal)

@@ -158,6 +158,38 @@ public class CsvCatalogPluginTests
     }
 
     [Fact]
+    public async Task ReadAndWriteAsync_PreservesMultilineNames()
+    {
+        const string name = "line one\nline two\r\nline three, \"quoted\".txt";
+        var service = CreateService();
+        await using var target = new MemoryStream();
+        var writeResult = await service.WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "skycd-csv",
+            Target = target,
+            Payload = new List<Dictionary<string, object?>>
+            {
+                new() { ["NodeId"] = "file", ["Kind"] = "file", ["Name"] = name, ["SizeBytes"] = 42 },
+                new() { ["NodeId"] = "next", ["Kind"] = "file", ["Name"] = "next.txt" }
+            }
+        });
+
+        Assert.True(writeResult.Success);
+        target.Position = 0;
+        var readResult = await service.ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "skycd-csv",
+            Source = target
+        });
+
+        Assert.True(readResult.Success);
+        var rows = Assert.IsType<List<Dictionary<string, object?>>>(readResult.Payload);
+        Assert.Collection(rows,
+            row => Assert.Equal(name, row["Name"]),
+            row => Assert.Equal("next.txt", row["Name"]));
+    }
+
+    [Fact]
     public async Task WriteAsync_AcceptsJsonArrayPayload()
     {
         var service = CreateService();

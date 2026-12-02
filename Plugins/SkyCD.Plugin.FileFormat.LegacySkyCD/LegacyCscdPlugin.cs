@@ -32,7 +32,7 @@ public sealed class LegacyCscdPlugin : IFileFormatPluginCapability, IDataLossAwa
     {
         try
         {
-            using var compressed = new DeflateStream(request.Source, CompressionMode.Decompress, leaveOpen: true);
+            using var compressed = new DeflateStream(new CscdCompressedInput(request.Source), CompressionMode.Decompress);
             using var reader = new StreamReader(compressed, Encoding.UTF8, leaveOpen: true);
             var catalog = new LegacyCscdCatalog();
             string? line;

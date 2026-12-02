@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.Runtime.Managers;
@@ -13,6 +14,43 @@ namespace SkyCD.Plugin.Host.Tests;
 
 public class YamlCatalogPluginTests
 {
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task ReadAsync_ValidatesUtf8WithOrWithoutBom(bool withBom, bool validUtf8)
+    {
+        const string catalog = """
+                               schemaVersion: skycd.catalog.v1
+                               payload:
+                                 - nodeId: 1
+                                   name: café.txt
+                               """;
+        var encoding = validUtf8 ? Encoding.UTF8 : Encoding.Latin1;
+        var bytes = (withBom ? Encoding.UTF8.GetPreamble() : []).Concat(encoding.GetBytes(catalog)).ToArray();
+        await using var source = new MemoryStream(bytes);
+
+        var result = await new YamlCatalogPlugin().ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "skycd-yaml",
+            Source = source
+        });
+
+        if (validUtf8)
+        {
+            Assert.True(result.Success, result.Error);
+            var row = Assert.Single(Assert.IsType<List<Dictionary<string, object?>>>(result.Payload));
+            Assert.Equal("café.txt", row["name"]);
+        }
+        else
+        {
+            Assert.False(result.Success);
+            Assert.Contains("invalid UTF-8", result.Error, StringComparison.Ordinal);
+            Assert.Null(result.Payload);
+        }
+    }
+
     [Theory]
     [InlineData("schemaVersion: skycd.catalog.v1\nschemaVersion: skycd.catalog.v1\npayload: []", "schemaVersion")]
     [InlineData("schemaVersion: skycd.catalog.v1\npayload:\n  - nodeId: '1'\n    name: First\n    name: Second", "name")]
@@ -194,6 +232,38 @@ public class YamlCatalogPluginTests
 
         var row = Assert.Single(Assert.IsType<List<Dictionary<string, object?>>>(read.Payload));
         Assert.Equal(name, row["name"]);
+    }
+
+    [Fact]
+    public async Task WriteAsync_RoundTripsNativeJsonRows()
+    {
+        var service = CreateService();
+        using var json = JsonDocument.Parse("""
+            [{"nodeId":"file","parentId":"","kind":"file","name":"File.txt","sizeBytes":42}]
+            """);
+        await using var target = new MemoryStream();
+        var write = await service.WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "skycd-yaml",
+            Target = target,
+            Payload = json.RootElement
+        });
+
+        Assert.True(write.Success, write.Error);
+        target.Position = 0;
+        var read = await service.ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "skycd-yaml",
+            Source = target
+        });
+
+        Assert.True(read.Success, read.Error);
+        var row = Assert.Single(Assert.IsType<List<Dictionary<string, object?>>>(read.Payload));
+        Assert.Equal("file", row["nodeId"]);
+        Assert.Equal("", row["parentId"]);
+        Assert.Equal("file", row["kind"]);
+        Assert.Equal("File.txt", row["name"]);
+        Assert.Equal("42", row["sizeBytes"]);
     }
 
     private static FileFormatManager CreateService()
