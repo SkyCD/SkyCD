@@ -36,6 +36,8 @@ public static class SplitKeys
     public const string ValidationFeedback = Prefix + "ValidationFeedback";
     public const string OutputFolderInvalid = Prefix + "OutputFolderInvalid";
     public const string OutputFolderUnavailable = Prefix + "OutputFolderUnavailable";
+    public const string FolderPickerUnavailable = Prefix + "FolderPickerUnavailable";
+    public const string FolderPickerNotLocal = Prefix + "FolderPickerNotLocal";
     public const string OutputConflict = Prefix + "OutputConflict";
     public const string PatternExtensionMismatch = Prefix + "PatternExtensionMismatch";
     public const string PatternInvalid = Prefix + "PatternInvalid";
