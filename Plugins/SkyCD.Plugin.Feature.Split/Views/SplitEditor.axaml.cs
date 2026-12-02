@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel;
+using System.IO;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -54,6 +55,7 @@ public partial class SplitEditor : UserControl
         if (boundViewModel is not null)
         {
             boundViewModel.CloseRequested -= CloseHostWindow;
+            boundViewModel.ValidationFailed -= FocusInvalidInput;
             boundViewModel.PropertyChanged -= OnStepChanged;
         }
 
@@ -61,6 +63,7 @@ public partial class SplitEditor : UserControl
         if (boundViewModel is not null)
         {
             boundViewModel.CloseRequested += CloseHostWindow;
+            boundViewModel.ValidationFailed += FocusInvalidInput;
             boundViewModel.PropertyChanged += OnStepChanged;
         }
     }
@@ -84,6 +87,22 @@ public partial class SplitEditor : UserControl
         }
     }
 
+    private void FocusInvalidInput(string field) => Dispatcher.UIThread.Post(() =>
+    {
+        Control? input = field switch
+        {
+            nameof(SplitDialogViewModel.EntriesPerPart) => EntriesInput,
+            nameof(SplitDialogViewModel.PartSize) => SizeInput,
+            nameof(SplitDialogViewModel.PartSizeUnit) => SizeUnitPicker,
+            nameof(SplitDialogViewModel.SelectedSplitFormat) => FormatPicker,
+            nameof(SplitDialogViewModel.OutputFolder) => OutputFolderInput,
+            nameof(SplitDialogViewModel.FileNamePattern) => PatternInput,
+            _ => null
+        };
+        input?.Focus();
+        input?.BringIntoView();
+    }, DispatcherPriority.Loaded);
+
     private async void OnBrowseClicked(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not SplitDialogViewModel viewModel)
@@ -97,10 +116,25 @@ public partial class SplitEditor : UserControl
             return;
         }
 
+        IStorageFolder? suggestedStartLocation = null;
+        var folder = viewModel.OutputFolder.Trim();
+        if (Directory.Exists(folder))
+        {
+            try
+            {
+                suggestedStartLocation = await picker.TryGetFolderFromPathAsync(Path.GetFullPath(folder));
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                // A provider that cannot resolve the current folder will open at its default location.
+            }
+        }
+
         var folders = await picker.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
             Title = LocalizationService.Current.Get(SplitKeys.OutputFolder),
-            AllowMultiple = false
+            AllowMultiple = false,
+            SuggestedStartLocation = suggestedStartLocation
         });
         if (folders.Count > 0 && folders[0].TryGetLocalPath() is { Length: > 0 } path)
         {

@@ -141,7 +141,15 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        Directory.CreateDirectory(outputFolder);
+        try
+        {
+            Directory.CreateDirectory(outputFolder);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new SplitOutputFolderException(outputFolder, exception);
+        }
+
         var written = new List<string>();
         try
         {

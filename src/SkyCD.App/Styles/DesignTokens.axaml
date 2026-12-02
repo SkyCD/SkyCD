@@ -9,6 +9,7 @@
     <x:Double x:Key="SkySpaceXxs">2</x:Double>
     <x:Double x:Key="SkySpaceXs">4</x:Double>
     <x:Double x:Key="SkyQuestionDialogWidth">480</x:Double>
+    <x:Double x:Key="SkyWizardErrorMaxHeight">68</x:Double>
     <x:Double x:Key="SkyQuestionDetailsHeight">240</x:Double>
     <x:Double x:Key="SkyCapturePreviewHeight">120</x:Double>
     <x:Double x:Key="SkyCapturePreviewWidth">180</x:Double>
