@@ -72,15 +72,16 @@ public sealed class CatalogSaveHostApi(
     public IReadOnlyList<FileFormatDataLossItem> CollectCatalogScopeItems()
     {
         var tags = ReadTags().Select(static tag => new TagDocument { Id = tag.Id, Name = tag.Name }).ToArray();
+        var locations = ReadLocations();
         var items = CatalogScopeDataService.Collect(
             ((VirtualCollectionDocumentRepository)repositories.For<VirtualCollectionDocument>()).GetOrdered(),
             ((StatusVariantDocumentRepository)repositories.For<StatusVariantDocument>()).GetOrdered(),
             tags,
             ((ScanExclusionRuleDocumentRepository)repositories.For<ScanExclusionRuleDocument>()).GetOrdered(),
             ((AiScanExclusionDocumentRepository)repositories.For<AiScanExclusionDocument>()).GetOrdered(),
-            repositories.For<LocationDocument>().GetAll(),
+            locations,
             pluginManager().GetCapabilities<ICatalogAuxiliaryDataProvider>());
-        return new CatalogScopeSnapshot(items.ToArray(), tags);
+        return new CatalogScopeSnapshot(items.ToArray(), tags, locations);
     }
 
     /// <inheritdoc />
@@ -95,7 +96,8 @@ public sealed class CatalogSaveHostApi(
         var documents = ResolveDocuments(entries);
         return formats().AssessDataLoss(
             formatId, fileName, CatalogSaveSnapshot.BuildEntries(documents),
-            CatalogSaveService.GetLossScopeItems(formatId, catalogScopeItems, ReadTags(catalogScopeItems)));
+            CatalogSaveService.GetLossScopeItems(formatId, catalogScopeItems, ReadTags(catalogScopeItems),
+                ReadLocations(catalogScopeItems)));
     }
 
     /// <inheritdoc />
@@ -142,20 +144,30 @@ public sealed class CatalogSaveHostApi(
     }
 
     private object BuildPayload(string formatId, IReadOnlyList<CatalogDocument> documents,
-        IReadOnlyList<CatalogEntry> entries, IReadOnlyList<FileFormatDataLossItem> catalogScopeItems) =>
-        CatalogSaveService.BuildPayload(formatId, CatalogSaveSnapshot.BuildStandaloneRows(formatId, documents, entries),
-            ReadTags(catalogScopeItems));
+        IReadOnlyList<CatalogEntry> entries, IReadOnlyList<FileFormatDataLossItem> catalogScopeItems)
+    {
+        var locations = ReadLocations(catalogScopeItems);
+        return CatalogSaveService.BuildPayload(formatId, CatalogSaveSnapshot.BuildStandaloneRows(formatId, documents, entries),
+            ReadTags(catalogScopeItems), locations.Count > 0 ? locations : null);
+    }
 
     private IReadOnlyList<TagDocument> ReadTags(IReadOnlyList<FileFormatDataLossItem>? catalogScopeItems = null) =>
         catalogScopeItems is CatalogScopeSnapshot snapshot
             ? snapshot.Tags
             : ((TagDocumentRepository)repositories.For<TagDocument>()).GetOrdered();
 
-    // Keep the tag definitions paired with the loss descriptors across measurement and the final write.
-    private sealed class CatalogScopeSnapshot(IList<FileFormatDataLossItem> items, IReadOnlyList<TagDocument> tags)
+    private IReadOnlyList<LocationDocument> ReadLocations(IReadOnlyList<FileFormatDataLossItem>? catalogScopeItems = null) =>
+        catalogScopeItems is CatalogScopeSnapshot snapshot
+            ? snapshot.Locations
+            : repositories.For<LocationDocument>().GetAll();
+
+    // Keep the definitions paired with the loss descriptors across measurement and the final write.
+    private sealed class CatalogScopeSnapshot(IList<FileFormatDataLossItem> items, IReadOnlyList<TagDocument> tags,
+        IReadOnlyList<LocationDocument> locations)
         : ReadOnlyCollection<FileFormatDataLossItem>(items)
     {
         public IReadOnlyList<TagDocument> Tags { get; } = tags;
+        public IReadOnlyList<LocationDocument> Locations { get; } = locations;
     }
 
     /// <summary>

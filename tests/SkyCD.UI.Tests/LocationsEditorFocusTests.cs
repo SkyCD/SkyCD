@@ -4,6 +4,7 @@ using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.Couchbase;
@@ -12,6 +13,7 @@ using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Feature.Locations.Views;
 using SkyCD.Presentation.Catalog;
 using SkyCD.TestSupport;
+using SkyCD.UI.Configuration;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -22,7 +24,7 @@ public sealed class LocationsEditorFocusTests
     [InlineData(1.0)]
     [InlineData(1.5)]
     [InlineData(2.0)]
-    public void AddMovesFocusIntoTheNewInlineEditorEvenBeyondTheRealizedRows(double scaling)
+    public void AddFocusesTheModalAndEscapeDiscardsChanges(double scaling)
     {
         using var sandbox = new TestWorkspace();
         using var database = new DatabaseManager();
@@ -50,17 +52,62 @@ public sealed class LocationsEditorFocusTests
             ControlAutomationPeer.CreatePeerForElement(add).GetProvider<IInvokeProvider>()!.Invoke();
             Dispatcher.UIThread.RunJobs();
 
-            var editor = Assert.IsType<TextBox>(window.FocusManager?.GetFocusedElement());
-            Assert.Same(vm.SelectedLocation, editor.DataContext);
-            Assert.True(vm.SelectedLocation!.IsEditing);
-            window.KeyTextInput("New shelf");
+            var dialog = Assert.IsType<LocationEditorWindow>(Assert.Single(window.OwnedWindows));
+            var editor = Assert.IsType<TextBox>(dialog.FocusManager?.GetFocusedElement());
+            Assert.Same(dialog.FindControl<TextBox>("NameInput"), editor);
+            dialog.KeyTextInput("New shelf");
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("New shelf", editor.Text);
+            Assert.Equal(30, vm.Locations.Count);
+
+            dialog.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
             Dispatcher.UIThread.RunJobs();
 
-            Assert.Equal("New shelf", vm.SelectedLocation.EditName);
+            Assert.Empty(window.OwnedWindows);
+            Assert.Equal(30, api.GetLocations().Count);
+            Assert.Same(add, window.FocusManager?.GetFocusedElement());
         }
         finally
         {
             window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void GeographicEditorCanSaveWithOrWithoutAnAvailableMap(bool hasCoordinates, bool mapAvailable)
+    {
+        var owner = new Window();
+        owner.Show();
+        var original = hasCoordinates
+            ? new LocationGeography("Vilnius", 54.6872, 25.2797)
+            : new LocationGeography("Vilnius", null, null);
+        LocationGeography? saved = null;
+        var dialog = new LocationEditorWindow("Archive", original, (_, details) =>
+        {
+            saved = details;
+            return null;
+        }, mapAvailable ? null : () => null);
+
+        try
+        {
+            _ = dialog.ShowDialog(owner);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(mapAvailable, dialog.FindControl<Control>("MapPanel")!.IsVisible);
+            Assert.Equal(!mapAvailable, dialog.FindControl<TextBlock>("MapStatus")!.IsVisible);
+            Assert.Equal(hasCoordinates, dialog.FindControl<Button>("OpenMapButton")!.IsVisible);
+            dialog.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(original, saved);
+            Assert.Empty(owner.OwnedWindows);
+        }
+        finally
+        {
+            owner.Close();
         }
     }
 }

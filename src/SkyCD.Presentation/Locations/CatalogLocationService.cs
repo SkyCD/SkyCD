@@ -37,6 +37,11 @@ public sealed class CatalogLocationService(
 
     public LocationDocument CreateLocation(string name) => locationRepository.CreateLocation(name);
 
+    internal LocationDocument GetLocation(string locationId) =>
+        locationRepository.Get(locationId) ?? throw new LocationNotFoundException(locationId);
+
+    internal void SaveLocation(LocationDocument location) => locationRepository.Save(location.Id, location);
+
     /// <summary>
     /// Returns an existing location with the given name or creates one. Used by importers that map a
     /// source-specific location string into the location model.
@@ -60,7 +65,7 @@ public sealed class CatalogLocationService(
             throw new LocationNameRequiredException();
         }
 
-        var location = locationRepository.Get(locationId) ?? throw new LocationNotFoundException(locationId);
+        var location = GetLocation(locationId);
         var trimmed = newName.Trim();
         var duplicate = locationRepository.FindByName(trimmed);
         if (duplicate is not null && !string.Equals(duplicate.Id, locationId, StringComparison.Ordinal))
@@ -74,7 +79,7 @@ public sealed class CatalogLocationService(
         }
 
         location.Name = trimmed;
-        locationRepository.Save(location.Id, location);
+        SaveLocation(location);
     }
 
     /// <summary>
