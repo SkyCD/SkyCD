@@ -59,6 +59,24 @@ public class CsvCatalogPluginTests
     }
 
     [Fact]
+    public async Task ReadAsync_SkipsBlankLinesBeforeHeader()
+    {
+        var service = CreateService();
+        const string text = "\r\n \t\r\nNodeId,ParentId,Kind,Name,SizeBytes\r\n1,,folder,Movies,\r\n";
+        await using var source = new MemoryStream(Encoding.UTF8.GetBytes(text));
+
+        var result = await service.ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "skycd-csv",
+            Source = source
+        });
+
+        Assert.True(result.Success);
+        var rows = Assert.IsType<List<Dictionary<string, object?>>>(result.Payload);
+        Assert.Equal("Movies", Assert.Single(rows)["Name"]);
+    }
+
+    [Fact]
     public async Task ReadAndWriteAsync_PreservesHierarchyAndSizeFields()
     {
         var service = CreateService();
