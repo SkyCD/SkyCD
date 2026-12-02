@@ -35,8 +35,7 @@
                                 <TextBlock Text="{i18n:Translate {x:Static loc:SplitKeys.PartSize}}" />
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceXs}">
                                     <TextBox Name="SizeInput" Text="{Binding PartSize, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                             AutomationProperties.Name="{i18n:Translate {x:Static loc:SplitKeys.PartSize}}"
-                                             AutomationProperties.HelpText="{i18n:Translate {x:Static loc:SplitKeys.PartSizeHint}}" />
+                                             AutomationProperties.Name="{i18n:Translate {x:Static loc:SplitKeys.PartSize}}" />
                                     <ComboBox Name="SizeUnitPicker" Grid.Column="1" MinWidth="88"
                                               ItemsSource="{Binding SizeUnits}"
                                               SelectedItem="{Binding PartSizeUnit, Mode=TwoWay}"
@@ -75,8 +74,7 @@
                             <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
                                 <TextBlock Text="{i18n:Translate {x:Static loc:SplitKeys.FileNamePattern}}" />
                                 <TextBox Name="PatternInput" Text="{Binding FileNamePattern, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                         AutomationProperties.Name="{i18n:Translate {x:Static loc:SplitKeys.FileNamePattern}}"
-                                         AutomationProperties.HelpText="{i18n:Translate {x:Static loc:SplitKeys.PatternHint}}" />
+                                         AutomationProperties.Name="{i18n:Translate {x:Static loc:SplitKeys.FileNamePattern}}" />
                                 <TextBlock Text="{i18n:Translate {x:Static loc:SplitKeys.PatternHint}}"
                                            Classes="caption" TextWrapping="Wrap" />
                             </StackPanel>
