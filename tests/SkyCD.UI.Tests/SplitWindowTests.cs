@@ -12,6 +12,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Input.Raw;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -855,7 +856,7 @@ public sealed class SplitWindowTests
             var patternPeer = ControlAutomationPeer.CreatePeerForElement(pattern);
             var patternHint = localization.Get(SplitKeys.PatternHint);
             Assert.Equal(viewModel.ErrorText + Environment.NewLine + patternHint, patternPeer.GetHelpText());
-            var feedback = Assert.Single(editor.GetVisualDescendants().OfType<TextBlock>(), block =>
+            var feedback = Assert.Single(editor.GetVisualDescendants().OfType<SelectableTextBlock>(), block =>
                 block.IsEffectivelyVisible && block.Text == viewModel.FeedbackText);
             Assert.Contains(targetGuidance, feedback.Text);
             Assert.Contains(firstPart, feedback.Text);
@@ -869,6 +870,27 @@ public sealed class SplitWindowTests
             Assert.Equal(viewModel.CleanupWarning, feedback.Text);
             Assert.Contains(firstPart, feedback.Text);
             Assert.DoesNotContain(targetGuidance, feedback.Text);
+
+            PressKey(PhysicalKey.Tab, RawInputModifiers.None);
+            Assert.Same(feedback, window.FocusManager?.GetFocusedElement());
+            var hotkeys = Application.Current!.PlatformSettings!.HotkeyConfiguration;
+            PressKey(PhysicalKey.A, GetShortcutModifier(hotkeys.SelectAll[0]));
+            Assert.Equal(viewModel.CleanupWarning, feedback.SelectedText);
+
+            var clipboard = Assert.IsAssignableFrom<IClipboard>(window.Clipboard);
+            var priorClipboardText = await clipboard.TryGetTextAsync();
+            try
+            {
+                PressKey(PhysicalKey.C, GetShortcutModifier(hotkeys.Copy[0]));
+                Assert.Equal(viewModel.CleanupWarning, await clipboard.TryGetTextAsync());
+            }
+            finally
+            {
+                await clipboard.SetTextAsync(priorClipboardText);
+            }
+
+            PressKey(PhysicalKey.Tab, RawInputModifiers.Shift);
+            Assert.Same(pattern, window.FocusManager?.GetFocusedElement());
 
             pattern.Text = "cancel-{n}.json";
             var retry = viewModel.SplitCommand.ExecuteAsync(null);
@@ -896,6 +918,16 @@ public sealed class SplitWindowTests
             Assert.Contains(firstPart, feedback.Text);
             Assert.Contains(retryFirstPart, feedback.Text);
             Assert.Equal([firstPart, retryFirstPart], Directory.GetFiles(output).Order());
+
+            void PressKey(PhysicalKey key, RawInputModifiers modifiers)
+            {
+                window.KeyPressQwerty(key, modifiers);
+                window.KeyReleaseQwerty(key, modifiers);
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            static RawInputModifiers GetShortcutModifier(KeyGesture gesture) =>
+                gesture.KeyModifiers.HasFlag(KeyModifiers.Meta) ? RawInputModifiers.Meta : RawInputModifiers.Control;
         }
         finally
         {

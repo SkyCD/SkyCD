@@ -98,10 +98,11 @@
                        Text="{Binding StatusText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
             <ScrollViewer IsVisible="{Binding FeedbackText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
                           MaxHeight="{DynamicResource SkyWizardErrorMaxHeight}"
-                          HorizontalScrollBarVisibility="Disabled" Focusable="True"
+                          HorizontalScrollBarVisibility="Disabled" Focusable="True" IsTabStop="False"
                           AutomationProperties.Name="{i18n:Translate {x:Static loc:SplitKeys.ValidationFeedback}}">
-                <TextBlock Text="{Binding FeedbackText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"
-                           Foreground="{DynamicResource SkyErrorForeground}" />
+                <SelectableTextBlock Text="{Binding FeedbackText}" TextWrapping="Wrap" Focusable="True"
+                                     AutomationProperties.LiveSetting="Assertive"
+                                     Foreground="{DynamicResource SkyErrorForeground}" />
             </ScrollViewer>
         </StackPanel>
         <Border Grid.Row="2" Padding="{DynamicResource SkyInsetLg}" Background="{DynamicResource ThemeControlLowBrush}">
