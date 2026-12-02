@@ -117,7 +117,7 @@ The self-contained `linux-x64` Release package from `40fcede8` started on Ubuntu
 
 X11 reported a 1280 × 800 main window at (54, 96) on screen 0. The light-theme capture shows the menu, toolbar, catalog tree, details list, and status bar within the client area. The status shows the deletion of a synthetic Movies row during menu testing. Linux process file handles confirmed that the app used the disposable database. Open Catalog was disabled because the package had no readable catalog format plugin. [Linux main window under WSLg](../screenshots/2087-linux-wslg-startup.png)
 
-Adding the first-party JSON format plugin to the temporary deployment enabled Open Catalog. Clicking it opened the Linux picker at 1096 × 822 and (178, 117) on X11 screen 0. The picker received focus, and Escape closed it and returned focus to SkyCD. Accepting a file and checking picker behavior on other Linux desktops remain open.
+Adding the first-party JSON format plugin to the temporary deployment enabled Open Catalog. Clicking it opened the Linux picker at 1096 × 822 and (178, 117) on X11 screen 0. The picker received focus, and Escape closed it and returned focus to SkyCD. On a second pass, Ctrl+L exposed the location field. Enter left the picker open with the fixture path in the field. Clicking Open closed the picker, returned focus to SkyCD, and changed the window title to `SkyCD - qa-picker-catalog.json`, confirming that the app opened the selected synthetic JSON fixture. Picker behavior on other Linux desktops remains open.
 
 ## Earlier desktop and package evidence
 
