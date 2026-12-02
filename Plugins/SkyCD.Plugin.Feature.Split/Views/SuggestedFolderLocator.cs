@@ -13,7 +13,7 @@ internal static class SuggestedFolderLocator
         string? candidate;
         try
         {
-            candidate = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path.Trim()));
+            candidate = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
         }
         catch (Exception exception) when (exception is ArgumentException or IOException or NotSupportedException or UnauthorizedAccessException)
         {

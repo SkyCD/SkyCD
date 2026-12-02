@@ -30,6 +30,30 @@ public sealed class SuggestedFolderLocatorTests
     }
 
     [Fact]
+    public async Task ExistingAndMissingPathsPreserveTrailingSpaceInFolderNames()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            // The test requires two distinct paths under ordinary POSIX path handling.
+            return;
+        }
+
+        using var workspace = new TestWorkspace();
+        workspace.CreateDirectory("Parts");
+        var selected = workspace.CreateDirectory("Parts ");
+        var seen = new List<string>();
+        Task<string?> Resolve(string path)
+        {
+            seen.Add(path);
+            return Task.FromResult<string?>(path);
+        }
+
+        Assert.Equal(selected, await SuggestedFolderLocator.FindAsync(selected, Resolve));
+        Assert.Equal(selected, await SuggestedFolderLocator.FindAsync(Path.Combine(selected, "missing"), Resolve));
+        Assert.Equal([selected, selected], seen);
+    }
+
+    [Fact]
     public async Task ProviderDenialOrNullFallsBackAndCancellationPropagates()
     {
         using var workspace = new TestWorkspace();
