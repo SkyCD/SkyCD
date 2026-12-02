@@ -104,12 +104,28 @@ public sealed class LoansPluginGatingTests
         var plugin = new LoansPlugin();
         plugin.InitializeCatalogRepository(provider);
         plugin.OnCatalogLifecycle(CatalogLifecycle.Opened, provider.CatalogPath);
+        var features = new CatalogFeatureExtensionManager([plugin]);
+        var toolbar = Assert.Single(features.GetToolbars());
+        var commands = features.GetToolbarCommands(toolbar.Id);
+        var media = Entry with { Kind = CatalogEntryKind.Media };
+        var unloanedMedia = media with { Id = "unloaned" };
+        var lend = Assert.Single(commands, binding => binding.Button.CommandId == "skycd.loans.lend").Command;
+        var loanActions = commands.Where(binding => binding.Button.CommandId != lend.CommandId).ToArray();
+        Assert.Equal(2, loanActions.Length);
+        Assert.True(CatalogFeatureExtensionManager.CanExecute(lend, [media]));
+        Assert.All(loanActions, binding => Assert.False(CatalogFeatureExtensionManager.CanExecute(binding.Command, [media])));
+
         var outcome = await new CatalogImportExtensionManager([plugin])
             .RunAsync([Entry], TimeSpan.FromSeconds(5));
         Assert.Empty(outcome.Warnings);
         Assert.Equal(1, outcome.AffectedEntries);
 
-        var features = new CatalogFeatureExtensionManager([plugin]);
+        Assert.All(loanActions, binding =>
+        {
+            Assert.True(CatalogFeatureExtensionManager.CanExecute(binding.Command, [media]));
+            Assert.False(CatalogFeatureExtensionManager.CanExecute(binding.Command, [unloanedMedia]));
+            Assert.False(CatalogFeatureExtensionManager.CanExecute(binding.Command, [media, unloanedMedia]));
+        });
         var decoration = Assert.Single(features.GetDecorations([Entry]));
         Assert.Equal("book", decoration.EntryId);
         Assert.False(decoration.Attention);
@@ -152,8 +168,6 @@ public sealed class LoansPluginGatingTests
         var service = CatalogLoanService.Open(repository);
         service.CatalogPath = provider.CatalogPath!;
         var active = Assert.Single(service.GetHistory("book"));
-        var media = Entry with { Kind = CatalogEntryKind.Media };
-        var unloanedMedia = media with { Id = "unloaned" };
         var noActiveLoansShown = 0;
         Task ShowNoActiveLoans()
         {
@@ -173,6 +187,7 @@ public sealed class LoansPluginGatingTests
         Assert.True(await plugin.ReturnSelectedAsync(service, [media, unloanedMedia], () => Task.FromResult(true),
             ShowNoActiveLoans));
         Assert.Equal(0, noActiveLoansShown);
+        Assert.All(loanActions, binding => Assert.False(CatalogFeatureExtensionManager.CanExecute(binding.Command, [media])));
         Assert.Empty(features.GetDecorations([Entry]));
         Assert.Null(column.SelectValue(Entry));
 
@@ -190,18 +205,16 @@ public sealed class LoansPluginGatingTests
     [InlineData(CatalogEntryKind.Other, false)]
     [InlineData(CatalogEntryKind.Media, true)]
     [InlineData(CatalogEntryKind.Volume, true)]
-    public void LendingToolbarCommandsRequireEverySelectedEntryToBeLendable(CatalogEntryKind kind, bool expected)
+    public void LendToolbarCommandRequiresEverySelectedEntryToBeLendable(CatalogEntryKind kind, bool expected)
     {
         var manager = new CatalogFeatureExtensionManager([new LoansPlugin()]);
         var toolbar = Assert.Single(manager.GetToolbars());
         Assert.Equal(3, toolbar.Buttons.Count);
-        foreach (var button in toolbar.Buttons)
-        {
-            var command = Assert.Single(manager.GetEntryCommands(), item => item.CommandId == button.CommandId);
-            var selection = new[] { Entry with { Kind = CatalogEntryKind.Media }, Entry with { Kind = kind } };
-            Assert.Equal(expected, CatalogFeatureExtensionManager.CanExecute(command, selection));
-            Assert.False(CatalogFeatureExtensionManager.CanExecute(command, []));
-        }
+        var lend = Assert.Single(manager.GetToolbarCommands(toolbar.Id),
+            binding => binding.Button.CommandId == "skycd.loans.lend").Command;
+        var selection = new[] { Entry with { Kind = CatalogEntryKind.Media }, Entry with { Kind = kind } };
+        Assert.Equal(expected, CatalogFeatureExtensionManager.CanExecute(lend, selection));
+        Assert.False(CatalogFeatureExtensionManager.CanExecute(lend, []));
     }
 
     private static Database OpenDatabase(string directory) =>

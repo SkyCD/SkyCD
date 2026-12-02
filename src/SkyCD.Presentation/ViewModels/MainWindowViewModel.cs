@@ -1097,6 +1097,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         RefreshTreeNodes();
         RefreshBrowserItemsForSelection();
+        RefreshTopMenuState();
     }
 
     private void OnCatalogFeatureDetailsTabRequested(object? sender, EntryDetailsTabRequestEventArgs e)
