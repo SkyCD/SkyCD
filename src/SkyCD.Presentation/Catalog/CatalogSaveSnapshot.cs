@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.SDK.Capabilities.Catalog;
@@ -110,7 +111,7 @@ public static class CatalogSaveSnapshot
             {
                 if (value is not null)
                 {
-                    properties.TryAdd(key, value.ToString());
+                    properties.TryAdd(key, GetLossPropertyText(value));
                 }
             }
 
@@ -125,5 +126,22 @@ public static class CatalogSaveSnapshot
         }
 
         return entries;
+    }
+    private static string? GetLossPropertyText(object value)
+    {
+        if (value is JsonElement { ValueKind: JsonValueKind.String } element)
+        {
+            try
+            {
+                return element.GetString();
+            }
+            catch (InvalidOperationException)
+            {
+                // Capture an unpaired surrogate's raw escape for assessment instead of failing before warning.
+                return element.GetRawText();
+            }
+        }
+
+        return value.ToString();
     }
 }

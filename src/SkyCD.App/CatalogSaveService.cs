@@ -59,8 +59,9 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         {
             var entries = CatalogSaveSnapshot.BuildEntries(documents);
             var lossScopeItems = GetLossScopeItems(formatId, catalogScopeItems, tagDefinitions, locationDefinitions);
-            var formatLoss = formats.AssessDataLoss(formatId, System.IO.Path.GetFileName(path), entries, lossScopeItems);
-            var loss = formatLoss.Concat(collisionLoss).ToArray();
+            var loss = formats.AssessDataLoss(formatId, System.IO.Path.GetFileName(path), entries, lossScopeItems)
+                .Concat(LegacyAscdPropertyLoss.Assess(formatId, documents))
+                .Concat(collisionLoss).ToArray();
             if (loss.Length > 0)
             {
                 var displayName = formats.GetSaveFormats()
@@ -158,7 +159,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
     {
         if (!IsNativeJson(formatId) || (tagDefinitions is not { Count: > 0 } && locationDefinitions is null))
         {
-            return rows;
+            return LegacyAscdPropertyLoss.PrepareRows(formatId, rows);
         }
 
         var payload = new Dictionary<string, object?> { ["nodes"] = rows };
