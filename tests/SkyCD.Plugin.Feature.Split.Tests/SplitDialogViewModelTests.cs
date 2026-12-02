@@ -6,9 +6,12 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Documents;
 using SkyCD.Plugin.Feature.Split.Exceptions;
 using SkyCD.Plugin.Feature.Split.Models;
+using SkyCD.Plugin.Feature.Split.Parsing;
 using SkyCD.Plugin.Feature.Split.ViewModels;
+using SkyCD.Plugin.Feature.Split.Views;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -48,6 +51,61 @@ public class SplitDialogViewModelTests
         await viewModel.ChooseOutputFolderAsync(() => Task.FromResult<(bool, string?)>((true, "selected")));
         Assert.Equal("selected", viewModel.OutputFolder);
         Assert.Empty(viewModel.ErrorText);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SplitWritesOnlyToTheExactFolderWithTrailingSpace(bool usePicker)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            // The test requires two distinct paths under ordinary POSIX path handling.
+            return;
+        }
+
+        using var workspace = new TestWorkspace();
+        var sibling = workspace.CreateDirectory("Parts");
+        var selected = workspace.CreateDirectory("Parts ");
+        var catalog = new TestCatalog([new CatalogDocument { Id = "entry", Name = "readme.txt" }]);
+        var planner = new SplitPlanner(catalog.SaveHost);
+        var viewModel = new SplitDialogViewModel("catalog", 1, usePicker ? sibling : selected,
+            [Json], Json.FormatId, (request, progress, token) =>
+                planner.SplitAsync(catalog.Entries(), request, _ => Task.FromResult(true), progress, token));
+
+        if (usePicker)
+        {
+            await viewModel.ChooseOutputFolderAsync(() => Task.FromResult<(bool, string?)>((true, selected)));
+        }
+
+        Assert.Equal(selected, SplitEditor.GetExistingOutputFolder(viewModel.OutputFolder));
+        await viewModel.ChooseOutputFolderAsync(() => Task.FromResult<(bool, string?)>((false, null)));
+        Assert.Equal(selected, viewModel.OutputFolder);
+
+        viewModel.NextCommand.Execute(null);
+        await viewModel.SplitCommand.ExecuteAsync(null);
+
+        Assert.Empty(viewModel.ErrorText);
+        var part = Assert.Single(Directory.GetFiles(selected));
+        Assert.Contains("readme.txt", File.ReadAllText(part), StringComparison.Ordinal);
+        Assert.Empty(Directory.GetFileSystemEntries(sibling));
+    }
+
+    [Fact]
+    public async Task WhitespaceOnlyOutputFolderIsRejectedWithoutRunningSplit()
+    {
+        var calls = 0;
+        var viewModel = new SplitDialogViewModel("catalog", 1, " \t ", [Json], Json.FormatId, (_, _, _) =>
+        {
+            calls++;
+            return Task.FromResult(new SplitResult([], 0));
+        });
+
+        await viewModel.SplitCommand.ExecuteAsync(null);
+
+        Assert.Contains("output folder", viewModel.ErrorText, StringComparison.Ordinal);
+        Assert.Equal(0, calls);
+        Assert.Equal(" \t ", viewModel.OutputFolder);
     }
 
     [Fact]

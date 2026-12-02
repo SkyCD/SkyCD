@@ -274,8 +274,8 @@ public sealed partial class SplitDialogViewModel : ObservableObject
         }
 
         field = nameof(OutputFolder);
-        var folder = OutputFolder.Trim();
-        if (folder.Length == 0)
+        var folder = OutputFolder;
+        if (string.IsNullOrWhiteSpace(folder))
         {
             failure = LocalizationService.Current.Get(SplitKeys.OutputFolderRequired);
             return false;

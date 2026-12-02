@@ -166,12 +166,11 @@ public partial class SplitEditor : UserControl
                 }
 
                 IStorageFolder? suggestedStartLocation = null;
-                var folder = viewModel.OutputFolder.Trim();
-                if (Directory.Exists(folder))
+                if (GetExistingOutputFolder(viewModel.OutputFolder) is { } folder)
                 {
                     try
                     {
-                        suggestedStartLocation = await picker.TryGetFolderFromPathAsync(Path.GetFullPath(folder));
+                        suggestedStartLocation = await picker.TryGetFolderFromPathAsync(folder);
                     }
                     catch (Exception exception) when (exception is not OperationCanceledException)
                     {
@@ -215,6 +214,9 @@ public partial class SplitEditor : UserControl
             isPickingFolder = false;
         }
     }
+
+    internal static string? GetExistingOutputFolder(string path) =>
+        !string.IsNullOrWhiteSpace(path) && Directory.Exists(path) ? Path.GetFullPath(path) : null;
 
     private void OnCancelClicked(object? sender, RoutedEventArgs e) => CloseHostWindow();
 
