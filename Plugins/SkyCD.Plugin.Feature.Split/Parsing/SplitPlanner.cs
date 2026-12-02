@@ -76,6 +76,7 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(confirmLoss);
         cancellationToken.ThrowIfCancellationRequested();
+        var sourceEntries = entries;
         entries = OmitLegacyLibraryRoot(entries, request.FormatId);
         if (entries.Count == 0)
         {
@@ -90,7 +91,7 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
             .ConfigureAwait(false);
 
         cancellationToken.ThrowIfCancellationRequested();
-        var loss = saveHost.AssessDataLoss(request.FormatId, plans[0].FileName, entries, catalogScopeItems).ToList();
+        var loss = saveHost.AssessDataLoss(request.FormatId, plans[0].FileName, sourceEntries, catalogScopeItems).ToList();
         if (request.FormatId.ToLowerInvariant() is not ("legacy-scd" or "legacy-cscd" or "legacy-scd-binary"))
         {
             var sourceIds = entries.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);

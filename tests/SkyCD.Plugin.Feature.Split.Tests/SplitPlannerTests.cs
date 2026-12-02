@@ -163,6 +163,35 @@ public sealed class SplitPlannerTests
     }
 
     [Fact]
+    public async Task Split_WarnsAboutMetadataOnTheOmittedLegacyLibraryRoot()
+    {
+        using var workspace = new TestWorkspace();
+        var catalog = new TestCatalog([
+            new CatalogDocument
+            {
+                Id = "library",
+                Name = "Library",
+                Type = CatalogDocumentType.Folder,
+                Properties = new PropertiesCollection(new Dictionary<string, object?> { ["Note"] = "Keep this note" })
+            },
+            new CatalogDocument { Id = "file", ParentId = "library", Name = "readme.txt", Type = CatalogDocumentType.File }
+        ]);
+        var request = Request(workspace.Root, "part #N.scd", TestCatalog.LegacyFormatId, maxEntries: 10);
+        SplitDataLossPreview? preview = null;
+
+        var result = await Planner(catalog).SplitAsync(catalog.Entries(), request, loss =>
+        {
+            preview = loss;
+            return Task.FromResult(true);
+        });
+
+        Assert.NotNull(preview);
+        Assert.Contains(preview.Items, item => item.Category == FileFormatDataLossCategories.Entries &&
+            item.Name == FileFormatDataLossFields.PropertyKeyPrefix + "Note" && item.AffectedCount == 1);
+        Assert.Equal(1, result.TotalEntries);
+    }
+
+    [Fact]
     public async Task Split_HonoursTheSizeLimitAgainstTheWrittenFiles()
     {
         using var workspace = new TestWorkspace();
