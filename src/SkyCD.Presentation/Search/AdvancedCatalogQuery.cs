@@ -55,7 +55,10 @@ public sealed record CatalogQueryScope
 
     public bool IncludeDescendants { get; init; } = true;
 
-    /// <summary>Matches only direct children of the root, excluding the root itself.</summary>
+    /// <summary>
+    /// Matches only direct children of the root, excluding the root itself.
+    /// An empty <see cref="RootId"/> matches entries at the catalog root.
+    /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ImmediateChildrenOnly { get; init; }
 

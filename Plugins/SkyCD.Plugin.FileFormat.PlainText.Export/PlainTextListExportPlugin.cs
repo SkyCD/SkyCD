@@ -11,6 +11,7 @@ using SkyCD.Plugin.EncodingProfiles;
 using SkyCD.Plugin.ExportFormatting;
 using SkyCD.Plugin.FileFormat.PlainText.Export.Exceptions;
 using SkyCD.Plugin.FileFormat.PlainText.Export.Models;
+using Wcwidth;
 
 namespace SkyCD.Plugin.FileFormat.PlainText.Export;
 
@@ -226,7 +227,7 @@ public sealed class PlainTextListExportPlugin : IFileFormatPluginCapability, IDa
         {
             widths[i] = explicitWidths.TryGetValue(columns[i], out var configured)
                 ? configured
-                : Math.Max(1, Math.Min(maxWidth, Math.Max(columns[i].Length, measured[i])));
+                : Math.Max(1, Math.Min(maxWidth, Math.Max(MeasureCells(columns[i]), measured[i])));
         }
 
         if (export.IncludeHeader)
@@ -377,7 +378,7 @@ public sealed class PlainTextListExportPlugin : IFileFormatPluginCapability, IDa
             }
 
             var text = formatter.FormatPlain(ResolveValue(row, columns[i]), columns[i]) ?? string.Empty;
-            widths[i] = Math.Max(widths[i], text.Length);
+            widths[i] = Math.Max(widths[i], MeasureCells(text));
         }
     }
 
@@ -413,30 +414,47 @@ public sealed class PlainTextListExportPlugin : IFileFormatPluginCapability, IDa
         return null;
     }
 
-    private static string Pad(string text, int width, bool rightAlign) =>
-        rightAlign ? text.PadLeft(width) : text.PadRight(width);
+    private static string Pad(string text, int width, bool rightAlign)
+    {
+        var paddedLength = text.Length + Math.Max(0, width - MeasureCells(text));
+        return rightAlign ? text.PadLeft(paddedLength) : text.PadRight(paddedLength);
+    }
+
+    private static int MeasureCells(ReadOnlySpan<char> text)
+    {
+        var width = 0;
+        foreach (var rune in text.EnumerateRunes())
+        {
+            width += Math.Max(0, UnicodeCalculator.GetWidth(rune.Value));
+        }
+
+        return width;
+    }
 
     private static string JoinFixed(IEnumerable<string> fields) =>
         string.Join("  ", fields);
 
     private static string Truncate(string value, int maxWidth)
     {
-        if (value.Length <= maxWidth)
+        if (MeasureCells(value) <= maxWidth)
         {
             return value;
         }
 
         var limit = maxWidth - 1;
         var end = 0;
-        while (end < limit)
+        var width = 0;
+        while (end < value.Length)
         {
             var elementLength = StringInfo.GetNextTextElementLength(value.AsSpan(end));
-            if (elementLength > limit - end)
+            var elementWidth = MeasureCells(value.AsSpan(end, elementLength));
+            if (elementWidth > limit - width)
             {
                 break;
             }
 
             end += elementLength;
+            width += elementWidth;
         }
 
         return value[..end] + "…";

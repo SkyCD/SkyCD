@@ -267,7 +267,21 @@ public static class VCardCodec
             Comments = Clean(card.Note),
             WebPage = Clean(card.Url?.Value),
             Position = Clean(card.Title),
-            Company = company
+            Company = company,
+            VCardName = card.Name is { } name ? new BorrowerVCardName
+            {
+                FamilyName = Clean(name.FamilyName),
+                GivenName = Clean(name.GivenName),
+                AdditionalNames = Clean(name.AdditionalNames),
+                HonorificPrefix = Clean(name.HonorificPrefix),
+                HonorificSuffix = Clean(name.HonorificSuffix)
+            } : null,
+            VCardOrganization = card.Organization is { } organization ? new BorrowerVCardOrganization
+            {
+                Name = Clean(organization.Name),
+                PrimaryUnit = Clean(organization.PrimaryUnit),
+                SecondaryUnit = Clean(organization.SecondaryUnit)
+            } : null
         };
 
         foreach (var phone in card.PhoneNumbers)
@@ -296,6 +310,17 @@ public static class VCardCodec
         foreach (var address in card.Addresses)
         {
             contact.Address = AppendText(contact.Address, FormatAddress(address));
+            contact.VCardAddresses.Add(new BorrowerVCardAddress
+            {
+                PostOfficeBox = Clean(address.PostOfficeBox),
+                ApartmentOrSuiteNumber = Clean(address.ApartmentOrSuiteNumber),
+                StreetAddress = Clean(address.StreetAddress),
+                CityOrLocality = Clean(address.CityOrLocality),
+                StateOrProvinceOrRegion = Clean(address.StateOrProvinceOrRegion),
+                PostalOrZipCode = Clean(address.PostalOrZipCode),
+                Country = Clean(address.Country),
+                Type = (int)address.Type
+            });
         }
 
         foreach (var field in card.CustomFields)
@@ -322,23 +347,29 @@ public static class VCardCodec
         var card = new vCard(vCardVersion.v3)
         {
             FormattedName = NullIfEmpty(EncodeFormattedName(FirstNonEmpty(contact.DisplayName, contact.Name))),
-            Name = new Name(contact.Name, null, null, null, null),
+            Name = contact.VCardName is { } structuredName && HasStructuredName(structuredName)
+                ? new Name(structuredName.FamilyName, structuredName.GivenName, structuredName.AdditionalNames,
+                    structuredName.HonorificPrefix, structuredName.HonorificSuffix)
+                : new Name(contact.Name, null, null, null, null),
             Note = NullIfEmpty(contact.Comments),
             Title = NullIfEmpty(contact.Position),
             Url = string.IsNullOrWhiteSpace(contact.WebPage) ? null : new Url(contact.WebPage),
-            Organization = string.IsNullOrWhiteSpace(contact.Company)
-                ? null
-                : new Organization(contact.Company, null, null)
+            Organization = contact.VCardOrganization is { } structuredOrganization
+                ? new Organization(structuredOrganization.Name, structuredOrganization.PrimaryUnit,
+                    structuredOrganization.SecondaryUnit)
+                : string.IsNullOrWhiteSpace(contact.Company)
+                    ? null
+                    : new Organization(contact.Company, null, null)
         };
 
-        if (!string.IsNullOrWhiteSpace(contact.Phone))
+        foreach (var number in contact.Phone.Split(", ", StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
         {
-            card.PhoneNumbers.Add(new TelephoneNumber(contact.Phone, TelephoneNumberType.Voice));
+            card.PhoneNumbers.Add(new TelephoneNumber(number, TelephoneNumberType.Voice));
         }
 
-        if (!string.IsNullOrWhiteSpace(contact.Fax))
+        foreach (var number in contact.Fax.Split(", ", StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
         {
-            card.PhoneNumbers.Add(new TelephoneNumber(contact.Fax, TelephoneNumberType.Fax));
+            card.PhoneNumbers.Add(new TelephoneNumber(number, TelephoneNumberType.Fax));
         }
 
         foreach (var email in GetEmailValues(contact.Email))
@@ -346,7 +377,16 @@ public static class VCardCodec
             card.EmailAddresses.Add(new EmailAddress(email));
         }
 
-        if (!string.IsNullOrWhiteSpace(contact.Address))
+        if (contact.VCardAddresses.Count > 0)
+        {
+            foreach (var address in contact.VCardAddresses)
+            {
+                card.Addresses.Add(new Address(address.PostOfficeBox, address.ApartmentOrSuiteNumber,
+                    address.StreetAddress, address.CityOrLocality, address.StateOrProvinceOrRegion,
+                    address.PostalOrZipCode, address.Country, (AddressType)address.Type));
+            }
+        }
+        else if (!string.IsNullOrWhiteSpace(contact.Address))
         {
             card.Addresses.Add(new Address(string.Empty, string.Empty, contact.Address, string.Empty, string.Empty, string.Empty, string.Empty));
         }
@@ -393,8 +433,15 @@ public static class VCardCodec
             return string.Empty;
         }
 
-        return Join([value.HonorificPrefix, value.GivenName, value.FamilyName, value.HonorificSuffix], " ");
+        return Join([value.HonorificPrefix, value.GivenName, value.AdditionalNames, value.FamilyName, value.HonorificSuffix], " ");
     }
+
+    private static bool HasStructuredName(BorrowerVCardName name) =>
+        !string.IsNullOrWhiteSpace(name.FamilyName) ||
+        !string.IsNullOrWhiteSpace(name.GivenName) ||
+        !string.IsNullOrWhiteSpace(name.AdditionalNames) ||
+        !string.IsNullOrWhiteSpace(name.HonorificPrefix) ||
+        !string.IsNullOrWhiteSpace(name.HonorificSuffix);
 
     private static string FormatAddress(Address address) =>
         Join(

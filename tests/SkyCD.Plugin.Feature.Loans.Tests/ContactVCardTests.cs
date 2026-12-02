@@ -57,6 +57,29 @@ public sealed class ContactVCardTests
     }
 
     [Fact]
+    public void Write_ExportsMultiplePhoneAndFaxNumbersAsSeparateProperties()
+    {
+        const string input = """
+            BEGIN:VCARD
+            VERSION:3.0
+            N:Doe;Jane;;;
+            FN:Jane Doe
+            TEL;TYPE=WORK,VOICE:+1 555 0100
+            TEL;TYPE=HOME,VOICE:+1 555 0199
+            TEL;TYPE=FAX:+1 555 0101
+            TEL;TYPE=FAX:+1 555 0102
+            END:VCARD
+            """;
+
+        var exported = VCardCodec.Write([Assert.Single(VCardCodec.Parse(input))]);
+        var telephoneLines = exported.Split('\n').Select(line => line.TrimEnd('\r'))
+            .Where(line => line.StartsWith("TEL;")).ToArray();
+
+        Assert.Equal(["TEL;TYPE=voice:+1 555 0100", "TEL;TYPE=voice:+1 555 0199",
+            "TEL;TYPE=fax:+1 555 0101", "TEL;TYPE=fax:+1 555 0102"], telephoneLines);
+    }
+
+    [Fact]
     public void Parse_PreservesTelephoneUriExtensions()
     {
         const string input = """
@@ -97,7 +120,7 @@ public sealed class ContactVCardTests
 
         var contact = Assert.Single(VCardCodec.Parse(text));
 
-        Assert.Equal("Dr. Jane Doe", contact.Name);
+        Assert.Equal("Dr. Jane Q. Doe", contact.Name);
         Assert.Equal("Dr. Jane Doe", contact.DisplayName);
         Assert.Equal("Example Inc", contact.Company);
         Assert.Equal("CTO", contact.Position);
@@ -108,6 +131,19 @@ public sealed class ContactVCardTests
         Assert.Equal("xmpp:jane@example.com", contact.Messenger);
         Assert.Equal("1 Main St, Springfield, IL, 62701, USA", contact.Address);
         Assert.Equal("Met at conference\nFollow up", contact.Comments);
+    }
+
+    [Fact]
+    public void WriteAndParse_PreservesAdditionalNamesSeparatelyFromDisplayName()
+    {
+        const string input = "BEGIN:VCARD\r\nVERSION:3.0\r\nN:Doe;Jane;Quinn;;\r\nFN:Jane Q. Doe\r\nEND:VCARD";
+        var contact = Assert.Single(VCardCodec.Parse(input));
+        Assert.Equal("Jane Quinn Doe", contact.Name);
+        Assert.Equal("Jane Q. Doe", contact.DisplayName);
+
+        var reimported = Assert.Single(VCardCodec.Parse(VCardCodec.Write([contact])));
+        Assert.Equal(contact.Name, reimported.Name);
+        Assert.Equal(contact.DisplayName, reimported.DisplayName);
     }
 
     [Fact]
@@ -197,6 +233,24 @@ public sealed class ContactVCardTests
 
         Assert.Equal("José Silva", contact.Name);
         Assert.Equal("Long note", contact.Comments);
+    }
+
+    [Theory]
+    [InlineData("EMAIL")]
+    [InlineData("item1.EMAIL")]
+    public void Parse_PreservesEmailWhenAParameterContainsADot(string property)
+    {
+        var text = $"""
+                    BEGIN:VCARD
+                    VERSION:3.0
+                    FN:Jane Doe
+                    {property};TYPE=INTERNET;X-LABEL=work.example:jane@example.com
+                    END:VCARD
+                    """;
+
+        var contact = Assert.Single(VCardCodec.Parse(text));
+
+        Assert.Equal("jane@example.com", contact.Email);
     }
 
     [Fact]

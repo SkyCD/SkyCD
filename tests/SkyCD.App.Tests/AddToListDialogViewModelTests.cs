@@ -489,7 +489,7 @@ public class AddToListDialogViewModelTests
         Assert.Null(vm.InternetAddressValidationMessage);
         Assert.Null(vm.InternetPathValidationMessage);
 
-        vm.InternetCredentials.FtpAuthenticationIndex = 1;
+        vm.InternetCredentials.AnonymousAuthenticationIndex = 1;
         Assert.Null(vm.InternetCredentialsValidationMessage);
     }
 
@@ -518,7 +518,7 @@ public class AddToListDialogViewModelTests
         Assert.Equal("example.com", vm.InternetHost);
         Assert.Empty(vm.InternetPort);
         Assert.Equal(port.ToString(System.Globalization.CultureInfo.InvariantCulture), vm.SuggestedInternetPort);
-        Assert.Equal(scheme is "ftp" or "ftps", vm.InternetCredentials.IsAnonymousAvailable);
+        Assert.Equal(scheme is "ftp" or "ftps" or "webdav" or "webdavs", vm.InternetCredentials.IsAnonymousAvailable);
         Assert.Equal("/share/my folder%20?", vm.InternetPath);
         var options = vm.CreateInternetScanOptions("target-id");
         Assert.Equal("target-id", options.TargetParentId);
@@ -577,7 +577,9 @@ public class AddToListDialogViewModelTests
     [Theory]
     [InlineData("ftp")]
     [InlineData("ftps")]
-    public void InternetSource_FtpAuthenticationSelectionUpdatesScanCredentials(string scheme)
+    [InlineData("webdav")]
+    [InlineData("webdavs")]
+    public void InternetSource_AnonymousAuthenticationSelectionUpdatesScanCredentials(string scheme)
     {
         using var vm = new AddToListDialogViewModel(new FakeDriveProvider([]), AddToListSourceMode.Internet)
         {
@@ -587,21 +589,41 @@ public class AddToListDialogViewModelTests
 
         var credentials = vm.InternetCredentials;
         Assert.False(vm.CanConfirm);
-        credentials.FtpAuthenticationIndex = 1;
+        credentials.AnonymousAuthenticationIndex = 1;
         Assert.True(vm.CanConfirm);
         Assert.False(credentials.IsCredentialEntryEnabled);
         Assert.True(vm.CreateInternetScanOptions(null).Anonymous);
 
         Assert.Null(vm.FillInternetFromUrl($"{scheme}://alice:secret@example.com/"));
-        Assert.Equal(0, credentials.FtpAuthenticationIndex);
+        Assert.Equal(0, credentials.AnonymousAuthenticationIndex);
         Assert.True(credentials.IsCredentialEntryEnabled);
         Assert.True(vm.CanConfirm);
         Assert.False(vm.CreateInternetScanOptions(null).Anonymous);
 
-        credentials.FtpAuthenticationIndex = 1;
+        credentials.AnonymousAuthenticationIndex = 1;
         var anonymousOptions = vm.CreateInternetScanOptions(null);
         Assert.Null(anonymousOptions.Username);
         Assert.Null(anonymousOptions.Password);
+    }
+
+    [Theory]
+    [InlineData("webdav")]
+    [InlineData("webdavs")]
+    public void InternetSource_PastingCredentialFreeWebDavAddressSelectsAnonymousAccess(string scheme)
+    {
+        using var vm = new AddToListDialogViewModel(new FakeDriveProvider([]), AddToListSourceMode.Internet);
+
+        Assert.Null(vm.FillInternetFromUrl($"{scheme}://example.com/public/"));
+
+        Assert.Equal(scheme, vm.InternetProtocol);
+        Assert.True(vm.InternetCredentials.IsAnonymousAvailable);
+        Assert.True(vm.InternetCredentials.UseAnonymous);
+        Assert.True(vm.CanConfirm);
+
+        var options = vm.CreateInternetScanOptions("target-id");
+        Assert.True(options.Anonymous);
+        Assert.Null(options.Username);
+        Assert.Null(options.Password);
     }
 
     [Fact]

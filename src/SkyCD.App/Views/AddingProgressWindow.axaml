@@ -133,7 +133,9 @@
             <!-- One progress bar, captioned by the current stage -->
             <StackPanel Grid.Row="2" Spacing="{DynamicResource SkySpaceXs}">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                    <TextBlock Text="{Binding StageCaptionText}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding ProgressAnnouncement}"
+                               AutomationProperties.LiveSetting="Polite"
+                               TextTrimming="CharacterEllipsis" />
                     <TextBlock Grid.Column="1"
                                Text="{Binding OverallProgressText}"
                                Foreground="{DynamicResource ThemeForegroundLowBrush}" />
@@ -142,6 +144,8 @@
                              Maximum="100"
                              Value="{Binding OverallProgressValue}"
                              IsIndeterminate="{Binding IsOverallIndeterminate}"
+                             AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Progress}}"
+                             AutomationProperties.HelpText="{Binding StageCaptionText}"
                              Height="14" />
             </StackPanel>
 
@@ -209,6 +213,7 @@
                                                    VerticalAlignment="Top" />
                                         <TextBlock Grid.Column="1"
                                                    Text="{Binding LevelGlyph}"
+                                                   AutomationProperties.Name="{Binding LevelAutomationName}"
                                                    FontFamily="Cascadia Code,Consolas,Courier New,monospace"
                                                    FontSize="{DynamicResource SkyFontSecondary}"
                                                    Width="{DynamicResource SkyIconSize}"

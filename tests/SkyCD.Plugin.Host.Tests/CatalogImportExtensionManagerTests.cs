@@ -23,24 +23,10 @@ public class CatalogImportExtensionManagerTests
         var bad = new FakeImportCapability(throws: true);
 
         var manager = new CatalogImportExtensionManager([ok, none, bad]);
-        var result = await manager.RunAsync(Entries(), TimeSpan.FromSeconds(1));
+        var result = await manager.RunAsync(Entries(), Timeout.InfiniteTimeSpan);
 
         Assert.Equal(new[] { "warn-a" }, result.Warnings.ToArray());
         Assert.Equal(1, result.AffectedEntries);
-    }
-
-    [Fact]
-    public async Task RunAsync_TimesOutSlowPluginAndContinues()
-    {
-        var slow = new FakeImportCapability(new ImportOutcome(["late"], 99), delayMs: 5000);
-        var fast = new FakeImportCapability(new ImportOutcome(["fast"], 2));
-
-        var manager = new CatalogImportExtensionManager([slow, fast]);
-        var result = await manager.RunAsync(Entries(), TimeSpan.FromMilliseconds(50));
-
-        Assert.DoesNotContain("late", result.Warnings);
-        Assert.Contains("fast", result.Warnings);
-        Assert.Equal(2, result.AffectedEntries);
     }
 
     [Theory]
@@ -59,7 +45,8 @@ public class CatalogImportExtensionManagerTests
                 : pending.Task;
         });
         var fast = new FakeImportCapability(new ImportOutcome(["fast"], 2));
-        var manager = new CatalogImportExtensionManager([slow, fast]);
+        var clock = new ManualTimeoutProvider();
+        var manager = new CatalogImportExtensionManager([slow, fast], clock);
 
         void Capture(PluginFailure failure)
         {
@@ -72,8 +59,9 @@ public class CatalogImportExtensionManagerTests
         PluginFailure.Reported += Capture;
         try
         {
-            var run = Task.Run(() => manager.RunAsync(Entries(), TimeSpan.FromMilliseconds(250)));
+            var run = Task.Run(() => manager.RunAsync(Entries(), TimeSpan.FromSeconds(30)));
             await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.True(clock.FirstTimer!.Change(TimeSpan.Zero, Timeout.InfiniteTimeSpan));
             var result = await run.WaitAsync(TimeSpan.FromSeconds(5));
 
             Assert.False(pending.Task.IsCompleted);
@@ -130,23 +118,31 @@ public class CatalogImportExtensionManagerTests
             callback(cancellationToken);
     }
 
-    private sealed class FakeImportCapability(ImportOutcome? outcome = null, int delayMs = 0, bool throws = false)
+    private sealed class ManualTimeoutProvider : TimeProvider
+    {
+        public ITimer? FirstTimer { get; private set; }
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            // Each hook gets its own timer. Only the test can arm the first hook's timeout.
+            var timer = base.CreateTimer(callback, state, Timeout.InfiniteTimeSpan, period);
+            FirstTimer ??= timer;
+            return timer;
+        }
+    }
+
+    private sealed class FakeImportCapability(ImportOutcome? outcome = null, bool throws = false)
         : ICatalogImportPluginCapability
     {
-        public async Task<ImportOutcome?> OnEntriesImportedAsync(
+        public Task<ImportOutcome?> OnEntriesImportedAsync(
             IReadOnlyList<CatalogEntry> entries, CancellationToken cancellationToken = default)
         {
-            if (delayMs > 0)
-            {
-                await Task.Delay(delayMs, cancellationToken).ConfigureAwait(false);
-            }
-
             if (throws)
             {
                 throw new InvalidOperationException("boom");
             }
 
-            return outcome;
+            return Task.FromResult(outcome);
         }
     }
 }

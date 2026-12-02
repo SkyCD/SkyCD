@@ -77,6 +77,37 @@ public sealed class PluginUninstallTests : IDisposable
     }
 
     [Fact]
+    public async Task ApplyPendingUninstall_RecoversAnInterruptedSameVolumeRename()
+    {
+        CreateCatalogInstall();
+        var uninstallFolder = Path.Combine(PluginRoot, $".uninstall-{PluginId}-{Guid.NewGuid():N}");
+        Directory.Move(InstallFolder, uninstallFolder);
+        WritePendingOperation("1.0.0", isUninstall: true);
+
+        var result = Assert.Single(await CreateService().ApplyPendingAsync());
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.Equal(PluginInstallOperationStatus.NotInstalled, result.Status);
+        Assert.False(Directory.Exists(InstallFolder));
+        Assert.False(Directory.Exists(uninstallFolder));
+        Assert.Empty(CreateService().GetInstallStates());
+    }
+
+    [Fact]
+    public async Task ApplyPendingUninstall_RestoresReceiptAfterInterruptedPartialDelete()
+    {
+        Directory.CreateDirectory(InstallFolder);
+        File.WriteAllText(Path.Combine(InstallFolder, "Demo.dll"), "plugin");
+        WritePendingOperation("1.0.0", isUninstall: true);
+
+        var result = Assert.Single(await CreateService().ApplyPendingAsync());
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.False(Directory.Exists(InstallFolder));
+        Assert.Empty(CreateService().GetInstallStates());
+    }
+
+    [Fact]
     public async Task Uninstall_RefusesFolderWithoutReceipt_AndKeepsFiles()
     {
         Directory.CreateDirectory(InstallFolder);
@@ -155,7 +186,7 @@ public sealed class PluginUninstallTests : IDisposable
     }
 
     [Fact]
-    public async Task Uninstall_ReportsLockedFiles_AndRestoresTheInstall()
+    public async Task Uninstall_DefersLockedFilesUntilStartup_AndKeepsTheReceiptForRetry()
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -165,15 +196,26 @@ public sealed class PluginUninstallTests : IDisposable
 
         CreateCatalogInstall();
         var assemblyPath = Path.Combine(InstallFolder, "Demo.dll");
-        await using var lockStream = new FileStream(assemblyPath, FileMode.Open, FileAccess.Read, FileShare.None);
+        PluginInstallResult result;
+        await using (var lockStream = new FileStream(assemblyPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            result = await CreateService().UninstallAsync(PluginId);
 
-        var result = await CreateService().UninstallAsync(PluginId);
+            Assert.True(result.IsSuccess, result.Message);
+            Assert.Equal(PluginInstallOperationStatus.PendingRestart, result.Status);
+            Assert.True(result.State.IsUninstallPending);
+            Assert.True(Directory.Exists(InstallFolder));
+            Assert.True(File.Exists(assemblyPath));
+            Assert.True(File.Exists(Path.Combine(InstallFolder, PluginInstallLayout.ReceiptFileName)));
+            Assert.Equal(PluginId, Assert.Single(CreateService().GetInstallStates()).Key);
+        }
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal(PluginInstallFailureReason.DestinationUnavailable, result.FailureReason);
-        Assert.True(Directory.Exists(InstallFolder));
-        Assert.True(File.Exists(Path.Combine(InstallFolder, PluginInstallLayout.ReceiptFileName)));
-        Assert.Equal(PluginId, Assert.Single(CreateService().GetInstallStates()).Key);
+        var applied = Assert.Single(await CreateService().ApplyPendingAsync());
+
+        Assert.True(applied.IsSuccess, applied.Message);
+        Assert.Equal(PluginInstallOperationStatus.NotInstalled, applied.Status);
+        Assert.False(Directory.Exists(InstallFolder));
+        Assert.Empty(CreateService().GetInstallStates());
     }
 
     [Fact]
@@ -199,22 +241,24 @@ public sealed class PluginUninstallTests : IDisposable
 
     private void WriteReceipt(string installFolder, string receiptPluginId)
     {
-        var receipt = new PluginInstallReceipt
-        {
-            PluginId = receiptPluginId,
-            SourceUrl = "https://feed.test/v3/index.json",
-            PackageId = PluginId,
-            Version = "1.0.0",
-            EntryAssemblyPath = "Demo.dll",
-            EntryAssemblyName = "Demo",
-            AssemblyVersion = "1.0.0.0",
-            InstalledAt = DateTimeOffset.UnixEpoch
-        };
+        var receipt = CreateReceipt(receiptPluginId);
         File.WriteAllText(Path.Combine(installFolder, PluginInstallLayout.ReceiptFileName),
             JsonSerializer.Serialize(receipt, JsonOptions));
     }
 
-    private string WritePendingOperation(string version)
+    private static PluginInstallReceipt CreateReceipt(string receiptPluginId) => new()
+    {
+        PluginId = receiptPluginId,
+        SourceUrl = "https://feed.test/v3/index.json",
+        PackageId = PluginId,
+        Version = "1.0.0",
+        EntryAssemblyPath = "Demo.dll",
+        EntryAssemblyName = "Demo",
+        AssemblyVersion = "1.0.0.0",
+        InstalledAt = DateTimeOffset.UnixEpoch
+    };
+
+    private string WritePendingOperation(string version, bool isUninstall = false)
     {
         var stagedPath = Path.Combine(StagingRoot, Guid.NewGuid().ToString("N"), "prepared");
         Directory.CreateDirectory(stagedPath);
@@ -229,7 +273,9 @@ public sealed class PluginUninstallTests : IDisposable
             StagedAt = DateTimeOffset.UnixEpoch,
             StagedPath = stagedPath,
             EntryAssemblyPath = "Demo.dll",
-            ClaimedPluginIds = [PluginId]
+            ClaimedPluginIds = [PluginId],
+            IsUninstall = isUninstall,
+            UninstallReceipt = isUninstall ? CreateReceipt(PluginId) : null
         };
 
         var pendingPath = Path.Combine(StagingRoot, "pending", PluginId + ".json");

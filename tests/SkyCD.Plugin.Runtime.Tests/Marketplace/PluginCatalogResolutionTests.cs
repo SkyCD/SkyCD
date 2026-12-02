@@ -444,7 +444,7 @@ public sealed class PluginCatalogResolutionTests
     [InlineData("https://plugin.test/project", "https://plugin.test/project")]
     [InlineData("http://plugin.test/project", null)]
     [InlineData(null, null)]
-    public async Task OfflineSourceFallsBackToLastKnownGoodAfterABootstrap(string? projectUrl, string? expectedUrl)
+    public async Task OfflineSourceFallsBackToLastKnownGoodAfterCatalogRead(string? projectUrl, string? expectedUrl)
     {
         var (catalog, feed) = PluginCatalogFixture.Create();
         feed.Serve(PluginCatalogFixture.CatalogUrl, PluginCatalogFixture.Catalog(PluginCatalogFixture.SourceAUri));
@@ -455,7 +455,7 @@ public sealed class PluginCatalogResolutionTests
                 $$""" "displayName": "Fixture package", "projectUrl": {{System.Text.Json.JsonSerializer.Serialize(projectUrl)}} """)));
         using var _ = catalog;
 
-        var online = await catalog.BootstrapAsync();
+        var online = await catalog.GetCatalogAsync();
         var onlinePackage = Assert.Single(online.Snapshot.Packages);
         Assert.Equal(PluginCompatibilityStatus.Compatible, onlinePackage.BestRelease!.Compatibility.Status);
         Assert.Equal(expectedUrl, onlinePackage.ProjectUrl?.AbsoluteUri);
@@ -502,7 +502,47 @@ public sealed class PluginCatalogResolutionTests
     }
 
     [Fact]
-    public async Task OfflineWithoutBootstrapIsDistinguishableFromAnEmptyCatalog()
+    public async Task OfflineRefreshRetainsTheLatestCatalogAndConfiguredPublisher()
+    {
+        var (catalog, feed) = PluginCatalogFixture.Create();
+        using var _ = catalog;
+        await catalog.UpdateRepositorySourcesAsync([new Uri(PluginCatalogFixture.SourceBUri)]);
+        feed.Serve(PluginCatalogFixture.CatalogUrl, PluginCatalogFixture.Catalog());
+        feed.ServeNuGetFeed(PluginCatalogFixture.FeedB, PluginCatalogFixture.FeedBBase,
+            ("SkyCD.Plugin.B", ["1.0.0", "2.0.0"]));
+        feed.Serve(PluginCatalogFixture.SourceBUri, PluginCatalogFixture.Manifest(PluginCatalogFixture.FeedB,
+            PluginCatalogFixture.Package("SkyCD.Plugin.B", PluginCatalogFixture.Release("1.0.0"))));
+        Assert.Single((await catalog.GetCatalogAsync()).Snapshot.Packages);
+
+        feed.Serve(PluginCatalogFixture.CatalogUrl, PluginCatalogFixture.Catalog(PluginCatalogFixture.SourceAUri));
+        feed.ServeNuGetFeed(PluginCatalogFixture.FeedA, PluginCatalogFixture.FeedABase,
+            ("SkyCD.Plugin.A", ["1.0.0"]));
+        feed.Serve(PluginCatalogFixture.SourceAUri, PluginCatalogFixture.Manifest(PluginCatalogFixture.FeedA,
+            PluginCatalogFixture.Package("SkyCD.Plugin.A", PluginCatalogFixture.Release("1.0.0"))));
+        feed.Serve(PluginCatalogFixture.SourceBUri, PluginCatalogFixture.Manifest(PluginCatalogFixture.FeedB,
+            PluginCatalogFixture.Package("SkyCD.Plugin.B", PluginCatalogFixture.Release("2.0.0"))));
+        Assert.Equal(2, (await catalog.RefreshAsync()).Snapshot.Packages.Count);
+
+        feed.Serve(PluginCatalogFixture.CatalogUrl, "{}", HttpStatusCode.ServiceUnavailable);
+        feed.Serve(PluginCatalogFixture.SourceAUri, "{}", HttpStatusCode.ServiceUnavailable);
+        feed.Serve(PluginCatalogFixture.SourceBUri, "{}", HttpStatusCode.ServiceUnavailable);
+        var offline = await catalog.RefreshAsync();
+
+        Assert.Equal(PluginCatalogStatus.Offline, offline.Snapshot.CatalogStatus);
+        Assert.Equal(2, offline.Snapshot.Sources.Count);
+        Assert.All(offline.Snapshot.Sources, source =>
+        {
+            Assert.Equal(PluginSourceStatus.Offline, source.Status);
+            Assert.True(source.IsStale);
+        });
+        Assert.Equal(2, offline.Snapshot.Packages.Count);
+        var configuredPackage = Assert.Single(offline.Snapshot.FindPackages("SkyCD.Plugin.B"));
+        Assert.Equal("2.0.0", Assert.Single(configuredPackage.Releases).Version.Normalized);
+        Assert.Empty(offline.Snapshot.BestReleases);
+    }
+
+    [Fact]
+    public async Task OfflineOnFirstLoadIsDistinguishableFromAnEmptyCatalog()
     {
         var (catalog, feed) = PluginCatalogFixture.Create();
         feed.Fail(PluginCatalogFixture.CatalogUrl);

@@ -218,7 +218,8 @@
             <WrapPanel Orientation="Horizontal"
                        ItemSpacing="{DynamicResource SkySpaceSm}"
                        LineSpacing="{DynamicResource SkySpaceXs}">
-                <TextBox Width="150" Text="{Binding SavedSearchName}"
+                <TextBox Name="SavedSearchNameBox" Width="{DynamicResource SkySavedSearchNameWidth}"
+                         Text="{Binding SavedSearchName}"
                          PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.SaveSearchName}}"
                          AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SaveSearchName}}" />
                 <Button Content="{i18n:Translate {x:Static i18n:UiKeys.SaveSearch}}" Command="{Binding SaveSearchCommand}" />
