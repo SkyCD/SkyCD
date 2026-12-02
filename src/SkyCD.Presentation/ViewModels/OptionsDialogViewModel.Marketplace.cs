@@ -44,6 +44,11 @@ public partial class OptionsDialogViewModel
 
     public bool HasSelectedMarketplacePlugin => SelectedMarketplacePlugin is not null;
 
+    public MarketplacePluginItem? SelectedInstalledMarketplacePackage => SelectedPlugin is { } plugin
+        ? allMarketplaceItems.FirstOrDefault(item =>
+            item.IsInstalled && string.Equals(item.InstalledPluginId, plugin.Id, StringComparison.OrdinalIgnoreCase))
+        : null;
+
     /// <summary>The marketplace Overview tab shows its secondary "no description" line for a selected package without a summary.</summary>
     public bool ShowMarketplacePluginSummaryEmptyState =>
         SelectedMarketplacePlugin is { HasSummary: false };
@@ -75,9 +80,13 @@ public partial class OptionsDialogViewModel
     }
 
     [RelayCommand]
-    private void ShowInstalledPlugins()
+    private async Task ShowInstalledPluginsAsync()
     {
         IsMarketplaceBrowseSelected = false;
+        if (!marketplaceLoaded && !IsMarketplaceLoading)
+        {
+            await LoadMarketplaceAsync(forceRefresh: false);
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanOpenSelectedMarketplaceProjectUrl))]
@@ -119,7 +128,10 @@ public partial class OptionsDialogViewModel
             return;
         }
 
-        SelectedMarketplacePlugin = item;
+        if (!item.IsInstalled)
+        {
+            SelectedMarketplacePlugin = item;
+        }
         var cancellationToken = marketplaceLifetime.Token;
         if (!await confirm(item) || cancellationToken.IsCancellationRequested || !item.CanInstallOrUpdate)
         {
@@ -150,6 +162,7 @@ public partial class OptionsDialogViewModel
             item.ApplyFailure(LocalizationService.Current.Format(TextKeys.PluginInstallFailedDetail, exception.Message));
         }
 
+        RefreshFilteredMarketplacePlugins(keepSelection: true);
         OnPropertyChanged(nameof(HasAvailableMarketplaceUpdates));
         UpdateAllPluginsCommand.NotifyCanExecuteChanged();
     }
@@ -263,10 +276,15 @@ public partial class OptionsDialogViewModel
 
     private void RefreshFilteredMarketplacePlugins(bool keepSelection = false)
     {
+        var wasBrowsingMarketplace = IsMarketplaceBrowseSelected;
         var previousPackageId = keepSelection ? SelectedMarketplacePlugin?.PackageId : null;
-        var filtered = allMarketplaceItems
+        var browseItems = allMarketplaceItems
+            .Where(item => !item.IsInstalled)
+            .ToArray();
+        var filtered = browseItems
             .Where(item => item.MatchesFilter(MarketplaceFilterText))
             .ToArray();
+        marketplaceHasBrowseItems = browseItems.Length > 0;
 
         FilteredMarketplacePlugins.Clear();
         foreach (var item in filtered)
@@ -277,6 +295,8 @@ public partial class OptionsDialogViewModel
         SelectedMarketplacePlugin = filtered.FirstOrDefault(item =>
             string.Equals(item.PackageId, previousPackageId, StringComparison.OrdinalIgnoreCase))
             ?? filtered.FirstOrDefault();
+        IsMarketplaceBrowseSelected = wasBrowsingMarketplace;
+        OnPropertyChanged(nameof(SelectedInstalledMarketplacePackage));
         OnPropertyChanged(nameof(ShowMarketplaceEmptyState));
         OnPropertyChanged(nameof(MarketplacePluginsHeader));
         OnPropertyChanged(nameof(MarketplacePluginsCount));
