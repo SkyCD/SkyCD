@@ -309,6 +309,8 @@ public static class UiKeys
     public const string DataLossItemLineWithSample = "core.ui.DataLossItemLineWithSample";
     public const string DataLossCategoryEntries = "core.ui.DataLossCategoryEntries";
     public const string DataLossCategoryCollections = "core.ui.DataLossCategoryCollections";
+    public const string DataLossCategoryTags = "core.ui.DataLossCategoryTags";
+    public const string DataLossTagDefinitions = "core.ui.DataLossTagDefinitions";
     public const string DataLossCategoryStatuses = "core.ui.DataLossCategoryStatuses";
     public const string DataLossCategoryLoans = "core.ui.DataLossCategoryLoans";
     public const string DataLossCategoryBorrowers = "core.ui.DataLossCategoryBorrowers";
