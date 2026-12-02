@@ -10,6 +10,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using IconPacks.Avalonia;
@@ -713,13 +714,15 @@ public class ControlsContractTests
         Assert.True(executed);
     }
 
-    [AvaloniaFact]
-    public void SearchTextBox_DrawsTheSharedSearchGlyph()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SearchTextBox_DrawsTheSharedSearchGlyph(bool dark)
     {
         // Issue #1184: every search field shows the same magnifier at the same size, gap and
         // foreground. Each instance builds its own icon so two search fields never share one.
         var first = new SearchTextBox { Text = "query", PlaceholderText = "Search" };
-        var second = new SearchTextBox();
+        var second = new SearchTextBox { PlaceholderText = "Search" };
 
         var firstIcon = Assert.IsType<PackIconControl>(first.InnerLeftContent);
         var secondIcon = Assert.IsType<PackIconControl>(second.InnerLeftContent);
@@ -728,6 +731,7 @@ public class ControlsContractTests
 
         var window = new Window
         {
+            RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light,
             Content = new StackPanel
             {
                 Children = { first, second, new TextBox { Text = "plain" } }
@@ -741,9 +745,8 @@ public class ControlsContractTests
             Assert.Equal(14, firstIcon.Width);
             Assert.Equal(14, firstIcon.Height);
             Assert.Equal(Application.Current!.FindResource("SkySearchIconMargin"), firstIcon.Margin);
-            Assert.Equal(
-                Application.Current!.FindResource("ThemeForegroundLowBrush"),
-                firstIcon.GetValue(PackIconControl.ForegroundProperty));
+            Assert.True(window.TryFindResource("ThemeForegroundBrush", window.ActualThemeVariant, out var themeForeground));
+            Assert.Equal(themeForeground, firstIcon.GetValue(PackIconControl.ForegroundProperty));
 
             // Issue #1312: the glyph keeps the input inset on its left and one ramp step of air on
             // its right, so neither typed text nor the placeholder touches the magnifier.
@@ -752,6 +755,8 @@ public class ControlsContractTests
             var textPresenter = first.GetVisualDescendants().OfType<TextPresenter>().Single();
             var textLeft = textPresenter.TranslatePoint(new Point(0, 0), window)!.Value.X;
             var placeholder = second.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Name == "placeholder");
+            Assert.Equal(0.8, placeholder.Opacity);
+            Assert.Equal(themeForeground, placeholder.Foreground);
             var iconRightInEmpty = secondIcon.TranslatePoint(new Point(secondIcon.Bounds.Width, 0), window)!.Value.X;
             var placeholderLeft = placeholder.TranslatePoint(new Point(0, 0), window)!.Value.X;
             Assert.True(textLeft - iconRight >= gap, $"text starts {textLeft - iconRight}px after the glyph");
