@@ -19,6 +19,10 @@
         <!-- Issue #1184: every text input shares one inner inset with the search fields. -->
         <Setter Property="Padding" Value="{DynamicResource SkyInputPadding}" />
     </Style>
+    <!-- The Simple theme halves placeholder opacity, making search hints unreadable in dark mode. -->
+    <Style Selector="TextBox.search /template/ TextBlock#placeholder">
+        <Setter Property="Opacity" Value="0.8" />
+    </Style>
     <!--
         Issue #1184: the editable ComboBox text reads through the same inset. The template binds
         the inner field to the ComboBox padding, so the editable state owns the token instead.
