@@ -207,16 +207,41 @@ public partial class MainWindow
     {
         var structured = new List<Dictionary<string, object?>>();
         var paths = new List<PathEntry>();
+        var anchors = new List<PathEntry>();
         var allHavePaths = rows.All(row => !string.IsNullOrWhiteSpace(ReadString(row, "fullPath")));
         foreach (var row in rows)
         {
+            var path = ReadString(row, "fullPath");
+            var sourceId = ReadString(row, "id", "nodeId");
             if (!allHavePaths && !string.IsNullOrEmpty(ReadEntryName(row)))
             {
-                structured.Add(row);
+                if (string.IsNullOrWhiteSpace(path))
+                {
+                    structured.Add(row);
+                    continue;
+                }
+
+                if (string.IsNullOrEmpty(sourceId))
+                {
+                    sourceId = $"doc-{Guid.NewGuid():N}";
+                    structured.Add(new Dictionary<string, object?>(row, StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["id"] = sourceId
+                    });
+                }
+                else
+                {
+                    structured.Add(row);
+                }
+
+                anchors.Add(CreatePathEntry(path, 0L, IsHistoricalAscdDirectory(row), icon: null) with
+                {
+                    SourceId = sourceId,
+                    Properties = new PropertiesCollection()
+                });
                 continue;
             }
 
-            var path = ReadString(row, "fullPath");
             if (string.IsNullOrWhiteSpace(path))
             {
                 throw new InvalidHistoricalAscdPathException(path);
@@ -239,11 +264,7 @@ public partial class MainWindow
             }
             else
             {
-                var kind = ReadString(row, "kind", "type");
-                var directory = kind.Equals("folder", StringComparison.OrdinalIgnoreCase) ||
-                    kind.Equals("media", StringComparison.OrdinalIgnoreCase) ||
-                    kind.Equals("networkfolder", StringComparison.OrdinalIgnoreCase);
-                entry = CreatePathEntry(path, size, directory, icon);
+                entry = CreatePathEntry(path, size, IsHistoricalAscdDirectory(row), icon);
             }
 
             var status = ReadString(row, "status", "statusName");
@@ -255,17 +276,32 @@ public partial class MainWindow
             paths.Add(entry with
             {
                 Properties = properties,
-                SourceId = allHavePaths ? null : ReadString(row, "id", "nodeId"),
+                SourceId = allHavePaths ? null : sourceId,
                 Status = string.IsNullOrEmpty(status) ? null : status,
                 ContentsState = ReadContentsState(row, properties)
             });
         }
 
         var entries = BuildStructuredEntries(structured).ToDictionary(document => document.Id, StringComparer.Ordinal);
+        var retainedIds = entries.Keys.ToHashSet(StringComparer.Ordinal);
         if (paths.Count > 0)
         {
-            foreach (var document in BuildEntriesFromPaths(paths))
+            var matchedAnchorIds = new HashSet<string>(StringComparer.Ordinal);
+            var pathTerminalIds = new HashSet<string>(StringComparer.Ordinal);
+            var projectedIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var document in BuildEntriesFromPaths(paths, pathTerminalIds, anchors, matchedAnchorIds))
             {
+                if (!projectedIds.Add(document.Id))
+                {
+                    throw new DuplicateCatalogEntryIdException(document.Id);
+                }
+
+                if (matchedAnchorIds.Contains(document.Id))
+                {
+                    // The structured document is authoritative; the path only anchors its children.
+                    continue;
+                }
+
                 if (document is { Id: "library", ParentId: null } &&
                     entries.TryGetValue(document.Id, out var structuredRoot) &&
                     structuredRoot.ParentId is null && structuredRoot.Type == CatalogDocumentType.Folder)
@@ -280,6 +316,8 @@ public partial class MainWindow
                     throw new DuplicateCatalogEntryIdException(document.Id);
                 }
             }
+
+            retainedIds.UnionWith(pathTerminalIds);
         }
 
         if (allHavePaths || paths.Count == 0)
@@ -287,19 +325,41 @@ public partial class MainWindow
             return entries.Values.ToArray();
         }
 
+        // Keep only synthetic ancestors needed by actual rows, not scaffolding used solely
+        // to resolve a structured anchor.
+        foreach (var id in retainedIds.ToArray())
+        {
+            var currentId = id;
+            while (entries.TryGetValue(currentId, out var current) && current.ParentId is { } parent &&
+                   entries.ContainsKey(parent) && retainedIds.Add(parent))
+            {
+                currentId = parent;
+            }
+        }
+
+        var retainedEntries = entries.Values.Where(document => retainedIds.Contains(document.Id)).ToArray();
+
         // A named entry may refer to a path terminal's explicit ID. Count archive
         // children after remapping those IDs and joining both groups.
-        var childCounts = entries.Values.Where(document =>
+        var childCounts = retainedEntries.Where(document =>
                 document.ParentId is { } parent && parent != document.Id && entries.ContainsKey(parent))
             .GroupBy(document => document.ParentId!, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.LongCount(), StringComparer.Ordinal);
-        return entries.Values.Select(document =>
+        return retainedEntries.Select(document =>
         {
             var count = childCounts.GetValueOrDefault(document.Id);
             return document.Type == CatalogDocumentType.File && document.ChildrenCount != count
                 ? CopyImportedDocument(document, document.Id, document.ParentId, count)
                 : document;
         }).ToArray();
+    }
+
+    private static bool IsHistoricalAscdDirectory(Dictionary<string, object?> row)
+    {
+        var kind = ReadString(row, "kind", "type");
+        return kind.Equals("folder", StringComparison.OrdinalIgnoreCase) ||
+            kind.Equals("media", StringComparison.OrdinalIgnoreCase) ||
+            kind.Equals("networkfolder", StringComparison.OrdinalIgnoreCase);
     }
 
     private static IReadOnlyList<CatalogDocument> BuildStructuredEntries(IReadOnlyList<Dictionary<string, object?>> rows)
@@ -485,7 +545,8 @@ public partial class MainWindow
         return false;
     }
 
-    private static IReadOnlyList<CatalogDocument> BuildEntriesFromPaths(IReadOnlyList<PathEntry> pathEntries)
+    private static IReadOnlyList<CatalogDocument> BuildEntriesFromPaths(IReadOnlyList<PathEntry> pathEntries,
+        ISet<string>? ownedEntryIds = null, IReadOnlyList<PathEntry>? anchors = null, ISet<string>? matchedAnchorIds = null)
     {
         var entries = new Dictionary<string, CatalogDocument>(StringComparer.Ordinal);
         var rootId = "library";
@@ -499,7 +560,7 @@ public partial class MainWindow
             ChildrenCount = 0
         };
 
-        var ownedTerminals = new Dictionary<string, string>(StringComparer.Ordinal);
+        var ownedTerminals = new Dictionary<string, (string? SourceId, bool HasMetadata)>(StringComparer.Ordinal);
         foreach (var pathEntry in pathEntries
                      .OrderBy(static entry => entry.IsHttps ? 0 : 1)
                      .ThenBy(static entry => entry.Domain, StringComparer.OrdinalIgnoreCase)
@@ -511,8 +572,7 @@ public partial class MainWindow
                 continue;
             }
 
-            var parts = pathEntry.Path.Replace('\\', '/')
-                .Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var parts = SplitLegacyPath(pathEntry.Path);
             if (parts.Length == 0)
             {
                 if (pathEntry.Properties is not null)
@@ -533,10 +593,21 @@ public partial class MainWindow
                                    (name.StartsWith('[') && name.EndsWith(']')));
                 var id = CreateImportedNodeId(currentParentId, name);
                 var isOwnedTerminal = pathEntry.Properties is not null && i == parts.Length - 1;
-                if (isOwnedTerminal && (!ownedTerminals.TryAdd(id, pathEntry.SourceId ?? string.Empty) ||
-                    entries.TryGetValue(id, out var existing) && existing.Type == CatalogDocumentType.NetworkFolder))
+                if (isOwnedTerminal)
                 {
-                    throw new DuplicateHistoricalAscdPathException(pathEntry.Path);
+                    if (entries.TryGetValue(id, out var existing) && existing.Type == CatalogDocumentType.NetworkFolder)
+                    {
+                        if (HasHistoricalPathMetadata(pathEntry))
+                        {
+                            throw new DuplicateHistoricalAscdPathException(pathEntry.Path);
+                        }
+
+                        isOwnedTerminal = false;
+                    }
+                    else
+                    {
+                        isOwnedTerminal = RegisterHistoricalPathTerminal(ownedTerminals, id, pathEntry);
+                    }
                 }
 
                 if (!isOwnedTerminal && entries.ContainsKey(id))
@@ -572,6 +643,32 @@ public partial class MainWindow
             }
         }
 
+        if (anchors is not null && matchedAnchorIds is not null)
+        {
+            foreach (var anchor in anchors)
+            {
+                if (GetPathAnchorId(rootId, anchor) is not { } id || !entries.ContainsKey(id))
+                {
+                    continue;
+                }
+
+                if (!ownedTerminals.TryAdd(id, (anchor.SourceId, HasMetadata: true)))
+                {
+                    throw new DuplicateHistoricalAscdPathException(anchor.Path);
+                }
+
+                matchedAnchorIds.Add(anchor.SourceId!);
+            }
+        }
+
+        if (ownedEntryIds is not null)
+        {
+            foreach (var id in ownedTerminals.Keys)
+            {
+                ownedEntryIds.Add(RemapPathEntryId(id, ownedTerminals));
+            }
+        }
+
         return ownedTerminals.Count == 0 ? entries.Values.ToArray() : entries.Values.Select(document =>
         {
             var id = RemapPathEntryId(document.Id, ownedTerminals);
@@ -580,6 +677,34 @@ public partial class MainWindow
                 ? document : CopyImportedDocument(document, id, parentId, document.ChildrenCount);
         }).ToArray();
     }
+
+    private static string[] SplitLegacyPath(string path) => path.Replace('\\', '/')
+        .Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    private static string? GetPathAnchorId(string rootId, PathEntry anchor)
+    {
+        if (anchor.IsHttps && anchor.Domain is { } domain)
+        {
+            return CreateHttpsResourceId(CreateImportedNodeId(rootId, domain), anchor.Path);
+        }
+
+        var parts = SplitLegacyPath(anchor.Path);
+        if (parts.Length == 0)
+        {
+            return null;
+        }
+
+        var id = rootId;
+        foreach (var part in parts)
+        {
+            id = CreateImportedNodeId(id, part);
+        }
+
+        return id;
+    }
+
+    private static string CreateHttpsResourceId(string domainNodeId, string path) =>
+        CreateImportedNodeId(domainNodeId, new Uri(path).AbsoluteUri, ignoreCase: false);
 
     private static CatalogDocument CopyImportedDocument(CatalogDocument document, string id, string? parentId,
         long childrenCount) => new()
@@ -595,11 +720,34 @@ public partial class MainWindow
             Properties = document.Properties
         };
 
-    private static string RemapPathEntryId(string id, IReadOnlyDictionary<string, string> ownedTerminals) =>
-        ownedTerminals.TryGetValue(id, out var sourceId) && !string.IsNullOrEmpty(sourceId) ? sourceId : id;
+    private static bool HasHistoricalPathMetadata(PathEntry entry) =>
+        entry.Properties is { Count: > 0 } || !string.IsNullOrWhiteSpace(entry.SourceId) ||
+        !string.IsNullOrWhiteSpace(entry.Icon) || entry.ContentsState != CatalogContentsState.Known;
+
+    private static bool RegisterHistoricalPathTerminal(
+        Dictionary<string, (string? SourceId, bool HasMetadata)> terminals, string id, PathEntry entry)
+    {
+        var hasMetadata = HasHistoricalPathMetadata(entry);
+        if (terminals.TryAdd(id, (entry.SourceId, hasMetadata)))
+        {
+            return true;
+        }
+
+        if (hasMetadata || terminals[id].HasMetadata)
+        {
+            throw new DuplicateHistoricalAscdPathException(entry.Path);
+        }
+
+        // Ordinary path aliases keep their existing first-record-wins behavior.
+        return false;
+    }
+
+    private static string RemapPathEntryId(string id,
+        IReadOnlyDictionary<string, (string? SourceId, bool HasMetadata)> ownedTerminals) =>
+        ownedTerminals.TryGetValue(id, out var terminal) && terminal.SourceId is { Length: > 0 } sourceId ? sourceId : id;
 
     private static void BuildHttpsEntry(IDictionary<string, CatalogDocument> entries, string rootId, PathEntry pathEntry,
-        Dictionary<string, string> ownedTerminals)
+        Dictionary<string, (string? SourceId, bool HasMetadata)> ownedTerminals)
     {
         if (string.IsNullOrWhiteSpace(pathEntry.Domain))
         {
@@ -620,11 +768,10 @@ public partial class MainWindow
             };
         }
 
-        var canonicalUrl = new Uri(pathEntry.Path).AbsoluteUri;
-        var resourceNodeId = CreateImportedNodeId(domainNodeId, canonicalUrl, ignoreCase: false);
-        if (pathEntry.Properties is not null && !ownedTerminals.TryAdd(resourceNodeId, pathEntry.SourceId ?? string.Empty))
+        var resourceNodeId = CreateHttpsResourceId(domainNodeId, pathEntry.Path);
+        if (pathEntry.Properties is not null && !RegisterHistoricalPathTerminal(ownedTerminals, resourceNodeId, pathEntry))
         {
-            throw new DuplicateHistoricalAscdPathException(pathEntry.Path);
+            return;
         }
 
         if (!entries.ContainsKey(resourceNodeId))

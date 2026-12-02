@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.IO.Compression;
 using System.Globalization;
+using System.Text.Json;
 using System.Threading.Tasks;
 using SkyCD.Couchbase;
 using SkyCD.Documents;
@@ -11,6 +12,7 @@ using SkyCD.Documents.Repository;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
+using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -233,16 +235,43 @@ public sealed class LegacyAscdHistoricalPropertiesTests
     }
 
     [Theory]
-    [InlineData(" Branch /report.txt", "Branch/report.txt")]
-    [InlineData("https://EXAMPLE.test:443/report", "https://example.test/report")]
-    public async Task MixedHistoricalPathAliasesFailBeforeReplacement(string first, string second)
+    [InlineData(false, 8)]
+    [InlineData(true, 9)]
+    public async Task HistoricalPropertiesDoNotChangeLegacyDeduplicationOfUnrelatedPlainPaths(bool reverse, long expectedSize)
+    {
+        using var workspace = new TestWorkspace();
+        var input = workspace.GetPath("ordinary-aliases.ascd");
+        const string first = """{"fullPath":"Shared/report.txt","size":8}""";
+        const string second = """{"fullPath":"shared/report.txt","size":9}""";
+        await WriteCatalogAsync(input, reverse ? second : first, reverse ? first : second,
+            """{"fullPath":"Other.txt","properties":{"Tag":true}}""");
+
+        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var entries = await new CatalogLoadService(formats).LoadAsync(input,
+            (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>());
+        Assert.Equal(expectedSize, Assert.Single(entries, entry => entry.Name == "report.txt").Size);
+        Assert.Equal(true, Assert.Single(entries, entry => entry.Name == "Other.txt").Properties["Tag"]);
+    }
+
+    [Theory]
+    [InlineData(" Branch /report.txt", "Branch/report.txt", false, false)]
+    [InlineData(" Branch /report.txt", "Branch/report.txt", true, false)]
+    [InlineData("https://EXAMPLE.test:443/report", "https://example.test/report", false, false)]
+    [InlineData("https://EXAMPLE.test:443/report", "https://example.test/report", true, false)]
+    [InlineData("Branch/report.txt", "branch/report.txt", false, true)]
+    [InlineData("Branch/report.txt", "branch/report.txt", true, true)]
+    public async Task MixedHistoricalPathAliasesFailBeforeReplacement(
+        string first, string second, bool metadataLast, bool wrapperOnly)
     {
         using var workspace = new TestWorkspace();
         var input = workspace.GetPath("path-alias.ascd");
-        await WriteCatalogAsync(input,
-            System.Text.Json.JsonSerializer.Serialize(new { fullPath = first, properties = new { property = true } }),
-            System.Text.Json.JsonSerializer.Serialize(new { fullPath = second, size = 24 }),
-            """{"id":"named","name":"Placed separately"}""");
+        var metadataPath = metadataLast ? second : first;
+        var metadata = wrapperOnly
+            ? System.Text.Json.JsonSerializer.Serialize(new { fullPath = metadataPath, icon = "custom" })
+            : System.Text.Json.JsonSerializer.Serialize(new { fullPath = metadataPath, properties = new { property = true } });
+        var ordinary = System.Text.Json.JsonSerializer.Serialize(new { fullPath = metadataLast ? first : second, size = 24 });
+        await WriteCatalogAsync(input, metadataLast ? ordinary : metadata, metadataLast ? metadata : ordinary,
+            """{"id":"named","name":"Placed separately","properties":{"Tag":true}}""");
         var formats = new FileFormatManager([new LegacyAscdPlugin()]);
         var replacementStarted = false;
         var error = await Record.ExceptionAsync(() => new CatalogLoadService(formats).LoadAsync(input, (payload, _) =>
@@ -287,6 +316,191 @@ public sealed class LegacyAscdHistoricalPropertiesTests
         var documents = await new CatalogLoadService(formats).LoadAsync(output,
             (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>());
         Assert.Equal("custom", Assert.Single(documents).Properties["StatusName"]);
+    }
+
+    [Theory]
+    [InlineData("""{"same":1,"same":2}""", "duplicate key 'same'")]
+    [InlineData("""{"nested":{"same":1,"same":2}}""", "duplicate key 'same'")]
+    [InlineData("""{"":42}""", "cannot be represented without data loss")]
+    [InlineData("""{"bad\u0001":99}""", "cannot be represented without data loss")]
+    [InlineData("""{"amount":1.00000000000000000000000000001}""", "cannot be represented without data loss")]
+    [InlineData("""{"I":1,"i":2}""", "cannot be represented without data loss")]
+    public async Task DirectJsonWriterRejectsInvalidPropertiesBeforeWriting(string properties, string message)
+    {
+        using var source = JsonDocument.Parse(
+            $$$"""[{"id":"direct","name":"Direct input","properties":{{{properties}}}}]""");
+        await using var target = new MemoryStream();
+        var result = await new LegacyAscdPlugin().WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "legacy-ascd",
+            FileName = "direct.ascd",
+            Target = target,
+            Payload = source.RootElement
+        });
+        Assert.False(result.Success);
+        Assert.Contains(message, result.Error);
+        Assert.Equal(0L, target.Length);
+    }
+
+    [Fact]
+    public async Task DirectJsonWriterKeepsHistoricalObjectsAndCaseSensitiveNestedKeys()
+    {
+        using var workspace = new TestWorkspace();
+        using var source = JsonDocument.Parse("""
+            [{"id":"direct","name":"Direct input","Properties":{"nested":{"I":1,"i":2},"empty":null}}]
+            """);
+        var target = workspace.GetPath("direct.ascd");
+        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        await formats.WriteFileAsync("legacy-ascd", target, source.RootElement);
+        var documents = await new CatalogLoadService(formats).LoadAsync(target,
+            (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>());
+        var properties = Assert.Single(documents).Properties;
+        var nested = Assert.IsType<Dictionary<string, object?>>(properties["nested"]);
+        Assert.Equal(1L, Assert.IsType<long>(nested["I"]));
+        Assert.Equal(2L, Assert.IsType<long>(nested["i"]));
+        Assert.True(properties.ContainsKey("empty"));
+        Assert.Null(properties["empty"]);
+    }
+
+    [Fact]
+    public async Task DirectJsonWriterRejectsDuplicatePropertiesWrappersBeforeWriting()
+    {
+        using var source = JsonDocument.Parse("""
+            [{"id":"direct","name":"Direct input","properties":{"a":1},"Properties":{"b":2}}]
+            """);
+        await using var target = new MemoryStream();
+        var result = await new LegacyAscdPlugin().WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "legacy-ascd",
+            FileName = "direct.ascd",
+            Target = target,
+            Payload = source.RootElement
+        });
+        Assert.False(result.Success);
+        Assert.Contains("duplicate key 'properties'", result.Error);
+        Assert.Equal(0L, target.Length);
+    }
+
+    [Fact]
+    public async Task DirectJsonWriterPassesLegacyXmlPropertyTextThroughUnchanged()
+    {
+        const string xml = """<properties><property name="old" value="&lt;text&gt;" /></properties>""";
+        var source = JsonSerializer.SerializeToElement(new[] { new { id = "direct", name = "Direct input", Properties = xml } });
+        await using var target = new MemoryStream();
+        var provider = new LegacyAscdPlugin();
+        Assert.True((await provider.WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "legacy-ascd",
+            FileName = "direct.ascd",
+            Target = target,
+            Payload = source
+        })).Success);
+        target.Position = 0;
+        var read = await provider.ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "legacy-ascd",
+            FileName = "direct.ascd",
+            Source = target
+        });
+        Assert.True(read.Success, read.Error);
+        var row = Assert.Single(Assert.IsType<List<Dictionary<string, object?>>>(read.Payload));
+        Assert.Equal(xml, row["properties"]);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NamedFullPathAnchorsOwnMixedPathDescendantsAndPruneUnusedScaffolding(bool rewrite)
+    {
+        using var workspace = new TestWorkspace();
+        var input = workspace.GetPath("anchors.ascd");
+        await WriteCatalogAsync(input,
+            """{"id":"branch","name":"Real folder","kind":"Folder","fullPath":"Scaffold/Branch","properties":{"Tag":"named folder"}}""",
+            """{"id":"archive","name":"Real.zip","kind":"File","fullPath":"Scaffold/Archive.zip","properties":{"Tag":"named file"}}""",
+            """{"id":"inside-folder","fullPath":"Scaffold/Branch/folder-asset.txt","properties":{"value":true}}""",
+            """{"id":"inside-archive","fullPath":"Scaffold/Archive.zip/archive-asset.txt","properties":{"value":true}}""",
+            """{"id":"independent","fullPath":"Needed/standalone.txt","size":12}""",
+            """{"id":"unrelated","name":"Structured without path"}""");
+        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        if (rewrite)
+        {
+            await using var stream = File.OpenRead(input);
+            var original = await formats.ReadAsync(new FileFormatReadRequest
+            {
+                FormatId = "legacy-ascd",
+                FileName = Path.GetFileName(input),
+                Source = stream
+            });
+            Assert.True(original.Success, original.Error);
+            input = workspace.GetPath("rewritten-anchors.ascd");
+            await formats.WriteFileAsync("legacy-ascd", input, original.Payload!);
+        }
+
+        var rows = await new CatalogLoadService(formats).LoadAsync(input,
+            (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>());
+        var folder = Assert.Single(rows, row => row.Id == "branch");
+        Assert.Equal("Real folder", folder.Name);
+        Assert.Equal(SkyCD.Documents.Enum.CatalogDocumentType.Folder, folder.Type);
+        Assert.Equal("named folder", folder.Properties["Tag"]);
+        var archive = Assert.Single(rows, row => row.Id == "archive");
+        Assert.Equal("Real.zip", archive.Name);
+        Assert.Equal(SkyCD.Documents.Enum.CatalogDocumentType.File, archive.Type);
+        Assert.Equal("named file", archive.Properties["Tag"]);
+        Assert.Equal(1L, archive.ChildrenCount);
+        Assert.Equal("branch", Assert.Single(rows, row => row.Id == "inside-folder").ParentId);
+        Assert.Equal("archive", Assert.Single(rows, row => row.Id == "inside-archive").ParentId);
+        Assert.DoesNotContain(rows, row => row.Name is "Scaffold" or "Branch" or "Archive.zip");
+        var needed = Assert.Single(rows, row => row.Name == "Needed");
+        Assert.Equal(needed.Id, Assert.Single(rows, row => row.Id == "independent").ParentId);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MixedHistoricalNamedAnchorsRejectCompetingTerminalOrId(bool useSameId)
+    {
+        using var workspace = new TestWorkspace();
+        var input = workspace.GetPath("anchor-conflict.ascd");
+        await WriteCatalogAsync(input,
+            """{"id":"anchor","name":"Real folder","kind":"Folder","fullPath":"Branch","properties":{"tag":"named"}}""",
+            """{"id":"named","name":"Unrelated structured row"}""",
+            useSameId
+                ? """{"id":"anchor","fullPath":"Other/report.txt","properties":{"tag":"path"}}"""
+                : """{"id":"path","fullPath":" branch ","properties":{"tag":"path"}}""");
+        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var error = await Record.ExceptionAsync(() => new CatalogLoadService(formats).LoadAsync(input,
+            (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>()));
+        var underlying = Assert.IsAssignableFrom<Exception>(error).GetBaseException();
+        if (useSameId)
+        {
+            Assert.IsType<DuplicateCatalogEntryIdException>(underlying);
+        }
+        else
+        {
+            Assert.IsType<DuplicateHistoricalAscdPathException>(underlying);
+        }
+    }
+
+    [Fact]
+    public async Task UnusedNamedFullPathsDoNotConflictWithEachOtherOrCreateScaffolding()
+    {
+        using var workspace = new TestWorkspace();
+        var input = workspace.GetPath("unused-anchors.ascd");
+        await WriteCatalogAsync(input,
+            """{"id":"first","name":"First","fullPath":"Unused/Parent","properties":{"tag":"first"}}""",
+            """{"id":"second","name":"Second","fullPath":" unused /parent ","properties":{"tag":"second"}}""",
+            """{"id":"root-path","name":"Structured slash path","fullPath":"/","properties":{"tag":"root"}}""",
+            """{"id":"unrelated","name":"Structured without path"}""",
+            """{"id":"file","fullPath":"Needed/asset.txt","properties":{"tag":"file"}}""");
+        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var rows = await new CatalogLoadService(formats).LoadAsync(input,
+            (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>());
+        Assert.Equal("first", Assert.Single(rows, row => row.Id == "first").Properties["tag"]);
+        Assert.Equal("second", Assert.Single(rows, row => row.Id == "second").Properties["tag"]);
+        Assert.Equal("root", Assert.Single(rows, row => row.Id == "root-path").Properties["tag"]);
+        Assert.DoesNotContain(rows, row => row.Name.Equals("Unused", StringComparison.OrdinalIgnoreCase));
+        var needed = Assert.Single(rows, row => row.Name == "Needed");
+        Assert.Equal(needed.Id, Assert.Single(rows, row => row.Id == "file").ParentId);
     }
 
     private static void AssertProperties(IReadOnlyList<CatalogDocument> entries)

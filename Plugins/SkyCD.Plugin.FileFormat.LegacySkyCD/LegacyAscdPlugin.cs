@@ -534,9 +534,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             case JsonElement { ValueKind: JsonValueKind.String } jsonText:
                 return jsonText.GetString() ?? fallback;
             case JsonElement { ValueKind: JsonValueKind.Object } element:
-                return SerializeProperties(element.EnumerateObject()
-                    .ToDictionary(property => property.Name, property => (object?)property.Value, KeyComparer),
-                    fallback);
+                return LegacyAscdPropertyValueCodec.WriteHistoricalProperties(element, validateDesktopNames: true);
             case IDictionary dictionary:
                 return LegacyAscdPropertyValueCodec.WriteProperties(dictionary);
         }
@@ -553,7 +551,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
         var defaultId = string.IsNullOrEmpty(name) && !string.IsNullOrWhiteSpace(fullPath)
             ? string.Empty : Guid.NewGuid().ToString();
         var propertiesXml = SerializeProperties(
-            element.TryGetProperty("properties", out var properties) ? properties : null,
+            ReadJsonProperties(element),
             ReadJsonString(element, "propertiesXml") ?? string.Empty);
         var preserveWrapper = !string.IsNullOrWhiteSpace(fullPath) ||
             LegacyAscdPropertyValueCodec.IsHistoricalPropertiesMarkup(propertiesXml);
@@ -573,6 +571,27 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             ContentsState = ReadJsonString(element, "contentsState"),
             ApplicationId = ReadJsonString(element, "applicationId") ?? Guid.Empty.ToString()
         };
+    }
+
+    private static JsonElement? ReadJsonProperties(JsonElement element)
+    {
+        JsonElement? properties = null;
+        foreach (var member in element.EnumerateObject())
+        {
+            if (!KeyComparer.Equals(member.Name, "properties"))
+            {
+                continue;
+            }
+
+            if (properties is not null)
+            {
+                throw new DuplicateLegacyAscdPropertyException("properties");
+            }
+
+            properties = member.Value;
+        }
+
+        return properties;
     }
 
     private static string GetString(Dictionary<string, object?> row, string key, string defaultValue = "")
