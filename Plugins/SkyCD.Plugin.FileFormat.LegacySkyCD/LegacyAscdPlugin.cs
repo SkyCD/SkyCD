@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using SkyCD.FileFormats;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
+using SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 
 namespace SkyCD.Plugin.FileFormat.LegacySkyCD;
 
@@ -43,7 +44,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
         try
         {
             using var compressed = new DeflateStream(request.Source, CompressionMode.Decompress, leaveOpen: true);
-            using var reader = new StreamReader(compressed, Encoding.UTF8, leaveOpen: true);
+            using var reader = await AscdTextEncoding.CreateReaderAsync(compressed, cancellationToken);
 
             var lineNumber = 0;
             string? header = null;
@@ -119,6 +120,14 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             {
                 Success = true,
                 Payload = documents
+            };
+        }
+        catch (DecoderFallbackException)
+        {
+            return new FileFormatReadResult
+            {
+                Success = false,
+                Error = "ASCD contains invalid text for its Unicode encoding."
             };
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
