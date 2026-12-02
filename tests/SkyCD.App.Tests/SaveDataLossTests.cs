@@ -5,6 +5,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
@@ -142,6 +143,74 @@ public sealed class SaveDataLossTests
         var lost = Assert.Single(warning.Items, item => item.Name == "locationDefinitions");
         Assert.Equal(1, lost.AffectedCount);
         Assert.Equal("Shelf A", lost.Sample);
+    }
+
+    [Fact]
+    public async Task NativeJsonSaveAndReopenPreservesLocationDefinitionsAndAssignments()
+    {
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("catalog.json");
+        var manager = new FileFormatManager([new JsonCatalogPlugin()]);
+        var service = new CatalogSaveService(manager);
+        LocationDocument[] locations =
+        [
+            new() { Id = "shelf", Name = "Shelf A" },
+            new()
+            {
+                Id = "archive", Name = "Archive", IsGeographic = true,
+                Address = "Vilnius, Lithuania", Latitude = 54.6872, Longitude = 25.2797
+            },
+            new() { Id = "office", Name = "Office", IsGeographic = true, Address = "Kaunas, Lithuania" }
+        ];
+        CatalogDocument[] entries =
+        [
+            new()
+            {
+                Id = "disc", Name = "Disc", Type = CatalogDocumentType.Media,
+                Properties = new PropertiesCollection { ["LocationId"] = "archive" }
+            },
+            new() { Id = "folder", Name = "Folder", ParentId = "disc", Type = CatalogDocumentType.Folder }
+        ];
+        var scope = CatalogScopeDataService.Collect([], [], [], [], [], locations, []);
+
+        Assert.True(await service.SaveAsync(target, entries, scope, _ => Task.FromResult(false),
+            locationDefinitions: locations));
+
+        await using var stream = File.OpenRead(target);
+        var read = await manager.ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "skycd-json",
+            FileName = "catalog.json",
+            Source = stream
+        });
+        Assert.True(read.Success, read.Error);
+        var definitions = Assert.IsAssignableFrom<IReadOnlyList<LocationDocument>>(
+            CatalogLocationDefinitionRestoreService.Extract(read.Payload));
+        using var databaseManager = new DatabaseManager();
+        using var database = databaseManager.Connect("default", workspace.Root);
+        var repositories = new RepositoryManager(databaseManager);
+        var locationRepository = repositories.For<LocationDocument>();
+        locationRepository.Save("stale", new LocationDocument { Id = "stale", Name = "Stale" });
+        CatalogLocationDefinitionRestoreService.Replace(locationRepository, definitions);
+
+        var catalogRepository = Assert.IsType<SkyCD.Documents.Repository.CatalogDocumentRepository>(
+            repositories.For<CatalogDocument>());
+        foreach (var entry in CatalogImportTests.Extract(read.Payload!))
+        {
+            catalogRepository.Save(entry.Id, entry);
+        }
+
+        var state = new OpenCatalogState();
+        state.Attach(catalogRepository);
+        using var api = new LocationApiAdapter(state);
+        Assert.Equal(3, api.GetLocations().Count);
+        Assert.Null(api.GetGeography("shelf"));
+        Assert.Equal(new SkyCD.UI.Configuration.LocationGeography("Vilnius, Lithuania", 54.6872, 25.2797),
+            api.GetGeography("archive"));
+        Assert.Equal(new SkyCD.UI.Configuration.LocationGeography("Kaunas, Lithuania", null, null),
+            api.GetGeography("office"));
+        Assert.Equal("Archive", api.GetEffectiveLocationName("folder"));
+        Assert.Equal(2, api.GetLocations().Single(item => item.Id == "archive").UsageCount);
     }
 
     [Theory]

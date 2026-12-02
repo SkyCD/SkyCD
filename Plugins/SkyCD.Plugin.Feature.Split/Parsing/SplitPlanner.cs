@@ -100,7 +100,23 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         foreach (var plan in plans)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var target = Path.GetFullPath(Path.Combine(outputFolder, plan.FileName));
+            // Windows can return a generic I/O error for a name beyond the filename component limit.
+            const int windowsMaxFileNameLength = 255;
+            if (OperatingSystem.IsWindows() && plan.FileName.Length > windowsMaxFileNameLength)
+            {
+                throw new SplitTargetPathTooLongException();
+            }
+
+            string target;
+            try
+            {
+                target = Path.GetFullPath(Path.Combine(outputFolder, plan.FileName));
+            }
+            catch (PathTooLongException exception)
+            {
+                throw new SplitTargetPathTooLongException(exception);
+            }
+
             if (!IsInside(target, outputFolder))
             {
                 throw new SplitPatternException(request.FileNamePattern,
@@ -267,8 +283,18 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
         CancellationToken cancellationToken)
     {
-        var temporary = Path.Combine(Path.GetDirectoryName(target)!, $".skycd-split-{Guid.NewGuid():N}.tmp");
-        var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        var folder = Path.GetDirectoryName(target)!;
+        var temporary = Path.Combine(folder, $".skycd-split-{Guid.NewGuid():N}.tmp");
+        FileStream stream;
+        try
+        {
+            stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        }
+        catch (PathTooLongException exception)
+        {
+            throw new SplitOutputFolderException(folder, exception);
+        }
+
         try
         {
             await using (stream.ConfigureAwait(false))
@@ -282,6 +308,10 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
             try
             {
                 File.Move(temporary, target, overwrite: false);
+            }
+            catch (PathTooLongException exception)
+            {
+                throw new SplitTargetPathTooLongException(exception);
             }
             catch (IOException) when (File.Exists(target) || Directory.Exists(target))
             {

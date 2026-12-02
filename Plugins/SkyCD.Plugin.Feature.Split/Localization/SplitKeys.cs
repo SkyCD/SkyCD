@@ -42,6 +42,9 @@ public static class SplitKeys
     public const string OutputConflict = Prefix + "OutputConflict";
     public const string PatternExtensionMismatch = Prefix + "PatternExtensionMismatch";
     public const string PatternInvalid = Prefix + "PatternInvalid";
+    public const string ExpandedPatternInvalid = Prefix + "ExpandedPatternInvalid";
+    public const string TargetPathTooLong = Prefix + "TargetPathTooLong";
+    public const string OutputFolderTooLong = Prefix + "OutputFolderTooLong";
     public const string ProgressStatus = Prefix + "ProgressStatus";
     public const string LossWarningTitle = Prefix + "LossWarningTitle";
     public const string HierarchyWarning = Prefix + "HierarchyWarning";
