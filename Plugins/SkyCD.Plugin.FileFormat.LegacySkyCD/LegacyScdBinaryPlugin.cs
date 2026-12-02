@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.FileFormats;
+using SkyCD.Plugin.EncodingProfiles;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Export;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
@@ -24,8 +27,32 @@ public sealed class LegacyScdBinaryPlugin : IFileFormatPluginCapability, IDataLo
 
     public bool PreservesCatalogScope => false;
 
-    public FileFormatDataLossAssessment AssessDataLoss(FileFormatDataLossRequest request) =>
-        LegacyTextDataLoss.Assess(request, preservesMediaKind: true);
+    public FileFormatDataLossAssessment AssessDataLoss(FileFormatDataLossRequest request)
+    {
+        var items = LegacyTextDataLoss.Assess(request, preservesMediaKind: true).Items.ToList();
+        var encoding = LegacyEncoding.Windows1252;
+        var affected = 0;
+        string? sample = null;
+        foreach (var entry in request.Entries)
+        {
+            var encodedName = encoding.GetString(encoding.GetBytes(entry.Name));
+            if (string.Equals(entry.Name, encodedName, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            affected++;
+            sample ??= $"{entry.Name} → {encodedName}";
+        }
+
+        if (affected > 0)
+        {
+            items.Add(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
+                LegacyCatalogLossNames.Windows1252Names, affected, sample));
+        }
+
+        return new FileFormatDataLossAssessment(items);
+    }
 
     public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
         CancellationToken cancellationToken = default) =>
