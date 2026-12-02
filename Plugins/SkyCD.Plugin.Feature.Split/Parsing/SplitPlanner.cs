@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.FileFormats;
 using SkyCD.Plugin.Feature.Split.Exceptions;
 using SkyCD.Plugin.Feature.Split.Models;
 using SkyCD.SDK.Capabilities.Catalog;
@@ -119,7 +120,19 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        var formatLosses = saveHost.AssessDataLoss(request.FormatId, plans[0].FileName, sourceEntries, catalogScopeItems);
+        var firstPartName = plans[0].FileName;
+        var formatLosses = saveHost.AssessDataLoss(request.FormatId, firstPartName, sourceEntries, catalogScopeItems)
+            .ToList();
+        var pathLossIndex = entries.Count == sourceEntries.Count ? -1 : formatLosses.FindIndex(IsLegacyPathNameLoss);
+        if (pathLossIndex >= 0)
+        {
+            // Keep the omitted Library root's metadata warnings. Only count path syntax changes on names written.
+            var writtenNameLoss = saveHost.AssessDataLoss(request.FormatId, firstPartName, entries, [])
+                .Where(IsLegacyPathNameLoss);
+            formatLosses.RemoveAt(pathLossIndex);
+            formatLosses.InsertRange(pathLossIndex, writtenNameLoss);
+        }
+
         var promoted = 0;
         if (request.FormatId.ToLowerInvariant() is not ("legacy-scd" or "legacy-cscd" or "legacy-scd-binary"))
         {
@@ -182,6 +195,9 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
             throw;
         }
     }
+
+    private static bool IsLegacyPathNameLoss(FileFormatDataLossItem item) =>
+        item.Category == FileFormatDataLossCategories.Entries && item.Name == LegacyPathLossNames.ReservedPathSyntax;
 
     internal static bool IsLibraryRoot(CatalogEntry entry) =>
         // The desktop reserves this ID for the wrapper, and users can rename it.

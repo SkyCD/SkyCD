@@ -295,6 +295,99 @@ public sealed class SplitWindowTests
             throw new NotSupportedException();
     }
 
+    [AvaloniaTheory]
+    [InlineData("en")]
+    [InlineData("lt")]
+    public async Task ResizingTheHostedOutputStepKeepsEveryActionVisibleAndKeyboardReachable(string cultureName)
+    {
+        const string localizationNamespace = "plugins.SkyCD.Plugin.Feature.Split";
+        using var workspace = new TestWorkspace();
+        var viewModel = new SplitDialogViewModel("catalog", 12, workspace.Root,
+            [new SplitFormatOption("json", "JSON", "json", [".json"])], "json",
+            (_, _, _) => Task.FromResult(new SplitResult([], 0)));
+        var editor = new SplitEditor { DataContext = viewModel };
+        var owner = new Window();
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        localization.Register(localizationNamespace, new SplitPlugin());
+        owner.Show();
+        try
+        {
+            localization.SetCulture(CultureInfo.GetCultureInfo(cultureName));
+            var host = new AvaloniaHostDialogApi(() => owner);
+            var showing = host.ShowAsync(new HostWindowRequest("Split", 480, 340, () => editor));
+            Dispatcher.UIThread.RunJobs();
+            var window = Assert.IsType<Window>(TopLevel.GetTopLevel(editor));
+            viewModel.NextCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+
+            var actions = editor.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible)
+                .ToArray();
+            var back = Assert.Single(actions, button => ReferenceEquals(button.Command, viewModel.BackCommand));
+            var split = Assert.Single(actions, button => ReferenceEquals(button.Command, viewModel.SplitCommand));
+            var cancel = Assert.Single(actions, button => button.IsCancel);
+
+            foreach (var width in new[] { 480, 300, 280 })
+            {
+                window.Width = width;
+                window.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+
+                Assert.Equal(width, window.ClientSize.Width, 0);
+                foreach (var button in new[] { back, split, cancel })
+                {
+                    var top = button.TranslatePoint(default, window)!.Value;
+                    var bottom = button.TranslatePoint(new Point(button.Bounds.Width, button.Bounds.Height), window)!.Value;
+                    Assert.InRange(top.X, 0, bottom.X);
+                    Assert.InRange(top.Y, 0, bottom.Y);
+                    Assert.InRange(bottom.X, top.X, window.ClientSize.Width);
+                    Assert.InRange(bottom.Y, top.Y, window.ClientSize.Height);
+                }
+
+                if (width == 480)
+                {
+                    Assert.True(Application.Current!.TryGetResource("SkyInsetLg", null, out var resource));
+                    var inset = Assert.IsType<Thickness>(resource);
+                    var cancelRight = cancel.TranslatePoint(new Point(cancel.Bounds.Width, 0), window)!.Value.X;
+                    Assert.Equal(inset.Right, window.ClientSize.Width - cancelRight, 1);
+                }
+                else
+                {
+                    Assert.True(cancel.TranslatePoint(default, window)!.Value.Y >
+                        back.TranslatePoint(default, window)!.Value.Y);
+                }
+            }
+
+            Assert.True(back.Focus());
+            Tab(RawInputModifiers.None);
+            Assert.Same(split, window.FocusManager?.GetFocusedElement());
+            Tab(RawInputModifiers.None);
+            Assert.Same(cancel, window.FocusManager?.GetFocusedElement());
+            Tab(RawInputModifiers.Shift);
+            Assert.Same(split, window.FocusManager?.GetFocusedElement());
+            Tab(RawInputModifiers.Shift);
+            Assert.Same(back, window.FocusManager?.GetFocusedElement());
+            PressEnter(window);
+            Assert.False(viewModel.IsOutputStep);
+
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            await showing.WaitAsync(TimeSpan.FromSeconds(5));
+
+            void Tab(RawInputModifiers modifiers)
+            {
+                window.KeyPressQwerty(PhysicalKey.Tab, modifiers);
+                window.KeyReleaseQwerty(PhysicalKey.Tab, modifiers);
+                Dispatcher.UIThread.RunJobs();
+            }
+        }
+        finally
+        {
+            owner.Close();
+            localization.SetCulture(previousCulture);
+            localization.Unregister(localizationNamespace);
+        }
+    }
+
     private static void PressEnter(Window window)
     {
         window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");

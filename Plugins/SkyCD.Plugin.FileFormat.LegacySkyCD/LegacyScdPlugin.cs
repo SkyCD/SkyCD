@@ -97,7 +97,8 @@ public sealed class LegacyScdPlugin : IFileFormatPluginCapability, IDataLossAwar
             }
 
             LegacyCatalogLine.ValidateForWrite(
-                catalog.Entries.Select(entry => (entry.Path, entry.SizeBytes)), cancellationToken);
+                catalog.Entries.Select(entry => (entry.Path, entry.SizeBytes)), cancellationToken,
+                rejectNullCharacters: true);
 
             using var writer = new StreamWriter(request.Target, Encoding.UTF8, leaveOpen: true);
             for (var i = 0; i < catalog.Entries.Count; i++)
