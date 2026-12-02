@@ -24,6 +24,10 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
     private delegate IReadOnlyList<FileFormatDataLossItem> AssessPlannedPartLosses(string formatId,
         IReadOnlyList<IReadOnlyList<CatalogEntry>> parts, CancellationToken cancellationToken);
 
+    private delegate (bool HasExactSizes, IReadOnlyList<FileFormatDataLossItem> Losses)? AssessExactParts(string formatId,
+        IReadOnlyList<IReadOnlyList<CatalogEntry>> parts, IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
+        CancellationToken cancellationToken);
+
     /// <summary>
     /// Assigns entries and part file names to parts, honouring both limits at entry boundaries. Parts wider
     /// than the size cap are subdivided until they fit or hold a single entry, so a single large entry alone
@@ -138,7 +142,7 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         if (entries.Count != sourceEntries.Count && formatLosses.Any(IsLegacyWrittenEntryLoss))
         {
             // Keep other metadata warnings from the source snapshot. These warnings describe written entries.
-            var writtenEntryLosses = saveHost.AssessDataLoss(request.FormatId, firstPartName, entries, [])
+            var writtenEntryLosses = saveHost.AssessDataLoss(request.FormatId, firstPartName, entries, catalogScopeItems)
                 .Where(IsLegacyWrittenEntryLoss).ToArray();
             var firstWrittenEntryLoss = formatLosses.FindIndex(IsLegacyWrittenEntryLoss);
             formatLosses.RemoveAll(IsLegacyWrittenEntryLoss);
@@ -148,11 +152,30 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         var promoted = 0;
         if (request.FormatId.ToLowerInvariant() is "legacy-scd" or "legacy-cscd" or "legacy-scd-binary")
         {
-            if (FindPlannedPartAssessment(saveHost) is { } assessParts)
+            var assessExactParts = FindPlannedPartAssessment<AssessExactParts>(saveHost, "AssessPlannedPartLossesWithExactSizes",
+                [typeof(string), typeof(IReadOnlyList<IReadOnlyList<CatalogEntry>>),
+                    typeof(IReadOnlyList<FileFormatDataLossItem>), typeof(CancellationToken)]);
+            var assessParts = FindPlannedPartAssessment<AssessPlannedPartLosses>(saveHost, nameof(AssessPlannedPartLosses),
+                [typeof(string), typeof(IReadOnlyList<IReadOnlyList<CatalogEntry>>), typeof(CancellationToken)]);
+            if (assessExactParts is not null || assessParts is not null)
             {
                 var parts = plans.Select(plan =>
                     (IReadOnlyList<CatalogEntry>)entries.Skip(plan.FirstEntry).Take(plan.EntryCount).ToArray()).ToArray();
-                formatLosses.AddRange(assessParts(request.FormatId, parts, cancellationToken));
+                var exactLosses = assessExactParts?.Invoke(request.FormatId, parts, catalogScopeItems, cancellationToken);
+                if (exactLosses is { } assessed)
+                {
+                    if (assessed.HasExactSizes)
+                    {
+                        formatLosses.RemoveAll(item => item.Category == FileFormatDataLossCategories.Entries &&
+                            item.Name is LegacyCatalogLossNames.DirectorySizes or LegacyCatalogLossNames.SizePrecision);
+                    }
+
+                    formatLosses.AddRange(assessed.Losses);
+                }
+                else if (assessParts?.Invoke(request.FormatId, parts, cancellationToken) is { } partLosses)
+                {
+                    formatLosses.AddRange(partLosses);
+                }
             }
         }
         else
@@ -217,21 +240,21 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         }
     }
 
-    private static AssessPlannedPartLosses? FindPlannedPartAssessment(ICatalogSaveHostApi host)
+    private static T? FindPlannedPartAssessment<T>(ICatalogSaveHostApi host, string methodName, Type[] parameters)
+        where T : Delegate
     {
         // Older desktop releases do not contain this first-party extension. Discover it without
         // a binary reference to the host assembly so the base SDK save operations still work there.
-        Type[] parameters = [typeof(string), typeof(IReadOnlyList<IReadOnlyList<CatalogEntry>>), typeof(CancellationToken)];
-        var method = host.GetType().GetInterface(PlannedPartLossContract)?.GetMethod(nameof(AssessPlannedPartLosses),
+        var method = host.GetType().GetInterface(PlannedPartLossContract)?.GetMethod(methodName,
             parameters);
         if (method is null || method.IsStatic || method.IsGenericMethod ||
-            method.ReturnType != typeof(IReadOnlyList<FileFormatDataLossItem>) ||
+            method.ReturnType != typeof(T).GetMethod(nameof(Action.Invoke))!.ReturnType ||
             !method.GetParameters().Select(parameter => parameter.ParameterType).SequenceEqual(parameters))
         {
             return null;
         }
 
-        return method.CreateDelegate<AssessPlannedPartLosses>(host);
+        return method.CreateDelegate<T>(host);
     }
 
     private static bool IsLegacyWrittenEntryLoss(FileFormatDataLossItem item) =>
