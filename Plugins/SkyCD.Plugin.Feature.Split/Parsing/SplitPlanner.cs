@@ -90,6 +90,25 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
                 cancellationToken)
             .ConfigureAwait(false);
 
+        var targets = new List<string>(plans.Count);
+        foreach (var plan in plans)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var target = Path.GetFullPath(Path.Combine(outputFolder, plan.FileName));
+            if (!IsInside(target, outputFolder))
+            {
+                throw new SplitPatternException(request.FileNamePattern,
+                    "it addresses a location outside the output folder");
+            }
+
+            if (File.Exists(target) || Directory.Exists(target))
+            {
+                throw new SplitOutputConflictException(target);
+            }
+
+            targets.Add(target);
+        }
+
         cancellationToken.ThrowIfCancellationRequested();
         var loss = saveHost.AssessDataLoss(request.FormatId, plans[0].FileName, sourceEntries, catalogScopeItems).ToList();
         if (request.FormatId.ToLowerInvariant() is not ("legacy-scd" or "legacy-cscd" or "legacy-scd-binary"))
@@ -120,24 +139,6 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
             {
                 throw new OperationCanceledException("The split was declined at the data-loss confirmation.");
             }
-        }
-
-        var targets = new List<string>(plans.Count);
-        foreach (var plan in plans)
-        {
-            var target = Path.GetFullPath(Path.Combine(outputFolder, plan.FileName));
-            if (!IsInside(target, outputFolder))
-            {
-                throw new SplitPatternException(request.FileNamePattern,
-                    "it addresses a location outside the output folder");
-            }
-
-            if (File.Exists(target))
-            {
-                throw new SplitOutputConflictException(target);
-            }
-
-            targets.Add(target);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
