@@ -35,12 +35,14 @@ public partial class LocationsView : UserControl, IDeferredPluginSettings
         if (boundViewModel is not null)
         {
             boundViewModel.MergeLocationsRequested -= OnMergeLocationsRequested;
+            boundViewModel.NewLocationEditorRequested -= FocusLocationEditor;
         }
 
         boundViewModel = DataContext as LocationsManagerViewModel;
         if (boundViewModel is not null)
         {
             boundViewModel.MergeLocationsRequested += OnMergeLocationsRequested;
+            boundViewModel.NewLocationEditorRequested += FocusLocationEditor;
         }
     }
 
@@ -164,6 +166,12 @@ public partial class LocationsView : UserControl, IDeferredPluginSettings
     {
         Dispatcher.UIThread.Post(() =>
         {
+            if (!row.IsEditing || boundViewModel?.SelectedLocation != row)
+            {
+                return;
+            }
+
+            LocationsList.ScrollIntoView(row);
             if (LocationsList.ContainerFromItem(row) is not Control container)
             {
                 return;

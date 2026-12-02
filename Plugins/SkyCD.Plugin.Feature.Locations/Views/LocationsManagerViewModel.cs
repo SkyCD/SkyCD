@@ -42,6 +42,7 @@ public sealed partial class LocationsManagerViewModel : ObservableObject
 
     /// <summary>Raised when the merge action runs; the view answers by showing the destination picker.</summary>
     public event EventHandler? MergeLocationsRequested;
+    internal event Action<LocationRow>? NewLocationEditorRequested;
 
     partial void OnIsCatalogOpenChanged(bool value)
     {
@@ -64,6 +65,7 @@ public sealed partial class LocationsManagerViewModel : ObservableObject
         SelectedLocation = draft;
         BeginLocationEdit(draft);
         NotifyCommands();
+        NewLocationEditorRequested?.Invoke(draft);
     }
 
     private bool CanAddLocation() => IsCatalogOpen;
