@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -14,6 +15,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.App.PluginHost;
 using SkyCD.Plugin.Feature.Split;
+using SkyCD.Plugin.Feature.Split.Exceptions;
 using SkyCD.Plugin.Feature.Split.Models;
 using SkyCD.Plugin.Feature.Split.ViewModels;
 using SkyCD.Plugin.Feature.Split.Views;
@@ -78,12 +80,20 @@ public sealed class SplitWindowTests
             Assert.True(firstAction.Focus());
             PressEnter(window);
             Assert.False(viewModel.IsOutputStep);
+            Assert.Same(entries, window.FocusManager?.GetFocusedElement());
+            Assert.Equal("invalid", entries.Text);
             Assert.NotEmpty(viewModel.ErrorText);
             var error = Assert.Single(editor.GetVisualDescendants().OfType<TextBlock>(), control =>
                 control.IsEffectivelyVisible && control.Text == viewModel.ErrorText);
             Assert.Equal(AutomationLiveSetting.Assertive, AutomationProperties.GetLiveSetting(error));
 
             entries.Text = "5";
+            size.Text = "invalid";
+            PressEnter(window);
+            Assert.False(viewModel.IsOutputStep);
+            Assert.Same(size, window.FocusManager?.GetFocusedElement());
+            Assert.Equal("invalid", size.Text);
+            size.Text = string.Empty;
             PressEnter(window);
             Dispatcher.UIThread.RunJobs();
             Assert.True(viewModel.IsOutputStep);
@@ -127,6 +137,70 @@ public sealed class SplitWindowTests
         window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
         window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
         Dispatcher.UIThread.RunJobs();
+    }
+
+    [AvaloniaFact]
+    public async Task LithuanianOutputErrorsFocusTheFieldAndKeepLongFeedbackScrollable()
+    {
+        const string localizationNamespace = "plugins.SkyCD.Plugin.Feature.Split";
+        using var workspace = new TestWorkspace();
+        var existingFile = workspace.CreateFile("catalog.json", "catalog");
+        var conflictPath = Path.Combine(workspace.Root, new string('a', 500), "part 1.json");
+        var viewModel = new SplitDialogViewModel("catalog", 12, existingFile,
+            [new SplitFormatOption("json", "JSON", "json", [".json"])], "json",
+            (_, _, _) => Task.FromException<SplitResult>(new SplitOutputConflictException(conflictPath)));
+        var editor = new SplitEditor { DataContext = viewModel };
+        var window = new Window { Width = 480, Height = 340, Content = editor };
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        localization.Register(localizationNamespace, new SplitPlugin());
+        try
+        {
+            localization.SetCulture(CultureInfo.GetCultureInfo("lt"));
+            window.Show();
+            viewModel.NextCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            var folder = editor.FindControl<TextBox>("OutputFolderInput")!;
+            var pattern = editor.FindControl<TextBox>("PatternInput")!;
+            var split = Assert.Single(editor.GetVisualDescendants().OfType<Button>(), button =>
+                button.IsEffectivelyVisible && ReferenceEquals(button.Command, viewModel.SplitCommand));
+
+            Assert.True(split.Focus());
+            PressEnter(window);
+            Assert.Same(folder, window.FocusManager?.GetFocusedElement());
+            Assert.Equal(existingFile, folder.Text);
+            Assert.Contains("išvesties aplanko kelią", viewModel.ErrorText, StringComparison.Ordinal);
+
+            folder.Text = workspace.Root;
+            pattern.Text = "bad.json";
+            Assert.True(split.Focus());
+            PressEnter(window);
+            Assert.Same(pattern, window.FocusManager?.GetFocusedElement());
+            Assert.Equal("bad.json", pattern.Text);
+            Assert.Contains("Įveskite failo pavadinimą", viewModel.ErrorText, StringComparison.Ordinal);
+
+            pattern.Text = "part {n}.json";
+            await viewModel.SplitCommand.ExecuteAsync(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Same(pattern, window.FocusManager?.GetFocusedElement());
+            Assert.Contains("jau užimtas", viewModel.ErrorText, StringComparison.Ordinal);
+            Assert.Contains(conflictPath, viewModel.ErrorText, StringComparison.Ordinal);
+            var error = Assert.Single(editor.GetVisualDescendants().OfType<TextBlock>(), control =>
+                control.IsEffectivelyVisible && control.Text == viewModel.ErrorText);
+            var errorScroll = error.FindAncestorOfType<ScrollViewer>();
+            Assert.NotNull(errorScroll);
+            Assert.True(errorScroll.Extent.Height > errorScroll.Viewport.Height);
+            Assert.True(errorScroll.Focus());
+            Assert.True(folder.Bounds.Height > 0);
+            var splitBottom = split.TranslatePoint(new Point(split.Bounds.Width, split.Bounds.Height), window)!.Value;
+            Assert.InRange(splitBottom.Y, 0, window.ClientSize.Height);
+        }
+        finally
+        {
+            window.Close();
+            localization.SetCulture(previousCulture);
+            localization.Unregister(localizationNamespace);
+        }
     }
 
     [AvaloniaFact]
