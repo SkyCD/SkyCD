@@ -44,7 +44,7 @@ internal static class LegacyScdBinaryReader
         }
 
         var catalog = new LegacyScdCatalog();
-        foreach (var (_, entry) in LegacyScdBinaryPaths.DecodeNodes(nodes, cancellationToken))
+        foreach (var (_, entry, _) in LegacyScdBinaryPaths.DecodeNodes(nodes, cancellationToken))
         {
             catalog.Entries.Add(new LegacyScdEntry
             {

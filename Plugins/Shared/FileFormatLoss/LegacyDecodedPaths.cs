@@ -10,7 +10,8 @@ using SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 
 namespace SkyCD.FileFormats;
 
-internal readonly record struct LegacyDecodedPath(string Path, int? SourceIndex, int? LineIndex = null);
+internal readonly record struct LegacyDecodedPath(string Path, int? SourceIndex, int? LineIndex = null,
+    bool GeneratedSizePrefixRetained = false);
 
 internal static class LegacyDecodedPaths
 {
@@ -31,6 +32,9 @@ internal static class LegacyDecodedPaths
             cancellationToken.ThrowIfCancellationRequested();
             var row = rows[index];
             var formatted = LegacyCatalogLine.Format(row.Path, row.SizeBytes);
+            var (generatedLine, generatedColumn) = row.SizeBytes is >= 0
+                ? FindGeneratedPrefixLocation(row.Path)
+                : (-1, -1);
             using var reader = new StringReader(encoding.GetString(encoding.GetBytes(formatted)));
             var lineIndex = 0;
             while (reader.ReadLine() is { } line)
@@ -46,9 +50,38 @@ internal static class LegacyDecodedPaths
                     throw new InvalidLegacyScdBinaryException("unrecognized binary header");
                 }
 
-                yield return new LegacyDecodedPath(LegacyCatalogLine.ParseTextRecord(line.Trim()).Path, index, currentLine);
+                var trimmed = line.Trim();
+                var (entry, consumedOffset) = trimmed.EndsWith('\\')
+                    ? (LegacyCatalogLine.ParseTextRecord(trimmed), (int?)null)
+                    : LegacyCatalogLine.ParseWithPrefixOffset(trimmed);
+                var leadingWhitespace = line.Length - line.TrimStart().Length;
+                var prefixRetained = currentLine == generatedLine && consumedOffset != generatedColumn - leadingWhitespace;
+                yield return new LegacyDecodedPath(entry.Path, index, currentLine, prefixRetained);
             }
         }
+    }
+
+    private static (int Line, int Column) FindGeneratedPrefixLocation(string path)
+    {
+        var insertion = path.LastIndexOf('\\') + 1;
+        var line = 0;
+        var lineStart = 0;
+        for (var index = 0; index < insertion; index++)
+        {
+            if (path[index] == '\r')
+            {
+                if (index + 1 < insertion && path[index + 1] == '\n') index++;
+                line++;
+                lineStart = index + 1;
+            }
+            else if (path[index] == '\n')
+            {
+                line++;
+                lineStart = index + 1;
+            }
+        }
+
+        return (line, insertion - lineStart);
     }
 
     private static IEnumerable<LegacyDecodedPath> ReadBinary(
@@ -75,7 +108,7 @@ internal static class LegacyDecodedPaths
             encodedNodes.Add(node.Key, node with { Text = text });
         }
 
-        foreach (var (key, entry) in LegacyScdBinaryPaths.DecodeNodes(encodedNodes, cancellationToken))
+        foreach (var (key, entry, prefixRetained) in LegacyScdBinaryPaths.DecodeNodes(encodedNodes, cancellationToken))
         {
             if (!owners.Contains(key))
             {
@@ -85,7 +118,7 @@ internal static class LegacyDecodedPaths
 
             foreach (var owner in owners[key])
             {
-                yield return new LegacyDecodedPath(entry.Path, owner);
+                yield return new LegacyDecodedPath(entry.Path, owner, GeneratedSizePrefixRetained: prefixRetained);
             }
         }
     }

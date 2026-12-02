@@ -19,6 +19,48 @@ public sealed class LegacyPathCaseCollisionTests
     private const string SizeNameLoss = "Paths changed because names resemble legacy size prefixes";
 
     [Theory]
+    [InlineData("legacy-scd", ".scd")]
+    [InlineData("legacy-cscd", ".cscd")]
+    public async Task TextWarnsWhenGeneratedSizeExceedsReaderRange(string formatId, string extension)
+    {
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("catalog" + extension);
+        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin()]);
+        CatalogDocument[] documents = [new() { Id = "file", Name = "huge", Size = long.MaxValue }];
+        Assert.False(await new CatalogSaveService(formats).SaveAsync(target, documents, [], preview =>
+        {
+            Assert.Equal(1, Assert.Single(preview.Items, item => item.Name == SizeNameLoss).AffectedCount);
+            return Task.FromResult(false);
+        }, selectedFormatId: formatId));
+        Assert.True(await new CatalogSaveService(formats).SaveAsync(target, documents, [], _ => Task.FromResult(true),
+            selectedFormatId: formatId));
+        var imported = await new CatalogLoadService(formats).LoadAsync(target,
+            (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>(_ => { }));
+        Assert.Contains(imported, item => item.Name.StartsWith("[", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("line\nbreak", 24L)]
+    [InlineData("huge", long.MaxValue)]
+    public async Task BinaryWarnsWhenGeneratedSizePrefixSurvivesParsing(string name, long size)
+    {
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("catalog.scd");
+        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyScdBinaryPlugin()]);
+        CatalogDocument[] documents = [new() { Id = "file", Name = name, Size = size }];
+        Assert.False(await new CatalogSaveService(formats).SaveAsync(target, documents, [], preview =>
+        {
+            Assert.Equal(1, Assert.Single(preview.Items, item => item.Name == SizeNameLoss).AffectedCount);
+            return Task.FromResult(false);
+        }, selectedFormatId: "legacy-scd-binary"));
+        Assert.True(await new CatalogSaveService(formats).SaveAsync(target, documents, [], _ => Task.FromResult(true),
+            selectedFormatId: "legacy-scd-binary"));
+        var imported = await new CatalogLoadService(formats).LoadAsync(target,
+            (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>(_ => { }));
+        Assert.Contains(imported, item => item.Name.StartsWith("[", StringComparison.Ordinal));
+    }
+
+    [Theory]
     [InlineData("legacy-scd", ".scd", "[1 Bytes]")]
     [InlineData("legacy-cscd", ".cscd", "[1 Bytes]")]
     [InlineData("legacy-scd-binary", ".scd", "[1 Bytes]")]
@@ -72,6 +114,36 @@ public sealed class LegacyPathCaseCollisionTests
             Assert.DoesNotContain(preview.Items, item => item.Name == SizeNameLoss);
             return Task.FromResult(true);
         }, selectedFormatId: formatId));
+    }
+
+    [Theory]
+    [InlineData("legacy-scd", ".scd", "first\r\nfolder\\file")]
+    [InlineData("legacy-cscd", ".cscd", "first\rfolder\\file")]
+    public async Task GeneratedSizeOnLaterTextLineIsMatchedToItsPhysicalLine(string formatId, string extension, string name)
+    {
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("catalog" + extension);
+        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin()]);
+        CatalogDocument[] documents = [new() { Id = "file", Name = name, Size = 24 }];
+        Assert.True(await new CatalogSaveService(formats).SaveAsync(target, documents, [], preview =>
+        {
+            Assert.DoesNotContain(preview.Items, item => item.Name == SizeNameLoss);
+            return Task.FromResult(true);
+        }, selectedFormatId: formatId));
+    }
+
+    [Fact]
+    public async Task OverflowSizeOnLaterTextLineIsReported()
+    {
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("catalog.scd");
+        var formats = new FileFormatManager([new LegacyScdPlugin()]);
+        CatalogDocument[] documents = [new() { Id = "file", Name = "first\r\nfolder\\file", Size = long.MaxValue }];
+        Assert.False(await new CatalogSaveService(formats).SaveAsync(target, documents, [], preview =>
+        {
+            Assert.Equal(1, Assert.Single(preview.Items, item => item.Name == SizeNameLoss).AffectedCount);
+            return Task.FromResult(false);
+        }, selectedFormatId: "legacy-scd"));
     }
 
     [Fact]

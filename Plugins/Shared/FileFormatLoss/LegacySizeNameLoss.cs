@@ -47,9 +47,10 @@ internal sealed class LegacySizeNameLoss
 
                 var lineIndex = decoded.LineIndex ?? 0;
                 var originalLine = binary ? original : lineIndex < sourceLines[index].Count ? sourceLines[index][lineIndex] : null;
-                if (originalLine is not null && ChangesSizePrefix(originalLine, decoded.Path) && affectedOwners.Add(index))
+                if ((decoded.GeneratedSizePrefixRetained ||
+                     (originalLine is not null && ChangesSizePrefix(originalLine, decoded.Path))) && affectedOwners.Add(index))
                 {
-                    partSample ??= $"{original.TrimEnd('\\')} → {decoded.Path.TrimEnd('\\')}";
+                    partSample ??= $"{DisplayPath(original)} → {DisplayPath(decoded.Path)}";
                 }
             }
 
@@ -61,6 +62,10 @@ internal sealed class LegacySizeNameLoss
             // The writer reports invalid hierarchies and encodings separately.
         }
     }
+
+    private static string DisplayPath(string path) => path.TrimEnd('\\')
+        .Replace("\r", "\\r", StringComparison.Ordinal)
+        .Replace("\n", "\\n", StringComparison.Ordinal);
 
     private static IReadOnlyList<string> ReadLines(string value)
     {

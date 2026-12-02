@@ -7,7 +7,7 @@ using SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 
 namespace SkyCD.FileFormats;
 
-internal sealed record LegacyScdBinaryNode(string Parent, string Key, string Text);
+internal sealed record LegacyScdBinaryNode(string Parent, string Key, string Text, bool GeneratedSizePrefix = false);
 
 internal static class LegacyScdBinaryPaths
 {
@@ -34,7 +34,7 @@ internal static class LegacyScdBinaryPaths
                     var text = isLeaf && entry.SizeBytes is >= 0
                         ? $"[{LegacyScdSize.Format(entry.SizeBytes.Value)}] {segments[index]}"
                         : segments[index];
-                    nodes.Add(new LegacyScdBinaryNode(parentKey, key, text));
+                    nodes.Add(new LegacyScdBinaryNode(parentKey, key, text, isLeaf && entry.SizeBytes is >= 0));
                 }
 
                 parentPath = path;
@@ -47,10 +47,11 @@ internal static class LegacyScdBinaryPaths
         return nodes;
     }
 
-    internal static IEnumerable<(string Key, LegacyCatalogLineEntry Entry)> DecodeNodes(
+    internal static IEnumerable<(string Key, LegacyCatalogLineEntry Entry, bool GeneratedSizePrefixRetained)> DecodeNodes(
         IReadOnlyDictionary<string, LegacyScdBinaryNode> nodes, CancellationToken cancellationToken)
     {
         var paths = new Dictionary<string, string>(StringComparer.Ordinal);
+        var generatedInPaths = new Dictionary<string, bool>(StringComparer.Ordinal);
         var directories = new HashSet<string>(StringComparer.Ordinal);
         foreach (var node in nodes.Values)
             if (node.Parent.Length > 0) directories.Add(node.Parent);
@@ -70,19 +71,24 @@ internal static class LegacyScdBinaryPaths
             }
 
             var path = current.Length == 0 ? "" : paths[current];
+            var generated = current.Length != 0 && generatedInPaths[current];
             while (chain.TryPop(out var next))
             {
                 path = path.Length == 0 ? nodes[next].Text : path + "\\" + nodes[next].Text;
                 paths[next] = path;
+                generated |= nodes[next].GeneratedSizePrefix;
+                generatedInPaths[next] = generated;
             }
 
-            var entry = directories.Contains(key)
-                ? new LegacyCatalogLineEntry(node.Text, null, true)
-                : LegacyCatalogLine.Parse(node.Text);
+            var (entry, offset) = directories.Contains(key)
+                ? (new LegacyCatalogLineEntry(node.Text, null, true), (int?)null)
+                : LegacyCatalogLine.ParseWithPrefixOffset(node.Text);
+            var prefixRetained = (node.Parent.Length != 0 && generatedInPaths[node.Parent]) ||
+                                 (node.GeneratedSizePrefix && offset != 0);
             yield return (key, entry with
             {
                 Path = node.Parent.Length == 0 ? entry.Path : paths[node.Parent] + "\\" + entry.Path
-            });
+            }, prefixRetained);
         }
     }
 }
