@@ -39,7 +39,7 @@ public sealed class XmlCatalogExportPlugin : IFileFormatPluginCapability, IDataL
         new(FileFormatDataLossAssessmentBuilder.AssessEntries(request,
             FileFormatEntryFieldSupport.Id | FileFormatEntryFieldSupport.ParentId |
             FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Size |
-            FileFormatEntryFieldSupport.Status));
+            FileFormatEntryFieldSupport.Status | FileFormatEntryFieldSupport.Properties));
 
     public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
         CancellationToken cancellationToken = default)
@@ -177,7 +177,7 @@ public sealed class XmlCatalogExportPlugin : IFileFormatPluginCapability, IDataL
             };
 
             XmlExportRules.ValidateText(identity, "Name", trimmedName);
-            foreach (var (key, value) in row)
+            foreach (var (key, value) in XmlExportRules.ExpandProperties(row))
             {
                 if (XmlExportRules.IsStructuralCatalogKey(key) || value is null)
                 {
