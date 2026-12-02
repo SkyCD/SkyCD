@@ -12,6 +12,12 @@ public sealed record PluginInstallOperation
 
     public required PluginInstallOperationStatus Status { get; init; }
 
+    /// <summary>True when the pending restart operation removes the catalog-owned install.</summary>
+    public bool IsUninstall { get; init; }
+
+    /// <summary>Original receipt retained so an interrupted uninstall can restore catalog ownership.</summary>
+    public PluginInstallReceipt? UninstallReceipt { get; init; }
+
     public required string SourceUrl { get; init; }
 
     public required string PackageId { get; init; }
@@ -50,6 +56,7 @@ public sealed record PluginInstallOperation
 
     public static bool IsSameOperation(PluginInstallOperation? existing, PluginPackageRequest request) =>
         existing is not null &&
+        !existing.IsUninstall &&
         existing.Status == PluginInstallOperationStatus.PendingRestart &&
         string.Equals(existing.SourceUrl, request.serviceIndexUrl.Trim(), StringComparison.OrdinalIgnoreCase) &&
         string.Equals(existing.PackageId, request.NormalizedPackageId, StringComparison.OrdinalIgnoreCase) &&

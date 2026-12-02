@@ -137,7 +137,6 @@ public static class TextKeys
     public const string PreparingDatabaseForModifications = "core.text.PreparingDatabaseForModifications";
     public const string Threads = "core.text.Threads";
     public const string NotFoundExpectedAtOr = "core.text.NotFoundExpectedAtOr";
-    public const string ScanFailedItems = "core.text.ScanFailedItems";
     public const string ScanCanceled = "core.text.ScanCanceled";
     public const string LoginCanceled = "core.text.LoginCanceled";
     public const string OpenCatalog = "core.text.OpenCatalog";
@@ -298,6 +297,7 @@ public static class TextKeys
     public const string PluginNotInstalled = "core.text.PluginNotInstalled";
     public const string PluginStagedMessage = "core.text.PluginStagedMessage";
     public const string PluginStillInstalled = "core.text.PluginStillInstalled";
+    public const string PluginUninstallPendingRestart = "core.text.PluginUninstallPendingRestart";
     public const string PluginInstallFailed = "core.text.PluginInstallFailed";
     public const string PluginInstallFailedDetail = "core.text.PluginInstallFailedDetail";
     public const string PluginInstallConfirmation = "core.text.PluginInstallConfirmation";

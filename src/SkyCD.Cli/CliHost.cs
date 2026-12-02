@@ -34,7 +34,8 @@ namespace SkyCD.Cli;
 
 public sealed class CliHost(
     TextWriter stdout,
-    TextWriter stderr)
+    TextWriter stderr,
+    IReadOnlyCollection<Assembly>? bundledAssemblies = null)
 {
     private sealed record SystemCommandNamespace(
         string BasePath,
@@ -62,8 +63,6 @@ public sealed class CliHost(
         pluginManagerOverride = pluginManager;
     }
 
-    internal TextWriter Stdout => stdout;
-    internal TextWriter Stderr => stderr;
     internal JsonSerializerOptions JsonOptions => jsonOptions;
 
     public Task<CliRunResult> TryRunAsync(string[] args, CancellationToken cancellationToken = default) =>
@@ -136,6 +135,11 @@ public sealed class CliHost(
                     .GetAwaiter()
                     .GetResult();
                 var hostVersionProvider = ServiceProvider.Resolve<HostVersionProvider>();
+                foreach (var assembly in bundledAssemblies ?? [])
+                {
+                    pluginManager.RegisterBundledAssembly(assembly);
+                }
+
                 pluginManager.Discover(pluginPath ?? string.Empty, hostVersionProvider.Current);
                 ServiceProvider.ReregisterPluginsService();
                 ServiceProvider.Resolve<PluginConfigurationManager>().RefreshConsumers();
@@ -197,6 +201,14 @@ public sealed class CliHost(
             {
                 CliCommandExecutionContextScope.Current = null;
             }
+        }
+
+        if (requiredCommandPath is null &&
+            routedTokens.TakeWhile(token => token != "--").Any(IsHelpToken))
+        {
+            await stderr.WriteLineAsync(
+                $"Help is unavailable for '{routedTokens[0]}'. Check the command name and whether its plugin is enabled.");
+            return new CliRunResult { Handled = true, ExitCode = CliExitCodes.InvalidArguments };
         }
 
         return new CliRunResult { Handled = false, ExitCode = CliExitCodes.Success };
@@ -584,8 +596,10 @@ public sealed class CliHost(
         bool jsonOutput,
         CancellationToken cancellationToken)
     {
+        var commandOutput = jsonOutput ? new CommandOutputWriter(stdout) : null;
         var executionResult = await ExecuteWithTimeoutAsync(
-            token => InvokeContributionCommandAsync(consoleRedirectLock, stdout, stderr, command, pluginArgs, jsonOutput, token),
+            token => InvokeContributionCommandAsync(
+                consoleRedirectLock, commandOutput ?? stdout, stderr, command, pluginArgs, jsonOutput, token),
             cancellationToken);
 
         if (!executionResult.Success)
@@ -594,11 +608,7 @@ public sealed class CliHost(
             return executionResult.ExitCode;
         }
 
-        if (!string.IsNullOrWhiteSpace(executionResult.Output))
-        {
-            await stdout.WriteLineAsync(executionResult.Output);
-        }
-        else if (jsonOutput && !HasBufferedOutput(stdout))
+        if (commandOutput is { HasWritten: false })
         {
             await stdout.WriteJsonAsync(new
             {
@@ -650,18 +660,18 @@ public sealed class CliHost(
                 ? (CliExitCodes)exitCode
                 : CliExitCodes.InvalidArguments;
             return mappedExitCode == CliExitCodes.Success
-                ? new ContributionCommandExecutionResult(true, null, null, mappedExitCode)
-                : new ContributionCommandExecutionResult(false, null, $"Plugin command returned {mappedExitCode}.",
+                ? new ContributionCommandExecutionResult(true, null, mappedExitCode)
+                : new ContributionCommandExecutionResult(false, $"Plugin command returned {mappedExitCode}.",
                     mappedExitCode);
         }
         catch (TargetInvocationException exception)
         {
-            return new ContributionCommandExecutionResult(false, null,
+            return new ContributionCommandExecutionResult(false,
                 exception.InnerException?.Message ?? exception.Message, CliExitCodes.CommandFailed);
         }
         catch (Exception exception)
         {
-            return new ContributionCommandExecutionResult(false, null, exception.Message, CliExitCodes.CommandFailed);
+            return new ContributionCommandExecutionResult(false, exception.Message, CliExitCodes.CommandFailed);
         }
     }
 
@@ -678,12 +688,12 @@ public sealed class CliHost(
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return new ContributionCommandExecutionResult(false, null, "Plugin CLI handler timed out after 5 seconds.",
+            return new ContributionCommandExecutionResult(false, "Plugin CLI handler timed out after 5 seconds.",
                 CliExitCodes.CommandFailed);
         }
         catch (Exception exception)
         {
-            return new ContributionCommandExecutionResult(false, null, exception.Message, CliExitCodes.CommandFailed);
+            return new ContributionCommandExecutionResult(false, exception.Message, CliExitCodes.CommandFailed);
         }
     }
 
@@ -733,12 +743,6 @@ public sealed class CliHost(
         return canonical;
     }
 
-    private static bool HasBufferedOutput(TextWriter writer)
-    {
-        return writer is StringWriter stringWriter
-               && stringWriter.GetStringBuilder().Length > 0;
-    }
-
     internal static AppRunner CreateContributionRunner(object commandInstance) =>
         new AppRunner(commandInstance.GetType(), new AppSettings(), new Resources())
             .UseDependencyResolver(new CliContributionDependencyResolver(commandInstance));
@@ -763,7 +767,6 @@ public sealed class CliHost(
 
     private sealed record ContributionCommandExecutionResult(
         bool Success,
-        string? Output,
         string? Error,
         CliExitCodes ExitCode);
 }
