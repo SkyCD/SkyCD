@@ -161,7 +161,7 @@ public sealed class CatalogSaveHostApi(
             collisions.AddPart(rows, formatId, cancellationToken);
         }
 
-        return collisions.CreateLossItem() is { } loss ? [loss] : [];
+        return collisions.CreateLossItems();
     }
 
     private object BuildPayload(string formatId, IReadOnlyList<CatalogDocument> documents,

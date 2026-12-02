@@ -59,10 +59,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
             {
                 var caseCollisions = new LegacyPathCaseCollisions();
                 caseCollisions.AddPart(rows, formatId, cancellationToken);
-                if (caseCollisions.CreateLossItem() is { } caseLoss)
-                {
-                    loss.Add(caseLoss);
-                }
+                loss.AddRange(caseCollisions.CreateLossItems());
             }
 
             if (loss.Count > 0)

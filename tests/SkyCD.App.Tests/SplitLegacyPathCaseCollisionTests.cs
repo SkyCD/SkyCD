@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.PluginHost;
@@ -25,6 +26,8 @@ namespace SkyCD.App.Tests;
 
 public sealed class SplitLegacyPathCaseCollisionTests
 {
+    private const string NormalizedLoss = "Entries merged on reopen because paths normalize to the same name";
+    private const string ReservedLoss = "Entry names changed by legacy path syntax";
     private const string CaseLoss = "Paths merged on reopen because their capitalization differs";
 
     [Theory]
@@ -133,6 +136,82 @@ public sealed class SplitLegacyPathCaseCollisionTests
                 return Task.FromResult(true);
             });
         Assert.Single(result.Parts);
+    }
+
+    [Theory]
+    [InlineData("legacy-scd", ".scd")]
+    [InlineData("legacy-cscd", ".cscd")]
+    [InlineData("legacy-scd-binary", ".scd")]
+    public async Task SplitWarnsOnlyWhenFinalPartsMergeNormalizedNames(string formatId, string extension)
+    {
+        using var workspace = new TestWorkspace();
+        using var catalog = await CreateCatalog(workspace, [
+            new CatalogDocument { Id = "media", Name = "[Disk]", Type = CatalogDocumentType.Media },
+            new CatalogDocument { Id = "space", Name = " ", ParentId = "media", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "nested", Name = "report", ParentId = "space", Size = 24 },
+            new CatalogDocument { Id = "sibling", Name = "report", ParentId = "media", Size = 48 }
+        ]);
+        var output = workspace.GetPath("together");
+        var planner = new SplitPlanner(catalog.SaveHost);
+        var request = Request(output, formatId, extension, 4);
+        await Assert.ThrowsAsync<OperationCanceledException>(() => planner.SplitAsync(catalog.Entries, request,
+            preview => Confirm(preview, false)));
+        Assert.False(Directory.Exists(output));
+
+        using var cancellation = new CancellationTokenSource();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => planner.SplitAsync(catalog.Entries, request,
+            preview =>
+            {
+                cancellation.Cancel();
+                return Confirm(preview, true);
+            }, cancellationToken: cancellation.Token));
+        Assert.False(Directory.Exists(output));
+
+        var result = await planner.SplitAsync(catalog.Entries, request, preview => Confirm(preview, true));
+        var part = Assert.Single(result.Parts);
+        var opened = await new CatalogLoadService(catalog.Formats).LoadAsync(part.Path,
+            (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>(_ => { }));
+        Assert.Equal(24L, Assert.Single(opened, entry => entry.Name == "report").Size);
+        Assert.DoesNotContain(opened, entry => entry.Name == " ");
+
+        var separated = await planner.SplitAsync(catalog.Entries,
+            Request(workspace.GetPath("separate"), formatId, extension, 1), preview =>
+            {
+                Assert.DoesNotContain(preview.FormatLosses, item => item.Name == NormalizedLoss);
+                return Task.FromResult(true);
+            });
+        Assert.Equal(4, separated.Parts.Count);
+
+        static Task<bool> Confirm(SplitDataLossPreview preview, bool accept)
+        {
+            // The folder also collapses into the media root, so both merged paths affect two entries.
+            Assert.Equal(4, Assert.Single(preview.FormatLosses, item => item.Name == NormalizedLoss).AffectedCount);
+            Assert.Equal(1, Assert.Single(preview.FormatLosses, item => item.Name == ReservedLoss).AffectedCount);
+            Assert.DoesNotContain(preview.FormatLosses, item => item.Name == CaseLoss);
+            return Task.FromResult(accept);
+        }
+    }
+
+    [Fact]
+    public async Task SplitDoesNotCountNormalizedCollisionsAgainAsCaseCollisions()
+    {
+        using var workspace = new TestWorkspace();
+        using var catalog = await CreateCatalog(workspace, [
+            new CatalogDocument { Id = "media", Name = "[Disk]", Type = CatalogDocumentType.Media },
+            new CatalogDocument { Id = "space", Name = " ", ParentId = "media", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "nested", Name = "report", ParentId = "space", Size = 24 },
+            new CatalogDocument { Id = "sibling", Name = "report", ParentId = "media", Size = 48 },
+            new CatalogDocument { Id = "upper", Name = "REPORT", ParentId = "media", Size = 96 }
+        ]);
+        var output = workspace.GetPath("together");
+        await Assert.ThrowsAsync<OperationCanceledException>(() => new SplitPlanner(catalog.SaveHost).SplitAsync(
+            catalog.Entries, Request(output, "legacy-scd", ".scd", 5), preview =>
+            {
+                Assert.Equal(4, Assert.Single(preview.FormatLosses, item => item.Name == NormalizedLoss).AffectedCount);
+                Assert.Equal(1, Assert.Single(preview.FormatLosses, item => item.Name == CaseLoss).AffectedCount);
+                return Task.FromResult(false);
+            }));
+        Assert.False(Directory.Exists(output));
     }
 
     private static Task<bool> NoCaseCollision(SplitDataLossPreview preview)

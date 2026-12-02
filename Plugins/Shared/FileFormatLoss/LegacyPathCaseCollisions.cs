@@ -12,6 +12,8 @@ internal sealed class LegacyPathCaseCollisions
 {
     private int affected;
     private string? sample;
+    private int normalizedAffected;
+    private string? normalizedSample;
 
     internal static bool SupportsFormat(string formatId) =>
         formatId.ToLowerInvariant() is "legacy-scd" or "legacy-cscd" or "legacy-scd-binary";
@@ -35,11 +37,13 @@ internal sealed class LegacyPathCaseCollisions
         var byComponent = new Dictionary<(PathNode? Parent, string FoldedName), PathNode>();
         var nodes = new List<PathNode>();
         var leaves = new List<(PathNode Node, int SourceIndex)>(paths.Count);
+        var exactTerminals = new Dictionary<(PathNode Node, string Spelling), HashSet<int>>();
         foreach (var row in paths)
         {
             cancellationToken.ThrowIfCancellationRequested();
             PathNode? parent = null;
-            foreach (var (spelling, identity) in GetIdentityParts(row.Path.Trim()))
+            var components = GetIdentityParts(row.Path.Trim()).ToArray();
+            foreach (var (spelling, identity) in components)
             {
                 var key = (parent, identity);
                 if (!byComponent.TryGetValue(key, out var node))
@@ -60,6 +64,17 @@ internal sealed class LegacyPathCaseCollisions
             if (parent is not null && row.SourceIndex is { } sourceIndex)
             {
                 leaves.Add((parent, sourceIndex));
+                // Filesystem components contain no slash. HTTPS always has one canonical
+                // resource component below its canonical host.
+                var exactPath = string.Join('/', components.Select(component => component.Spelling));
+                var terminal = (parent, exactPath);
+                if (!exactTerminals.TryGetValue(terminal, out var sources))
+                {
+                    sources = [];
+                    exactTerminals.Add(terminal, sources);
+                }
+
+                sources.Add(sourceIndex);
             }
         }
 
@@ -70,12 +85,39 @@ internal sealed class LegacyPathCaseCollisions
             node.IsAliased |= node.Parent?.IsAliased == true;
         }
 
-        affected += leaves.Where(leaf => leaf.Node.IsAliased).Select(leaf => leaf.SourceIndex).Distinct().Count();
+        var normalizedSources = new HashSet<int>();
+        foreach (var (terminal, sources) in exactTerminals)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (sources.Count > 1)
+            {
+                normalizedSources.UnionWith(sources);
+                normalizedSample ??= terminal.Spelling;
+            }
+        }
+
+        normalizedAffected += normalizedSources.Count;
+        affected += leaves.Where(leaf => leaf.Node.IsAliased && !normalizedSources.Contains(leaf.SourceIndex))
+            .Select(leaf => leaf.SourceIndex).Distinct().Count();
     }
 
-    public FileFormatDataLossItem? CreateLossItem() =>
-        affected == 0 ? null : new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
-            LegacyCaseLossNames.PathCaseCollision, affected, sample);
+    public IReadOnlyList<FileFormatDataLossItem> CreateLossItems()
+    {
+        var items = new List<FileFormatDataLossItem>();
+        if (affected > 0)
+        {
+            items.Add(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
+                LegacyCaseLossNames.PathCaseCollision, affected, sample));
+        }
+
+        if (normalizedAffected > 0)
+        {
+            items.Add(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
+                LegacyCaseLossNames.NormalizedPathCollision, normalizedAffected, normalizedSample));
+        }
+
+        return items;
+    }
 
     private static IEnumerable<(string Spelling, string Identity)> GetIdentityParts(string path)
     {
