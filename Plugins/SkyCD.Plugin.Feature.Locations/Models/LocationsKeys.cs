@@ -8,10 +8,7 @@ public static class LocationsKeys
     public const string Locations = Prefix + "Locations";
     public const string ManageHint = Prefix + "ManageHint";
     public const string LocationColumn = Prefix + "LocationColumn";
-    public const string NewLocation = Prefix + "NewLocation";
-    public const string Create = Prefix + "Create";
     public const string LocationName = Prefix + "LocationName";
-    public const string Rename = Prefix + "Rename";
     public const string Delete = Prefix + "Delete";
     public const string MergeInto = Prefix + "MergeInto";
     public const string Merge = Prefix + "Merge";
@@ -28,8 +25,22 @@ public static class LocationsKeys
     public const string CatalogUnavailable = Prefix + "CatalogUnavailable";
     public const string LocationSaveFailed = Prefix + "LocationSaveFailed";
     public const string LocationCreated = Prefix + "LocationCreated";
-    public const string LocationRenamed = Prefix + "LocationRenamed";
     public const string LocationDeleted = Prefix + "LocationDeleted";
     public const string LocationDeletedInUse = Prefix + "LocationDeletedInUse";
     public const string LocationMerged = Prefix + "LocationMerged";
+    public const string Edit = Prefix + "Edit";
+    public const string NewLocation = Prefix + "NewLocation";
+    public const string EditLocation = Prefix + "EditLocation";
+    public const string Save = Prefix + "Save";
+    public const string Geographic = Prefix + "Geographic";
+    public const string Address = Prefix + "Address";
+    public const string Latitude = Prefix + "Latitude";
+    public const string Longitude = Prefix + "Longitude";
+    public const string CoordinatesRequired = Prefix + "CoordinatesRequired";
+    public const string CoordinatesInvalid = Prefix + "CoordinatesInvalid";
+    public const string MapUnavailable = Prefix + "MapUnavailable";
+    public const string MapAttribution = Prefix + "MapAttribution";
+    public const string OpenStreetMap = Prefix + "OpenStreetMap";
+    public const string BrowserUnavailable = Prefix + "BrowserUnavailable";
+    public const string LocationUpdated = Prefix + "LocationUpdated";
 }

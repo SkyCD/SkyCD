@@ -12,6 +12,7 @@ using System.Xml.Linq;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
+using SkyCD.FileFormats;
 using SkyCD.Presentation.Catalog;
 
 namespace SkyCD.App.Views;
@@ -346,7 +347,7 @@ public partial class MainWindow
                     if ((string?)property.Attribute("name") is { Length: > 0 } name &&
                         (string?)property.Attribute("value") is { } value)
                     {
-                        target[name] = value;
+                        target[name] = LegacyAscdPropertyValueCodec.ReadProperty(property, value);
                     }
                 }
             }
