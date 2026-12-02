@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.App.Views;
+using SkyCD.Plugin.FileFormat.Csv;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
@@ -115,7 +116,7 @@ public sealed class CatalogSavePickerTests
     private sealed class FakeWritablePlugin(string formatId, string displayName, params string[] extensions)
         : IFileFormatPluginCapability
     {
-        public FileFormatDescriptor SupportedFormat => new(formatId, displayName, extensions, [], false, true);
+        public FileFormatDescriptor SupportedFormat => new(formatId, displayName, extensions, [], true, true);
 
         public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
             CancellationToken cancellationToken = default) =>
@@ -124,5 +125,16 @@ public sealed class CatalogSavePickerTests
         public Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(new FileFormatWriteResult { Success = true });
+    }
+
+    [Fact]
+    public void Create_OffersCatalogCsvAndLeavesListCsvInExport()
+    {
+        var manager = new FileFormatManager([new CsvListExportPlugin(), new CsvCatalogPlugin()]);
+        var options = CatalogSavePicker.Create(() => manager, "Save catalog", null, out var formats);
+
+        Assert.Single(options!.FileTypeChoices!);
+        Assert.Equal("skycd-csv", Assert.Single(formats).FormatId);
+        Assert.Equal("skycd-csv-list", Assert.Single(manager.GetExportFormats()).FormatId);
     }
 }

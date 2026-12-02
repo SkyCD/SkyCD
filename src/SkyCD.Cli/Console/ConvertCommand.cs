@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -27,8 +29,8 @@ internal sealed class ConvertCommand : ICliPluginCapability
         var context = CliCommandExecutionContextScope.Current
                       ?? throw new CliCommandContextMissingException();
         return (int)await ExecuteConvertAsync(
-            context.Host.Stdout,
-            context.Host.Stderr,
+            System.Console.Out,
+            System.Console.Error,
             context.Host.JsonOptions,
             inputPath,
             outputPath,
@@ -80,8 +82,38 @@ internal sealed class ConvertCommand : ICliPluginCapability
 
         var payload = readResult.Payload
                       ?? throw new CliSourcePayloadMissingException();
+        var dataLoss = fileFormatManager.AssessDataLoss(
+            resolvedOutputFormat, Path.GetFileName(fullOutputPath), BuildLossEntries(payload), []);
+        var catalogScopeItems = new List<FileFormatDataLossItem>();
+        if (string.Equals(resolvedInputFormat, "skycd-json", StringComparison.OrdinalIgnoreCase))
+        {
+            // The SDK read result exposes only the payload, so recover scope from the same input stream.
+            source.Position = 0;
+            using var reader = new StreamReader(source, leaveOpen: true);
+            using var envelope = JsonDocument.Parse(await reader.ReadToEndAsync(cancellationToken));
+            if (envelope.RootElement.TryGetProperty("catalogScope", out var scope))
+            {
+                catalogScopeItems.AddRange(scope.Deserialize<FileFormatDataLossItem[]>(new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true
+                }) ?? []);
+            }
+
+            payload = NativeJsonCatalogPayload.NormalizeForOutput(payload, resolvedOutputFormat, catalogScopeItems);
+        }
+
+        var scopeLoss = catalogScopeItems.Count == 0
+            ? []
+            : fileFormatManager.AssessDataLoss(resolvedOutputFormat, Path.GetFileName(fullOutputPath), [],
+                catalogScopeItems);
         await fileFormatManager.WriteFileAsync(resolvedOutputFormat, fullOutputPath, payload,
-            cancellationToken: cancellationToken);
+            cancellationToken: cancellationToken, catalogScopeItems: catalogScopeItems);
+
+        foreach (var item in scopeLoss)
+        {
+            await stderr.WriteLineAsync(
+                $"Warning: '{resolvedOutputFormat}' cannot preserve catalog scope '{item.Name}' ({item.AffectedCount}).");
+        }
 
         if (jsonOutput)
         {
@@ -92,15 +124,99 @@ internal sealed class ConvertCommand : ICliPluginCapability
                 inputPath = fullInputPath,
                 outputPath = fullOutputPath,
                 inputFormatId = resolvedInputFormat,
-                outputFormatId = resolvedOutputFormat
+                outputFormatId = resolvedOutputFormat,
+                dataLoss = dataLoss.Select(item => new
+                {
+                    category = item.Category,
+                    name = item.Name,
+                    affectedCount = item.AffectedCount
+                })
             }, jsonOptions);
         }
         else
         {
             await stdout.WriteLineAsync(
                 $"Converted '{fullInputPath}' ({resolvedInputFormat}) -> '{fullOutputPath}' ({resolvedOutputFormat}).");
+            foreach (var item in dataLoss)
+            {
+                await stderr.WriteLineAsync(
+                    $"Warning: '{resolvedOutputFormat}' cannot preserve {item.Name} ({item.AffectedCount} affected).");
+            }
         }
 
         return CliExitCodes.Success;
+    }
+
+    private static IReadOnlyList<FileFormatDataLossEntry> BuildLossEntries(object payload)
+    {
+        var rows = payload switch
+        {
+            JsonElement json => json,
+            IEnumerable<Dictionary<string, object?>> dictionaries => JsonSerializer.SerializeToElement(dictionaries),
+            _ => default
+        };
+        if (rows.ValueKind == JsonValueKind.Object)
+        {
+            var nodes = ReadField(rows, "nodes");
+            rows = nodes.ValueKind == JsonValueKind.Undefined ? ReadField(rows, "items") : nodes;
+        }
+
+        if (rows.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        var entries = new List<FileFormatDataLossEntry>();
+        foreach (var row in rows.EnumerateArray())
+        {
+            if (row.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            var properties = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+            var propertyValues = ReadField(row, "properties");
+            if (propertyValues.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var property in propertyValues.EnumerateObject())
+                {
+                    if (property.Value.ValueKind != JsonValueKind.Null)
+                    {
+                        properties[property.Name] = property.Value.ToString();
+                    }
+                }
+            }
+
+            long.TryParse(ReadField(row, "sizeBytes").ToString(), System.Globalization.CultureInfo.InvariantCulture,
+                out var size);
+            entries.Add(new FileFormatDataLossEntry(
+                ReadField(row, "nodeId").ToString(),
+                ReadField(row, "parentId").ToString(),
+                ReadField(row, "name").ToString(),
+                ReadField(row, "kind").ToString(),
+                size,
+                ReadField(row, "status").ToString(),
+                properties));
+        }
+
+        return entries;
+    }
+
+    private static JsonElement ReadField(JsonElement row, string name)
+    {
+        if (row.TryGetProperty(name, out var value))
+        {
+            return value;
+        }
+
+        foreach (var property in row.EnumerateObject())
+        {
+            if (property.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+            {
+                return property.Value;
+            }
+        }
+
+        return default;
     }
 }

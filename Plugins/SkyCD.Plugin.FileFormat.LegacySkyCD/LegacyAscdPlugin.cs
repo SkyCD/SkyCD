@@ -209,9 +209,9 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
         var inQuotes = false;
         for (var i = openParen + 1; i < line.Length; i++)
         {
-            if (line[i] == '\'' && (i == 0 || line[i - 1] != '\\'))
+            if (line[i] == '\'')
             {
-                // Quote tracking for legacy escaped quotes ('')
+                // Doubled quotes toggle twice. Backslashes are literal.
                 inQuotes = !inQuotes;
             }
 

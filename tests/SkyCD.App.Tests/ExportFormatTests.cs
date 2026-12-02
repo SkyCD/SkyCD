@@ -9,6 +9,7 @@ using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.FileFormat.Access.Export;
 using SkyCD.Plugin.FileFormat.Html.Export;
+using SkyCD.Plugin.FileFormat.Csv;
 using SkyCD.Plugin.FileFormat.Json;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.FileFormat.Markdown.Export;
@@ -25,6 +26,29 @@ namespace SkyCD.App.Tests;
 
 public sealed class ExportFormatTests
 {
+    [Theory]
+    [InlineData(null)]
+    [InlineData("skycd-csv")]
+    public async Task SaveCsv_WritesCatalogThatCanBeReopened(string? selectedFormatId)
+    {
+        var catalog = new CsvCatalogPlugin();
+        var manager = new FileFormatManager([new CsvListExportPlugin(), catalog]);
+        var service = new CatalogSaveService(manager);
+        using var workspace = new TestWorkspace();
+        var path = workspace.GetPath("catalog.csv");
+
+        Assert.True(await service.SaveAsync(path, BuildDocuments(), [], confirmLoss: null,
+            selectedFormatId: selectedFormatId));
+        await using var source = File.OpenRead(path);
+        var result = await catalog.ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "skycd-csv",
+            Source = source
+        });
+
+        Assert.True(result.Success, result.Error);
+    }
+
     [Fact]
     public void GetExportFilters_ExcludesCatalogSaveFormats()
     {
@@ -143,6 +167,32 @@ public sealed class ExportFormatTests
         Assert.Contains("2024-07-14T09:30:45", await File.ReadAllTextAsync(text));
         Assert.Equal(timestamp, Assert.Single(XDocument.Load(list).Descendants("Modified")).Value);
         Assert.Equal(timestamp, (string?)Assert.Single(XDocument.Load(catalog).Descendants("File")).Attribute("Date"));
+    }
+
+    [Fact]
+    public async Task DesktopXmlExportsIncludeEntryProperties()
+    {
+        const string dimensions = "4000 × 3000";
+        var service = new CatalogSaveService(new FileFormatManager(
+            [new XmlListExportPlugin(), new XmlCatalogExportPlugin()]));
+        using var workspace = new TestWorkspace();
+        var documents = BuildDocuments();
+        documents[1].Properties["Dimensions"] = dimensions;
+
+        var list = workspace.GetPath("list.xml");
+        var catalog = workspace.GetPath("catalog.xml");
+        await service.ExportAsync(list, "skycd-xml-list", documents, []);
+        await service.ExportAsync(catalog, "skycd-xml-catalog", documents, []);
+
+        var listXml = XDocument.Load(list);
+        var catalogXml = XDocument.Load(catalog);
+        Assert.Equal(dimensions, Assert.Single(listXml.Descendants("Dimensions")).Value);
+        Assert.Empty(listXml.Descendants("properties"));
+        var metadata = Assert.Single(catalogXml.Descendants("Metadata"),
+            item => (string?)item.Attribute("Name") == "Dimensions");
+        Assert.Equal(dimensions, (string?)metadata.Attribute("Value"));
+        Assert.DoesNotContain(catalogXml.Descendants("Metadata"),
+            item => (string?)item.Attribute("Name") == "properties");
     }
 
     [Fact]

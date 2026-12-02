@@ -9,8 +9,8 @@
         <IsPackable>false</IsPackable>
     </PropertyGroup>
     <ItemGroup>
-        <!-- Foreign/ is a sibling fixture project, not slice source. -->
-        <Compile Remove="Foreign/**/*.cs"/>
+        <!-- Nested fixture projects supply separate assemblies. -->
+        <Compile Remove="Foreign/**/*.cs;IdentityTwin/**/*.cs"/>
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>

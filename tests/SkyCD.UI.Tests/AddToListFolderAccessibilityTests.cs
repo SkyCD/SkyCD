@@ -1,0 +1,67 @@
+using System.Globalization;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using SkyCD.App.Views;
+using SkyCD.Presentation.Scanning;
+using SkyCD.Presentation.ViewModels;
+using SkyCD.UI.Localization;
+using Xunit;
+
+namespace SkyCD.UI.Tests;
+
+public sealed class AddToListFolderAccessibilityTests
+{
+    [AvaloniaTheory]
+    [InlineData("en", "Select full name for selected media:", "Select Folder:", "Browse for folder",
+        "Folder path is required for folder source.")]
+    [InlineData("lt", "Įveskite visą pasirinktos laikmenos pavadinimą:", "Pasirinkite aplanką:",
+        "Naršyti aplanką", "Aplanko šaltiniui būtinas aplanko kelias.")]
+    public void FolderFieldsExposeLocalizedNamesAndLiveValidation(
+        string cultureName, string mediaName, string folderPath, string browseFolder, string folderError)
+    {
+        var localization = LocalizationService.Current;
+        var originalCulture = localization.CurrentCulture;
+        AddToListDialogViewModel? viewModel = null;
+        AddToListWindow? window = null;
+        try
+        {
+            localization.SetCulture(CultureInfo.GetCultureInfo(cultureName));
+            viewModel = new AddToListDialogViewModel(initialSourceMode: AddToListSourceMode.Folder);
+            window = new AddToListWindow { DataContext = viewModel };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            var mediaNameField = Assert.IsType<TextBox>(window.FindControl<TextBox>("MediaNameTextBox"));
+            var folderPathField = Assert.IsType<TextBox>(window.FindControl<TextBox>("FolderPathTextBox"));
+            var browseButton = Assert.IsType<Button>(window.FindControl<Button>("BrowseFolderButton"));
+            var mediaNamePeer = ControlAutomationPeer.CreatePeerForElement(mediaNameField);
+            var folderPathPeer = ControlAutomationPeer.CreatePeerForElement(folderPathField);
+            var browsePeer = ControlAutomationPeer.CreatePeerForElement(browseButton);
+
+            Assert.Equal(mediaName, mediaNamePeer.GetName());
+            Assert.Equal(folderPath, folderPathPeer.GetName());
+            Assert.Equal(browseFolder, browsePeer.GetName());
+
+            viewModel.SourceValue = @"C:\Music";
+            viewModel.SourceValue = string.Empty;
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(folderError, folderPathPeer.GetHelpText());
+            Assert.Equal(AutomationLiveSetting.Polite,
+                ControlAutomationPeer.CreatePeerForElement(window.FindControl<TextBlock>("FolderPathValidationText")!)
+                    .GetLiveSetting());
+            Assert.Equal(AutomationLiveSetting.Polite,
+                ControlAutomationPeer.CreatePeerForElement(window.FindControl<TextBlock>("MediaNameValidationText")!)
+                    .GetLiveSetting());
+        }
+        finally
+        {
+            window?.Close();
+            viewModel?.Dispose();
+            localization.SetCulture(originalCulture);
+        }
+    }
+}

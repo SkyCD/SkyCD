@@ -25,8 +25,8 @@ internal sealed class OpenCommand : ICliPluginCapability
         var context = CliCommandExecutionContextScope.Current
                       ?? throw new CliCommandContextMissingException();
         return (int)await ExecuteOpenAsync(
-            context.Host.Stdout,
-            context.Host.Stderr,
+            System.Console.Out,
+            System.Console.Error,
             context.Host.JsonOptions,
             file,
             formatId,

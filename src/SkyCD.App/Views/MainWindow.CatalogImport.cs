@@ -11,6 +11,7 @@ using System.Xml;
 using System.Xml.Linq;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
+using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Catalog;
 
 namespace SkyCD.App.Views;
@@ -30,6 +31,44 @@ public partial class MainWindow
         }
 
         throw new InvalidCatalogPayloadException();
+    }
+
+    private static IReadOnlyList<TagDocument> ExtractTagDefinitions(object? payload)
+    {
+        if (payload is not JsonElement { ValueKind: JsonValueKind.Object } json ||
+            !json.TryGetProperty("tagDefinitions", out var definitions))
+        {
+            return [];
+        }
+
+        if (definitions.ValueKind != JsonValueKind.Array)
+        {
+            throw new InvalidCatalogPayloadException();
+        }
+
+        var tags = new List<TagDocument>();
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var definition in definitions.EnumerateArray())
+        {
+            if (definition.ValueKind != JsonValueKind.Object ||
+                !definition.TryGetProperty("id", out var idElement) || idElement.ValueKind != JsonValueKind.String ||
+                !definition.TryGetProperty("name", out var nameElement) || nameElement.ValueKind != JsonValueKind.String)
+            {
+                throw new InvalidCatalogPayloadException();
+            }
+
+            var id = idElement.GetString();
+            var name = nameElement.GetString()?.Trim();
+            if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(name) || !ids.Add(id) || !names.Add(name))
+            {
+                throw new InvalidCatalogPayloadException();
+            }
+
+            tags.Add(new TagDocument { Id = id, Name = name });
+        }
+
+        return tags;
     }
 
     private static bool TryExtractRows(object? payload, out IReadOnlyList<Dictionary<string, object?>> rows)
@@ -150,11 +189,17 @@ public partial class MainWindow
                 ReadString(row, "icon", "Icon"))).ToArray());
         }
 
-        var results = new List<CatalogDocument>();
+        var results = new List<CatalogDocument>(rows.Count);
+        var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var row in rows)
         {
             var id = ReadString(row, "id");
             if (string.IsNullOrWhiteSpace(id)) id = ReadString(row, "nodeId");
+            if (!string.IsNullOrWhiteSpace(id) && !ids.Add(id))
+            {
+                throw new DuplicateCatalogEntryIdException(id);
+            }
+
             var name = ReadString(row, "name");
             if (string.IsNullOrWhiteSpace(name))
             {
@@ -246,6 +291,10 @@ public partial class MainWindow
                     JsonValueKind.String => prop.Value.GetString() ?? string.Empty,
                     JsonValueKind.Number => prop.Value.GetRawText(),
                     JsonValueKind.True or JsonValueKind.False => prop.Value.GetBoolean(),
+                    JsonValueKind.Array when prop.Name.Equals("Tags", StringComparison.OrdinalIgnoreCase) =>
+                        prop.Value.EnumerateArray().Select(static value => value.ValueKind == JsonValueKind.String
+                            ? value.GetString() ?? string.Empty
+                            : value.GetRawText()).ToList(),
                     _ => prop.Value.GetRawText()
                 };
             }
@@ -384,7 +433,8 @@ public partial class MainWindow
             };
         }
 
-        var resourceNodeId = CreateImportedNodeId(domainNodeId, pathEntry.Path);
+        var canonicalUrl = new Uri(pathEntry.Path).AbsoluteUri;
+        var resourceNodeId = CreateImportedNodeId(domainNodeId, canonicalUrl, ignoreCase: false);
         if (!entries.ContainsKey(resourceNodeId))
         {
             var entryProperties = new SkyCD.Documents.Collections.PropertiesCollection();
@@ -467,11 +517,11 @@ public partial class MainWindow
         return 0L;
     }
 
-    private static string CreateImportedNodeId(string parentId, string name)
+    private static string CreateImportedNodeId(string parentId, string name, bool ignoreCase = true)
     {
         // Catalog paths and URLs can exceed Couchbase's document-ID limit.
         // Hash each parent/name pair so IDs stay bounded at every tree depth.
-        var identity = parentId + "/" + name.ToLowerInvariant();
+        var identity = parentId + "/" + (ignoreCase ? name.ToLowerInvariant() : name);
         return "import-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
     }
 
