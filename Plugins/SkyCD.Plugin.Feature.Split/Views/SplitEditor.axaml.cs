@@ -111,11 +111,17 @@ public partial class SplitEditor : UserControl
             return;
         }
 
-        var picker = TopLevel.GetTopLevel(this)?.StorageProvider;
-        if (picker is null)
+        var topLevel = TopLevel.GetTopLevel(this);
+        var picker = topLevel?.StorageProvider;
+        if (topLevel is null || picker is null)
         {
             return;
         }
+
+        var originalFolder = viewModel.OutputFolder;
+        bool IsCurrent() => ReferenceEquals(hostWindow, topLevel) && topLevel.IsVisible &&
+                            ReferenceEquals(DataContext, viewModel) && viewModel.IsOutputStep && !viewModel.IsBusy &&
+                            viewModel.OutputFolder == originalFolder;
 
         isPickingFolder = true;
         IStorageFolder? suggestedStartLocation = null;
@@ -123,6 +129,7 @@ public partial class SplitEditor : UserControl
         {
             suggestedStartLocation = await SuggestedFolderLocator.FindAsync(viewModel.OutputFolder,
                 picker.TryGetFolderFromPathAsync);
+            if (!IsCurrent()) return;
             var folders = await picker.OpenFolderPickerAsync(new FolderPickerOpenOptions
             {
                 Title = LocalizationService.Current.Get(SplitKeys.OutputFolder),
@@ -131,7 +138,7 @@ public partial class SplitEditor : UserControl
             });
             try
             {
-                if (ReferenceEquals(DataContext, viewModel) && folders.Count > 0 &&
+                if (IsCurrent() && folders.Count > 0 &&
                     folders[0].TryGetLocalPath() is { Length: > 0 } path)
                 {
                     viewModel.OutputFolder = path;
