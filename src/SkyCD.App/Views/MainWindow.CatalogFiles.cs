@@ -31,15 +31,20 @@ public partial class MainWindow
     internal static QuestionRequest BuildCatalogOpenErrorRequest(string path, Exception failure)
     {
         var localization = LocalizationService.Current;
-        var detail = failure switch
+        return new QuestionRequest(localization.Get(TextKeys.OpenCatalog),
+            localization.Get(TextKeys.FailedToReadSelectedCatalog), QuestionButtons.Ok, [path, DescribeCatalogOpenError(failure)]);
+    }
+
+    private static string DescribeCatalogOpenError(Exception failure)
+    {
+        var localization = LocalizationService.Current;
+        return failure switch
         {
             DuplicateCatalogEntryIdException duplicate =>
                 localization.Format(TextKeys.CatalogOpenDuplicateEntry, duplicate.EntryId),
             InvalidCatalogPayloadException => localization.Get(TextKeys.CatalogOpenUnsupportedPayload),
             _ => failure.Message
         };
-        return new QuestionRequest(localization.Get(TextKeys.OpenCatalog),
-            localization.Get(TextKeys.FailedToReadSelectedCatalog), QuestionButtons.Ok, [path, detail]);
     }
 
     private void OnNewCatalogRequested(object? sender, EventArgs e) => _ = RunUiActionAsync(catalogFiles.NewAsync);
@@ -238,7 +243,7 @@ public partial class MainWindow
             }
             catch (Exception ex) when (ex is DuplicateCatalogEntryIdException or InvalidCatalogPayloadException)
             {
-                vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalog, ex.Message);
+                vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalog, DescribeCatalogOpenError(ex));
                 await QuestionDialog.AskAsync(window, BuildCatalogOpenErrorRequest(localPath, ex));
             }
             catch (Exception ex)
