@@ -88,6 +88,16 @@ public class AboutDialogViewModelTests
     }
 
     [Fact]
+    public void BuildOutput_ContainsProjectLicenseForAboutDialog()
+    {
+        var licensePath = Path.Combine(AppContext.BaseDirectory, "LICENSE");
+
+        Assert.True(File.Exists(licensePath), $"Missing project license: {licensePath}");
+        Assert.Equal(File.ReadAllText(licensePath), AboutDialogViewModel.LoadLicenseText(AppContext.BaseDirectory));
+        Assert.NotEmpty(File.ReadAllText(licensePath));
+    }
+
+    [Fact]
     public void Constructor_LoadsLicense_FromParentDirectoryPlainLicenseFile()
     {
         using var workspace = new TestWorkspace();
