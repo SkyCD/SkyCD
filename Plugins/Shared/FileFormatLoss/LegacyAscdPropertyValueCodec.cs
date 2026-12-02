@@ -14,6 +14,56 @@ internal static class LegacyAscdPropertyValueCodec
     private const string Encoding = "skycd-json-v1";
     internal const int MaximumDepth = 48;
 
+    internal const string HistoricalJsonObjectAttribute = "skycdHistoricalJsonObject";
+
+    internal static bool IsHistoricalPropertiesMarkup(string markup) => markup.TrimStart().StartsWith(
+        $"<properties {HistoricalJsonObjectAttribute}=\"1\"", StringComparison.Ordinal);
+
+    internal static string WriteHistoricalProperties(JsonElement properties, bool validateDesktopNames = false)
+    {
+        ValidateUniqueJsonKeys(properties);
+        var root = new XElement("properties", new XAttribute(HistoricalJsonObjectAttribute, "1"));
+        var saveNames = validateDesktopNames ? new HashSet<string>(StringComparer.OrdinalIgnoreCase) : null;
+        var storageNames = validateDesktopNames ? new HashSet<string>(StringComparer.CurrentCultureIgnoreCase) : null;
+        foreach (var member in properties.EnumerateObject())
+        {
+            if (saveNames?.Add(member.Name) == false || storageNames?.Add(member.Name) == false ||
+                !CanPreserve(member.Name, member.Value) ||
+                WriteProperty(member.Name, member.Value) is not { } property)
+            {
+                throw new UnsupportedHistoricalAscdPropertyException(member.Name);
+            }
+
+            root.Add(property);
+        }
+
+        return root.ToString(SaveOptions.DisableFormatting);
+    }
+
+    private static void ValidateUniqueJsonKeys(JsonElement value)
+    {
+        if (value.ValueKind == JsonValueKind.Object)
+        {
+            var keys = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var member in value.EnumerateObject())
+            {
+                if (!keys.Add(member.Name))
+                {
+                    throw new DuplicateLegacyAscdPropertyException(member.Name);
+                }
+
+                ValidateUniqueJsonKeys(member.Value);
+            }
+        }
+        else if (value.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in value.EnumerateArray())
+            {
+                ValidateUniqueJsonKeys(item);
+            }
+        }
+    }
+
     internal static bool CanPreserve(string name, object? value) =>
         name.Length > 0 && IsXmlText(name) && CanEncode(value, 0);
 

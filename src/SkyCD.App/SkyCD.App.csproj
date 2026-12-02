@@ -13,6 +13,8 @@
         <NoWarn>$(NoWarn);AVLN3001</NoWarn>
     </PropertyGroup>
     <ItemGroup>
+        <Compile Include="..\..\Plugins\Shared\FileFormatLoss\DuplicateLegacyAscdPropertyException.cs" Link="Shared/FileFormatLoss/DuplicateLegacyAscdPropertyException.cs" />
+        <Compile Include="..\..\Plugins\Shared\FileFormatLoss\UnsupportedHistoricalAscdPropertyException.cs" Link="Shared/FileFormatLoss/UnsupportedHistoricalAscdPropertyException.cs" />
         <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyAscdPropertyValueCodec.cs" Link="Shared/FileFormatLoss/LegacyAscdPropertyValueCodec.cs" />
         <InternalsVisibleTo Include="SkyCD.App.Tests" />
         <InternalsVisibleTo Include="SkyCD.UI.Tests" />
