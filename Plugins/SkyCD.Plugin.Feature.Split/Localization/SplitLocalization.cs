@@ -52,6 +52,9 @@ internal static class SplitLocalization
         ["ui.Planning"] = "Preparing parts…",
         ["ui.Outcome"] = "Split '{0}' ({1} entries) into {2} part file(s) in '{3}'.",
         ["ui.Cancelled"] = "Split cancelled. No part files were kept.",
+        ["ui.CancelledIncomplete"] = "Split cancelled.",
+        ["ui.FailedIncomplete"] = "Split failed.",
+        ["ui.CleanupIncomplete"] = "Split could not remove these files:\n{0}",
         ["ui.Failed"] = "Split failed. No part files were kept."
     };
 
@@ -101,6 +104,9 @@ internal static class SplitLocalization
         ["ui.Planning"] = "Ruošiamos dalys…",
         ["ui.Outcome"] = "Katalogas '{0}' ({1} elementų) išskaidytas į {2} dalies failus aplanke '{3}'.",
         ["ui.Cancelled"] = "Skaidymas atšauktas. Jokie dalies failai nebuvo palikti.",
+        ["ui.CancelledIncomplete"] = "Skaidymas atšauktas.",
+        ["ui.FailedIncomplete"] = "Skaidymas nepavyko.",
+        ["ui.CleanupIncomplete"] = "Nepavyko pašalinti šių skaidymo failų:\n{0}",
         ["ui.Failed"] = "Skaidymas nepavyko. Jokie dalies failai nebuvo palikti."
     };
 

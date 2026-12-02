@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -19,8 +20,10 @@ using SkyCD.Plugin.Feature.Split;
 using SkyCD.Plugin.Feature.Split.Exceptions;
 using SkyCD.Plugin.Feature.Split.Localization;
 using SkyCD.Plugin.Feature.Split.Models;
+using SkyCD.Plugin.Feature.Split.Parsing;
 using SkyCD.Plugin.Feature.Split.ViewModels;
 using SkyCD.Plugin.Feature.Split.Views;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.TestSupport;
@@ -552,6 +555,153 @@ public sealed class SplitWindowTests
             localization.SetCulture(previousCulture);
             localization.Unregister(localizationNamespace);
         }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en", true, "Split could not remove these files:", "Split cancelled.")]
+    [InlineData("lt", true, "Nepavyko pašalinti šių skaidymo failų:", "Skaidymas atšauktas.")]
+    [InlineData("en", false, "Split could not remove these files:", "Split failed.")]
+    [InlineData("lt", false, "Nepavyko pašalinti šių skaidymo failų:", "Skaidymas nepavyko.")]
+    public async Task FailedCleanupShowsOnlyRemainingFilesAndPreservesTheOriginalFailure(
+        string cultureName, bool cancel, string warning, string status)
+    {
+        const string localizationNamespace = "plugins.SkyCD.Plugin.Feature.Split";
+        using var workspace = new TestWorkspace();
+        var output = workspace.CreateDirectory("parts");
+        var unrelated = workspace.CreateFile(Path.Combine("parts", "keep.txt"), "keep");
+        var firstPart = Path.Combine(output, "part #1.json");
+        var secondPart = Path.Combine(output, "part #2.json");
+        var writerStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseWriter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var writerFailure = new InvalidOperationException("The writer could not finish this part.");
+        var deletionFailure = new IOException("The file is locked.");
+        var planner = new SplitPlanner(
+            new CleanupTestSaveHost(writerStarted, releaseWriter.Task, writerFailure), path =>
+            {
+                if (path == firstPart || Path.GetExtension(path) == ".tmp")
+                {
+                    throw deletionFailure;
+                }
+
+                File.Delete(path);
+            });
+        var entries = Enumerable.Range(1, 3).Select(index => new CatalogEntry(
+            index.ToString(CultureInfo.InvariantCulture), $"file{index}", $"/file{index}", null,
+            CatalogEntryKind.File, 1, new Dictionary<string, string>())).ToArray();
+        SplitCleanupException? observed = null;
+        var viewModel = new SplitDialogViewModel("catalog", entries.Length, output,
+            [new SplitFormatOption("json", "JSON", "json", [".json"])], "json",
+            async (request, progress, token) =>
+            {
+                try
+                {
+                    return await planner.SplitAsync(entries, request, _ => Task.FromResult(true), progress, token);
+                }
+                catch (SplitCleanupException exception)
+                {
+                    observed = exception;
+                    throw;
+                }
+            })
+        {
+            EntriesPerPart = "1"
+        };
+        var editor = new SplitEditor { DataContext = viewModel };
+        var window = new Window { Width = 480, Height = 340, Content = editor };
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        localization.Register(localizationNamespace, new SplitPlugin());
+        try
+        {
+            localization.SetCulture(CultureInfo.GetCultureInfo(cultureName));
+            window.Show();
+            viewModel.NextCommand.Execute(null);
+            var run = viewModel.SplitCommand.ExecuteAsync(null);
+            string stagingPath;
+            try
+            {
+                await writerStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                stagingPath = Assert.Single(Directory.GetFiles(output, "*.tmp"));
+                Assert.True(File.Exists(firstPart));
+                Assert.True(File.Exists(secondPart));
+                if (cancel)
+                {
+                    window.Close();
+                    Assert.True(window.IsVisible);
+                }
+            }
+            finally
+            {
+                releaseWriter.TrySetResult();
+                await run.WaitAsync(TimeSpan.FromSeconds(5));
+            }
+
+            var failure = Assert.IsType<SplitCleanupException>(observed);
+            if (cancel)
+            {
+                Assert.IsAssignableFrom<OperationCanceledException>(failure.OriginalFailure);
+                Assert.DoesNotContain(writerFailure.Message, viewModel.ErrorText);
+            }
+            else
+            {
+                Assert.Same(writerFailure, failure.OriginalFailure);
+                Assert.Contains(writerFailure.Message, viewModel.ErrorText);
+            }
+
+            Assert.Equal(status, viewModel.StatusText);
+            Assert.Equal([stagingPath, firstPart], failure.Failures.Select(item => item.Path));
+            Assert.All(failure.Failures, item => Assert.Same(deletionFailure, item.Error));
+            Assert.Contains(warning, viewModel.ErrorText);
+            Assert.Contains(stagingPath, viewModel.ErrorText);
+            Assert.Contains(firstPart, viewModel.ErrorText);
+            Assert.DoesNotContain(secondPart, viewModel.ErrorText);
+            Assert.DoesNotContain(unrelated, viewModel.ErrorText);
+            Assert.False(File.Exists(secondPart));
+            Assert.Equal([firstPart, stagingPath, unrelated], Directory.GetFiles(output)
+                .OrderBy(path => path == firstPart ? 0 : path == stagingPath ? 1 : 2));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Contains(editor.GetVisualDescendants().OfType<TextBlock>(), block =>
+                block.IsEffectivelyVisible && block.Text == viewModel.ErrorText);
+        }
+        finally
+        {
+            window.Close();
+            localization.SetCulture(previousCulture);
+            localization.Unregister(localizationNamespace);
+        }
+    }
+
+    private sealed class CleanupTestSaveHost(TaskCompletionSource started, Task release, Exception writerFailure)
+        : ICatalogSaveHostApi
+    {
+        private int parts;
+
+        public IReadOnlyList<FileFormatDescriptor> GetRewritableFormats() => [];
+
+        public string ResolveRewritableFormatId(string? path) => "json";
+
+        public IReadOnlyList<FileFormatDataLossItem> CollectCatalogScopeItems() => [];
+
+        public IReadOnlyList<FileFormatDataLossItem> AssessDataLoss(string formatId, string fileName,
+            IReadOnlyList<CatalogEntry> entries, IReadOnlyList<FileFormatDataLossItem> catalogScopeItems) => [];
+
+        public async Task WriteAsync(string formatId, string fileName, Stream target,
+            IReadOnlyList<CatalogEntry> entries, IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
+            CancellationToken cancellationToken = default)
+        {
+            await target.WriteAsync(new byte[] { 1 }, cancellationToken);
+            if (++parts == 3)
+            {
+                started.SetResult();
+                await release;
+                cancellationToken.ThrowIfCancellationRequested();
+                throw writerFailure;
+            }
+        }
+
+        public Task WriteFileAsync(string formatId, string path, IReadOnlyList<CatalogEntry> entries,
+            IReadOnlyList<FileFormatDataLossItem> catalogScopeItems, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 
     [AvaloniaFact]

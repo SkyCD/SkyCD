@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
+using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -137,10 +139,21 @@ public sealed partial class SplitDialogViewModel : ObservableObject
                     Report(update);
                 }
             });
+        SplitCleanupException? cleanup = null;
         try
         {
-            var result = await Task.Run(() =>
-                runSplitAsync(request, progress, cancellation.Token), cancellation.Token).ConfigureAwait(true);
+            SplitResult result;
+            try
+            {
+                result = await Task.Run(() =>
+                    runSplitAsync(request, progress, cancellation.Token), cancellation.Token).ConfigureAwait(true);
+            }
+            catch (SplitCleanupException exception)
+            {
+                cleanup = exception;
+                ExceptionDispatchInfo.Throw(exception.OriginalFailure);
+                throw;
+            }
             ProgressPercent = 100;
             OutcomeMessage = LocalizationService.Current.Format(SplitKeys.Outcome,
                 SourceName, result.TotalEntries, result.Parts.Count, request.OutputFolder);
@@ -148,12 +161,12 @@ public sealed partial class SplitDialogViewModel : ObservableObject
         }
         catch (OperationCanceledException)
         {
-            StatusText = LocalizationService.Current.Get(SplitKeys.Cancelled);
+            StatusText = LocalizationService.Current.Get(cleanup is null ? SplitKeys.Cancelled : SplitKeys.CancelledIncomplete);
             return;
         }
         catch (SplitOutputConflictException exception)
         {
-            StatusText = LocalizationService.Current.Get(SplitKeys.Failed);
+            StatusText = LocalizationService.Current.Get(cleanup is null ? SplitKeys.Failed : SplitKeys.FailedIncomplete);
             ReportValidation(LocalizationService.Current.Format(SplitKeys.OutputConflict, exception.TargetPath),
                 nameof(FileNamePattern));
             return;
@@ -161,7 +174,7 @@ public sealed partial class SplitDialogViewModel : ObservableObject
         catch (Exception exception) when (exception is SplitOutputFolderException or UnauthorizedAccessException
             or DirectoryNotFoundException or PathTooLongException)
         {
-            StatusText = LocalizationService.Current.Get(SplitKeys.Failed);
+            StatusText = LocalizationService.Current.Get(cleanup is null ? SplitKeys.Failed : SplitKeys.FailedIncomplete);
             ReportValidation(LocalizationService.Current.Format(SplitKeys.OutputFolderUnavailable, request.OutputFolder),
                 nameof(OutputFolder));
             return;
@@ -169,11 +182,20 @@ public sealed partial class SplitDialogViewModel : ObservableObject
         catch (Exception exception)
         {
             ErrorText = exception.Message;
-            StatusText = LocalizationService.Current.Get(SplitKeys.Failed);
+            StatusText = LocalizationService.Current.Get(cleanup is null ? SplitKeys.Failed : SplitKeys.FailedIncomplete);
             return;
         }
         finally
         {
+            if (cleanup is not null)
+            {
+                var files = string.Join(Environment.NewLine, cleanup.Failures.Select(failure => failure.Path));
+                var warning = LocalizationService.Current.Format(SplitKeys.CleanupIncomplete, files);
+                ErrorText = string.IsNullOrEmpty(ErrorText)
+                    ? warning
+                    : ErrorText + Environment.NewLine + Environment.NewLine + warning;
+            }
+
             runCancellation = null;
             IsPlanning = false;
             IsBusy = false;
