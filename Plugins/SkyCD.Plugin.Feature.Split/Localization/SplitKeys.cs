@@ -50,6 +50,8 @@ public static class SplitKeys
     public const string HierarchyWarning = Prefix + "HierarchyWarning";
     public const string FormatLossWarning = Prefix + "FormatLossWarning";
     public const string Planning = Prefix + "Planning";
+    public const string WritingParts = Prefix + "WritingParts";
+    public const string Cancelling = Prefix + "Cancelling";
     public const string Outcome = Prefix + "Outcome";
     public const string Cancelled = Prefix + "Cancelled";
     public const string Failed = Prefix + "Failed";

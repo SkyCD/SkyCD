@@ -717,6 +717,118 @@ public sealed class SplitWindowTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData("en", "Writing parts (0 of 1 complete)…", "Cancelling split…", "Split cancelled.")]
+    [InlineData("lt", "Įrašomos dalys (baigta 0 iš 1)…", "Skaidymas atšaukiamas…", "Skaidymas atšauktas.")]
+    public async Task FirstPartShowsWritingAndCancellationUntilTheStagedFileIsRemoved(
+        string cultureName, string writingText, string cancellingText, string cancelledText)
+    {
+        const string localizationNamespace = "plugins.SkyCD.Plugin.Feature.Split";
+        using var workspace = new TestWorkspace();
+        var output = workspace.CreateDirectory("parts");
+        var started = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseWriter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var planner = new SplitPlanner(new GatedSplitSaveHost(started, releaseWriter.Task));
+        CatalogEntry[] entries =
+        [
+            new("entry", "readme.txt", "/readme.txt", null, CatalogEntryKind.File, 1, new Dictionary<string, string>())
+        ];
+        IProgress<SplitProgress>? runProgress = null;
+        var viewModel = new SplitDialogViewModel("catalog", entries.Length, output,
+            [new SplitFormatOption("json", "JSON", "json", [".json"])], "json",
+            (request, progress, token) =>
+            {
+                runProgress = progress;
+                return planner.SplitAsync(entries, request, _ => Task.FromResult(true), progress, token);
+            });
+        var editor = new SplitEditor { DataContext = viewModel };
+        var owner = new Window();
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        localization.Register(localizationNamespace, new SplitPlugin());
+        owner.Show();
+        try
+        {
+            localization.SetCulture(CultureInfo.GetCultureInfo(cultureName));
+            var host = new AvaloniaHostDialogApi(() => owner);
+            var showing = host.ShowAsync(new HostWindowRequest("Split", 480, 340, () => editor));
+            Dispatcher.UIThread.RunJobs();
+            var window = Assert.IsType<Window>(TopLevel.GetTopLevel(editor));
+            viewModel.NextCommand.Execute(null);
+            var run = viewModel.SplitCommand.ExecuteAsync(null);
+            try
+            {
+                var token = await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                Dispatcher.UIThread.RunJobs();
+
+                var bar = Assert.Single(editor.GetVisualDescendants().OfType<ProgressBar>());
+                Assert.True(bar.IsEffectivelyVisible);
+                Assert.False(bar.IsIndeterminate);
+                Assert.Equal(0, bar.Value);
+                var status = Assert.Single(editor.GetVisualDescendants().OfType<TextBlock>(),
+                    block => block.IsEffectivelyVisible && block.Text == writingText);
+                Assert.EndsWith(".tmp", Assert.Single(Directory.GetFiles(output)));
+
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+                Assert.True(token.IsCancellationRequested);
+                Assert.True(window.IsVisible);
+                Assert.True(viewModel.IsBusy);
+                Assert.Equal(cancellingText, status.Text);
+
+                runProgress!.Report(new SplitProgress(1, 1, 1, 1));
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(cancellingText, status.Text);
+                Assert.Equal(0, bar.Value);
+            }
+            finally
+            {
+                releaseWriter.TrySetResult();
+                await run.WaitAsync(TimeSpan.FromSeconds(5));
+            }
+
+            Assert.False(viewModel.IsBusy);
+            Assert.StartsWith(cancelledText, viewModel.StatusText);
+            Assert.Empty(Directory.GetFiles(output));
+            Assert.True(window.IsVisible);
+            window.Close();
+            await showing.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        finally
+        {
+            owner.Close();
+            localization.SetCulture(previousCulture);
+            localization.Unregister(localizationNamespace);
+        }
+    }
+
+    private sealed class GatedSplitSaveHost(TaskCompletionSource<CancellationToken> started, Task release)
+        : ICatalogSaveHostApi
+    {
+        public IReadOnlyList<FileFormatDescriptor> GetRewritableFormats() => [];
+
+        public string ResolveRewritableFormatId(string? path) => "json";
+
+        public IReadOnlyList<FileFormatDataLossItem> CollectCatalogScopeItems() => [];
+
+        public IReadOnlyList<FileFormatDataLossItem> AssessDataLoss(string formatId, string fileName,
+            IReadOnlyList<CatalogEntry> entries, IReadOnlyList<FileFormatDataLossItem> catalogScopeItems) => [];
+
+        public async Task WriteAsync(string formatId, string fileName, Stream target,
+            IReadOnlyList<CatalogEntry> entries, IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
+            CancellationToken cancellationToken = default)
+        {
+            await target.WriteAsync(new byte[] { 1 }, cancellationToken);
+            started.SetResult(cancellationToken);
+            await release;
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+
+        public Task WriteFileAsync(string formatId, string path, IReadOnlyList<CatalogEntry> entries,
+            IReadOnlyList<FileFormatDataLossItem> catalogScopeItems, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+    }
+
     [AvaloniaFact]
     public async Task ClosingTheBusyWindowCancelsAndKeepsItOpenUntilCleanupFinishes()
     {
