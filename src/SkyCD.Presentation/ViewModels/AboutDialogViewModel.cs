@@ -121,6 +121,8 @@ public partial class AboutDialogViewModel : ObservableObject
 
     public string Version { get; }
 
+    public string DisplayVersion => Version.Split('+', 2)[0];
+
     public string Website { get; }
 
     public string LicensePath { get; }

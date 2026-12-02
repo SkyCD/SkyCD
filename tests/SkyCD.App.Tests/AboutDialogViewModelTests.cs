@@ -52,6 +52,19 @@ public class AboutDialogViewModelTests
         Assert.False(vm.DialogAccepted);
     }
 
+    [Theory]
+    [InlineData("3.0.0+abcdef", "3.0.0")]
+    [InlineData("3.0.0-rc.1+abcdef", "3.0.0-rc.1")]
+    [InlineData("3.0.0-rc.1", "3.0.0-rc.1")]
+    public void DisplayVersion_OmitsBuildMetadataButKeepsFullVersion(string version, string expected)
+    {
+        var vm = new AboutDialogViewModel("SkyCD", version, "");
+
+        Assert.Equal(expected, vm.DisplayVersion);
+        Assert.Equal(version, vm.Version);
+        Assert.Contains(vm.BuildGroup.Facts, fact => fact.Value == version);
+    }
+
     [Fact]
     public void ConfirmCommand_SetsDialogAcceptedTrue()
     {

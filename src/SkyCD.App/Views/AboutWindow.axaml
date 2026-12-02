@@ -63,11 +63,13 @@
     </Window.Styles>
 
     <DockPanel Margin="{DynamicResource SkyWindowPadding}" LastChildFill="True">
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}"
-                    VerticalAlignment="Bottom">
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}"
+              VerticalAlignment="Bottom">
             <TextBlock x:Name="ProductNameText" Classes="h1" Text="{Binding ProductName}" />
-            <TextBlock Classes="caption" Text="{Binding Version}" VerticalAlignment="Bottom" />
-        </StackPanel>
+            <TextBlock x:Name="DisplayVersionText" Grid.Column="1" Classes="caption"
+                       Text="{Binding DisplayVersion}" VerticalAlignment="Bottom"
+                       TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+        </Grid>
 
         <Grid RowDefinitions="*,Auto" RowSpacing="{DynamicResource SkySpaceMd}">
             <TabControl Name="MainTabs" Margin="{DynamicResource SkyGapTopMd}"
