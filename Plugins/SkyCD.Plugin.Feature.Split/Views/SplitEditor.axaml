@@ -103,7 +103,9 @@
                           AutomationProperties.Name="{i18n:Translate {x:Static loc:SplitKeys.ValidationFeedback}}">
                 <SelectableTextBlock Name="FeedbackMessage" Text="{Binding FeedbackText}" TextWrapping="Wrap" Focusable="True"
                                      AutomationProperties.LiveSetting="Assertive"
-                                     Foreground="{DynamicResource SkyErrorForeground}" />
+                                     Foreground="{DynamicResource SkyErrorForeground}"
+                                     SelectionBrush="{DynamicResource SkyTextSelectionBackground}"
+                                     SelectionForegroundBrush="{DynamicResource SkyTextSelectionForeground}" />
             </ScrollViewer>
         </StackPanel>
         <Border Grid.Row="2" Padding="{DynamicResource SkyInsetLg}" Background="{DynamicResource ThemeControlLowBrush}">

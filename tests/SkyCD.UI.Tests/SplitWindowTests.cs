@@ -14,6 +14,8 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Input.Raw;
+using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.App.PluginHost;
@@ -828,7 +830,8 @@ public sealed class SplitWindowTests
             EntriesPerPart = "1"
         };
         var editor = new SplitEditor { DataContext = viewModel };
-        var window = new Window { Width = 480, Height = 340, Content = editor };
+        var theme = cultureName == "lt" ? ThemeVariant.Dark : ThemeVariant.Light;
+        var window = new Window { Width = 480, Height = 340, Content = editor, RequestedThemeVariant = theme };
         var localization = LocalizationService.Current;
         var previousCulture = localization.CurrentCulture;
         localization.Register(localizationNamespace, new SplitPlugin());
@@ -982,6 +985,18 @@ public sealed class SplitWindowTests
             {
                 PressKey(PhysicalKey.A, GetShortcutModifier(hotkeys.SelectAll[0]));
                 Assert.Equal(viewModel.CleanupWarning, feedback.SelectedText);
+                Assert.Equal(theme, feedback.ActualThemeVariant);
+                var selectionForeground = Assert.IsAssignableFrom<ISolidColorBrush>(feedback.SelectionForegroundBrush);
+                var selectionBackground = Assert.IsAssignableFrom<ISolidColorBrush>(feedback.SelectionBrush);
+                Assert.Equal(byte.MaxValue, selectionForeground.Color.A);
+                Assert.Equal(byte.MaxValue, selectionBackground.Color.A);
+                Assert.Equal(1d, selectionForeground.Opacity);
+                Assert.Equal(1d, selectionBackground.Opacity);
+                var foregroundLuminance = RelativeLuminance(selectionForeground.Color);
+                var backgroundLuminance = RelativeLuminance(selectionBackground.Color);
+                var contrast = (Math.Max(foregroundLuminance, backgroundLuminance) + 0.05)
+                    / (Math.Min(foregroundLuminance, backgroundLuminance) + 0.05);
+                Assert.True(contrast >= 4.5, $"Selected feedback contrast in {theme} was {contrast:F2}:1.");
                 var priorClipboardText = await clipboard.TryGetTextAsync();
                 try
                 {
@@ -1010,6 +1025,17 @@ public sealed class SplitWindowTests
             localization.SetCulture(previousCulture);
             localization.Unregister(localizationNamespace);
         }
+    }
+
+    private static double RelativeLuminance(Color color)
+    {
+        static double Linearize(byte channel)
+        {
+            var value = channel / 255d;
+            return value <= 0.04045 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
+        }
+
+        return 0.2126 * Linearize(color.R) + 0.7152 * Linearize(color.G) + 0.0722 * Linearize(color.B);
     }
 
     private sealed class CleanupTestSaveHost(TaskCompletionSource started, Task release, Exception writerFailure)
