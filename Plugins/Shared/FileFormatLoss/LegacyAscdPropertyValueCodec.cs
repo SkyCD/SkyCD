@@ -19,13 +19,16 @@ internal static class LegacyAscdPropertyValueCodec
     internal static bool IsHistoricalPropertiesMarkup(string markup) => markup.TrimStart().StartsWith(
         $"<properties {HistoricalJsonObjectAttribute}=\"1\"", StringComparison.Ordinal);
 
-    internal static string WriteHistoricalProperties(JsonElement properties)
+    internal static string WriteHistoricalProperties(JsonElement properties, bool validateDesktopNames = false)
     {
         ValidateUniqueJsonKeys(properties);
         var root = new XElement("properties", new XAttribute(HistoricalJsonObjectAttribute, "1"));
+        var saveNames = validateDesktopNames ? new HashSet<string>(StringComparer.OrdinalIgnoreCase) : null;
+        var storageNames = validateDesktopNames ? new HashSet<string>(StringComparer.CurrentCultureIgnoreCase) : null;
         foreach (var member in properties.EnumerateObject())
         {
-            if (!CanPreserve(member.Name, member.Value) ||
+            if (saveNames?.Add(member.Name) == false || storageNames?.Add(member.Name) == false ||
+                !CanPreserve(member.Name, member.Value) ||
                 WriteProperty(member.Name, member.Value) is not { } property)
             {
                 throw new UnsupportedHistoricalAscdPropertyException(member.Name);
