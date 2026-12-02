@@ -56,6 +56,10 @@ The `win-x64` Release package at `6b2023ab` ran on Windows 11 build 26300 in the
 
 The Release build on Windows 11 build 26300 passed all 11 targeted Add To List folder accessibility and Adding Progress layout tests. The synthetic folder fixture verified that the required-path error is exposed on both the field and the polite live-region peer in English and Lithuanian. The synthetic scan verified that the progress bar is named and that the live-region peer exposes the updated stage and severity summary after a warning and an error. This checks the text available to assistive technology. Native live-region event delivery and spoken announcements remain open.
 
+## Advanced Find window size and scaling
+
+The Windows 11 build 26300 Release checkout passed all seven targeted saved-search tests. An isolated saved-search repository exercised English and Lithuanian at the default 760 × 580 window size and at the 640 × 440 minimum. The Avalonia headless platform applied 100% render scaling to the default window and 150% and 200% to the minimum window. The saved-search placeholder fit, and Save, Load, Update, Open and Close all remained within the client area in all six layout cases. Physical monitor scaling and the other dialogs remain open.
+
 ## Earlier desktop and package evidence
 
 The earlier partial passes cover [Windows dark-theme findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329819618), [Lithuanian layout findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7328283584) and [cross-publish results](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329270015). These were recorded against older commits. The Windows visual findings reference locally retained screenshots. The cross-publish verified binaries for Windows, Linux and macOS from a Windows host. Native Linux and macOS validation is still open.
