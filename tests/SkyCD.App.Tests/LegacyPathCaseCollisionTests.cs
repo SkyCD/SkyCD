@@ -51,7 +51,7 @@ public sealed class LegacyPathCaseCollisionTests
         var entries = await new CatalogLoadService(formats).LoadAsync(target,
             (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>(_ => { }));
         var remaining = Assert.Single(entries, entry => entry.Type == CatalogDocumentType.File);
-        Assert.True(remaining.Name.Equals("Readme.txt", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal("Readme.txt", remaining.Name, ignoreCase: true);
     }
 
     [Theory]
