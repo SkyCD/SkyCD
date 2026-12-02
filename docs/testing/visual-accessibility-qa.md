@@ -95,6 +95,10 @@ Native desktop capture was unavailable during this pass. These captures cover th
 
 The Loans follow-up moved the note label and localized date-format hint into persistent text. The date fields expose the hint as automation help text. The same light/100% and dark/200% fixtures were rendered again and inspected. Both labels, the action buttons and the empty-history message fit in the client area. [Updated light](../screenshots/2087-loans-labels-light.png) · [Updated dark](../screenshots/2087-loans-labels-dark.png)
 
+## Native Windows Properties after updating main
+
+The Release QA tree at `3704d54d` includes main at `828b2b0a`. On Windows 11 build 26300, an isolated profile opened Properties for the seeded Movies folder from the details-list context menu. The native dark dialog placed OK before Cancel and displayed clear unselected rating outlines. Windows UI Automation exposed Rating as a slider with the current description “Not rated.” The formatting toolbar exposed descriptions for the Bold, Italic and Underline controls. Clicking Cancel closed the dialog. The corresponding light-theme capture and native keyboard path remain open. [Native dark Properties](../screenshots/2087-properties-native-dark.jpg)
+
 ## Earlier desktop and package evidence
 
 The earlier partial passes cover [Windows dark-theme findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329819618), [Lithuanian layout findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7328283584) and [cross-publish results](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329270015). These were recorded against older commits. The Windows visual findings reference locally retained screenshots. The cross-publish verified binaries for Windows, Linux and macOS from a Windows host. Native Linux and macOS validation is still open.
