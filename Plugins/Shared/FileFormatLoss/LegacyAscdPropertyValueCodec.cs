@@ -208,7 +208,9 @@ internal static class LegacyAscdPropertyValueCodec
 
     private static bool TryReadNumber(JsonElement value, out object? number)
     {
-        if (value.GetRawText() == "-0")
+        var raw = value.GetRawText();
+        var canonical = CanonicalNumber(raw);
+        if (raw.StartsWith('-') && canonical is { Digits: "0" })
         {
             number = -0.0d;
             return true;
@@ -226,10 +228,38 @@ internal static class LegacyAscdPropertyValueCodec
             return true;
         }
 
+        if (canonical is { } integer && integer.Exponent >= 0 &&
+            integer.Exponent + integer.Digits.Length <= 20 &&
+            ulong.TryParse(integer.Digits, NumberStyles.None, CultureInfo.InvariantCulture, out var magnitude))
+        {
+            for (var i = 0L; i < integer.Exponent; i++)
+            {
+                if (magnitude > ulong.MaxValue / 10)
+                {
+                    number = null;
+                    return false;
+                }
+
+                magnitude *= 10;
+            }
+
+            if (integer.Negative && magnitude <= (ulong)long.MaxValue + 1)
+            {
+                number = magnitude == (ulong)long.MaxValue + 1 ? long.MinValue : -(long)magnitude;
+                return true;
+            }
+
+            if (!integer.Negative)
+            {
+                number = magnitude <= long.MaxValue ? (object)(long)magnitude : magnitude;
+                return true;
+            }
+        }
+
         // Couchbase supports binary floating-point but does not support Decimal. Verify that
         // converting to Double preserves the JSON amount, rather than silently rounding or underflowing.
         if (value.TryGetDouble(out var floating) && double.IsFinite(floating) &&
-            CanonicalNumber(value.GetRawText()) is { } original &&
+            canonical is { } original &&
             original == CanonicalNumber(floating.ToString("R", CultureInfo.InvariantCulture)))
         {
             number = floating;

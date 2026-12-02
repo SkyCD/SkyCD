@@ -35,6 +35,34 @@ public sealed class LegacyAscdTypedPropertiesTests
     private const long LargeNumber = 9_007_199_254_740_993L;
 
     [Fact]
+    public async Task SaveAs_PreservesWholeJsonNumberSpellingsInFreshCatalog()
+    {
+        using var workspace = new TestWorkspace();
+        using var json = JsonDocument.Parse("""{"decimal":9007199254740993.0,"exponent":9007199254740993e0,"min":-9223372036854775808.0,"max":18446744073709551615.000,"negativeZero":-0.00e42}""");
+        var entry = new CatalogDocument { Id = "numbers", Name = "numbers", Properties = new PropertiesCollection() };
+        foreach (var property in json.RootElement.EnumerateObject())
+        {
+            entry.Properties[property.Name] = property.Value;
+        }
+
+        var target = workspace.GetPath("numbers.ascd");
+        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        Assert.True(await new CatalogSaveService(formats).SaveAsync(target, [entry], [],
+            _ => throw new InvalidOperationException("These numbers are representable."), selectedFormatId: FormatId));
+        var imported = Assert.Single(await LoadEntriesAsync(formats, target));
+        using var database = new DatabaseManager();
+        using var connection = database.Connect("default", workspace.GetPath("numeric-profile"));
+        var repository = Assert.IsType<CatalogDocumentRepository>(new RepositoryManager(database).For<CatalogDocument>());
+        repository.Save(imported.Id, imported);
+        var persisted = Assert.Single(repository.GetAll());
+        Assert.Equal(LargeNumber, Assert.IsType<long>(persisted.Properties["decimal"]));
+        Assert.Equal(LargeNumber, Assert.IsType<long>(persisted.Properties["exponent"]));
+        Assert.Equal(long.MinValue, Assert.IsType<long>(persisted.Properties["min"]));
+        Assert.Equal(ulong.MaxValue, Assert.IsType<ulong>(persisted.Properties["max"]));
+        Assert.Equal(long.MinValue, BitConverter.DoubleToInt64Bits(Assert.IsType<double>(persisted.Properties["negativeZero"])));
+    }
+
+    [Fact]
     public async Task SaveAs_ReopensTypedPropertiesAndKeepsTheLegacyXmlValuesAvailable()
     {
         using var workspace = new TestWorkspace();
@@ -219,6 +247,8 @@ public sealed class LegacyAscdTypedPropertiesTests
         using var duplicate = JsonDocument.Parse("""{ "value": 1, "value": 2 }""");
         using var rounded = JsonDocument.Parse("0.123456789012345678901234567890123456789");
         using var underflow = JsonDocument.Parse("0." + new string('0', 350) + "1");
+        using var tooLarge = JsonDocument.Parse("1844674407370955162e1");
+        using var tooSmall = JsonDocument.Parse("-9223372036854775809.0");
         using var unicode = JsonDocument.Parse("\"\\uD800\"");
         var entry = CreateEntry("unsupported");
         entry.Properties["Invalid Unicode"] = "\uD800";
@@ -226,13 +256,15 @@ public sealed class LegacyAscdTypedPropertiesTests
         entry.Properties["Duplicate Keys"] = duplicate.RootElement;
         entry.Properties["Rounded Number"] = rounded.RootElement;
         entry.Properties["Underflow"] = underflow.RootElement;
+        entry.Properties["Too Large"] = tooLarge.RootElement;
+        entry.Properties["Too Small"] = tooSmall.RootElement;
         entry.Properties["Decimal"] = 0.125m;
         entry.Properties["Matrix"] = new[,] { { 1, 2 }, { 3, 4 } };
         entry.Properties["Nonzero Bound"] = Array.CreateInstance(typeof(int), [2], [1]);
         var expectedNames = new[]
         {
             "Invalid Unicode", "Invalid JSON Unicode", "Duplicate Keys",
-            "Rounded Number", "Underflow", "Decimal", "Matrix", "Nonzero Bound"
+            "Rounded Number", "Underflow", "Too Large", "Too Small", "Decimal", "Matrix", "Nonzero Bound"
         };
         var formats = new FileFormatManager([new LegacyAscdPlugin()]);
         var saver = new CatalogSaveService(formats);
