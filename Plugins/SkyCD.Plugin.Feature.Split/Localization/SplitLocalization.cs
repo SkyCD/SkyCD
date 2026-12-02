@@ -37,7 +37,7 @@ internal static class SplitLocalization
         ["ui.SizeTooLarge"] = "The part size is too large.",
         ["ui.SizeTooSmall"] = "The part size must be at least one byte.",
         ["ui.OutputFolderRequired"] = "Choose the output folder the parts are written to.",
-        ["ui.ValidationFeedback"] = "Validation feedback",
+        ["ui.SplitFeedback"] = "Split feedback",
         ["ui.OutputFolderInvalid"] = "Enter a valid path to an output folder.",
         ["ui.OutputFolderUnavailable"] = "Choose an output folder you can write to. Could not write parts in '{0}'.",
         ["ui.FolderPickerUnavailable"] = "Could not open the folder picker. Enter a local output folder instead.",
@@ -53,8 +53,14 @@ internal static class SplitLocalization
         ["ui.HierarchyWarning"] = "Entries with a parent folder in another part will appear at the top level when their part is opened independently. Affected entries: {0}.",
         ["ui.FormatLossWarning"] = "The selected format ({0}) cannot store the data listed below.",
         ["ui.Planning"] = "Preparing parts…",
+        ["ui.Completed"] = "Split complete.",
+        ["ui.WritingParts"] = "Writing parts (0 of {0} complete)…",
+        ["ui.Cancelling"] = "Cancelling split…",
         ["ui.Outcome"] = "Split '{0}' ({1} entries) into {2} part file(s) in '{3}'.",
         ["ui.Cancelled"] = "Split cancelled. No part files were kept.",
+        ["ui.CancelledIncomplete"] = "Split cancelled.",
+        ["ui.FailedIncomplete"] = "Split failed.",
+        ["ui.CleanupIncomplete"] = "Split could not remove these files:\n{0}",
         ["ui.Failed"] = "Split failed. No part files were kept."
     };
 
@@ -89,7 +95,7 @@ internal static class SplitLocalization
         ["ui.SizeTooLarge"] = "Dalies dydis per didelis.",
         ["ui.SizeTooSmall"] = "Dalies dydis turi būti bent vienas baitas.",
         ["ui.OutputFolderRequired"] = "Pasirinkite išvesties aplanką, į kurį bus įrašytos dalys.",
-        ["ui.ValidationFeedback"] = "Įvesties klaida",
+        ["ui.SplitFeedback"] = "Skaidymo informacija",
         ["ui.OutputFolderInvalid"] = "Įveskite tinkamą išvesties aplanko kelią.",
         ["ui.OutputFolderUnavailable"] = "Pasirinkite išvesties aplanką, į kurį galite rašyti. Nepavyko įrašyti dalių į „{0}“.",
         ["ui.FolderPickerUnavailable"] = "Nepavyko atidaryti aplankų pasirinkimo. Įveskite vietinio išvesties aplanko kelią.",
@@ -105,8 +111,14 @@ internal static class SplitLocalization
         ["ui.HierarchyWarning"] = "Atidarius dalį atskirai, elementai, kurių pirminis aplankas yra kitoje dalyje, bus rodomi aukščiausiame lygyje. Paveiktų elementų skaičius: {0}.",
         ["ui.FormatLossWarning"] = "Pasirinktas formatas ({0}) negali išsaugoti toliau išvardytų duomenų.",
         ["ui.Planning"] = "Ruošiamos dalys…",
+        ["ui.Completed"] = "Skaidymas baigtas.",
+        ["ui.WritingParts"] = "Įrašomos dalys (baigta 0 iš {0})…",
+        ["ui.Cancelling"] = "Skaidymas atšaukiamas…",
         ["ui.Outcome"] = "Katalogas '{0}' ({1} elementų) išskaidytas į {2} dalies failus aplanke '{3}'.",
         ["ui.Cancelled"] = "Skaidymas atšauktas. Jokie dalies failai nebuvo palikti.",
+        ["ui.CancelledIncomplete"] = "Skaidymas atšauktas.",
+        ["ui.FailedIncomplete"] = "Skaidymas nepavyko.",
+        ["ui.CleanupIncomplete"] = "Nepavyko pašalinti šių skaidymo failų:\n{0}",
         ["ui.Failed"] = "Skaidymas nepavyko. Jokie dalies failai nebuvo palikti."
     };
 

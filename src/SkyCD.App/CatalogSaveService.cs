@@ -51,13 +51,22 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         IReadOnlyList<LocationDocument>? locationDefinitions = null)
     {
         var formatId = formats.ResolveCatalogSaveFormatId(path, selectedFormatId);
+        // Assess the original property keys before building the collapsed write rows.
+        var collisionLoss = CatalogPropertyCollisionLoss.Assess(documents);
+        if (confirmLoss is null && collisionLoss.Count > 0)
+        {
+            return null;
+        }
+
         var rows = CatalogSaveSnapshot.BuildRows(documents);
+
         if (confirmLoss is not null)
         {
             var entries = CatalogSaveSnapshot.BuildEntries(documents);
             var lossScopeItems = GetLossScopeItems(formatId, catalogScopeItems, tagDefinitions, locationDefinitions);
             var loss = formats.AssessDataLoss(formatId, System.IO.Path.GetFileName(path), entries, lossScopeItems)
-                .Concat(LegacyAscdPropertyLoss.Assess(formatId, documents)).ToList();
+                .Concat(LegacyAscdPropertyLoss.Assess(formatId, documents))
+                .Concat(collisionLoss).ToList();
             if (LegacyPathCaseCollisions.SupportsFormat(formatId))
             {
                 var caseCollisions = new LegacyPathCaseCollisions();

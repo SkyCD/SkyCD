@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
@@ -111,6 +112,48 @@ public sealed class QuestionDialogTests
             var dismissal = dismissed.ShowDialog<QuestionResult?>(owner);
             dismissed.Close();
             Assert.Null(await dismissal);
+        }
+        finally
+        {
+            owner.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HiddenQuestionDetailsStayOutOfKeyboardNavigation(bool includeEmptyDetails)
+    {
+        var owner = new Window();
+        owner.Show();
+        try
+        {
+            var request = new QuestionRequest("Confirm", "Continue?", QuestionButtons.OkCancel,
+                includeEmptyDetails ? Array.Empty<string>() : null);
+            var dialog = new QuestionDialog(request);
+            var decision = dialog.ShowDialog<QuestionResult>(owner);
+            Dispatcher.UIThread.RunJobs();
+
+            var details = dialog.FindControl<ScrollViewer>("QuestionDetails")!;
+            Assert.False(details.IsEffectivelyVisible);
+            Assert.False(details.Focus());
+            var buttons = dialog.FindControl<UniformGrid>("Actions")!.Children.OfType<Button>().ToArray();
+            Assert.True(buttons[0].Focus());
+
+            PressTab();
+            Assert.Same(buttons[1], dialog.FocusManager?.GetFocusedElement());
+            PressTab();
+            Assert.Same(buttons[0], dialog.FocusManager?.GetFocusedElement());
+
+            dialog.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            Assert.Equal(QuestionResult.Cancel, await decision.WaitAsync(TimeSpan.FromSeconds(5)));
+
+            void PressTab()
+            {
+                dialog.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+                dialog.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+                Dispatcher.UIThread.RunJobs();
+            }
         }
         finally
         {
