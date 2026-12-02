@@ -32,9 +32,8 @@ internal static class LegacyRowPaths
         var paths = new Dictionary<Dictionary<string, object?>, string>();
         Dictionary<string, object?>? wrapper = null;
         if (omitCatalogLibraryRoot && byId.TryGetValue("library", out var library) &&
-            ReadString(library, "parentId").Length == 0 &&
-            ReadString(library, "name") == "Library" &&
-            ReadString(library, "kind").Equals("folder", System.StringComparison.OrdinalIgnoreCase))
+            IsCatalogLibraryRoot("library", ReadString(library, "parentId"), ReadString(library, "name"),
+                ReadString(library, "kind")))
         {
             // The desktop importer recreates this root when opening any path-based catalog.
             wrapper = library;
@@ -93,10 +92,13 @@ internal static class LegacyRowPaths
                 kind = ReadString(row, "type");
             }
 
-            var isFolder = kind.Equals("folder", System.StringComparison.OrdinalIgnoreCase)
-                || kind.Equals("media", System.StringComparison.OrdinalIgnoreCase);
+            var isFolder = IsDirectoryKind(kind);
             var path = Resolve(row);
-            if (isFolder && !path.EndsWith('\\'))
+            // The desktop treats absolute HTTPS records as resources under a host. Suppress the
+            // size prefix for network folders, but avoid adding a slash to an existing HTTPS URL.
+            var networkUrl = kind.Equals("NetworkFolder", System.StringComparison.OrdinalIgnoreCase) &&
+                System.Uri.TryCreate(path, System.UriKind.Absolute, out var uri) && uri.Scheme == System.Uri.UriSchemeHttps;
+            if (isFolder && !networkUrl && !path.EndsWith('\\'))
             {
                 path += "\\";
             }
@@ -107,6 +109,19 @@ internal static class LegacyRowPaths
 
         return result;
     }
+
+    internal static bool IsCatalogLibraryRoot(string id, string? parentId, string name, string kind) =>
+        id == "library" && string.IsNullOrEmpty(parentId) && name == "Library" &&
+        kind.Equals("folder", System.StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsDirectoryKind(string kind) =>
+        kind.Equals("Folder", System.StringComparison.OrdinalIgnoreCase) ||
+        kind.Equals("Media", System.StringComparison.OrdinalIgnoreCase) ||
+        kind.Equals("NetworkFolder", System.StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsNetworkKind(string kind) =>
+        kind.Equals("NetworkFolder", System.StringComparison.OrdinalIgnoreCase) ||
+        kind.Equals("NetworkResource", System.StringComparison.OrdinalIgnoreCase);
 
     private static long? ReadSize(Dictionary<string, object?> row)
     {

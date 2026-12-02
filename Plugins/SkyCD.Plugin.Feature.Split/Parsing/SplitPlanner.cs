@@ -130,14 +130,20 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         var firstPartName = plans[0].FileName;
         var formatLosses = saveHost.AssessDataLoss(request.FormatId, firstPartName, sourceEntries, catalogScopeItems)
             .ToList();
-        var pathLossIndex = entries.Count == sourceEntries.Count ? -1 : formatLosses.FindIndex(IsLegacyPathNameLoss);
-        if (pathLossIndex >= 0)
+        if (entries.Count != sourceEntries.Count && formatLosses.Any(IsLegacyWrittenEntryLoss))
         {
-            // Keep the omitted Library root's metadata warnings. Only count path syntax changes on names written.
-            var writtenNameLoss = saveHost.AssessDataLoss(request.FormatId, firstPartName, entries, [])
-                .Where(IsLegacyPathNameLoss);
-            formatLosses.RemoveAt(pathLossIndex);
-            formatLosses.InsertRange(pathLossIndex, writtenNameLoss);
+            // Keep other metadata warnings from the source snapshot. These warnings describe written entries.
+            var writtenEntryLosses = saveHost.AssessDataLoss(request.FormatId, firstPartName, entries, [])
+                .Where(IsLegacyWrittenEntryLoss).ToArray();
+            for (var index = formatLosses.Count - 1; index >= 0; index--)
+            {
+                var loss = formatLosses[index];
+                if (IsLegacyWrittenEntryLoss(loss))
+                {
+                    formatLosses.RemoveAt(index);
+                    formatLosses.InsertRange(index, writtenEntryLosses.Where(item => item.Name == loss.Name));
+                }
+            }
         }
 
         var promoted = 0;
@@ -203,8 +209,9 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         }
     }
 
-    private static bool IsLegacyPathNameLoss(FileFormatDataLossItem item) =>
-        item.Category == FileFormatDataLossCategories.Entries && item.Name == LegacyPathLossNames.ReservedPathSyntax;
+    private static bool IsLegacyWrittenEntryLoss(FileFormatDataLossItem item) =>
+        item.Category == FileFormatDataLossCategories.Entries &&
+        item.Name is LegacyPathLossNames.ReservedPathSyntax or LegacyCatalogLossNames.DirectorySizes;
 
     internal static bool IsLibraryRoot(CatalogEntry entry) =>
         // The desktop reserves this ID for the wrapper, and users can rename it.

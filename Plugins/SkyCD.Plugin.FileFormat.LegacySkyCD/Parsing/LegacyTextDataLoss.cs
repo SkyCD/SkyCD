@@ -9,12 +9,18 @@ namespace SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 
 internal static class LegacyTextDataLoss
 {
-    internal static FileFormatDataLossAssessment Assess(FileFormatDataLossRequest request, bool preservesMediaKind = false)
+    internal static FileFormatDataLossAssessment Assess(
+        FileFormatDataLossRequest request, bool preservesMediaKind = false, bool omitCatalogLibraryRoot = false)
     {
         var fieldLosses = FileFormatDataLossAssessmentBuilder.AssessEntries(request,
             FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Size);
         var items = fieldLosses.ToList();
         AddNameLoss(request, items);
+        AddLoss(request, items, LegacyCatalogLossNames.NetworkKinds, entry => LegacyRowPaths.IsNetworkKind(entry.Kind));
+        AddLoss(request, items, LegacyCatalogLossNames.DirectorySizes,
+            entry => entry.Size > 0 && LegacyRowPaths.IsDirectoryKind(entry.Kind) &&
+                !(omitCatalogLibraryRoot && LegacyRowPaths.IsCatalogLibraryRoot(
+                    entry.Id, entry.ParentId, entry.Name, entry.Kind)));
         if (!preservesMediaKind)
         {
             var mediaEntries = request.Entries
@@ -28,9 +34,7 @@ internal static class LegacyTextDataLoss
         string? sample = null;
         foreach (var entry in request.Entries)
         {
-            if (entry.Size < 0 ||
-                string.Equals(entry.Kind, "folder", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(entry.Kind, "media", StringComparison.OrdinalIgnoreCase))
+            if (entry.Size < 0 || LegacyRowPaths.IsDirectoryKind(entry.Kind))
             {
                 continue;
             }
@@ -52,6 +56,17 @@ internal static class LegacyTextDataLoss
         }
 
         return new FileFormatDataLossAssessment(items);
+    }
+
+    private static void AddLoss(FileFormatDataLossRequest request, List<FileFormatDataLossItem> items,
+        string name, Func<FileFormatDataLossEntry, bool> isAffected)
+    {
+        var affected = request.Entries.Where(isAffected).ToArray();
+        if (affected.Length > 0)
+        {
+            items.Add(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries, name,
+                affected.Length, QuoteName(affected[0].Name)));
+        }
     }
 
     private static void AddNameLoss(FileFormatDataLossRequest request, List<FileFormatDataLossItem> items)
@@ -95,8 +110,7 @@ internal static class LegacyTextDataLoss
         {
             // Binary nodes are length-prefixed. A line feed still breaks the size-prefix parser for a file.
             return name.Contains('\n') && entry.Size >= 0 &&
-                !string.Equals(entry.Kind, "folder", StringComparison.OrdinalIgnoreCase) &&
-                !string.Equals(entry.Kind, "media", StringComparison.OrdinalIgnoreCase);
+                !LegacyRowPaths.IsDirectoryKind(entry.Kind);
         }
 
         return name.ContainsAny("\r\n");
