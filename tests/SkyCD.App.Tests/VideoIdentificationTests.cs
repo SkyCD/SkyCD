@@ -54,6 +54,37 @@ public sealed class VideoIdentificationTests
     }
 
     [Theory]
+    [InlineData(false, @"\uD800", null)]
+    [InlineData(true, @"\uDC00", null)]
+    [InlineData(false, @"Fixture \uD83C\uDFAC", "Fixture 🎬")]
+    [InlineData(true, @"Fixture \uD83C\uDFAC", "Fixture 🎬")]
+    public void HashMatch_ValidatesUnicodeInTheSelectedTitle(bool isEpisode, string titleJson, string? expected)
+    {
+        var titleField = isEpisode ? "\"parent_imdb_id\": 4321, \"parent_title\"" : "\"title\"";
+        using var response = JsonDocument.Parse($$"""
+            {
+              "data": [
+                { "attributes": { "moviehash_match": true, "feature_details":
+                  { "imdb_id": 1234, {{titleField}}: "{{titleJson}}" } } }
+              ]
+            }
+            """);
+
+        var match = OpenSubtitlesVideoLookup.ReadMatch(response.RootElement);
+
+        if (expected is null)
+        {
+            Assert.Null(match);
+        }
+        else
+        {
+            Assert.NotNull(match);
+            Assert.Equal(1234, match.ImdbId);
+            Assert.Equal(expected, match.Title);
+        }
+    }
+
+    [Theory]
     [InlineData(667577, 290978, false, false)]
     [InlineData(667577, 290978, true, false)]
     [InlineData(665202, 290978, false, false)]

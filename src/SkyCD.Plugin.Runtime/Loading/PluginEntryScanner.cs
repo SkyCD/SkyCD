@@ -19,7 +19,7 @@ public static class PluginEntryScanner
     /// <summary>
     /// Entry-assembly candidates below one discovery root. The enumeration still walks the tree
     /// (build outputs nest under <c>bin/</c>), but every file is metadata-read only. Orphaned build
-    /// outputs and reference folders below the root are excluded. Only capability-declaring
+    /// outputs, reference folders, and Marketplace working folders below the root are excluded. Only capability-declaring
     /// assemblies are returned.
     /// The token aborts a walk that a newer scan superseded.
     /// </summary>
@@ -118,11 +118,7 @@ public static class PluginEntryScanner
         var files = new List<string>();
         try
         {
-            foreach (var file in Directory.EnumerateFiles(directory, "*.dll", SearchOption.AllDirectories))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                files.Add(file);
-            }
+            files.AddRange(EnumerateDiscoverableDllFiles(directory, cancellationToken));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -131,6 +127,33 @@ public static class PluginEntryScanner
         }
 
         return files;
+    }
+
+    internal static IEnumerable<string> EnumerateDiscoverableDllFiles(string directory, CancellationToken cancellationToken)
+    {
+        var pending = new Queue<string>();
+        pending.Enqueue(directory);
+        while (pending.TryDequeue(out var folder))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            foreach (var child in Directory.EnumerateDirectories(folder))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var name = Path.GetFileName(child);
+                if (!name.StartsWith(".backup-", StringComparison.OrdinalIgnoreCase) &&
+                    !name.StartsWith(".replace-", StringComparison.OrdinalIgnoreCase) &&
+                    !name.StartsWith(".uninstall-", StringComparison.OrdinalIgnoreCase))
+                {
+                    pending.Enqueue(child);
+                }
+            }
+
+            foreach (var file in Directory.EnumerateFiles(folder, "*.dll"))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                yield return file;
+            }
+        }
     }
 
     private static bool DeclaresCapabilities(

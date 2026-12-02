@@ -79,6 +79,47 @@ public sealed class InternetSourceRefreshTests
     }
 
     [Fact]
+    public async Task ReopenedLegacyWebDavSourceUsesItsStringAnonymousFlag()
+    {
+        await using var catalog = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("""
+            {"schemaVersion":"skycd.catalog.v1","payload":[
+                {"NodeId":"remote","Kind":"NetworkFolder","Name":"WebDAV","Properties":{
+                    "InternetSourceAddress":"webdav://example.invalid/public",
+                    "InternetSourceAnonymous":"true",
+                    "InternetSourceKeepUpdated":true
+                }}
+            ]}
+            """));
+        var read = await new JsonCatalogPlugin().ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "skycd-json",
+            Source = catalog
+        });
+
+        Assert.True(read.Success, read.Error);
+        var reopened = Assert.Single(CatalogImportTests.Extract(read.Payload!));
+        Assert.Equal("true", Assert.IsType<string>(reopened.Properties[InternetSourceRefreshSettings.AnonymousKey]));
+        Assert.True(InternetSourceRefreshSettings.IsAnonymous(reopened));
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData("false", false)]
+    [InlineData("invalid", false)]
+    [InlineData(null, false)]
+    public void ReadsAnonymousFlagOnlyWhenExplicitlyTrue(object? legacyValue, bool expected)
+    {
+        var source = MakeRemoteRoot();
+        if (legacyValue is not null)
+        {
+            source.Properties[InternetSourceRefreshSettings.AnonymousKey] = legacyValue;
+        }
+
+        Assert.Equal(expected, InternetSourceRefreshSettings.IsAnonymous(source));
+    }
+
+    [Fact]
     public void RefreshPreservesTheRootAndReconcilesOnlySourceOwnedEntries()
     {
         var source = MakeRemoteRoot();

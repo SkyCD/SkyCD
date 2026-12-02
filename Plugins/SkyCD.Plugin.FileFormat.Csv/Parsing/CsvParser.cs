@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -13,7 +14,7 @@ namespace SkyCD.Plugin.FileFormat.Csv.Parsing;
 /// Shared CSV stream parser supporting auto-detected delimiters, quoted
 /// delimiters/newlines, and RFC 4180 quote escaping. The public API is
 /// implemented via CsvHelper where appropriate; character-level helpers
-/// remain for callers that operate on individual lines (<see cref="CsvCatalogPlugin"/>).
+/// remain for callers that operate on individual lines.
 /// </summary>
 public static class CsvParser
 {
@@ -120,27 +121,10 @@ public static class CsvParser
             }
         }
 
-        var options = new CsvReaderOptions
-        {
-            Separator = delimiter,
-            HasHeader = false,
-            SkipEmptyLines = true,
-            MalformedData = CsvMalformedDataHandling.Recover,
-            AllowLineBreaksInQuotes = true,
-            Mode = CsvMode.Rfc4180
-        };
-
         var rows = new List<List<string>>();
-        using var csvReader = CsvReader.Create(new StringReader(content), options, leaveOpen: false);
-
-        while (await csvReader.ReadAsync(cancellationToken))
+        using var contentReader = new StringReader(content);
+        await foreach (var row in ReadRecordsAsync(contentReader, delimiter, cancellationToken))
         {
-            var row = new List<string>(csvReader.FieldCount);
-            for (var i = 0; i < csvReader.FieldCount; i++)
-            {
-                row.Add(csvReader.GetString(i));
-            }
-
             // Skip purely empty rows (single whitespace-only field).
             if (row.Count == 1 && string.IsNullOrWhiteSpace(row[0]))
             {
@@ -151,6 +135,35 @@ public static class CsvParser
         }
 
         return new CsvReadResult(rows, delimiter);
+    }
+
+    internal static async IAsyncEnumerable<List<string>> ReadRecordsAsync(
+        TextReader reader,
+        char delimiter,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var options = new CsvReaderOptions
+        {
+            Separator = delimiter,
+            HasHeader = false,
+            SkipEmptyLines = true,
+            MalformedData = CsvMalformedDataHandling.Recover,
+            AllowLineBreaksInQuotes = true,
+            Mode = CsvMode.Rfc4180
+        };
+
+        using var csvReader = CsvReader.Create(reader, options, leaveOpen: true);
+
+        while (await csvReader.ReadAsync(cancellationToken))
+        {
+            var row = new List<string>(csvReader.FieldCount);
+            for (var i = 0; i < csvReader.FieldCount; i++)
+            {
+                row.Add(csvReader.GetString(i));
+            }
+
+            yield return row;
+        }
     }
 
     /// <summary>

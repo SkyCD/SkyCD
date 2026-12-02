@@ -22,6 +22,7 @@ public static class LoansKeys
     public const string MarkLent = Prefix + "MarkLent";
     public const string MarkReturned = Prefix + "MarkReturned";
     public const string LoanHistory = Prefix + "LoanHistory";
+    public const string NoLoanHistory = Prefix + "NoLoanHistory";
     public const string LoanChangesSave = Prefix + "LoanChangesSave";
     public const string LoanInvalidEdit = Prefix + "LoanInvalidEdit";
     public const string ActiveLoans = Prefix + "ActiveLoans";

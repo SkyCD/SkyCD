@@ -782,6 +782,17 @@ public sealed class CollectionAssignmentTests : IDisposable
             });
         }
 
+        foreach (var (id, parentId) in new[] { ("root-empty", string.Empty), ("root-null", (string?)null), ("root-nested", "archive") })
+        {
+            stack.Catalog.Save(id, new CatalogDocument
+            {
+                Id = id,
+                Name = "shared.txt",
+                ParentId = parentId,
+                Type = CatalogDocumentType.File
+            });
+        }
+
         using (var store = new CouchbaseMediaCacheStore(stack.Catalog.Collection.Database))
         {
             var record = new MediaCacheRecord
@@ -798,14 +809,17 @@ public sealed class CollectionAssignmentTests : IDisposable
         }
 
         using var viewModel = new MainWindowViewModel(stack.Container.Resolve<RepositoryManager>());
-        viewModel.SelectedTreeNode = Assert.Single(viewModel.TreeNodes.Single(node => node.Key == "library").Children,
-            node => node.Key == "trips");
+        var catalogRoot = Assert.Single(viewModel.TreeNodes, node => node.Key.Length == 0);
+        var library = Assert.Single(catalogRoot.Children, node => node.Key == "library");
+        viewModel.SelectedTreeNode = Assert.Single(library.Children, node => node.Key == "trips");
         OptionsDialogRequestedEventArgs? request = null;
         viewModel.OptionsRequested += (_, args) => request = args;
 
         await AssertSavedMatchesAsync("sunset", wholeCatalog: false, ["local"]);
-        await AssertSavedMatchesAsync("Trips /", wholeCatalog: true, ["archive", "local", "nested"]);
+        await AssertSavedMatchesAsync("Trips /", wholeCatalog: true, ["archive", "local", "nested", "root-nested"]);
         await AssertSavedMatchesAsync("lake panorama", wholeCatalog: true, ["sibling"]);
+        viewModel.SelectedTreeNode = catalogRoot;
+        await AssertSavedMatchesAsync("shared", wholeCatalog: false, ["root-empty", "root-null"]);
 
         async Task AssertSavedMatchesAsync(string text, bool wholeCatalog, string[] expectedIds)
         {

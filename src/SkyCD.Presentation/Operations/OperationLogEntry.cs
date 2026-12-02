@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.Operations;
 
@@ -77,6 +78,20 @@ public sealed record OperationLogEntry
         OperationLogLevel.ItemFailed => "🛑",
         _ => "ℹ️",
     };
+
+    /// <summary>A localized severity or event name for assistive technology.</summary>
+    public string LevelAutomationName => LocalizationService.Current.Get(Level switch
+    {
+        OperationLogLevel.Debug => UiKeys.LogLevelDebug,
+        OperationLogLevel.Information => UiKeys.LogLevelInformation,
+        OperationLogLevel.StageChanged => UiKeys.LogLevelStageChanged,
+        OperationLogLevel.Warning => UiKeys.LogLevelWarning,
+        OperationLogLevel.Error => UiKeys.LogLevelError,
+        OperationLogLevel.ItemProcessed => UiKeys.LogLevelProcessed,
+        OperationLogLevel.ItemSkipped => UiKeys.LogLevelSkipped,
+        OperationLogLevel.ItemFailed => UiKeys.LogLevelFailed,
+        _ => UiKeys.LogLevelInformation,
+    });
 
     /// <summary>
     /// One-line dialog rendering: <c>message: path</c> with no stage segment, the path exactly

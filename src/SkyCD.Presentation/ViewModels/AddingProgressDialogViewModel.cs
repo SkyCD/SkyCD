@@ -65,6 +65,9 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
         cancellationFinished = true;
         isCompleted = true;
         FlushPending();
+        PublishSeverityAnnouncement();
+        severityAnnouncementTimer?.Stop();
+        severityAnnouncementTimer = null;
         StopAnalysis();
         CancelThumbnailDecode();
         cancellationSource.Dispose();
@@ -78,6 +81,8 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
     // They are merged into this pending state and published on the UI thread at a bounded rate.
     private static readonly TimeSpan FlushInterval = TimeSpan.FromMilliseconds(100);
     private const int MaxEntriesPerFlush = 250;
+    private static readonly TimeSpan SeverityAnnouncementInterval = TimeSpan.FromSeconds(2);
+    private const int ProgressAnnouncementStep = 10;
 
     private OperationProgressReport? pendingReport;
     private readonly Queue<OperationLogEntry> pendingEntries = new();
@@ -90,6 +95,11 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
     private int failedTotal;
     private int errorTotal;
     private int warningTotal;
+    private int lastAnnouncedProgressBucket;
+    private int announcedErrorCount;
+    private int announcedWarningCount;
+    private DateTimeOffset lastSeverityAnnouncementAt = DateTimeOffset.MinValue;
+    private DispatcherTimer? severityAnnouncementTimer;
     private bool skippedSeen;
     private bool failedSeen;
     private bool errorsSeen;
@@ -117,6 +127,9 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
 
     [ObservableProperty]
     private string currentStageText = string.Empty;
+
+    [ObservableProperty]
+    private string progressAnnouncement = LocalizationService.Current.Get(TextKeys.PreparingDatabaseForModifications);
 
     [ObservableProperty]
     private double currentStageProgressValue;
@@ -769,6 +782,7 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
     private void ApplyReport(OperationProgressReport report)
     {
         StartAnalysis();
+        var previousStage = StageCaptionText;
 
         if (!string.IsNullOrEmpty(report.OperationTitle))
         {
@@ -835,6 +849,36 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
             {
                 CurrentStageProgressText = string.Empty;
             }
+        }
+
+        UpdateProgressAnnouncement(previousStage);
+    }
+
+    private void UpdateProgressAnnouncement(string previousStage)
+    {
+        var stage = StageCaptionText;
+        if (!string.Equals(stage, previousStage, StringComparison.Ordinal))
+        {
+            ProgressAnnouncement = LocalizationService.Current.Format(UiKeys.ProgressStageAnnouncement, stage);
+            lastAnnouncedProgressBucket = IsOverallIndeterminate
+                ? 0
+                : (int)(OverallProgressValue / ProgressAnnouncementStep) * ProgressAnnouncementStep;
+            return;
+        }
+
+        if (IsOverallIndeterminate)
+        {
+            return;
+        }
+
+        var progressBucket = (int)(OverallProgressValue / ProgressAnnouncementStep) * ProgressAnnouncementStep;
+        if (progressBucket >= ProgressAnnouncementStep && progressBucket > lastAnnouncedProgressBucket)
+        {
+            ProgressAnnouncement = LocalizationService.Current.Format(
+                UiKeys.ProgressPercentAnnouncement,
+                stage,
+                progressBucket);
+            lastAnnouncedProgressBucket = progressBucket;
         }
     }
 
@@ -1019,10 +1063,61 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
         if (HasFailed != hasFailed) HasFailed = hasFailed;
         if (HasErrors != hasErrors) HasErrors = hasErrors;
 
+        ScheduleSeverityAnnouncement();
+
         if (hasMoreEntries)
         {
             ScheduleContinuationFlush();
         }
+    }
+
+    private void ScheduleSeverityAnnouncement()
+    {
+        if (ErrorCount == announcedErrorCount && WarningCount == announcedWarningCount)
+        {
+            return;
+        }
+
+        var remaining = lastSeverityAnnouncementAt + SeverityAnnouncementInterval - timeProvider.GetUtcNow();
+        if (lastSeverityAnnouncementAt == DateTimeOffset.MinValue || remaining <= TimeSpan.Zero)
+        {
+            PublishSeverityAnnouncement();
+            return;
+        }
+
+        if (severityAnnouncementTimer is null)
+        {
+            severityAnnouncementTimer = new DispatcherTimer(DispatcherPriority.Background)
+            {
+                Interval = remaining
+            };
+            severityAnnouncementTimer.Tick += OnSeverityAnnouncementTimerTick;
+            severityAnnouncementTimer.Start();
+        }
+    }
+
+    private void OnSeverityAnnouncementTimerTick(object? sender, EventArgs e)
+    {
+        severityAnnouncementTimer?.Stop();
+        severityAnnouncementTimer = null;
+        PublishSeverityAnnouncement();
+    }
+
+    private void PublishSeverityAnnouncement()
+    {
+        if (ErrorCount == announcedErrorCount && WarningCount == announcedWarningCount)
+        {
+            return;
+        }
+
+        ProgressAnnouncement = LocalizationService.Current.Format(
+            UiKeys.ProgressSeverityAnnouncement,
+            StageCaptionText,
+            ErrorCount,
+            WarningCount);
+        announcedErrorCount = ErrorCount;
+        announcedWarningCount = WarningCount;
+        lastSeverityAnnouncementAt = timeProvider.GetUtcNow();
     }
 
     private void ScheduleContinuationFlush()

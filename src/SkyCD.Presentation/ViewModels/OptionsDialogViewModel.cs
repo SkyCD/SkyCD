@@ -416,6 +416,15 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
             CustomPropertyAlertMessage = LocalizationService.Current.Get(UiKeys.InvalidPropertyNames);
             return;
         }
+
+        if (CustomProperties.Any(property =>
+                string.Equals(property.Name.Trim(), StarRating.PropertyKey, StringComparison.OrdinalIgnoreCase)))
+        {
+            CustomPropertyAlertMessage = LocalizationService.Current.Format(
+                UiKeys.ReservedCustomPropertyName, StarRating.PropertyKey);
+            return;
+        }
+
         CustomPropertyAlertMessage = string.Empty;
         if (!ValidateRequiredFieldRules())
         {
@@ -451,8 +460,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         var pluginSettings = new Dictionary<string, IReadOnlyDictionary<string, string?>>(StringComparer.OrdinalIgnoreCase);
         var deferredSettings = new List<OptionsSettingCategory>();
         if (!await PreparePluginSettingsAsync(pluginSettings, deferredSettings) || disposed) return;
-        if (!SavePluginSettings(pluginSettings)) return;
-        if (!CommitDeferredPluginSettings(deferredSettings)) return;
+        if (!SavePluginSettings(pluginSettings, () => CommitDeferredPluginSettings(deferredSettings))) return;
         if (GetChangedToolbarLayouts() is { Count: > 0 } toolbarLayouts)
         {
             ToolbarLayoutApplied?.Invoke(this, new ToolbarLayoutAppliedEventArgs { Layouts = toolbarLayouts });
