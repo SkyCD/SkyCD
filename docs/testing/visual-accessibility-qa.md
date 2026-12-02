@@ -44,6 +44,10 @@ The publish script completed for all three configured framework-dependent Releas
 
 The `win-x64` framework-dependent Release package at `6b2023ab` ran on Windows 11 build 26300 with an isolated profile. On Add To List > From Folder, Browse opened a native Select Folder dialog. Clicking its Cancel button returned to Add To List, left the folder path empty and restored focus to Browse for folder in Windows UI Automation. The picker was accessible as a child of the app, but the automation tool could not set its folder field, so accepting a selection and keyboard-only picker navigation remain open.
 
+## Native Windows Options reorder spot check
+
+The `win-x64` Release package at `6b2023ab` ran on Windows 11 build 26300 in the dark theme with a fresh QA profile. In Options > Details columns, Windows UI Automation exposed named Name, Size, Type and Status rows and named Move up and Move down buttons. Moving Name down kept it selected and enabled Move up. In Options > Toolbar, UI Automation exposed command and Separator names along with Add separator and both move actions. Moving New down kept it selected. Cancelling Options returned to the main window with Name still the first column and New still the first toolbar action. Screen-reader announcements and keyboard-only reordering remain open.
+
 ## Earlier desktop and package evidence
 
 The earlier partial passes cover [Windows dark-theme findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329819618), [Lithuanian layout findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7328283584) and [cross-publish results](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329270015). These were recorded against older commits. The Windows visual findings reference locally retained screenshots. The cross-publish verified binaries for Windows, Linux and macOS from a Windows host. Native Linux and macOS validation is still open.
