@@ -49,6 +49,8 @@ internal static class SplitLocalization
         ["ui.HierarchyWarning"] = "Entries with a parent folder in another part will appear at the top level when their part is opened independently. Affected entries: {0}.",
         ["ui.FormatLossWarning"] = "The selected format ({0}) cannot store the data listed below.",
         ["ui.Planning"] = "Preparing parts…",
+        ["ui.WritingParts"] = "Writing parts (0 of {0} complete)…",
+        ["ui.Cancelling"] = "Cancelling split…",
         ["ui.Outcome"] = "Split '{0}' ({1} entries) into {2} part file(s) in '{3}'.",
         ["ui.Cancelled"] = "Split cancelled. No part files were kept.",
         ["ui.Failed"] = "Split failed. No part files were kept."
@@ -97,6 +99,8 @@ internal static class SplitLocalization
         ["ui.HierarchyWarning"] = "Atidarius dalį atskirai, elementai, kurių pirminis aplankas yra kitoje dalyje, bus rodomi aukščiausiame lygyje. Paveiktų elementų skaičius: {0}.",
         ["ui.FormatLossWarning"] = "Pasirinktas formatas ({0}) negali išsaugoti toliau išvardytų duomenų.",
         ["ui.Planning"] = "Ruošiamos dalys…",
+        ["ui.WritingParts"] = "Įrašomos dalys (baigta 0 iš {0})…",
+        ["ui.Cancelling"] = "Skaidymas atšaukiamas…",
         ["ui.Outcome"] = "Katalogas '{0}' ({1} elementų) išskaidytas į {2} dalies failus aplanke '{3}'.",
         ["ui.Cancelled"] = "Skaidymas atšauktas. Jokie dalies failai nebuvo palikti.",
         ["ui.Failed"] = "Skaidymas nepavyko. Jokie dalies failai nebuvo palikti."

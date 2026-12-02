@@ -164,6 +164,7 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         {
             var parts = new List<SplitPart>(plans.Count);
             var entriesWritten = 0;
+            progress?.Report(new SplitProgress(0, plans.Count, 0, entries.Count));
             for (var index = 0; index < plans.Count; index++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
