@@ -4,6 +4,9 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
+using Avalonia.Layout;
+using Avalonia.Automation;
+using SkyCD.Documents;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.App.Views;
@@ -49,6 +52,43 @@ public sealed class OptionsGridTests
             Assert.Equal(headerOrigin, header.TranslatePoint(default, table));
             Assert.Equal(secondHeading.TranslatePoint(default, table)!.Value.X,
                 cells.Children[1].TranslatePoint(default, table)!.Value.X, precision: 1);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("details-columns")]
+    [InlineData("mcp-tools")]
+    [InlineData("scan-rules")]
+    public void GridCheckBoxesAreCenteredInTheirOwnCells(string category)
+    {
+        using var model = new OptionsDialogViewModel(["English"]);
+        model.SetMcpTools([("skycd.open", "open", "Open a catalog.")], null);
+        model.SetScanExclusionRules(WellKnownScanExclusions.GetDefaultExclusionRules());
+        model.RestoreSettingCategory(category, 0);
+
+        var window = new OptionsWindow { DataContext = model };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var table = Assert.Single(window.GetVisualDescendants().OfType<SkyGrid>(), x => x.IsEffectivelyVisible);
+            var row = table.GetRealizedContainers().OfType<ListBoxItem>().First();
+            var check = Assert.Single(row.GetVisualDescendants().OfType<CheckBox>());
+            var cell = Assert.IsType<Border>(check.GetVisualParent());
+            Assert.Null(check.Content);
+            Assert.Equal(HorizontalAlignment.Center, check.HorizontalAlignment);
+            Assert.Equal(VerticalAlignment.Center, check.VerticalAlignment);
+            var center = check.TranslatePoint(new Point(check.Bounds.Width / 2, check.Bounds.Height / 2), cell)!.Value;
+            Assert.InRange(center.X, cell.Bounds.Width / 2 - 1.5, cell.Bounds.Width / 2 + 1.5);
+            Assert.InRange(center.Y, cell.Bounds.Height / 2 - 1.5, cell.Bounds.Height / 2 + 1.5);
+            if (category == "mcp-tools")
+            {
+                Assert.Equal("skycd.open", AutomationProperties.GetName(check));
+            }
         }
         finally
         {
