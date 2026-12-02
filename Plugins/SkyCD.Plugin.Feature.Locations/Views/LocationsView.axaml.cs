@@ -1,9 +1,7 @@
 using System;
-using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.Plugin.Feature.Locations.Models;
@@ -35,14 +33,14 @@ public partial class LocationsView : UserControl, IDeferredPluginSettings
         if (boundViewModel is not null)
         {
             boundViewModel.MergeLocationsRequested -= OnMergeLocationsRequested;
-            boundViewModel.NewLocationEditorRequested -= FocusLocationEditor;
+            boundViewModel.LocationEditorRequested -= OnLocationEditorRequested;
         }
 
         boundViewModel = DataContext as LocationsManagerViewModel;
         if (boundViewModel is not null)
         {
             boundViewModel.MergeLocationsRequested += OnMergeLocationsRequested;
-            boundViewModel.NewLocationEditorRequested += FocusLocationEditor;
+            boundViewModel.LocationEditorRequested += OnLocationEditorRequested;
         }
     }
 
@@ -55,94 +53,36 @@ public partial class LocationsView : UserControl, IDeferredPluginSettings
         }
 
         viewModel.SelectedLocation = row;
-        viewModel.BeginLocationEdit(row);
-        FocusLocationEditor(row);
         e.Handled = true;
+        viewModel.EditLocationCommand.Execute(null);
     }
 
     private void OnLocationsListKeyDown(object? sender, KeyEventArgs e)
     {
-        if (boundViewModel is not { } viewModel || e.KeyModifiers != KeyModifiers.None)
+        if (boundViewModel is { } viewModel && e.KeyModifiers == KeyModifiers.None &&
+            e.Key is Key.F2 or Key.Enter && viewModel.EditLocationCommand.CanExecute(null))
         {
-            return;
-        }
-
-        if (e.Key is Key.F2 or Key.Enter)
-        {
-            if (viewModel.SelectedLocation is { IsEditing: false } row)
-            {
-                viewModel.BeginLocationEdit(row);
-                FocusLocationEditor(row);
-                e.Handled = true;
-            }
-        }
-        else if (e.Key == Key.Escape)
-        {
-            if (viewModel.Locations.FirstOrDefault(location => location.IsEditing) is { } editing)
-            {
-                viewModel.CancelLocationRename(editing);
-                e.Handled = true;
-            }
+            e.Handled = true;
+            viewModel.EditLocationCommand.Execute(null);
         }
     }
 
-    private void OnLocationNameEditorKeyDown(object? sender, KeyEventArgs e)
+    private async void OnLocationEditorRequested(LocationRow? row)
     {
-        if (boundViewModel is not { } viewModel ||
-            sender is not TextBox { DataContext: LocationRow row })
+        if (boundViewModel is not { } viewModel || TopLevel.GetTopLevel(this) is not Window owner)
         {
             return;
         }
 
-        switch (e.Key)
-        {
-            case Key.Enter when e.KeyModifiers == KeyModifiers.None:
-                e.Handled = true;
-                if (viewModel.CommitLocationRename(row))
-                {
-                    FocusLocationsList();
-                }
-
-                break;
-            case Key.Escape when e.KeyModifiers == KeyModifiers.None:
-                e.Handled = true;
-                viewModel.CancelLocationRename(row);
-                FocusLocationsList();
-                break;
-            case Key.Tab when e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift:
-                // Leaving the editor commits; an invalid name keeps focus in the still-open editor.
-                if (!viewModel.CommitLocationRename(row))
-                {
-                    e.Handled = true;
-                }
-
-                break;
-        }
-    }
-
-    private void OnLocationsSelectionChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        if (boundViewModel is not { } viewModel)
-        {
-            return;
-        }
-
-        var selected = viewModel.SelectedLocation;
-        foreach (var row in viewModel.Locations
-                     .Where(location => location.IsEditing && !ReferenceEquals(location, selected))
-                     .ToArray())
-        {
-            if (!viewModel.CommitLocationRename(row))
-            {
-                break;
-            }
-        }
+        var dialog = new LocationEditorWindow(row?.Name, viewModel.GetGeography(row),
+            (name, geography) => viewModel.SaveLocation(row, name, geography));
+        await dialog.ShowDialog(owner);
     }
 
     private async void OnMergeLocationsRequested(object? sender, EventArgs e)
     {
         if (boundViewModel is not { } viewModel ||
-            viewModel.PrepareMergeSource() is not { } source)
+            viewModel.SelectedLocation is not { } source)
         {
             return;
         }
@@ -160,33 +100,6 @@ public partial class LocationsView : UserControl, IDeferredPluginSettings
         }
 
         FocusLocationsList();
-    }
-
-    private void FocusLocationEditor(LocationRow row)
-    {
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (!row.IsEditing || boundViewModel?.SelectedLocation != row)
-            {
-                return;
-            }
-
-            LocationsList.ScrollIntoView(row);
-            if (LocationsList.ContainerFromItem(row) is not Control container)
-            {
-                return;
-            }
-
-            var editor = container.GetVisualDescendants().OfType<TextBox>()
-                .FirstOrDefault(static textBox => textBox.IsVisible);
-            if (editor is null)
-            {
-                return;
-            }
-
-            editor.Focus();
-            editor.SelectAll();
-        }, DispatcherPriority.Loaded);
     }
 
     private void FocusLocationsList() =>

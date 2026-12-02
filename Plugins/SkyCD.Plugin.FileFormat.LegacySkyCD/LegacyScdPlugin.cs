@@ -26,7 +26,7 @@ public sealed class LegacyScdPlugin : IFileFormatPluginCapability, IDataLossAwar
     public bool PreservesCatalogScope => false;
 
     public FileFormatDataLossAssessment AssessDataLoss(FileFormatDataLossRequest request) =>
-        LegacyTextDataLoss.Assess(request);
+        LegacyTextDataLoss.Assess(request, textFormat: true);
 
     public async Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
         CancellationToken cancellationToken = default)
@@ -97,7 +97,8 @@ public sealed class LegacyScdPlugin : IFileFormatPluginCapability, IDataLossAwar
             }
 
             LegacyCatalogLine.ValidateForWrite(
-                catalog.Entries.Select(entry => (entry.Path, entry.SizeBytes)), cancellationToken);
+                catalog.Entries.Select(entry => (entry.Path, entry.SizeBytes)), cancellationToken,
+                rejectNullCharacters: true);
 
             using var writer = new StreamWriter(request.Target, Encoding.UTF8, leaveOpen: true);
             for (var i = 0; i < catalog.Entries.Count; i++)
@@ -131,7 +132,7 @@ public sealed class LegacyScdPlugin : IFileFormatPluginCapability, IDataLossAwar
         }
 
         var catalog = new LegacyScdCatalog();
-        foreach (var entry in LegacyRowPaths.Build(rows))
+        foreach (var entry in LegacyRowPaths.Build(rows, textFormat: true))
         {
             catalog.Entries.Add(new LegacyScdEntry
             {

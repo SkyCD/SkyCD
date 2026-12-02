@@ -31,9 +31,10 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         CancellationToken cancellationToken = default,
         bool retryElevatedOnAccessDenied = false,
         string? selectedFormatId = null,
-        IReadOnlyList<TagDocument>? tagDefinitions = null) =>
+        IReadOnlyList<TagDocument>? tagDefinitions = null,
+        IReadOnlyList<LocationDocument>? locationDefinitions = null) =>
         await SaveWithFormatAsync(path, documents, catalogScopeItems, confirmLoss, cancellationToken,
-            retryElevatedOnAccessDenied, selectedFormatId, tagDefinitions) is not null;
+            retryElevatedOnAccessDenied, selectedFormatId, tagDefinitions, locationDefinitions) is not null;
 
     internal async Task<string?> SaveWithFormatAsync(
         string path,
@@ -43,16 +44,25 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         CancellationToken cancellationToken = default,
         bool retryElevatedOnAccessDenied = false,
         string? selectedFormatId = null,
-        IReadOnlyList<TagDocument>? tagDefinitions = null)
+        IReadOnlyList<TagDocument>? tagDefinitions = null,
+        IReadOnlyList<LocationDocument>? locationDefinitions = null)
     {
         var formatId = formats.ResolveCatalogSaveFormatId(path, selectedFormatId);
-        var rows = CatalogSaveSnapshot.BuildRows(documents);
+        // Assess the original property keys before building the collapsed write rows.
+        var collisionLoss = CatalogPropertyCollisionLoss.Assess(documents);
+        if (confirmLoss is null && collisionLoss.Count > 0)
+        {
+            return null;
+        }
+
         if (confirmLoss is not null)
         {
             var entries = CatalogSaveSnapshot.BuildEntries(documents);
-            var lossScopeItems = GetLossScopeItems(formatId, catalogScopeItems, tagDefinitions);
-            var loss = formats.AssessDataLoss(formatId, System.IO.Path.GetFileName(path), entries, lossScopeItems);
-            if (loss.Count > 0)
+            var lossScopeItems = GetLossScopeItems(formatId, catalogScopeItems, tagDefinitions, locationDefinitions);
+            var loss = formats.AssessDataLoss(formatId, System.IO.Path.GetFileName(path), entries, lossScopeItems)
+                .Concat(LegacyAscdPropertyLoss.Assess(formatId, documents))
+                .Concat(collisionLoss).ToArray();
+            if (loss.Length > 0)
             {
                 var displayName = formats.GetSaveFormats()
                     .FirstOrDefault(format => format.FormatId.Equals(formatId, StringComparison.OrdinalIgnoreCase))
@@ -64,9 +74,10 @@ public sealed class CatalogSaveService(FileFormatManager formats)
             }
         }
 
+        var rows = CatalogSaveSnapshot.BuildRows(documents);
         try
         {
-            var payload = BuildPayload(formatId, rows, tagDefinitions);
+            var payload = BuildPayload(formatId, rows, tagDefinitions, locationDefinitions);
             await formats.WriteFileAsync(formatId, path, payload, cancellationToken: cancellationToken,
                 catalogScopeItems: catalogScopeItems);
         }
@@ -85,7 +96,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
                         FormatId = formatId,
                         FileName = Path.GetFileName(destination),
                         Target = stream,
-                        Payload = BuildPayload(formatId, rows, tagDefinitions),
+                        Payload = BuildPayload(formatId, rows, tagDefinitions, locationDefinitions),
                         CatalogScopeItems = catalogScopeItems
                     }, cancellationToken);
                 }
@@ -129,31 +140,42 @@ public sealed class CatalogSaveService(FileFormatManager formats)
 
     internal static IReadOnlyList<FileFormatDataLossItem> GetLossScopeItems(
         string formatId, IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
-        IReadOnlyList<TagDocument>? tagDefinitions) =>
-        WritesTagDefinitions(formatId, tagDefinitions)
-            ? catalogScopeItems.Where(static item => item.Category != CatalogScopeDataService.TagDefinitionsCategory ||
-                item.Name != CatalogScopeDataService.TagDefinitionsName).ToArray()
-            : catalogScopeItems;
-
-    internal static object BuildPayload(string formatId, List<Dictionary<string, object?>> rows,
-        IReadOnlyList<TagDocument>? tagDefinitions)
+        IReadOnlyList<TagDocument>? tagDefinitions, IReadOnlyList<LocationDocument>? locationDefinitions = null)
     {
-        if (!WritesTagDefinitions(formatId, tagDefinitions))
+        if (!IsNativeJson(formatId))
         {
-            return rows;
+            return catalogScopeItems;
         }
 
-        return new Dictionary<string, object?>
-        {
-            ["nodes"] = rows,
-            ["tagDefinitions"] = tagDefinitions!.Select(static tag => new Dictionary<string, object?>
-            {
-                ["id"] = tag.Id,
-                ["name"] = tag.Name
-            }).ToArray()
-        };
+        return catalogScopeItems.Where(item =>
+            !(tagDefinitions is { Count: > 0 } && item.Category == CatalogScopeDataService.TagDefinitionsCategory &&
+                item.Name == CatalogScopeDataService.TagDefinitionsName) &&
+            !(locationDefinitions is not null && item.Category == CatalogScopeDataService.LocationDefinitionsCategory &&
+                item.Name == CatalogScopeDataService.LocationDefinitionsName)).ToArray();
     }
 
-    private static bool WritesTagDefinitions(string formatId, IReadOnlyList<TagDocument>? tagDefinitions) =>
-        tagDefinitions is { Count: > 0 } && string.Equals(formatId, "skycd-json", StringComparison.OrdinalIgnoreCase);
+    internal static object BuildPayload(string formatId, List<Dictionary<string, object?>> rows,
+        IReadOnlyList<TagDocument>? tagDefinitions, IReadOnlyList<LocationDocument>? locationDefinitions = null)
+    {
+        if (!IsNativeJson(formatId) || (tagDefinitions is not { Count: > 0 } && locationDefinitions is null))
+        {
+            return LegacyAscdPropertyLoss.PrepareRows(formatId, rows);
+        }
+
+        var payload = new Dictionary<string, object?> { ["nodes"] = rows };
+        if (tagDefinitions is { Count: > 0 })
+        {
+            payload["tagDefinitions"] = tagDefinitions.Select(static tag => new { tag.Id, tag.Name }).ToArray();
+        }
+
+        if (locationDefinitions is not null)
+        {
+            payload[CatalogScopeDataService.LocationDefinitionsName] = locationDefinitions;
+        }
+
+        return payload;
+    }
+
+    private static bool IsNativeJson(string formatId) =>
+        string.Equals(formatId, "skycd-json", StringComparison.OrdinalIgnoreCase);
 }

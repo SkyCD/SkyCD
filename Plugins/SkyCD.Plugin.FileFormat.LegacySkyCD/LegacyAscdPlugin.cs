@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -8,9 +9,10 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Xml.Linq;
+using SkyCD.FileFormats;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
+using SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 
 namespace SkyCD.Plugin.FileFormat.LegacySkyCD;
 
@@ -36,6 +38,31 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Size |
             FileFormatEntryFieldSupport.Properties));
 
+    private static bool IsLithuanian => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "lt";
+
+    private static string ReadText(string english, string lithuanian) => IsLithuanian ? lithuanian : english;
+
+    private static string FormatLineError(int lineNumber, string detail) =>
+        ReadText($"Line {lineNumber}: {detail}", $"Eilutė {lineNumber}: {detail}");
+
+    private static string FormatHistoricalReadError(int lineNumber, Exception exception)
+    {
+        if (!IsLithuanian)
+        {
+            return $"Line {lineNumber}: {exception.Message}";
+        }
+
+        var detail = exception switch
+        {
+            DuplicateLegacyAscdPropertyException duplicate =>
+                $"Istorinio ASCD įrašo savybėse kartojasi raktas „{duplicate.PropertyName}“.",
+            UnsupportedHistoricalAscdPropertyException unsupported =>
+                $"Istorinio ASCD įrašo savybės „{unsupported.PropertyName}“ negalima perteikti neprarandant duomenų.",
+            _ => "Nepavyko perskaityti istorinio ASCD įrašo savybių."
+        };
+        return FormatLineError(lineNumber, detail);
+    }
+
     public async Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -43,7 +70,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
         try
         {
             using var compressed = new DeflateStream(request.Source, CompressionMode.Decompress, leaveOpen: true);
-            using var reader = new StreamReader(compressed, Encoding.UTF8, leaveOpen: true);
+            using var reader = await AscdTextEncoding.CreateReaderAsync(compressed, cancellationToken);
 
             var lineNumber = 0;
             string? header = null;
@@ -61,7 +88,8 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
                 return new FileFormatReadResult
                 {
                     Success = false,
-                    Error = "Missing or invalid header. Expected '# format: skycd-nf <version>'."
+                    Error = ReadText("Missing or invalid header. Expected '# format: skycd-nf <version>'.",
+                        "Nėra tinkamos antraštės. Tikėtasi „# format: skycd-nf <version>“.")
                 };
             }
 
@@ -78,7 +106,23 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
                 }
 
                 var trimmedLine = line.Trim();
-                if (TryParseDocumentRecord(trimmedLine, out var document))
+                Dictionary<string, object?> document;
+                bool parsedDocument;
+                try
+                {
+                    parsedDocument = TryParseDocumentRecord(trimmedLine, out document);
+                }
+                catch (Exception exception) when (exception is DuplicateLegacyAscdPropertyException or
+                    UnsupportedHistoricalAscdPropertyException or InvalidOperationException)
+                {
+                    return new FileFormatReadResult
+                    {
+                        Success = false,
+                        Error = FormatHistoricalReadError(lineNumber, exception)
+                    };
+                }
+
+                if (parsedDocument)
                 {
                     documents.Add(document);
                     processed++;
@@ -91,7 +135,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
                     return new FileFormatReadResult
                     {
                         Success = false,
-                        Error = $"Line {lineNumber}: Invalid JSON record."
+                        Error = FormatLineError(lineNumber, ReadText("Invalid JSON record.", "Netinkamas JSON įrašas."))
                     };
                 }
 
@@ -105,7 +149,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
                     return new FileFormatReadResult
                     {
                         Success = false,
-                        Error = $"Line {lineNumber}: {legacyError}"
+                        Error = FormatLineError(lineNumber, legacyError!)
                     };
                 }
 
@@ -119,6 +163,14 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             {
                 Success = true,
                 Payload = documents
+            };
+        }
+        catch (DecoderFallbackException)
+        {
+            return new FileFormatReadResult
+            {
+                Success = false,
+                Error = "ASCD contains invalid text for its Unicode encoding."
             };
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -191,7 +243,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
         if (!LooksLikeLegacyRecord(line))
         {
             entry = null!;
-            error = "Unsupported record line format.";
+            error = ReadText("Unsupported record line format.", "Nepalaikomas įrašo eilutės formatas.");
             return false;
         }
 
@@ -201,7 +253,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
         if (valuesTokenIndex < 0)
         {
             entry = null!;
-            error = "Missing VALUES clause.";
+            error = ReadText("Missing VALUES clause.", "Trūksta VALUES sakinio.");
             return false;
         }
 
@@ -228,7 +280,8 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
         if (closeParen <= openParen)
         {
             entry = null!;
-            error = "Only a single VALUES(...) statement is supported.";
+            error = ReadText("Only a single VALUES(...) statement is supported.",
+                "Palaikomas tik vienas VALUES(...) sakinys.");
             return false;
         }
 
@@ -241,7 +294,8 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
         if (values.Count != 7)
         {
             entry = null!;
-            error = $"Expected 7 values but found {values.Count}.";
+            error = ReadText($"Expected 7 values but found {values.Count}.",
+                $"Tikėtasi 7 reikšmių, tačiau rasta {values.Count}.");
             return false;
         }
 
@@ -280,7 +334,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
 
             if (index > endIndex || text[index] != '\'')
             {
-                error = "Expected quoted value.";
+                error = ReadText("Expected quoted value.", "Tikėtasi reikšmės kabutėse.");
                 return false;
             }
 
@@ -310,7 +364,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
 
             if (!closed)
             {
-                error = "Unterminated quoted value.";
+                error = ReadText("Unterminated quoted value.", "Neužvertos reikšmės kabutės.");
                 return false;
             }
 
@@ -325,7 +379,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             {
                 if (text[index] != ',')
                 {
-                    error = "Expected comma delimiter between values.";
+                    error = ReadText("Expected comma delimiter between values.", "Tarp reikšmių tikėtasi kablelio.");
                     return false;
                 }
 
@@ -345,7 +399,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
         var normalizedType = NormalizeLegacyType(entry.Type);
         var parentId = entry.ParentId is "-1" or "" ? null : entry.ParentId;
 
-        return new Dictionary<string, object?>(KeyComparer)
+        var row = new Dictionary<string, object?>(KeyComparer)
         {
             ["id"] = entry.Id,
             ["name"] = entry.Name,
@@ -359,6 +413,27 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             ["legacyType"] = entry.Type,
             ["applicationId"] = string.IsNullOrWhiteSpace(entry.ApplicationId) ? Guid.Empty.ToString() : entry.ApplicationId
         };
+        if (entry.FullPath is not null)
+        {
+            row["fullPath"] = entry.FullPath;
+        }
+
+        if (entry.Kind is not null)
+        {
+            row["kind"] = entry.Kind;
+        }
+
+        if (entry.Status is not null)
+        {
+            row["status"] = entry.Status;
+        }
+
+        if (entry.Icon is not null)
+        {
+            row["icon"] = entry.Icon;
+        }
+
+        return row;
     }
 
     private static bool TryParseDocumentRecord(string line, out Dictionary<string, object?> document)
@@ -379,8 +454,27 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             }
 
             document = new Dictionary<string, object?>(KeyComparer);
+            var sawProperties = false;
+            var sawHistoricalObject = false;
             foreach (var property in parsed.RootElement.EnumerateObject())
             {
+                if (KeyComparer.Equals(property.Name, "properties"))
+                {
+                    var isHistoricalObject = property.Value.ValueKind == JsonValueKind.Object;
+                    if (sawProperties && (sawHistoricalObject || isHistoricalObject))
+                    {
+                        throw new DuplicateLegacyAscdPropertyException("properties");
+                    }
+
+                    sawProperties = true;
+                    sawHistoricalObject = isHistoricalObject;
+                    if (isHistoricalObject)
+                    {
+                        document[property.Name] = LegacyAscdPropertyValueCodec.WriteHistoricalProperties(property.Value);
+                        continue;
+                    }
+                }
+
                 document[property.Name] = property.Value.ValueKind switch
                 {
                     JsonValueKind.Null => null,
@@ -446,13 +540,26 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
     {
         var normalizedType = GetString(row, "type", defaultValue: GetString(row, "kind", defaultValue: "File"));
 
+        var name = row.GetValueOrDefault("name")?.ToString() ?? string.Empty;
+        var fullPath = row.GetValueOrDefault("fullPath")?.ToString();
+        var defaultId = string.IsNullOrEmpty(name) && !string.IsNullOrWhiteSpace(fullPath)
+            ? string.Empty : Guid.NewGuid().ToString();
+        var propertiesXml = SerializeProperties(row.GetValueOrDefault("properties"), GetString(row, "propertiesXml"));
+        // Desktop-generated rows also carry a wrapper status, but historical ASCD writes did
+        // not emit it. Adding it can overwrite a distinct custom StatusName on reopen.
+        var preserveWrapper = !string.IsNullOrWhiteSpace(fullPath) ||
+            LegacyAscdPropertyValueCodec.IsHistoricalPropertiesMarkup(propertiesXml);
         return new LegacyAscdEntry
         {
-            Id = GetString(row, "id", defaultValue: GetString(row, "nodeId", defaultValue: Guid.NewGuid().ToString())),
-            Name = GetString(row, "name"),
+            Id = GetString(row, "id", defaultValue: GetString(row, "nodeId", defaultValue: defaultId)),
+            Name = name,
+            FullPath = fullPath,
+            Kind = preserveWrapper ? row.GetValueOrDefault("kind")?.ToString() : null,
+            Status = preserveWrapper ? GetString(row, "status", GetString(row, "statusName")) : null,
+            Icon = preserveWrapper ? row.GetValueOrDefault("icon")?.ToString() : null,
             ParentId = GetString(row, "parentId", defaultValue: "-1"),
             Type = GetString(row, "legacyType", defaultValue: DenormalizeLegacyType(normalizedType)),
-            PropertiesXml = SerializeProperties(row.GetValueOrDefault("properties"), GetString(row, "propertiesXml")),
+            PropertiesXml = propertiesXml,
             SizeBytes = GetLong(row, "size", "sizeBytes"),
             ChildrenCount = GetLong(row, "childrenCount"),
             ContentsState = GetString(row, "contentsState"),
@@ -469,22 +576,9 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             case JsonElement { ValueKind: JsonValueKind.String } jsonText:
                 return jsonText.GetString() ?? fallback;
             case JsonElement { ValueKind: JsonValueKind.Object } element:
-                return SerializeProperties(element.EnumerateObject()
-                    .ToDictionary(property => property.Name, property => (object?)property.Value.ToString(), KeyComparer),
-                    fallback);
+                return LegacyAscdPropertyValueCodec.WriteHistoricalProperties(element, validateDesktopNames: true);
             case IDictionary dictionary:
-                var root = new XElement("properties");
-                foreach (DictionaryEntry entry in dictionary)
-                {
-                    if (entry.Key is not null && entry.Value is not null)
-                    {
-                        root.Add(new XElement("property",
-                            new XAttribute("name", entry.Key.ToString() ?? string.Empty),
-                            new XAttribute("value", entry.Value.ToString() ?? string.Empty)));
-                    }
-                }
-
-                return root.ToString(SaveOptions.DisableFormatting);
+                return LegacyAscdPropertyValueCodec.WriteProperties(dictionary);
         }
 
         return fallback;
@@ -492,22 +586,54 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
 
     private static LegacyAscdEntry FromJsonDocument(JsonElement element)
     {
-        var normalizedType = ReadJsonString(element, "type") ?? "File";
+        var normalizedType = ReadJsonString(element, "type") ?? ReadJsonString(element, "kind") ?? "File";
 
+        var name = ReadJsonString(element, "name") ?? string.Empty;
+        var fullPath = ReadJsonString(element, "fullPath");
+        var defaultId = string.IsNullOrEmpty(name) && !string.IsNullOrWhiteSpace(fullPath)
+            ? string.Empty : Guid.NewGuid().ToString();
+        var propertiesXml = SerializeProperties(
+            ReadJsonProperties(element),
+            ReadJsonString(element, "propertiesXml") ?? string.Empty);
+        var preserveWrapper = !string.IsNullOrWhiteSpace(fullPath) ||
+            LegacyAscdPropertyValueCodec.IsHistoricalPropertiesMarkup(propertiesXml);
         return new LegacyAscdEntry
         {
-            Id = ReadJsonString(element, "id") ?? Guid.NewGuid().ToString(),
-            Name = ReadJsonString(element, "name") ?? string.Empty,
+            Id = ReadJsonString(element, "id") ?? defaultId,
+            Name = name,
+            FullPath = fullPath,
+            Kind = preserveWrapper ? ReadJsonString(element, "kind") : null,
+            Status = preserveWrapper ? ReadJsonString(element, "status") ?? ReadJsonString(element, "statusName") : null,
+            Icon = preserveWrapper ? ReadJsonString(element, "icon") : null,
             ParentId = ReadJsonString(element, "parentId") ?? "-1",
             Type = ReadJsonString(element, "legacyType") ?? DenormalizeLegacyType(normalizedType),
-            PropertiesXml = SerializeProperties(
-                element.TryGetProperty("properties", out var properties) ? properties : null,
-                ReadJsonString(element, "propertiesXml") ?? string.Empty),
+            PropertiesXml = propertiesXml,
             SizeBytes = ReadJsonLong(element, "size") ?? ReadJsonLong(element, "sizeBytes") ?? 0L,
             ChildrenCount = ReadJsonLong(element, "childrenCount") ?? 0L,
             ContentsState = ReadJsonString(element, "contentsState"),
             ApplicationId = ReadJsonString(element, "applicationId") ?? Guid.Empty.ToString()
         };
+    }
+
+    private static JsonElement? ReadJsonProperties(JsonElement element)
+    {
+        JsonElement? properties = null;
+        foreach (var member in element.EnumerateObject())
+        {
+            if (!KeyComparer.Equals(member.Name, "properties"))
+            {
+                continue;
+            }
+
+            if (properties is not null)
+            {
+                throw new DuplicateLegacyAscdPropertyException("properties");
+            }
+
+            properties = member.Value;
+        }
+
+        return properties;
     }
 
     private static string GetString(Dictionary<string, object?> row, string key, string defaultValue = "")

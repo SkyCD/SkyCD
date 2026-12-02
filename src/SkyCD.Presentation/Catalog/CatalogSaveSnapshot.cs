@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.SDK.Capabilities.Catalog;
@@ -64,7 +65,8 @@ public static class CatalogSaveSnapshot
             var properties = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
             foreach (var (key, value) in document.Properties)
             {
-                properties[key] = value;
+                // Keep the first original key/value pair if a user confirms a collision warning.
+                properties.TryAdd(key, value);
             }
 
             var row = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
@@ -109,7 +111,7 @@ public static class CatalogSaveSnapshot
             {
                 if (value is not null)
                 {
-                    properties[key] = value.ToString();
+                    properties.TryAdd(key, GetLossPropertyText(value));
                 }
             }
 
@@ -124,5 +126,22 @@ public static class CatalogSaveSnapshot
         }
 
         return entries;
+    }
+    private static string? GetLossPropertyText(object value)
+    {
+        if (value is JsonElement { ValueKind: JsonValueKind.String } element)
+        {
+            try
+            {
+                return element.GetString();
+            }
+            catch (InvalidOperationException)
+            {
+                // Capture an unpaired surrogate's raw escape for assessment instead of failing before warning.
+                return element.GetRawText();
+            }
+        }
+
+        return value.ToString();
     }
 }

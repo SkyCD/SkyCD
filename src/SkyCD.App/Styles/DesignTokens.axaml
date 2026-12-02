@@ -171,7 +171,9 @@
     <GridLength x:Key="SkyContactsLabelWidth">200</GridLength>
     <GridLength x:Key="SkyGenDescTemplateTreeWidth">220</GridLength>
     <GridLength x:Key="SkyWizardBrandColumnWidth">124</GridLength>
+    <x:Double x:Key="SkyWizardCompactWidth">400</x:Double>
     <x:Double x:Key="SkyWizardBrandIconSize">48</x:Double>
+    <x:Double x:Key="SkyWizardButtonMinWidth">90</x:Double>
     <Thickness x:Key="SkyGenDescLanguageIndentAdjustment">-8,0,0,0</Thickness>
 
     <!--
@@ -201,12 +203,18 @@
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="SkyErrorForeground" Color="#B91C1C" />
+            <SolidColorBrush x:Key="SkyTextSelectionBackground" Color="#D4E2FF" />
+            <SolidColorBrush x:Key="SkyTextSelectionForeground" Color="#1E1F22" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
             <SolidColorBrush x:Key="SkyErrorForeground" Color="#FCA5A5" />
+            <SolidColorBrush x:Key="SkyTextSelectionBackground" Color="#2A4371" />
+            <SolidColorBrush x:Key="SkyTextSelectionForeground" Color="#FFFFFF" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Default">
             <SolidColorBrush x:Key="SkyErrorForeground" Color="#FCA5A5" />
+            <SolidColorBrush x:Key="SkyTextSelectionBackground" Color="#2A4371" />
+            <SolidColorBrush x:Key="SkyTextSelectionForeground" Color="#FFFFFF" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 

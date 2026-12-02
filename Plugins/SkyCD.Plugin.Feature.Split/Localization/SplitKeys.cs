@@ -19,6 +19,7 @@ public static class SplitKeys
     public const string PartSize = Prefix + "PartSize";
     public const string PartSizeHint = Prefix + "PartSizeHint";
     public const string PartSizeUnit = Prefix + "PartSizeUnit";
+    public const string Bytes = Prefix + "Bytes";
     public const string SavingFormat = Prefix + "SavingFormat";
     public const string Action = Prefix + "Action";
     public const string NoEntries = Prefix + "NoEntries";
@@ -33,7 +34,7 @@ public static class SplitKeys
     public const string SizeTooLarge = Prefix + "SizeTooLarge";
     public const string SizeTooSmall = Prefix + "SizeTooSmall";
     public const string OutputFolderRequired = Prefix + "OutputFolderRequired";
-    public const string ValidationFeedback = Prefix + "ValidationFeedback";
+    public const string SplitFeedback = Prefix + "SplitFeedback";
     public const string OutputFolderInvalid = Prefix + "OutputFolderInvalid";
     public const string OutputFolderUnavailable = Prefix + "OutputFolderUnavailable";
     public const string FolderPickerUnavailable = Prefix + "FolderPickerUnavailable";
@@ -41,12 +42,21 @@ public static class SplitKeys
     public const string OutputConflict = Prefix + "OutputConflict";
     public const string PatternExtensionMismatch = Prefix + "PatternExtensionMismatch";
     public const string PatternInvalid = Prefix + "PatternInvalid";
+    public const string ExpandedPatternInvalid = Prefix + "ExpandedPatternInvalid";
+    public const string TargetPathTooLong = Prefix + "TargetPathTooLong";
+    public const string OutputFolderTooLong = Prefix + "OutputFolderTooLong";
     public const string ProgressStatus = Prefix + "ProgressStatus";
     public const string LossWarningTitle = Prefix + "LossWarningTitle";
     public const string HierarchyWarning = Prefix + "HierarchyWarning";
     public const string FormatLossWarning = Prefix + "FormatLossWarning";
     public const string Planning = Prefix + "Planning";
+    public const string WritingParts = Prefix + "WritingParts";
+    public const string Cancelling = Prefix + "Cancelling";
     public const string Outcome = Prefix + "Outcome";
+    public const string Completed = Prefix + "Completed";
     public const string Cancelled = Prefix + "Cancelled";
+    public const string CancelledIncomplete = Prefix + "CancelledIncomplete";
+    public const string CleanupIncomplete = Prefix + "CleanupIncomplete";
+    public const string FailedIncomplete = Prefix + "FailedIncomplete";
     public const string Failed = Prefix + "Failed";
 }

@@ -189,8 +189,8 @@ public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer,
     public IReadOnlyList<EntryCommandContribution> GetEntryCommands() =>
     [
         new(LendCommandId, LocalizationService.Current.Get(LoansKeys.MarkLent), 50) { AppliesTo = IsLendable },
-        new(ReturnCommandId, LocalizationService.Current.Get(LoansKeys.MarkReturned), 51) { AppliesTo = IsLendable },
-        new(EditCommandId, LocalizationService.Current.Get(LoansKeys.EditLending), 52) { AppliesTo = IsLendable },
+        new(ReturnCommandId, LocalizationService.Current.Get(LoansKeys.MarkReturned), 51) { AppliesTo = HasActiveLoan },
+        new(EditCommandId, LocalizationService.Current.Get(LoansKeys.EditLending), 52) { AppliesTo = HasActiveLoan },
         new(HistoryCommandId, LocalizationService.Current.Get(LoansKeys.LoanHistory), 53)
     ];
 
@@ -205,6 +205,9 @@ public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer,
     ];
 
     private static bool IsLendable(CatalogEntry entry) => entry.Kind is CatalogEntryKind.Media or CatalogEntryKind.Volume;
+
+    private bool HasActiveLoan(CatalogEntry entry) =>
+        IsLendable(entry) && Service()?.GetHistory(entry.Id).Any(loan => loan.IsActive) == true;
 
     /// <inheritdoc />
     public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogEntry entry)

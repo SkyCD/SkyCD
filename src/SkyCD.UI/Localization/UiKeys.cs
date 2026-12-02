@@ -318,8 +318,13 @@ public static class UiKeys
     public const string DataLossFieldParentId = "core.ui.DataLossFieldParentId";
     public const string DataLossFieldKind = "core.ui.DataLossFieldKind";
     public const string DataLossFieldSize = "core.ui.DataLossFieldSize";
+    public const string DataLossFieldWindows1252Names = "core.ui.DataLossFieldWindows1252Names";
+    public const string DataLossFieldLegacyNetworkKinds = "core.ui.DataLossFieldLegacyNetworkKinds";
+    public const string DataLossFieldLegacyDirectorySizes = "core.ui.DataLossFieldLegacyDirectorySizes";
+    public const string DataLossFieldLegacyPathNames = "core.ui.DataLossFieldLegacyPathNames";
     public const string DataLossFieldStatus = "core.ui.DataLossFieldStatus";
     public const string DataLossFieldProperties = "core.ui.DataLossFieldProperties";
+    public const string DataLossFieldPropertyNameCollisions = "core.ui.DataLossFieldPropertyNameCollisions";
     public const string DataLossFieldProperty = "core.ui.DataLossFieldProperty";
     public const string DataLossVirtualCollections = "core.ui.DataLossVirtualCollections";
     public const string DataLossStatusDefinitions = "core.ui.DataLossStatusDefinitions";
@@ -584,6 +589,7 @@ public static class UiKeys
     public const string ResetMimeTypesConfirmation = "core.ui.ResetMimeTypesConfirmation";
     public const string NewMimeType = "core.ui.NewMimeType";
     public const string NoPluginDescription = "core.ui.NoPluginDescription";
+    public const string QuestionDetails = "core.ui.QuestionDetails";
     public const string DetailsColumns = "core.ui.DetailsColumns";
     public const string DetailsColumnsDescription = "core.ui.DetailsColumnsDescription";
     public const string DetailsColumnRequiredHeader = "core.ui.DetailsColumnRequiredHeader";
