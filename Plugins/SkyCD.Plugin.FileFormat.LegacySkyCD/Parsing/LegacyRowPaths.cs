@@ -10,7 +10,7 @@ namespace SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 internal static class LegacyRowPaths
 {
     public static List<LegacyRowEntry> Build(
-        IEnumerable<Dictionary<string, object?>> rows, bool omitCatalogLibraryRoot = false)
+        IEnumerable<Dictionary<string, object?>> rows, bool omitCatalogLibraryRoot = false, bool textFormat = false)
     {
         var list = rows.ToList();
         var byId = new Dictionary<string, Dictionary<string, object?>>(System.StringComparer.Ordinal);
@@ -31,9 +31,8 @@ internal static class LegacyRowPaths
         var paths = new Dictionary<Dictionary<string, object?>, string>();
         Dictionary<string, object?>? wrapper = null;
         if (omitCatalogLibraryRoot && byId.TryGetValue("library", out var library) &&
-            ReadString(library, "parentId").Length == 0 &&
-            ReadString(library, "name") == "Library" &&
-            ReadString(library, "kind").Equals("folder", System.StringComparison.OrdinalIgnoreCase))
+            IsCatalogLibraryRoot("library", ReadString(library, "parentId"), ReadString(library, "name"),
+                ReadString(library, "kind")))
         {
             // The desktop importer recreates this root when opening any path-based catalog.
             wrapper = library;
@@ -61,9 +60,12 @@ internal static class LegacyRowPaths
                 }
 
                 var savedPath = ReadString(current, "path").TrimStart('/');
-                paths[current] = !string.IsNullOrWhiteSpace(parentId) && !string.IsNullOrWhiteSpace(savedPath)
-                    ? savedPath.Replace('/', '\\')
-                    : ReadString(current, "name").TrimEnd();
+                var name = ReadString(current, "name").TrimEnd();
+                // A standalone part can carry an absolute HTTPS path when an ancestor is absent.
+                // Keep its scheme and URL separators intact for the desktop importer.
+                paths[current] = string.IsNullOrWhiteSpace(parentId) || string.IsNullOrWhiteSpace(savedPath)
+                    ? name
+                    : textFormat && IsHttpsPath(savedPath) ? savedPath : savedPath.Replace('/', '\\');
                 break;
             }
 
@@ -79,32 +81,54 @@ internal static class LegacyRowPaths
         }
 
         var result = new List<LegacyRowEntry>(list.Count);
-        foreach (var row in list)
+        for (var index = 0; index < list.Count; index++)
         {
+            var row = list[index];
             if (ReferenceEquals(row, wrapper))
             {
                 continue;
             }
 
-            var kind = ReadString(row, "kind");
-            if (string.IsNullOrWhiteSpace(kind))
-            {
-                kind = ReadString(row, "type");
-            }
+            var kind = ReadKind(row);
 
-            var isFolder = kind.Equals("folder", System.StringComparison.OrdinalIgnoreCase)
-                || kind.Equals("media", System.StringComparison.OrdinalIgnoreCase);
+            var isFolder = IsDirectoryKind(kind);
             var path = Resolve(row);
-            if (isFolder && !path.EndsWith('\\'))
+            var networkUrl = kind.Equals("NetworkFolder", System.StringComparison.OrdinalIgnoreCase) && IsHttpsPath(path);
+            var writeAsResource = textFormat && networkUrl;
+            if (isFolder && !networkUrl && !path.EndsWith('\\'))
             {
                 path += "\\";
             }
 
-            long? size = isFolder ? null : ReadSize(row);
-            result.Add(new LegacyRowEntry(path, size, isFolder));
+            // The desktop imports absolute HTTPS paths as sibling resources beneath their host.
+            // Text records can keep their size, but do not encode the URL folder hierarchy.
+            long? size = isFolder && !writeAsResource ? null : ReadSize(row);
+            result.Add(new LegacyRowEntry(path, size, isFolder && !writeAsResource) { SourceIndex = index });
         }
 
         return result;
+    }
+
+    private static bool IsHttpsPath(string path) =>
+        System.Uri.TryCreate(path.Trim(), System.UriKind.Absolute, out var uri) && uri.Scheme == System.Uri.UriSchemeHttps;
+
+    internal static bool IsCatalogLibraryRoot(string id, string? parentId, string name, string kind) =>
+        id == "library" && string.IsNullOrEmpty(parentId) && name == "Library" &&
+        kind.Equals("folder", System.StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsDirectoryKind(string kind) =>
+        kind.Equals("Folder", System.StringComparison.OrdinalIgnoreCase) ||
+        kind.Equals("Media", System.StringComparison.OrdinalIgnoreCase) ||
+        kind.Equals("NetworkFolder", System.StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsNetworkKind(string kind) =>
+        kind.Equals("NetworkFolder", System.StringComparison.OrdinalIgnoreCase) ||
+        kind.Equals("NetworkResource", System.StringComparison.OrdinalIgnoreCase);
+
+    private static string ReadKind(Dictionary<string, object?> row)
+    {
+        var kind = ReadString(row, "kind");
+        return string.IsNullOrWhiteSpace(kind) ? ReadString(row, "type") : kind;
     }
 
     private static long? ReadSize(Dictionary<string, object?> row)
@@ -149,4 +173,7 @@ internal static class LegacyRowPaths
     }
 }
 
-internal readonly record struct LegacyRowEntry(string Path, long? SizeBytes, bool IsDirectory);
+internal readonly record struct LegacyRowEntry(string Path, long? SizeBytes, bool IsDirectory)
+{
+    internal int SourceIndex { get; init; }
+}

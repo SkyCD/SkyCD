@@ -332,7 +332,7 @@ public sealed class SplitLegacyPathCaseCollisionTests
     }
 
     [Fact]
-    public async Task SplitBinaryUsesTheHostNetworkFolderKindForItsDecodedPaths()
+    public async Task SplitBinaryWarnsWhenANetworkFolderMergesWithADifferentlyCasedFolder()
     {
         using var workspace = new TestWorkspace();
         using var catalog = await CreateCatalog(workspace, [
@@ -342,14 +342,18 @@ public sealed class SplitLegacyPathCaseCollisionTests
             new CatalogDocument { Id = "folder-child", Name = "B.txt", ParentId = "folder", Size = 24 }
         ]);
         var result = await new SplitPlanner(catalog.SaveHost).SplitAsync(catalog.Entries,
-            Request(workspace.Root, "legacy-scd-binary", ".scd", 4), NoCaseCollision);
+            Request(workspace.Root, "legacy-scd-binary", ".scd", 4), preview =>
+            {
+                var loss = Assert.Single(preview.FormatLosses, item => item.Name == CaseLoss);
+                Assert.Equal(4, loss.AffectedCount);
+                return Task.FromResult(true);
+            });
         var part = Assert.Single(result.Parts);
         var entries = await new CatalogLoadService(catalog.Formats).LoadAsync(part.Path,
             (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>(_ => { }));
 
-        var network = Assert.Single(entries, entry => entry.Name.StartsWith("[24", StringComparison.Ordinal));
-        var folder = Assert.Single(entries, entry => entry.Name == "games");
-        Assert.Contains(entries, entry => entry.Name == "A.txt" && entry.ParentId == network.Id);
+        var folder = Assert.Single(entries, entry => entry.Name.Equals("games", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(entries, entry => entry.Name == "A.txt" && entry.ParentId == folder.Id);
         Assert.Contains(entries, entry => entry.Name == "B.txt" && entry.ParentId == folder.Id);
     }
 
