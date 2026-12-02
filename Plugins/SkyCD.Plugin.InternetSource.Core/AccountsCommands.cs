@@ -41,10 +41,12 @@ public sealed class AccountsSyncCommand : ICliPluginCapability, ISupportsJsonOut
 /// Plugin-defined <c>list</c> commands: <c>list licenses</c> and <c>list subscriptions</c>.
 /// </summary>
 [Command("list", Description = "Browse the commands for listing saved licenses and subscriptions.")]
-public sealed class AccountsListCommand : ICliPluginCapability
+public sealed class AccountsListCommand : ICliPluginCapability, ISupportsJsonOutput
 {
     [Subcommand] public LicensesListCommand Licenses { get; } = new();
     [Subcommand] public SubscriptionsListCommand Subscriptions { get; } = new();
+
+    public bool JsonOutput { get; set; }
 }
 
 /// <summary>
