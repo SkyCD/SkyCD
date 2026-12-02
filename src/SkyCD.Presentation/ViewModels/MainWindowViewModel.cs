@@ -4,6 +4,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
@@ -1395,6 +1396,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         sizeMaintenanceLifetime.Dispose();
         backgroundMediaSync?.Dispose();
         localizationSubscription.Dispose();
+        if (SelectedTreeNode is { } selectedNode)
+        {
+            selectedNode.Children.CollectionChanged -= OnSelectedTreeChildrenChanged;
+        }
 
         if (undoManager is not null)
         {
@@ -4819,8 +4824,18 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return displayName;
     }
 
-    partial void OnSelectedTreeNodeChanged(BrowserTreeNode? value)
+    partial void OnSelectedTreeNodeChanged(BrowserTreeNode? oldValue, BrowserTreeNode? newValue)
     {
+        if (oldValue is not null)
+        {
+            oldValue.Children.CollectionChanged -= OnSelectedTreeChildrenChanged;
+        }
+
+        if (newValue is not null)
+        {
+            newValue.Children.CollectionChanged += OnSelectedTreeChildrenChanged;
+        }
+
         if (EditingBrowserItemId is not null)
         {
             CancelBrowserItemRename(restoreFocus: false);
@@ -4839,6 +4854,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         NavigateToParentFolderCommand.NotifyCanExecuteChanged();
         RefreshCollectionsMenuItems();
         ToggleCollectionForEntriesCommand.NotifyCanExecuteChanged();
+        RefreshTreeContextMenuItems();
+        RefreshTopMenuState();
+    }
+
+    private void OnSelectedTreeChildrenChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        RefreshTreeContextMenuItems();
         RefreshTopMenuState();
     }
 
@@ -5658,11 +5680,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return NormalizeMenuSeparators(
         [
             new MainMenuItemViewModel
-                { Header = LocalizationService.Current.Get(TextKeys.Expand), Command = ExpandSelectionCommand, CommandParameter = "list" },
-            new MainMenuItemViewModel
-                { Header = LocalizationService.Current.Get(TextKeys.Collapse), Command = CollapseSelectionCommand, CommandParameter = "list" },
-            Separator(),
-            new MainMenuItemViewModel
             {
                 Key = "edit_status",
                 Header = LocalizationService.Current.Get(TextKeys.Status),
@@ -5843,6 +5860,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
     }
 
+    private void RefreshTreeContextMenuItems()
+    {
+        lock (viewRefreshLock)
+        {
+            ReplaceMenuItems(treeContextMenuItems, BuildTreeContextMenuItems());
+        }
+    }
+
     private static bool IsHostMenuLocation(string location) =>
         string.Equals(location, "Tools", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(location, "File", StringComparison.OrdinalIgnoreCase);
@@ -5887,15 +5912,31 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return items;
     }
 
+    private IReadOnlyList<MainMenuItemViewModel> BuildTreeExpansionMenuItems() =>
+        SelectedTreeNode is { Children.Count: > 0 }
+            ?
+            [
+                new MainMenuItemViewModel
+                {
+                    Header = LocalizationService.Current.Get(TextKeys.Expand),
+                    Command = ExpandSelectionCommand,
+                    CommandParameter = "tree"
+                },
+                new MainMenuItemViewModel
+                {
+                    Header = LocalizationService.Current.Get(TextKeys.Collapse),
+                    Command = CollapseSelectionCommand,
+                    CommandParameter = "tree"
+                },
+                Separator()
+            ]
+            : [];
+
     private IReadOnlyList<MainMenuItemViewModel> BuildTreeContextMenuItems()
     {
         return NormalizeMenuSeparators(
         [
-            new MainMenuItemViewModel
-                { Header = LocalizationService.Current.Get(TextKeys.Expand), Command = ExpandSelectionCommand, CommandParameter = "tree" },
-            new MainMenuItemViewModel
-                { Header = LocalizationService.Current.Get(TextKeys.Collapse), Command = CollapseSelectionCommand, CommandParameter = "tree" },
-            Separator(),
+            .. BuildTreeExpansionMenuItems(),
             new MainMenuItemViewModel
             {
                 Header = LocalizationService.Current.Get(TextKeys.View),
