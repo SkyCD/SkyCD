@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Couchbase;
@@ -27,6 +28,9 @@ public sealed class CatalogSaveHostApi(
     Func<PluginManager> pluginManager,
     Func<FileFormatManager> formats) : ICatalogSaveHostApi
 {
+    private readonly ConditionalWeakTable<IReadOnlyList<CatalogDocument>, Dictionary<string, CatalogDocument>>
+        snapshotIndexes = new();
+
     /// <inheritdoc />
     public IReadOnlyList<FileFormatDescriptor> GetRewritableFormats()
     {
@@ -145,8 +149,8 @@ public sealed class CatalogSaveHostApi(
             throw new CatalogSaveSourceChangedException();
         }
 
-        var byId = repository.GetAll()
-            .ToDictionary(static document => document.Id, StringComparer.Ordinal);
+        var byId = snapshotIndexes.GetValue(repository.GetAll(), static snapshot =>
+            snapshot.ToDictionary(static document => document.Id, StringComparer.Ordinal));
         var documents = new List<CatalogDocument>(entries.Count);
         foreach (var entry in entries)
         {
