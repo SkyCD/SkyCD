@@ -1,0 +1,218 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
+using SkyCD.App.PluginHost;
+using SkyCD.Couchbase;
+using SkyCD.Documents;
+using SkyCD.Documents.Enum;
+using SkyCD.Plugin.Runtime.Discovery;
+using SkyCD.Plugin.Runtime.Documents;
+using SkyCD.Plugin.Runtime.Factories;
+using SkyCD.Presentation.Catalog;
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.Plugin.Feature.Split.Models;
+using SkyCD.Plugin.Feature.Split.Parsing;
+using SkyCD.Plugin.FileFormat.LegacySkyCD;
+using SkyCD.Plugin.Runtime.Managers;
+using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.TestSupport;
+using Xunit;
+
+namespace SkyCD.App.Tests;
+
+public sealed class SplitLegacyPathCaseCollisionTests
+{
+    private const string CaseLoss = "Paths merged on reopen because their capitalization differs";
+
+    [Theory]
+    [InlineData("legacy-scd", ".scd")]
+    [InlineData("legacy-cscd", ".cscd")]
+    [InlineData("legacy-scd-binary", ".scd")]
+    public async Task SplitChecksOnlyThePartsItWillActuallyWrite(string formatId, string extension)
+    {
+        using var workspace = new TestWorkspace();
+        using var catalog = await CreateCatalog(workspace, [
+            new CatalogDocument { Id = "mixed", Name = "Readme.txt", Size = 24 },
+            new CatalogDocument { Id = "upper", Name = "README.txt", Size = 24 }
+        ]);
+        var output = workspace.GetPath("together");
+        var entries = catalog.Entries;
+        var planner = new SplitPlanner(catalog.SaveHost);
+        await Assert.ThrowsAsync<OperationCanceledException>(() => planner.SplitAsync(entries,
+            Request(output, formatId, extension, 2), preview =>
+            {
+                Assert.Equal(2, Assert.Single(preview.Items, item => item.Name == CaseLoss).AffectedCount);
+                return Task.FromResult(false);
+            }));
+        Assert.False(Directory.Exists(output));
+
+        var byCount = await planner.SplitAsync(entries,
+            Request(workspace.GetPath("by-count"), formatId, extension, 1), NoCaseCollision);
+        Assert.Equal(2, byCount.Parts.Count);
+
+        using var measure = new MemoryStream();
+        await catalog.SaveHost.WriteAsync(formatId, "part #1" + extension, measure, entries.Take(1).ToArray(), []);
+        var bySize = await planner.SplitAsync(entries,
+            Request(workspace.GetPath("by-size"), formatId, extension, 2, measure.Length), NoCaseCollision);
+        Assert.Equal(2, bySize.Parts.Count);
+    }
+
+    [Theory]
+    [InlineData("legacy-scd", ".scd", "games", 2)]
+    [InlineData("legacy-cscd", ".cscd", "games", 2)]
+    [InlineData("legacy-scd-binary", ".scd", "games", 2)]
+    [InlineData("legacy-scd", ".scd", "Other", 0)]
+    public async Task SplitDetectsAncestorAliasesWhenBothParentRowsAreInOtherParts(
+        string formatId, string extension, string secondDirectoryName, int expectedCount)
+    {
+        using var workspace = new TestWorkspace();
+        using var catalog = await CreateCatalog(workspace, [
+            new CatalogDocument { Id = "a", ParentId = "games-upper", Name = "A.txt", Size = 24 },
+            new CatalogDocument { Id = "b", ParentId = "games-lower", Name = "B.txt", Size = 24 },
+            new CatalogDocument { Id = "games-upper", Name = "Games", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "filler", Name = "Unrelated.txt", Size = 24 },
+            new CatalogDocument { Id = "games-lower", Name = secondDirectoryName, Type = CatalogDocumentType.Folder }
+        ]);
+        catalog.AddVirtualCollection();
+        var confirmations = 0;
+        var result = await new SplitPlanner(catalog.SaveHost).SplitAsync(catalog.Entries,
+            Request(workspace.Root, formatId, extension, 2), preview =>
+            {
+                confirmations++;
+                Assert.Equal(1, Assert.Single(preview.Items, item =>
+                    item.Category == FileFormatDataLossCategories.Collections && item.Name == "virtualCollections")
+                    .AffectedCount);
+                var collisions = preview.Items.Where(item => item.Name == CaseLoss);
+                if (expectedCount > 0)
+                {
+                    Assert.Equal(expectedCount, Assert.Single(collisions).AffectedCount);
+                }
+                else
+                {
+                    Assert.Empty(collisions);
+                }
+
+                return Task.FromResult(true);
+            });
+
+        Assert.Equal(1, confirmations);
+        Assert.Equal([2, 2, 1], result.Parts.Select(part => part.EntryCount));
+    }
+
+    [Theory]
+    [InlineData("legacy-scd", ".scd")]
+    [InlineData("legacy-cscd", ".cscd")]
+    [InlineData("legacy-scd-binary", ".scd")]
+    public async Task SplitDoesNotFoldCaseSensitiveHttpsResourcePaths(string formatId, string extension)
+    {
+        using var workspace = new TestWorkspace();
+        using var catalog = await CreateCatalog(workspace, [
+            new CatalogDocument { Id = "mixed", Name = "https://example.com/Readme", Size = 24 },
+            new CatalogDocument { Id = "upper", Name = "https://example.com/README", Size = 24 }
+        ]);
+        var result = await new SplitPlanner(catalog.SaveHost).SplitAsync(catalog.Entries,
+            Request(workspace.Root, formatId, extension, 2), NoCaseCollision);
+        Assert.Single(result.Parts);
+    }
+
+    [Fact]
+    public async Task SplitBinaryUsesTheDecodedLeafNamesOfTheFinalPart()
+    {
+        using var workspace = new TestWorkspace();
+        using var catalog = await CreateCatalog(workspace, [
+            new CatalogDocument { Id = "ambiguous", Name = "[1MB] README.txt", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "file", Name = "Readme.txt", Size = 24 }
+        ]);
+        var result = await new SplitPlanner(catalog.SaveHost).SplitAsync(catalog.Entries,
+            Request(workspace.Root, "legacy-scd-binary", ".scd", 2), preview =>
+            {
+                Assert.Equal(2, Assert.Single(preview.Items, item => item.Name == CaseLoss).AffectedCount);
+                return Task.FromResult(true);
+            });
+        Assert.Single(result.Parts);
+    }
+
+    private static Task<bool> NoCaseCollision(SplitDataLossPreview preview)
+    {
+        Assert.DoesNotContain(preview.Items, item => item.Name == CaseLoss);
+        return Task.FromResult(true);
+    }
+
+    [Fact]
+    public async Task SplitBinaryUsesTheHostNetworkFolderKindForItsDecodedPaths()
+    {
+        using var workspace = new TestWorkspace();
+        using var catalog = await CreateCatalog(workspace, [
+            new CatalogDocument { Id = "network", Name = "Games", Type = CatalogDocumentType.NetworkFolder, Size = 24 },
+            new CatalogDocument { Id = "network-child", Name = "A.txt", ParentId = "network", Size = 24 },
+            new CatalogDocument { Id = "folder", Name = "games", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "folder-child", Name = "B.txt", ParentId = "folder", Size = 24 }
+        ]);
+        var result = await new SplitPlanner(catalog.SaveHost).SplitAsync(catalog.Entries,
+            Request(workspace.Root, "legacy-scd-binary", ".scd", 4), NoCaseCollision);
+        var part = Assert.Single(result.Parts);
+        var entries = await new CatalogLoadService(catalog.Formats).LoadAsync(part.Path,
+            (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>(_ => { }));
+
+        var network = Assert.Single(entries, entry => entry.Name.StartsWith("[24", StringComparison.Ordinal));
+        var folder = Assert.Single(entries, entry => entry.Name == "games");
+        Assert.Contains(entries, entry => entry.Name == "A.txt" && entry.ParentId == network.Id);
+        Assert.Contains(entries, entry => entry.Name == "B.txt" && entry.ParentId == folder.Id);
+    }
+
+    private static async Task<SplitCatalog> CreateCatalog(TestWorkspace workspace, CatalogDocument[] documents)
+    {
+        var database = new DatabaseManager();
+        try
+        {
+            database.Connect("default", workspace.GetPath("catalog-profile"));
+            var repositories = new RepositoryManager(database);
+            var catalog = Assert.IsType<SkyCD.Documents.Repository.CatalogDocumentRepository>(
+                repositories.For<CatalogDocument>());
+            foreach (var document in documents)
+            {
+                catalog.Save(document.Id, document);
+            }
+
+            var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
+                new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
+                repositories.For<PluginDocument>());
+            var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin(), new LegacyScdBinaryPlugin()]);
+            var state = new OpenCatalogState();
+            state.Attach(catalog);
+            var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
+            var entryById = (await new CatalogApiAdapter(state).GetEntriesAsync()).ToDictionary(entry => entry.Id);
+            return new SplitCatalog(database, repositories, formats, host,
+                documents.Select(document => entryById[document.Id]).ToArray());
+        }
+        catch
+        {
+            database.Dispose();
+            throw;
+        }
+    }
+
+    private sealed record SplitCatalog(DatabaseManager Database, RepositoryManager Repositories,
+        FileFormatManager Formats, CatalogSaveHostApi SaveHost, IReadOnlyList<CatalogEntry> Entries) : IDisposable
+    {
+        public void AddVirtualCollection() =>
+            Repositories.For<VirtualCollectionDocument>().Save("custom",
+                new VirtualCollectionDocument { Id = "custom", Name = "Example" });
+
+        public void Dispose() => Database.Dispose();
+    }
+
+    private static SplitRequest Request(string output, string formatId, string extension, int maxEntries, long maxBytes = 0) =>
+        new()
+        {
+            SourceName = "catalog",
+            OutputFolder = output,
+            FormatId = formatId,
+            FileNamePattern = "part #N" + extension,
+            MaxEntriesPerPart = maxEntries,
+            MaxPartSizeBytes = maxBytes
+        };
+}

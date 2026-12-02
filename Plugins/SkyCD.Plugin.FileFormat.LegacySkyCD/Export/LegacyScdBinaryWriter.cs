@@ -1,9 +1,9 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
+using SkyCD.FileFormats;
 using SkyCD.Plugin.EncodingProfiles;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Exceptions;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
@@ -21,7 +21,8 @@ internal static class LegacyScdBinaryWriter
     public static void Write(Stream target, LegacyScdCatalog catalog, IProgress<int>? progress,
         CancellationToken cancellationToken)
     {
-        var nodes = CreateNodes(catalog);
+        var nodes = LegacyScdBinaryPaths.BuildNodes(catalog.Entries.Select(entry => (entry.Path, entry.SizeBytes)),
+            cancellationToken);
         using var writer = new BinaryWriter(target, Ansi, leaveOpen: true);
         WriteFixed(writer, "# SkyCD File\r\n", HeaderLength);
         WriteFixed(writer, "3.0 release", 128);
@@ -45,37 +46,6 @@ internal static class LegacyScdBinaryWriter
         }
 
         progress?.Report(100);
-    }
-
-    private static List<Node> CreateNodes(LegacyScdCatalog catalog)
-    {
-        var nodes = new List<Node>();
-        var keysByPath = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var entry in catalog.Entries)
-        {
-            var segments = entry.Path.Split('\\', StringSplitOptions.RemoveEmptyEntries);
-            var parentPath = string.Empty;
-            var parentKey = string.Empty;
-            for (var index = 0; index < segments.Length; index++)
-            {
-                var path = parentPath.Length == 0 ? segments[index] : parentPath + "\\" + segments[index];
-                if (!keysByPath.TryGetValue(path, out var key))
-                {
-                    key = $"n{nodes.Count + 1:X7}";
-                    keysByPath.Add(path, key);
-                    var isLeaf = index == segments.Length - 1;
-                    var text = isLeaf && entry.SizeBytes is >= 0
-                        ? $"[{LegacyScdSize.Format(entry.SizeBytes.Value)}] {segments[index]}"
-                        : segments[index];
-                    nodes.Add(new Node(parentKey, key, text));
-                }
-
-                parentPath = path;
-                parentKey = key;
-            }
-        }
-
-        return nodes;
     }
 
     private static void WriteFixed(BinaryWriter writer, string value, int length)
@@ -102,5 +72,4 @@ internal static class LegacyScdBinaryWriter
         writer.Write(bytes);
     }
 
-    private sealed record Node(string Parent, string Key, string Text);
 }

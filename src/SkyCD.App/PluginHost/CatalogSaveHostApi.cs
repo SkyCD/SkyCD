@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
+using SkyCD.FileFormats;
 using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
@@ -26,7 +27,7 @@ public sealed class CatalogSaveHostApi(
     RepositoryManager repositories,
     OpenCatalogState openCatalog,
     Func<PluginManager> pluginManager,
-    Func<FileFormatManager> formats) : ICatalogSaveHostApi
+    Func<FileFormatManager> formats) : ICatalogSaveHostApi, IPlannedCatalogPartLossAssessment
 {
     private readonly ConditionalWeakTable<IReadOnlyList<CatalogDocument>, Dictionary<string, CatalogDocument>>
         snapshotIndexes = new();
@@ -135,6 +136,26 @@ public sealed class CatalogSaveHostApi(
                 cancellationToken: cancellationToken,
                 catalogScopeItems: catalogScopeItems)
             .ConfigureAwait(false);
+    }
+
+    public IReadOnlyList<FileFormatDataLossItem> AssessPlannedPartLosses(string formatId,
+        IReadOnlyList<IReadOnlyList<CatalogEntry>> parts, CancellationToken cancellationToken)
+    {
+        if (!LegacyPathCaseCollisions.SupportsFormat(formatId))
+        {
+            return [];
+        }
+
+        var collisions = new LegacyPathCaseCollisions();
+        foreach (var part in parts)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var documents = ResolveDocuments(part);
+            var rows = CatalogSaveSnapshot.BuildStandaloneRows(formatId, documents, part);
+            collisions.AddPart(rows, formatId, cancellationToken);
+        }
+
+        return collisions.CreateLossItem() is { } loss ? [loss] : [];
     }
 
     /// <summary>

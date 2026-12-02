@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Linq;
-using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
 
 namespace SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 

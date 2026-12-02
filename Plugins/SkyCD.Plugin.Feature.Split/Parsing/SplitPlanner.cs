@@ -18,6 +18,11 @@ namespace SkyCD.Plugin.Feature.Split.Parsing;
 /// </summary>
 public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
 {
+    private const string PlannedPartLossContract = "SkyCD.Plugin.Host.Catalog.IPlannedCatalogPartLossAssessment";
+
+    private delegate IReadOnlyList<FileFormatDataLossItem> AssessPlannedPartLosses(string formatId,
+        IReadOnlyList<IReadOnlyList<CatalogEntry>> parts, CancellationToken cancellationToken);
+
     /// <summary>
     /// Assigns entries and part file names to parts, honouring both limits at entry boundaries. Parts wider
     /// than the size cap are subdivided until they fit or hold a single entry, so a single large entry alone
@@ -111,7 +116,16 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
 
         cancellationToken.ThrowIfCancellationRequested();
         var loss = saveHost.AssessDataLoss(request.FormatId, plans[0].FileName, sourceEntries, catalogScopeItems).ToList();
-        if (request.FormatId.ToLowerInvariant() is not ("legacy-scd" or "legacy-cscd" or "legacy-scd-binary"))
+        if (request.FormatId.ToLowerInvariant() is "legacy-scd" or "legacy-cscd" or "legacy-scd-binary")
+        {
+            if (FindPlannedPartAssessment(saveHost) is { } assessParts)
+            {
+                var parts = plans.Select(plan =>
+                    (IReadOnlyList<CatalogEntry>)entries.Skip(plan.FirstEntry).Take(plan.EntryCount).ToArray()).ToArray();
+                loss.AddRange(assessParts(request.FormatId, parts, cancellationToken));
+            }
+        }
+        else
         {
             var sourceIds = entries.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
             var promoted = 0;
@@ -177,6 +191,23 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
             Rollback(written);
             throw;
         }
+    }
+
+    private static AssessPlannedPartLosses? FindPlannedPartAssessment(ICatalogSaveHostApi host)
+    {
+        // Older desktop releases do not contain this first-party extension. Discover it without
+        // a binary reference to the host assembly so the base SDK save operations still work there.
+        Type[] parameters = [typeof(string), typeof(IReadOnlyList<IReadOnlyList<CatalogEntry>>), typeof(CancellationToken)];
+        var method = host.GetType().GetInterface(PlannedPartLossContract)?.GetMethod(nameof(AssessPlannedPartLosses),
+            parameters);
+        if (method is null || method.IsStatic || method.IsGenericMethod ||
+            method.ReturnType != typeof(IReadOnlyList<FileFormatDataLossItem>) ||
+            !method.GetParameters().Select(parameter => parameter.ParameterType).SequenceEqual(parameters))
+        {
+            return null;
+        }
+
+        return method.CreateDelegate<AssessPlannedPartLosses>(host);
     }
 
     internal static bool IsLibraryRoot(CatalogEntry entry) =>

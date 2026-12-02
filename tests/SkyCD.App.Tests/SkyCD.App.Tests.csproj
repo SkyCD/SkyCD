@@ -17,6 +17,7 @@
     <ItemGroup>
     </ItemGroup>
     <ItemGroup>
+        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Feature.Split\SkyCD.Plugin.Feature.Split.csproj" />
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.LegacySkyCD\SkyCD.Plugin.FileFormat.LegacySkyCD.csproj" />
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.Csv\SkyCD.Plugin.FileFormat.Csv.csproj" />
         <PackageReference Include="SkyCD.Plugin.FileFormat.Access.Export" Version="[0.1.0]" />

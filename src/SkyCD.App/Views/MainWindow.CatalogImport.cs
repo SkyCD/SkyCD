@@ -12,6 +12,7 @@ using System.Xml.Linq;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
+using SkyCD.FileFormats;
 using SkyCD.Presentation.Catalog;
 
 namespace SkyCD.App.Views;
@@ -174,8 +175,7 @@ public partial class MainWindow
     private static PathEntry CreatePathEntry(string path, long size, bool isDirectory, string? icon)
     {
         var normalizedPath = path.Trim();
-        var isHttps = Uri.TryCreate(normalizedPath, UriKind.Absolute, out var uri) &&
-                      uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
+        var isHttps = LegacyImportPathIdentity.TryGetHttpsUri(normalizedPath, out var uri);
         return new PathEntry(normalizedPath, size, isHttps, isHttps ? uri!.Host : null, isDirectory, icon);
     }
 
@@ -382,8 +382,7 @@ public partial class MainWindow
                 continue;
             }
 
-            var parts = pathEntry.Path.Replace('\\', '/')
-                .Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var parts = LegacyImportPathIdentity.SplitFileSystemPath(pathEntry.Path);
             if (parts.Length == 0)
             {
                 continue;
@@ -541,7 +540,7 @@ public partial class MainWindow
     {
         // Catalog paths and URLs can exceed Couchbase's document-ID limit.
         // Hash each parent/name pair so IDs stay bounded at every tree depth.
-        var identity = parentId + "/" + (ignoreCase ? name.ToLowerInvariant() : name);
+        var identity = parentId + "/" + (ignoreCase ? LegacyImportPathIdentity.Fold(name) : name);
         return "import-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
     }
 

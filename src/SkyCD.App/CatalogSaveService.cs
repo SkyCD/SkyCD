@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
+using SkyCD.FileFormats;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Exceptions;
@@ -42,7 +43,17 @@ public sealed class CatalogSaveService(FileFormatManager formats)
                 ? catalogScopeItems.Where(static item => item.Category != CatalogScopeDataService.TagDefinitionsCategory ||
                     item.Name != CatalogScopeDataService.TagDefinitionsName).ToArray()
                 : catalogScopeItems;
-            var loss = formats.AssessDataLoss(formatId, System.IO.Path.GetFileName(path), entries, lossScopeItems);
+            var loss = formats.AssessDataLoss(formatId, System.IO.Path.GetFileName(path), entries, lossScopeItems).ToList();
+            if (LegacyPathCaseCollisions.SupportsFormat(formatId))
+            {
+                var caseCollisions = new LegacyPathCaseCollisions();
+                caseCollisions.AddPart(rows, formatId, cancellationToken);
+                if (caseCollisions.CreateLossItem() is { } caseLoss)
+                {
+                    loss.Add(caseLoss);
+                }
+            }
+
             if (loss.Count > 0)
             {
                 var displayName = formats.GetSaveFormats()

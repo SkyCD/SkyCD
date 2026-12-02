@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Threading;
+using SkyCD.FileFormats;
 using SkyCD.Plugin.EncodingProfiles;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Exceptions;
-using SkyCD.Plugin.FileFormat.LegacySkyCD.Export;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
 
 namespace SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
@@ -32,52 +32,25 @@ internal static class LegacyScdBinaryReader
             throw new InvalidLegacyScdBinaryException("invalid node count");
 
         source.Position = RecordsOffset;
-        var nodes = new Dictionary<string, Node>(StringComparer.Ordinal);
+        var nodes = new Dictionary<string, LegacyScdBinaryNode>(StringComparer.Ordinal);
         for (var i = 0; i < (int)count; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var parent = ReadString(reader);
             var key = ReadString(reader);
             var text = ReadString(reader);
-            if (key.Length == 0 || text.Length == 0 || !nodes.TryAdd(key, new Node(parent, text)))
+            if (key.Length == 0 || text.Length == 0 || !nodes.TryAdd(key, new LegacyScdBinaryNode(parent, key, text)))
                 throw new InvalidLegacyScdBinaryException("empty or duplicate node");
         }
 
-        var paths = new Dictionary<string, string>(StringComparer.Ordinal);
-        var directories = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var node in nodes.Values)
-            if (node.Parent.Length > 0) directories.Add(node.Parent);
-
         var catalog = new LegacyScdCatalog();
-        foreach (var (key, node) in nodes)
+        foreach (var (_, entry) in LegacyScdBinaryPaths.DecodeNodes(nodes, cancellationToken))
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var chain = new Stack<string>();
-            var visiting = new HashSet<string>(StringComparer.Ordinal);
-            var current = key;
-            while (current.Length > 0 && !paths.ContainsKey(current))
-            {
-                if (!visiting.Add(current) || !nodes.TryGetValue(current, out var ancestor))
-                    throw new InvalidLegacyScdBinaryException("missing or cyclic parent");
-                chain.Push(current);
-                current = ancestor.Parent;
-            }
-
-            var path = current.Length == 0 ? "" : paths[current];
-            while (chain.TryPop(out var next))
-            {
-                path = path.Length == 0 ? nodes[next].Text : path + "\\" + nodes[next].Text;
-                paths[next] = path;
-            }
-
-            var entry = directories.Contains(key)
-                ? new LegacyCatalogLineEntry(node.Text, null, true)
-                : LegacyCatalogLine.Parse(node.Text);
             catalog.Entries.Add(new LegacyScdEntry
             {
-                Path = node.Parent.Length == 0 ? entry.Path : paths[node.Parent] + "\\" + entry.Path,
+                Path = entry.Path,
                 SizeBytes = entry.SizeBytes,
-                IsDirectory = directories.Contains(key) || entry.IsDirectory
+                IsDirectory = entry.IsDirectory
             });
         }
 
@@ -96,5 +69,4 @@ internal static class LegacyScdBinaryReader
         return value;
     }
 
-    private sealed record Node(string Parent, string Text);
 }
