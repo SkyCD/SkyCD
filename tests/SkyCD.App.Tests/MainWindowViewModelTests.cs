@@ -573,7 +573,7 @@ public class MainWindowViewModelTests
             vm.SelectedBrowserItem = item;
 
             // Copy command targets selection
-            vm.CopyCommand.Execute(null);
+            vm.CopyCommand.Execute(ActivePane.Browser);
             Assert.Same(item, vm.ClipboardItem);
 
             // Delete command targets selection
