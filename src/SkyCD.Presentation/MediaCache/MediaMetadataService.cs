@@ -33,10 +33,10 @@ public sealed class MediaMetadataService
     }
 
     /// <summary>
-    /// True when an indexing pass would store anything: extracted metadata or a preview a provider marks as
-    /// index-time, such as cover art.
+    /// True when a scan can collect metadata, index-time previews, or contributed entries.
     /// </summary>
-    public bool CanCollect => manager.HasMetadataProviders || manager.HasIndexingPreviewProviders;
+    public bool CanCollect => manager.HasMetadataProviders || manager.HasIndexingPreviewProviders ||
+                              workItems is { HasWorkItemProviders: true };
 
     public async Task<MediaMetadataOutcome> CollectAsync(
         CatalogDocument entry,
@@ -128,11 +128,15 @@ public sealed class MediaMetadataService
                 };
         }
 
-        return failure is not null
+        var outcomeWithMetadata = failure is not null
             ? failure with { Stored = stored }
             : (stored
             ? new MediaMetadataOutcome(entry.Id, Stored: true, MediaMetadataSkipReason.None, FailureReason: null)
             : MediaMetadataOutcome.Skipped(entry.Id, MediaMetadataSkipReason.NoProvider));
+        return outcomeWithMetadata with
+        {
+            Members = workItemOutcome.Items.Select(item => new IndexedCatalogMember(item.Name, item.SizeBytes, item.ModifiedUtc)).ToArray()
+        };
     }
 
     /// <summary>
@@ -147,7 +151,7 @@ public sealed class MediaMetadataService
         string? batchId,
         CancellationToken cancellationToken)
     {
-        if (workItems is not { HasMetadataProviders: true } sequence)
+        if (workItems is not { HasWorkItemProviders: true } sequence)
         {
             return WorkItemMetadataOutcome.Empty;
         }
@@ -163,6 +167,11 @@ public sealed class MediaMetadataService
         if (indexed.Count == 0)
         {
             return WorkItemMetadataOutcome.Empty;
+        }
+
+        if (indexed.All(item => item.Results.Count == 0))
+        {
+            return new WorkItemMetadataOutcome(false, [], indexed);
         }
 
         var store = scheduler.Store;
@@ -227,7 +236,7 @@ public sealed class MediaMetadataService
                 store.PublishBatch(effectiveBatch);
             }
 
-            return new WorkItemMetadataOutcome(stored, failures);
+            return new WorkItemMetadataOutcome(stored, failures, indexed);
         }
         catch
         {
@@ -240,9 +249,10 @@ public sealed class MediaMetadataService
         }
     }
 
-    private sealed record WorkItemMetadataOutcome(bool Stored, IReadOnlyList<string> Failures)
+    private sealed record WorkItemMetadataOutcome(bool Stored, IReadOnlyList<string> Failures,
+        IReadOnlyList<IndexedWorkItem> Items)
     {
-        public static WorkItemMetadataOutcome Empty { get; } = new(false, []);
+        public static WorkItemMetadataOutcome Empty { get; } = new(false, [], []);
     }
 
     private static Task<Stream> OpenReadAsync(string path, CancellationToken cancellationToken)
@@ -298,8 +308,12 @@ public enum MediaMetadataSkipReason
     Failed
 }
 
+internal sealed record IndexedCatalogMember(string Name, long SizeBytes, DateTimeOffset? ModifiedUtc);
+
 public sealed record MediaMetadataOutcome(string EntryId, bool Stored, MediaMetadataSkipReason SkipReason, string? FailureReason)
 {
+    internal IReadOnlyList<IndexedCatalogMember> Members { get; init; } = [];
+
     public static MediaMetadataOutcome Skipped(string entryId, MediaMetadataSkipReason reason) =>
         new(entryId, Stored: false, reason, FailureReason: null);
 }
