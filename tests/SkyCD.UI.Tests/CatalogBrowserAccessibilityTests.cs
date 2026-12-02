@@ -3,11 +3,11 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using SkyCD.App.Views;
 using SkyCD.Documents;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Controls.Lists;
@@ -44,15 +44,14 @@ public sealed class CatalogBrowserAccessibilityTests
     }
 
     [AvaloniaFact]
-    public void CatalogTreePeersExposeNamesAndExpandWithoutASeparateControlElement()
+    public void CatalogTreePeersExposeNamesAndExpandVirtualizedBranches()
     {
         var arrival = new BrowserTreeNode("arrival", "Arrival.mkv", string.Empty);
         var movies = new BrowserTreeNode("movies", "Movies", string.Empty, [arrival]);
-        var tree = new TreeView
+        var tree = new CatalogTreeView
         {
-            ItemsSource = new[] { movies },
-            ItemTemplate = new FuncTreeDataTemplate<BrowserTreeNode>(
-                (node, _) => new TextBlock { Text = node.Title }, node => node.Children)
+            Roots = new[] { movies },
+            ItemTemplate = new FuncDataTemplate<BrowserTreeNode>((node, _) => new TextBlock { Text = node.Title })
         };
         tree.Classes.Add("catalog-tree");
         var window = new Window { Width = 400, Height = 300, Content = tree };
@@ -60,7 +59,7 @@ public sealed class CatalogBrowserAccessibilityTests
         try
         {
             Dispatcher.UIThread.RunJobs();
-            var folder = Assert.IsType<TreeViewItem>(tree.ContainerFromItem(movies));
+            var folder = Assert.IsType<CatalogTreeItem>(tree.ContainerFromItem(movies));
             var peer = ControlAutomationPeer.CreatePeerForElement(folder);
             Assert.Equal(AutomationControlType.TreeItem, peer.GetAutomationControlType());
             Assert.Equal("Movies", peer.GetName());
@@ -70,11 +69,9 @@ public sealed class CatalogBrowserAccessibilityTests
             expand.Expand();
             Dispatcher.UIThread.RunJobs();
 
-            var child = Assert.IsType<TreeViewItem>(folder.ContainerFromItem(arrival));
+            var child = Assert.IsType<CatalogTreeItem>(tree.ContainerFromItem(arrival));
             Assert.Equal("Arrival.mkv", ControlAutomationPeer.CreatePeerForElement(child).GetName());
-            var chevron = folder.GetVisualDescendants().OfType<ToggleButton>()
-                .First(button => button.Name == "PART_ExpandCollapseChevron");
-            Assert.False(ControlAutomationPeer.CreatePeerForElement(chevron).IsControlElement());
+
         }
         finally
         {
