@@ -103,7 +103,7 @@ A diagnostic Release build from `8cad5d44` forced the app's Light theme and used
 
 In the same light build, native Tab traversal moved through File, New, Find, the Library tree item, the splitter thumb, and the Movies details row before returning to File. Shift+Tab traversed those controls in reverse. Shift+F10 from Library opened its context menu, which exposed Properties in UI Automation, and Escape returned focus to Library.
 
-With the Movies details row focused, Shift+F10 opened its context menu and End followed by Enter opened Properties. UI Automation reported the dialog as focused and exposed the Rating slider as “Not rated.” The desktop automation listed only the owner as a keyboard target. Its next Tab moved focus to File in the owner, and Escape left Properties open. Focus traversal, default actions, and dismissal inside the native dialog still require a test that can send keys to the modal itself.
+With the Movies details row focused, Shift+F10 opened its context menu and End followed by Enter opened Properties. UI Automation reported the dialog as focused and exposed the Rating slider as “Not rated.” Sending Windows keyboard input directly to the foreground modal verified forward and reverse traversal among General, Name and Rating, and Escape closed Properties and restored focus to Movies. Further Tab presses reached the comments editor, where both Tab and Ctrl+Tab left focus in the editor. The fix lets Tab leave the editor. A headless regression test verified that pressing Tab from Comments focuses OK on the actual Properties window. Native retesting of the fix and default Enter remains open.
 
 ## Earlier desktop and package evidence
 

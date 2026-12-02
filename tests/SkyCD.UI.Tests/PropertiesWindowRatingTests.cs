@@ -245,6 +245,29 @@ public class PropertiesWindowRatingTests
     }
 
     [AvaloniaFact]
+    public void TabFromCommentsMovesFocusToOk()
+    {
+        var (window, _, _) = ShowProperties(new PropertiesCollection());
+        try
+        {
+            var editor = window.GetVisualDescendants().OfType<TextBox>()
+                .Single(textBox => textBox.Name == "EditorTextBox");
+            var ok = window.GetVisualDescendants().OfType<Button>().Single(button => button.IsDefault);
+            Assert.True(editor.Focus());
+            Dispatcher.UIThread.RunJobs();
+
+            window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, "\t");
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Same(ok, window.FocusManager?.GetFocusedElement());
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void RatingRow_IsNotDuplicatedInTheInfoTab()
     {
         var (window, viewModel, _) = ShowProperties(new PropertiesCollection { [StarRating.PropertyKey] = "2" });

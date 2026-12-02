@@ -91,7 +91,6 @@
                                              Margin="{DynamicResource SkyInsetXxs}" />
                         <TextBox Name="EditorTextBox"
                                  AcceptsReturn="True"
-                                 AcceptsTab="True"
                                  TextWrapping="Wrap"
                                  BorderThickness="0"
                                  Background="Transparent"
