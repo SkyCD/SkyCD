@@ -71,7 +71,14 @@ and `File`, and restored on write through the `legacyType` field. `<?Application
 the empty GUID.
 
 Writing emits the `skycd-nf` header followed by one JSON document per entry, which is the
-round-trip form the plugin produces today.
+round-trip form the plugin produces today. Entry properties keep their existing XML form.
+New property values with a `skycd-json-v1` encoding marker are decoded as JSON instead of plain
+text, preserving booleans, numbers, arrays, nested objects and null. Whole JSON numbers read as
+signed or unsigned 64-bit integers when they fit. Other JSON numbers are stored as finite doubles
+only when the round-trip text retains their value. Couchbase does not store CLR decimals.
+Nested object keys are case-sensitive and use ordinal comparison regardless of locale. Earlier
+readers still see the XML attribute text, and unmarked values in historical files stay as text. Before saving or splitting, SkyCD warns about entry properties outside this value set,
+including malformed Unicode, colliding object keys and multidimensional arrays.
 
 ## Plugin identity and migration
 

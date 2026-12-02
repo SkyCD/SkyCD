@@ -63,7 +63,6 @@ jobs:
         run: dotnet restore SkyCD.slnx
       - name: Build solution
         env:
-          SKYCD_JETBRAINS_OAUTH_CLIENT_ID: ${{ vars.SKYCD_JETBRAINS_OAUTH_CLIENT_ID }}
           SKYCD_MICROSOFT365_OAUTH_CLIENT_ID: ${{ vars.SKYCD_MICROSOFT365_OAUTH_CLIENT_ID }}
         run: dotnet build SkyCD.slnx --configuration Release --no-restore -warnaserror
       - name: Test solution

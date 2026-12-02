@@ -96,40 +96,15 @@ No network access and no vendor APIs: sync works offline against the local
 store plus optional `--from` files. Passwords, tokens and keys are never
 stored — only product, seat, date and note metadata.
 
-## JetBrains connector
+## JetBrains file import
 
-`SkyCD.Plugin.InternetSource.JetBrains` implements `IOAuthClient`,
-`IAccountConnector` and `IOwnershipProvider`, so a single discovered capability
-provides the JetBrains-specific connection and ownership behavior. The desktop
-host consumes it through `IAccountSession`; launching an installed IDE stays a
-connector command (`skycd jetbrains launch`). OAuth tokens stay in the host's
-encrypted OAuth store; the plugin only persists a token-free ownership snapshot
-(`%LocalAppData%/SkyCD/jetbrains.json`, or `--store`).
-
-```bash
-skycd jetbrains connect [--account <name>] [--store <jetbrains.json>]
-skycd jetbrains sync    [--account <name>] [--store <jetbrains.json>]
-skycd jetbrains status  [--account <name>] [--store <jetbrains.json>]
-skycd jetbrains launch <product-code> [--store <jetbrains.json>]
-skycd jetbrains signout [--account <name>]
-```
-
-`sync` calls the JetBrains Account API with the current access token, records
-license type, expiration, renewal, trial/suspension state and optional assignee
-email, and scans for locally installed IDEs (Toolbox and standalone, Windows and
-macOS layouts). `status` derives subscription state at read time, links owned
-products to installed IDEs, and reports installed products without a license.
-`connect`/`sync` exit with code 2 when sign-in is required, 3 on API or store
-failures. `launch` starts the detected IDE for a product code.
-
-Endpoints are public-native-client defaults and can be overridden with
-`SKYCD_JETBRAINS_OAUTH_CLIENT_ID`, `SKYCD_JETBRAINS_OAUTH_AUTHORIZATION_ENDPOINT`,
-`SKYCD_JETBRAINS_OAUTH_TOKEN_ENDPOINT`, `SKYCD_JETBRAINS_OAUTH_SCOPES`,
-`SKYCD_JETBRAINS_API_BASE` and `SKYCD_JETBRAINS_LICENSES_PATH`.
+Import JetBrains license records from a local JSON file with
+`skycd sync jetbrains --from <records.json>`. Live JetBrains sign-in is
+unavailable.
 
 ## Microsoft 365 connector
 
-`SkyCD.Plugin.InternetSource.Microsoft365` implements the same `IOAuthClient`,
+`SkyCD.Plugin.InternetSource.Microsoft365` implements `IOAuthClient`,
 `IAccountConnector` and `IOwnershipProvider` capabilities. It signs in through
 the Microsoft identity platform, reads company subscriptions
 from Microsoft Graph, and detects classic Office applications installed through
@@ -170,23 +145,22 @@ Sign-in requires a public native client ID. Configuration can be overridden with
 required or denied, and 3 on Graph or store failures; provider response bodies
 and tokens are never written to output or disk.
 
-### Build-time OAuth client IDs
+### Build-time OAuth client ID
 
-Set `SKYCD_JETBRAINS_OAUTH_CLIENT_ID` and `SKYCD_MICROSOFT365_OAUTH_CLIENT_ID` as
-GitHub Actions repository variables. CI passes them to the build step. For local
-builds, set the same environment variables or create the ignored
+Set `SKYCD_MICROSOFT365_OAUTH_CLIENT_ID` as a GitHub Actions repository
+variable. CI passes it to the build step. For local builds, set the same
+environment variable or create the ignored
 `OAuthClientIds.local.props` in the repository root:
 
 ```xml
 <Project>
     <PropertyGroup>
-        <SKYCD_JETBRAINS_OAUTH_CLIENT_ID>your-public-client-id</SKYCD_JETBRAINS_OAUTH_CLIENT_ID>
         <SKYCD_MICROSOFT365_OAUTH_CLIENT_ID>your-public-client-id</SKYCD_MICROSOFT365_OAUTH_CLIENT_ID>
     </PropertyGroup>
 </Project>
 ```
 
-The build includes each public client ID in its connector assembly so an installed
+The build includes the public client ID in the connector assembly so an installed
 copy can start OAuth without environment setup. Runtime overrides still take
 precedence. Use provider-approved public client IDs only. Client secrets, API
 keys, passwords and account tokens must stay out of distributed assemblies.

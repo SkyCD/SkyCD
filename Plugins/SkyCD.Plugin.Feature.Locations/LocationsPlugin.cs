@@ -81,15 +81,6 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
             token =>
             {
                 token.ThrowIfCancellationRequested();
-                if (!viewModel.CommitPendingLocationEdit())
-                {
-                    return Task.FromResult(new PluginConfigurationResult
-                    {
-                        Success = false,
-                        Error = viewModel.ErrorText
-                    });
-                }
-
                 return Task.FromResult(new PluginConfigurationResult
                 {
                     Success = true,
@@ -143,13 +134,25 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
 
     private static readonly Dictionary<string, string> English = new()
     {
+        ["ui.Edit"] = "Edit",
+        ["ui.NewLocation"] = "New location",
+        ["ui.EditLocation"] = "Edit location",
+        ["ui.Save"] = "Save",
+        ["ui.Geographic"] = "Geographic location",
+        ["ui.Address"] = "Address (optional)",
+        ["ui.Latitude"] = "Latitude",
+        ["ui.Longitude"] = "Longitude",
+        ["ui.CoordinatesRequired"] = "Enter latitude and longitude to show the map.",
+        ["ui.CoordinatesInvalid"] = "Enter both coordinates. Latitude must be between −90 and 90 and longitude between −180 and 180.",
+        ["ui.MapUnavailable"] = "The map preview is unavailable. You can still save the location.",
+        ["ui.MapAttribution"] = "Made with Natural Earth",
+        ["ui.OpenStreetMap"] = "Open in OpenStreetMap",
+        ["ui.BrowserUnavailable"] = "Could not open OpenStreetMap in your browser.",
+        ["ui.LocationUpdated"] = "Location “{0}” updated.",
         ["ui.Locations"] = "Locations",
         ["ui.ManageHint"] = "Locations are stored in the catalog. An entry without its own location inherits the location of its parent.",
         ["ui.LocationColumn"] = "Location",
-        ["ui.NewLocation"] = "New location name",
-        ["ui.Create"] = "Create",
         ["ui.LocationName"] = "Location name",
-        ["ui.Rename"] = "Rename",
         ["ui.Delete"] = "Delete",
         ["ui.MergeInto"] = "Merge into",
         ["ui.Merge"] = "Merge",
@@ -166,7 +169,6 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
         ["ui.LocationNotFound"] = "The selected location no longer exists.",
         ["ui.CatalogUnavailable"] = "Open a catalog before managing locations.",
         ["ui.LocationCreated"] = "Location \"{0}\" created.",
-        ["ui.LocationRenamed"] = "Location renamed to \"{0}\".",
         ["ui.LocationDeleted"] = "Location \"{0}\" deleted.",
         ["ui.LocationDeletedInUse"] = "Location \"{0}\" deleted; assignments for {1} item(s) were cleared.",
         ["ui.LocationMerged"] = "Location \"{0}\" merged into \"{1}\"."
@@ -174,13 +176,25 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
 
     private static readonly Dictionary<string, string> Lithuanian = new()
     {
+        ["ui.Edit"] = "Redaguoti",
+        ["ui.NewLocation"] = "Nauja vieta",
+        ["ui.EditLocation"] = "Redaguoti vietą",
+        ["ui.Save"] = "Išsaugoti",
+        ["ui.Geographic"] = "Geografinė vieta",
+        ["ui.Address"] = "Adresas (nebūtinas)",
+        ["ui.Latitude"] = "Platuma",
+        ["ui.Longitude"] = "Ilguma",
+        ["ui.CoordinatesRequired"] = "Norėdami matyti žemėlapį, įveskite platumą ir ilgumą.",
+        ["ui.CoordinatesInvalid"] = "Įveskite abi koordinates. Platuma turi būti nuo −90 iki 90, o ilguma nuo −180 iki 180.",
+        ["ui.MapUnavailable"] = "Žemėlapio peržiūra negalima. Vietą vis tiek galite išsaugoti.",
+        ["ui.MapAttribution"] = "Žemėlapis sukurtas naudojant „Natural Earth“",
+        ["ui.OpenStreetMap"] = "Atverti „OpenStreetMap“",
+        ["ui.BrowserUnavailable"] = "Nepavyko atverti „OpenStreetMap“ naršyklėje.",
+        ["ui.LocationUpdated"] = "Vieta „{0}“ atnaujinta.",
         ["ui.Locations"] = "Vietos",
         ["ui.ManageHint"] = "Vietos saugomos kataloge. Elementas be savo vietos paveldi tėvinio elemento vietą.",
         ["ui.LocationColumn"] = "Vieta",
-        ["ui.NewLocation"] = "Naujos vietos pavadinimas",
-        ["ui.Create"] = "Sukurti",
         ["ui.LocationName"] = "Vietos pavadinimas",
-        ["ui.Rename"] = "Pervadinti",
         ["ui.Delete"] = "Pašalinti",
         ["ui.MergeInto"] = "Sujungti su",
         ["ui.Merge"] = "Sujungti",
@@ -197,7 +211,6 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
         ["ui.LocationNotFound"] = "Pasirinktos vietos kataloge jau nėra.",
         ["ui.CatalogUnavailable"] = "Prieš tvarkydami vietas atverkite katalogą.",
         ["ui.LocationCreated"] = "Vieta „{0}“ sukurta.",
-        ["ui.LocationRenamed"] = "Vieta pervadinta į „{0}“.",
         ["ui.LocationDeleted"] = "Vieta „{0}“ pašalinta.",
         ["ui.LocationDeletedInUse"] = "Vieta „{0}“ pašalinta; {1} elementų priskyrimai išvalyti.",
         ["ui.LocationMerged"] = "Vieta „{0}“ sujungta su „{1}“."
