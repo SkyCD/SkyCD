@@ -1,0 +1,28 @@
+name: Shared plugin release tests
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/plugin-release*.yml'
+      - 'tools/scripts/ci/plugin_release.py'
+      - 'tools/scripts/ci/tests/test_plugin_release.py'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/plugin-release*.yml'
+      - 'tools/scripts/ci/plugin_release.py'
+      - 'tools/scripts/ci/tests/test_plugin_release.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tools/scripts/ci/tests -v
