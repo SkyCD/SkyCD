@@ -95,6 +95,8 @@
     <Thickness x:Key="SkyToolbarPadding">2,1</Thickness>
     <!-- Text inset of the inline property editor, so it opens exactly on the cell text it replaces. -->
     <Thickness x:Key="SkyPropertyEditorPadding">7,1</Thickness>
+    <!-- Offsets the grid editor’s focus border to preserve the same text inset. -->
+    <Thickness x:Key="SkyGridTextEditorPadding">7,3</Thickness>
 
     <!--
         Tab card geometry: the card is inset on three sides but stays flush with the footer it sits
@@ -157,7 +159,7 @@
     <GridLength x:Key="SkyFormLabelWidth">180</GridLength>
     <GridLength x:Key="SkySettingsLabelWidth">140</GridLength>
     <GridLength x:Key="SkyAcpAgentIconColumnWidth">34</GridLength>
-    <GridLength x:Key="SkyMcpToolNameColumnWidth">180</GridLength>
+    <GridLength x:Key="SkyGridCheckboxColumnWidth">40</GridLength>
     <GridLength x:Key="SkyMainSidebarWidth">121</GridLength>
     <GridLength x:Key="SkyMainSplitterWidth">3</GridLength>
     <GridLength x:Key="SkyOptionsSidebarWidth">250</GridLength>

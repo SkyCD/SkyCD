@@ -9,6 +9,7 @@ namespace SkyCD.App.Tests;
 public class OptionsWindowLayoutTests
 {
     private static readonly XNamespace Avalonia = "https://github.com/avaloniaui";
+    private static readonly XNamespace Grids = "clr-namespace:SkyCD.UI.Controls.Grids;assembly=SkyCD.UI";
     private static readonly XNamespace Xaml2006 = "http://schemas.microsoft.com/winfx/2006/xaml";
 
     [Fact]
@@ -88,44 +89,30 @@ public class OptionsWindowLayoutTests
     }
 
     [Fact]
-    public void CustomPropertiesSection_UsesBorderedTableWithSemiBoldColumnHeaders()
+    public void CustomPropertiesSection_UsesSharedGridWithTwoInlineEditors()
     {
         var section = GetCustomPropertiesSection();
-        var table = Assert.Single(section.Descendants(Avalonia + "Border"),
-            border => (string?)border.Attribute("BorderThickness") == "1" && (string?)border.Attribute("BorderBrush") == "{DynamicResource ThemeBorderLowBrush}");
-        var headers = table.Descendants(Avalonia + "TextBlock")
-            .Where(textBlock => (string?)textBlock.Attribute("FontWeight") == "SemiBold")
-            .ToArray();
+        var table = Assert.Single(section.Elements(Grids + "SkyGrid"));
+        Assert.Equal("1", (string?)table.Attribute("Grid.Row"));
+        Assert.Null(table.Attribute("MaxHeight"));
+        Assert.Equal("{Binding CustomProperties}", (string?)table.Attribute("ItemsSource"));
 
-        Assert.Equal(2, headers.Length);
-        Assert.Contains(headers, header => header.ToString().Contains("UiKeys.PropertyName", StringComparison.Ordinal));
-        Assert.Contains(headers, header => header.ToString().Contains("UiKeys.DefaultValue", StringComparison.Ordinal));
-    }
+        var header = Assert.Single(table.Elements(Grids + "SkyGrid.Header"));
+        var headings = header.Descendants(Avalonia + "TextBlock").ToArray();
+        Assert.Equal(2, headings.Length);
+        Assert.Contains(headings, text => text.ToString().Contains("UiKeys.PropertyName", StringComparison.Ordinal));
+        Assert.Contains(headings, text => text.ToString().Contains("UiKeys.DefaultValue", StringComparison.Ordinal));
 
-    [Fact]
-    public void CustomPropertiesSection_ListFillsAvailableSpaceWithoutFixedHeight()
-    {
-        var section = GetCustomPropertiesSection();
-        var list = Assert.Single(section.Descendants(Avalonia + "ListBox"));
-
-        Assert.Null(list.Attribute("MaxHeight"));
-        Assert.Equal("Auto", (string?)list.Attribute("ScrollViewer.VerticalScrollBarVisibility"));
-    }
-
-    [Fact]
-    public void CustomPropertiesSection_ItemRowsKeepTwoWayEditingInBottomBorderedRows()
-    {
-        var section = GetCustomPropertiesSection();
-        var template = Assert.Single(section.Descendants(Avalonia + "DataTemplate"));
-        var row = Assert.Single(template.Elements(Avalonia + "Border"));
+        var template = Assert.Single(table.Descendants(Avalonia + "DataTemplate"));
         var textBoxes = template.Descendants(Avalonia + "TextBox").ToArray();
-
-        Assert.Equal("0,0,0,1", (string?)row.Attribute("BorderThickness"));
-        Assert.Equal("{DynamicResource SkyRowPadding}", (string?)row.Attribute("Padding"));
         Assert.Equal(2, textBoxes.Length);
         Assert.Contains("Binding Name", textBoxes[0].ToString(), StringComparison.Ordinal);
         Assert.Contains("Binding DefaultValue", textBoxes[1].ToString(), StringComparison.Ordinal);
-        Assert.All(textBoxes, textBox => Assert.Contains("Mode=TwoWay", textBox.ToString(), StringComparison.Ordinal));
+        Assert.All(textBoxes, textBox =>
+        {
+            Assert.Equal("grid-editor", (string?)textBox.Attribute("Classes"));
+            Assert.Contains("Mode=TwoWay", textBox.ToString(), StringComparison.Ordinal);
+        });
     }
 
     [Fact]
@@ -332,16 +319,10 @@ public class OptionsWindowLayoutTests
         Assert.DoesNotContain("UiKeys.SkipSymbolicLinks", section.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("UiKeys.ScanCompletionHeader", section.ToString(), StringComparison.Ordinal);
 
-        var rulesBorder = Assert.Single(section.Elements(Avalonia + "Border"),
-            border => (string?)border.Attribute(Xaml2006 + "Name") == "ScanExclusionRulesBorder");
-        Assert.Equal("1", (string?)rulesBorder.Attribute("Grid.Row"));
-        var rulesHost = Assert.Single(rulesBorder.Elements(Avalonia + "Grid"));
-        Assert.Equal("Auto,*", (string?)rulesHost.Attribute("RowDefinitions"));
-
-        var rulesList = Assert.Single(rulesHost.Descendants(Avalonia + "ListBox"));
-        Assert.Equal("1", (string?)rulesList.Attribute("Grid.Row"));
-        Assert.Equal("ScanExclusionRulesList", (string?)rulesList.Attribute(Xaml2006 + "Name"));
-        Assert.Equal("Auto", (string?)rulesList.Attribute("ScrollViewer.VerticalScrollBarVisibility"));
+        var rules = Assert.Single(section.Elements(Grids + "SkyGrid"));
+        Assert.Equal("1", (string?)rules.Attribute("Grid.Row"));
+        Assert.Equal("ScanExclusionRulesList", (string?)rules.Attribute(Xaml2006 + "Name"));
+        Assert.Equal("{Binding ScanExclusionRules}", (string?)rules.Attribute("ItemsSource"));
 
         var alert = Assert.Single(section.Elements(Avalonia + "Border"),
             border => (string?)border.Attribute("IsVisible") == "{Binding ShowScanAlert}");
@@ -382,11 +363,11 @@ public class OptionsWindowLayoutTests
         Assert.Equal("Auto,*,Auto", (string?)section.Attribute("RowDefinitions"));
         Assert.DoesNotContain("#", section.ToString(), StringComparison.Ordinal);
 
-        var lists = section.Descendants(Avalonia + "ListBox").ToArray();
-        Assert.Equal(2, lists.Length);
-        Assert.Contains(lists, list => ((string?)list.Attribute("ItemsSource"))?.Contains("CollectionsPage.Collections", StringComparison.Ordinal) == true);
-        Assert.Contains(lists, list => ((string?)list.Attribute("ItemsSource"))?.Contains("CollectionsPage.FilteredMembers", StringComparison.Ordinal) == true);
-        Assert.Contains(lists, list => (string?)list.Attribute("DoubleTapped") == "OnCollectionMemberDoubleTapped");
+        var collections = Assert.Single(section.Descendants(Grids + "SkyGrid"));
+        Assert.Equal("{Binding CollectionsPage.Collections}", (string?)collections.Attribute("ItemsSource"));
+        var members = Assert.Single(section.Descendants(Avalonia + "ListBox"));
+        Assert.Equal("{Binding CollectionsPage.FilteredMembers}", (string?)members.Attribute("ItemsSource"));
+        Assert.Equal("OnCollectionMemberDoubleTapped", (string?)members.Attribute("DoubleTapped"));
 
         var commands = section.Descendants(Avalonia + "Button")
             .Select(button => button.Attribute("Command")?.Value ?? string.Empty)
@@ -397,9 +378,9 @@ public class OptionsWindowLayoutTests
             "{Binding CollectionsPage.DeleteCollectionCommand}",
             "{Binding CollectionsPage.ConfirmDeleteCollectionCommand}",
             "{Binding CollectionsPage.CancelDeleteCollectionCommand}",
+            "{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).CollectionsPage.BeginRenameCollectionCommand}",
             "{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).CollectionsPage.CommitRenameCollectionCommand}",
             "{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).CollectionsPage.CancelRenameCollectionCommand}",
-            "{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).CollectionsPage.BeginRenameCollectionCommand}",
             "",
             "{Binding CollectionsPage.AddSelectedEntriesCommand}",
             "{Binding CollectionsPage.RequestRemoveSelectedMemberCommand}",

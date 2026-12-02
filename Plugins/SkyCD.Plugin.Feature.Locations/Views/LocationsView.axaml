@@ -1,4 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:sg="clr-namespace:SkyCD.UI.Controls.Grids;assembly=SkyCD.UI"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
              xmlns:models="clr-namespace:SkyCD.Plugin.Feature.Locations.Models"
@@ -36,59 +37,45 @@
             </StackPanel>
         </Grid>
 
-        <Border Grid.Row="1"
-                BorderBrush="{DynamicResource ThemeBorderLowBrush}"
-                BorderThickness="1"
-                IsVisible="{Binding IsCatalogOpen}">
-            <Grid RowDefinitions="Auto,*">
-                <Border BorderBrush="{DynamicResource ThemeBorderLowBrush}"
-                        BorderThickness="0,0,0,1"
-                        Padding="{DynamicResource SkyRowPadding}">
-                    <Grid ColumnDefinitions="*,180"
-                          ColumnSpacing="{DynamicResource SkySpaceSm}">
-                        <TextBlock Text="{i18n:Translate {x:Static models:LocationsKeys.LocationName}}"
-                                   FontWeight="SemiBold" />
-                        <TextBlock Grid.Column="1"
-                                   Text="{i18n:Translate {x:Static models:LocationsKeys.UsageColumn}}"
-                                   FontWeight="SemiBold" />
+        <sg:SkyGrid IsVisible="{Binding IsCatalogOpen}" Grid.Row="1" x:Name="LocationsList"
+                    ItemsSource="{Binding Locations}"
+                    SelectedItem="{Binding SelectedLocation}"
+                    KeyDown="OnLocationsListKeyDown"
+                    DoubleTapped="OnLocationsListDoubleTapped"
+                    SelectionChanged="OnLocationsSelectionChanged">
+            <sg:SkyGrid.Header>
+                <Grid ColumnDefinitions="*,180" UseLayoutRounding="False">
+                    <Border Classes="grid-cell heading">
+                        <TextBlock Text="{i18n:Translate {x:Static models:LocationsKeys.LocationName}}" />
+                    </Border>
+                    <Border Grid.Column="1" Classes="grid-cell last heading">
+                        <TextBlock Text="{i18n:Translate {x:Static models:LocationsKeys.UsageColumn}}" />
+                    </Border>
+                </Grid>
+            </sg:SkyGrid.Header>
+            <sg:SkyGrid.ItemTemplate>
+                <DataTemplate x:DataType="models:LocationRow">
+                    <Grid ColumnDefinitions="*,180" UseLayoutRounding="False">
+                        <Border Classes="grid-cell editor">
+                            <Panel>
+                                <TextBlock Padding="{DynamicResource SkyControlPadding}" Text="{Binding Name}"
+                                           VerticalAlignment="Center"
+                                           IsVisible="{Binding !IsEditing}" />
+                                <TextBox Classes="grid-editor" Text="{Binding EditName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         IsVisible="{Binding IsEditing}"
+                                         AutomationProperties.Name="{i18n:Translate {x:Static models:LocationsKeys.LocationName}}"
+                                         KeyDown="OnLocationNameEditorKeyDown" />
+                            </Panel>
+                        </Border>
+                        <Border Grid.Column="1" Classes="grid-cell last">
+                            <TextBlock Classes="caption"
+                                       Text="{Binding UsageText}"
+                                       VerticalAlignment="Center" />
+                        </Border>
                     </Grid>
-                </Border>
-                <ListBox x:Name="LocationsList"
-                         Grid.Row="1"
-                         ItemsSource="{Binding Locations}"
-                         SelectedItem="{Binding SelectedLocation}"
-                         ScrollViewer.VerticalScrollBarVisibility="Auto"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                         KeyDown="OnLocationsListKeyDown"
-                         DoubleTapped="OnLocationsListDoubleTapped"
-                         SelectionChanged="OnLocationsSelectionChanged">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate x:DataType="models:LocationRow">
-                            <Border BorderBrush="{DynamicResource ThemeBorderLowBrush}"
-                                    BorderThickness="0,0,0,1"
-                                    Padding="{DynamicResource SkyRowPadding}">
-                                <Grid ColumnDefinitions="*,180"
-                                      ColumnSpacing="{DynamicResource SkySpaceSm}">
-                                    <Panel>
-                                        <TextBlock Text="{Binding Name}"
-                                                   VerticalAlignment="Center"
-                                                   IsVisible="{Binding !IsEditing}" />
-                                        <TextBox Text="{Binding EditName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                 IsVisible="{Binding IsEditing}"
-                                                 AutomationProperties.Name="{i18n:Translate {x:Static models:LocationsKeys.LocationName}}"
-                                                 KeyDown="OnLocationNameEditorKeyDown" />
-                                    </Panel>
-                                    <TextBlock Grid.Column="1"
-                                               Classes="caption"
-                                               Text="{Binding UsageText}"
-                                               VerticalAlignment="Center" />
-                                </Grid>
-                            </Border>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-            </Grid>
-        </Border>
+                </DataTemplate>
+            </sg:SkyGrid.ItemTemplate>
+        </sg:SkyGrid>
 
         <TextBlock Grid.Row="1"
                    Text="{i18n:Translate {x:Static models:LocationsKeys.CatalogUnavailable}}"
