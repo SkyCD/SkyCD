@@ -1,4 +1,4 @@
-﻿text.Done: "Done."
+text.Done: "Done."
 text.Type: "Type"
 text.Size: "Size"
 text.CreatedANewCatalog: "Created a new catalog."
@@ -227,6 +227,12 @@ text.AdvancedFindDuplicateUniques: Unique files
 text.AdvancedFindAlgorithmSha256: SHA-256
 text.AdvancedFindAlgorithmCrc32: CRC32
 text.AdvancedFilterKeyRequired: "A key is required for custom property and metadata filters."
+text.AdvancedFieldFullPath: "Full path"
+text.AdvancedFieldExtension: "Extension"
+text.AdvancedFieldDocumentType: "Document type"
+text.AdvancedFieldSizeBytes: "Size (bytes)"
+text.AdvancedFieldCustomProperty: "Custom property"
+text.AdvancedFieldMetadata: "Metadata"
 text.AdvancedFilterPluginField: "Plugin field"
 text.AdvancedFilterValueRequired: "A comparison value is required for this operator."
 text.AdvancedFilterOneOfRequired: "OneOf requires at least one semicolon-separated value."

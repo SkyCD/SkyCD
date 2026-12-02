@@ -183,6 +183,33 @@ public sealed class McpServerHostTests
     }
 
     [Fact]
+    public async Task ProtocolToolList_AdvertisesOpenAndConvertArguments()
+    {
+        using var host = CreateHost();
+        host.UpdateConfiguration(enabled: true, GetFreeTcpPort(), ["skycd.open", "skycd.convert"]);
+        await host.ApplyConfigurationAsync();
+        var transport = new HttpClientTransport(new HttpClientTransportOptions
+        {
+            Endpoint = new Uri(host.BaseUrl!),
+            TransportMode = HttpTransportMode.StreamableHttp,
+            EnableStandaloneGetStream = false,
+            ConnectionTimeout = TimeSpan.FromSeconds(10)
+        });
+        await using var protocolClient = await McpClient.CreateAsync(transport);
+
+        var tools = await protocolClient.ListToolsAsync();
+        var open = Assert.Single(tools, tool => tool.Name == "skycd.open");
+        var convert = Assert.Single(tools, tool => tool.Name == "skycd.convert");
+
+        Assert.Equal(["file", "format"], ReadArgumentNames(open));
+        Assert.Equal(["format", "in", "in-format", "out"], ReadArgumentNames(convert));
+
+        static string[] ReadArgumentNames(McpClientTool tool) =>
+            tool.ProtocolTool.InputSchema.GetProperty("properties").EnumerateObject()
+                .Select(property => property.Name).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+    }
+
+    [Fact]
     public async Task Configure_HiddenTool_IsRejectedThroughLegacyInvokeEndpoint()
     {
         using var host = CreateHost();

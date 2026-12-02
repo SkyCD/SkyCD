@@ -25,9 +25,26 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
 
     public FileFormatFilterCollection GetSaveFilters(out IReadOnlyList<FileFormatDescriptor> formats)
     {
-        formats = GetSaveFormats();
+        formats = GetCatalogSaveFormats();
         return BuildFilters(formats);
     }
+
+    public IReadOnlyList<FileFormatDescriptor> GetCatalogSaveFormats() =>
+        GetSaveFormats().Where(static format => format.CanRead || IsLegacyBinarySaveFormat(format)).ToList();
+
+    public string ResolveCatalogSaveFormatId(string path, string? selectedFormatId)
+    {
+        var matches = GetCatalogSaveFormats()
+            .Where(format => format.Extensions.Any(extension => MatchesExtension(path, extension)));
+        var selected = selectedFormatId is null
+            ? matches.OrderByDescending(format => format.Extensions.Where(extension => MatchesExtension(path, extension))
+                .Max(extension => extension.Length)).FirstOrDefault()
+            : matches.FirstOrDefault(format => format.FormatId.Equals(selectedFormatId, StringComparison.OrdinalIgnoreCase));
+        return selected?.FormatId ?? throw new UnsupportedFileFormatException(path);
+    }
+
+    private static bool IsLegacyBinarySaveFormat(FileFormatDescriptor format) =>
+        format.FormatId.Equals("legacy-scd-binary", StringComparison.OrdinalIgnoreCase);
 
     public FileFormatFilterCollection GetExportFilters(out IReadOnlyList<FileFormatDescriptor> formats)
     {
@@ -67,7 +84,7 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         return fileFormatProviders
             .Select(static capability => capability.SupportedFormat)
             .Where(static format => format.CanWrite && !format.CanRead &&
-                !format.FormatId.Equals("legacy-scd-binary", StringComparison.OrdinalIgnoreCase))
+                !IsLegacyBinarySaveFormat(format))
             .DistinctBy(static format => format.FormatId, StringComparer.OrdinalIgnoreCase)
             .OrderBy(static format => format.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -97,11 +114,18 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         return GetInstanceFor(fileName, contentStream: null);
     }
 
-    public IFileFormatPluginCapability GetInstanceFor(string fileName, Stream? contentStream)
+    public IFileFormatPluginCapability GetInstanceFor(string fileName, Stream? contentStream) =>
+        GetInstanceFor(fileName, contentStream, fileFormatProviders);
+
+    public IFileFormatPluginCapability GetReaderFor(string fileName, Stream? contentStream) =>
+        GetInstanceFor(fileName, contentStream, fileFormatProviders.Where(provider => provider.SupportedFormat.CanRead));
+
+    private static IFileFormatPluginCapability GetInstanceFor(string fileName, Stream? contentStream,
+        IEnumerable<IFileFormatPluginCapability> providers)
     {
         if (Directory.Exists(fileName))
         {
-            foreach (var folderCapability in fileFormatProviders.OfType<IFolderAwareFileFormatCapability>())
+            foreach (var folderCapability in providers.OfType<IFolderAwareFileFormatCapability>())
             {
                 try
                 {
@@ -116,7 +140,7 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
                 }
             }
 
-            var folderCandidates = fileFormatProviders
+            var folderCandidates = providers
                 .Where(capability => capability.SupportedFormat.SupportsFolder)
                 .ToList();
 
@@ -126,7 +150,7 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
             }
         }
 
-        var candidates = fileFormatProviders
+        var candidates = providers
             .Where(capability => capability.SupportedFormat.Extensions.Any(extension => MatchesExtension(fileName, extension)))
             .OrderByDescending(capability =>
                 capability.SupportedFormat.Extensions.Where(extension => MatchesExtension(fileName, extension))

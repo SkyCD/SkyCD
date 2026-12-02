@@ -401,12 +401,14 @@ public sealed class McpServerHost : IAppBackgroundService, IDisposable
         Func<RequestContext<CallToolRequestParams>, CancellationToken, Task<object?>> del =
             (request, cancellationToken) => InvokeBridgeToolAsync(bridge, descriptor.Name, request, cancellationToken);
 
-        return McpServerTool.Create(del, new McpServerToolCreateOptions
+        var tool = McpServerTool.Create(del, new McpServerToolCreateOptions
         {
             Name = descriptor.Name,
             Description = descriptor.CommandPath,
             ReadOnly = false
         });
+        tool.ProtocolTool.InputSchema = JsonSerializer.SerializeToElement(descriptor.InputSchema, JsonOptions);
+        return tool;
     }
 
     private static async Task<object?> InvokeBridgeToolAsync(CliMcpBridge bridge, string toolName,

@@ -451,8 +451,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         var pluginSettings = new Dictionary<string, IReadOnlyDictionary<string, string?>>(StringComparer.OrdinalIgnoreCase);
         var deferredSettings = new List<OptionsSettingCategory>();
         if (!await PreparePluginSettingsAsync(pluginSettings, deferredSettings) || disposed) return;
-        if (!SavePluginSettings(pluginSettings)) return;
-        if (!CommitDeferredPluginSettings(deferredSettings)) return;
+        if (!SavePluginSettings(pluginSettings, () => CommitDeferredPluginSettings(deferredSettings))) return;
         if (GetChangedToolbarLayouts() is { Count: > 0 } toolbarLayouts)
         {
             ToolbarLayoutApplied?.Invoke(this, new ToolbarLayoutAppliedEventArgs { Layouts = toolbarLayouts });

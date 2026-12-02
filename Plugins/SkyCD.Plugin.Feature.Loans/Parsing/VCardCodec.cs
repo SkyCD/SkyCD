@@ -331,14 +331,14 @@ public static class VCardCodec
                 : new Organization(contact.Company, null, null)
         };
 
-        if (!string.IsNullOrWhiteSpace(contact.Phone))
+        foreach (var number in contact.Phone.Split(", ", StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
         {
-            card.PhoneNumbers.Add(new TelephoneNumber(contact.Phone, TelephoneNumberType.Voice));
+            card.PhoneNumbers.Add(new TelephoneNumber(number, TelephoneNumberType.Voice));
         }
 
-        if (!string.IsNullOrWhiteSpace(contact.Fax))
+        foreach (var number in contact.Fax.Split(", ", StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
         {
-            card.PhoneNumbers.Add(new TelephoneNumber(contact.Fax, TelephoneNumberType.Fax));
+            card.PhoneNumbers.Add(new TelephoneNumber(number, TelephoneNumberType.Fax));
         }
 
         foreach (var email in GetEmailValues(contact.Email))
@@ -393,7 +393,7 @@ public static class VCardCodec
             return string.Empty;
         }
 
-        return Join([value.HonorificPrefix, value.GivenName, value.FamilyName, value.HonorificSuffix], " ");
+        return Join([value.HonorificPrefix, value.GivenName, value.AdditionalNames, value.FamilyName, value.HonorificSuffix], " ");
     }
 
     private static string FormatAddress(Address address) =>
