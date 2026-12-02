@@ -1,6 +1,12 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
+using Avalonia.Automation.Peers;
+using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Couchbase.Lite;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
@@ -23,8 +29,11 @@ namespace SkyCD.UI.Tests;
 /// </summary>
 public sealed class OptionsContributedPageLayoutTests
 {
-    [AvaloniaFact]
-    public async Task LoansContactsPage_RendersTheManagerAndAcceptsVerbatimSettings()
+    [AvaloniaTheory]
+    [InlineData(1.0)]
+    [InlineData(1.5)]
+    [InlineData(2.0)]
+    public async Task LoansContactsPage_RendersTheManagerAndAcceptsVerbatimSettings(double scaling)
     {
         using var workspace = new TestWorkspace();
         using var database = new Database("options-contacts", new DatabaseConfiguration { Directory = workspace.Root });
@@ -53,6 +62,43 @@ public sealed class OptionsContributedPageLayoutTests
         contacts.AddContactCommand.Execute(null);
         Assert.Empty(contacts.Error);
         Assert.Single(contacts.Contacts);
+
+        const string localizationNamespace = "plugins.skycd.loans";
+        const string contactName = "Živilė Example — a deliberately long contact name for the catalog fixture";
+        LocalizationService.Current.Register(localizationNamespace, plugin);
+        var window = new Window { Width = 430, Height = 440, Content = view };
+        try
+        {
+            contacts.ContactName = contactName;
+            contacts.SaveContactCommand.Execute(null);
+            Assert.Empty(contacts.Error);
+            window.Show();
+            window.SetRenderScaling(scaling);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(scaling, window.RenderScaling);
+
+            var list = view.FindControl<ListBox>("PART_ContactList")!;
+            var row = Assert.IsType<ListBoxItem>(list.ContainerFromIndex(0));
+            Assert.Equal(contactName, ControlAutomationPeer.CreatePeerForElement(row).GetName());
+            var fields = view.GetVisualDescendants().OfType<TextBox>().ToArray();
+            Assert.Equal(11, fields.Length);
+            Assert.All(fields, field =>
+                Assert.False(string.IsNullOrWhiteSpace(ControlAutomationPeer.CreatePeerForElement(field).GetName())));
+            var nameField = Assert.Single(fields, field => field.Text == contactName);
+            Assert.Equal(LocalizationService.Current.Get(UiKeys.NameLabel),
+                ControlAutomationPeer.CreatePeerForElement(nameField).GetName());
+
+            var tabs = Assert.Single(view.GetVisualDescendants().OfType<TabControl>());
+            tabs.SelectedIndex = 1;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(), label =>
+                label.IsEffectivelyVisible && label.Text == LocalizationService.Current.Get(LoansKeys.NoLentItems));
+        }
+        finally
+        {
+            window.Close();
+            LocalizationService.Current.Unregister(localizationNamespace);
+        }
 
         var result = await page.AcceptAsync();
 
