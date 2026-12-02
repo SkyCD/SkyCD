@@ -6,6 +6,16 @@ using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
 using Couchbase.Lite;
+using Microsoft.Extensions.Logging.Abstractions;
+using SkyCD.App.PluginHost;
+using SkyCD.Couchbase;
+using SkyCD.Plugin.Feature.Split.Models;
+using SkyCD.Plugin.Feature.Split.Parsing;
+using SkyCD.Plugin.Runtime.Discovery;
+using SkyCD.Plugin.Runtime.Documents;
+using SkyCD.Plugin.Runtime.Factories;
+using SkyCD.Plugin.Runtime.Managers;
+using SkyCD.Presentation.Catalog;
 using SkyCD.App.Views;
 using SkyCD.Couchbase.Mapping;
 using SkyCD.Documents;
@@ -26,6 +36,67 @@ namespace SkyCD.App.Tests;
 
 public sealed class CatalogImportTests
 {
+    [Theory]
+    [InlineData("skycd-json", ".json")]
+    [InlineData("legacy-ascd", ".ascd")]
+    public async Task StructuredSplitReopensWhitespaceOnlyFolderAndFileIntoFreshCatalog(
+        string formatId, string extension)
+    {
+        using var workspace = new TestWorkspace();
+        using var sourceManager = new DatabaseManager();
+        using var sourceDatabase = sourceManager.Connect("default", workspace.GetPath("source"));
+        var repositories = new RepositoryManager(sourceManager);
+        var source = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
+        var folder = new CatalogDocument { Id = "folder", Name = " ", Type = CatalogDocumentType.Folder };
+        var file = new CatalogDocument { Id = "file", Name = "\t", ParentId = folder.Id, Size = 24 };
+        source.Save(folder.Id, folder);
+        source.Save(file.Id, file);
+
+        var formats = new FileFormatManager([new JsonCatalogPlugin(), new LegacyAscdPlugin()]);
+        var state = new OpenCatalogState();
+        state.Attach(source);
+        var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
+            repositories.For<PluginDocument>());
+        var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
+        var entries = await new CatalogApiAdapter(state).GetEntriesAsync();
+        var result = await new SplitPlanner(host).SplitAsync(entries, new SplitRequest
+        {
+            SourceName = "source",
+            FormatId = formatId,
+            FileNamePattern = "part {n}" + extension,
+            OutputFolder = workspace.Root,
+            MaxEntriesPerPart = 2
+        }, _ => throw new InvalidOperationException("The selected format can preserve both entries in one part."));
+
+        var part = Assert.Single(result.Parts);
+        Assert.Equal(2, part.EntryCount);
+        var opened = await new CatalogLoadService(formats).LoadAsync(part.Path,
+            (payload, _) => Extract(payload!), new Progress<int>(_ => { }));
+
+        Assert.Equal(2, opened.Count);
+        var restoredFolder = Assert.Single(opened, entry => entry.Id == folder.Id);
+        var restoredFile = Assert.Single(opened, entry => entry.Id == file.Id);
+        Assert.Equal(" ", restoredFolder.Name);
+        Assert.Equal("\t", restoredFile.Name);
+        Assert.Equal(restoredFolder.Id, restoredFile.ParentId);
+        Persist(opened);
+    }
+
+    [Fact]
+    public void RowImportStillSkipsEmptyMissingAndNullNames()
+    {
+        var documents = Extract(new List<Dictionary<string, object?>>
+        {
+            new() { ["id"] = "missing" },
+            new() { ["id"] = "null", ["name"] = null },
+            new() { ["id"] = "empty", ["name"] = string.Empty },
+            new() { ["id"] = "named", ["name"] = "report" }
+        });
+
+        Assert.Equal("named", Assert.Single(documents).Id);
+    }
+
     [Theory]
     [InlineData("binary-sample.scd")]
     [InlineData("text-sample.scd")]
@@ -185,7 +256,8 @@ public sealed class CatalogImportTests
             [
               {"id":"archive","kind":"file","name":"Bundle.zip","childrenCount":7},
               {"parentId":"archive","kind":"file","name":"Generated.txt"},
-              {"id":"discarded","parentId":"archive","kind":"file","name":" "},
+              {"id":"whitespace","parentId":"archive","kind":"file","name":" "},
+              {"id":"discarded","parentId":"archive","kind":"file","name":""},
               {"id":"orphan","parentId":"discarded","kind":"file","name":"Orphan.txt"},
               {"id":"self","parentId":"self","kind":"file","name":"Self.zip","childrenCount":3}
             ]
@@ -193,8 +265,9 @@ public sealed class CatalogImportTests
 
         var entries = Extract(json.RootElement);
 
-        Assert.Equal(4, entries.Count);
-        Assert.Equal(1L, Assert.Single(entries, entry => entry.Id == "archive").ChildrenCount);
+        Assert.Equal(5, entries.Count);
+        Assert.Equal(2L, Assert.Single(entries, entry => entry.Id == "archive").ChildrenCount);
+        Assert.Equal(" ", Assert.Single(entries, entry => entry.Id == "whitespace").Name);
         var generated = Assert.Single(entries, entry => entry.Name == "Generated.txt");
         Assert.StartsWith("doc-", generated.Id, StringComparison.Ordinal);
         Assert.Equal("archive", generated.ParentId);
