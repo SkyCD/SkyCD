@@ -56,10 +56,12 @@ public sealed class LegacyAscdHistoricalPropertiesTests
     }
 
     [Theory]
-    [InlineData("""{"same":1,"same":2}""")]
-    [InlineData("""{"nested":{"same":1,"same":2}}""")]
-    [InlineData("""{"items":[{"same":1,"same":2}]}""")]
-    public async Task DuplicateHistoricalKeysFailBeforeTheDesktopImportCallback(string properties)
+    [InlineData("""{"same":1,"same":2}""", "en", "Line 3: The historical ASCD properties contain a duplicate key 'same'.")]
+    [InlineData("""{"nested":{"same":1,"same":2}}""", "en", "Line 3: The historical ASCD properties contain a duplicate key 'same'.")]
+    [InlineData("""{"items":[{"same":1,"same":2}]}""", "en", "Line 3: The historical ASCD properties contain a duplicate key 'same'.")]
+    [InlineData("""{"same":1,"same":2}""", "lt", "Eilutė 3: Istorinio ASCD įrašo savybėse kartojasi raktas „same“.")]
+    public async Task DuplicateHistoricalKeysFailBeforeTheDesktopImportCallback(
+        string properties, string cultureName, string expected)
     {
         using var workspace = new TestWorkspace();
         var input = workspace.GetPath("duplicate.ascd");
@@ -68,15 +70,93 @@ public sealed class LegacyAscdHistoricalPropertiesTests
             $$$"""{"id":"bad","name":"Duplicate row","properties":{{{properties}}}}""");
         var formats = new FileFormatManager([new LegacyAscdPlugin()]);
         var importStarted = false;
-        var error = await Assert.ThrowsAsync<FileFormatReadFailedException>(() =>
-            new CatalogLoadService(formats).LoadAsync(input, (payload, _) =>
+        var previousCulture = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(cultureName);
+            var error = await Assert.ThrowsAsync<FileFormatReadFailedException>(() =>
+                new CatalogLoadService(formats).LoadAsync(input, (payload, _) =>
+                {
+                    importStarted = true;
+                    return CatalogImportTests.Extract(payload!);
+                }, new Progress<int>()));
+            Assert.Contains(expected, error.Message);
+            Assert.False(importStarted);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previousCulture;
+        }
+    }
+
+    [Theory]
+    [InlineData("en", "{", "Line 2: Invalid JSON record.")]
+    [InlineData("lt", "{", "Eilutė 2: Netinkamas JSON įrašas.")]
+    [InlineData("en", """{"id":"bad","name":"Bad row","properties":{"number":1.00000000000000000000000000001}}""",
+        "Line 2: The historical ASCD property 'number' cannot be represented without data loss.")]
+    [InlineData("lt", """{"id":"bad","name":"Bad row","properties":{"number":1.00000000000000000000000000001}}""",
+        "Eilutė 2: Istorinio ASCD įrašo savybės „number“ negalima perteikti neprarandant duomenų.")]
+    public async Task HistoricalReadFailurePreservesTheLineAndLocalizesTheReason(
+        string cultureName, string record, string expected)
+    {
+        using var workspace = new TestWorkspace();
+        var input = workspace.GetPath("invalid.ascd");
+        await WriteCatalogAsync(input, record);
+        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var previousCulture = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(cultureName);
+            var error = await Assert.ThrowsAsync<FileFormatReadFailedException>(() =>
+                new CatalogLoadService(formats).LoadAsync(input,
+                    (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>()));
+            Assert.Contains(expected, error.Message);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previousCulture;
+        }
+    }
+
+    [Fact]
+    public async Task ReadProgressFailureIsNotReportedAsAnInvalidHistoricalRecord()
+    {
+        using var workspace = new TestWorkspace();
+        var input = workspace.GetPath("valid.ascd");
+        await WriteCatalogAsync(input, """{"id":"good","name":"Valid row","properties":{"Tag":true}}""");
+        await using var stream = File.OpenRead(input);
+        var previousCulture = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("lt");
+            const string progressError = "The read progress callback failed.";
+            var progress = new FailingReadProgress(progressError);
+            var result = await new LegacyAscdPlugin().ReadAsync(new FileFormatReadRequest
             {
-                importStarted = true;
-                return CatalogImportTests.Extract(payload!);
-            }, new Progress<int>()));
-        Assert.Contains("Line 3:", error.Message);
-        Assert.Contains("duplicate key 'same'", error.Message);
-        Assert.False(importStarted);
+                FormatId = "legacy-ascd",
+                FileName = input,
+                Source = stream,
+                Progress = progress
+            });
+            Assert.False(result.Success);
+            Assert.Equal(1, progress.ReportCount);
+            Assert.Equal(progressError, result.Error);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previousCulture;
+        }
+    }
+
+    private sealed class FailingReadProgress(string message) : IProgress<int>
+    {
+        public int ReportCount { get; private set; }
+
+        public void Report(int value)
+        {
+            ReportCount++;
+            throw new InvalidOperationException(message);
+        }
     }
 
     [Theory]
@@ -501,6 +581,92 @@ public sealed class LegacyAscdHistoricalPropertiesTests
         Assert.DoesNotContain(rows, row => row.Name.Equals("Unused", StringComparison.OrdinalIgnoreCase));
         var needed = Assert.Single(rows, row => row.Name == "Needed");
         Assert.Equal(needed.Id, Assert.Single(rows, row => row.Id == "file").ParentId);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MixedPathTerminalsRetainExplicitParentsAndPruneUnusedScaffolding(bool rewrite)
+    {
+        using var workspace = new TestWorkspace();
+        var input = workspace.GetPath("explicit-parent.ascd");
+        await WriteCatalogAsync(input,
+            """{"id":"archive","name":"Real archive.zip","kind":"File","properties":{"label":"owner"}}""",
+            """{"id":"child","parentId":"archive","fullPath":"Virtual/child.txt","properties":{"label":"child"}}""",
+            """{"parentId":"archive","fullPath":"Elsewhere/second.txt","size":12}""");
+        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        if (rewrite)
+        {
+            await using var stream = File.OpenRead(input);
+            var original = await formats.ReadAsync(new FileFormatReadRequest
+            {
+                FormatId = "legacy-ascd",
+                FileName = Path.GetFileName(input),
+                Source = stream
+            });
+            Assert.True(original.Success, original.Error);
+            input = workspace.GetPath("rewritten-parents.ascd");
+            await formats.WriteFileAsync("legacy-ascd", input, original.Payload!);
+        }
+
+        var rows = await new CatalogLoadService(formats).LoadAsync(input,
+            (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>());
+        var archive = Assert.Single(rows, row => row.Id == "archive");
+        Assert.Equal(2L, archive.ChildrenCount);
+        var child = Assert.Single(rows, row => row.Id == "child");
+        Assert.Equal(archive.Id, child.ParentId);
+        Assert.Equal("child", child.Properties["label"]);
+        Assert.Equal(archive.Id, Assert.Single(rows, row => row.Name == "second.txt").ParentId);
+        Assert.DoesNotContain(rows, row => row.Name is "Virtual" or "Elsewhere" or "Library");
+    }
+
+    [Theory]
+    [InlineData("missing", "parent entry is missing")]
+    [InlineData("self", "parent links form a cycle")]
+    [InlineData("cycle", "parent links form a cycle")]
+    [InlineData("path-conflict", "full path identifies a different recorded parent")]
+    [InlineData("non-container", "parent is a network resource")]
+    public async Task MixedPathTerminalRejectsInvalidExplicitParentsBeforeReplacement(string scenario, string detail)
+    {
+        using var workspace = new TestWorkspace();
+        var input = workspace.GetPath("invalid-parent.ascd");
+        string[] records = scenario switch
+        {
+            "missing" => [
+                """{"id":"unrelated","name":"Unrelated","properties":{"typed":true}}""",
+                """{"id":"leaf","parentId":"absent","fullPath":"child.txt"}"""
+            ],
+            "self" => [
+                """{"id":"unrelated","name":"Unrelated","properties":{"typed":true}}""",
+                """{"id":"leaf","parentId":"leaf","fullPath":"child.txt"}"""
+            ],
+            "cycle" => [
+                """{"id":"parent","parentId":"leaf","name":"Archive.zip","properties":{"typed":true}}""",
+                """{"id":"leaf","parentId":"parent","fullPath":"child.txt"}"""
+            ],
+            "path-conflict" => [
+                """{"id":"parent","name":"Archive.zip","properties":{"typed":true}}""",
+                """{"id":"actual","kind":"Folder","fullPath":"Actual"}""",
+                """{"id":"leaf","parentId":"parent","fullPath":"Actual/child.txt"}"""
+            ],
+            _ => [
+                """{"id":"parent","type":"NetworkResource","name":"URL","properties":{"typed":true}}""",
+                """{"id":"leaf","parentId":"parent","fullPath":"child.txt"}"""
+            ]
+        };
+        await WriteCatalogAsync(input, records);
+        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var replacementStarted = false;
+        var error = await Record.ExceptionAsync(() => new CatalogLoadService(formats).LoadAsync(input, (payload, _) =>
+        {
+            var entries = CatalogImportTests.Extract(payload!);
+            replacementStarted = true;
+            return entries;
+        }, new Progress<int>()));
+        var underlying = Assert.IsType<InvalidHistoricalAscdParentException>(
+            Assert.IsAssignableFrom<Exception>(error).GetBaseException());
+        Assert.Contains(detail, underlying.Message);
+        Assert.False(replacementStarted);
     }
 
     private static void AssertProperties(IReadOnlyList<CatalogDocument> entries)

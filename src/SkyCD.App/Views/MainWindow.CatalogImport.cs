@@ -273,10 +273,12 @@ public partial class MainWindow
                 properties["StatusName"] = status;
             }
 
+            var sourceParentId = ReadString(row, "parentId");
             paths.Add(entry with
             {
                 Properties = properties,
                 SourceId = allHavePaths ? null : sourceId,
+                SourceParentId = allHavePaths || sourceParentId is "" or "-1" ? null : sourceParentId,
                 Status = string.IsNullOrEmpty(status) ? null : status,
                 ContentsState = ReadContentsState(row, properties)
             });
@@ -287,9 +289,9 @@ public partial class MainWindow
         if (paths.Count > 0)
         {
             var matchedAnchorIds = new HashSet<string>(StringComparer.Ordinal);
-            var pathTerminalIds = new HashSet<string>(StringComparer.Ordinal);
+            var pathTerminalParents = new Dictionary<string, string?>(StringComparer.Ordinal);
             var projectedIds = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var document in BuildEntriesFromPaths(paths, pathTerminalIds, anchors, matchedAnchorIds))
+            foreach (var document in BuildEntriesFromPaths(paths, pathTerminalParents, anchors, matchedAnchorIds))
             {
                 if (!projectedIds.Add(document.Id))
                 {
@@ -317,7 +319,8 @@ public partial class MainWindow
                 }
             }
 
-            retainedIds.UnionWith(pathTerminalIds);
+            ApplyHistoricalAscdPathParents(entries, pathTerminalParents);
+            retainedIds.UnionWith(pathTerminalParents.Keys);
         }
 
         if (allHavePaths || paths.Count == 0)
@@ -352,6 +355,67 @@ public partial class MainWindow
                 ? CopyImportedDocument(document, document.Id, document.ParentId, count)
                 : document;
         }).ToArray();
+    }
+
+    private static void ApplyHistoricalAscdPathParents(
+        Dictionary<string, CatalogDocument> entries, IReadOnlyDictionary<string, string?> pathTerminalParents)
+    {
+        foreach (var (id, requestedParent) in pathTerminalParents)
+        {
+            if (requestedParent is not { Length: > 0 } parentId)
+            {
+                continue;
+            }
+
+            var entry = entries[id];
+            if (!entries.TryGetValue(parentId, out var parent))
+            {
+                throw new InvalidHistoricalAscdParentException(id, parentId, InvalidHistoricalAscdParentException.Missing);
+            }
+
+            if (parent.Type == CatalogDocumentType.NetworkResource)
+            {
+                throw new InvalidHistoricalAscdParentException(id, parentId, InvalidHistoricalAscdParentException.NotContainer);
+            }
+
+            if (entry.ParentId is { } pathParent && !pathParent.Equals(parentId, StringComparison.Ordinal) &&
+                pathTerminalParents.ContainsKey(pathParent))
+            {
+                throw new InvalidHistoricalAscdParentException(id, parentId, InvalidHistoricalAscdParentException.PathConflict);
+            }
+
+            // An explicit parent can replace synthetic scaffolding created by the path.
+            entries[id] = CopyImportedDocument(entry, id, parentId, entry.ChildrenCount);
+        }
+
+        // Check cycles and missing ancestors only on chains with an explicit historical path parent.
+        var validated = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (id, requestedParent) in pathTerminalParents)
+        {
+            if (requestedParent is null)
+            {
+                continue;
+            }
+
+            var chain = new HashSet<string>(StringComparer.Ordinal);
+            string? currentId = id;
+            while (currentId is not null && !validated.Contains(currentId))
+            {
+                if (!chain.Add(currentId))
+                {
+                    throw new InvalidHistoricalAscdParentException(id, requestedParent, InvalidHistoricalAscdParentException.Cycle);
+                }
+
+                if (!entries.TryGetValue(currentId, out var current))
+                {
+                    throw new InvalidHistoricalAscdParentException(id, currentId, InvalidHistoricalAscdParentException.Missing);
+                }
+
+                currentId = current.ParentId;
+            }
+
+            validated.UnionWith(chain);
+        }
     }
 
     private static bool IsHistoricalAscdDirectory(Dictionary<string, object?> row)
@@ -546,7 +610,7 @@ public partial class MainWindow
     }
 
     private static IReadOnlyList<CatalogDocument> BuildEntriesFromPaths(IReadOnlyList<PathEntry> pathEntries,
-        ISet<string>? ownedEntryIds = null, IReadOnlyList<PathEntry>? anchors = null, ISet<string>? matchedAnchorIds = null)
+        IDictionary<string, string?>? ownedParents = null, IReadOnlyList<PathEntry>? anchors = null, ISet<string>? matchedAnchorIds = null)
     {
         var entries = new Dictionary<string, CatalogDocument>(StringComparer.Ordinal);
         var rootId = "library";
@@ -560,7 +624,7 @@ public partial class MainWindow
             ChildrenCount = 0
         };
 
-        var ownedTerminals = new Dictionary<string, (string? SourceId, bool HasMetadata)>(StringComparer.Ordinal);
+        var ownedTerminals = new Dictionary<string, (string? SourceId, string? SourceParentId, bool HasMetadata)>(StringComparer.Ordinal);
         foreach (var pathEntry in pathEntries
                      .OrderBy(static entry => entry.IsHttps ? 0 : 1)
                      .ThenBy(static entry => entry.Domain, StringComparer.OrdinalIgnoreCase)
@@ -652,7 +716,7 @@ public partial class MainWindow
                     continue;
                 }
 
-                if (!ownedTerminals.TryAdd(id, (anchor.SourceId, HasMetadata: true)))
+                if (!ownedTerminals.TryAdd(id, (anchor.SourceId, SourceParentId: null, HasMetadata: true)))
                 {
                     throw new DuplicateHistoricalAscdPathException(anchor.Path);
                 }
@@ -661,11 +725,15 @@ public partial class MainWindow
             }
         }
 
-        if (ownedEntryIds is not null)
+        if (ownedParents is not null)
         {
-            foreach (var id in ownedTerminals.Keys)
+            foreach (var (pathId, terminal) in ownedTerminals)
             {
-                ownedEntryIds.Add(RemapPathEntryId(id, ownedTerminals));
+                var id = RemapPathEntryId(pathId, ownedTerminals);
+                if (!ownedParents.TryAdd(id, terminal.SourceParentId))
+                {
+                    throw new DuplicateCatalogEntryIdException(id);
+                }
             }
         }
 
@@ -721,14 +789,14 @@ public partial class MainWindow
         };
 
     private static bool HasHistoricalPathMetadata(PathEntry entry) =>
-        entry.Properties is { Count: > 0 } || !string.IsNullOrWhiteSpace(entry.SourceId) ||
+        entry.Properties is { Count: > 0 } || !string.IsNullOrWhiteSpace(entry.SourceId) || entry.SourceParentId is not null ||
         !string.IsNullOrWhiteSpace(entry.Icon) || entry.ContentsState != CatalogContentsState.Known;
 
     private static bool RegisterHistoricalPathTerminal(
-        Dictionary<string, (string? SourceId, bool HasMetadata)> terminals, string id, PathEntry entry)
+        Dictionary<string, (string? SourceId, string? SourceParentId, bool HasMetadata)> terminals, string id, PathEntry entry)
     {
         var hasMetadata = HasHistoricalPathMetadata(entry);
-        if (terminals.TryAdd(id, (entry.SourceId, hasMetadata)))
+        if (terminals.TryAdd(id, (entry.SourceId, entry.SourceParentId, hasMetadata)))
         {
             return true;
         }
@@ -743,11 +811,11 @@ public partial class MainWindow
     }
 
     private static string RemapPathEntryId(string id,
-        IReadOnlyDictionary<string, (string? SourceId, bool HasMetadata)> ownedTerminals) =>
+        IReadOnlyDictionary<string, (string? SourceId, string? SourceParentId, bool HasMetadata)> ownedTerminals) =>
         ownedTerminals.TryGetValue(id, out var terminal) && terminal.SourceId is { Length: > 0 } sourceId ? sourceId : id;
 
     private static void BuildHttpsEntry(IDictionary<string, CatalogDocument> entries, string rootId, PathEntry pathEntry,
-        Dictionary<string, (string? SourceId, bool HasMetadata)> ownedTerminals)
+        Dictionary<string, (string? SourceId, string? SourceParentId, bool HasMetadata)> ownedTerminals)
     {
         if (string.IsNullOrWhiteSpace(pathEntry.Domain))
         {
@@ -873,5 +941,5 @@ public partial class MainWindow
 
     private sealed record PathEntry(string Path, long Size, bool IsHttps, string? Domain, bool IsDirectory, string? Icon = null,
         PropertiesCollection? Properties = null, string? SourceId = null, string? Status = null,
-        CatalogContentsState ContentsState = CatalogContentsState.Known);
+        CatalogContentsState ContentsState = CatalogContentsState.Known, string? SourceParentId = null);
 }
