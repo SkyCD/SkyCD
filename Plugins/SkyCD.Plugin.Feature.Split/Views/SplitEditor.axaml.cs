@@ -67,6 +67,21 @@ public partial class SplitEditor : UserControl
         }
     }
 
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        if (this.TryFindResource("SkyWizardCompactWidth", out var resource) && resource is double compactWidth)
+        {
+            var compact = e.NewSize.Width < compactWidth;
+            BrandColumn.IsVisible = !compact;
+            OutputFolderFields.Classes.Set("stacked", compact);
+            Grid.SetColumnSpan(OutputFolderInput, compact ? 2 : 1);
+            Grid.SetColumnSpan(OutputFolderBrowse, compact ? 2 : 1);
+            Grid.SetColumn(OutputFolderBrowse, compact ? 0 : 1);
+            Grid.SetRow(OutputFolderBrowse, compact ? 1 : 0);
+        }
+    }
+
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);

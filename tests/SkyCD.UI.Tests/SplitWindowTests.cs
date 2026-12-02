@@ -203,6 +203,129 @@ public sealed class SplitWindowTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData("en")]
+    [InlineData("lt")]
+    public async Task HostedFormKeepsLabelsAndInputsUsableAtNarrowWidths(string cultureName)
+    {
+        const string localizationNamespace = "plugins.SkyCD.Plugin.Feature.Split";
+        using var workspace = new TestWorkspace();
+        var viewModel = new SplitDialogViewModel("catalog", 12, workspace.CreateDirectory(new string('a', 100)),
+            [new SplitFormatOption("json", "JSON", "json", [".json"])], "json",
+            (_, _, _) => Task.FromResult(new SplitResult([], 0)));
+        var editor = new SplitEditor { DataContext = viewModel };
+        var owner = new Window();
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        localization.Register(localizationNamespace, new SplitPlugin());
+        owner.Show();
+        try
+        {
+            localization.SetCulture(CultureInfo.GetCultureInfo(cultureName));
+            var host = new AvaloniaHostDialogApi(() => owner);
+            var showing = host.ShowAsync(new HostWindowRequest("Split", 480, 340, () => editor));
+            Dispatcher.UIThread.RunJobs();
+            var window = Assert.IsType<Window>(TopLevel.GetTopLevel(editor));
+            var brand = Assert.Single(editor.GetVisualDescendants().OfType<WizardBrandPanel>());
+            var entries = editor.FindControl<TextBox>("EntriesInput")!;
+            var size = editor.FindControl<TextBox>("SizeInput")!;
+            var units = editor.FindControl<ComboBox>("SizeUnitPicker")!;
+            var format = editor.FindControl<ComboBox>("FormatPicker")!;
+            var folder = editor.FindControl<TextBox>("OutputFolderInput")!;
+            var pattern = editor.FindControl<TextBox>("PatternInput")!;
+
+            foreach (var width in new[] { 480, 300, 280, 240, 480 })
+            {
+                window.Width = width;
+                window.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(width, window.ClientSize.Width, 0);
+                Assert.Equal(width == 480, brand.IsEffectivelyVisible);
+                AssertField(entries, SplitKeys.EntriesPerPart);
+                AssertField(size, SplitKeys.PartSize);
+                Assert.Equal(localization.Get(SplitKeys.PartSizeUnit), AutomationProperties.GetName(units));
+                AssertFitsHorizontally(units);
+
+                viewModel.NextCommand.Execute(null);
+                Dispatcher.UIThread.RunJobs();
+                var browse = Assert.Single(editor.GetVisualDescendants().OfType<Button>(), button =>
+                    button.IsEffectivelyVisible && Equals(button.Content, localization.Get(UiKeys.Browse)));
+                AssertField(format, SplitKeys.SavingFormat);
+                AssertField(folder, SplitKeys.OutputFolder);
+                AssertField(pattern, SplitKeys.FileNamePattern);
+                AssertFitsHorizontally(browse);
+                if (width != 480)
+                {
+                    var folderBottom = folder.TranslatePoint(new Point(0, folder.Bounds.Height), window)!.Value.Y;
+                    var browseTop = browse.TranslatePoint(default, window)!.Value.Y;
+                    Assert.True(browseTop >= folderBottom, "Browse should sit below the full-width folder field.");
+                }
+
+                if (width == 240)
+                {
+                    Assert.Same(format, window.FocusManager?.GetFocusedElement());
+                    Tab();
+                    Assert.Same(folder, window.FocusManager?.GetFocusedElement());
+                    Tab();
+                    Assert.Same(browse, window.FocusManager?.GetFocusedElement());
+                    Tab();
+                    Assert.Same(pattern, window.FocusManager?.GetFocusedElement());
+                    pattern.Text = "bad.json";
+                    await viewModel.SplitCommand.ExecuteAsync(null);
+                    Dispatcher.UIThread.RunJobs();
+                    Assert.Same(pattern, window.FocusManager?.GetFocusedElement());
+                    Assert.NotEmpty(viewModel.ErrorText);
+                    Assert.StartsWith(viewModel.ErrorText, ControlAutomationPeer.CreatePeerForElement(pattern).GetHelpText());
+                    AssertField(pattern, SplitKeys.FileNamePattern);
+                    var error = Assert.Single(editor.GetVisualDescendants().OfType<TextBlock>(), label =>
+                        label.IsEffectivelyVisible && label.Text == viewModel.ErrorText);
+                    AssertFitsHorizontally(error);
+                    pattern.Text = "part #N.json";
+                }
+
+                viewModel.BackCommand.Execute(null);
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            window.Close();
+            await showing.WaitAsync(TimeSpan.FromSeconds(5));
+
+            void AssertField(Control control, string labelKey)
+            {
+                var name = localization.Get(labelKey);
+                Assert.Equal(name, AutomationProperties.GetName(control));
+                Assert.True(control.Bounds.Width >= 80, $"Field '{name}' is only {control.Bounds.Width} pixels wide at {window.ClientSize.Width} pixels.");
+                AssertFitsHorizontally(control);
+                var label = Assert.Single(editor.GetVisualDescendants().OfType<TextBlock>(), text =>
+                    text.IsEffectivelyVisible && text.Text == name);
+                Assert.True(label.TextLayout.Width <= label.Bounds.Width + 1, $"Label '{name}' overflows.");
+                AssertFitsHorizontally(label);
+            }
+
+            void AssertFitsHorizontally(Control control)
+            {
+                Assert.True(control.IsEffectivelyVisible);
+                var left = control.TranslatePoint(default, window)!.Value.X;
+                var right = control.TranslatePoint(new Point(control.Bounds.Width, 0), window)!.Value.X;
+                Assert.InRange(left, 0, right);
+                Assert.InRange(right, left, window.ClientSize.Width);
+            }
+
+            void Tab()
+            {
+                window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+                window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+                Dispatcher.UIThread.RunJobs();
+            }
+        }
+        finally
+        {
+            owner.Close();
+            localization.SetCulture(previousCulture);
+            localization.Unregister(localizationNamespace);
+        }
+    }
+
     private static void PressEnter(Window window)
     {
         window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
