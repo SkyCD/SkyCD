@@ -112,60 +112,56 @@ public partial class SplitEditor : UserControl
         }
 
         var topLevel = TopLevel.GetTopLevel(this);
-        var picker = topLevel?.StorageProvider;
-        if (topLevel is null || picker is null)
-        {
-            return;
-        }
-
         var originalFolder = viewModel.OutputFolder;
-        bool IsCurrent() => ReferenceEquals(hostWindow, topLevel) && topLevel.IsVisible &&
+        bool IsCurrent() => ReferenceEquals(hostWindow, topLevel) && topLevel is { IsVisible: true } &&
                             ReferenceEquals(DataContext, viewModel) && viewModel.IsOutputStep && !viewModel.IsBusy &&
                             viewModel.OutputFolder == originalFolder;
 
         isPickingFolder = true;
-        IStorageFolder? suggestedStartLocation = null;
         try
         {
-            suggestedStartLocation = await SuggestedFolderLocator.FindAsync(viewModel.OutputFolder,
-                picker.TryGetFolderFromPathAsync);
-            if (!IsCurrent()) return;
-            var folders = await picker.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            await viewModel.ChooseOutputFolderAsync(async () =>
             {
-                Title = LocalizationService.Current.Get(SplitKeys.OutputFolder),
-                AllowMultiple = false,
-                SuggestedStartLocation = suggestedStartLocation
+                var picker = topLevel?.StorageProvider;
+                if (picker is null || !picker.CanPickFolder)
+                {
+                    throw new InvalidOperationException("The folder picker is unavailable.");
+                }
+
+                var suggestedStartLocation = await SuggestedFolderLocator.FindAsync(originalFolder,
+                    picker.TryGetFolderFromPathAsync);
+                try
+                {
+                    if (!IsCurrent()) return (false, null);
+                    var folders = await picker.OpenFolderPickerAsync(new FolderPickerOpenOptions
+                    {
+                        Title = LocalizationService.Current.Get(SplitKeys.OutputFolder),
+                        AllowMultiple = false,
+                        SuggestedStartLocation = suggestedStartLocation
+                    });
+                    try
+                    {
+                        return folders.Count == 0 || !IsCurrent()
+                            ? (false, null)
+                            : (true, folders[0].TryGetLocalPath());
+                    }
+                    finally
+                    {
+                        foreach (var selectedFolder in folders)
+                        {
+                            if (!ReferenceEquals(selectedFolder, suggestedStartLocation)) selectedFolder.Dispose();
+                        }
+                    }
+                }
+                finally
+                {
+                    suggestedStartLocation?.Dispose();
+                }
             });
-            try
-            {
-                if (IsCurrent() && folders.Count > 0 &&
-                    folders[0].TryGetLocalPath() is { Length: > 0 } path)
-                {
-                    viewModel.OutputFolder = path;
-                }
-            }
-            finally
-            {
-                foreach (var folder in folders)
-                {
-                    if (!ReferenceEquals(folder, suggestedStartLocation)) folder.Dispose();
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // Canceling leaves the typed destination unchanged.
         }
         finally
         {
-            try
-            {
-                suggestedStartLocation?.Dispose();
-            }
-            finally
-            {
-                isPickingFolder = false;
-            }
+            isPickingFolder = false;
         }
     }
 
