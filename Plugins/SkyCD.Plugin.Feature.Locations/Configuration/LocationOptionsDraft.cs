@@ -7,11 +7,12 @@ using SkyCD.UI.Configuration;
 namespace SkyCD.Plugin.Feature.Locations.Configuration;
 
 /// <summary>Keeps the Locations Options page's operations local until the host accepts them.</summary>
-internal sealed class LocationOptionsDraft(ILocationApi api) : ILocationApi
+internal sealed class LocationOptionsDraft(ILocationApi api) : ILocationApi, ILocationGeographyApi
 {
     private readonly Dictionary<string, CatalogLocationInfo> locations = api.GetLocations()
         .ToDictionary(static location => location.Id, StringComparer.Ordinal);
     private readonly Action<Action>? commitBatch = (api as ILocationEditBatch)?.CaptureLocationEditBatch();
+    private readonly Dictionary<string, LocationGeography?> geography = SnapshotGeography(api);
     private readonly List<Action<Dictionary<string, string>>> edits = [];
 
     public event EventHandler? Changed
@@ -47,6 +48,7 @@ internal sealed class LocationOptionsDraft(ILocationApi api) : ILocationApi
     {
         _ = GetLocation(locationId);
         locations.Remove(locationId);
+        geography.Remove(locationId);
         edits.Add(ids => api.DeleteLocation(ids.GetValueOrDefault(locationId, locationId)));
     }
 
@@ -56,6 +58,7 @@ internal sealed class LocationOptionsDraft(ILocationApi api) : ILocationApi
         var source = GetLocation(sourceLocationId);
         var target = GetLocation(targetLocationId);
         locations.Remove(sourceLocationId);
+        geography.Remove(sourceLocationId);
         locations[targetLocationId] = new CatalogLocationInfo(target.Id, target.Name,
             source.UsageCount + target.UsageCount);
         edits.Add(ids => api.MergeLocations(ids.GetValueOrDefault(sourceLocationId, sourceLocationId),
@@ -66,6 +69,31 @@ internal sealed class LocationOptionsDraft(ILocationApi api) : ILocationApi
 
     public void SetEntryLocation(string entryId, string? locationId) =>
         throw new NotSupportedException();
+
+    public LocationGeography? GetGeography(string locationId) => geography.GetValueOrDefault(locationId);
+
+    public void SetGeography(string locationId, LocationGeography? details)
+    {
+        _ = GetLocation(locationId);
+        if (GetGeography(locationId) == details)
+        {
+            return;
+        }
+
+        if (api is not ILocationGeographyApi geographicApi)
+        {
+            throw new LocationApiCatalogUnavailableException();
+        }
+
+        geography[locationId] = details;
+        edits.Add(ids => geographicApi.SetGeography(ids.GetValueOrDefault(locationId, locationId), details));
+    }
+
+    private static Dictionary<string, LocationGeography?> SnapshotGeography(ILocationApi api) =>
+        api is ILocationGeographyApi geographicApi
+            ? api.GetLocations().ToDictionary(location => location.Id,
+                location => geographicApi.GetGeography(location.Id), StringComparer.Ordinal)
+            : new(StringComparer.Ordinal);
 
     public void Apply()
     {

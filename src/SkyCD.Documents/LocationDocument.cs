@@ -9,4 +9,9 @@ public sealed class LocationDocument
     [Id] public string Id { get; set; } = string.Empty;
 
     public string Name { get; set; } = string.Empty;
+
+    public bool IsGeographic { get; set; }
+    public string? Address { get; set; }
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
 }

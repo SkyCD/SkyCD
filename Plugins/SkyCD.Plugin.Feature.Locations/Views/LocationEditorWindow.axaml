@@ -1,0 +1,53 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
+        xmlns:models="clr-namespace:SkyCD.Plugin.Feature.Locations.Models"
+        x:Class="SkyCD.Plugin.Feature.Locations.Views.LocationEditorWindow"
+        Width="480"
+        SizeToContent="Height"
+        CanResize="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="{DynamicResource SkyInsetLg}" Spacing="{DynamicResource SkySpaceSm}">
+        <Label Target="{Binding #NameInput}"
+               Content="{i18n:Translate {x:Static models:LocationsKeys.LocationName}}" />
+        <TextBox x:Name="NameInput" />
+        <CheckBox x:Name="GeographicInput"
+                  Content="{i18n:Translate {x:Static models:LocationsKeys.Geographic}}" />
+        <StackPanel x:Name="GeographicFields" Spacing="{DynamicResource SkySpaceSm}" IsVisible="False">
+            <Label Target="{Binding #AddressInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Address}}" />
+            <TextBox x:Name="AddressInput" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
+                <StackPanel>
+                    <Label Target="{Binding #LatitudeInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Latitude}}" />
+                    <TextBox x:Name="LatitudeInput" />
+                </StackPanel>
+                <StackPanel Grid.Column="1">
+                    <Label Target="{Binding #LongitudeInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Longitude}}" />
+                    <TextBox x:Name="LongitudeInput" />
+                </StackPanel>
+            </Grid>
+            <TextBlock x:Name="MapStatus" Classes="caption" TextWrapping="Wrap" />
+            <StackPanel x:Name="MapPanel" Spacing="{DynamicResource SkySpaceXs}" IsVisible="False">
+                <Viewbox Stretch="Uniform" HorizontalAlignment="Left">
+                    <Canvas Width="360" Height="180" ClipToBounds="True">
+                        <Image x:Name="MapImage" Width="360" Height="180" />
+                        <Ellipse x:Name="MapMarker" Width="12" Height="12"
+                                 Fill="{DynamicResource ThemeAccentBrush}"
+                                 Stroke="{DynamicResource ThemeForegroundBrush}" StrokeThickness="2" />
+                    </Canvas>
+                </Viewbox>
+                <TextBlock Classes="caption" Text="{i18n:Translate {x:Static models:LocationsKeys.MapAttribution}}" />
+            </StackPanel>
+            <Button x:Name="OpenMapButton" IsVisible="False" Click="OnOpenMapClicked"
+                    Content="{i18n:Translate {x:Static models:LocationsKeys.OpenStreetMap}}" />
+        </StackPanel>
+        <TextBlock x:Name="EditorError" IsVisible="False" TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource SkySpaceSm}">
+            <Button IsDefault="True" Click="OnSaveClicked"
+                    Content="{i18n:Translate {x:Static models:LocationsKeys.Save}}" />
+            <Button IsCancel="True" Click="OnCancelClicked"
+                    Content="{i18n:Translate {x:Static models:LocationsKeys.Cancel}}" />
+        </StackPanel>
+    </StackPanel>
+</Window>

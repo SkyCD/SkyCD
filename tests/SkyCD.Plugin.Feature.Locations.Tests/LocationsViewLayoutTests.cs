@@ -62,9 +62,10 @@ public sealed class LocationsViewLayoutTests
         var cells = Assert.Single(table.Descendants(Avalonia + "DataTemplate"))
             .Descendants(Avalonia + "Border").ToArray();
         Assert.Equal(2, cells.Length);
-        Assert.Equal("grid-cell editor", (string?)cells[0].Attribute("Classes"));
-        Assert.Single(cells[0].Descendants(Avalonia + "TextBox"),
-            editor => ((string?)editor.Attribute("Text"))?.Contains("{Binding EditName,", StringComparison.Ordinal) == true);
+        Assert.Equal("grid-cell", (string?)cells[0].Attribute("Classes"));
+        Assert.Empty(table.Descendants(Avalonia + "TextBox"));
+        Assert.Single(cells[0].Elements(Avalonia + "TextBlock"),
+            text => (string?)text.Attribute("Text") == "{Binding Name}");
         Assert.Equal("grid-cell last", (string?)cells[1].Attribute("Classes"));
         Assert.Single(cells[1].Elements(Avalonia + "TextBlock"),
             text => (string?)text.Attribute("Text") == "{Binding UsageText}");
