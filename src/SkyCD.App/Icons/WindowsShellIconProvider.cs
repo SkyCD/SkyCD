@@ -9,6 +9,9 @@ namespace SkyCD.App.Icons;
 
 public sealed class WindowsShellIconProvider : IFileExtensionIconProvider
 {
+    private static readonly Lazy<(int? Unassociated, int? Associated)> GenericIconIndices =
+        new(() => (GetStockIconIndex(SIID_DOCNOASSOC), GetStockIconIndex(SIID_DOCASSOC)));
+
     public static WindowsShellIconProvider Instance { get; } = new();
 
     public Bitmap? ResolveExtensionIcon(string extension)
@@ -58,6 +61,15 @@ public sealed class WindowsShellIconProvider : IFileExtensionIconProvider
 
         try
         {
+            if (isExtension)
+            {
+                var (unassociated, associated) = GenericIconIndices.Value;
+                if (psfi.iIcon == unassociated || psfi.iIcon == associated)
+                {
+                    return null;
+                }
+            }
+
             return CreateBitmapFromHIcon(psfi.hIcon);
         }
         catch
@@ -68,6 +80,14 @@ public sealed class WindowsShellIconProvider : IFileExtensionIconProvider
         {
             DestroyIcon(psfi.hIcon);
         }
+    }
+
+    private static int? GetStockIconIndex(uint stockIconId)
+    {
+        var info = new SHSTOCKICONINFO { cbSize = (uint)Marshal.SizeOf<SHSTOCKICONINFO>() };
+        return SHGetStockIconInfo(stockIconId, SHGSI_SYSICONINDEX, ref info) >= 0
+            ? info.iSysImageIndex
+            : null;
     }
 
     [SupportedOSPlatform("windows")]
@@ -179,6 +199,9 @@ public sealed class WindowsShellIconProvider : IFileExtensionIconProvider
     private const uint SHGFI_ICON = 0x000000100;
     private const uint SHGFI_SMALLICON = 0x000000001;
     private const uint SHGFI_USEFILEATTRIBUTES = 0x000000010;
+    private const uint SHGSI_SYSICONINDEX = 0x000004000;
+    private const uint SIID_DOCNOASSOC = 0;
+    private const uint SIID_DOCASSOC = 1;
     private const uint FILE_ATTRIBUTE_NORMAL = 0x00000080;
     private const uint BI_RGB = 0;
     private const uint DIB_RGB_COLORS = 0;
@@ -239,6 +262,20 @@ public sealed class WindowsShellIconProvider : IFileExtensionIconProvider
         public BITMAPINFOHEADER bmiHeader;
         public uint bmiColors;
     }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct SHSTOCKICONINFO
+    {
+        public uint cbSize;
+        public IntPtr hIcon;
+        public int iSysImageIndex;
+        public int iIcon;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string szPath;
+    }
+
+    [DllImport("shell32.dll", ExactSpelling = true)]
+    private static extern int SHGetStockIconInfo(uint siid, uint uFlags, ref SHSTOCKICONINFO psii);
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern IntPtr SHGetFileInfo(

@@ -234,6 +234,32 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
     }
 
     [Fact]
+    public void IconGlyphConverter_UsesPortableArchiveIcon_WhenThemeHasNoRarIcon()
+    {
+        LinuxFreeDesktopIconProvider.Instance.ForceEnable = true;
+        LinuxFreeDesktopIconProvider.Instance.SearchDirectories = [_testTempDir];
+
+        var document = new SkyCD.Documents.CatalogDocument
+        {
+            Id = "archive",
+            Name = "Game.RAR",
+            Type = SkyCD.Documents.Enum.CatalogDocumentType.File
+        };
+
+        var archive = Assert.IsType<WriteableBitmap>(IconGlyphConverter.Resolve(document.IconGlyph));
+        var generic = Assert.IsType<WriteableBitmap>(
+            PortableExtensionIconProvider.Instance.ResolveExtensionIcon("file"));
+
+        Assert.Same(PortableExtensionIconProvider.Instance.ResolveExtensionIcon("rar"), archive);
+        using var archivePixels = archive.Lock();
+        using var genericPixels = generic.Lock();
+        // The archive box fills the left edge of this row, where the generic document is transparent.
+        Assert.NotEqual(
+            System.Runtime.InteropServices.Marshal.ReadInt32(genericPixels.Address, 4 * genericPixels.RowBytes + 4),
+            System.Runtime.InteropServices.Marshal.ReadInt32(archivePixels.Address, 4 * archivePixels.RowBytes + 4));
+    }
+
+    [Fact]
     public void IconGlyphConverter_WithLinuxProvider_ResolvesThemeIconAndFallsBack()
     {
         var iconsDir = Path.Combine(_testTempDir, "icons");
