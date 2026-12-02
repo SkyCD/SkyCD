@@ -22,23 +22,22 @@ internal static class SuggestedFolderLocator
 
         while (!string.IsNullOrEmpty(candidate))
         {
-            if (Directory.Exists(candidate))
+            try
             {
-                try
+                // Providers can wrap paths without checking access. Probe off the UI thread,
+                // including the existence check, so a slow network share does not freeze Browse.
+                var accessible = await Task.Run(() =>
                 {
-                    // Some providers wrap a path without checking whether it can be listed.
-                    // Probe off the UI thread, then fall back to a parent if access fails.
-                    await Task.Run(() =>
-                    {
-                        using var entries = Directory.EnumerateFileSystemEntries(candidate).GetEnumerator();
-                        entries.MoveNext();
-                    });
-                    if (await resolve(candidate) is { } folder) return folder;
-                }
-                catch (Exception exception) when (exception is not OperationCanceledException)
-                {
-                    // A provider can reject an existing folder; try its parent.
-                }
+                    if (!Directory.Exists(candidate)) return false;
+                    using var entries = Directory.EnumerateFileSystemEntries(candidate).GetEnumerator();
+                    entries.MoveNext();
+                    return true;
+                });
+                if (accessible && await resolve(candidate) is { } folder) return folder;
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                // A provider can reject an existing folder; try its parent.
             }
 
             candidate = Path.GetDirectoryName(candidate);

@@ -20,6 +20,7 @@ public partial class SplitEditor : UserControl
 {
     private SplitDialogViewModel? boundViewModel;
     private Window? hostWindow;
+    private bool isPickingFolder;
 
     public SplitEditor() => InitializeComponent();
 
@@ -105,7 +106,7 @@ public partial class SplitEditor : UserControl
 
     private async void OnBrowseClicked(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not SplitDialogViewModel viewModel)
+        if (isPickingFolder || DataContext is not SplitDialogViewModel viewModel)
         {
             return;
         }
@@ -116,18 +117,48 @@ public partial class SplitEditor : UserControl
             return;
         }
 
-        var suggestedStartLocation = await SuggestedFolderLocator.FindAsync(viewModel.OutputFolder,
-            picker.TryGetFolderFromPathAsync);
-
-        var folders = await picker.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        isPickingFolder = true;
+        IStorageFolder? suggestedStartLocation = null;
+        try
         {
-            Title = LocalizationService.Current.Get(SplitKeys.OutputFolder),
-            AllowMultiple = false,
-            SuggestedStartLocation = suggestedStartLocation
-        });
-        if (folders.Count > 0 && folders[0].TryGetLocalPath() is { Length: > 0 } path)
+            suggestedStartLocation = await SuggestedFolderLocator.FindAsync(viewModel.OutputFolder,
+                picker.TryGetFolderFromPathAsync);
+            var folders = await picker.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            {
+                Title = LocalizationService.Current.Get(SplitKeys.OutputFolder),
+                AllowMultiple = false,
+                SuggestedStartLocation = suggestedStartLocation
+            });
+            try
+            {
+                if (ReferenceEquals(DataContext, viewModel) && folders.Count > 0 &&
+                    folders[0].TryGetLocalPath() is { Length: > 0 } path)
+                {
+                    viewModel.OutputFolder = path;
+                }
+            }
+            finally
+            {
+                foreach (var folder in folders)
+                {
+                    if (!ReferenceEquals(folder, suggestedStartLocation)) folder.Dispose();
+                }
+            }
+        }
+        catch (OperationCanceledException)
         {
-            viewModel.OutputFolder = path;
+            // Canceling leaves the typed destination unchanged.
+        }
+        finally
+        {
+            try
+            {
+                suggestedStartLocation?.Dispose();
+            }
+            finally
+            {
+                isPickingFolder = false;
+            }
         }
     }
 
