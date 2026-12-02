@@ -17,6 +17,9 @@ public static class CatalogScopeDataService
     public const string TagDefinitionsCategory = "tags";
     public const string TagDefinitionsName = "tagDefinitions";
 
+    public const string LocationDefinitionsCategory = "locations";
+    public const string LocationDefinitionsName = "locationDefinitions";
+
     public static IReadOnlyList<FileFormatDataLossItem> Collect(
         IReadOnlyList<VirtualCollectionDocument> collections,
         IReadOnlyList<StatusVariantDocument> statuses,
@@ -40,7 +43,7 @@ public static class CatalogScopeDataService
         if (locations.Count > 0)
         {
             items.Add(new FileFormatDataLossItem(
-                "locations", "locationDefinitions", locations.Count,
+                LocationDefinitionsCategory, LocationDefinitionsName, locations.Count,
                 Sample(locations.Select(static location => location.Name))));
         }
 

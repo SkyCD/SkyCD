@@ -9,6 +9,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -143,6 +144,76 @@ public sealed class SplitWindowTests
         }
         finally
         {
+            localization.SetCulture(previousCulture);
+            localization.Unregister(localizationNamespace);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en", "Details")]
+    [InlineData("lt", "Išsami informacija")]
+    public async Task SplitWarningDetailsCanBeReadWithTheKeyboardAndKeepCancelAsTheDefault(
+        string cultureName, string detailsName)
+    {
+        const string localizationNamespace = "plugins.SkyCD.Plugin.Feature.Split";
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        localization.Register(localizationNamespace, new SplitPlugin());
+        var owner = new Window();
+        owner.Show();
+        try
+        {
+            localization.SetCulture(CultureInfo.GetCultureInfo(cultureName));
+            var losses = Enumerable.Range(1, 25).Select(index => new FileFormatDataLossItem(
+                FileFormatDataLossCategories.Entries, $"Metadata field {index}", index)).ToArray();
+            var request = SplitPlugin.BuildDataLossQuestion(new SplitDataLossPreview("Legacy SCD", losses, 0));
+            Assert.Equal(25, request.Details!.Count);
+
+            await InspectWarning(PhysicalKey.Escape);
+            await InspectWarning(PhysicalKey.Enter);
+
+            async Task InspectWarning(PhysicalKey dismissal)
+            {
+                var dialog = new QuestionDialog(request);
+                var decision = dialog.ShowDialog<QuestionResult>(owner);
+                Dispatcher.UIThread.RunJobs();
+
+                var details = dialog.FindControl<ScrollViewer>("QuestionDetails")!;
+                var buttons = dialog.FindControl<UniformGrid>("Actions")!.Children.OfType<Button>().ToArray();
+                var cancel = Assert.Single(buttons, button => button.IsCancel && button.IsDefault);
+                var save = Assert.Single(buttons, button => !button.IsCancel && !button.IsDefault);
+                Assert.Equal(detailsName, ControlAutomationPeer.CreatePeerForElement(details).GetName());
+                Assert.True(details.Extent.Height > details.Viewport.Height);
+                Assert.True(cancel.Focus());
+
+                Press(PhysicalKey.Tab);
+                Assert.Same(details, dialog.FocusManager?.GetFocusedElement());
+                Press(PhysicalKey.PageDown);
+                Assert.True(details.Offset.Y > 0);
+                Assert.False(decision.IsCompleted);
+
+                Press(PhysicalKey.Tab);
+                Assert.Same(save, dialog.FocusManager?.GetFocusedElement());
+                if (dismissal == PhysicalKey.Enter)
+                {
+                    Press(PhysicalKey.Tab, RawInputModifiers.Shift);
+                    Assert.Same(details, dialog.FocusManager?.GetFocusedElement());
+                }
+
+                dialog.KeyPressQwerty(dismissal, RawInputModifiers.None);
+                Assert.Equal(QuestionResult.Cancel, await decision.WaitAsync(TimeSpan.FromSeconds(5)));
+
+                void Press(PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
+                {
+                    dialog.KeyPressQwerty(key, modifiers);
+                    dialog.KeyReleaseQwerty(key, modifiers);
+                    Dispatcher.UIThread.RunJobs();
+                }
+            }
+        }
+        finally
+        {
+            owner.Close();
             localization.SetCulture(previousCulture);
             localization.Unregister(localizationNamespace);
         }
@@ -920,7 +991,9 @@ public sealed class SplitWindowTests
             Assert.Contains(retryFirstPart, feedback.Text);
             Assert.Equal([firstPart, retryFirstPart], Directory.GetFiles(output).Order());
 
-            var deepFolder = Path.Combine(output, Path.Combine(Enumerable.Repeat(new string('m', 92), 15).ToArray()));
+            // Keep the successful destination long enough to scroll within the macOS path limit.
+            var deepFolder = workspace.CreateDirectory(Path.Combine("completed",
+                Path.Combine(Enumerable.Repeat(new string('m', 92), 7).ToArray())));
             window.Width = 240;
             window.UpdateLayout();
             viewModel.OutputFolder = deepFolder;
@@ -1082,6 +1155,118 @@ public sealed class SplitWindowTests
                 cancellationToken.ThrowIfCancellationRequested();
                 throw writerFailure;
             }
+        }
+
+        public Task WriteFileAsync(string formatId, string path, IReadOnlyList<CatalogEntry> entries,
+            IReadOnlyList<FileFormatDataLossItem> catalogScopeItems, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en", "Writing parts (0 of 1 complete)…", "Cancelling split…", "Split cancelled.")]
+    [InlineData("lt", "Įrašomos dalys (baigta 0 iš 1)…", "Skaidymas atšaukiamas…", "Skaidymas atšauktas.")]
+    public async Task FirstPartShowsWritingAndCancellationUntilTheStagedFileIsRemoved(
+        string cultureName, string writingText, string cancellingText, string cancelledText)
+    {
+        const string localizationNamespace = "plugins.SkyCD.Plugin.Feature.Split";
+        using var workspace = new TestWorkspace();
+        var output = workspace.CreateDirectory("parts");
+        var started = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseWriter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var planner = new SplitPlanner(new GatedSplitSaveHost(started, releaseWriter.Task));
+        CatalogEntry[] entries =
+        [
+            new("entry", "readme.txt", "/readme.txt", null, CatalogEntryKind.File, 1, new Dictionary<string, string>())
+        ];
+        IProgress<SplitProgress>? runProgress = null;
+        var viewModel = new SplitDialogViewModel("catalog", entries.Length, output,
+            [new SplitFormatOption("json", "JSON", "json", [".json"])], "json",
+            (request, progress, token) =>
+            {
+                runProgress = progress;
+                return planner.SplitAsync(entries, request, _ => Task.FromResult(true), progress, token);
+            });
+        var editor = new SplitEditor { DataContext = viewModel };
+        var owner = new Window();
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        localization.Register(localizationNamespace, new SplitPlugin());
+        owner.Show();
+        try
+        {
+            localization.SetCulture(CultureInfo.GetCultureInfo(cultureName));
+            var host = new AvaloniaHostDialogApi(() => owner);
+            var showing = host.ShowAsync(new HostWindowRequest("Split", 480, 340, () => editor));
+            Dispatcher.UIThread.RunJobs();
+            var window = Assert.IsType<Window>(TopLevel.GetTopLevel(editor));
+            viewModel.NextCommand.Execute(null);
+            var run = viewModel.SplitCommand.ExecuteAsync(null);
+            try
+            {
+                var token = await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                Dispatcher.UIThread.RunJobs();
+
+                var bar = Assert.Single(editor.GetVisualDescendants().OfType<ProgressBar>());
+                Assert.True(bar.IsEffectivelyVisible);
+                Assert.False(bar.IsIndeterminate);
+                Assert.Equal(0, bar.Value);
+                var status = Assert.Single(editor.GetVisualDescendants().OfType<TextBlock>(),
+                    block => block.IsEffectivelyVisible && block.Text == writingText);
+                Assert.EndsWith(".tmp", Assert.Single(Directory.GetFiles(output)));
+
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+                Assert.True(token.IsCancellationRequested);
+                Assert.True(window.IsVisible);
+                Assert.True(viewModel.IsBusy);
+                Assert.Equal(cancellingText, status.Text);
+
+                runProgress!.Report(new SplitProgress(1, 1, 1, 1));
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(cancellingText, status.Text);
+                Assert.Equal(0, bar.Value);
+            }
+            finally
+            {
+                releaseWriter.TrySetResult();
+                await run.WaitAsync(TimeSpan.FromSeconds(5));
+            }
+
+            Assert.False(viewModel.IsBusy);
+            Assert.StartsWith(cancelledText, viewModel.StatusText);
+            Assert.Empty(Directory.GetFiles(output));
+            Assert.True(window.IsVisible);
+            window.Close();
+            await showing.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        finally
+        {
+            owner.Close();
+            localization.SetCulture(previousCulture);
+            localization.Unregister(localizationNamespace);
+        }
+    }
+
+    private sealed class GatedSplitSaveHost(TaskCompletionSource<CancellationToken> started, Task release)
+        : ICatalogSaveHostApi
+    {
+        public IReadOnlyList<FileFormatDescriptor> GetRewritableFormats() => [];
+
+        public string ResolveRewritableFormatId(string? path) => "json";
+
+        public IReadOnlyList<FileFormatDataLossItem> CollectCatalogScopeItems() => [];
+
+        public IReadOnlyList<FileFormatDataLossItem> AssessDataLoss(string formatId, string fileName,
+            IReadOnlyList<CatalogEntry> entries, IReadOnlyList<FileFormatDataLossItem> catalogScopeItems) => [];
+
+        public async Task WriteAsync(string formatId, string fileName, Stream target,
+            IReadOnlyList<CatalogEntry> entries, IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
+            CancellationToken cancellationToken = default)
+        {
+            await target.WriteAsync(new byte[] { 1 }, cancellationToken);
+            started.SetResult(cancellationToken);
+            await release;
+            cancellationToken.ThrowIfCancellationRequested();
         }
 
         public Task WriteFileAsync(string formatId, string path, IReadOnlyList<CatalogEntry> entries,

@@ -162,14 +162,17 @@ public sealed partial class SplitDialogViewModel : ObservableObject
         ProgressPercent = 0;
         StatusText = LocalizationService.Current.Get(SplitKeys.Planning);
         IProgress<SplitProgress> progress = SynchronizationContext.Current is null
-            ? new InlineProgress(Report)
-            : new Progress<SplitProgress>(update =>
+            ? new InlineProgress(ReportCurrentRun)
+            : new Progress<SplitProgress>(ReportCurrentRun);
+
+        void ReportCurrentRun(SplitProgress update)
+        {
+            if (ReferenceEquals(runCancellation, cancellation) && !cancellation.IsCancellationRequested)
             {
-                if (ReferenceEquals(runCancellation, cancellation))
-                {
-                    Report(update);
-                }
-            });
+                Report(update);
+            }
+        }
+
         SplitCleanupException? cleanup = null;
         bool HasIncompleteCleanup() => cleanup is not null || cleanupPaths.Count > 0;
         try
@@ -266,7 +269,14 @@ public sealed partial class SplitDialogViewModel : ObservableObject
     }
 
     [RelayCommand(CanExecute = nameof(IsBusy))]
-    private void Cancel() => runCancellation?.Cancel();
+    private void Cancel()
+    {
+        if (runCancellation is { IsCancellationRequested: false } cancellation)
+        {
+            StatusText = LocalizationService.Current.Get(SplitKeys.Cancelling);
+            cancellation.Cancel();
+        }
+    }
 
     partial void OnSelectedSplitFormatChanged(SplitFormatOption? value)
     {
@@ -282,8 +292,10 @@ public sealed partial class SplitDialogViewModel : ObservableObject
     {
         IsPlanning = false;
         ProgressPercent = progress.Percent;
-        StatusText = LocalizationService.Current.Format(SplitKeys.ProgressStatus,
-            progress.PartsWritten, progress.TotalParts, progress.EntriesWritten, progress.TotalEntries);
+        StatusText = progress.PartsWritten == 0
+            ? LocalizationService.Current.Format(SplitKeys.WritingParts, progress.TotalParts)
+            : LocalizationService.Current.Format(SplitKeys.ProgressStatus,
+                progress.PartsWritten, progress.TotalParts, progress.EntriesWritten, progress.TotalEntries);
     }
 
     private sealed class InlineProgress(Action<SplitProgress> report) : IProgress<SplitProgress>

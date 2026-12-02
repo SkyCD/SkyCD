@@ -8,7 +8,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Xml.Linq;
+using SkyCD.FileFormats;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
 
@@ -449,7 +449,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
         return new LegacyAscdEntry
         {
             Id = GetString(row, "id", defaultValue: GetString(row, "nodeId", defaultValue: Guid.NewGuid().ToString())),
-            Name = GetString(row, "name"),
+            Name = row.GetValueOrDefault("name")?.ToString() ?? string.Empty,
             ParentId = GetString(row, "parentId", defaultValue: "-1"),
             Type = GetString(row, "legacyType", defaultValue: DenormalizeLegacyType(normalizedType)),
             PropertiesXml = SerializeProperties(row.GetValueOrDefault("properties"), GetString(row, "propertiesXml")),
@@ -470,21 +470,10 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
                 return jsonText.GetString() ?? fallback;
             case JsonElement { ValueKind: JsonValueKind.Object } element:
                 return SerializeProperties(element.EnumerateObject()
-                    .ToDictionary(property => property.Name, property => (object?)property.Value.ToString(), KeyComparer),
+                    .ToDictionary(property => property.Name, property => (object?)property.Value, KeyComparer),
                     fallback);
             case IDictionary dictionary:
-                var root = new XElement("properties");
-                foreach (DictionaryEntry entry in dictionary)
-                {
-                    if (entry.Key is not null && entry.Value is not null)
-                    {
-                        root.Add(new XElement("property",
-                            new XAttribute("name", entry.Key.ToString() ?? string.Empty),
-                            new XAttribute("value", entry.Value.ToString() ?? string.Empty)));
-                    }
-                }
-
-                return root.ToString(SaveOptions.DisableFormatting);
+                return LegacyAscdPropertyValueCodec.WriteProperties(dictionary);
         }
 
         return fallback;

@@ -26,7 +26,7 @@ public sealed class LegacyCscdPlugin : IFileFormatPluginCapability, IDataLossAwa
     public bool PreservesCatalogScope => false;
 
     public FileFormatDataLossAssessment AssessDataLoss(FileFormatDataLossRequest request) =>
-        LegacyTextDataLoss.Assess(request);
+        LegacyTextDataLoss.Assess(request, omitCatalogLibraryRoot: true, textFormat: true);
 
     public async Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
         CancellationToken cancellationToken = default)
@@ -117,7 +117,7 @@ public sealed class LegacyCscdPlugin : IFileFormatPluginCapability, IDataLossAwa
         }
 
         var catalog = new LegacyCscdCatalog();
-        foreach (var entry in LegacyRowPaths.Build(rows, omitCatalogLibraryRoot: true))
+        foreach (var entry in LegacyRowPaths.Build(rows, omitCatalogLibraryRoot: true, textFormat: true))
         {
             catalog.Entries.Add(new LegacyCscdEntry
             {

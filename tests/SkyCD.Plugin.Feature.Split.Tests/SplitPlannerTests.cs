@@ -354,8 +354,9 @@ public sealed class SplitPlannerTests
         Assert.True(Directory.Exists(output));
         Assert.Equal(["gamez-1-of-2.json", "gamez-2-of-2.json"],
             result.Parts.Select(part => Path.GetFileName(part.Path)));
-        Assert.Equal([1, 2], progress.Select(value => value.PartsWritten));
-        Assert.Equal(50, progress[0].Percent);
+        Assert.Equal([0, 1, 2], progress.Select(value => value.PartsWritten));
+        Assert.Equal(0, progress[0].Percent);
+        Assert.Equal(50, progress[1].Percent);
         Assert.Equal(100, progress[^1].Percent);
         Assert.Equal(13, progress[^1].EntriesWritten);
     }

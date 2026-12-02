@@ -12,6 +12,7 @@ using System.Xml.Linq;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
+using SkyCD.FileFormats;
 using SkyCD.Presentation.Catalog;
 
 namespace SkyCD.App.Views;
@@ -200,8 +201,8 @@ public partial class MainWindow
                 throw new DuplicateCatalogEntryIdException(id);
             }
 
-            var name = ReadString(row, "name");
-            if (string.IsNullOrWhiteSpace(name))
+            var name = ReadEntryName(row);
+            if (string.IsNullOrEmpty(name))
             {
                 continue;
             }
@@ -346,7 +347,7 @@ public partial class MainWindow
                     if ((string?)property.Attribute("name") is { Length: > 0 } name &&
                         (string?)property.Attribute("value") is { } value)
                     {
-                        target[name] = value;
+                        target[name] = LegacyAscdPropertyValueCodec.ReadProperty(property, value);
                     }
                 }
             }
@@ -496,6 +497,11 @@ public partial class MainWindow
             ? parsed
             : CatalogContentsState.Known;
     }
+
+    private static string? ReadEntryName(IReadOnlyDictionary<string, object?> row) =>
+        row.TryGetValue("name", out var value) && value is not JsonElement { ValueKind: JsonValueKind.Null }
+            ? value?.ToString()
+            : null;
 
     private static string ReadString(IReadOnlyDictionary<string, object?> row, params string[] keys)
     {
