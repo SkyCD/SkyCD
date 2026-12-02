@@ -1427,11 +1427,17 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             throw new InvalidOperationException("Catalog repository must be CatalogDocumentRepository.");
         }
 
+        if (repositoryManager.For<TagDocument>() is not TagDocumentRepository tags)
+        {
+            throw new InvalidOperationException("Tag repository must be TagDocumentRepository.");
+        }
+
         var collections = repositoryManager.For<VirtualCollectionDocument>();
         DatabaseGate.InBatch(repository.Collection.Database, () =>
         {
             DeleteDocuments(repository.Collection, repository.GetAll().Select(static entry => entry.Id));
             DeleteDocuments(collections.Collection, collections.GetAll().Select(static collection => collection.Id));
+            DeleteDocuments(tags.Collection, tags.GetAll().Select(static tag => tag.Id));
             repository.InvalidateSnapshot();
         });
         var catalog = new MainWindowViewModel(repository, new PropertyValueLocalizer(),

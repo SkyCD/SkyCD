@@ -112,6 +112,31 @@ public class WikipediaMetadataPluginTests
     }
 
     [Fact]
+    public async Task FetchRejectsPipeDelimitedTitlesWithoutRequestingWikipedia()
+    {
+        var fetcher = new StubFetcher("{}");
+        var result = await new WikipediaMetadataPlugin(fetcher)
+            .FetchAsync(new OnlineMetadataRequest("The Matrix|Alien (film)", null, "en"), CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("single Wikipedia article title", result.Error);
+        Assert.Empty(fetcher.Requested);
+    }
+
+    [Fact]
+    public async Task FetchRejectsAnActionApiResponseWithMultiplePages()
+    {
+        var plugin = new WikipediaMetadataPlugin(new StubFetcher("""
+            {"query":{"pages":{"1":{"title":"First","extract":"First plot"},
+                               "2":{"title":"Second","extract":"Second plot"}}}}
+            """));
+        var result = await plugin.FetchAsync(new OnlineMetadataRequest("First", null, "en"), CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Empty(result.Facts);
+    }
+
+    [Fact]
     public async Task FetchWithoutALookupFailsWithoutFetching()
     {
         var fetcher = new StubFetcher("{}");

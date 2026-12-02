@@ -281,6 +281,7 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         var byExtension = formats
             .OrderByDescending(format => format.Extensions.Where(candidate => MatchesExtension(path, candidate))
                 .Select(candidate => candidate.Length).DefaultIfEmpty(0).Max())
+            .ThenByDescending(format => format.CanRead)
             .FirstOrDefault(format => format.Extensions.Any(candidate => MatchesExtension(path, candidate)));
 
         return byExtension is null ? throw new UnsupportedFileFormatException(path) : byExtension.FormatId;
