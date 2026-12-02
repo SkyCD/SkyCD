@@ -782,6 +782,7 @@
 
                     <StackPanel
                                 Tag="options:mcp" IsVisible="{Binding ShowMcpSection}"
+                                Grid.IsSharedSizeScope="True"
                                 Spacing="{DynamicResource SkySpaceSm}">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                             <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.McpServerSettings}}" FontSize="{DynamicResource SkyFontBody}" />
@@ -789,7 +790,7 @@
                         </Grid>
                         <Grid ColumnSpacing="{DynamicResource SkySpaceSm}">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="{StaticResource SkySettingsLabelWidth}" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="McpSettingsLabels" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Enabled}}" VerticalAlignment="Center" />
@@ -800,10 +801,11 @@
                         </Grid>
                         <Grid ColumnSpacing="{DynamicResource SkySpaceSm}">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="{StaticResource SkySettingsLabelWidth}" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="McpSettingsLabels" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.ShowStatusIcon}}" VerticalAlignment="Center" />
+                            <TextBlock Name="McpStatusIconLabel"
+                                       Text="{i18n:Translate {x:Static i18n:UiKeys.ShowStatusIcon}}" VerticalAlignment="Center" />
                             <CheckBox Grid.Column="1"
                                       IsChecked="{Binding IsMcpStatusIconVisible}"
                                       VerticalAlignment="Center"
@@ -811,7 +813,7 @@
                         </Grid>
                         <Grid ColumnSpacing="{DynamicResource SkySpaceSm}">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="{StaticResource SkySettingsLabelWidth}" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="McpSettingsLabels" />
                                 <ColumnDefinition Width="120" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
@@ -822,7 +824,7 @@
                         </Grid>
                         <Grid ColumnSpacing="{DynamicResource SkySpaceSm}">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="{StaticResource SkySettingsLabelWidth}" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="McpSettingsLabels" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
