@@ -115,7 +115,8 @@ public sealed class MediaExtensionManager
                 // refresh as "keep the previous capture", and callers tell a timed-out poster from a
                 // stored one by this result. The dialog still collapses the published failure by
                 // fingerprint, so a missing poster does not spam one error line per file.
-                results.Add((int.MinValue, Failure(provider, timeout.IsCancellationRequested)));
+                results.Add((int.MinValue, Failure(provider, timeout.IsCancellationRequested,
+                    FirstLine(exception.Message))));
             }
         }
 
@@ -270,16 +271,16 @@ public sealed class MediaExtensionManager
         MediaProviderSelection selection, string? sourcePath)
     {
         await slots.WaitAsync(token);
+        Task? pendingProbe = null;
+        Stream? pendingProbeStream = null;
         try
         {
-            // Task.Run also guards synchronous plugin entry points. The work is queued without the
-            // operation token so that, once a slot is taken, the worker is guaranteed to start; passing
-            // the token would let a timeout that fires before the pool schedules the delegate cancel it
-            // and silently skip the plugin. A cooperating plugin still observes the cancelled token and
-            // stops, while an uncooperative one retains its slot and stream until it exits, preventing it
-            // from bypassing the concurrency limit.
+            // Task.Run guards synchronous plugin entry points. Check the token in the worker
+            // so a queued request whose cancellation raced with slot acquisition does not start
+            // plugin work. An uncooperative plugin that already started keeps its slot until exit.
             return await Task.Run(async () =>
             {
+                token.ThrowIfCancellationRequested();
                 ValidateSchema(descriptor.Schema);
                 MediaExtractionResult? extraction = null;
                 MediaPreviewResult? artifacts = null;
@@ -290,7 +291,8 @@ public sealed class MediaExtensionManager
                     if (string.IsNullOrWhiteSpace(sourcePath)) return null;
                     var context = new LocalMediaContext(sourcePath, item.Extension, item.ContentType, item.Length);
                     if (provider.Capability is ILocalMediaFormatProbe localProbe &&
-                        !await ProbeLocalAsync(localProbe, context, limits, token))
+                        !await ProbeAsync(probeToken => localProbe.CanHandleAsync(context, probeToken),
+                            limits, token, pending => pendingProbe = pending))
                     {
                         return null;
                     }
@@ -308,25 +310,22 @@ public sealed class MediaExtensionManager
                 else
                 {
                     var stream = await openSource(token);
-                    var releaseStream = true;
                     try
                     {
                         var prefix = ReadOnlyMemory<byte>.Empty;
                         if (provider.Capability is IMediaFormatProbe probe)
                         {
-                            var probed = await ProbeAsync(probe, item, stream, limits, token);
-                            if (probed.Prefix is null)
-                            {
-                                // A probe that outlived its budget may still be reading; it keeps the
-                                // stream and disposes it when the worker exits.
-                                releaseStream = probed.Pending is null;
-                                if (probed.Pending is { } pending)
+                            var probeSource = new ProbeSource(stream, item.Length, limits.ProbeBytes, token);
+                            if (!await ProbeAsync(probeToken => probe.CanHandleAsync(item, probeSource, probeToken),
+                                limits, token, pending =>
                                 {
-                                    DisposeWhenCompleted(pending, stream);
-                                }
+                                    pendingProbe = pending;
+                                    pendingProbeStream = stream;
+                                }))
+                            {
                                 return null;
                             }
-                            prefix = probed.Prefix.Value;
+                            prefix = probeSource.RecordedPrefix;
                         }
 
                         var source = new BoundedSource(stream, item.Length, limits.SourceBytes, token, prefix);
@@ -343,7 +342,7 @@ public sealed class MediaExtensionManager
                     }
                     finally
                     {
-                        if (releaseStream) await stream.DisposeAsync();
+                        if (pendingProbeStream is null) await stream.DisposeAsync();
                     }
                 }
                 return ((int Priority, MediaProviderResult Result)?)(EffectivePriority(provider, descriptor),
@@ -352,7 +351,17 @@ public sealed class MediaExtensionManager
                         descriptor.Schema with { Fields = descriptor.Schema.Fields.ToArray() }, extraction, artifacts, false, false));
             });
         }
-        finally { slots.Release(); }
+        finally
+        {
+            if (pendingProbe is null)
+            {
+                slots.Release();
+            }
+            else
+            {
+                Observe(ReleaseAfterProbeAsync(pendingProbe, pendingProbeStream));
+            }
+        }
     }
 
     private static bool Matches(MediaDescriptor descriptor, MediaItem item) =>
@@ -447,8 +456,9 @@ public sealed class MediaExtensionManager
             _ => false
         };
 
-    private static MediaProviderResult Failure(MediaProvider provider, bool timedOut) =>
-        new(provider.PluginId, provider.PluginVersion, provider.Capability.GetType().FullName!, null, null, null, true, timedOut);
+    private static MediaProviderResult Failure(MediaProvider provider, bool timedOut, string? reason) =>
+        new(provider.PluginId, provider.PluginVersion, provider.Capability.GetType().FullName!, null, null, null,
+            true, timedOut, reason);
 
     private static string FirstLine(string? value)
     {
@@ -470,47 +480,28 @@ public sealed class MediaExtensionManager
         CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
 
     /// <summary>
-    /// Runs the optional format probe under its own byte and time budget. A rejection, an exception or an
-    /// expired budget means "not this provider's format" and produces no result, record or failure; only
-    /// caller cancellation propagates. Returns the recorded header so extraction can replay it from offset 0.
+    /// A rejected, faulted or timed-out probe does not select the provider. A probe that may
+    /// outlive the wait transfers the worker slot and its optional stream to deferred cleanup.
     /// </summary>
-    private static async Task<(ReadOnlyMemory<byte>? Prefix, Task<bool>? Pending)> ProbeAsync(
-        IMediaFormatProbe probe, MediaItem item, Stream stream, MediaExecutionLimits limits,
-        CancellationToken token)
+    private static async Task<bool> ProbeAsync(Func<CancellationToken, ValueTask<bool>> probe,
+        MediaExecutionLimits limits, CancellationToken token, Action<Task> deferCleanup)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(limits.ProbeTimeoutMilliseconds);
-        var source = new ProbeSource(stream, item.Length, limits.ProbeBytes, token);
         Task<bool>? operation = null;
         try
         {
-            operation = probe.CanHandleAsync(item, source, timeout.Token).AsTask();
-            var accepted = await operation.WaitAsync(timeout.Token).ConfigureAwait(false);
-            return accepted ? (source.RecordedPrefix, null) : (null, null);
+            operation = probe(timeout.Token).AsTask();
+            return await operation.WaitAsync(timeout.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
         {
-            throw;
-        }
-        catch (Exception)
-        {
-            return (null, operation is { IsCompleted: false } ? operation : null);
-        }
-    }
-
-    private static async Task<bool> ProbeLocalAsync(ILocalMediaFormatProbe probe, LocalMediaContext context,
-        MediaExecutionLimits limits, CancellationToken token)
-    {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(limits.ProbeTimeoutMilliseconds);
-        try
-        {
-            return await probe.CanHandleAsync(context, timeout.Token).AsTask().WaitAsync(timeout.Token)
-                .ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
-        {
-            throw;
+            if (operation is not null)
+            {
+                deferCleanup(operation);
+            }
+            token.ThrowIfCancellationRequested();
+            return false;
         }
         catch (Exception)
         {
@@ -518,9 +509,28 @@ public sealed class MediaExtensionManager
         }
     }
 
-    private static void DisposeWhenCompleted(Task task, Stream stream) => _ = task.ContinueWith(
-        completed => { _ = completed.Exception; stream.Dispose(); }, CancellationToken.None,
-        TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+    private async Task ReleaseAfterProbeAsync(Task probe, Stream? stream)
+    {
+        try
+        {
+            await probe.ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // Probe faults are treated as format rejection, even after the caller has returned.
+        }
+        finally
+        {
+            try
+            {
+                if (stream is not null) await stream.DisposeAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                slots.Release();
+            }
+        }
+    }
 
     private sealed class BoundedSource(Stream stream, long length, long budget, CancellationToken operationToken,
         ReadOnlyMemory<byte> prefix = default) : IMediaSource

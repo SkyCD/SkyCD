@@ -33,19 +33,14 @@ public sealed class IndexWorkItemSequence
             .ToArray();
     }
 
-    /// <summary>Gets whether indexing has both a provider to expand sources and a metadata provider to run.</summary>
-    public bool HasMetadataProviders => providers.Length > 0 && media.HasMetadataProviders;
+    /// <summary>Gets whether a plugin can contribute entries for a source.</summary>
+    public bool HasWorkItemProviders => providers.Length > 0;
 
     /// <summary>Indexes every item contributed for <paramref name="request"/>; contributes nothing when no provider matches.</summary>
     public async Task<IReadOnlyList<IndexedWorkItem>> ProcessAsync(IndexWorkItemRequest request,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-
-        if (!media.HasMetadataProviders)
-        {
-            return [];
-        }
 
         var indexed = new List<IndexedWorkItem>();
         foreach (var provider in providers)
@@ -63,13 +58,10 @@ public sealed class IndexWorkItemSequence
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     var mediaItem = new MediaItem(Path.GetExtension(item.Name), ConfigFileContentType.Detect(item.Name), item.SizeBytes);
-                    if (media.ResolveProviders(mediaItem, MediaProviderSelection.StandardMetadata).Count == 0)
-                    {
-                        continue;
-                    }
-
-                    var results = await media.ProcessAsync(mediaItem, item.OpenSource, cancellationToken: cancellationToken,
-                        selection: MediaProviderSelection.StandardMetadata).ConfigureAwait(false);
+                    var results = media.ResolveProviders(mediaItem, MediaProviderSelection.StandardMetadata).Count == 0
+                        ? []
+                        : await media.ProcessAsync(mediaItem, item.OpenSource, cancellationToken: cancellationToken,
+                            selection: MediaProviderSelection.StandardMetadata).ConfigureAwait(false);
                     indexed.Add(new IndexedWorkItem(item.Name, item.SizeBytes, item.ModifiedUtc, results));
                 }
             }

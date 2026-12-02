@@ -40,6 +40,7 @@ public partial class MainWindow
         progressVm.FlushPendingReports();
         progressVm.FinishCancellation();
         UntrackAddingDialog(progressVm);
+        progressDialog.ClearTaskbarProgress();
 
         if (progressVm.HasErrors)
         {
@@ -112,7 +113,7 @@ public partial class MainWindow
             return;
         }
 
-        await ShowAddToListDialogAsync(vm, sources, destination);
+        await ShowAddToListDialogAsync(vm, sources, destination, drives);
     }
 
     private static bool HasDropPayload(DragEventArgs e) =>
@@ -141,7 +142,7 @@ public partial class MainWindow
         if (hit is not null)
         {
             if (IsWithin(hit, MainTreeView) &&
-                FindAncestor<TreeViewItem>(hit) is { DataContext: BrowserTreeNode node } treeItem)
+                FindAncestor<CatalogTreeItem>(hit) is { DataContext: BrowserTreeNode node } treeItem)
             {
                 container = treeItem;
                 destination = DropDestination.FromTreeNode(node.Key, node.Title);
@@ -198,33 +199,81 @@ public partial class MainWindow
     private async Task ShowAddToListDialogAsync(
         MainWindowViewModel vm,
         IReadOnlyList<DroppedSource>? droppedSources = null,
-        DropDestination? dropDestination = null)
+        DropDestination? dropDestination = null,
+        IReadOnlyList<MediaDriveInfo>? initialDrives = null)
     {
         var targetParent = dropDestination ?? (vm.SelectedTreeNode is { } node
             ? DropDestination.FromTreeNode(node.Key, node.Title)
             : DropDestination.LibraryRoot);
+        var accounts = pluginManager.GetCapabilities<IAccountSession>();
         var dialogVm = new AddToListDialogViewModel(
             mediaDriveProvider,
-            locationOptions: vm.GetLocationChoices(),
-            accountSessions: pluginManager.GetCapabilities<IAccountSession>(),
+            accountSessions: accounts,
             captureProviders: pluginManager.GetCapabilities<ISourceFactoryPluginCapability>(),
+            deferDriveEnumeration: true,
+            initialDrives: initialDrives,
             accountIconResolver: session => pluginManager.Plugins.FirstOrDefault(plugin =>
-                plugin.Capabilities.Any(capability => ReferenceEquals(capability, session)))?.GetIconNearest(16));
+                plugin.Capabilities.Any(capability => ReferenceEquals(capability, session)))?.GetIconNearest(16))
+        {
+            IsLoadingAccounts = accounts.Count > 0,
+            IsLoadingLocations = true,
+        };
         dialogVm.SetTargetParent(targetParent.ParentId, targetParent.DisplayName);
         if (droppedSources is { Count: > 0 })
         {
             dialogVm.ApplyDroppedSources(droppedSources);
         }
 
-        // The account list comes from this catalog's folders; a different catalog starts empty.
-        dialogVm.SetCatalogAccountFolders(vm.GetAllCatalogEntries());
-        // Connector status comes from local token-free snapshots, so the picker is ready when the dialog opens.
-        await dialogVm.RefreshAccountsAsync();
-
         var dialog = new AddToListWindow
         {
             DataContext = dialogVm
         };
+
+        using var preparation = new CancellationTokenSource();
+        var preparationToken = preparation.Token;
+        dialog.Opened += (_, _) => _ = RunUiActionAsync(() => Task.WhenAll(LoadLocationsAsync(), LoadAccountsAsync()));
+        dialog.Closed += (_, _) => preparation.Cancel();
+
+        async Task LoadLocationsAsync()
+        {
+            try
+            {
+                var locations = await Task.Run(vm.GetLocationChoices, preparationToken);
+                preparationToken.ThrowIfCancellationRequested();
+                dialogVm.SetLocationChoices(locations);
+            }
+            finally
+            {
+                if (!preparationToken.IsCancellationRequested)
+                {
+                    dialogVm.IsLoadingLocations = false;
+                }
+            }
+        }
+
+        async Task LoadAccountsAsync()
+        {
+            if (!dialogVm.IsLoadingAccounts)
+            {
+                return;
+            }
+
+            try
+            {
+                var folders = await Task.Run(
+                    () => CatalogAccountReader.ReadAccountFolders(vm.GetAllCatalogEntries()), preparationToken);
+                preparationToken.ThrowIfCancellationRequested();
+                dialogVm.SetAccountFolderDescriptors(folders);
+                await dialogVm.RefreshAccountsAsync(preparationToken);
+            }
+            finally
+            {
+                if (!preparationToken.IsCancellationRequested)
+                {
+                    dialogVm.IsLoadingAccounts = false;
+                }
+            }
+        }
 
         var accepted = await dialog.ShowDialog<bool?>(this);
         if (accepted != true)
@@ -233,9 +282,7 @@ public partial class MainWindow
             return;
         }
 
-        var targetParentId = dialogVm.TargetPlacement == AddToListTargetPlacement.NewMedia
-            ? null
-            : dialogVm.TargetParentId ?? DropDestination.LibraryRootId;
+        var targetParentId = vm.ResolveAddToListParentId(dialogVm.TargetPlacement, dialogVm.TargetParentId);
 
         if (dialogVm.SourceMode == AddToListSourceMode.CaptureSource)
         {
@@ -311,12 +358,6 @@ public partial class MainWindow
                 progressVm.CancellationToken.ThrowIfCancellationRequested();
                 progressVm.ReportScanStatistics(scanResult.Statistics);
                 scanIssues = progressVm.GetScanIssues();
-                if (scanResult.Statistics.Failed > 0 && !scanErrorOptions.ShowScanErrorsAfterScan)
-                {
-                    vm.StatusText = LocalizationService.Current.Format(TextKeys.ScanFailedItems, scanResult.Statistics.Failed);
-                    progressVm.ReportError(vm.StatusText);
-                    return;
-                }
                 var scannedDocuments = scanResult.Documents;
                 try
                 {
@@ -436,12 +477,6 @@ public partial class MainWindow
                 progressVm.CancellationToken.ThrowIfCancellationRequested();
                 progressVm.ReportScanStatistics(scanResult.Statistics);
                 scanIssues = progressVm.GetScanIssues();
-                if (scanResult.Statistics.Failed > 0 && !scanErrorOptions.ShowScanErrorsAfterScan)
-                {
-                    vm.StatusText = LocalizationService.Current.Format(TextKeys.ScanFailedItems, scanResult.Statistics.Failed);
-                    progressVm.ReportError(vm.StatusText);
-                    return;
-                }
                 var scannedDocuments = scanResult.Documents;
 
                 progressVm.ReportStage(LocalizationService.Current.Get(TextKeys.PreparingDatabaseForModifications), stagePercentage: 100, overallPercentage: 60);
@@ -533,12 +568,6 @@ public partial class MainWindow
                 progressVm.CancellationToken.ThrowIfCancellationRequested();
                 progressVm.ReportScanStatistics(scanResult.Statistics);
                 scanIssues = progressVm.GetScanIssues();
-                if (scanResult.Statistics.Failed > 0 && !scanErrorOptions.ShowScanErrorsAfterScan)
-                {
-                    vm.StatusText = LocalizationService.Current.Format(TextKeys.ScanFailedItems, scanResult.Statistics.Failed);
-                    progressVm.ReportError(vm.StatusText);
-                    return;
-                }
                 var scannedDocuments = scanResult.Documents;
 
                 progressVm.ReportStage(LocalizationService.Current.Get(TextKeys.PreparingDatabaseForModifications), stagePercentage: 100, overallPercentage: 60);

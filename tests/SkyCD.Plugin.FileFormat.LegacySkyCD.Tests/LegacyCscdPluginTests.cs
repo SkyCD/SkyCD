@@ -11,6 +11,27 @@ namespace SkyCD.LegacyFormats.Tests;
 
 public class LegacyCscdPluginTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReadAsync_RejectsIncompleteDeflateStream(bool empty)
+    {
+        var fixturePath = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Cscd", "catalog-sample.cscd");
+        var compressed = await File.ReadAllBytesAsync(fixturePath);
+        using var source = new MemoryStream(compressed, 0, empty ? 0 : compressed.Length - 1);
+
+        var result = await new LegacyCscdPlugin().ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "legacy-cscd",
+            Source = source
+        });
+
+        Assert.False(result.Success);
+        Assert.Null(result.Payload);
+        Assert.Contains("before the DEFLATE stream was complete", result.Error);
+        Assert.True(source.CanRead);
+    }
+
     [Fact]
     public async Task ReadAsync_ParsesOwnedCscdFixture()
     {
@@ -178,7 +199,7 @@ public class LegacyCscdPluginTests
     {
         var plugin = new LegacyCscdPlugin();
         var catalog = new LegacyCscdCatalog();
-        catalog.Entries.Add(new LegacyCscdEntry { Path = @"[Disk]\Games\Doom.exe", SizeBytes = 1_048_576 });
+        catalog.Entries.Add(new LegacyCscdEntry { Path = @"[Disk]\Games\  Doom.exe", SizeBytes = 1_048_576 });
         catalog.Entries.Add(new LegacyCscdEntry { Path = @"[Disk]\Games\Readme.txt" });
 
         await using var compressedStream = new MemoryStream();
@@ -201,6 +222,6 @@ public class LegacyCscdPluginTests
         Assert.True(read.Success);
         var parsed = Assert.IsType<LegacyCscdCatalog>(read.Payload);
         Assert.Equal(2, parsed.Entries.Count);
-        Assert.Equal(@"[Disk]\Games\Doom.exe", parsed.Entries[0].Path);
+        Assert.Equal(@"[Disk]\Games\  Doom.exe", parsed.Entries[0].Path);
     }
 }

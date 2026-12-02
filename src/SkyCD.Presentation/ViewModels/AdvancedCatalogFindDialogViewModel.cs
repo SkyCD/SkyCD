@@ -39,7 +39,8 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
     VirtualCollectionService? savedSearchService = null,
     Action? onSavedSearchChanged = null,
     string? selectedSubtreeId = null,
-    IReadOnlyList<ContributedSearchFieldDefinition>? contributedFields = null)
+    IReadOnlyList<ContributedSearchFieldDefinition>? contributedFields = null,
+    ICatalogSearchFieldProvider? quickFindFieldProvider = null)
     : ObservableObject, IDisposable
 {
     public const int PageSize = 100;
@@ -49,6 +50,7 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
     private readonly AdvancedCatalogSearchService.MetadataLookup? metadataLookup = metadataLookup;
     private readonly IReadOnlyList<ContributedSearchFieldDefinition> contributedFields = contributedFields ?? [];
 
+    private bool immediateChildrenOnly;
     private CancellationTokenSource? searchCancellation;
     private int searchGeneration;
     private IReadOnlyList<CatalogFindResult> allMatches = [];
@@ -66,19 +68,21 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
     private bool includeDescendants = true;
 
     public bool HasScopeRoot => ScopeRootId is not null;
-    public string ScopeRootLabel => this.documents.FirstOrDefault(entry => entry.Id == ScopeRootId)?.Name
+    public string ScopeRootLabel => ScopeRootId == string.Empty
+        ? LocalizationService.Current.Get(UiKeys.CatalogRoot)
+        : this.documents.FirstOrDefault(entry => entry.Id == ScopeRootId)?.Name
         ?? ScopeRootId
         ?? string.Empty;
 
     partial void OnSearchSubtreeChanged(bool value) => ClearResults();
     partial void OnIncludeDescendantsChanged(bool value) => ClearResults();
 
-    public IReadOnlyList<VirtualCollectionDocument> SavedSearches => savedSearchService?.GetCollections()
-        .Where(collection => collection.Kind == VirtualCollectionKind.Dynamic).ToArray() ?? [];
+    public IReadOnlyList<VirtualCollectionDocument> SavedSearches { get; private set; } = ReadSavedSearches(savedSearchService);
 
     public bool CanSaveSearch => savedSearchService is not null;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(UpdateSavedSearchCommand))]
     private VirtualCollectionDocument? selectedSavedSearch;
 
     [ObservableProperty]
@@ -120,6 +124,7 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
             ScopeRootId = query.Scope.RootId ?? initialSubtreeId;
             SearchSubtree = query.Scope.RootId is not null;
             IncludeDescendants = query.Scope.IncludeDescendants;
+            immediateChildrenOnly = query.Scope.ImmediateChildrenOnly;
             SelectedScopeType = query.Scope.Types is { Count: > 0 } ? query.Scope.Types[0] : null;
             SelectedCombination = query.Root.Combination;
             SelectedSortKey = query.SortKey;
@@ -136,12 +141,20 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
     }
 
     [RelayCommand]
-    private void SaveSearch() => PersistSearch(false);
+    private void SaveSearch() => PersistSearch(null);
 
-    [RelayCommand]
-    private void UpdateSavedSearch() => PersistSearch(true);
+    private bool CanUpdateSavedSearch() => CanSaveSearch && SelectedSavedSearch is not null;
 
-    private void PersistSearch(bool update)
+    [RelayCommand(CanExecute = nameof(CanUpdateSavedSearch))]
+    private void UpdateSavedSearch()
+    {
+        if (SelectedSavedSearch is { } selected)
+        {
+            PersistSearch(selected.Id);
+        }
+    }
+
+    private void PersistSearch(string? updateId)
     {
         if (savedSearchService is null)
         {
@@ -156,16 +169,19 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
 
         try
         {
-            if (update && SelectedSavedSearch is { } selected)
+            var selectedId = SelectedSavedSearch?.Id;
+            if (updateId is not null)
             {
-                savedSearchService.UpdateDynamicCollection(selected.Id, query);
+                savedSearchService.UpdateDynamicCollection(updateId, query);
             }
-            else if (!update)
+            else
             {
                 savedSearchService.CreateDynamicCollection(SavedSearchName, query);
             }
 
+            SavedSearches = ReadSavedSearches(savedSearchService);
             OnPropertyChanged(nameof(SavedSearches));
+            SelectedSavedSearch = SavedSearches.FirstOrDefault(search => search.Id == selectedId);
             onSavedSearchChanged?.Invoke();
         }
         catch (InvalidOperationException exception)
@@ -173,6 +189,9 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
             StatusText = exception.Message;
         }
     }
+
+    private static IReadOnlyList<VirtualCollectionDocument> ReadSavedSearches(VirtualCollectionService? service) =>
+        service?.GetCollections().Where(collection => collection.Kind == VirtualCollectionKind.Dynamic).ToArray() ?? [];
 
     public ObservableCollection<AdvancedCatalogFilterRowViewModel> Filters { get; } = [];
 
@@ -314,7 +333,7 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
                 var index = new CatalogSearchIndex();
                 index.Rebuild(snapshot);
                 return AdvancedCatalogSearchService.SearchAll(
-                    index, query, lookup, cancellationToken, contributedFields);
+                    index, query, lookup, cancellationToken, contributedFields, quickFindFieldProvider);
             }, cancellationToken);
 
             if (disposed || generation != searchGeneration)
@@ -470,6 +489,7 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
             {
                 RootId = SearchSubtree ? ScopeRootId : null,
                 IncludeDescendants = IncludeDescendants,
+                ImmediateChildrenOnly = immediateChildrenOnly && SearchSubtree && !IncludeDescendants,
                 Types = types
             },
             SortKey = SelectedSortKey,

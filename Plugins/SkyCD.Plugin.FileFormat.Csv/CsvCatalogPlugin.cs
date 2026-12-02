@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using CsvHelper;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.FileFormat.Csv.Parsing;
 
@@ -14,6 +15,8 @@ namespace SkyCD.Plugin.FileFormat.Csv;
 public sealed class CsvCatalogPlugin : IFileFormatPluginCapability, IDataLossAwareFileFormatCapability
 {
     private static readonly string[] HeaderColumns = ["NodeId", "ParentId", "Kind", "Name", "SizeBytes"];
+    private static readonly Encoding StrictUtf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true,
+        throwOnInvalidBytes: true);
 
     public FileFormatDescriptor SupportedFormat =>
         new(
@@ -36,15 +39,31 @@ public sealed class CsvCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
     {
         try
         {
-            using var reader = new StreamReader(request.Source, Encoding.UTF8, detectEncodingFromByteOrderMarks: true,
+            using var reader = new StreamReader(request.Source, StrictUtf8, detectEncodingFromByteOrderMarks: true,
                 leaveOpen: true);
-            var headerLine = await reader.ReadLineAsync(cancellationToken);
-            if (string.IsNullOrWhiteSpace(headerLine))
+            using var csv = CsvReader.Create(reader, new CsvReaderOptions
             {
-                return new FileFormatReadResult { Success = true, Payload = new List<Dictionary<string, object?>>() };
+                Separator = ',',
+                HasHeader = false,
+                SkipEmptyLines = true,
+                MalformedData = CsvMalformedDataHandling.Throw,
+                AllowLineBreaksInQuotes = true,
+                Mode = CsvMode.Rfc4180
+            }, leaveOpen: true);
+
+            var rows = new List<Dictionary<string, object?>>();
+            bool hasHeader;
+            do
+            {
+                hasHeader = await csv.ReadAsync(cancellationToken);
+            } while (hasHeader && csv.FieldCount == 1 && string.IsNullOrWhiteSpace(csv.GetString(0)));
+
+            if (!hasHeader)
+            {
+                return new FileFormatReadResult { Success = true, Payload = rows };
             }
 
-            var actualHeader = ParseCsvLine(headerLine);
+            var actualHeader = Enumerable.Range(0, csv.FieldCount).Select(index => csv.GetString(index));
             if (!HeaderColumns.SequenceEqual(actualHeader, StringComparer.OrdinalIgnoreCase))
             {
                 return new FileFormatReadResult
@@ -54,32 +73,24 @@ public sealed class CsvCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
                 };
             }
 
-            var rows = new List<Dictionary<string, object?>>();
-            string? line;
-            while ((line = await reader.ReadLineAsync(cancellationToken)) is not null)
+            while (await csv.ReadAsync(cancellationToken))
             {
-                if (line.Length == 0)
-                {
-                    continue;
-                }
-
-                var fields = ParseCsvLine(line);
-                if (fields.Count != HeaderColumns.Length)
+                if (csv.FieldCount != HeaderColumns.Length)
                 {
                     return new FileFormatReadResult
                     {
                         Success = false,
-                        Error = $"CSV row has {fields.Count} fields, expected {HeaderColumns.Length}."
+                        Error = $"CSV record {csv.RowNumber} has {csv.FieldCount} fields, expected {HeaderColumns.Length}."
                     };
                 }
 
                 rows.Add(new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
                 {
-                    ["NodeId"] = fields[0],
-                    ["ParentId"] = fields[1],
-                    ["Kind"] = fields[2],
-                    ["Name"] = fields[3],
-                    ["SizeBytes"] = fields[4]
+                    ["NodeId"] = csv.GetString(0),
+                    ["ParentId"] = csv.GetString(1),
+                    ["Kind"] = csv.GetString(2),
+                    ["Name"] = csv.GetString(3),
+                    ["SizeBytes"] = csv.GetString(4)
                 });
             }
 
@@ -87,6 +98,22 @@ public sealed class CsvCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
             {
                 Success = true,
                 Payload = rows
+            };
+        }
+        catch (CsvFormatException exception)
+        {
+            return new FileFormatReadResult
+            {
+                Success = false,
+                Error = $"CSV record {exception.RecordNumber}: {exception.Message}"
+            };
+        }
+        catch (DecoderFallbackException)
+        {
+            return new FileFormatReadResult
+            {
+                Success = false,
+                Error = "CSV contains invalid UTF-8. Convert the source file to UTF-8 before importing."
             };
         }
         catch (Exception exception)
@@ -102,24 +129,25 @@ public sealed class CsvCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
     public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var rows = ResolveRows(request.Payload);
             using var writer = new StreamWriter(request.Target,
                 new UTF8Encoding(encoderShouldEmitUTF8Identifier: false), leaveOpen: true);
-            await writer.WriteLineAsync(string.Join(",", HeaderColumns));
+            await writer.WriteLineAsync(string.Join(",", HeaderColumns).AsMemory(), cancellationToken);
 
             foreach (var row in rows)
             {
                 var values = HeaderColumns
                     .Select(column => EscapeCsv(row.TryGetValue(column, out var value) ? value?.ToString() : null));
-                await writer.WriteLineAsync(string.Join(",", values));
+                await writer.WriteLineAsync(string.Join(",", values).AsMemory(), cancellationToken);
             }
 
             await writer.FlushAsync(cancellationToken);
             return new FileFormatWriteResult { Success = true };
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             return new FileFormatWriteResult
             {
@@ -150,17 +178,51 @@ public sealed class CsvCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
                 .ToList();
         }
 
+        if (payload is JsonElement { ValueKind: JsonValueKind.Object } objectElement &&
+            TryGetJsonProperty(objectElement, "nodes", out var nodesElement) &&
+            nodesElement.ValueKind == JsonValueKind.Array)
+        {
+            return ResolveRows(nodesElement);
+        }
+
         throw new InvalidOperationException("CSV payload must be a row list or JSON array.");
     }
 
     private static string? ReadJsonValue(JsonElement element, string propertyName)
     {
-        return element.TryGetProperty(propertyName, out var property)
-            ? property.ToString()
-            : null;
+        if (TryGetJsonProperty(element, propertyName, out var property))
+        {
+            return property.ToString();
+        }
+
+        return null;
+    }
+
+    private static bool TryGetJsonProperty(JsonElement element, string propertyName, out JsonElement property)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            property = default;
+            return false;
+        }
+
+        if (element.TryGetProperty(propertyName, out property))
+        {
+            return true;
+        }
+
+        foreach (var candidate in element.EnumerateObject())
+        {
+            if (candidate.Name.Equals(propertyName, StringComparison.OrdinalIgnoreCase))
+            {
+                property = candidate.Value;
+                return true;
+            }
+        }
+
+        property = default;
+        return false;
     }
 
     private static string EscapeCsv(string? value) => CsvParser.Escape(value, ',');
-
-    private static List<string> ParseCsvLine(string line) => CsvParser.ParseLine(line, ',');
 }

@@ -8,10 +8,12 @@ using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
+using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
 using SkyCD.Plugin.Feature.Split.Exceptions;
 using SkyCD.Plugin.Feature.Split.Models;
 using SkyCD.Plugin.Feature.Split.Parsing;
+using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.TestSupport;
@@ -42,6 +44,43 @@ public sealed class SplitPlannerTests
             (await ReadJsonBackAsync(catalog, result.Parts)).Select(Describe));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Split_JsonPartsKeepLocalParentsAndPromoteEntriesWithMissingParents(bool includeFormatLoss)
+    {
+        using var workspace = new TestWorkspace();
+        var catalog = new TestCatalog([
+            new CatalogDocument { Id = "root", Name = "Root", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "file", ParentId = "root", Name = "First.txt" },
+            new CatalogDocument { Id = "child", ParentId = "root", Name = "Nested", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "leaf", ParentId = "child", Name = "Second.txt" }
+        ]);
+        var formatLosses = includeFormatLoss ? LossyScopeItems() : [];
+        catalog.ScopeItems = formatLosses;
+        var request = Request(workspace.Root, "part #N.json", TestCatalog.JsonFormatId, maxEntries: 2);
+
+        var confirmations = new List<SplitDataLossPreview>();
+        var result = await Planner(catalog).SplitAsync(catalog.Entries(), request, preview =>
+        {
+            confirmations.Add(preview);
+            return Task.FromResult(true);
+        });
+        var rows = await ReadJsonBackAsync(catalog, result.Parts);
+
+        Assert.Equal([null, "root", null, "child"], rows.Select(row => row.GetProperty("parentId").GetString()));
+        var warning = Assert.Single(confirmations);
+        Assert.Equal(1, warning.PromotedEntryCount);
+        Assert.Equal(formatLosses, warning.FormatLosses);
+        Assert.Equal("root", catalog.Documents[2].ParentId);
+
+        var singleEntryParts = await Planner(catalog).SplitAsync(catalog.Entries(),
+            Request(workspace.Root, "single #N.json", TestCatalog.JsonFormatId, maxEntries: 1),
+            _ => Task.FromResult(true));
+        Assert.All(await ReadJsonBackAsync(catalog, singleEntryParts.Parts),
+            row => Assert.Equal(JsonValueKind.Null, row.GetProperty("parentId").ValueKind));
+    }
+
     [Fact]
     public async Task Split_LegacyScdKeepsEntryBoundariesAndReopens()
     {
@@ -61,6 +100,103 @@ public sealed class SplitPlannerTests
             (await ReadLegacyBackAsync(catalog, result.Parts))
                 .SelectMany(static legacy => legacy.Entries)
                 .Select(static entry => entry.Path));
+    }
+
+    [Fact]
+    public async Task Split_LegacyScdKeepsPathsWhenAncestorsAreInAnotherPart()
+    {
+        using var workspace = new TestWorkspace();
+        var catalog = new TestCatalog([
+            new CatalogDocument { Id = "root", Name = "Root", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "folder", ParentId = "root", Name = "Folder", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "file", ParentId = "folder", Name = "child.txt", Type = CatalogDocumentType.File }
+        ]);
+
+        var result = await Planner(catalog).SplitAsync(catalog.Entries(),
+            Request(workspace.Root, "part #N.scd", TestCatalog.LegacyFormatId, maxEntries: 1),
+            _ => Task.FromResult(true));
+
+        var parts = await ReadLegacyBackAsync(catalog, result.Parts);
+        Assert.Equal(3, parts.Count);
+        Assert.Equal(@"Root\Folder\child.txt", Assert.Single(parts[2].Entries).Path);
+    }
+
+    [Theory]
+    [InlineData("legacy-scd", ".scd", 1, "Library")]
+    [InlineData("legacy-scd", ".scd", 3, "Library")]
+    [InlineData("legacy-cscd", ".cscd", 1, "Library")]
+    [InlineData("legacy-cscd", ".cscd", 3, "Library")]
+    [InlineData("legacy-scd", ".scd", 1, "My renamed library")]
+    [InlineData("legacy-scd", ".scd", 3, "My renamed library")]
+    [InlineData("legacy-cscd", ".cscd", 1, "My renamed library")]
+    [InlineData("legacy-cscd", ".cscd", 3, "My renamed library")]
+    public async Task Split_LegacyPartsKeepMediaPathsRelativeToTheSyntheticLibrary(
+        string formatId, string extension, int maxEntries, string libraryName)
+    {
+        using var workspace = new TestWorkspace();
+        var catalog = new TestCatalog([
+            new CatalogDocument { Id = "library", Name = libraryName, Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "disc", ParentId = "library", Name = "[Disc]", Type = CatalogDocumentType.Media },
+            new CatalogDocument { Id = "folder", ParentId = "disc", Name = "Library", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "file", ParentId = "folder", Name = "Song.txt", Type = CatalogDocumentType.File }
+        ], new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin()]));
+        var request = Request(workspace.Root, "part #N" + extension, formatId, maxEntries);
+
+        var result = await Planner(catalog).SplitAsync(catalog.Entries(), request, _ => Task.FromResult(true));
+
+        Assert.Equal(3, result.TotalEntries);
+        Assert.Equal(maxEntries == 1 ? 3 : 1, result.Parts.Count);
+        var paths = new List<string>();
+        foreach (var part in result.Parts)
+        {
+            await using var stream = File.OpenRead(part.Path);
+            var read = await catalog.Manager.ReadAsync(new FileFormatReadRequest
+            {
+                FormatId = formatId,
+                FileName = Path.GetFileName(part.Path),
+                Source = stream
+            });
+            Assert.True(read.Success, read.Error);
+            var partPaths = read.Payload switch
+            {
+                LegacyScdCatalog text => text.Entries.Select(entry => entry.Path),
+                LegacyCscdCatalog compressed => compressed.Entries.Select(entry => entry.Path),
+                _ => throw new InvalidOperationException("The legacy reader returned an unexpected catalog.")
+            };
+            paths.AddRange(partPaths);
+        }
+
+        Assert.Equal([@"[Disc]\", @"[Disc]\Library\", @"[Disc]\Library\Song.txt"], paths);
+        Assert.Equal(4, catalog.Documents.Count);
+    }
+
+    [Fact]
+    public async Task Split_WarnsAboutMetadataOnTheOmittedLegacyLibraryRoot()
+    {
+        using var workspace = new TestWorkspace();
+        var catalog = new TestCatalog([
+            new CatalogDocument
+            {
+                Id = "library",
+                Name = "Library",
+                Type = CatalogDocumentType.Folder,
+                Properties = new PropertiesCollection(new Dictionary<string, object?> { ["Note"] = "Keep this note" })
+            },
+            new CatalogDocument { Id = "file", ParentId = "library", Name = "readme.txt", Type = CatalogDocumentType.File }
+        ]);
+        var request = Request(workspace.Root, "part #N.scd", TestCatalog.LegacyFormatId, maxEntries: 10);
+        SplitDataLossPreview? preview = null;
+
+        var result = await Planner(catalog).SplitAsync(catalog.Entries(), request, loss =>
+        {
+            preview = loss;
+            return Task.FromResult(true);
+        });
+
+        Assert.NotNull(preview);
+        Assert.Contains(preview.FormatLosses, item => item.Category == FileFormatDataLossCategories.Entries &&
+            item.Name == FileFormatDataLossFields.PropertyKeyPrefix + "Note" && item.AffectedCount == 1);
+        Assert.Equal(1, result.TotalEntries);
     }
 
     [Fact]
@@ -149,19 +285,58 @@ public sealed class SplitPlannerTests
     }
 
     [Fact]
-    public async Task Split_FailureRollsBackThePartsAlreadyWritten()
+    public async Task Split_PreservesAFileCreatedAfterPreflightAndRollsBackItsOwnParts()
     {
         using var workspace = new TestWorkspace();
         var catalog = SampleCatalog();
         var output = workspace.CreateDirectory("parts");
-        var collision = workspace.CreateFile(Path.Combine("parts", "part #2.json"), "taken");
+        var firstPart = Path.Combine(output, "part 1.scd");
+        var competingFile = Path.Combine(output, "part 2.scd");
+        const string sentinel = "new external file";
+        var progress = new CreateFileAfterFirstPart(firstPart, competingFile, sentinel);
 
-        await Assert.ThrowsAsync<SplitOutputConflictException>(() => Planner(catalog).SplitAsync(catalog.Entries(),
-            Request(output, "part #N.json", TestCatalog.JsonFormatId, maxEntries: 4),
-            _ => Task.FromResult(true), progress: null, cancellationToken: CancellationToken.None));
+        var conflict = await Assert.ThrowsAsync<SplitOutputConflictException>(() => Planner(catalog).SplitAsync(
+            catalog.Entries(), Request(output, "part {n}.scd", TestCatalog.LegacyFormatId, maxEntries: 4),
+            _ => Task.FromResult(true), progress));
 
-        Assert.Equal("taken", File.ReadAllText(collision));
-        Assert.Equal(["part #2.json"], Directory.GetFiles(output).Select(Path.GetFileName));
+        Assert.Contains(competingFile, conflict.Message);
+        Assert.Equal(sentinel, File.ReadAllText(competingFile));
+        Assert.False(File.Exists(firstPart));
+        Assert.Equal([competingFile], Directory.GetFileSystemEntries(output));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Split_PreflightsExistingTargetsBeforeConfirmingLoss(bool targetIsDirectory)
+    {
+        using var workspace = new TestWorkspace();
+        var catalog = SampleCatalog();
+        catalog.ScopeItems = LossyScopeItems();
+        var output = workspace.CreateDirectory("parts");
+        var target = Path.Combine("parts", "part #2.scd");
+        if (targetIsDirectory)
+        {
+            workspace.CreateDirectory(target);
+        }
+
+        var sentinel = workspace.CreateFile(targetIsDirectory ? Path.Combine(target, "sentinel") : target, "taken");
+        var confirmations = 0;
+        var progress = new List<SplitProgress>();
+
+        var conflict = await Assert.ThrowsAsync<SplitOutputConflictException>(() => Planner(catalog).SplitAsync(
+            catalog.Entries(), Request(output, "part #N.scd", TestCatalog.LegacyFormatId, maxEntries: 4),
+            _ =>
+            {
+                confirmations++;
+                return Task.FromResult(true);
+            }, new CollectProgress(progress)));
+
+        Assert.Contains(workspace.GetPath(target), conflict.Message);
+        Assert.Equal(0, confirmations);
+        Assert.Empty(progress);
+        Assert.Equal("taken", File.ReadAllText(sentinel));
+        Assert.Equal([workspace.GetPath(target)], Directory.GetFileSystemEntries(output));
     }
 
     [Fact]
@@ -199,7 +374,7 @@ public sealed class SplitPlannerTests
             preview =>
             {
                 confirmations++;
-                Assert.NotEmpty(preview.Items);
+                Assert.NotEmpty(preview.FormatLosses);
                 return Task.FromResult(true);
             }, progress: null, cancellationToken: CancellationToken.None);
 
@@ -208,7 +383,7 @@ public sealed class SplitPlannerTests
     }
 
     [Fact]
-    public async Task Split_ScopePreservingFormatNeedsNoConfirmation()
+    public async Task Split_JsonWarnsOnceAboutCatalogScopeLoss()
     {
         using var workspace = new TestWorkspace();
         var catalog = SampleCatalog();
@@ -218,29 +393,78 @@ public sealed class SplitPlannerTests
 
         var result = await Planner(catalog).SplitAsync(catalog.Entries(),
             Request(output, "part #N.json", TestCatalog.JsonFormatId, maxEntries: 5),
-            _ =>
+            preview =>
             {
                 confirmations++;
+                Assert.Equal(catalog.ScopeItems, preview.FormatLosses);
                 return Task.FromResult(true);
             }, progress: null, cancellationToken: CancellationToken.None);
 
-        Assert.Equal(0, confirmations);
+        Assert.Equal(1, confirmations);
         Assert.Equal(3, result.Parts.Count);
     }
 
-    [Fact]
-    public async Task Split_DecliningTheLossConfirmationWritesNothing()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Split_DecliningTheLossConfirmationLeavesOutputUnchanged(bool outputExists)
     {
         using var workspace = new TestWorkspace();
         var catalog = SampleCatalog();
         catalog.ScopeItems = LossyScopeItems();
-        var output = workspace.CreateDirectory("parts");
+        var parent = Path.Combine(workspace.Root, "new");
+        var output = Path.Combine(parent, "nested", "parts");
+        if (outputExists)
+        {
+            Directory.CreateDirectory(output);
+        }
 
         await Assert.ThrowsAsync<OperationCanceledException>(() => Planner(catalog).SplitAsync(catalog.Entries(),
             Request(output, "part #N.scd", TestCatalog.LegacyFormatId, maxEntries: 5),
-            _ => Task.FromResult(false), progress: null, cancellationToken: CancellationToken.None));
+            _ =>
+            {
+                Assert.Equal(outputExists, Directory.Exists(output));
+                return Task.FromResult(false);
+            }));
 
-        Assert.Empty(Directory.GetFileSystemEntries(output));
+        if (outputExists)
+        {
+            Assert.Empty(Directory.GetFileSystemEntries(output));
+        }
+        else
+        {
+            Assert.False(Directory.Exists(parent));
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Split_TokenCanceledBeforeWritingDoesNotCreateOutputFolders(bool cancelBeforeSplit)
+    {
+        using var workspace = new TestWorkspace();
+        using var cancellation = new CancellationTokenSource();
+        var catalog = SampleCatalog();
+        catalog.ScopeItems = LossyScopeItems();
+        var parent = Path.Combine(workspace.Root, "new");
+        var output = Path.Combine(parent, "nested", "parts");
+        var confirmations = 0;
+        if (cancelBeforeSplit)
+        {
+            cancellation.Cancel();
+        }
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Planner(catalog).SplitAsync(catalog.Entries(),
+            Request(output, "part #N.scd", TestCatalog.LegacyFormatId, maxEntries: 5),
+            _ =>
+            {
+                confirmations++;
+                cancellation.Cancel();
+                return Task.FromResult(true);
+            }, cancellationToken: cancellation.Token));
+
+        Assert.Equal(cancelBeforeSplit ? 0 : 1, confirmations);
+        Assert.False(Directory.Exists(parent));
     }
 
     [Fact]
@@ -421,6 +645,21 @@ public sealed class SplitPlannerTests
 
     private static IEnumerable<string> TagIds(CatalogDocument entry) =>
         entry.Properties.TryGetValue("Tags", out var raw) && raw is IEnumerable<string> ids ? ids : [];
+
+    private sealed class CreateFileAfterFirstPart(string firstPart, string competingFile, string content)
+        : IProgress<SplitProgress>
+    {
+        public void Report(SplitProgress value)
+        {
+            if (value.PartsWritten == 1)
+            {
+                Assert.True(File.Exists(firstPart));
+                using var stream = new FileStream(competingFile, FileMode.CreateNew);
+                using var writer = new StreamWriter(stream);
+                writer.Write(content);
+            }
+        }
+    }
 
     private sealed class CancelAfterFirstPart(CancellationTokenSource cancellation) : IProgress<SplitProgress>
     {

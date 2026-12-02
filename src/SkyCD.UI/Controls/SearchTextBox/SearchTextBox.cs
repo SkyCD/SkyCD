@@ -11,8 +11,8 @@ namespace SkyCD.UI.Controls.SearchTextBox;
 /// Issue #1184: every search field shares one presentation. A <see cref="TextBox"/> that draws the
 /// Lucide search glyph in <see cref="TextBox.InnerLeftContent"/>, so the About assemblies filter,
 /// the Options plugin filter and every other search field show the magnifier at an identical size,
-/// gap and foreground. Bindings, placeholders and automation names behave exactly like a plain
-/// <see cref="TextBox"/> because this is one.
+/// gap and foreground. Bindings and automation names behave like a plain <see cref="TextBox"/>;
+/// the search placeholder uses the theme foreground for readability.
 /// </summary>
 public sealed class SearchTextBox : TextBox
 {
@@ -22,11 +22,13 @@ public sealed class SearchTextBox : TextBox
 
     public SearchTextBox()
     {
+        Classes.Add("search");
+        this.Bind(PlaceholderForegroundProperty, new DynamicResourceExtension("ThemeForegroundBrush"));
         var icon = new PackIconControl { Kind = PackIconLucideKind.Search };
         icon.Bind(Layoutable.WidthProperty, new DynamicResourceExtension("SkySearchIconSize"));
         icon.Bind(Layoutable.HeightProperty, new DynamicResourceExtension("SkySearchIconSize"));
         icon.Bind(Layoutable.MarginProperty, new DynamicResourceExtension("SkySearchIconMargin"));
-        icon.Bind(PackIconControl.ForegroundProperty, new DynamicResourceExtension("ThemeForegroundLowBrush"));
+        icon.Bind(PackIconControl.ForegroundProperty, new DynamicResourceExtension("ThemeForegroundBrush"));
         InnerLeftContent = icon;
     }
 }

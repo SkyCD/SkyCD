@@ -1,11 +1,16 @@
 using System;
+using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
+using SkyCD.Plugin.FileFormat.Json;
 using SkyCD.Presentation.Accounts;
+using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.SDK.Capabilities.FileFormats;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -36,6 +41,82 @@ public sealed class InternetSourceRefreshTests
 
         account.Properties[InternetSourceRefreshSettings.EnabledKey] = false;
         Assert.False(InternetSourceRefreshSettings.IsDue(account, now.AddHours(1)));
+    }
+
+    [Fact]
+    public async Task JsonReopenPreservesAutomaticRefreshPreference()
+    {
+        var source = MakeRemoteRoot();
+        source.Properties[InternetSourceRefreshSettings.EnabledKey] = true;
+        var plugin = new JsonCatalogPlugin();
+        await using var target = new MemoryStream();
+        var write = await plugin.WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "skycd-json",
+            Target = target,
+            Payload = CatalogSaveSnapshot.BuildRows([source])
+        });
+        Assert.True(write.Success, write.Error);
+
+        target.Position = 0;
+        var read = await plugin.ReadAsync(new FileFormatReadRequest { FormatId = "skycd-json", Source = target });
+        Assert.True(read.Success, read.Error);
+
+        var reopened = Assert.Single(CatalogImportTests.Extract(read.Payload!));
+        Assert.True(Assert.IsType<bool>(reopened.Properties[InternetSourceRefreshSettings.EnabledKey]));
+        Assert.True(InternetSourceRefreshSettings.IsDue(reopened, DateTimeOffset.UtcNow));
+    }
+
+    [Theory]
+    [InlineData("true", true)]
+    [InlineData("false", false)]
+    public void ReadsPreferenceFromPreviouslyImportedCatalogs(string storedValue, bool expected)
+    {
+        var source = MakeRemoteRoot();
+        source.Properties[InternetSourceRefreshSettings.EnabledKey] = storedValue;
+
+        Assert.Equal(expected, InternetSourceRefreshSettings.IsEnabled(source));
+    }
+
+    [Fact]
+    public async Task ReopenedLegacyWebDavSourceUsesItsStringAnonymousFlag()
+    {
+        await using var catalog = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("""
+            {"schemaVersion":"skycd.catalog.v1","payload":[
+                {"NodeId":"remote","Kind":"NetworkFolder","Name":"WebDAV","Properties":{
+                    "InternetSourceAddress":"webdav://example.invalid/public",
+                    "InternetSourceAnonymous":"true",
+                    "InternetSourceKeepUpdated":true
+                }}
+            ]}
+            """));
+        var read = await new JsonCatalogPlugin().ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "skycd-json",
+            Source = catalog
+        });
+
+        Assert.True(read.Success, read.Error);
+        var reopened = Assert.Single(CatalogImportTests.Extract(read.Payload!));
+        Assert.Equal("true", Assert.IsType<string>(reopened.Properties[InternetSourceRefreshSettings.AnonymousKey]));
+        Assert.True(InternetSourceRefreshSettings.IsAnonymous(reopened));
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData("false", false)]
+    [InlineData("invalid", false)]
+    [InlineData(null, false)]
+    public void ReadsAnonymousFlagOnlyWhenExplicitlyTrue(object? legacyValue, bool expected)
+    {
+        var source = MakeRemoteRoot();
+        if (legacyValue is not null)
+        {
+            source.Properties[InternetSourceRefreshSettings.AnonymousKey] = legacyValue;
+        }
+
+        Assert.Equal(expected, InternetSourceRefreshSettings.IsAnonymous(source));
     }
 
     [Fact]

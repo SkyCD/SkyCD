@@ -5,14 +5,17 @@ namespace SkyCD.Presentation.Scanning;
 
 internal static class FtpPath
 {
-    public static string Normalize(string? path)
+    public static string Normalize(string? path) =>
+        NormalizeSlashSeparated(path?.Replace('\\', '/'));
+
+    public static string NormalizeSlashSeparated(string? path)
     {
         if (string.IsNullOrWhiteSpace(path))
         {
             return "/";
         }
 
-        var parts = path.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
         var stack = new List<string>(parts.Length);
         foreach (var part in parts)
         {

@@ -18,14 +18,21 @@ public static class PluginEntryScanner
 
     /// <summary>
     /// Entry-assembly candidates below one discovery root. The enumeration still walks the tree
-    /// (build outputs nest under <c>bin/</c>), but every file is metadata-read only; build-output
-    /// and reference folders are excluded. Only capability-declaring assemblies are returned.
+    /// (build outputs nest under <c>bin/</c>), but every file is metadata-read only. Orphaned build
+    /// outputs, reference folders, and Marketplace working folders below the root are excluded. Only capability-declaring
+    /// assemblies are returned.
     /// The token aborts a walk that a newer scan superseded.
     /// </summary>
     public static IReadOnlyList<string> FindEntryAssemblyPaths(
         string directory,
         PathAssemblyResolver resolver,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        FindEntryAssemblies(directory, resolver, cancellationToken).Select(entry => entry.Path).ToArray();
+
+    internal static IReadOnlyList<(string Path, Guid ModuleVersionId)> FindEntryAssemblies(
+        string directory,
+        PathAssemblyResolver resolver,
+        CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
         ArgumentNullException.ThrowIfNull(resolver);
@@ -35,24 +42,30 @@ public static class PluginEntryScanner
             return [];
         }
 
-        var files = EnumerateDllFiles(directory, cancellationToken);
+        var paths = FindCandidateAssemblyPaths(directory, cancellationToken)
+            .OrderBy(static candidate => GetPriority(candidate.RelativePath))
+            .ThenBy(static candidate => candidate.FullPath, StringComparer.OrdinalIgnoreCase)
+            .Select(static candidate => candidate.FullPath)
+            .ToArray();
 
-        using var metadataContext = new MetadataLoadContext(resolver);
-        var entries = new List<string>();
-        foreach (var path in files
-                     .Select(Path.GetFullPath)
-                     .Where(IsCandidatePluginAssemblyPath)
-                     .OrderBy(GetPriority)
-                     .ThenBy(static path => path, StringComparer.OrdinalIgnoreCase))
+        var entryModules = new Dictionary<string, Guid>(StringComparer.Ordinal);
+        // A metadata context binds one build per assembly identity, just like a runtime load context.
+        // Match the runtime's folder isolation while keeping the original candidate order.
+        foreach (var folderPaths in paths.GroupBy(Path.GetDirectoryName, StringComparer.Ordinal))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (DeclaresCapabilities(metadataContext, path))
+            using var metadataContext = new MetadataLoadContext(resolver);
+            foreach (var path in folderPaths)
             {
-                entries.Add(path);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (DeclaresCapabilities(metadataContext, path, out var moduleVersionId))
+                {
+                    entryModules.Add(path, moduleVersionId);
+                }
             }
         }
 
-        return entries;
+        return paths.Where(entryModules.ContainsKey).Select(path => (path, entryModules[path])).ToArray();
     }
 
     /// <summary>
@@ -68,10 +81,8 @@ public static class PluginEntryScanner
             return [];
         }
 
-        var files = EnumerateDllFiles(directory, cancellationToken);
-
         var unreadable = new List<string>();
-        foreach (var file in files.Select(Path.GetFullPath).Where(IsCandidatePluginAssemblyPath))
+        foreach (var (file, _) in FindCandidateAssemblyPaths(directory, cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
             try
@@ -87,16 +98,27 @@ public static class PluginEntryScanner
         return unreadable;
     }
 
+    private static IEnumerable<(string FullPath, string RelativePath)> FindCandidateAssemblyPaths(
+        string directory, CancellationToken cancellationToken)
+    {
+        var root = Path.GetFullPath(directory);
+        foreach (var path in EnumerateDllFiles(root, cancellationToken))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var relativePath = Path.GetRelativePath(root, path);
+            if (IsCandidatePluginAssemblyPath(root, relativePath))
+            {
+                yield return (path, relativePath);
+            }
+        }
+    }
+
     private static IReadOnlyList<string> EnumerateDllFiles(string directory, CancellationToken cancellationToken)
     {
         var files = new List<string>();
         try
         {
-            foreach (var file in Directory.EnumerateFiles(directory, "*.dll", SearchOption.AllDirectories))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                files.Add(file);
-            }
+            files.AddRange(EnumerateDiscoverableDllFiles(directory, cancellationToken));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -107,12 +129,42 @@ public static class PluginEntryScanner
         return files;
     }
 
-    internal static bool DeclaresCapabilities(MetadataLoadContext metadataContext, string assemblyPath)
+    internal static IEnumerable<string> EnumerateDiscoverableDllFiles(string directory, CancellationToken cancellationToken)
     {
+        var pending = new Queue<string>();
+        pending.Enqueue(directory);
+        while (pending.TryDequeue(out var folder))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            foreach (var child in Directory.EnumerateDirectories(folder))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var name = Path.GetFileName(child);
+                if (!name.StartsWith(".backup-", StringComparison.OrdinalIgnoreCase) &&
+                    !name.StartsWith(".replace-", StringComparison.OrdinalIgnoreCase) &&
+                    !name.StartsWith(".uninstall-", StringComparison.OrdinalIgnoreCase))
+                {
+                    pending.Enqueue(child);
+                }
+            }
+
+            foreach (var file in Directory.EnumerateFiles(folder, "*.dll"))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                yield return file;
+            }
+        }
+    }
+
+    private static bool DeclaresCapabilities(
+        MetadataLoadContext metadataContext, string assemblyPath, out Guid moduleVersionId)
+    {
+        moduleVersionId = default;
         System.Reflection.Assembly metadataAssembly;
         try
         {
             metadataAssembly = metadataContext.LoadFromAssemblyPath(assemblyPath);
+            moduleVersionId = metadataAssembly.ManifestModule.ModuleVersionId;
         }
         catch (Exception)
         {
@@ -145,15 +197,15 @@ public static class PluginEntryScanner
         }
     }
 
-    internal static bool IsCandidatePluginAssemblyPath(string fullPath)
+    private static bool IsCandidatePluginAssemblyPath(string root, string relativePath)
     {
-        var fileName = Path.GetFileName(fullPath);
+        var fileName = Path.GetFileName(relativePath);
         if (PluginLoadContext.IsSharedHostAssembly(Path.GetFileNameWithoutExtension(fileName)))
         {
             return false;
         }
 
-        var normalized = fullPath.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
+        var normalized = Path.DirectorySeparatorChar + relativePath;
         var objSegment = $"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}";
         var refSegment = $"{Path.DirectorySeparatorChar}ref{Path.DirectorySeparatorChar}";
         var refIntSegment = $"{Path.DirectorySeparatorChar}refint{Path.DirectorySeparatorChar}";
@@ -161,25 +213,25 @@ public static class PluginEntryScanner
         return !normalized.Contains(objSegment, StringComparison.OrdinalIgnoreCase) &&
                !normalized.Contains(refSegment, StringComparison.OrdinalIgnoreCase) &&
                !normalized.Contains(refIntSegment, StringComparison.OrdinalIgnoreCase) &&
-               !IsOrphanedBuildOutput(normalized);
+               !IsOrphanedBuildOutput(root, relativePath);
     }
 
     /// <summary>
     /// Build output belongs to the project folder that holds its <c>bin</c>. When that project is gone, the
-    /// leftover output would keep resurrecting a removed plugin, so it is skipped. Deployed plugin folders
-    /// hold their DLLs without a <c>bin</c> segment and stay unaffected.
+    /// leftover output would keep resurrecting a removed plugin, so it is skipped. Only folders below
+    /// the configured root are examined.
     /// </summary>
-    private static bool IsOrphanedBuildOutput(string normalizedPath)
+    private static bool IsOrphanedBuildOutput(string root, string relativePath)
     {
-        var segments = normalizedPath.Split(Path.DirectorySeparatorChar);
+        var segments = relativePath.Split(Path.DirectorySeparatorChar);
         var binIndex = Array.FindLastIndex(segments, segment =>
             string.Equals(segment, "bin", StringComparison.OrdinalIgnoreCase));
-        if (binIndex <= 0)
+        if (binIndex < 0)
         {
             return false;
         }
 
-        var projectDirectory = string.Join(Path.DirectorySeparatorChar, segments, 0, binIndex);
+        var projectDirectory = Path.Combine(root, string.Join(Path.DirectorySeparatorChar, segments, 0, binIndex));
         try
         {
             return !Directory.EnumerateFiles(projectDirectory, "*.csproj", SearchOption.TopDirectoryOnly).Any();
@@ -191,9 +243,9 @@ public static class PluginEntryScanner
         }
     }
 
-    internal static int GetPriority(string fullPath)
+    private static int GetPriority(string relativePath)
     {
-        var normalized = fullPath.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
+        var normalized = Path.DirectorySeparatorChar + relativePath;
         var releaseSegment =
             $"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}Release{Path.DirectorySeparatorChar}";
         var debugSegment =

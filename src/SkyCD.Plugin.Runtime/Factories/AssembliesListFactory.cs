@@ -34,7 +34,7 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
 
             try
             {
-                var resolver = CreateMetadataResolver(directory);
+                var resolver = CreateMetadataResolver(directory, cancellationToken);
                 foreach (var unreadable in PluginEntryScanner.FindUnreadableAssemblyPaths(directory, cancellationToken))
                 {
                     logger.LogWarning("Skipped '{AssemblyPath}' while scanning plugin assemblies.",
@@ -66,7 +66,8 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
         var seenNamesByFolder = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         var contextsByFolder = new Dictionary<string, PluginLoadContext>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var entryPath in PluginEntryScanner.FindEntryAssemblyPaths(directory, resolver, cancellationToken))
+        foreach (var (entryPath, moduleVersionId) in PluginEntryScanner.FindEntryAssemblies(
+                     directory, resolver, cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
             var folder = Path.GetDirectoryName(entryPath) ?? directory;
@@ -82,12 +83,11 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
                 continue;
             }
 
-            // A test host has already loaded this assembly into the default context. Reuse that
-            // instance so static test seams stay attached to the types the host invokes. A second
-            // copy in a collectible context would have its own statics and would hide injected
-            // failures. Installed plugins are not already loaded, so they still get their own context.
+            // Reuse a host-loaded copy of this exact build so test seams keep the same static state.
+            // A different build with the same assembly name still needs its own context.
             var alreadyLoaded = AssemblyLoadContext.Default.Assemblies.FirstOrDefault(assembly =>
-                string.Equals(assembly.GetName().Name, assemblyName, StringComparison.OrdinalIgnoreCase));
+                string.Equals(assembly.GetName().Name, assemblyName, StringComparison.OrdinalIgnoreCase) &&
+                assembly.ManifestModule.ModuleVersionId == moduleVersionId);
             if (alreadyLoaded is not null)
             {
                 assemblies.Add(alreadyLoaded);
@@ -113,7 +113,7 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
         }
     }
 
-    private static PathAssemblyResolver CreateMetadataResolver(string directory)
+    private static PathAssemblyResolver CreateMetadataResolver(string directory, CancellationToken cancellationToken)
     {
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") is string trustedAssemblies)
@@ -128,7 +128,7 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
         AddIfFile(paths, typeof(IPluginCapability).Assembly.Location);
         // Nested plugin folders carry their own references. MetadataLoadContext only resolves
         // paths listed here, so a top-level-only set hides every capability below the root.
-        foreach (var candidate in Directory.GetFiles(directory, "*.dll", SearchOption.AllDirectories))
+        foreach (var candidate in PluginEntryScanner.EnumerateDiscoverableDllFiles(directory, cancellationToken))
         {
             if (!PluginLoadContext.IsSharedHostAssembly(Path.GetFileNameWithoutExtension(candidate)))
             {

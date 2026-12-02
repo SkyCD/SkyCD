@@ -39,6 +39,7 @@ public sealed partial class MissingDataWindow : Window
 
     private void RenderStep()
     {
+        PageScroll.Offset = default;
         Form.Children.Clear();
         inputs.Clear();
         SaveError.IsVisible = false;
@@ -49,6 +50,7 @@ public sealed partial class MissingDataWindow : Window
         NextButton.IsEnabled = !busy;
         CloseButton.IsEnabled = !busy;
         CloseButton.IsVisible = step != LastStep;
+        CloseButton.Content = Text(CurrentFile is null ? UiKeys.Cancel : UiKeys.Close);
         NextButton.Content = Text(step == LastStep ? UiKeys.MissingDataFinish : UiKeys.MissingDataNext);
 
         if (step == 0)
@@ -70,7 +72,11 @@ public sealed partial class MissingDataWindow : Window
             {
                 var labelText = MediaMetadataValueFormatter.ResolveLabel(field);
                 var input = new TextBox { AcceptsReturn = field.Equals("Description", StringComparison.OrdinalIgnoreCase) };
-                var label = new Label { Content = labelText, Target = input };
+                var label = new Label
+                {
+                    Content = new TextBlock { Text = labelText, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+                    Target = input
+                };
                 AutomationProperties.SetName(input, labelText);
                 Form.Children.Add(label);
                 Form.Children.Add(input);

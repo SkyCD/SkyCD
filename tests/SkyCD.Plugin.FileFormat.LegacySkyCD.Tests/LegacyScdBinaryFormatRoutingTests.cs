@@ -12,6 +12,18 @@ namespace SkyCD.LegacyFormats.Tests;
 public sealed class LegacyScdBinaryFormatRoutingTests
 {
     [Fact]
+    public void RewritableFormats_RequiresTheSharedReaderAndKeepsTextScdAsTheDefault()
+    {
+        var binary = new LegacyScdBinaryPlugin();
+        var manager = new FileFormatManager([binary, new LegacyScdPlugin()]);
+
+        Assert.Empty(new FileFormatManager([binary]).GetRewritableFormats());
+        Assert.Equal(["legacy-scd", "legacy-scd-binary"],
+            manager.GetRewritableFormats().Select(format => format.FormatId));
+        Assert.Equal("legacy-scd", manager.ResolveFormatId(null, "catalog.scd", forWrite: true));
+    }
+
+    [Fact]
     public async Task SaveFormats_ExposeTextAndBinaryScdChoices_AndRouteTheSelectedBinaryFormat()
     {
         var manager = new FileFormatManager([new LegacyScdPlugin(), new LegacyScdBinaryPlugin()]);

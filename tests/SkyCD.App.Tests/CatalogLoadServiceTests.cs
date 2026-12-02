@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -54,12 +55,67 @@ public sealed class CatalogLoadServiceTests
         }
     }
 
+    [Fact]
+    public async Task SaveAndReopenCscdKeepsOneSyntheticLibraryRoot()
+    {
+        using var workspace = new TestWorkspace();
+        var source = Path.Combine(AppContext.BaseDirectory, "FormatFixtures", "catalog-sample.cscd");
+        var formats = new FileFormatManager([new LegacyCscdPlugin()]);
+        var loader = new CatalogLoadService(formats);
+        var saver = new CatalogSaveService(formats);
+        var entries = await ReadCatalog(source);
+        var initial = entries.Select(entry => (entry.Id, entry.ParentId, entry.Name, entry.Type, entry.Size)).ToArray();
+        Assert.Contains(entries, entry => entry.Name == "Doom.exe");
+
+        for (var pass = 1; pass <= 2; pass++)
+        {
+            var destination = workspace.GetPath($"saved-{pass}.cscd");
+            Assert.True(await saver.SaveAsync(destination, entries, [], confirmLoss: null));
+            entries = await ReadCatalog(destination);
+
+            var root = Assert.Single(entries, entry => entry.Name == "Library");
+            Assert.Null(root.ParentId);
+            Assert.Equal(initial, entries.Select(entry => (entry.Id, entry.ParentId, entry.Name, entry.Type, entry.Size)));
+        }
+
+        Task<System.Collections.Generic.IReadOnlyList<CatalogDocument>> ReadCatalog(string path) =>
+            loader.LoadAsync(path, (payload, _) => CatalogImportTests.Extract(payload!), new RecordingProgress());
+    }
+
+    [Fact]
+    public async Task LoadAsync_RejectsDuplicateJsonIdsBeforeCatalogReplacement()
+    {
+        using var workspace = new TestWorkspace();
+        var path = workspace.GetPath("duplicate-ids.json");
+        await File.WriteAllTextAsync(path, """
+            {"schemaVersion":"skycd.catalog.v1","payload":[
+              {"nodeId":"library","kind":"folder","name":"Library"},
+              {"nodeId":"record","parentId":"library","kind":"file","name":"January.pdf"},
+              {"id":"record","parentId":"library","kind":"file","name":"February.pdf"}
+            ]}
+            """);
+        var service = new CatalogLoadService(new FileFormatManager([new JsonCatalogPlugin()]));
+        var replaced = false;
+
+        var error = await Assert.ThrowsAsync<System.Reflection.TargetInvocationException>(() =>
+            service.LoadAsync(path, (payload, _) =>
+            {
+                var documents = CatalogImportTests.Extract(payload!);
+                replaced = true;
+                return documents;
+            }, new RecordingProgress()));
+
+        Assert.False(replaced);
+        var duplicate = Assert.IsType<DuplicateCatalogEntryIdException>(error.InnerException);
+        Assert.Contains("'record'", duplicate.Message);
+    }
+
     [Theory]
     [InlineData("binary-sample.scd")]
     [InlineData("text-sample.scd")]
     public async Task LoadAsync_ImportsLegacyCatalogAndBuildsPersistedTree(string file)
     {
-        var service = new CatalogLoadService(new FileFormatManager([new LegacyScdPlugin()]));
+        var service = new CatalogLoadService(new FileFormatManager([new LegacyScdBinaryPlugin(), new LegacyScdPlugin()]));
         var progress = new RecordingProgress();
         var count = await service.LoadAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", file), (payload, importing) =>
         {
@@ -72,6 +128,103 @@ public sealed class CatalogLoadServiceTests
         Assert.Equal(5, count);
         Assert.Equal(progress.Values.Order(), progress.Values);
         Assert.Equal(100, progress.Values.Last());
+    }
+
+    [Fact]
+    public async Task LoadAsync_ReopensBothNewlySavedScdEncodings()
+    {
+        using var workspace = new TestWorkspace();
+        var formats = new FileFormatManager([new LegacyScdBinaryPlugin(), new LegacyScdPlugin()]);
+        var saver = new CatalogSaveService(formats);
+        var loader = new CatalogLoadService(formats);
+        var folder = new CatalogDocument { Id = "dir", Name = "Folder", Type = CatalogDocumentType.Folder };
+        var file = new CatalogDocument { Id = "file", ParentId = folder.Id, Name = "note.txt", Size = 24 };
+
+        foreach (var formatId in new[] { "legacy-scd", "legacy-scd-binary" })
+        {
+            var path = workspace.GetPath(formatId + ".scd");
+            Assert.True(await saver.SaveAsync(path, [folder, file], [], confirmLoss: null, selectedFormatId: formatId));
+
+            var imported = await loader.LoadAsync(path, (payload, _) => CatalogImportTests.Extract(payload!),
+                new RecordingProgress());
+
+            Assert.Contains(imported, entry => entry.Name == "note.txt" && entry.Type == CatalogDocumentType.File);
+        }
+    }
+
+    [Theory]
+    [InlineData("legacy-scd", ".scd")]
+    [InlineData("legacy-cscd", ".cscd")]
+    public async Task SaveAndLoadLegacyText_KeepsSizeShapedRootAndNestedDirectoryNames(string formatId, string extension)
+    {
+        using var workspace = new TestWorkspace();
+        var path = workspace.GetPath("catalog" + extension);
+        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin()]);
+        var media = new CatalogDocument { Id = "media", Name = "[1MB]", Type = CatalogDocumentType.Media };
+        var folder = new CatalogDocument
+        {
+            Id = "folder",
+            ParentId = media.Id,
+            Name = "[2MB]",
+            Type = CatalogDocumentType.Folder
+        };
+        var file = new CatalogDocument
+        {
+            Id = "file",
+            ParentId = folder.Id,
+            Name = "note.txt",
+            Type = CatalogDocumentType.File,
+            Size = 24
+        };
+
+        Assert.True(await new CatalogSaveService(formats).SaveAsync(path, [media, folder, file], [],
+            confirmLoss: null, selectedFormatId: formatId));
+
+        var entries = await new CatalogLoadService(formats).LoadAsync(path,
+            (payload, _) => CatalogImportTests.Extract(payload!), new RecordingProgress());
+        var root = Assert.Single(entries, entry => entry.Name == "Library");
+        var importedMedia = Assert.Single(entries, entry => entry.Name == media.Name);
+        var importedFolder = Assert.Single(entries, entry => entry.Name == folder.Name);
+        var importedFile = Assert.Single(entries, entry => entry.Name == file.Name);
+        Assert.Equal(4, entries.Count);
+        Assert.Equal((root.Id, media.Type), (importedMedia.ParentId, importedMedia.Type));
+        Assert.Equal((importedMedia.Id, folder.Type), (importedFolder.ParentId, importedFolder.Type));
+        Assert.Equal((importedFolder.Id, file.Type, file.Size),
+            (importedFile.ParentId, importedFile.Type, importedFile.Size));
+    }
+
+    [Theory]
+    [InlineData(false, ".scd")]
+    [InlineData(true, ".cscd")]
+    public async Task LoadLegacyText_AcceptsHistoricalFileSizePrefixes(bool compressed, string extension)
+    {
+        using var workspace = new TestWorkspace();
+        var path = workspace.GetPath("catalog" + extension);
+        const string historicalText = """
+            [24 Bytes] C:\Games\whole-path.dat
+            C:\Games\[48 Bytes] last-segment.dat
+            """;
+        if (compressed)
+        {
+            await using var target = File.Create(path);
+            await using var deflate = new DeflateStream(target, CompressionLevel.Optimal);
+            await using var writer = new StreamWriter(deflate);
+            await writer.WriteAsync(historicalText);
+        }
+        else
+        {
+            await File.WriteAllTextAsync(path, historicalText);
+        }
+
+        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin()]);
+        var entries = await new CatalogLoadService(formats).LoadAsync(path,
+            (payload, _) => CatalogImportTests.Extract(payload!), new RecordingProgress());
+        var folder = Assert.Single(entries, entry => entry.Name == "Games");
+        var wholePath = Assert.Single(entries, entry => entry.Name == "whole-path.dat");
+        var lastSegment = Assert.Single(entries, entry => entry.Name == "last-segment.dat");
+        Assert.Equal((folder.Id, CatalogDocumentType.File, 24L), (wholePath.ParentId, wholePath.Type, wholePath.Size));
+        Assert.Equal((folder.Id, CatalogDocumentType.File, 48L),
+            (lastSegment.ParentId, lastSegment.Type, lastSegment.Size));
     }
 
     [Fact]
@@ -131,46 +284,65 @@ public sealed class CatalogLoadServiceTests
         }
     }
 
-    [Fact]
-    public void CreateNewCatalog_ClearsCatalogDocumentsOnTheSharedWorkingDatabase()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CreateNewCatalog_ClearsEntriesAndCollectionsButKeepsOptions(bool hasEntries)
     {
         using var workspace = new TestWorkspace();
-        var databaseDirectory = workspace.Root;
-        var databaseManager = new DatabaseManager();
-        global::Couchbase.Lite.Database? database = null;
-        try
+        using var databaseManager = new DatabaseManager();
+        using var database = databaseManager.Connect("default", workspace.Root);
+        var repositories = new RepositoryManager(databaseManager);
+        var entries = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
+        var collections = Assert.IsType<VirtualCollectionDocumentRepository>(
+            repositories.For<VirtualCollectionDocument>());
+        var tags = Assert.IsType<TagDocumentRepository>(repositories.For<TagDocument>());
+        var options = Assert.IsType<AppOptionsDocumentRepository>(repositories.For<AppOptionsDocument>());
+        if (hasEntries)
         {
-            database = databaseManager.Connect("default", databaseDirectory);
-            var repositories = new RepositoryManager(databaseManager);
-            var repository = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
-            repository.Save("root", new CatalogDocument
+            entries.Save("root", new CatalogDocument
             {
                 Id = "root",
                 Name = "Root",
                 Type = CatalogDocumentType.Folder
             });
-            repository.Save("child", new CatalogDocument
+            entries.Save("child", new CatalogDocument
             {
                 Id = "child",
                 ParentId = "root",
                 Name = "File",
                 Type = CatalogDocumentType.File
             });
-
-            using (var catalog = MainWindowViewModel.CreateNewCatalog(repositories))
-            {
-                Assert.Empty(repository.GetAll());
-                Assert.Empty(catalog.GetAllCatalogEntries());
-            }
-
-            Assert.Same(database, repository.Collection.Database);
-            Assert.Empty(repository.GetAll());
         }
-        finally
+
+        collections.Save("manual", new VirtualCollectionDocument
         {
-            database?.Dispose();
-            databaseManager.Dispose();
-        }
+            Id = "manual",
+            Name = "Previous manual collection",
+            EntryIds = hasEntries ? ["child"] : []
+        });
+        collections.Save("dynamic", new VirtualCollectionDocument
+        {
+            Id = "dynamic",
+            Name = "Previous saved search",
+            Kind = VirtualCollectionKind.Dynamic
+        });
+        tags.Save("tag-previous-name", new TagDocument { Id = "tag-previous-name", Name = "Previous tag" });
+        var appOptions = options.GetOrCreateAppOptions();
+        appOptions.PluginPath = Path.Combine(workspace.Root, "custom-plugins");
+        options.Save(AppOptionsDocument.DocumentId, appOptions);
+
+        using var catalog = MainWindowViewModel.CreateNewCatalog(repositories);
+
+        Assert.Same(database, entries.Collection.Database);
+        Assert.Empty(entries.GetAll());
+        Assert.Empty(catalog.GetAllCatalogEntries());
+        Assert.Empty(collections.GetOrdered());
+        Assert.Empty(tags.GetOrdered());
+        Assert.Equal("Previous tag", tags.CreateTag("Previous tag").Name);
+        Assert.Equal(appOptions.PluginPath, options.GetOrCreateAppOptions().PluginPath);
+        var collectionsPage = catalog.CreateOptionsRequest(preselectCategoryId: null).Dialog.CollectionsPage;
+        Assert.Empty(Assert.IsType<CollectionsDialogViewModel>(collectionsPage).Collections);
     }
 
     [Fact]

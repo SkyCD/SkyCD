@@ -29,14 +29,29 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
         Func<CatalogSavePreview, Task<bool>>? confirmLoss,
         CancellationToken cancellationToken = default,
-        bool retryElevatedOnAccessDenied = false)
+        bool retryElevatedOnAccessDenied = false,
+        string? selectedFormatId = null,
+        IReadOnlyList<TagDocument>? tagDefinitions = null) =>
+        await SaveWithFormatAsync(path, documents, catalogScopeItems, confirmLoss, cancellationToken,
+            retryElevatedOnAccessDenied, selectedFormatId, tagDefinitions) is not null;
+
+    internal async Task<string?> SaveWithFormatAsync(
+        string path,
+        IReadOnlyList<CatalogDocument> documents,
+        IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
+        Func<CatalogSavePreview, Task<bool>>? confirmLoss,
+        CancellationToken cancellationToken = default,
+        bool retryElevatedOnAccessDenied = false,
+        string? selectedFormatId = null,
+        IReadOnlyList<TagDocument>? tagDefinitions = null)
     {
-        var formatId = formats.ResolveFormatId(null, path, forWrite: true);
+        var formatId = formats.ResolveCatalogSaveFormatId(path, selectedFormatId);
         var rows = CatalogSaveSnapshot.BuildRows(documents);
         if (confirmLoss is not null)
         {
             var entries = CatalogSaveSnapshot.BuildEntries(documents);
-            var loss = formats.AssessDataLoss(formatId, System.IO.Path.GetFileName(path), entries, catalogScopeItems);
+            var lossScopeItems = GetLossScopeItems(formatId, catalogScopeItems, tagDefinitions);
+            var loss = formats.AssessDataLoss(formatId, System.IO.Path.GetFileName(path), entries, lossScopeItems);
             if (loss.Count > 0)
             {
                 var displayName = formats.GetSaveFormats()
@@ -44,33 +59,33 @@ public sealed class CatalogSaveService(FileFormatManager formats)
                     ?.DisplayName ?? formatId;
                 if (!await confirmLoss(new CatalogSavePreview(displayName, loss)))
                 {
-                    return false;
+                    return null;
                 }
             }
         }
 
         try
         {
-            await formats.WriteFileAsync(formatId, path, rows, cancellationToken: cancellationToken,
+            var payload = BuildPayload(formatId, rows, tagDefinitions);
+            await formats.WriteFileAsync(formatId, path, payload, cancellationToken: cancellationToken,
                 catalogScopeItems: catalogScopeItems);
         }
         catch (CatalogSaveIOException) when (retryElevatedOnAccessDenied && ElevatedCatalogSave.IsSupported)
         {
             var destination = Path.GetFullPath(path);
-            var stagedFile = Path.Combine(Path.GetTempPath(), $"skycd-{Guid.NewGuid():N}.tmp");
-            var createdStagingFile = false;
+            string? stagedFile = null;
             try
             {
                 // Keep plugin serialization in the current process. The elevated process only commits the bytes.
-                await using (var stream = new FileStream(stagedFile, FileMode.CreateNew, FileAccess.Write))
+                await using (var stream = ElevatedCatalogSave.OpenStagingFile(Path.GetTempPath()))
                 {
-                    createdStagingFile = true;
+                    stagedFile = stream.Name;
                     await formats.WriteAsync(new FileFormatWriteRequest
                     {
                         FormatId = formatId,
                         FileName = Path.GetFileName(destination),
                         Target = stream,
-                        Payload = rows,
+                        Payload = BuildPayload(formatId, rows, tagDefinitions),
                         CatalogScopeItems = catalogScopeItems
                     }, cancellationToken);
                 }
@@ -83,11 +98,11 @@ public sealed class CatalogSaveService(FileFormatManager formats)
             }
             finally
             {
-                if (createdStagingFile) ElevatedCatalogSave.DeleteTemporaryFile(stagedFile);
+                if (stagedFile is not null) ElevatedCatalogSave.DeleteTemporaryFile(stagedFile);
             }
         }
 
-        return true;
+        return formatId;
     }
 
     public Task ExportAsync(
@@ -95,8 +110,50 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         string? selectedFormatId,
         IReadOnlyList<CatalogDocument> documents,
         IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
-        CancellationToken cancellationToken = default) =>
-        formats.WriteFileAsync(formats.ResolveExportFormatId(path, selectedFormatId), path,
-            CatalogSaveSnapshot.BuildRows(documents), cancellationToken: cancellationToken,
+        CancellationToken cancellationToken = default)
+    {
+        var formatId = formats.ResolveExportFormatId(path, selectedFormatId);
+        var rows = CatalogSaveSnapshot.BuildRows(documents);
+        foreach (var row in rows)
+        {
+            if (row["properties"] is Dictionary<string, object?> properties
+                && properties.TryGetValue("LastWriteTime", out var modified) && modified is not null)
+            {
+                row["modified"] = modified;
+            }
+        }
+
+        return formats.WriteFileAsync(formatId, path, rows, cancellationToken: cancellationToken,
             catalogScopeItems: catalogScopeItems);
+    }
+
+    internal static IReadOnlyList<FileFormatDataLossItem> GetLossScopeItems(
+        string formatId, IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
+        IReadOnlyList<TagDocument>? tagDefinitions) =>
+        WritesTagDefinitions(formatId, tagDefinitions)
+            ? catalogScopeItems.Where(static item => item.Category != CatalogScopeDataService.TagDefinitionsCategory ||
+                item.Name != CatalogScopeDataService.TagDefinitionsName).ToArray()
+            : catalogScopeItems;
+
+    internal static object BuildPayload(string formatId, List<Dictionary<string, object?>> rows,
+        IReadOnlyList<TagDocument>? tagDefinitions)
+    {
+        if (!WritesTagDefinitions(formatId, tagDefinitions))
+        {
+            return rows;
+        }
+
+        return new Dictionary<string, object?>
+        {
+            ["nodes"] = rows,
+            ["tagDefinitions"] = tagDefinitions!.Select(static tag => new Dictionary<string, object?>
+            {
+                ["id"] = tag.Id,
+                ["name"] = tag.Name
+            }).ToArray()
+        };
+    }
+
+    private static bool WritesTagDefinitions(string formatId, IReadOnlyList<TagDocument>? tagDefinitions) =>
+        tagDefinitions is { Count: > 0 } && string.Equals(formatId, "skycd-json", StringComparison.OrdinalIgnoreCase);
 }

@@ -43,7 +43,16 @@ public sealed class CatalogScanPublisher(CatalogEntryMerger? entryMerger = null)
         string sessionId,
         CatalogDocumentRepository repository,
         ScanPublishOptions? options = null,
-        UndoRedoHistory? undoHistory = null)
+        UndoRedoHistory? undoHistory = null) =>
+        PublishStaged(store, sessionId, repository, options, undoHistory);
+
+    internal ScanPublishResult PublishStaged(
+        IStagingStore store,
+        string sessionId,
+        CatalogDocumentRepository repository,
+        ScanPublishOptions? options,
+        UndoRedoHistory? undoHistory,
+        IReadOnlyList<CatalogDocument>? enrichedDocuments = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
@@ -63,7 +72,7 @@ public sealed class CatalogScanPublisher(CatalogEntryMerger? entryMerger = null)
         }
 
         options ??= new ScanPublishOptions();
-        var stagedDocs = store.GetStagedDocuments(sessionId);
+        var stagedDocs = enrichedDocuments ?? store.GetStagedDocuments(sessionId);
 
         var result = PublishDocumentsInternal(
             stagedDocs,
@@ -230,6 +239,11 @@ public sealed class CatalogScanPublisher(CatalogEntryMerger? entryMerger = null)
             isIncomplete: options.IsIncomplete,
             errorSummary: options.ErrorSummary);
 
+        if (!options.IsIncomplete)
+        {
+            mergedDocuments = IncludeRetainedChildrenInTotals(existingDocuments, mergedDocuments);
+        }
+
         var inserted = new List<CatalogDocument>();
         var updated = new List<(CatalogDocument Previous, CatalogDocument Updated)>();
 
@@ -274,21 +288,15 @@ public sealed class CatalogScanPublisher(CatalogEntryMerger? entryMerger = null)
             throw new CatalogScanPublicationException(generationId, ex.Message);
         }
 
-        // Newly inserted entries change the totals of their ancestors (#1001). Ancestors merged over an
-        // existing record keep the aggregated size the scan computed, because a partial traversal must not be
-        // replaced by a sum over children this publication never touched; new ancestors were built entirely
-        // from this batch, so their totals are recomputed from what was just persisted.
-        if (inserted.Count > 0)
-        {
-            var stagedIds = new HashSet<string>(
-                updated.Select(static pair => pair.Updated.Id),
-                StringComparer.Ordinal);
-            CatalogSizeMaintenance.RecalculateAncestors(
-                repository,
-                inserted
-                    .Select(static document => document.ParentId)
-                    .Where(parentId => !string.IsNullOrWhiteSpace(parentId) && !stagedIds.Contains(parentId)));
-        }
+        // Merged entries already carry their scan or reconciled totals. Update the external ancestors.
+        var changedParentIds = inserted.Select(static document => document.ParentId)
+            .Concat(updated
+                .Where(static pair => pair.Previous.Size != pair.Updated.Size ||
+                                      pair.Previous.HasKnownSize != pair.Updated.HasKnownSize)
+                .Select(static pair => pair.Updated.ParentId));
+        var mergedIds = updated.Select(static pair => pair.Updated.Id).ToHashSet(StringComparer.Ordinal);
+        CatalogSizeMaintenance.RecalculateAncestors(repository,
+            changedParentIds.Where(parentId => parentId is not null && !mergedIds.Contains(parentId)));
 
         // Recorded only after every batch has been written, so a partial publication never leaves an undo
         // entry that claims to reverse more than it can. A refusal here means the snapshot was too large for
@@ -317,5 +325,42 @@ public sealed class CatalogScanPublisher(CatalogEntryMerger? entryMerger = null)
             PublishedDocuments = mergedDocuments,
             IsUndoRecorded = isUndoRecorded
         };
+    }
+
+    private static IReadOnlyList<CatalogDocument> IncludeRetainedChildrenInTotals(
+        IReadOnlyList<CatalogDocument> existing, IReadOnlyList<CatalogDocument> merged)
+    {
+        var mergedIds = merged.Select(document => document.Id).ToHashSet(StringComparer.Ordinal);
+        var scannedContainers = merged
+            .Where(document => document.ContentsState == CatalogContentsState.Known &&
+                (document.Type is CatalogDocumentType.Folder or CatalogDocumentType.Media ||
+                    (document.Type == CatalogDocumentType.File && document.ChildrenCount > 0)))
+            .Select(document => document.Id).ToHashSet(StringComparer.Ordinal);
+        var retained = existing.Where(document => !mergedIds.Contains(document.Id)).ToArray();
+        var affectedParents = retained
+            .Select(document => document.ParentId)
+            .Where(parentId => parentId is not null && scannedContainers.Contains(parentId))
+            .ToArray();
+        if (affectedParents.Length == 0)
+        {
+            return merged;
+        }
+
+        var publishedTree = merged.Concat(retained).ToArray();
+        var affectedContainers = CatalogSizeRecalculator.ResolveAncestorIds(publishedTree, affectedParents)
+            .Where(scannedContainers.Contains).ToHashSet(StringComparer.Ordinal);
+        var sizes = CatalogSizeRecalculator.Recalculate(publishedTree, affectedContainers)
+            .ToDictionary(document => document.Id, StringComparer.Ordinal);
+        var counts = publishedTree.ToLookup(document => document.ParentId, StringComparer.Ordinal);
+        return merged.Select(document =>
+        {
+            if (!affectedContainers.Contains(document.Id))
+            {
+                return document;
+            }
+
+            var sized = sizes.GetValueOrDefault(document.Id, document);
+            return sized.WithSize(sized.Size, sized.HasKnownSize, counts[sized.Id].LongCount());
+        }).ToArray();
     }
 }

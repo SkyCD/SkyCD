@@ -83,6 +83,61 @@ public sealed class PluginLoadContextTests : IDisposable
     }
 
     [Theory]
+    [InlineData(".backup-")]
+    [InlineData(".REPLACE-")]
+    [InlineData(".uninstall-")]
+    public void Discovery_IgnoresMarketplaceWorkingFolders(string prefix)
+    {
+        const string assemblyFile = "SkyCD.Plugin.SlipSlice.dll";
+        var workingDirectory = workspace.CreateDirectory(Path.Combine("configured", prefix + "test-123", "lib", "net10.0"));
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Slice.dll"), Path.Combine(workingDirectory, assemblyFile));
+        File.WriteAllText(Path.Combine(workingDirectory, "broken.dll"), "not a CLR assembly");
+
+        var factory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance);
+        Assert.Empty(factory.BuildFromPaths([root]));
+        Assert.Empty(factory.LoadedContexts);
+        Assert.Empty(PluginEntryScanner.FindUnreadableAssemblyPaths(root));
+    }
+
+    [Fact]
+    public void Discovery_LoadsDistinctPluginsWithTheSameAssemblyIdentityFromOneRoot()
+    {
+        const string assemblyFile = "SkyCD.Plugin.SlipSlice.dll";
+        var firstDir = workspace.CreateDirectory("first");
+        var secondDir = workspace.CreateDirectory("second");
+        var duplicateDir = workspace.CreateDirectory("third");
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Slice.dll"), Path.Combine(firstDir, assemblyFile));
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "IdentityTwin.dll"), Path.Combine(secondDir, assemblyFile));
+        File.Copy(Path.Combine(firstDir, assemblyFile), Path.Combine(duplicateDir, assemblyFile));
+
+        var factory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance);
+        var manager = new PluginManager(NullLogger<PluginManager>.Instance, factory,
+            new DiscoveredPluginFactory(), CreatePluginRepository());
+        var discovery = manager.BuildDiscovery(root, new Version(3, 0, 0));
+        try
+        {
+            Assert.Equal(2, discovery.Discovered.Count);
+            var first = Assert.Single(discovery.Discovered, plugin => plugin.Id == "skycd.plugin.slip-slice");
+            var second = Assert.Single(discovery.Discovered, plugin => plugin.Id == "tests.runtime.identity-twin");
+            var firstAssembly = Assert.Single(first.Capabilities).GetType().Assembly;
+            var secondAssembly = Assert.Single(second.Capabilities).GetType().Assembly;
+
+            Assert.Equal(firstAssembly.FullName, secondAssembly.FullName);
+            Assert.NotEqual(firstAssembly.ManifestModule.ModuleVersionId, secondAssembly.ManifestModule.ModuleVersionId);
+            var firstContext = Assert.IsType<PluginLoadContext>(AssemblyLoadContext.GetLoadContext(firstAssembly));
+            var secondContext = Assert.IsType<PluginLoadContext>(AssemblyLoadContext.GetLoadContext(secondAssembly));
+            Assert.NotSame(firstContext, secondContext);
+        }
+        finally
+        {
+            foreach (var context in discovery.LoadedContexts)
+            {
+                context.Unload();
+            }
+        }
+    }
+
+    [Theory]
     [InlineData(typeof(LocalizationService))]
     [InlineData(typeof(CatalogDocumentRepository))]
     [InlineData(typeof(DatabaseManager))]

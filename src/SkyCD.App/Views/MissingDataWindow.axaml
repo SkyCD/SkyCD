@@ -1,24 +1,31 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
+        xmlns:wizard="clr-namespace:SkyCD.UI.Controls.Wizards;assembly=SkyCD.UI"
         x:Class="SkyCD.App.Views.MissingDataWindow"
         Width="620" Height="440" MinWidth="480" MinHeight="360"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Icon="/Assets/skycd.ico"
         Title="{i18n:Translate {x:Static i18n:UiKeys.FillMissingData}}">
-    <Grid RowDefinitions="Auto,*,Auto">
-        <Border Padding="{DynamicResource SkyInsetMd}" Background="{DynamicResource ThemeControlLowBrush}">
-            <TextBlock Name="Heading" Classes="h1" TextWrapping="Wrap" />
-        </Border>
-        <ScrollViewer Grid.Row="1">
-            <StackPanel Margin="{DynamicResource SkyInsetMd}" Spacing="{DynamicResource SkySpaceMd}">
-                <TextBlock Name="Instructions" TextWrapping="Wrap" />
-                <StackPanel Name="Form" Spacing="{DynamicResource SkySpaceSm}" />
-                <TextBlock Name="SaveError" IsVisible="False" TextWrapping="Wrap"
-                           Text="{i18n:Translate {x:Static i18n:UiKeys.MissingDataSaveFailed}}" />
-            </StackPanel>
-        </ScrollViewer>
-        <Border Grid.Row="2" Padding="{DynamicResource SkyInsetMd}" Background="{DynamicResource ThemeControlLowBrush}">
+    <Grid RowDefinitions="*,Auto">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="{DynamicResource SkyWizardBrandColumnWidth}" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <wizard:WizardBrandPanel Name="BrandPanel" />
+            <ScrollViewer Name="PageScroll" Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="{DynamicResource SkyInsetLg}" Spacing="{DynamicResource SkySpaceMd}">
+                    <TextBlock Name="Heading" Classes="h1" TextWrapping="Wrap" />
+                    <TextBlock Name="Instructions" TextWrapping="Wrap" />
+                    <StackPanel Name="Form" Spacing="{DynamicResource SkySpaceSm}" />
+                    <TextBlock Name="SaveError" IsVisible="False" TextWrapping="Wrap"
+                               Text="{i18n:Translate {x:Static i18n:UiKeys.MissingDataSaveFailed}}" />
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+        <Border Name="NavigationBar" Grid.Row="1" Padding="{DynamicResource SkyInsetLg}"
+                Background="{DynamicResource ThemeControlLowBrush}">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceMd}">
                 <StackPanel VerticalAlignment="Center" Spacing="{DynamicResource SkySpaceXxs}">
                     <TextBlock Name="StepText" Classes="caption" />
@@ -27,8 +34,7 @@
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource SkySpaceXs}">
                     <Button Name="BackButton" Click="OnBack" Content="{i18n:Translate {x:Static i18n:UiKeys.MissingDataBack}}" />
                     <Button Name="NextButton" Click="OnNext" IsDefault="True" />
-                    <Button Name="CloseButton" Click="OnClose" IsCancel="True"
-                            Content="{i18n:Translate {x:Static i18n:UiKeys.Close}}" />
+                    <Button Name="CloseButton" Click="OnClose" IsCancel="True" />
                 </StackPanel>
             </Grid>
         </Border>

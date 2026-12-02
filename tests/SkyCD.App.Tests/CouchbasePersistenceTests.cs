@@ -33,7 +33,12 @@ public sealed class CouchbasePersistenceTests : IDisposable
         var optionsRepository = (AppOptionsDocumentRepository)repositories.For<AppOptionsDocument>();
         var options = optionsRepository.GetOrCreateAppOptions();
         Assert.Null(options.Toolbar);
+        Assert.Empty(options.ToolbarPositions);
         options.ActiveToolbarId = "test.plugin.toolbar";
+        options.ToolbarPositions =
+        [
+            new() { ToolbarId = "test.plugin.toolbar", Row = 1, Offset = 75.5 }
+        ];
         options.PluginToolbarLayouts =
         [
             new() { ToolbarId = "test.plugin.toolbar", Items = [ToolbarItemDocument.Command("test.plugin.command")] }
@@ -49,6 +54,8 @@ public sealed class CouchbasePersistenceTests : IDisposable
         var restored = optionsRepository.GetOrCreateAppOptions();
 
         Assert.Equal("test.plugin.toolbar", restored.ActiveToolbarId);
+        var position = Assert.Single(restored.ToolbarPositions);
+        Assert.Equal(("test.plugin.toolbar", 1, 75.5), (position.ToolbarId, position.Row, position.Offset));
         var pluginLayout = Assert.Single(restored.PluginToolbarLayouts);
         Assert.Equal("test.plugin.toolbar", pluginLayout.ToolbarId);
         Assert.Equal("test.plugin.command", Assert.Single(pluginLayout.Items).CommandId);
@@ -73,6 +80,43 @@ public sealed class CouchbasePersistenceTests : IDisposable
         var restored = optionsRepository.GetOrCreateAppOptions();
 
         Assert.Equal(AboutDialogViewModel.LoadedAssembliesTabKey, restored.AboutTabKey);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ConfirmUnchangedProperties_PreservesDirtyState(bool wasDirty)
+    {
+        using var provider = new Container();
+        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        var repositories = provider.Resolve<RepositoryManager>();
+        var catalog = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
+        catalog.Save("root", new CatalogDocument
+        {
+            Id = "root",
+            Name = "Root",
+            Type = CatalogDocumentType.Folder
+        });
+        catalog.Save("file", new CatalogDocument
+        {
+            Id = "file",
+            ParentId = "root",
+            Name = "file.txt",
+            Type = CatalogDocumentType.File,
+            Properties = { ["Comment"] = "Already saved" }
+        });
+        using var vm = new MainWindowViewModel(repositories) { IsDirtyDocument = wasDirty };
+        var file = Assert.Single(vm.BrowserItems);
+        Assert.Equal("file", file.Id);
+        vm.PropertiesRequested += (_, args) => args.Complete(true, args.Dialog.Comments);
+
+        vm.OpenPropertiesCommand.Execute(null);
+
+        Assert.Equal(wasDirty, vm.IsDirtyDocument);
+        Assert.Equal(wasDirty, vm.IsSaveEnabled);
+        Assert.False(vm.CanUndo);
+        Assert.Same(file, vm.SelectedBrowserItem);
+        Assert.Equal("Already saved", catalog.Get(file.Id)!.Properties["Comment"]);
     }
 
     [Fact]

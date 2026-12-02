@@ -15,10 +15,17 @@ namespace SkyCD.Plugin.Host.Catalog;
 public sealed class CatalogImportExtensionManager
 {
     private readonly IReadOnlyList<ICatalogImportPluginCapability> _capabilities;
+    private readonly TimeProvider _clock;
 
     public CatalogImportExtensionManager(IEnumerable<ICatalogImportPluginCapability> importCapabilities)
+        : this(importCapabilities, TimeProvider.System)
+    {
+    }
+
+    public CatalogImportExtensionManager(IEnumerable<ICatalogImportPluginCapability> importCapabilities, TimeProvider clock)
     {
         _capabilities = importCapabilities.ToList();
+        _clock = clock;
     }
 
     public async Task<CatalogImportResult> RunAsync(
@@ -31,11 +38,19 @@ public sealed class CatalogImportExtensionManager
 
         foreach (var capability in _capabilities)
         {
-            using var timeoutCts = new CancellationTokenSource(timeout);
+            cancellationToken.ThrowIfCancellationRequested();
+            using var timeoutCts = new CancellationTokenSource(timeout, _clock);
             using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
             try
             {
-                var outcome = await capability.OnEntriesImportedAsync(entries, linkedCts.Token).ConfigureAwait(false);
+                var token = linkedCts.Token;
+                // The callback can block before returning a task or continue after cancellation.
+                var execution = Task.Run(() => capability.OnEntriesImportedAsync(entries, token), token);
+                _ = execution.ContinueWith(static task => _ = task.Exception, CancellationToken.None,
+                    TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                    TaskScheduler.Default);
+                var outcome = await execution.WaitAsync(token).ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
                 if (outcome is null)
                 {
                     continue;
@@ -44,13 +59,13 @@ public sealed class CatalogImportExtensionManager
                 warnings.AddRange(outcome.Warnings);
                 affected += outcome.AffectedEntries;
             }
-            catch (OperationCanceledException exception) when (timeoutCts.IsCancellationRequested)
-            {
-                PluginFailure.Publish(capability.GetType(), "import", exception);
-            }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
+            }
+            catch (OperationCanceledException exception) when (timeoutCts.IsCancellationRequested)
+            {
+                PluginFailure.Publish(capability.GetType(), "import", exception);
             }
             catch (Exception exception)
             {

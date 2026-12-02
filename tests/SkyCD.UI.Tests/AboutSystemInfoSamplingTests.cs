@@ -1,8 +1,13 @@
+using System.Globalization;
+using System.Linq;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using SkyCD.App.Views;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.UI.Localization;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -13,6 +18,31 @@ namespace SkyCD.UI.Tests;
 /// </summary>
 public sealed class AboutSystemInfoSamplingTests
 {
+    [AvaloniaTheory]
+    [InlineData("en")]
+    [InlineData("lt")]
+    public void About_SystemMetersExposeLocalizedAutomationNames(string cultureName)
+    {
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        localization.SetCulture(CultureInfo.GetCultureInfo(cultureName));
+        var viewModel = new AboutDialogViewModel();
+        viewModel.RestoreSelectedTab(AboutDialogViewModel.SystemInfoTabKey);
+        var window = Show(new AboutWindow { DataContext = viewModel });
+        try
+        {
+            var meters = window.GetVisualDescendants().OfType<ProgressBar>().ToArray();
+            Assert.Equal(2, meters.Length);
+            Assert.Equal(localization.Get(UiKeys.Cpu), ControlAutomationPeer.CreatePeerForElement(meters[0]).GetName());
+            Assert.Equal(localization.Get(UiKeys.Memory), ControlAutomationPeer.CreatePeerForElement(meters[1]).GetName());
+        }
+        finally
+        {
+            window.Close();
+            localization.SetCulture(previousCulture);
+        }
+    }
+
     [AvaloniaFact]
     public void About_SamplesSystemInfoOnlyWhileTheTabIsSelected()
     {

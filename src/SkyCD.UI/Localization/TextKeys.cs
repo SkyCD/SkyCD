@@ -35,7 +35,7 @@ public static class TextKeys
     public const string ArrangeIconsBy = "core.text.ArrangeIconsBy";
     public const string UpdatingView = "core.text.UpdatingView";
     public const string Copied = "core.text.Copied";
-    public const string Pasted = "core.text.Pasted";
+    public const string PasteUnavailable = "core.text.PasteUnavailable";
     public const string NavigatedTo = "core.text.NavigatedTo";
     public const string Cut = "core.text.Cut";
     public const string SmallIcons = "core.text.SmallIcons";
@@ -137,7 +137,6 @@ public static class TextKeys
     public const string PreparingDatabaseForModifications = "core.text.PreparingDatabaseForModifications";
     public const string Threads = "core.text.Threads";
     public const string NotFoundExpectedAtOr = "core.text.NotFoundExpectedAtOr";
-    public const string ScanFailedItems = "core.text.ScanFailedItems";
     public const string ScanCanceled = "core.text.ScanCanceled";
     public const string LoginCanceled = "core.text.LoginCanceled";
     public const string OpenCatalog = "core.text.OpenCatalog";
@@ -149,6 +148,7 @@ public static class TextKeys
     public const string FailedToSaveCatalog = "core.text.FailedToSaveCatalog";
     public const string FailedToSaveCatalogAccessDenied = "core.text.FailedToSaveCatalogAccessDenied";
     public const string FailedToSaveCatalogAccessDeniedUnix = "core.text.FailedToSaveCatalogAccessDeniedUnix";
+    public const string FailedToSaveCatalogStaging = "core.text.FailedToSaveCatalogStaging";
     public const string FailedToSaveCatalogNoWritableFileFormatCheckPluginSettings = "core.text.FailedToSaveCatalogNoWritableFileFormatCheckPluginSettings";
     public const string SaveCatalogAs = "core.text.SaveCatalogAs";
     public const string ExportFileMenu = "core.text.ExportFileMenu";
@@ -200,6 +200,12 @@ public static class TextKeys
     public const string AdvancedFilterValueRequired = "core.text.AdvancedFilterValueRequired";
     public const string AdvancedFilterOneOfRequired = "core.text.AdvancedFilterOneOfRequired";
     public const string AdvancedFilterInvalidSize = "core.text.AdvancedFilterInvalidSize";
+    public const string AdvancedFieldFullPath = "core.text.AdvancedFieldFullPath";
+    public const string AdvancedFieldExtension = "core.text.AdvancedFieldExtension";
+    public const string AdvancedFieldDocumentType = "core.text.AdvancedFieldDocumentType";
+    public const string AdvancedFieldSizeBytes = "core.text.AdvancedFieldSizeBytes";
+    public const string AdvancedFieldCustomProperty = "core.text.AdvancedFieldCustomProperty";
+    public const string AdvancedFieldMetadata = "core.text.AdvancedFieldMetadata";
     public const string AdvancedFilterPluginField = "core.text.AdvancedFilterPluginField";
     public const string AdvancedFindDuplicateFilter = "core.text.AdvancedFindDuplicateFilter";
     public const string AdvancedFindHashAlgorithm = "core.text.AdvancedFindHashAlgorithm";
@@ -230,6 +236,7 @@ public static class TextKeys
     public const string SmbConnectionFailed = "core.text.SmbConnectionFailed";
     public const string SmbAuthenticationFailed = "core.text.SmbAuthenticationFailed";
     public const string SmbListingNotSupported = "core.text.SmbListingNotSupported";
+    public const string RemotePortNotSupported = "core.text.RemotePortNotSupported";
     public const string RemotePlatformNotSupported = "core.text.RemotePlatformNotSupported";
     public const string WebDavConnectionFailed = "core.text.WebDavConnectionFailed";
     public const string WebDavAuthenticationFailed = "core.text.WebDavAuthenticationFailed";
@@ -262,6 +269,7 @@ public static class TextKeys
     public const string SaveCurrentSearchAsCollection = "core.text.SaveCurrentSearchAsCollection";
     public const string SavedSearchCollectionName = "core.text.SavedSearchCollectionName";
     public const string CollectionSavedSearchCreated = "core.text.CollectionSavedSearchCreated";
+    public const string CollectionSavedSearchOpened = "core.text.CollectionSavedSearchOpened";
     public const string AiDescriptionBatchNoTargets = "core.text.AiDescriptionBatchNoTargets";
     public const string AiDescriptionProvider = "core.text.AiDescriptionProvider";
     public const string AiDescriptionDisabled = "core.text.AiDescriptionDisabled";
@@ -290,6 +298,7 @@ public static class TextKeys
     public const string PluginNotInstalled = "core.text.PluginNotInstalled";
     public const string PluginStagedMessage = "core.text.PluginStagedMessage";
     public const string PluginStillInstalled = "core.text.PluginStillInstalled";
+    public const string PluginUninstallPendingRestart = "core.text.PluginUninstallPendingRestart";
     public const string PluginInstallFailed = "core.text.PluginInstallFailed";
     public const string PluginInstallFailedDetail = "core.text.PluginInstallFailedDetail";
     public const string PluginInstallConfirmation = "core.text.PluginInstallConfirmation";

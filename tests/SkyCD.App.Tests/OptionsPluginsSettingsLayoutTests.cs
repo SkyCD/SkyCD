@@ -43,49 +43,34 @@ public sealed class OptionsPluginsSettingsLayoutTests
     }
 
     [Fact]
-    public void RepositorySection_RendersABorderedListWithHeaderRowAndDividedRows()
+    public void RepositorySection_UsesSharedGridWithInlineUrlAndStatusCells()
     {
         var section = GetSettingsSection();
-        var list = Assert.Single(section.Descendants().OfType<XElement>(),
-            element => element.Name.LocalName == "ListBox" &&
-                       (string?)element.Attribute("ItemsSource") == "{Binding PluginRepositories}");
-        Assert.Equal("Auto", (string?)list.Attribute("ScrollViewer.VerticalScrollBarVisibility"));
-        Assert.Equal("Disabled", (string?)list.Attribute("ScrollViewer.HorizontalScrollBarVisibility"));
+        XNamespace grids = "clr-namespace:SkyCD.UI.Controls.Grids;assembly=SkyCD.UI";
+        var table = Assert.Single(section.Descendants(grids + "SkyGrid"));
+        Assert.Equal("{Binding PluginRepositories}", (string?)table.Attribute("ItemsSource"));
 
-        var container = list.Parent?.Parent;
-        Assert.Equal("Border", container?.Name.LocalName);
-        Assert.Equal("{DynamicResource ThemeBorderLowBrush}", (string?)container?.Attribute("BorderBrush"));
-        Assert.Equal("1", (string?)container?.Attribute("BorderThickness"));
-
-        var header = Assert.Single(container!.Descendants().OfType<XElement>(),
-            element => element.Name.LocalName == "Border" &&
-                       (string?)element.Attribute("BorderThickness") == "0,0,0,1" &&
-                       element.Descendants().Any(child =>
-                           ((string?)child.Attribute("Text"))?.Contains("UiKeys.PluginRepositoryColumn") == true));
-        Assert.Equal("{DynamicResource SkyRowPadding}", (string?)header.Attribute("Padding"));
+        var header = Assert.Single(table.Elements(grids + "SkyGrid.Header"));
         Assert.Contains(header.Descendants(),
-            element => ((string?)element.Attribute("Text"))?.Contains("UiKeys.Status") == true &&
-                       (string?)element.Attribute("FontWeight") == "SemiBold");
+            element => ((string?)element.Attribute("Text"))?.Contains("UiKeys.PluginRepositoryColumn") == true);
+        Assert.Contains(header.Descendants(),
+            element => ((string?)element.Attribute("Text"))?.Contains("UiKeys.Status") == true);
 
-        var row = Assert.Single(list.Descendants().OfType<XElement>(),
-            element => element.Name.LocalName == "Border" &&
-                       (string?)element.Attribute("BorderThickness") == "0,0,0,1" &&
-                       element.Descendants().Any(child =>
-                           (string?)child.Attribute("Text") == "{Binding Url, UpdateSourceTrigger=PropertyChanged}"));
-        Assert.Equal("{DynamicResource SkyRowPadding}", (string?)row.Attribute("Padding"));
+        var rows = Assert.Single(table.Elements(grids + "SkyGrid.ItemTemplate"));
+        var editor = Assert.Single(rows.Descendants(), element => element.Name.LocalName == "TextBox");
+        Assert.Equal("{Binding Url, UpdateSourceTrigger=PropertyChanged}", (string?)editor.Attribute("Text"));
+        Assert.Equal("grid-editor", (string?)editor.Attribute("Classes"));
 
-        var status = Assert.Single(row.Descendants().OfType<XElement>(),
-            element => element.Name.LocalName == "StackPanel" &&
-                       (string?)element.Attribute("Grid.Column") == "1" &&
-                       element.Descendants().Any(child =>
-                           (string?)child.Attribute("Text") == "{Binding StateLabel}"));
-        var badge = Assert.Single(status.Descendants().OfType<XElement>(),
-            element => element.Name.LocalName == "Border" &&
-                       (string?)element.Attribute("IsVisible") == "{Binding IsBuiltIn}");
+        var status = Assert.Single(rows.Descendants(),
+            element => element.Name.LocalName == "Border" && (string?)element.Attribute("Grid.Column") == "1");
+        Assert.Contains(status.Descendants(),
+            element => (string?)element.Attribute("Text") == "{Binding StateLabel}");
+        var badge = Assert.Single(status.Descendants(),
+            element => element.Name.LocalName == "Border" && (string?)element.Attribute("IsVisible") == "{Binding IsBuiltIn}");
         Assert.Contains("UiKeys.PluginRepositoryBuiltIn", (string?)badge.Descendants()
             .First(child => child.Name.LocalName == "TextBlock").Attribute("Text"));
 
-        var error = Assert.Single(row.Descendants(),
+        var error = Assert.Single(rows.Descendants(),
             element => (string?)element.Attribute("Text") == "{Binding Error}");
         Assert.Equal("{Binding HasError}", (string?)error.Attribute("IsVisible"));
         Assert.Equal("Wrap", (string?)error.Attribute("TextWrapping"));

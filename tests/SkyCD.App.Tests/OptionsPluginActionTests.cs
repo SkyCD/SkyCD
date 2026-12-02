@@ -33,6 +33,24 @@ public sealed class OptionsPluginActionTests
     }
 
     [Fact]
+    public void UnavailablePluginShowsAvailabilityWithoutChangingItsEnabledPreference()
+    {
+        using var vm = CreateViewModel();
+        var plugin = new OptionsPluginItem("Demo", "Formats", "demo v1")
+        {
+            IsAvailable = false,
+            IsHostIncompatible = true
+        };
+        vm.SetPlugins([plugin]);
+
+        Assert.Equal(LocalizationService.Current.Get(TextKeys.PluginIncompatible), plugin.AvailabilityLabel);
+        Assert.Equal(plugin.AvailabilityLabel, vm.PluginPrimaryActionLabel);
+        Assert.False(vm.CanToggleSelectedPlugin);
+        vm.ToggleSelectedPluginEnabledCommand.Execute(null);
+        Assert.True(plugin.IsEnabled);
+    }
+
+    [Fact]
     public void PrimaryAction_TogglesEnableState_AndPersistsOnlyDisabledIds()
     {
         using var vm = CreateViewModel();
@@ -94,14 +112,16 @@ public sealed class OptionsPluginActionTests
     }
 
     [Fact]
-    public async Task InstalledMarketplacePackage_OffersUninstallAndNoPrimaryAction()
+    public async Task InstalledMarketplacePackage_IsAvailableOnlyInInstalledDetails()
     {
         var service = new FakeMarketplaceService { Snapshot = SnapshotAt(Package(PluginId, "1.0.0")) };
         service.States[PluginId] = ActiveState(PluginId, "1.0.0");
         using var vm = CreateViewModel(service);
+        vm.SetPlugins([Plugin("Demo")]);
         await vm.LoadMarketplaceAsync(forceRefresh: false);
 
-        var item = Assert.Single(vm.FilteredMarketplacePlugins);
+        Assert.Empty(vm.FilteredMarketplacePlugins);
+        var item = Assert.IsType<MarketplacePluginItem>(vm.SelectedInstalledMarketplacePackage);
 
         Assert.Equal(LocalizationService.Current.Get(TextKeys.PluginInstalledAction), item.StatusLabel);
         Assert.True(item.CanUninstall);
@@ -200,7 +220,7 @@ public sealed class OptionsPluginActionTests
     }
 
     [Fact]
-    public async Task UninstallFromMarketplacePane_RefreshesTheInstalledAndMarketplaceLists()
+    public async Task UninstallFromInstalledPane_ReturnsThePackageToMarketplace()
     {
         var service = new FakeMarketplaceService { Snapshot = SnapshotAt(Package(PluginId, "1.0.0")) };
         service.States[PluginId] = ActiveState(PluginId, "1.0.0");
@@ -212,14 +232,15 @@ public sealed class OptionsPluginActionTests
         vm.SetPluginUninstaller(uninstaller);
         vm.SetPlugins([Plugin("Demo")]);
         await vm.LoadMarketplaceAsync(forceRefresh: false);
-        var item = Assert.Single(vm.FilteredMarketplacePlugins);
-        vm.SelectedMarketplacePlugin = item;
+        Assert.Empty(vm.FilteredMarketplacePlugins);
+        var item = Assert.IsType<MarketplacePluginItem>(vm.SelectedInstalledMarketplacePackage);
 
-        vm.RequestMarketplacePluginUninstallCommand.Execute(null);
+        vm.RequestPluginUninstallCommand.Execute(null);
         await vm.ConfirmPluginUninstallCommand.ExecuteAsync(null);
 
         Assert.Equal([PluginId], uninstaller.Calls);
         Assert.Empty(vm.Plugins);
+        Assert.Same(item, Assert.Single(vm.FilteredMarketplacePlugins));
         Assert.False(item.IsInstalled);
         Assert.False(item.CanUninstall);
         Assert.Equal(LocalizationService.Current.Get(TextKeys.PluginInstallAction), item.StatusLabel);

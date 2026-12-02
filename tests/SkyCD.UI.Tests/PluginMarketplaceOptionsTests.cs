@@ -76,13 +76,14 @@ public sealed class PluginMarketplaceOptionsTests
         Assert.True(vm.IsMarketplaceBrowseSelected);
         Assert.True(vm.ShowMarketplaceSection);
         Assert.False(vm.ShowInstalledPluginListSection);
-        Assert.Equal(5, vm.FilteredMarketplacePlugins.Count);
+        Assert.Equal(3, vm.FilteredMarketplacePlugins.Count);
 
         var one = vm.FilteredMarketplacePlugins.Single(item => item.PackageId == "acme.one");
         Assert.Equal(MarketplacePluginItemState.Available, one.State);
         Assert.True(one.ShowPrimaryAction);
 
-        var two = vm.FilteredMarketplacePlugins.Single(item => item.PackageId == "acme.two");
+        vm.SelectedPlugin = new OptionsPluginItem("Two", "Acme", "1.0.0", id: "acme.two");
+        var two = Assert.IsType<MarketplacePluginItem>(vm.SelectedInstalledMarketplacePackage);
         Assert.Equal(MarketplacePluginItemState.UpdateAvailable, two.State);
         Assert.Equal("2.0.0", two.AvailableVersion);
         Assert.Equal("1.0.0", two.ActiveVersion);
@@ -94,13 +95,60 @@ public sealed class PluginMarketplaceOptionsTests
         var four = vm.FilteredMarketplacePlugins.Single(item => item.PackageId == "acme.four");
         Assert.Equal(MarketplacePluginItemState.Unavailable, four.State);
 
-        var five = vm.FilteredMarketplacePlugins.Single(item => item.PackageId == "acme.five");
-        Assert.Equal(MarketplacePluginItemState.Installed, five.State);
-        Assert.False(five.ShowPrimaryAction);
+        Assert.DoesNotContain(vm.FilteredMarketplacePlugins, item => item.PackageId == "acme.five");
 
-        vm.MarketplaceFilterText = "two";
+        vm.MarketplaceFilterText = "one";
         Assert.Single(vm.FilteredMarketplacePlugins);
-        Assert.Equal("acme.two", vm.FilteredMarketplacePlugins[0].PackageId);
+        Assert.Equal("acme.one", vm.FilteredMarketplacePlugins[0].PackageId);
+    }
+
+    [AvaloniaFact]
+    public async Task InstalledDetails_ShowsTheUpdateActionWithoutAMarketplaceRow()
+    {
+        var service = new FakeMarketplaceService { Snapshot = SnapshotAt(Package("acme.one", "2.0.0")) };
+        service.States["acme.one"] = ActiveState("acme.one", "1.0.0");
+        using var vm = CreateViewModel(service);
+        vm.SelectedSettingCategory = vm.SettingCategories.Single(category => category.Id == "plugins");
+        var installed = new OptionsPluginItem("One", "Acme", "1.0.0", id: "acme.one");
+        vm.Plugins.Add(installed);
+        vm.FilteredPlugins.Add(installed);
+        vm.SelectedPlugin = installed;
+        await vm.ShowInstalledPluginsCommand.ExecuteAsync(null);
+
+        var window = new OptionsWindow { DataContext = vm };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var update = Assert.IsType<Button>(window.FindControl<Button>("InstalledPluginUpdateButton"));
+            Assert.True(update.IsVisible);
+            Assert.Same(vm.SelectedInstalledMarketplacePackage, update.CommandParameter);
+            Assert.Empty(vm.FilteredMarketplacePlugins);
+            Assert.False(vm.IsMarketplaceBrowseSelected);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Load_ShowsAnEmptyMarketplaceWhenEveryPackageIsCurrent()
+    {
+        var service = new FakeMarketplaceService
+        {
+            Snapshot = SnapshotAt(Package("acme.current", "1.0.0"))
+        };
+        service.States["acme.current"] = ActiveState("acme.current", "1.0.0");
+        using var vm = CreateViewModel(service);
+        vm.IsMarketplaceSectionExpanded = true;
+
+        await vm.ShowMarketplacePluginsCommand.ExecuteAsync(null);
+
+        Assert.Empty(vm.FilteredMarketplacePlugins);
+        Assert.Null(vm.SelectedMarketplacePlugin);
+        Assert.True(vm.ShowMarketplacePaneEmptyState);
+        Assert.False(vm.ShowMarketplacePaneFilterEmptyState);
     }
 
     [AvaloniaFact]
@@ -267,7 +315,9 @@ public sealed class PluginMarketplaceOptionsTests
             FailedState("acme.one", "1.0.0", "2.0.0"));
         using var vm = CreateViewModel(service);
         await vm.ShowMarketplacePluginsCommand.ExecuteAsync(null);
-        var plugin = vm.FilteredMarketplacePlugins.Single();
+        Assert.Empty(vm.FilteredMarketplacePlugins);
+        vm.SelectedPlugin = new OptionsPluginItem("One", "Acme", "1.0.0", id: "acme.one");
+        var plugin = Assert.IsType<MarketplacePluginItem>(vm.SelectedInstalledMarketplacePackage);
 
         await vm.RequestMarketplaceInstallCommand.ExecuteAsync(plugin);
 
@@ -275,6 +325,8 @@ public sealed class PluginMarketplaceOptionsTests
         Assert.Contains("download failed", plugin.ErrorMessage);
         Assert.True(plugin.ShowRetryAction);
         Assert.Contains("1.0.0", plugin.StatusMessage);
+        Assert.False(vm.IsMarketplaceBrowseSelected);
+        Assert.Empty(vm.FilteredMarketplacePlugins);
 
         await vm.RequestMarketplaceInstallCommand.ExecuteAsync(plugin);
         Assert.Equal(2, service.StagedReleases.Count);

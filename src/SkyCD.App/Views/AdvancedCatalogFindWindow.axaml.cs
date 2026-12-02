@@ -1,6 +1,8 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using SkyCD.Presentation.ViewModels;
 
 namespace SkyCD.App.Views;
@@ -16,7 +18,12 @@ public partial class AdvancedCatalogFindWindow : Window
 
     private void OnResultsDoubleTapped(object? sender, TappedEventArgs e)
     {
-        OpenResult();
+        var source = e.Source as Visual;
+        var row = source as ListBoxItem ?? source?.FindAncestorOfType<ListBoxItem>();
+        if (row?.Content is CatalogFindResult result && ResultsList.ContainerFromItem(result) == row)
+        {
+            e.Handled = OpenResult(result);
+        }
     }
 
     private void OnResultsKeyDown(object? sender, KeyEventArgs e)
@@ -27,14 +34,17 @@ public partial class AdvancedCatalogFindWindow : Window
 
     private void OnOpenResultClicked(object? sender, RoutedEventArgs e) => OpenResult();
 
-    private bool OpenResult()
+    private bool OpenResult(CatalogFindResult? result = null)
     {
-        if (DataContext is AdvancedCatalogFindDialogViewModel vm &&
-            vm.NavigateToResultCommand.CanExecute(vm.SelectedResult))
+        if (DataContext is AdvancedCatalogFindDialogViewModel vm)
         {
-            vm.NavigateToResultCommand.Execute(vm.SelectedResult);
-            Close(true);
-            return true;
+            result ??= vm.SelectedResult;
+            if (vm.NavigateToResultCommand.CanExecute(result))
+            {
+                vm.NavigateToResultCommand.Execute(result);
+                Close(true);
+                return true;
+            }
         }
 
         return false;

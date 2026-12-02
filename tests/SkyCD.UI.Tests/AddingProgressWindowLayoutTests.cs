@@ -1,6 +1,9 @@
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
@@ -24,6 +27,72 @@ namespace SkyCD.UI.Tests;
 /// </summary>
 public sealed class AddingProgressWindowLayoutTests
 {
+    [AvaloniaFact]
+    public async Task ProgressWindow_ExposesProgressAndSeverityWithLocalizedAnnouncements()
+    {
+        var viewModel = CreateViewModel();
+        var window = new AddingProgressWindow { DataContext = viewModel };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        try
+        {
+            var progressBar = Assert.Single(window.GetVisualDescendants().OfType<ProgressBar>());
+            Assert.Equal(LocalizationService.Current.Get(UiKeys.Progress), AutomationProperties.GetName(progressBar));
+            Assert.Equal(viewModel.StageCaptionText, AutomationProperties.GetHelpText(progressBar));
+
+            var liveCaption = Assert.Single(
+                window.GetVisualDescendants().OfType<TextBlock>(),
+                text => AutomationProperties.GetLiveSetting(text) == Avalonia.Automation.AutomationLiveSetting.Polite);
+            Assert.Equal(Avalonia.Automation.AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(liveCaption));
+
+            viewModel.ReportStage("Reading source", overallPercentage: 4);
+            viewModel.FlushPendingReports();
+            Assert.Equal(
+                LocalizationService.Current.Format(UiKeys.ProgressStageAnnouncement, "Reading source"),
+                viewModel.ProgressAnnouncement);
+
+            viewModel.ReportOverall(9);
+            viewModel.FlushPendingReports();
+            Assert.Equal(
+                LocalizationService.Current.Format(UiKeys.ProgressStageAnnouncement, "Reading source"),
+                viewModel.ProgressAnnouncement);
+
+            viewModel.ReportOverall(20);
+            viewModel.FlushPendingReports();
+            Assert.Equal(
+                LocalizationService.Current.Format(UiKeys.ProgressPercentAnnouncement, "Reading source", 20),
+                viewModel.ProgressAnnouncement);
+
+            viewModel.ReportError("Could not read item");
+            viewModel.FlushPendingReports();
+            var errorEntry = Assert.Single(viewModel.LogEntries, entry => entry.Level == OperationLogLevel.Error);
+            Assert.Equal(LocalizationService.Current.Get(UiKeys.LogLevelError), errorEntry.LevelAutomationName);
+            Assert.Equal(
+                LocalizationService.Current.Format(UiKeys.ProgressSeverityAnnouncement, "Reading source", 1, 0),
+                viewModel.ProgressAnnouncement);
+
+            viewModel.ReportWarning("Metadata was incomplete");
+            viewModel.FlushPendingReports();
+            Assert.Equal(
+                LocalizationService.Current.Format(UiKeys.ProgressSeverityAnnouncement, "Reading source", 1, 0),
+                viewModel.ProgressAnnouncement);
+
+            await Task.Delay(TimeSpan.FromSeconds(2.1));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(
+                LocalizationService.Current.Format(UiKeys.ProgressSeverityAnnouncement, "Reading source", 1, 1),
+                viewModel.ProgressAnnouncement);
+            Assert.Equal(viewModel.ProgressAnnouncement,
+                ControlAutomationPeer.CreatePeerForElement(liveCaption).GetName());
+        }
+        finally
+        {
+            viewModel.FinishCancellation();
+            window.Close();
+        }
+    }
+
     [AvaloniaFact]
     public void ProgressWindow_ShowsStatsAndLogWithoutTabs()
     {

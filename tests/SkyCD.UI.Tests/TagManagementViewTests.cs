@@ -3,12 +3,17 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Data;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using DryIoc;
+using SkyCD.App.Views;
 using SkyCD.Couchbase;
 using SkyCD.Couchbase.DependencyInjection;
 using SkyCD.Documents;
@@ -19,6 +24,7 @@ using SkyCD.Presentation.Tags;
 using SkyCD.Presentation.UndoRedo;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
+using SkyCD.UI.Controls.Lists;
 using SkyCD.UI.Localization;
 using Xunit;
 
@@ -191,6 +197,74 @@ public sealed class TagManagementViewTests : IDisposable
         Assert.Empty(fixture.Service.GetEntryTagIds("odyssey"));
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ToggleTag_PreservesTheBrowserSelectionAcrossMultipleMenuActions(bool quickFind)
+    {
+        var fixture = CreateFixture();
+        var viewModel = fixture.ViewModel;
+        viewModel.SelectedTreeNode = FindNode(viewModel, "scifi");
+        if (quickFind)
+        {
+            var resultsReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            viewModel.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(MainWindowViewModel.VisibleBrowserItems) &&
+                    viewModel.VisibleBrowserItems.Count == 2)
+                {
+                    resultsReady.TrySetResult();
+                }
+            };
+            viewModel.QuickFindQuery = ".m";
+            await resultsReady.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+
+        var browser = new BrowserItemsView { ViewMode = BrowserViewMode.List, DataContext = viewModel };
+        using var itemsBinding = browser.Bind(BrowserItemsView.ItemsSourceProperty,
+            new Binding(nameof(MainWindowViewModel.VisibleBrowserItems)));
+        using var itemBinding = browser.Bind(BrowserItemsView.SelectedItemProperty,
+            new Binding(nameof(MainWindowViewModel.SelectedBrowserItem)));
+        using var selectionBinding = browser.Bind(BrowserItemsView.SelectedItemsProperty,
+            new Binding(nameof(MainWindowViewModel.SelectedBrowserItems)));
+        var window = new Window { Content = browser };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        try
+        {
+            var list = browser.FindControl<ListBox>("ListModeListBox")!;
+            var selected = viewModel.BrowserItems.ToArray();
+            Assert.Equal(2, selected.Length);
+            list.Selection.Select(0);
+            list.Selection.Select(1);
+            Dispatcher.UIThread.RunJobs();
+
+            var expectedIds = selected.Select(entry => entry.Id).ToArray();
+            Assert.Equal(expectedIds, list.SelectedItems!.OfType<CatalogDocument>().Select(entry => entry.Id));
+
+            foreach (var (tagId, assigned) in new[]
+                     {
+                         (fixture.SciFiTagId, true),
+                         (fixture.DramaTagId, true),
+                         (fixture.SciFiTagId, false)
+                     })
+            {
+                var menuItem = TagItem(viewModel, tagId);
+                menuItem.Command!.Execute(menuItem.CommandParameter);
+                Dispatcher.UIThread.RunJobs();
+
+                Assert.Equal(expectedIds, list.SelectedItems!.OfType<CatalogDocument>().Select(entry => entry.Id));
+                Assert.Equal(expectedIds, viewModel.SelectedBrowserItems.OfType<CatalogDocument>().Select(entry => entry.Id));
+                Assert.All(expectedIds, id => Assert.Equal(assigned, fixture.Service.GetEntryTagIds(id).Contains(tagId)));
+            }
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaFact]
     public void ToggleTag_RemovesEverywhereWhenAllAssigned()
     {
@@ -204,6 +278,54 @@ public sealed class TagManagementViewTests : IDisposable
 
         Assert.Empty(fixture.Service.GetEntryTagIds("interstellar"));
         Assert.Equal("☐", TagItem(fixture.ViewModel, fixture.SciFiTagId).Icon);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ManagerDialog_ResultsAndOpenStayBesideTheTagActions(bool showItems)
+    {
+        var fixture = CreateFixture();
+        var dialog = new TagsDialogViewModel(
+            fixture.Service, new CatalogUndoManager(fixture.Catalog), fixture.Catalog, fixture.Tags);
+        if (showItems)
+        {
+            dialog.SelectedTag = dialog.Tags.Single(tag => tag.TagId == fixture.SciFiTagId);
+            dialog.ShowItemsCommand.Execute(null);
+            Assert.Single(dialog.FilterResults);
+        }
+        else
+        {
+            Assert.Empty(dialog.FilterResults);
+        }
+
+        var window = new TagsWindow { DataContext = dialog };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var results = Assert.Single(window.GetVisualDescendants().OfType<ListBox>(),
+                list => ReferenceEquals(list.ItemsSource, dialog.FilterResults));
+            var buttons = window.GetVisualDescendants().OfType<Button>().ToArray();
+            var show = Assert.Single(buttons, button => ReferenceEquals(button.Command, dialog.ShowItemsCommand));
+            var open = Assert.Single(buttons, button => ReferenceEquals(button.Command, dialog.NavigateToSelectedCommand));
+            var delete = Assert.Single(buttons, button => ReferenceEquals(button.Command, dialog.DeleteTagCommand));
+            var close = Assert.Single(buttons, button => ReferenceEquals(button.Command, dialog.ConfirmCommand));
+            var resultsOrigin = results.TranslatePoint(default, window)!.Value;
+            var openOrigin = open.TranslatePoint(default, window)!.Value;
+            var deleteOrigin = delete.TranslatePoint(default, window)!.Value;
+
+            Assert.True(resultsOrigin.X + results.Bounds.Width < deleteOrigin.X);
+            Assert.Equal(resultsOrigin.X, openOrigin.X);
+            Assert.Equal(show.TranslatePoint(default, window)!.Value.X, openOrigin.X);
+            Assert.True(openOrigin.Y >= resultsOrigin.Y + results.Bounds.Height);
+            Assert.True(delete.Bounds.Height > 0);
+            Assert.True(deleteOrigin.Y + delete.Bounds.Height < close.TranslatePoint(default, window)!.Value.Y);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaFact]
@@ -246,9 +368,49 @@ public sealed class TagManagementViewTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task ManagerDialog_EscapeClosesTheActualModalAndKeepsAppliedEdits()
+    {
+        var fixture = CreateFixture();
+        var dialog = new TagsDialogViewModel(
+            fixture.Service, new CatalogUndoManager(fixture.Catalog), fixture.Catalog, fixture.Tags);
+        var owner = new Window();
+        owner.Show();
+        try
+        {
+            var window = new TagsWindow { DataContext = dialog };
+            var result = window.ShowDialog<bool?>(owner);
+            Dispatcher.UIThread.RunJobs();
+
+            var close = window.GetVisualDescendants().OfType<Button>()
+                .Single(button => ReferenceEquals(button.Command, dialog.ConfirmCommand));
+            Assert.True(close.IsCancel);
+            Assert.False(close.IsDefault);
+
+            dialog.NewTagName = "Noir";
+            dialog.CreateTagCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Contains(fixture.Service.GetTags(), tag => tag.Name == "Noir");
+
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(result.IsCompleted);
+            Assert.True(await result);
+            Assert.Contains(fixture.Service.GetTags(), tag => tag.Name == "Noir");
+        }
+        finally
+        {
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void ManagerDialog_ShowItemsUsesSearchContractAndNavigates()
     {
         var fixture = CreateFixture();
+        var sciFiNoir = fixture.Service.CreateTag("SciFi Noir");
+        fixture.Service.AssignTags(["odyssey"], [sciFiNoir.Id]);
+        fixture.Service.AssignTags(["interstellar"], [sciFiNoir.Id]);
         CatalogDocument? navigated = null;
         var dialog = new TagsDialogViewModel(
             fixture.Service,
@@ -264,6 +426,7 @@ public sealed class TagManagementViewTests : IDisposable
 
         var match = Assert.Single(dialog.FilterResults);
         Assert.Equal("interstellar", match.Document.Id);
+        Assert.Equal(LocalizationService.Current.Format(TextKeys.TagFilterMatchCount, 1, "SciFi"), dialog.StatusText);
 
         dialog.SelectedResult = match;
         Dispatcher.UIThread.RunJobs();
@@ -298,6 +461,50 @@ public sealed class TagManagementViewTests : IDisposable
         Assert.Equal(1001, dialog.FilterResults.Count);
         Assert.Contains(dialog.FilterResults, result => result.Document.Id == ids[^1]);
         Assert.Equal(LocalizationService.Current.Format(TextKeys.TagFilterMatchCount, 1001, "SciFi"), dialog.StatusText);
+    }
+
+    [AvaloniaFact]
+    public void ManagerDialog_ChangingTagSelectionClearsTheBoundMatchSummary()
+    {
+        var fixture = CreateFixture();
+        var unused = fixture.Service.CreateTag("Unused");
+        var dialog = new TagsDialogViewModel(
+            fixture.Service, new CatalogUndoManager(fixture.Catalog), fixture.Catalog, fixture.Tags);
+        var window = new TagsWindow { DataContext = dialog };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var tagList = Assert.Single(window.GetVisualDescendants().OfType<ListBox>(),
+                list => ReferenceEquals(list.ItemsSource, dialog.Tags));
+            var first = dialog.Tags.Single(tag => tag.TagId == fixture.SciFiTagId);
+            var second = dialog.Tags.Single(tag => tag.TagId == unused.Id);
+
+            tagList.SelectedItem = first;
+            dialog.ShowItemsCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            var summary = LocalizationService.Current.Format(TextKeys.TagFilterMatchCount, 1, first.Name);
+            var footer = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(),
+                text => text.Text == summary);
+
+            tagList.SelectedItem = second;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Same(second, dialog.SelectedTag);
+            Assert.Empty(dialog.FilterResults);
+            Assert.Equal(string.Empty, footer.Text);
+
+            dialog.ShowItemsCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(LocalizationService.Current.Format(TextKeys.TagFilterMatchCount, 0, second.Name), footer.Text);
+
+            tagList.SelectedItem = first;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(string.Empty, footer.Text);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaFact]

@@ -39,6 +39,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
     public async Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             using var compressed = new DeflateStream(request.Source, CompressionMode.Decompress, leaveOpen: true);
@@ -69,6 +70,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             var processed = 0;
             while ((line = await reader.ReadLineAsync(cancellationToken)) is not null)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 lineNumber++;
                 if (string.IsNullOrWhiteSpace(line))
                 {
@@ -82,6 +84,15 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
                     processed++;
                     request.Progress?.Report(Math.Min(99, processed % 100));
                     continue;
+                }
+
+                if (trimmedLine.StartsWith('{'))
+                {
+                    return new FileFormatReadResult
+                    {
+                        Success = false,
+                        Error = $"Line {lineNumber}: Invalid JSON record."
+                    };
                 }
 
                 if (!LooksLikeLegacyRecord(trimmedLine))
@@ -110,7 +121,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
                 Payload = documents
             };
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             return new FileFormatReadResult
             {
@@ -123,6 +134,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
     public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var entries = ResolveEntries(request.Payload, out var versionHint);
@@ -130,7 +142,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             using var writer = new StreamWriter(compressed, Encoding.UTF8, leaveOpen: true);
 
             var version = string.IsNullOrWhiteSpace(versionHint) ? "1.0" : versionHint.Trim();
-            await writer.WriteLineAsync($"{FormatHeaderPrefix} {version}");
+            await writer.WriteLineAsync($"{FormatHeaderPrefix} {version}".AsMemory(), cancellationToken);
 
             for (var index = 0; index < entries.Count; index++)
             {
@@ -144,7 +156,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             request.Progress?.Report(100);
             return new FileFormatWriteResult { Success = true };
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             return new FileFormatWriteResult
             {
@@ -200,9 +212,9 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
         var inQuotes = false;
         for (var i = openParen + 1; i < line.Length; i++)
         {
-            if (line[i] == '\'' && (i == 0 || line[i - 1] != '\\'))
+            if (line[i] == '\'')
             {
-                // Quote tracking for legacy escaped quotes ('')
+                // Doubled quotes toggle twice. Backslashes are literal.
                 inQuotes = !inQuotes;
             }
 
@@ -340,8 +352,9 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             ["parentId"] = parentId,
             ["type"] = normalizedType,
             ["size"] = entry.SizeBytes,
-            ["childrenCount"] = 0L,
+            ["childrenCount"] = entry.ChildrenCount,
             ["properties"] = entry.PropertiesXml,
+            ["contentsState"] = entry.ContentsState,
             // Compatibility
             ["legacyType"] = entry.Type,
             ["applicationId"] = string.IsNullOrWhiteSpace(entry.ApplicationId) ? Guid.Empty.ToString() : entry.ApplicationId
@@ -431,34 +444,34 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
 
     private static LegacyAscdEntry FromDocument(Dictionary<string, object?> row)
     {
-        var normalizedType = GetString(row, "type", defaultValue: "File");
+        var normalizedType = GetString(row, "type", defaultValue: GetString(row, "kind", defaultValue: "File"));
 
         return new LegacyAscdEntry
         {
-            Id = GetString(row, "id", defaultValue: Guid.NewGuid().ToString()),
+            Id = GetString(row, "id", defaultValue: GetString(row, "nodeId", defaultValue: Guid.NewGuid().ToString())),
             Name = GetString(row, "name"),
             ParentId = GetString(row, "parentId", defaultValue: "-1"),
             Type = GetString(row, "legacyType", defaultValue: DenormalizeLegacyType(normalizedType)),
-            PropertiesXml = SerializeProperties(row),
+            PropertiesXml = SerializeProperties(row.GetValueOrDefault("properties"), GetString(row, "propertiesXml")),
             SizeBytes = GetLong(row, "size", "sizeBytes"),
+            ChildrenCount = GetLong(row, "childrenCount"),
+            ContentsState = GetString(row, "contentsState"),
             ApplicationId = GetString(row, "applicationId", defaultValue: Guid.Empty.ToString())
         };
     }
 
-    private static string SerializeProperties(Dictionary<string, object?> row)
+    private static string SerializeProperties(object? raw, string fallback)
     {
-        if (!row.TryGetValue("properties", out var raw) || raw is null)
-        {
-            return GetString(row, "propertiesXml");
-        }
-
         switch (raw)
         {
             case string text:
                 return text;
+            case JsonElement { ValueKind: JsonValueKind.String } jsonText:
+                return jsonText.GetString() ?? fallback;
             case JsonElement { ValueKind: JsonValueKind.Object } element:
                 return SerializeProperties(element.EnumerateObject()
-                    .ToDictionary(property => property.Name, property => (object?)property.Value.ToString(), KeyComparer));
+                    .ToDictionary(property => property.Name, property => (object?)property.Value.ToString(), KeyComparer),
+                    fallback);
             case IDictionary dictionary:
                 var root = new XElement("properties");
                 foreach (DictionaryEntry entry in dictionary)
@@ -474,7 +487,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
                 return root.ToString(SaveOptions.DisableFormatting);
         }
 
-        return GetString(row, "propertiesXml");
+        return fallback;
     }
 
     private static LegacyAscdEntry FromJsonDocument(JsonElement element)
@@ -487,8 +500,12 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             Name = ReadJsonString(element, "name") ?? string.Empty,
             ParentId = ReadJsonString(element, "parentId") ?? "-1",
             Type = ReadJsonString(element, "legacyType") ?? DenormalizeLegacyType(normalizedType),
-            PropertiesXml = ReadJsonString(element, "properties") ?? ReadJsonString(element, "propertiesXml") ?? string.Empty,
+            PropertiesXml = SerializeProperties(
+                element.TryGetProperty("properties", out var properties) ? properties : null,
+                ReadJsonString(element, "propertiesXml") ?? string.Empty),
             SizeBytes = ReadJsonLong(element, "size") ?? ReadJsonLong(element, "sizeBytes") ?? 0L,
+            ChildrenCount = ReadJsonLong(element, "childrenCount") ?? 0L,
+            ContentsState = ReadJsonString(element, "contentsState"),
             ApplicationId = ReadJsonString(element, "applicationId") ?? Guid.Empty.ToString()
         };
     }

@@ -14,6 +14,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
+using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.Staging;
 using SkyCD.Presentation.Staging.Exceptions;
 using SkyCD.Presentation.UndoRedo.Actions;
@@ -162,6 +163,93 @@ public sealed class ScanStagingPublicationIntegrationTests : IDisposable
         Assert.Null(repository.Get("canceled-new"));
         Assert.NotNull(store.GetSession(session.SessionId));
         Assert.False(history.CanUndo);
+    }
+
+    [Fact]
+    public void RescanOfExistingFolderUpdatesSizesOfEnclosingFolders()
+    {
+        using var setup = InitializeRepositories();
+        var repository = setup.CatalogRepository;
+        repository.Save("section", new CatalogDocument
+        {
+            Id = "section",
+            Name = "Section",
+            ParentId = "library",
+            Type = CatalogDocumentType.Folder
+        });
+
+        var folder = new CatalogDocument
+        {
+            Id = "scan-root",
+            Name = "Photos",
+            ParentId = "section",
+            Type = CatalogDocumentType.Folder,
+            Size = 10
+        };
+        var file = new CatalogDocument
+        {
+            Id = "scan-file",
+            Name = "photo.jpg",
+            ParentId = folder.Id,
+            Type = CatalogDocumentType.File,
+            Size = 10
+        };
+
+        var publisher = new CatalogScanPublisher();
+        publisher.PublishDirect([folder, file], repository);
+        Assert.Equal(10, repository.Get("section")!.Size);
+        Assert.Equal(10, repository.Get("library")!.Size);
+
+        var result = publisher.PublishDirect([folder.WithSize(30, true), file.WithSize(30, true)], repository);
+
+        Assert.Equal(0, result.InsertedDocumentsCount);
+        Assert.Equal(2, result.UpdatedDocumentsCount);
+        Assert.Equal(30, repository.Get(file.Id)!.Size);
+        Assert.Equal(30, repository.Get(folder.Id)!.Size);
+        Assert.Equal(30, repository.Get("section")!.Size);
+        Assert.Equal(30, repository.Get("library")!.Size);
+    }
+
+    [Fact]
+    public void RescanIncludesRetainedFilesInPersistedFolderTotals()
+    {
+        using var source = new TestWorkspace();
+        Directory.CreateDirectory(source.GetPath("Nested"));
+        File.WriteAllBytes(source.GetPath("keep.txt"), new byte[4]);
+        File.WriteAllBytes(source.GetPath("rename.txt"), new byte[6]);
+        var deletedPath = Path.Combine(source.GetPath("Nested"), "delete.txt");
+        File.WriteAllBytes(deletedPath, new byte[6]);
+
+        var scanner = new FolderCatalogScanner();
+        var options = new FolderScanOptions(source.Root, MediaName: "Rescanned");
+        var publisher = new CatalogScanPublisher();
+        string rootId;
+        using (var setup = InitializeRepositories())
+        {
+            var repository = setup.CatalogRepository;
+            rootId = publisher.PublishDirect(scanner.Scan(options), repository).RootDocumentId!;
+
+            File.Move(source.GetPath("rename.txt"), source.GetPath("renamed.txt"));
+            File.Delete(deletedPath);
+            File.WriteAllBytes(source.GetPath("added.txt"), new byte[3]);
+
+            Assert.Equal(rootId, publisher.PublishDirect(scanner.Scan(options), repository).RootDocumentId);
+        }
+
+        using var reopened = OpenRepositories();
+        var persisted = reopened.CatalogRepository.GetAll();
+        var root = Assert.Single(persisted, document => document.Id == rootId);
+        var children = persisted.Where(document => document.ParentId == rootId).ToArray();
+        Assert.Equal(5, root.ChildrenCount);
+        Assert.Equal(children.LongLength, root.ChildrenCount);
+        Assert.Equal(25, root.Size);
+        Assert.Equal(children.Sum(document => document.Size), root.Size);
+
+        var nested = Assert.Single(children, document => document.Name == "Nested");
+        var retained = Assert.Single(persisted, document => document.ParentId == nested.Id);
+        Assert.Equal("delete.txt", retained.Name);
+        Assert.Equal(1, nested.ChildrenCount);
+        Assert.Equal(retained.Size, nested.Size);
     }
 
     [Fact]
@@ -332,6 +420,89 @@ public sealed class ScanStagingPublicationIntegrationTests : IDisposable
     }
 
     [Fact]
+    public void CatalogScanPublisher_SuccessfulRetryClearsThePreviousIncompleteState()
+    {
+        using var setup = InitializeRepositories();
+        var repository = setup.CatalogRepository;
+        var publisher = new CatalogScanPublisher();
+        var partial = new CatalogDocument
+        {
+            Id = "original",
+            Name = "Archive",
+            ParentId = "library",
+            Type = CatalogDocumentType.Folder,
+            Status = "Reviewed",
+            Properties = new PropertiesCollection { ["Comments"] = "User note" }
+        };
+        publisher.PublishDirect([partial], repository, new ScanPublishOptions
+        {
+            IsIncomplete = true,
+            ErrorSummary = "Access denied"
+        });
+        var before = Assert.IsType<CatalogDocument>(repository.Get(partial.Id));
+        Assert.Equal(CatalogContentsState.Incomplete, before.ContentsState);
+        Assert.Equal("Access denied", before.Properties["ScanErrorSummary"]);
+
+        var retry = new CatalogDocument
+        {
+            Id = "retry",
+            Name = partial.Name,
+            ParentId = partial.ParentId,
+            Type = partial.Type
+        };
+        publisher.PublishDirect([retry], repository);
+
+        var after = Assert.IsType<CatalogDocument>(repository.Get(partial.Id));
+        Assert.Null(repository.Get(retry.Id));
+        Assert.Equal(CatalogContentsState.Known, after.ContentsState);
+        Assert.DoesNotContain("ContentsState", after.Properties.Keys);
+        Assert.DoesNotContain("ScanErrorSummary", after.Properties.Keys);
+        Assert.Equal("Reviewed", after.Status);
+        Assert.Equal("User note", after.Properties["Comments"]);
+    }
+
+    [Fact]
+    public void UnreadableFolderPersistsIncompleteStateUntilSuccessfulRescan()
+    {
+        using var source = new TestWorkspace();
+        var lockedPath = source.GetPath("locked");
+        var fileSystem = new FakeScanFileSystem();
+        fileSystem.AddDirectory(source.Root);
+        fileSystem.AddFile(source.GetPath("readable.txt"), length: 3);
+        fileSystem.AddDirectory(lockedPath);
+        fileSystem.AddFile(Path.Combine(lockedPath, "hidden.txt"), length: 5);
+        fileSystem.SetEnumerateFailure(lockedPath, () => new UnauthorizedAccessException("Access denied"), failTimes: 2);
+
+        var scanner = new FolderCatalogScanner(fileSystem);
+        var options = new FolderScanOptions(source.Root, MediaName: "Permission test",
+            Traversal: new ScanTraversalOptions { SkipEmptyFolders = true });
+        var publisher = new CatalogScanPublisher();
+        string rootId;
+        using (var setup = InitializeRepositories())
+        {
+            rootId = publisher.PublishDirect(scanner.Scan(options), setup.CatalogRepository).RootDocumentId!;
+        }
+
+        using var reopened = OpenRepositories();
+        var repository = reopened.CatalogRepository;
+        var locked = Assert.Single(repository.GetAll(), document => document.Name == "locked");
+        Assert.Equal(CatalogContentsState.Incomplete, repository.Get(rootId)!.ContentsState);
+        Assert.Equal(CatalogContentsState.Incomplete, locked.ContentsState);
+        Assert.Equal("Access denied", locked.Properties["ScanErrorSummary"]);
+        Assert.False(locked.HasKnownSize);
+        Assert.Contains(repository.GetAll(), document => document.Name == "readable.txt");
+
+        publisher.PublishDirect(scanner.Scan(options), repository);
+
+        Assert.Equal(CatalogContentsState.Known, repository.Get(rootId)!.ContentsState);
+        var rescanned = repository.Get(locked.Id)!;
+        Assert.Equal(CatalogContentsState.Known, rescanned.ContentsState);
+        Assert.False(rescanned.Properties.ContainsKey("ScanErrorSummary"));
+        Assert.True(rescanned.HasKnownSize);
+        Assert.Contains(repository.GetAll(), document => document.Name == "hidden.txt");
+    }
+
+    [Fact]
     public void CatalogEntryMerger_PreservesExistingIdsAndUserMetadata_OnRescan()
     {
         var existingRoot = new CatalogDocument
@@ -496,12 +667,29 @@ public sealed class ScanStagingPublicationIntegrationTests : IDisposable
         Assert.NotNull(store.GetSession(activeSession.SessionId));
     }
 
-    [Fact]
-    public async Task MainWindowViewModel_PublishStagedScan_UpdatesUIAndRecordsUndo()
+    [Theory]
+    [InlineData("fresh")]
+    [InlineData("save")]
+    [InlineData("save as")]
+    [InlineData("direct edit")]
+    public async Task MainWindowViewModel_PublishStagedScan_TracksSavedRevision(string scenario)
     {
         using var setup = InitializeRepositories();
         var repository = setup.CatalogRepository;
+        var remote = new CatalogDocument
+        {
+            Id = "remote",
+            Name = "Remote",
+            ParentId = "library",
+            Type = CatalogDocumentType.NetworkFolder,
+            Properties = new PropertiesCollection
+            {
+                [InternetSourceRefreshSettings.AddressKey] = "sftp://example.invalid/files"
+            }
+        };
+        repository.Save(remote.Id, remote);
         using var viewModel = new MainWindowViewModel(setup.RepositoryManager);
+        Assert.False(viewModel.IsDirtyDocument);
 
         using var store = new CouchbaseScanStagingStore(repository.Collection.Database);
         var session = store.CreateSession(@"C:\StagedUI", "library", "StagedUI");
@@ -530,6 +718,33 @@ public sealed class ScanStagingPublicationIntegrationTests : IDisposable
 
         Assert.True(viewModel.IsDirtyDocument);
         Assert.True(viewModel.CanUndo);
+        Assert.Contains(viewModel.BrowserItems, item => item.Name == "StagedUI");
+
+        if (scenario == "save")
+        {
+            viewModel.CompleteSaveCatalog("catalog.scd");
+        }
+        else if (scenario == "save as")
+        {
+            viewModel.CompleteSaveCatalogAs("catalog.scd");
+        }
+        else if (scenario == "direct edit")
+        {
+            viewModel.ToggleInternetSourceRefreshCommand.Execute(remote.Id);
+            Assert.True(InternetSourceRefreshSettings.IsEnabled(repository.Get(remote.Id)!));
+        }
+
+        var savedAfterPublish = scenario is "save" or "save as";
+        Assert.Equal(!savedAfterPublish, viewModel.IsSaveEnabled);
+
+        await viewModel.UndoCommand.ExecuteAsync(null);
+
+        Assert.Equal(savedAfterPublish || scenario == "direct edit", viewModel.IsDirtyDocument);
+        Assert.DoesNotContain(viewModel.BrowserItems, item => item.Name == "StagedUI");
+
+        await viewModel.RedoCommand.ExecuteAsync(null);
+
+        Assert.Equal(!savedAfterPublish, viewModel.IsDirtyDocument);
         Assert.Contains(viewModel.BrowserItems, item => item.Name == "StagedUI");
     }
 

@@ -52,4 +52,72 @@ public sealed class VideoIdentificationTests
             Assert.Equal(386676, match.SeriesImdbId);
         }
     }
+
+    [Theory]
+    [InlineData(false, @"\uD800", null)]
+    [InlineData(true, @"\uDC00", null)]
+    [InlineData(false, @"Fixture \uD83C\uDFAC", "Fixture 🎬")]
+    [InlineData(true, @"Fixture \uD83C\uDFAC", "Fixture 🎬")]
+    public void HashMatch_ValidatesUnicodeInTheSelectedTitle(bool isEpisode, string titleJson, string? expected)
+    {
+        var titleField = isEpisode ? "\"parent_imdb_id\": 4321, \"parent_title\"" : "\"title\"";
+        using var response = JsonDocument.Parse($$"""
+            {
+              "data": [
+                { "attributes": { "moviehash_match": true, "feature_details":
+                  { "imdb_id": 1234, {{titleField}}: "{{titleJson}}" } } }
+              ]
+            }
+            """);
+
+        var match = OpenSubtitlesVideoLookup.ReadMatch(response.RootElement);
+
+        if (expected is null)
+        {
+            Assert.Null(match);
+        }
+        else
+        {
+            Assert.NotNull(match);
+            Assert.Equal(1234, match.ImdbId);
+            Assert.Equal(expected, match.Title);
+        }
+    }
+
+    [Theory]
+    [InlineData(667577, 290978, false, false)]
+    [InlineData(667577, 290978, true, false)]
+    [InlineData(665202, 290978, false, false)]
+    [InlineData(665202, 386676, false, true)]
+    [InlineData(665202, 386676, true, true)]
+    public void HashMatch_ConsidersIdsFromRowsWithoutTitles(
+        int episodeId, int seriesId, bool untitledFirst, bool accepted)
+    {
+        const string complete =
+            """{"attributes":{"moviehash_match":true,"feature_details":{"imdb_id":665202,"parent_imdb_id":386676,"parent_title":"The Office"}}}""";
+        var untitled = $$"""
+            {
+              "attributes": {
+                "moviehash_match": true,
+                "feature_details": { "imdb_id": {{episodeId}}, "parent_imdb_id": {{seriesId}} }
+              }
+            }
+            """;
+        var rows = untitledFirst ? $"{untitled},{complete}" : $"{complete},{untitled}";
+        using var response = JsonDocument.Parse($$"""{"data":[{{rows}}]}""");
+
+        var match = OpenSubtitlesVideoLookup.ReadMatch(response.RootElement);
+
+        if (accepted)
+        {
+            Assert.NotNull(match);
+            Assert.Equal(665202, match.ImdbId);
+            Assert.Equal(386676, match.SeriesImdbId);
+            Assert.Equal("The Office", match.Title);
+        }
+        else
+        {
+            Assert.Null(match);
+        }
+    }
 }

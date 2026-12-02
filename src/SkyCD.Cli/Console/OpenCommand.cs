@@ -14,7 +14,8 @@ using SkyCD.Plugin.Runtime.Managers;
 
 namespace SkyCD.Cli.Console;
 
-[Command("open", Description = "Read a catalog file using its detected format or a format you specify.")]
+[Command("open", Description = "Read a catalog file using its detected format or a format you specify.",
+    Usage = "%AppName% %CmdPath% <file> [--format <id>] [--json]")]
 internal sealed class OpenCommand : ICliPluginCapability
 {
     [DefaultCommand]
@@ -25,8 +26,8 @@ internal sealed class OpenCommand : ICliPluginCapability
         var context = CliCommandExecutionContextScope.Current
                       ?? throw new CliCommandContextMissingException();
         return (int)await ExecuteOpenAsync(
-            context.Host.Stdout,
-            context.Host.Stderr,
+            System.Console.Out,
+            System.Console.Error,
             context.Host.JsonOptions,
             file,
             formatId,
@@ -60,13 +61,19 @@ internal sealed class OpenCommand : ICliPluginCapability
 
         var resolvedFormat = fileFormatManager.ResolveFormatId(formatId, fullPath, forWrite: false);
         await using var source = File.OpenRead(fullPath);
-        await fileFormatManager.ReadAsync(new FileFormatReadRequest
+        var result = await fileFormatManager.ReadAsync(new FileFormatReadRequest
         {
             FormatId = resolvedFormat,
             Source = source,
             FileName = Path.GetFileName(fullPath),
             SourcePath = fullPath
         }, cancellationToken);
+
+        if (string.Equals(resolvedFormat, "skycd-json", StringComparison.OrdinalIgnoreCase) &&
+            (result.Payload is not JsonElement payload || !HasCatalogRows(payload)))
+        {
+            throw new CliInvalidJsonCatalogPayloadException();
+        }
 
         if (jsonOutput)
         {
@@ -84,5 +91,44 @@ internal sealed class OpenCommand : ICliPluginCapability
         }
 
         return CliExitCodes.Success;
+    }
+
+    private static bool HasCatalogRows(JsonElement payload)
+    {
+        var requiresPath = false;
+        if (payload.ValueKind == JsonValueKind.Object)
+        {
+            if (payload.TryGetProperty("nodes", out var nodes))
+            {
+                payload = nodes;
+            }
+            else if (payload.TryGetProperty("items", out var items))
+            {
+                payload = items;
+            }
+            else if (payload.TryGetProperty("entries", out var entries))
+            {
+                payload = entries;
+                requiresPath = true;
+            }
+        }
+
+        if (payload.ValueKind != JsonValueKind.Array)
+        {
+            return false;
+        }
+
+        foreach (var row in payload.EnumerateArray())
+        {
+            if (row.ValueKind != JsonValueKind.Object ||
+                (requiresPath && (!row.TryGetProperty("path", out var path) ||
+                                  path.ValueKind != JsonValueKind.String ||
+                                  string.IsNullOrWhiteSpace(path.GetString()))))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

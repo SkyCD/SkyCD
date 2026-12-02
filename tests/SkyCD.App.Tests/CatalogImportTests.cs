@@ -12,6 +12,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
+using SkyCD.Plugin.FileFormat.Json;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
@@ -43,6 +44,62 @@ public sealed class CatalogImportTests
         Assert.Equal(1536L, leaf.Size);
         Assert.Equal(CatalogDocumentType.File, leaf.Type);
         Persist(documents);
+    }
+
+    [Fact]
+    public async Task LegacyImportPreservesCaseSensitiveHttpsPathsUnderOneHost()
+    {
+        const string catalog = """
+                               https://example.com/Archive/Report.pdf
+                               https://example.com/archive/report.pdf
+                               https://example.com/archive/summary.pdf
+                               https://EXAMPLE.COM/archive/summary.pdf
+                               """;
+        await using var source = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(catalog));
+        var result = await new LegacyScdPlugin().ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "legacy-scd",
+            Source = source
+        });
+        Assert.True(result.Success, result.Error);
+
+        var documents = Extract(result.Payload!);
+        var host = Assert.Single(documents, entry => entry.Type == CatalogDocumentType.NetworkFolder);
+        Assert.Equal("example.com", host.Name);
+        var resources = documents.Where(entry => entry.Type == CatalogDocumentType.NetworkResource).ToArray();
+        Assert.Equal(3, resources.Length);
+        Assert.All(resources, entry => Assert.Equal(host.Id, entry.ParentId));
+        Assert.Contains(resources, entry => entry.Name == "https://example.com/Archive/Report.pdf");
+        Assert.Contains(resources, entry => entry.Name == "https://example.com/archive/report.pdf");
+        Assert.Contains(resources, entry => entry.Name.EndsWith("/archive/summary.pdf", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Import_JsonConversionPreservesLegacyPathEntries()
+    {
+        var json = new JsonCatalogPlugin();
+        await using var source = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Fixtures", "text-sample.scd"));
+        var legacy = await new LegacyScdPlugin().ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "legacy-scd",
+            Source = source
+        });
+        Assert.True(legacy.Success, legacy.Error);
+        await using var converted = new MemoryStream();
+        var write = await json.WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "skycd-json",
+            Target = converted,
+            Payload = legacy.Payload!
+        });
+        Assert.True(write.Success, write.Error);
+        converted.Position = 0;
+        var read = await json.ReadAsync(new FileFormatReadRequest { FormatId = "skycd-json", Source = converted });
+        Assert.True(read.Success, read.Error);
+
+        Assert.Equal(
+            Extract(legacy.Payload!).Select(entry => (entry.Id, entry.ParentId, entry.Name, entry.Type, entry.Size)),
+            Extract(read.Payload!).Select(entry => (entry.Id, entry.ParentId, entry.Name, entry.Type, entry.Size)));
     }
 
     [Fact]
@@ -86,6 +143,77 @@ public sealed class CatalogImportTests
         Assert.Equal(CatalogDocumentType.File, entries[1].Type);
         Assert.Equal(42L, entries[1].Size);
         Persist(entries);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(",\"childrenCount\":0")]
+    [InlineData(",\"childrenCount\":99")]
+    public void Import_ArchiveCanNavigateItsIndexedChildren(string countField)
+    {
+        using var json = System.Text.Json.JsonDocument.Parse($$"""
+            [
+              {"id":"archive","kind":"file","name":"Bundle.zip","sizeBytes":200,"contentsState":"Incomplete"{{countField}}},
+              {"id":"folder","parentId":"archive","kind":"folder","name":"Nested"},
+              {"id":"leaf","parentId":"folder","kind":"file","name":"Leaf.txt","sizeBytes":500},
+              {"id":"unscanned","kind":"file","name":"Unscanned.zip","sizeBytes":42,"childrenCount":12,"contentsState":"NotScanned"}
+            ]
+            """);
+
+        var entries = Extract(json.RootElement);
+        var archive = Assert.Single(entries, entry => entry.Id == "archive");
+        Assert.Equal(1L, archive.ChildrenCount);
+        Assert.Equal(200L, archive.Size);
+        Assert.Equal(CatalogContentsState.Incomplete, archive.ContentsState);
+        var unscanned = Assert.Single(entries, entry => entry.Id == "unscanned");
+        Assert.Equal(0L, unscanned.ChildrenCount);
+        Assert.Equal(CatalogContentsState.NotScanned, unscanned.ContentsState);
+
+        Persist(entries);
+        using var viewModel = MainWindowViewModel.CreateForInMemoryCatalog(entries);
+        var rootNode = Assert.Single(viewModel.TreeNodes);
+        var archiveNode = Assert.Single(rootNode.Children);
+        Assert.Equal(archive.Id, archiveNode.Key);
+        viewModel.SelectedTreeNode = archiveNode;
+        Assert.Contains(viewModel.BrowserItems, entry => entry.Id == "folder");
+    }
+
+    [Fact]
+    public void Import_ArchiveCountsOnlyAcceptedNonSelfChildLinks()
+    {
+        using var json = System.Text.Json.JsonDocument.Parse("""
+            [
+              {"id":"archive","kind":"file","name":"Bundle.zip","childrenCount":7},
+              {"parentId":"archive","kind":"file","name":"Generated.txt"},
+              {"id":"discarded","parentId":"archive","kind":"file","name":" "},
+              {"id":"orphan","parentId":"discarded","kind":"file","name":"Orphan.txt"},
+              {"id":"self","parentId":"self","kind":"file","name":"Self.zip","childrenCount":3}
+            ]
+            """);
+
+        var entries = Extract(json.RootElement);
+
+        Assert.Equal(4, entries.Count);
+        Assert.Equal(1L, Assert.Single(entries, entry => entry.Id == "archive").ChildrenCount);
+        var generated = Assert.Single(entries, entry => entry.Name == "Generated.txt");
+        Assert.StartsWith("doc-", generated.Id, StringComparison.Ordinal);
+        Assert.Equal("archive", generated.ParentId);
+        Assert.Equal(0L, Assert.Single(entries, entry => entry.Id == "self").ChildrenCount);
+        Assert.DoesNotContain(entries, entry => entry.Id == "discarded");
+    }
+
+    [Fact]
+    public void Import_StillRejectsDuplicateExplicitIdsWhenOneRowIsDiscarded()
+    {
+        using var json = System.Text.Json.JsonDocument.Parse("""
+            [
+              {"id":"same","name":""},
+              {"id":"same","name":"Named.txt"}
+            ]
+            """);
+
+        var exception = Assert.Throws<TargetInvocationException>(() => Extract(json.RootElement));
+        Assert.IsType<DuplicateCatalogEntryIdException>(exception.InnerException);
     }
 
     internal static IReadOnlyList<CatalogDocument> Extract(object payload)

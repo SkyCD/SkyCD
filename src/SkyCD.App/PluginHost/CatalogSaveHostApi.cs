@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Couchbase;
@@ -27,6 +29,9 @@ public sealed class CatalogSaveHostApi(
     Func<PluginManager> pluginManager,
     Func<FileFormatManager> formats) : ICatalogSaveHostApi
 {
+    private readonly ConditionalWeakTable<IReadOnlyList<CatalogDocument>, Dictionary<string, CatalogDocument>>
+        snapshotIndexes = new();
+
     /// <inheritdoc />
     public IReadOnlyList<FileFormatDescriptor> GetRewritableFormats()
     {
@@ -66,12 +71,16 @@ public sealed class CatalogSaveHostApi(
     /// <inheritdoc />
     public IReadOnlyList<FileFormatDataLossItem> CollectCatalogScopeItems()
     {
-        return CatalogScopeDataService.Collect(
+        var tags = ReadTags().Select(static tag => new TagDocument { Id = tag.Id, Name = tag.Name }).ToArray();
+        var items = CatalogScopeDataService.Collect(
             ((VirtualCollectionDocumentRepository)repositories.For<VirtualCollectionDocument>()).GetOrdered(),
             ((StatusVariantDocumentRepository)repositories.For<StatusVariantDocument>()).GetOrdered(),
+            tags,
             ((ScanExclusionRuleDocumentRepository)repositories.For<ScanExclusionRuleDocument>()).GetOrdered(),
             ((AiScanExclusionDocumentRepository)repositories.For<AiScanExclusionDocument>()).GetOrdered(),
+            repositories.For<LocationDocument>().GetAll(),
             pluginManager().GetCapabilities<ICatalogAuxiliaryDataProvider>());
+        return new CatalogScopeSnapshot(items.ToArray(), tags);
     }
 
     /// <inheritdoc />
@@ -85,7 +94,8 @@ public sealed class CatalogSaveHostApi(
         ArgumentNullException.ThrowIfNull(catalogScopeItems);
         var documents = ResolveDocuments(entries);
         return formats().AssessDataLoss(
-            formatId, fileName, CatalogSaveSnapshot.BuildEntries(documents), catalogScopeItems);
+            formatId, fileName, CatalogSaveSnapshot.BuildEntries(documents),
+            CatalogSaveService.GetLossScopeItems(formatId, catalogScopeItems, ReadTags(catalogScopeItems)));
     }
 
     /// <inheritdoc />
@@ -106,7 +116,7 @@ public sealed class CatalogSaveHostApi(
             FormatId = formatId,
             FileName = fileName,
             Target = target,
-            Payload = CatalogSaveSnapshot.BuildRows(documents),
+            Payload = BuildPayload(formatId, documents, entries, catalogScopeItems),
             CatalogScopeItems = catalogScopeItems
         }, cancellationToken).ConfigureAwait(false);
     }
@@ -125,10 +135,27 @@ public sealed class CatalogSaveHostApi(
         await formats().WriteFileAsync(
                 formatId,
                 path,
-                CatalogSaveSnapshot.BuildRows(documents),
+                BuildPayload(formatId, documents, entries, catalogScopeItems),
                 cancellationToken: cancellationToken,
                 catalogScopeItems: catalogScopeItems)
             .ConfigureAwait(false);
+    }
+
+    private object BuildPayload(string formatId, IReadOnlyList<CatalogDocument> documents,
+        IReadOnlyList<CatalogEntry> entries, IReadOnlyList<FileFormatDataLossItem> catalogScopeItems) =>
+        CatalogSaveService.BuildPayload(formatId, CatalogSaveSnapshot.BuildStandaloneRows(formatId, documents, entries),
+            ReadTags(catalogScopeItems));
+
+    private IReadOnlyList<TagDocument> ReadTags(IReadOnlyList<FileFormatDataLossItem>? catalogScopeItems = null) =>
+        catalogScopeItems is CatalogScopeSnapshot snapshot
+            ? snapshot.Tags
+            : ((TagDocumentRepository)repositories.For<TagDocument>()).GetOrdered();
+
+    // Keep the tag definitions paired with the loss descriptors across measurement and the final write.
+    private sealed class CatalogScopeSnapshot(IList<FileFormatDataLossItem> items, IReadOnlyList<TagDocument> tags)
+        : ReadOnlyCollection<FileFormatDataLossItem>(items)
+    {
+        public IReadOnlyList<TagDocument> Tags { get; } = tags;
     }
 
     /// <summary>
@@ -143,8 +170,8 @@ public sealed class CatalogSaveHostApi(
             throw new CatalogSaveSourceChangedException();
         }
 
-        var byId = repository.GetAll()
-            .ToDictionary(static document => document.Id, StringComparer.Ordinal);
+        var byId = snapshotIndexes.GetValue(repository.GetAll(), static snapshot =>
+            snapshot.ToDictionary(static document => document.Id, StringComparer.Ordinal));
         var documents = new List<CatalogDocument>(entries.Count);
         foreach (var entry in entries)
         {

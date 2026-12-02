@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Plugin.Metadata.AnimeNewsNetwork.Parsing;
 using SkyCD.Plugin.OnlineMetadata.Models;
+using SkyCD.Plugin.OnlineMetadata.Parsing;
 using SkyCD.Plugin.OnlineMetadata.Sources;
 
 namespace SkyCD.Plugin.Metadata.AnimeNewsNetwork;
@@ -38,36 +39,28 @@ public sealed class AnimeNewsNetworkMetadataPlugin : IOnlineMetadataSourceCapabi
 
     internal string? ResolveUrl(OnlineMetadataRequest request)
     {
-        if (UrlHelpers.MatchesHost(request.Url, Hosts)) return request.Url;
+        if (TitleLookup.IsDetailUrl(request.Url, Hosts, GetDetailUrl)) return request.Url;
         if (!string.IsNullOrWhiteSpace(request.Query))
-            return $"https://www.animenewsnetwork.com/encyclopedia/search.php?query={UrlHelpers.Encode(request.Query.Trim())}";
+            return $"https://www.animenewsnetwork.com/encyclopedia/search/name?q={UrlHelpers.Encode(request.Query.Trim())}";
         return null;
     }
 
     internal void Parse(string body, DescriptionFacts facts) => AnimeNewsNetworkPageParser.Parse(body, facts);
 
-    public async Task<OnlineMetadataResult> FetchAsync(OnlineMetadataRequest request,
+    public Task<OnlineMetadataResult> FetchAsync(OnlineMetadataRequest request,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var url = ResolveUrl(request);
-        if (url is null)
-            return OnlineMetadataResult.Failure(SourceId, null, "the source cannot serve this request");
+        return TitleLookup.FetchAsync(fetcher, SourceId, ResolveUrl(request), request.Query, Hosts, GetDetailUrl,
+            Parse, cancellationToken);
+    }
 
-        try
-        {
-            var body = await fetcher.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-            var facts = new DescriptionFacts();
-            Parse(body, facts);
-            return OnlineMetadataResult.Success(SourceId, url, facts.Snapshot());
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            return OnlineMetadataResult.Failure(SourceId, url, $"{exception.GetType().Name}: {exception.Message}");
-        }
+    private static string? GetDetailUrl(Uri uri)
+    {
+        var path = uri.AbsolutePath.ToLowerInvariant();
+        if (path is not ("/encyclopedia/anime.php" or "/encyclopedia/manga.php")) return null;
+
+        var id = System.Web.HttpUtility.ParseQueryString(uri.Query)["id"];
+        return TitleLookup.IsNumericId(id) ? $"https://www.animenewsnetwork.com{path}?id={id}" : null;
     }
 }

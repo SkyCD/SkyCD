@@ -27,6 +27,7 @@ public sealed partial class TagsDialogViewModel : ObservableObject
     private readonly TagDocumentRepository? tagRepository;
     private readonly Action? onChanged;
     private readonly Action<CatalogDocument>? navigate;
+    private bool showingMatchSummary;
 
     public TagsDialogViewModel(
         CatalogTagService? tagService,
@@ -80,8 +81,15 @@ public sealed partial class TagsDialogViewModel : ObservableObject
         }
 
         FilterResults.Clear();
+        if (showingMatchSummary)
+        {
+            StatusText = string.Empty;
+        }
+
         ShowItemsCommand.NotifyCanExecuteChanged();
     }
+
+    partial void OnStatusTextChanged(string value) => showingMatchSummary = false;
 
     public void RefreshTags()
     {
@@ -287,6 +295,7 @@ public sealed partial class TagsDialogViewModel : ObservableObject
             return;
         }
 
+        var selectedTag = SelectedTag;
         var query = new AdvancedCatalogQuery
         {
             Root = new CatalogQueryGroup
@@ -296,10 +305,9 @@ public sealed partial class TagsDialogViewModel : ObservableObject
                 [
                     new AdvancedCatalogPredicate
                     {
-                        Field = AdvancedCatalogField.CustomProperty,
-                        Operator = AdvancedCatalogOperator.Contains,
-                        Key = CatalogTagService.TagsPropertyKey,
-                        Value = SelectedTag.TagId
+                        Field = AdvancedCatalogField.Contributed,
+                        Operator = AdvancedCatalogOperator.IsPresent,
+                        Key = CatalogTagService.TagsPropertyKey
                     }
                 ]
             }
@@ -307,13 +315,18 @@ public sealed partial class TagsDialogViewModel : ObservableObject
 
         var index = new CatalogSearchIndex();
         index.Rebuild(catalogRepository.GetAll());
-        var matches = AdvancedCatalogSearchService.SearchAll(index, query);
+        var matches = AdvancedCatalogSearchService.SearchAll(index, query, contributedFields:
+        [
+            new(CatalogTagService.TagsPropertyKey, selectedTag.Name,
+                entry => CatalogTagService.HasTag(entry, selectedTag.TagId))
+        ]);
         foreach (var match in matches)
         {
             FilterResults.Add(match);
         }
 
-        StatusText = LocalizationService.Current.Format(TextKeys.TagFilterMatchCount, matches.Count, SelectedTag.Name);
+        StatusText = LocalizationService.Current.Format(TextKeys.TagFilterMatchCount, matches.Count, selectedTag.Name);
+        showingMatchSummary = true;
     }
 
     private bool CanNavigate() => navigate is not null && SelectedResult is not null;

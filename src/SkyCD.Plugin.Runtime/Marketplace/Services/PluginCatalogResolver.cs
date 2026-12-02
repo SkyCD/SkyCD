@@ -36,8 +36,7 @@ internal sealed class PluginCatalogResolver
     }
 
     /// <summary>
-    /// First resolution, performed once per service instance and after an explicit reset. This is the only
-    /// pass that writes the last known good state; a failed source simply has no result.
+    /// Resolves from the network and records successful results without using cached fallbacks.
     /// </summary>
     public async Task<PluginCatalogResult> BootstrapAsync(CancellationToken cancellationToken)
     {
@@ -51,7 +50,7 @@ internal sealed class PluginCatalogResolver
 
     /// <summary>
     /// One refresh: catalog first, then manifests in parallel. A failing source falls back to its last known
-    /// good result, so healthy results are preserved; this pass never writes the last known good state.
+    /// good result. Successful results replace their corresponding cache entries.
     /// </summary>
     public async Task<PluginCatalogResult> ResolveAsync(CancellationToken cancellationToken)
     {
@@ -183,11 +182,8 @@ internal sealed class PluginCatalogResolver
 
             var (sources, valid) = BuildSources(entries, diagnostics);
 
-            if (!fallbackAllowed)
-            {
-                await cache.SetCatalogAsync(new PluginCatalogCacheEntry(endpoint, valid, clock.GetUtcNow()),
-                    cancellationToken).ConfigureAwait(false);
-            }
+            await cache.SetCatalogAsync(new PluginCatalogCacheEntry(endpoint, valid, clock.GetUtcNow()),
+                cancellationToken).ConfigureAwait(false);
 
             return new CatalogResolution(sources, PluginCatalogStatus.Loaded, endpoint, 1);
         }
@@ -373,17 +369,14 @@ internal sealed class PluginCatalogResolver
                 .ConfigureAwait(false));
         }
 
-        if (!fallbackAllowed)
-        {
-            var entry = new PublisherManifestCacheEntry(
-                source.ManifestUri,
-                PluginCatalogSourceDocuments.Fingerprint(text),
-                releases,
-                manifest.Publisher,
-                publisherUrl,
-                manifest.Packages.Select(static package => package.Id).ToArray());
-            await cache.SetManifestAsync(entry, cancellationToken).ConfigureAwait(false);
-        }
+        var entry = new PublisherManifestCacheEntry(
+            source.ManifestUri,
+            PluginCatalogSourceDocuments.Fingerprint(text),
+            releases,
+            manifest.Publisher,
+            publisherUrl,
+            manifest.Packages.Select(static package => package.Id).ToArray());
+        await cache.SetManifestAsync(entry, cancellationToken).ConfigureAwait(false);
 
         return source with
         {
@@ -403,8 +396,9 @@ internal sealed class PluginCatalogResolver
             ? FeedVersions.Unlisted()
             : await ResolveVersionsAsync(feed, package.Id, diagnostics, cancellationToken).ConfigureAwait(false);
 
-        Uri? projectUrl = null;
-        PublisherManifestDocuments.TryParseHttpsUri(package.ProjectUrl, out projectUrl);
+        var projectUrl = PublisherManifestDocuments.TryParseHttpsUri(package.ProjectUrl, out var parsedProjectUrl)
+            ? parsedProjectUrl
+            : null;
 
         var releases = new List<MarketplaceRelease>();
         foreach (var release in package.Releases)
@@ -557,6 +551,9 @@ internal sealed class PluginCatalogResolver
         var first = releases[0];
         Uri? feed = null;
         PublisherManifestDocuments.TryParseHttpsUri(first.FeedText, out feed);
+        var projectUrl = PublisherManifestDocuments.TryParseHttpsUri(first.ProjectUrl, out var parsedProjectUrl)
+            ? parsedProjectUrl
+            : null;
 
         var marketplaceReleases = new List<MarketplaceRelease>();
         foreach (var release in releases)
@@ -597,6 +594,7 @@ internal sealed class PluginCatalogResolver
             DisplayName = first.DisplayName,
             Summary = first.Summary,
             License = first.License,
+            ProjectUrl = projectUrl,
             Icon = first.Icon,
             FeedUri = feed,
             Releases = ordered,

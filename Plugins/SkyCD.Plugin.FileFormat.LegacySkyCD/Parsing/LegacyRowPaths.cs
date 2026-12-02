@@ -10,7 +10,8 @@ namespace SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 /// </summary>
 internal static class LegacyRowPaths
 {
-    public static List<LegacyRowEntry> Build(IEnumerable<Dictionary<string, object?>> rows)
+    public static List<LegacyRowEntry> Build(
+        IEnumerable<Dictionary<string, object?>> rows, bool omitCatalogLibraryRoot = false)
     {
         var list = rows.ToList();
         var byId = new Dictionary<string, Dictionary<string, object?>>(System.StringComparer.Ordinal);
@@ -28,40 +29,64 @@ internal static class LegacyRowPaths
             }
         }
 
-        var paths = new Dictionary<string, string>(System.StringComparer.Ordinal);
-        string Resolve(Dictionary<string, object?> row, int depth)
+        var paths = new Dictionary<Dictionary<string, object?>, string>();
+        Dictionary<string, object?>? wrapper = null;
+        if (omitCatalogLibraryRoot && byId.TryGetValue("library", out var library) &&
+            ReadString(library, "parentId").Length == 0 &&
+            ReadString(library, "name") == "Library" &&
+            ReadString(library, "kind").Equals("folder", System.StringComparison.OrdinalIgnoreCase))
         {
-            var id = ReadString(row, "id");
-            if (string.IsNullOrWhiteSpace(id))
+            // The desktop importer recreates this root when opening any path-based catalog.
+            wrapper = library;
+            paths[wrapper] = string.Empty;
+        }
+
+        string Resolve(Dictionary<string, object?> row)
+        {
+            var pending = new Stack<Dictionary<string, object?>>();
+            var visited = new HashSet<Dictionary<string, object?>>();
+            var current = row;
+            while (!paths.ContainsKey(current))
             {
-                id = ReadString(row, "nodeId");
+                if (!visited.Add(current))
+                {
+                    throw new System.IO.InvalidDataException("The legacy catalog cannot represent a cycle in the parent hierarchy.");
+                }
+
+                var parentId = ReadString(current, "parentId");
+                if (!string.IsNullOrWhiteSpace(parentId) && byId.TryGetValue(parentId, out var parent))
+                {
+                    pending.Push(current);
+                    current = parent;
+                    continue;
+                }
+
+                var savedPath = ReadString(current, "path").TrimStart('/');
+                paths[current] = !string.IsNullOrWhiteSpace(parentId) && !string.IsNullOrWhiteSpace(savedPath)
+                    ? savedPath.Replace('/', '\\')
+                    : ReadString(current, "name").TrimEnd();
+                break;
             }
 
-            if (depth < 64 && !string.IsNullOrWhiteSpace(id) && paths.TryGetValue(id, out var cached))
+            var resolved = paths[current];
+            while (pending.TryPop(out var child))
             {
-                return cached;
+                var name = ReadString(child, "name").TrimEnd();
+                resolved = resolved.Length == 0 || resolved.EndsWith('\\') ? resolved + name : $"{resolved}\\{name}";
+                paths[child] = resolved;
             }
 
-            var name = ReadString(row, "name").Trim();
-            var parentId = ReadString(row, "parentId");
-            var path = name;
-            if (depth < 64 && !string.IsNullOrWhiteSpace(parentId) && byId.TryGetValue(parentId, out var parent))
-            {
-                var parentPath = Resolve(parent, depth + 1);
-                path = parentPath.EndsWith('\\') ? parentPath + name : $"{parentPath}\\{name}";
-            }
-
-            if (!string.IsNullOrWhiteSpace(id))
-            {
-                paths[id] = path;
-            }
-
-            return path;
+            return resolved;
         }
 
         var result = new List<LegacyRowEntry>(list.Count);
         foreach (var row in list)
         {
+            if (ReferenceEquals(row, wrapper))
+            {
+                continue;
+            }
+
             var kind = ReadString(row, "kind");
             if (string.IsNullOrWhiteSpace(kind))
             {
@@ -70,7 +95,7 @@ internal static class LegacyRowPaths
 
             var isFolder = kind.Equals("folder", System.StringComparison.OrdinalIgnoreCase)
                 || kind.Equals("media", System.StringComparison.OrdinalIgnoreCase);
-            var path = Resolve(row, 0);
+            var path = Resolve(row);
             if (isFolder && !path.EndsWith('\\'))
             {
                 path += "\\";

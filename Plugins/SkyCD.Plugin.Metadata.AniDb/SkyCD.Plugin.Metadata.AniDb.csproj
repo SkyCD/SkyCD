@@ -20,6 +20,7 @@
         <Compile Include="..\Shared\OnlineMetadata\Parsing\PageMeta.cs" Link="Shared\OnlineMetadata\Parsing\PageMeta.cs"/>
         <Compile Include="..\Shared\OnlineMetadata\Parsing\Infobox.cs" Link="Shared\OnlineMetadata\Parsing\Infobox.cs"/>
         <Compile Include="..\Shared\OnlineMetadata\Sources\UrlHelpers.cs" Link="Shared\OnlineMetadata\Sources\UrlHelpers.cs"/>
+        <Compile Include="..\Shared\OnlineMetadata\Parsing\TitleLookup.cs" Link="Shared\OnlineMetadata\Parsing\TitleLookup.cs"/>
         <Compile Include="..\Shared\OnlineMetadata\Sources\IWebFetcher.cs" Link="Shared\OnlineMetadata\Sources\IWebFetcher.cs"/>
         <Compile Include="..\Shared\OnlineMetadata\Sources\HttpWebFetcher.cs" Link="Shared\OnlineMetadata\Sources\HttpWebFetcher.cs"/>
     </ItemGroup>

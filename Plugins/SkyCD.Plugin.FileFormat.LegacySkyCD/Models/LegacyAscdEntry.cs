@@ -14,5 +14,9 @@ public sealed class LegacyAscdEntry
 
     public long SizeBytes { get; init; }
 
+    public long ChildrenCount { get; init; }
+
+    public string? ContentsState { get; init; }
+
     public string ApplicationId { get; init; } = "<?Application_ID?>";
 }

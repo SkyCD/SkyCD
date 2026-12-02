@@ -20,8 +20,8 @@ namespace SkyCD.Plugin.Feature.Split;
 /// <summary>
 /// Splits the open catalog into numbered part catalogs. The File-menu command exists only while the plugin is
 /// loaded and needs an open catalog plus a loaded format that can write and read back the parts. Each part is
-/// written through the host save surface, so the parts use the same staging write and data-loss warning as Save
-/// As, and a cancelled or failed run leaves the source catalog and the output folder untouched.
+/// written through the host save surface, so the parts use the host save formats and warn about changes before
+/// writing. A cancelled or failed run leaves the source catalog and the output folder untouched.
 /// </summary>
 public sealed class SplitPlugin : IMenuPluginCapability, ICatalogApiConsumer, ICatalogSaveHostConsumer,
     IHostDialogConsumer, ILocalizationPluginCapability
@@ -85,7 +85,7 @@ public sealed class SplitPlugin : IMenuPluginCapability, ICatalogApiConsumer, IC
         var sourcePath = catalogApi.OpenedCatalogPath;
         var entries = await catalogApi.GetEntriesAsync(cancellationToken).ConfigureAwait(false);
         // A catalog can contain the host's Library root without any user entries.
-        if (entries.Count == 0 || (entries.Count == 1 && entries[0].Id == "library"))
+        if (entries.Count == 0 || (entries.Count == 1 && SplitPlanner.IsLibraryRoot(entries[0])))
         {
             await NotifyAsync(context, LocalizationService.Current.Get(SplitKeys.NoEntries),
                 cancellationToken);
@@ -134,13 +134,27 @@ public sealed class SplitPlugin : IMenuPluginCapability, ICatalogApiConsumer, IC
             return false;
         }
 
-        var localization = LocalizationService.Current;
-        var result = await dialogApi.AskAsync(new QuestionRequest(
-            localization.Get(UiKeys.SaveDataLoss),
-            localization.Format(UiKeys.SaveDataLossIntro, preview.FormatDisplayName),
-            QuestionButtons.SaveAnywayCancel,
-            CatalogDataLossText.BuildLines(preview.Items))).ConfigureAwait(false);
+        var result = await dialogApi.AskAsync(BuildDataLossQuestion(preview)).ConfigureAwait(false);
         return result == QuestionResult.Save;
+    }
+
+    internal static QuestionRequest BuildDataLossQuestion(SplitDataLossPreview preview)
+    {
+        var localization = LocalizationService.Current;
+        var paragraphs = new List<string>(2);
+        if (preview.PromotedEntryCount > 0)
+        {
+            paragraphs.Add(localization.Format(SplitKeys.HierarchyWarning, preview.PromotedEntryCount));
+        }
+
+        if (preview.FormatLosses.Count > 0)
+        {
+            paragraphs.Add(localization.Format(SplitKeys.FormatLossWarning, preview.FormatDisplayName));
+        }
+
+        return new QuestionRequest(localization.Get(SplitKeys.LossWarningTitle),
+            string.Join("\n\n", paragraphs), QuestionButtons.SaveAnywayCancel,
+            CatalogDataLossText.BuildLines(preview.FormatLosses));
     }
 
     private static Task NotifyAsync(MenuCommandContext context, string message,

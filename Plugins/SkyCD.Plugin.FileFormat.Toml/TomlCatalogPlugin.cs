@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.FileFormats;
@@ -59,9 +60,35 @@ public sealed class TomlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
                 };
             }
 
-            if (!model.TryGetValue("nodes", out var nodesObj) || nodesObj is not TomlTableArray nodes)
+            if (schema.TryGetValue("hierarchy", out var hierarchy) &&
+                (hierarchy is not string strategy || !HierarchyStrategy.Equals(strategy, StringComparison.Ordinal)))
+            {
+                return new FileFormatReadResult
+                {
+                    Success = false,
+                    Error = $"TOML_SCHEMA_ERROR: unsupported schema.hierarchy. Expected '{HierarchyStrategy}'."
+                };
+            }
+
+            if (!model.TryGetValue("nodes", out var nodesObj))
             {
                 return new FileFormatReadResult { Success = true, Payload = new List<Dictionary<string, object?>>() };
+            }
+
+            IEnumerable<TomlTable>? nodes = nodesObj switch
+            {
+                TomlTableArray tableArray => tableArray,
+                TomlArray inlineArray when inlineArray.All(static node => node is TomlTable) =>
+                    inlineArray.Cast<TomlTable>(),
+                _ => null
+            };
+            if (nodes is null)
+            {
+                return new FileFormatReadResult
+                {
+                    Success = false,
+                    Error = "TOML_SCHEMA_ERROR: nodes must be an array of tables."
+                };
             }
 
             var rows = nodes
@@ -71,7 +98,8 @@ public sealed class TomlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
                     ["parentId"] = node.TryGetValue("parentId", out var parentId) ? parentId?.ToString() : null,
                     ["kind"] = node.TryGetValue("kind", out var kind) ? kind?.ToString() : null,
                     ["name"] = node.TryGetValue("name", out var name) ? name?.ToString() : null,
-                    ["sizeBytes"] = node.TryGetValue("sizeBytes", out var sizeBytes) ? sizeBytes?.ToString() : null
+                    ["sizeBytes"] = node.TryGetValue("sizeBytes", out var sizeBytes) ? sizeBytes?.ToString() : null,
+                    ["contentsState"] = node.TryGetValue("contentsState", out var state) ? state?.ToString() : null
                 })
                 .ToList();
 
@@ -94,10 +122,16 @@ public sealed class TomlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
     public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            var rows = request.Payload as List<Dictionary<string, object?>>
-                       ?? throw new InvalidOperationException("TOML payload must be a list of row dictionaries.");
+            var rows = request.Payload is JsonElement { ValueKind: JsonValueKind.Array } jsonRows
+                ? jsonRows.Deserialize<List<Dictionary<string, object?>>>()
+                : request.Payload as List<Dictionary<string, object?>>;
+            if (rows is null)
+            {
+                throw new InvalidOperationException("TOML payload must be a list of row dictionaries.");
+            }
 
             var table = new TomlTable
             {
@@ -112,6 +146,7 @@ public sealed class TomlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
             foreach (var row in rows.OrderBy(row => row.TryGetValue("nodeId", out var id) ? id?.ToString() : null,
                          StringComparer.Ordinal))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var nodeTable = new TomlTable();
 
                 if (row.TryGetValue("nodeId", out var nodeId) && nodeId is not null)
@@ -122,20 +157,24 @@ public sealed class TomlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
                 if (row.TryGetValue("name", out var name) && name is not null) nodeTable["name"] = name.ToString()!;
                 if (row.TryGetValue("sizeBytes", out var sizeBytes) && sizeBytes is not null)
                     nodeTable["sizeBytes"] = sizeBytes.ToString()!;
+                if (row.TryGetValue("contentsState", out var state) && state is not null)
+                    nodeTable["contentsState"] = state.ToString()!;
 
                 array.Add(nodeTable);
             }
 
             table["nodes"] = array;
 
-            var text = TomlSerializer.Serialize(table);
+            // Catalog values are emitted as basic strings. Tomlyn 2.11.1 rejects a literal U+FFFD
+            // when parsing its own output, but accepts the equivalent Unicode escape.
+            var text = TomlSerializer.Serialize(table).Replace("\uFFFD", "\\uFFFD", StringComparison.Ordinal);
             await using var writer = new StreamWriter(request.Target, new UTF8Encoding(false), leaveOpen: true);
             await writer.WriteAsync(text.AsMemory(), cancellationToken);
             await writer.FlushAsync(cancellationToken);
 
             return new FileFormatWriteResult { Success = true };
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             return new FileFormatWriteResult
             {

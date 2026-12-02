@@ -60,6 +60,7 @@ internal static class OpenSubtitlesVideoLookup
         }
 
         VideoMatch? match = null;
+        (int ImdbId, int? SeriesImdbId)? confirmedIdentity = null;
         foreach (var result in results.EnumerateArray())
         {
             if (result.ValueKind != JsonValueKind.Object ||
@@ -72,10 +73,26 @@ internal static class OpenSubtitlesVideoLookup
 
             var id = PositiveId(feature, "imdb_id");
             var parentId = PositiveId(feature, "parent_imdb_id");
-            var title = Text(feature, parentId is null ? "title" : "parent_title");
-            if (id is null || string.IsNullOrWhiteSpace(title)) continue;
-            if (match is not null && (match.ImdbId != id || match.SeriesImdbId != parentId)) return null;
-            match ??= new VideoMatch(id.Value, parentId, title, PositiveId(feature, "year"));
+            if (id is null) continue;
+            var identity = (id.Value, parentId);
+            if (confirmedIdentity is { } previous && previous != identity) return null;
+            confirmedIdentity = identity;
+
+            string? title;
+            try
+            {
+                title = Text(feature, parentId is null ? "title" : "parent_title");
+            }
+            catch (InvalidOperationException)
+            {
+                // JsonDocument defers decoding escaped string values until GetString is called.
+                return null;
+            }
+
+            if (!string.IsNullOrWhiteSpace(title))
+            {
+                match ??= new VideoMatch(id.Value, parentId, title, PositiveId(feature, "year"));
+            }
         }
 
         return match;

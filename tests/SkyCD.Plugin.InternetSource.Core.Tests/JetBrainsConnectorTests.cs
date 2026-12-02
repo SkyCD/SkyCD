@@ -128,6 +128,61 @@ public sealed class JetBrainsConnectorTests
 
         var status = await session.GetStatusAsync(CancellationToken.None);
         Assert.False(status.IsConnected);
+        Assert.Null(status.AccountEmail);
+        Assert.Null(status.LastSyncedUtc);
+        Assert.Empty(status.Products);
+    }
+
+    [Fact]
+    public async Task AccountSession_ReconnectRequiresOwnershipVerifiedForTheNewGrant()
+    {
+        using var fixture = new ConnectorFixture();
+        var session = (IAccountSession)fixture.CreateConnector((_, _) => Task.CompletedTask, fixture.StorePath);
+
+        Assert.True((await session.ConnectAsync(CancellationToken.None)).Success);
+        await session.SyncAsync(CancellationToken.None);
+        Assert.Equal("dev@example.com", (await session.GetStatusAsync(CancellationToken.None)).AccountEmail);
+
+        await session.SignOutAsync(CancellationToken.None);
+        fixture.OAuth.AccessToken = "another-fixture-token";
+        Assert.True((await session.ConnectAsync(CancellationToken.None)).Success);
+
+        var status = await session.GetStatusAsync(CancellationToken.None);
+        Assert.True(status.IsConnected);
+        Assert.Null(status.AccountEmail);
+        Assert.Null(status.LastSyncedUtc);
+        Assert.Empty(status.Products);
+
+        fixture.Handler.Response = LicensesJson
+            .Replace("dev@example.com", "other@example.com")
+            .Replace("L1", "L4");
+        await session.SyncAsync(CancellationToken.None);
+
+        var synced = await session.GetStatusAsync(CancellationToken.None);
+        Assert.Equal("other@example.com", synced.AccountEmail);
+        Assert.Contains(synced.Products, product => product.Id == "L4");
+        Assert.DoesNotContain(synced.Products, product => product.Id == "L1");
+    }
+
+    [Fact]
+    public async Task AccountSession_SuppressesLegacyOwnershipWithoutAGrantFingerprint()
+    {
+        using var fixture = new ConnectorFixture();
+        var session = (IAccountSession)fixture.CreateConnector((_, _) => Task.CompletedTask, fixture.StorePath);
+        Assert.True((await session.ConnectAsync(CancellationToken.None)).Success);
+        await session.SyncAsync(CancellationToken.None);
+
+        var store = new JetBrainsOwnershipStore(fixture.StorePath);
+        var legacySnapshot = store.Load();
+        Assert.DoesNotContain(fixture.OAuth.AccessToken, File.ReadAllText(fixture.StorePath));
+        legacySnapshot.AccessTokenFingerprint = null;
+        store.Save(legacySnapshot);
+
+        var status = await session.GetStatusAsync(CancellationToken.None);
+        Assert.True(status.IsConnected);
+        Assert.Null(status.AccountEmail);
+        Assert.Null(status.LastSyncedUtc);
+        Assert.Empty(status.Products);
     }
 
     [Fact]
@@ -160,6 +215,33 @@ public sealed class JetBrainsConnectorTests
         Assert.Equal("suspended", products.Single(product =>
             product.GetProperty("productCode").GetString() == "WS").GetProperty("status").GetString());
         Assert.Equal(1, root.GetProperty("installedIdes").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task StatusCommand_WithAnotherAccountInStore_OnlyReturnsRequestedOwnership()
+    {
+        using var fixture = new ConnectorFixture();
+        Assert.Equal(0, await fixture.Connector.ConnectCommand(account: "previous-account", store: fixture.StorePath));
+        fixture.Connector.JsonOutput = true;
+
+        var (exitCode, output, _) = await CaptureAsync(() =>
+            fixture.Connector.StatusCommand(account: "requested-account", store: fixture.StorePath));
+
+        Assert.Equal(0, exitCode);
+        using var document = JsonDocument.Parse(output);
+        Assert.Equal("requested-account", document.RootElement.GetProperty("account").GetString());
+        Assert.False(document.RootElement.GetProperty("connected").GetBoolean());
+        Assert.Empty(document.RootElement.GetProperty("products").EnumerateArray());
+        Assert.Equal(JsonValueKind.Null, document.RootElement.GetProperty("lastSyncedUtc").ValueKind);
+
+        var (previousExitCode, previousOutput, _) = await CaptureAsync(() =>
+            fixture.Connector.StatusCommand(account: "PREVIOUS-ACCOUNT", store: fixture.StorePath));
+
+        Assert.Equal(0, previousExitCode);
+        using var previousDocument = JsonDocument.Parse(previousOutput);
+        Assert.Equal("PREVIOUS-ACCOUNT", previousDocument.RootElement.GetProperty("account").GetString());
+        Assert.True(previousDocument.RootElement.GetProperty("connected").GetBoolean());
+        Assert.NotEmpty(previousDocument.RootElement.GetProperty("products").EnumerateArray());
     }
 
     [Fact]
@@ -324,6 +406,7 @@ public sealed class JetBrainsConnectorTests
     {
         public string? Authorization { get; private set; }
         public Uri? RequestUri { get; private set; }
+        public string Response { get; set; } = LicensesJson;
 
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
@@ -333,7 +416,7 @@ public sealed class JetBrainsConnectorTests
             RequestUri = request.RequestUri;
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent(LicensesJson)
+                Content = new StringContent(Response)
             });
         }
     }
@@ -343,6 +426,7 @@ public sealed class JetBrainsConnectorTests
         private readonly HashSet<string> accounts = new(StringComparer.OrdinalIgnoreCase);
 
         public bool ConnectOnLogin { get; init; } = true;
+        public string AccessToken { get; set; } = "access-token";
         public OAuthFailure? LoginFailure { get; init; }
         public OAuthProvider? LastProvider { get; private set; }
         public string? LastAccount { get; private set; }
@@ -370,7 +454,7 @@ public sealed class JetBrainsConnectorTests
         {
             LastProvider = provider;
             LastAccount = accountId;
-            return Task.FromResult("access-token");
+            return Task.FromResult(AccessToken);
         }
 
         public Task<IReadOnlyList<string>> GetAccountsAsync(OAuthProvider provider,

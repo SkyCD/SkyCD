@@ -10,6 +10,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using IconPacks.Avalonia;
@@ -625,8 +626,8 @@ public class ControlsContractTests
     [AvaloniaFact]
     public void ClassicToolbar_GripDrag_CommitsOnlyChangedDockLayout()
     {
-        var top = new WrapPanel();
-        var bottom = new WrapPanel();
+        var top = new ToolbarDockPanel();
+        var bottom = new ToolbarDockPanel();
         var toolbar = new ClassicToolbar { Width = 60, TopDock = top, BottomDock = bottom };
         var neighbor = new ClassicToolbar { Width = 60 };
         top.Children.Add(toolbar);
@@ -639,7 +640,7 @@ public class ControlsContractTests
             Height = 200,
             Content = new DockPanel { Children = { top, bottom, new Border() } }
         };
-        var drops = new List<WrapPanel>();
+        var drops = new List<ToolbarDockPanel>();
         toolbar.DockDropped += (_, dock, _) => drops.Add(dock);
         window.Show();
         Dispatcher.UIThread.RunJobs();
@@ -661,6 +662,38 @@ public class ControlsContractTests
             Assert.Same(toolbar, top.Children[1]);
             Assert.Null(toolbar.RenderTransform);
             Assert.Equal(new[] { top }, drops);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(reorder.X, toolbar.DragHandle.TranslatePoint(new Point(2, 10), window)!.Value.X, precision: 0);
+            Assert.Equal(neighbor.Bounds.Y, toolbar.Bounds.Y);
+
+            start = toolbar.DragHandle.TranslatePoint(new Point(2, 10), window)!.Value;
+            var fartherRight = new Point(205, start.Y);
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(fartherRight, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(fartherRight, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Same(toolbar, top.Children[1]);
+            Assert.Equal(fartherRight.X, toolbar.DragHandle.TranslatePoint(new Point(2, 10), window)!.Value.X, precision: 0);
+
+            start = toolbar.DragHandle.TranslatePoint(new Point(2, 10), window)!.Value;
+            var newRow = new Point(90, top.Bounds.Bottom + 10);
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(newRow, RawInputModifiers.LeftMouseButton);
+            Assert.Equal(newRow.Y - 10, toolbar.TranslatePoint(default, window)!.Value.Y, precision: 0);
+            window.MouseUp(newRow, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(neighbor.Bounds.Bottom, toolbar.Bounds.Top);
+            Assert.Equal(1, toolbar.DockRow);
+
+            start = toolbar.DragHandle.TranslatePoint(new Point(2, 10), window)!.Value;
+            var firstRow = new Point(115, reorder.Y);
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(firstRow, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(firstRow, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(neighbor.Bounds.Top, toolbar.Bounds.Top);
+            Assert.Equal(0, toolbar.DockRow);
+            Assert.Equal(new[] { top, top, top, top }, drops);
 
             Dispatcher.UIThread.RunJobs();
             start = toolbar.DragHandle.TranslatePoint(new Point(2, 10), window)!.Value;
@@ -669,7 +702,7 @@ public class ControlsContractTests
             window.MouseMove(lowerEdge, RawInputModifiers.LeftMouseButton);
             window.MouseUp(lowerEdge, MouseButton.Left);
             Assert.Same(toolbar, Assert.Single(bottom.Children));
-            Assert.Equal(new[] { top, bottom }, drops);
+            Assert.Equal(new[] { top, top, top, top, bottom }, drops);
 
             Dispatcher.UIThread.RunJobs();
             start = toolbar.DragHandle.TranslatePoint(new Point(2, 10), window)!.Value;
@@ -679,7 +712,7 @@ public class ControlsContractTests
             window.MouseUp(outside, MouseButton.Left);
             Assert.Same(toolbar, Assert.Single(bottom.Children));
             Assert.Null(toolbar.RenderTransform);
-            Assert.Equal(new[] { top, bottom }, drops);
+            Assert.Equal(new[] { top, top, top, top, bottom }, drops);
         }
         finally
         {
@@ -713,13 +746,15 @@ public class ControlsContractTests
         Assert.True(executed);
     }
 
-    [AvaloniaFact]
-    public void SearchTextBox_DrawsTheSharedSearchGlyph()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SearchTextBox_DrawsTheSharedSearchGlyph(bool dark)
     {
         // Issue #1184: every search field shows the same magnifier at the same size, gap and
         // foreground. Each instance builds its own icon so two search fields never share one.
         var first = new SearchTextBox { Text = "query", PlaceholderText = "Search" };
-        var second = new SearchTextBox();
+        var second = new SearchTextBox { PlaceholderText = "Search" };
 
         var firstIcon = Assert.IsType<PackIconControl>(first.InnerLeftContent);
         var secondIcon = Assert.IsType<PackIconControl>(second.InnerLeftContent);
@@ -728,6 +763,7 @@ public class ControlsContractTests
 
         var window = new Window
         {
+            RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light,
             Content = new StackPanel
             {
                 Children = { first, second, new TextBox { Text = "plain" } }
@@ -741,9 +777,8 @@ public class ControlsContractTests
             Assert.Equal(14, firstIcon.Width);
             Assert.Equal(14, firstIcon.Height);
             Assert.Equal(Application.Current!.FindResource("SkySearchIconMargin"), firstIcon.Margin);
-            Assert.Equal(
-                Application.Current!.FindResource("ThemeForegroundLowBrush"),
-                firstIcon.GetValue(PackIconControl.ForegroundProperty));
+            Assert.True(window.TryFindResource("ThemeForegroundBrush", window.ActualThemeVariant, out var themeForeground));
+            Assert.Equal(themeForeground, firstIcon.GetValue(PackIconControl.ForegroundProperty));
 
             // Issue #1312: the glyph keeps the input inset on its left and one ramp step of air on
             // its right, so neither typed text nor the placeholder touches the magnifier.
@@ -752,6 +787,8 @@ public class ControlsContractTests
             var textPresenter = first.GetVisualDescendants().OfType<TextPresenter>().Single();
             var textLeft = textPresenter.TranslatePoint(new Point(0, 0), window)!.Value.X;
             var placeholder = second.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Name == "placeholder");
+            Assert.Equal(0.8, placeholder.Opacity);
+            Assert.Equal(themeForeground, placeholder.Foreground);
             var iconRightInEmpty = secondIcon.TranslatePoint(new Point(secondIcon.Bounds.Width, 0), window)!.Value.X;
             var placeholderLeft = placeholder.TranslatePoint(new Point(0, 0), window)!.Value.X;
             Assert.True(textLeft - iconRight >= gap, $"text starts {textLeft - iconRight}px after the glyph");

@@ -181,11 +181,13 @@ public sealed class OptionsPluginsPageTests
 
         service.Snapshot = SnapshotAt(Package("acme.one", "2.0.0"));
         service.States["acme.one"] = ActiveState("acme.one", "1.0.0");
+        vm.SetPlugins([new OptionsPluginItem("One", "Acme", "1.0.0", id: "acme.one")]);
         await vm.RefreshMarketplaceCommand.ExecuteAsync(null);
 
         Assert.Equal(2, service.Loads.Count);
         Assert.True(service.Loads[^1].ForceRefresh);
-        Assert.True(vm.SelectedMarketplacePlugin!.UpdateAvailable);
+        Assert.Empty(vm.FilteredMarketplacePlugins);
+        Assert.True(vm.SelectedInstalledMarketplacePackage!.UpdateAvailable);
         Assert.True(vm.HasAvailableMarketplaceUpdates);
         Assert.True(CanUpdateAllPlugins(vm));
 
@@ -199,6 +201,34 @@ public sealed class OptionsPluginsPageTests
     }
 
     [Fact]
+    public async Task Refresh_PreservesSelectionByPackageIdAmongVisibleResults()
+    {
+        var first = Package("acme.first", "1.0.0", "Catalog First");
+        var second = Package("acme.second", "1.0.0", "Catalog Second");
+        var service = new FakeMarketplaceService { Snapshot = SnapshotAt(first, second) };
+        using var vm = CreateViewModel(service);
+        await vm.ShowMarketplacePluginsCommand.ExecuteAsync(null);
+        vm.MarketplaceFilterText = "Catalog";
+        var previous = vm.FilteredMarketplacePlugins.Single(item => item.PackageId == second.PackageId);
+        vm.SelectedMarketplacePlugin = previous;
+
+        var updated = Package("ACME.SECOND", "2.0.0", "Catalog Second");
+        service.Snapshot = SnapshotAt(first, updated);
+        await vm.RefreshMarketplaceCommand.ExecuteAsync(null);
+
+        var selected = Assert.IsType<MarketplacePluginItem>(vm.SelectedMarketplacePlugin);
+        Assert.Same(vm.FilteredMarketplacePlugins.Single(item => item.PackageId == updated.PackageId), selected);
+        Assert.NotSame(previous, selected);
+        Assert.Equal("2.0.0", selected.AvailableVersion);
+
+        service.Snapshot = SnapshotAt(first, updated with { DisplayName = "Renamed Second" });
+        await vm.RefreshMarketplaceCommand.ExecuteAsync(null);
+
+        Assert.Same(Assert.Single(vm.FilteredMarketplacePlugins), vm.SelectedMarketplacePlugin);
+        Assert.Equal(first.PackageId, vm.SelectedMarketplacePlugin?.PackageId);
+    }
+
+    [Fact]
     public async Task SelectingItems_SwitchesTheDetailPane()
     {
         var service = new FakeMarketplaceService
@@ -209,8 +239,9 @@ public sealed class OptionsPluginsPageTests
         var installed = new OptionsPluginItem("XML", "IFileFormatPluginCapability", "xml v2.0.0", id: "acme.xml");
         vm.SetPlugins([installed]);
         await vm.LoadMarketplaceAsync(forceRefresh: false);
-        // Loading a catalog auto-selects its first item, which switches the detail pane to the catalog.
-        Assert.True(vm.IsMarketplaceBrowseSelected);
+        // Loading in the background selects a catalog item without taking over the detail pane.
+        Assert.False(vm.IsMarketplaceBrowseSelected);
+        Assert.NotNull(vm.SelectedMarketplacePlugin);
 
         vm.ShowInstalledPluginsCommand.Execute(null);
         Assert.False(vm.IsMarketplaceBrowseSelected);

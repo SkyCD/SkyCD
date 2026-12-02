@@ -15,6 +15,44 @@ namespace SkyCD.App.Tests;
 public sealed class FileFormatCompatibilityTests
 {
     [Theory]
+    [InlineData("catalog.xml")]
+    [InlineData("catalog.yaml")]
+    [InlineData("catalog.toml")]
+    [InlineData("catalog.ascd")]
+    public async Task SaveAndReopen_PreservesEntryScanState(string fileName)
+    {
+        using var workspace = new TestWorkspace();
+        var manager = new FileFormatManager(CreateProviders());
+        CatalogDocument[] documents =
+        [
+            new() { Id = "unscanned", Name = "Unscanned disc", Type = CatalogDocumentType.Media,
+                ContentsState = CatalogContentsState.NotScanned },
+            new() { Id = "partial", Name = "Partly scanned disc", Type = CatalogDocumentType.Media,
+                ContentsState = CatalogContentsState.Incomplete }
+        ];
+        var path = workspace.GetPath(fileName);
+
+        var saved = await new CatalogSaveService(manager).SaveAsync(path, documents, [],
+            preview => throw new InvalidOperationException($"Unexpected save loss for {preview.FormatDisplayName}."));
+
+        Assert.True(saved);
+        await using var source = File.OpenRead(path);
+        var result = await manager.ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = string.Empty,
+            Source = source,
+            FileName = fileName
+        });
+        Assert.True(result.Success, result.Error);
+        var entries = CatalogImportTests.Extract(result.Payload!);
+        Assert.Equal(documents.Length, entries.Count);
+        foreach (var document in documents)
+        {
+            Assert.Equal(document.ContentsState, Assert.Single(entries, entry => entry.Id == document.Id).ContentsState);
+        }
+    }
+
+    [Theory]
     [InlineData("capture.ascd")]
     [InlineData("capture.json")]
     public async Task SaveAndReopen_PreservesCapturePauseAndSourceIdentity(string fileName)
@@ -33,6 +71,47 @@ public sealed class FileFormatCompatibilityTests
         var reopened = Assert.Single(CatalogImportTests.Extract(result.Payload!));
         Assert.True(bool.Parse(reopened.Properties["CapturePaused"]!.ToString()!));
         Assert.Equal("street-1", reopened.Properties["SkyCD.Capture.SourceId"]?.ToString());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ConvertJsonThroughAscd_PreservesItemProperties(bool convertBackToJson)
+    {
+        using var workspace = new TestWorkspace();
+        var manager = new FileFormatManager(CreateProviders());
+        var folder = new CatalogDocument { Id = "capture", Name = "Street", Type = CatalogDocumentType.Folder };
+        folder.Properties["CapturePaused"] = true;
+        folder.Properties["SkyCD.Capture.SourceId"] = "street & 1";
+        var sourcePath = workspace.GetPath("source.json");
+        Assert.True(await new CatalogSaveService(manager).SaveAsync(sourcePath, [folder], [], _ => Task.FromResult(true)));
+
+        async Task<object> ReadAsync(string path)
+        {
+            await using var source = File.OpenRead(path);
+            var result = await manager.ReadAsync(new FileFormatReadRequest
+            {
+                FormatId = string.Empty,
+                Source = source,
+                FileName = Path.GetFileName(path)
+            });
+            Assert.True(result.Success, result.Error);
+            return result.Payload!;
+        }
+
+        var ascdPath = workspace.GetPath("copy.ascd");
+        await manager.WriteFileAsync("legacy-ascd", ascdPath, await ReadAsync(sourcePath));
+        var payload = await ReadAsync(ascdPath);
+        if (convertBackToJson)
+        {
+            var jsonPath = workspace.GetPath("reopened.json");
+            await manager.WriteFileAsync("skycd-json", jsonPath, payload);
+            payload = await ReadAsync(jsonPath);
+        }
+
+        var reopened = Assert.Single(CatalogImportTests.Extract(payload));
+        Assert.True(bool.Parse(Assert.IsType<string>(reopened.Properties["CapturePaused"])));
+        Assert.Equal("street & 1", reopened.Properties["SkyCD.Capture.SourceId"]);
     }
 
     [Theory]

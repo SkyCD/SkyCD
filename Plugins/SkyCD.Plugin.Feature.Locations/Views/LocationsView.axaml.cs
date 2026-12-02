@@ -7,14 +7,22 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.Plugin.Feature.Locations.Models;
+using SkyCD.UI.Configuration;
 
 namespace SkyCD.Plugin.Feature.Locations.Views;
 
-public partial class LocationsView : UserControl
+public partial class LocationsView : UserControl, IDeferredPluginSettings
 {
     private LocationsManagerViewModel? boundViewModel;
 
     public LocationsView() => InitializeComponent();
+
+    internal Action? ApplyLocationEdits { get; init; }
+
+    int IDeferredPluginSettings.CommitOrder => int.MaxValue;
+
+    public string? CommitPreparedSettings() =>
+        ApplyLocationEdits is { } apply ? boundViewModel?.ApplyPreparedLocationEdits(apply) : null;
 
     protected override void OnDataContextChanged(EventArgs e)
     {
@@ -27,12 +35,14 @@ public partial class LocationsView : UserControl
         if (boundViewModel is not null)
         {
             boundViewModel.MergeLocationsRequested -= OnMergeLocationsRequested;
+            boundViewModel.NewLocationEditorRequested -= FocusLocationEditor;
         }
 
         boundViewModel = DataContext as LocationsManagerViewModel;
         if (boundViewModel is not null)
         {
             boundViewModel.MergeLocationsRequested += OnMergeLocationsRequested;
+            boundViewModel.NewLocationEditorRequested += FocusLocationEditor;
         }
     }
 
@@ -131,18 +141,10 @@ public partial class LocationsView : UserControl
 
     private async void OnMergeLocationsRequested(object? sender, EventArgs e)
     {
-        if (boundViewModel is not { SelectedLocation: { } source } viewModel)
+        if (boundViewModel is not { } viewModel ||
+            viewModel.PrepareMergeSource() is not { } source)
         {
             return;
-        }
-
-        // Settle open editors first so the dialog starts from committed names.
-        foreach (var row in viewModel.Locations.Where(location => location.IsEditing).ToArray())
-        {
-            if (!viewModel.CommitLocationRename(row))
-            {
-                return;
-            }
         }
 
         var destinations = viewModel.GetMergeDestinations(source);
@@ -164,6 +166,12 @@ public partial class LocationsView : UserControl
     {
         Dispatcher.UIThread.Post(() =>
         {
+            if (!row.IsEditing || boundViewModel?.SelectedLocation != row)
+            {
+                return;
+            }
+
+            LocationsList.ScrollIntoView(row);
             if (LocationsList.ContainerFromItem(row) is not Control container)
             {
                 return;

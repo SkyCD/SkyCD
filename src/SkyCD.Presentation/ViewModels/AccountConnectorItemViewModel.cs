@@ -15,6 +15,8 @@ public partial class AccountConnectorItemViewModel : ObservableObject
 
     internal IAccountSession Session => session;
 
+    internal AccountSessionStatus? Status { get; private set; }
+
     /// <summary>Raised after Connect, Sync or Sign out left this connector in a new state.</summary>
     public event EventHandler? StatusChanged;
 
@@ -71,7 +73,9 @@ public partial class AccountConnectorItemViewModel : ObservableObject
     {
         try
         {
-            ApplyStatus(await session.GetStatusAsync(cancellationToken));
+            var status = await Task.Run(() => session.GetStatusAsync(cancellationToken), cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            ApplyStatus(status);
         }
         catch (OperationCanceledException)
         {
@@ -169,6 +173,7 @@ public partial class AccountConnectorItemViewModel : ObservableObject
 
     private void ApplyStatus(AccountSessionStatus status)
     {
+        Status = status;
         ProviderId = status.ProviderId;
         ProviderName = string.IsNullOrWhiteSpace(status.DisplayName)
             ? LocalizationService.Current.Get(UiKeys.AccountUnknownProvider)

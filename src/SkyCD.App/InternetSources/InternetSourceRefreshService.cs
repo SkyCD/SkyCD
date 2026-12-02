@@ -191,7 +191,7 @@ public sealed class InternetSourceRefreshService(
             return null;
         }
 
-        var anonymous = folder.Properties.TryGetValue(InternetSourceRefreshSettings.AnonymousKey, out var value) && value is true;
+        var anonymous = InternetSourceRefreshSettings.IsAnonymous(folder);
         var credentials = await ReadInternetSourceCredentialsAsync(owner, address, anonymous, cancellationToken);
         if (credentials is null)
         {

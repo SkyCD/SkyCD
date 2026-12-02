@@ -78,12 +78,13 @@ public sealed class SplitPluginTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task AnEmptyCatalogIsReported(bool hasLibraryRoot)
+    [InlineData(null)]
+    [InlineData("Library")]
+    [InlineData("My renamed library")]
+    public async Task AnEmptyCatalogIsReported(string? libraryName)
     {
-        var catalog = new TestCatalog(hasLibraryRoot
-            ? [new CatalogDocument { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder }]
+        var catalog = new TestCatalog(libraryName is not null
+            ? [new CatalogDocument { Id = "library", Name = libraryName, Type = CatalogDocumentType.Folder }]
             : []);
         var host = new RecordingHostCommandApi();
         var plugin = CreatePlugin(catalog);

@@ -18,6 +18,16 @@
           "Microsoft.TestPlatform.TestHost": "18.11.0"
         }
       },
+      "SkyCD.Plugin.FileFormat.PlainText.Export": {
+        "type": "Direct",
+        "requested": "[0.1.0, 0.1.0]",
+        "resolved": "0.1.0",
+        "contentHash": "vtFXgobHxlpVq2rJKUwDeNgs09VXm9h5ObaIe0J1VFm74SDeKeIpLLWsZhjLlMkBjcujFNian/bZ0/tbNyh6yA==",
+        "dependencies": {
+          "SkyCD.SDK": "[3.0.0-alpha.6]",
+          "Wcwidth": "4.0.1"
+        }
+      },
       "SkyCD.SDK": {
         "type": "Direct",
         "requested": "[3.0.0-alpha.6, 3.0.0-alpha.6]",
@@ -741,6 +751,11 @@
           "System.Text.Encodings.Web": "11.0.0"
         }
       },
+      "Wcwidth": {
+        "type": "Transitive",
+        "resolved": "4.0.1",
+        "contentHash": "PMU8u3pGf9nUkee39KMrB8qqId7u7kyGWaZpOh9E4Mal3xChq+relS/hHQOicGAswyzi7F5DjXjac0mTnRBX8Q=="
+      },
       "xunit.abstractions": {
         "type": "Transitive",
         "resolved": "2.0.3",
@@ -822,12 +837,6 @@
           "Microsoft.Extensions.Logging.Console": "[11.0.0, )",
           "Microsoft.Extensions.Logging.Debug": "[11.0.0, )",
           "Microsoft.Extensions.Logging.EventLog": "[11.0.0, )"
-        }
-      },
-      "skycd.plugin.fileformat.plaintext.export": {
-        "type": "Project",
-        "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.6, 3.0.0-alpha.6]"
         }
       },
       "skycd.plugin.host": {

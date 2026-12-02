@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
+using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
 using Xunit;
 
 namespace SkyCD.LegacyFormats.Tests;
@@ -121,6 +123,81 @@ public class LegacyAscdPluginTests
         Assert.Equal(payload[0]["size"]?.ToString(), reparsed[0]["size"]?.ToString());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WriteAndReadAsync_PreservesChildCountForTypedAndJsonPayloads(bool typedPayload)
+    {
+        object payload;
+        if (typedPayload)
+        {
+            var catalog = new LegacyAscdCatalog();
+            catalog.Entries.Add(new LegacyAscdEntry
+            {
+                Id = "archive",
+                ParentId = "-1",
+                Name = "Bundle.zip",
+                Type = "scdFile",
+                SizeBytes = 200,
+                ChildrenCount = 3,
+                ContentsState = "Incomplete"
+            });
+            payload = catalog;
+        }
+        else
+        {
+            payload = JsonSerializer.Deserialize<JsonElement>("""
+                [{"id":"archive","name":"Bundle.zip","type":"File","size":200,
+                  "childrenCount":3,"contentsState":"Incomplete"}]
+                """);
+        }
+
+        var row = await RoundTripSingleRowAsync(payload);
+
+        Assert.Equal(3L, row["childrenCount"]);
+        Assert.Equal(200L, row["size"]);
+        Assert.Equal("Incomplete", row["contentsState"]);
+    }
+
+    [Theory]
+    [InlineData("INSERT INTO list VALUES ('0', 'Bundle.zip', '-1', 'scdFile', '', '200', '<?Application_ID?>')")]
+    [InlineData("""{"id":"archive","name":"Bundle.zip","type":"File","size":200}""")]
+    public async Task ReadThenWriteAsync_AcceptsOlderRecordsWithoutChildCount(string record)
+    {
+        await using var source = new MemoryStream(CompressText($"# format: skycd-nf 1.0\n{record}"));
+        var result = await new LegacyAscdPlugin().ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "legacy-ascd",
+            Source = source
+        });
+        Assert.True(result.Success, result.Error);
+        var row = await RoundTripSingleRowAsync(Assert.IsType<List<Dictionary<string, object?>>>(result.Payload));
+        Assert.Equal("Bundle.zip", row["name"]);
+        Assert.Equal(0L, row["childrenCount"]);
+    }
+
+    private static async Task<Dictionary<string, object?>> RoundTripSingleRowAsync(object payload)
+    {
+        var plugin = new LegacyAscdPlugin();
+        await using var stream = new MemoryStream();
+        var written = await plugin.WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "legacy-ascd",
+            Target = stream,
+            Payload = payload
+        });
+        Assert.True(written.Success, written.Error);
+
+        stream.Position = 0;
+        var reopened = await plugin.ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "legacy-ascd",
+            Source = stream
+        });
+        Assert.True(reopened.Success, reopened.Error);
+        return Assert.Single(Assert.IsType<List<Dictionary<string, object?>>>(reopened.Payload));
+    }
+
     [Fact]
     public async Task ReadAsync_RejectsInvalidHeader()
     {
@@ -138,6 +215,50 @@ public class LegacyAscdPluginTests
 
         Assert.False(result.Success);
         Assert.Contains("header", result.Error ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData(@"C:\", @"C:\")]
+    [InlineData(@"\\server\share\", @"\\server\share\")]
+    [InlineData(@"C:\O''Brien)\", @"C:\O'Brien)\")]
+    public async Task ReadAsync_PreservesTrailingBackslashInLegacyFolderName(string encodedName, string expectedName)
+    {
+        var payload = $"""
+                       # format: skycd-nf 1.0
+                       INSERT INTO list VALUES ('0', '{encodedName}', '-1', 'scdFolder', '', '0', '<?Application_ID?>')
+                       """;
+        await using var source = new MemoryStream(CompressText(payload));
+        var result = await new LegacyAscdPlugin().ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "legacy-ascd",
+            Source = source
+        });
+
+        Assert.True(result.Success, result.Error);
+        var document = Assert.Single(Assert.IsType<List<Dictionary<string, object?>>>(result.Payload));
+        Assert.Equal(expectedName, document["name"]);
+    }
+
+    [Fact]
+    public async Task ReadAsync_RejectsMalformedJsonRecordWithLineNumber()
+    {
+        const string payload = """
+                               # format: skycd-nf 1.0
+                               {"id":"1","name":"before.txt","type":"File","size":1}
+                               {"id":"2","name":"broken.txt
+                               {"id":"3","name":"after.txt","type":"File","size":3}
+                               """;
+        await using var source = new MemoryStream(CompressText(payload));
+
+        var result = await new LegacyAscdPlugin().ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "legacy-ascd",
+            Source = source
+        });
+
+        Assert.False(result.Success);
+        Assert.Equal("Line 3: Invalid JSON record.", result.Error);
+        Assert.Null(result.Payload);
     }
 
     [Fact]

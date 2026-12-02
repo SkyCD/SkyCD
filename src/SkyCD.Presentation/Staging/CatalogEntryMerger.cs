@@ -9,6 +9,9 @@ namespace SkyCD.Presentation.Staging;
 
 public sealed class CatalogEntryMerger
 {
+    private const string ContentsStatePropertyKey = "ContentsState";
+    private const string ScanErrorSummaryPropertyKey = "ScanErrorSummary";
+
     /// <summary>
     /// Merges staged scanned documents into the existing catalog document set.
     /// Preserves stable existing document IDs and user-managed metadata (Comments, Tags, Rating, Status, Custom Properties).
@@ -65,13 +68,20 @@ public sealed class CatalogEntryMerger
             {
                 idRemap[staged.Id] = existing.Id;
 
+                var completedRetry = effectiveState == CatalogContentsState.Known &&
+                    existing.ContentsState == CatalogContentsState.Incomplete;
                 var props = MergeProperties(staged.Properties, existing.Properties, preserveUserMetadata);
-                if (isIncomplete)
+                if (completedRetry)
                 {
-                    props["ContentsState"] = CatalogContentsState.Incomplete.ToString();
+                    props.Remove(ContentsStatePropertyKey);
+                    props.Remove(ScanErrorSummaryPropertyKey);
+                }
+                else if (isIncomplete)
+                {
+                    props[ContentsStatePropertyKey] = CatalogContentsState.Incomplete.ToString();
                     if (!string.IsNullOrEmpty(errorSummary))
                     {
-                        props["ScanErrorSummary"] = errorSummary;
+                        props[ScanErrorSummaryPropertyKey] = errorSummary;
                     }
                 }
 
@@ -82,8 +92,11 @@ public sealed class CatalogEntryMerger
                     ParentId = effectiveParentId,
                     Type = staged.Type,
                     Size = staged.Size,
-                    ChildrenCount = staged.ChildrenCount,
-                    ContentsState = effectiveState != CatalogContentsState.Known ? effectiveState : existing.ContentsState,
+                    ChildrenCount = staged.Type == CatalogDocumentType.File && existing.Type == CatalogDocumentType.File &&
+                        staged.ChildrenCount == 0 ? existing.ChildrenCount : staged.ChildrenCount,
+                    ContentsState = completedRetry || effectiveState != CatalogContentsState.Known
+                        ? effectiveState
+                        : existing.ContentsState,
                     Status = preserveUserMetadata ? (existing.Status ?? staged.Status) : staged.Status,
                     Properties = props
                 };
@@ -97,10 +110,10 @@ public sealed class CatalogEntryMerger
                 var props = new PropertiesCollection(staged.Properties);
                 if (isIncomplete)
                 {
-                    props["ContentsState"] = CatalogContentsState.Incomplete.ToString();
+                    props[ContentsStatePropertyKey] = CatalogContentsState.Incomplete.ToString();
                     if (!string.IsNullOrEmpty(errorSummary))
                     {
-                        props["ScanErrorSummary"] = errorSummary;
+                        props[ScanErrorSummaryPropertyKey] = errorSummary;
                     }
                 }
 

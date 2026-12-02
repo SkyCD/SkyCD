@@ -129,8 +129,7 @@ public sealed class PluginCatalog : IDisposable
     }
 
     /// <summary>
-    /// Resolves the catalog and records it as the last known good state. Call it once per session (or after
-    /// <see cref="ResetLastKnownGoodAsync"/>); later failures fall back to that state instead of lying.
+    /// Resolves from the network and records successful results without using cached fallbacks.
     /// </summary>
     public async Task<PluginCatalogResult> BootstrapAsync(CancellationToken cancellationToken = default)
     {

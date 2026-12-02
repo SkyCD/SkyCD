@@ -90,8 +90,8 @@
                                              IsHitTestVisible="False"
                                              Margin="{DynamicResource SkyInsetXxs}" />
                         <TextBox Name="EditorTextBox"
+                                 AutomationProperties.Name="{Binding #Root.(AutomationProperties.Name)}"
                                  AcceptsReturn="True"
-                                 AcceptsTab="True"
                                  TextWrapping="Wrap"
                                  BorderThickness="0"
                                  Background="Transparent"

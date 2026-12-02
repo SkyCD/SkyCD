@@ -18,15 +18,8 @@ public sealed class AiScanExclusionDocumentRepository : RepositoryBase<AiScanExc
             .ToArray();
     }
 
-    public void EnsureDefaultEntries()
-    {
-        if (GetAll().Count > 0)
-        {
-            return;
-        }
-
-        ReplaceAll(CreateDefaultEntries());
-    }
+    public void EnsureDefaultEntries() =>
+        OptionsListPersistence.EnsureDefaults(this, () => ReplaceAll(CreateDefaultEntries()));
 
     public IReadOnlyList<AiScanExclusionDocument> GetOrdered()
     {
@@ -40,29 +33,15 @@ public sealed class AiScanExclusionDocumentRepository : RepositoryBase<AiScanExc
     {
         ArgumentNullException.ThrowIfNull(entries);
 
-        foreach (var existing in GetAll())
-        {
-            if (string.IsNullOrWhiteSpace(existing.Id))
-            {
-                continue;
-            }
-
-            using var document = Collection.GetDocument(existing.Id);
-            if (document is not null)
-            {
-                Collection.Delete(document);
-            }
-        }
-
         var index = 0;
-        foreach (var entry in entries.Where(static entry => !string.IsNullOrWhiteSpace(entry.MimeType)))
-        {
-            var normalized = new AiScanExclusionDocument
+        var replacements = entries
+            .Where(static entry => !string.IsNullOrWhiteSpace(entry.MimeType))
+            .Select(entry => new AiScanExclusionDocument
             {
                 Id = string.IsNullOrWhiteSpace(entry.Id) ? $"ai-mime-exclusion-{index++:D4}" : entry.Id,
                 MimeType = entry.MimeType.Trim()
-            };
-            Save(normalized.Id, normalized);
-        }
+            })
+            .ToArray();
+        OptionsListPersistence.ReplaceAll(this, replacements, static entry => entry.Id);
     }
 }

@@ -33,10 +33,10 @@ public sealed class MediaMetadataService
     }
 
     /// <summary>
-    /// True when an indexing pass would store anything: extracted metadata or a preview a provider marks as
-    /// index-time, such as cover art.
+    /// True when a scan can collect metadata, index-time previews, or contributed entries.
     /// </summary>
-    public bool CanCollect => manager.HasMetadataProviders || manager.HasIndexingPreviewProviders;
+    public bool CanCollect => manager.HasMetadataProviders || manager.HasIndexingPreviewProviders ||
+                              workItems is { HasWorkItemProviders: true };
 
     public async Task<MediaMetadataOutcome> CollectAsync(
         CatalogDocument entry,
@@ -113,18 +113,37 @@ public sealed class MediaMetadataService
             stored = true;
         }
 
-        await IndexWorkItemMetadataAsync(entry, path, file, catalog, batchId, cancellationToken).ConfigureAwait(false);
+        var workItemOutcome = await IndexWorkItemMetadataAsync(entry, path, file, catalog, batchId, cancellationToken)
+            .ConfigureAwait(false);
+        stored |= workItemOutcome.Stored;
+        if (workItemOutcome.Failures.Count > 0)
+        {
+            var workItemFailure = string.Join(Environment.NewLine, workItemOutcome.Failures);
+            failure = failure is null
+                ? new MediaMetadataOutcome(entry.Id, Stored: false, MediaMetadataSkipReason.Failed, workItemFailure)
+                : failure with
+                {
+                    FailureReason = string.Join(Environment.NewLine,
+                    new[] { failure.FailureReason, workItemFailure }.Where(reason => !string.IsNullOrWhiteSpace(reason)))
+                };
+        }
 
-        return failure ?? (stored
+        var outcomeWithMetadata = failure is not null
+            ? failure with { Stored = stored }
+            : (stored
             ? new MediaMetadataOutcome(entry.Id, Stored: true, MediaMetadataSkipReason.None, FailureReason: null)
             : MediaMetadataOutcome.Skipped(entry.Id, MediaMetadataSkipReason.NoProvider));
+        return outcomeWithMetadata with
+        {
+            Members = workItemOutcome.Items.Select(item => new IndexedCatalogMember(item.Name, item.SizeBytes, item.ModifiedUtc)).ToArray()
+        };
     }
 
     /// <summary>
     /// Runs plugin-contributed work items for the source and stores their metadata on the owning entry.
     /// Item results use an item-scoped fingerprint so several contained files keep separate records.
     /// </summary>
-    private async Task IndexWorkItemMetadataAsync(
+    private async Task<WorkItemMetadataOutcome> IndexWorkItemMetadataAsync(
         CatalogDocument entry,
         string path,
         FileInfo file,
@@ -132,9 +151,9 @@ public sealed class MediaMetadataService
         string? batchId,
         CancellationToken cancellationToken)
     {
-        if (workItems is not { HasMetadataProviders: true } sequence)
+        if (workItems is not { HasWorkItemProviders: true } sequence)
         {
-            return;
+            return WorkItemMetadataOutcome.Empty;
         }
 
         var indexed = await sequence.ProcessAsync(new IndexWorkItemRequest
@@ -147,12 +166,19 @@ public sealed class MediaMetadataService
 
         if (indexed.Count == 0)
         {
-            return;
+            return WorkItemMetadataOutcome.Empty;
+        }
+
+        if (indexed.All(item => item.Results.Count == 0))
+        {
+            return new WorkItemMetadataOutcome(false, [], indexed);
         }
 
         var store = scheduler.Store;
         var ownsBatch = batchId is null;
         var effectiveBatch = batchId ?? store.BeginBatch().BatchId;
+        var stored = false;
+        var failures = new List<string>();
         try
         {
             var now = timeProvider.GetUtcNow();
@@ -165,7 +191,16 @@ public sealed class MediaMetadataService
                 foreach (var result in item.Results)
                 {
                     priority--;
-                    if (result.Failed || result.Metadata is null)
+                    if (result.Failed)
+                    {
+                        var reason = string.IsNullOrWhiteSpace(result.FailureReason)
+                            ? result.TimedOut ? "metadata provider timed out" : "metadata provider failed"
+                            : $"metadata provider failed: {result.FailureReason}";
+                        failures.Add($"Archive '{entry.Name}', member '{item.Name}': {reason}.");
+                        continue;
+                    }
+
+                    if (result.Metadata is null)
                     {
                         continue;
                     }
@@ -192,6 +227,7 @@ public sealed class MediaMetadataService
                     };
                     record.MetadataBytes = record.CalculateMetadataBytes();
                     store.Stage(effectiveBatch, new MediaCachePayload(record));
+                    stored = true;
                 }
             }
 
@@ -199,6 +235,8 @@ public sealed class MediaMetadataService
             {
                 store.PublishBatch(effectiveBatch);
             }
+
+            return new WorkItemMetadataOutcome(stored, failures, indexed);
         }
         catch
         {
@@ -209,6 +247,12 @@ public sealed class MediaMetadataService
 
             throw;
         }
+    }
+
+    private sealed record WorkItemMetadataOutcome(bool Stored, IReadOnlyList<string> Failures,
+        IReadOnlyList<IndexedWorkItem> Items)
+    {
+        public static WorkItemMetadataOutcome Empty { get; } = new(false, [], []);
     }
 
     private static Task<Stream> OpenReadAsync(string path, CancellationToken cancellationToken)
@@ -264,8 +308,12 @@ public enum MediaMetadataSkipReason
     Failed
 }
 
+internal sealed record IndexedCatalogMember(string Name, long SizeBytes, DateTimeOffset? ModifiedUtc);
+
 public sealed record MediaMetadataOutcome(string EntryId, bool Stored, MediaMetadataSkipReason SkipReason, string? FailureReason)
 {
+    internal IReadOnlyList<IndexedCatalogMember> Members { get; init; } = [];
+
     public static MediaMetadataOutcome Skipped(string entryId, MediaMetadataSkipReason reason) =>
         new(entryId, Stored: false, reason, FailureReason: null);
 }

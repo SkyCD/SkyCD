@@ -11,7 +11,6 @@ using Avalonia.VisualTree;
 using SkyCD.Documents;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Controls.Lists;
-using SkyCD.UI.Controls.Tree;
 
 namespace SkyCD.App.Views;
 
@@ -37,13 +36,13 @@ public partial class MainWindow
     {
         Dispatcher.UIThread.InvokeAsync(() =>
         {
-            var treeView = this.FindControl<TreeView>("MainTreeView");
+            var treeView = this.FindControl<CatalogTreeView>("MainTreeView");
             if (treeView is null || subscribedViewModel is null)
             {
                 return;
             }
 
-            TreeViewFocus.FocusItem(treeView, subscribedViewModel.SelectedTreeNode);
+            treeView.FocusNode(subscribedViewModel.SelectedTreeNode);
             subscribedViewModel.ActivePane = ActivePane.Tree;
         }, DispatcherPriority.Loaded);
     }
@@ -58,13 +57,13 @@ public partial class MainWindow
                 return;
             }
 
-            var treeView = this.FindControl<TreeView>("MainTreeView");
+            var treeView = this.FindControl<CatalogTreeView>("MainTreeView");
             if (treeView is null || subscribedViewModel?.SelectedTreeNode is not { IsRenaming: true } node)
             {
                 return;
             }
 
-            var container = TreeViewFocus.FindContainer(treeView, node) as TreeViewItem;
+            var container = treeView.RealizeNode(node);
             var editor = container?.GetVisualDescendants().OfType<TextBox>()
                 .FirstOrDefault(static textBox => textBox.IsVisible);
             if (editor is null)
@@ -136,7 +135,7 @@ public partial class MainWindow
 
     private void OnTreeContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (sender is not TreeView treeView || subscribedViewModel is null)
+        if (sender is not CatalogTreeView treeView || subscribedViewModel is null)
         {
             return;
         }
@@ -148,7 +147,7 @@ public partial class MainWindow
         }
 
         var hit = treeView.InputHitTest(point) as Visual;
-        var treeViewItem = FindAncestor<TreeViewItem>(hit);
+        var treeViewItem = FindAncestor<CatalogTreeItem>(hit);
         if (treeViewItem?.DataContext is BrowserTreeNode node)
         {
             subscribedViewModel.ActivePane = ActivePane.Tree;
@@ -161,7 +160,7 @@ public partial class MainWindow
 
     private void AttachPaneFocusHandlers()
     {
-        var treeView = this.FindControl<TreeView>("MainTreeView");
+        var treeView = this.FindControl<CatalogTreeView>("MainTreeView");
         if (treeView is not null)
         {
             treeView.AddHandler(InputElement.PointerPressedEvent, (_, _) =>
@@ -258,22 +257,29 @@ public partial class MainWindow
 
     private void UpdateActivePaneFromFocusedElement(IInputElement? focused)
     {
-        if (focused is not Visual visual || subscribedViewModel is null)
+        if (subscribedViewModel is { } viewModel && GetPaneFromFocusedElement(focused) is { } pane)
         {
-            return;
+            viewModel.ActivePane = pane;
+        }
+    }
+
+    private ActivePane? GetPaneFromFocusedElement(IInputElement? focused)
+    {
+        if (focused is not Visual visual)
+        {
+            return null;
         }
 
-        var treeView = this.FindControl<TreeView>("MainTreeView");
-        var browserView = this.FindControl<BrowserItemsView>("MainBrowserItemsView");
-
+        var treeView = this.FindControl<CatalogTreeView>("MainTreeView");
         if (treeView is not null && (visual == treeView || treeView.IsVisualAncestorOf(visual)))
         {
-            subscribedViewModel.ActivePane = ActivePane.Tree;
+            return ActivePane.Tree;
         }
-        else if (browserView is not null && (visual == browserView || browserView.IsVisualAncestorOf(visual)))
-        {
-            subscribedViewModel.ActivePane = ActivePane.Browser;
-        }
+
+        var browserView = this.FindControl<BrowserItemsView>("MainBrowserItemsView");
+        return browserView is not null && (visual == browserView || browserView.IsVisualAncestorOf(visual))
+            ? ActivePane.Browser
+            : null;
     }
 
     private void OnTreeGotFocus(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
@@ -473,6 +479,28 @@ public partial class MainWindow
                 if (window.subscribedViewModel?.RedoCommand.CanExecute(null) == true)
                 {
                     window.subscribedViewModel.RedoCommand.Execute(null);
+                    e.Handled = true;
+                }
+            }
+            else if (e.Key is Key.C or Key.V && e.KeyModifiers == KeyModifiers.Control)
+            {
+                var focused = window.GetFocusedElement() ?? e.Source as IInputElement;
+                if (FindAncestor<TextBox>(focused as Visual) is not null ||
+                    FindAncestor<TextBox>(e.Source as Visual) is not null ||
+                    window.subscribedViewModel is not { } viewModel ||
+                    window.GetPaneFromFocusedElement(focused) is not { } pane)
+                {
+                    return;
+                }
+
+                if (e.Key == Key.C && viewModel.CopyCommand.CanExecute(pane))
+                {
+                    viewModel.CopyCommand.Execute(pane);
+                    e.Handled = true;
+                }
+                else if (e.Key == Key.V && viewModel.PasteCommand.CanExecute(null))
+                {
+                    viewModel.PasteCommand.Execute(null);
                     e.Handled = true;
                 }
             }

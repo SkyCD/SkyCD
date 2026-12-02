@@ -5,11 +5,13 @@ using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Translation.Contracts;
 using SkyCD.Plugin.Feature.Translation.Configuration;
 using SkyCD.Plugin.Feature.Translation.Exceptions;
+using SkyCD.Plugin.Feature.Translation.Parsing;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.AiText;
 
@@ -17,6 +19,11 @@ namespace SkyCD.Plugin.Feature.Translation;
 
 public sealed class TranslationPlugin : IPluginSettingsConsumer, ITranslator, IAiTextGenerationConsumer
 {
+    private const int BatchLimit = 25;
+    private const int AzureCharacterLimit = 50_000;
+    private const int GoogleBodyLimit = 100_000;
+    private const int DeepLBodyLimit = 128 * 1024;
+
     private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(20) };
     private readonly HttpClient client;
     private volatile IReadOnlyDictionary<string, string?> settings = new Dictionary<string, string?>();
@@ -58,12 +65,21 @@ public sealed class TranslationPlugin : IPluginSettingsConsumer, ITranslator, IA
 
         var translated = new List<string>(values.Count);
         var region = current.GetValueOrDefault(TranslationBackend.RegionSetting)?.Trim();
-        foreach (var batch in values.Chunk(25))
+        foreach (var batch in GetBatches(values, selected, language))
         {
             using var request = CreateRequest(selected, batch, language, key, region);
             try
             {
                 using var response = await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+                if (!response.IsSuccessStatusCode)
+                {
+                    var errorBody = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                    if (TranslationProviderErrorClassifier.IsUnsupportedTargetLanguage(response.StatusCode, errorBody))
+                    {
+                        throw new TranslationRequestException("the target language is not supported by the service");
+                    }
+                }
+
                 response.EnsureSuccessStatusCode();
                 using var result = await response.Content.ReadFromJsonAsync<JsonDocument>(
                     cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -81,18 +97,37 @@ public sealed class TranslationPlugin : IPluginSettingsConsumer, ITranslator, IA
 
                 foreach (var item in items.EnumerateArray())
                 {
-                    var value = selected.Id switch
+                    JsonElement value;
+                    if (selected.Id == "azure")
                     {
-                        "azure" => item.GetProperty("translations")[0].GetProperty("text"),
-                        "deepl-free" or "deepl-pro" => item.GetProperty("text"),
-                        _ => item.GetProperty("translatedText")
-                    };
-                    translated.Add(value.GetString()
-                        ?? throw new TranslationRequestException("the service returned an empty result"));
+                        if (!item.TryGetProperty("translations", out var translations) ||
+                            translations.ValueKind != JsonValueKind.Array || translations.GetArrayLength() == 0)
+                        {
+                            throw new TranslationRequestException("the service returned an empty result");
+                        }
+
+                        value = translations[0].GetProperty("text");
+                    }
+                    else
+                    {
+                        value = selected.Id is "deepl-free" or "deepl-pro"
+                            ? item.GetProperty("text")
+                            : item.GetProperty("translatedText");
+                    }
+
+                    if (value.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(value.GetString()))
+                    {
+                        throw new TranslationRequestException("the service returned an empty result");
+                    }
+
+                    translated.Add(value.GetString()!);
                 }
             }
-            catch (Exception exception) when (exception is HttpRequestException or JsonException or KeyNotFoundException ||
-                                              exception is OperationCanceledException && !cancellationToken.IsCancellationRequested)
+            catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                throw new TranslationRequestException("the service request timed out", exception);
+            }
+            catch (Exception exception) when (exception is HttpRequestException or JsonException or KeyNotFoundException)
             {
                 throw new TranslationRequestException("the service request did not complete successfully", exception);
             }
@@ -123,6 +158,55 @@ public sealed class TranslationPlugin : IPluginSettingsConsumer, ITranslator, IA
         return translated;
     }
 
+    private static IEnumerable<string[]> GetBatches(
+        IReadOnlyList<string> values, TranslationBackend backend, string language) =>
+        backend.Id switch
+        {
+            // Azure counts UTF-16 code units, including both halves of a surrogate pair.
+            "azure" => BatchBySize(values, backend.Name, AzureCharacterLimit, 0, static value => value.Length),
+            // Google limits the serialized request, including JSON escaping, envelope and commas.
+            "google" => BatchBySize(values, backend.Name, GoogleBodyLimit,
+                JsonSerializer.SerializeToUtf8Bytes(new GooglePayload([], language), JsonSerializerOptions.Web).Length,
+                static value => JsonSerializer.SerializeToUtf8Bytes(value, JsonSerializerOptions.Web).Length, separatorSize: 1),
+            "deepl-free" or "deepl-pro" => BatchBySize(values, backend.Name, DeepLBodyLimit,
+                JsonSerializer.SerializeToUtf8Bytes(new DeepLPayload([], language.ToUpperInvariant()), JsonSerializerOptions.Web).Length,
+                static value => JsonSerializer.SerializeToUtf8Bytes(value, JsonSerializerOptions.Web).Length, separatorSize: 1),
+            _ => values.Chunk(BatchLimit)
+        };
+
+    private static IEnumerable<string[]> BatchBySize(
+        IReadOnlyList<string> values, string backendName, int limit, int baseSize,
+        Func<string, int> measure, int separatorSize = 0)
+    {
+        var batch = new List<string>(BatchLimit);
+        var size = baseSize;
+        foreach (var value in values)
+        {
+            var valueSize = measure(value);
+            if (valueSize > limit - baseSize)
+            {
+                throw new TranslationRequestException($"an individual value exceeds the {backendName} request limit");
+            }
+
+            var separator = batch.Count > 0 ? separatorSize : 0;
+            if (batch.Count == BatchLimit || valueSize > limit - size - separator)
+            {
+                yield return batch.ToArray();
+                batch.Clear();
+                size = baseSize;
+                separator = 0;
+            }
+
+            batch.Add(value);
+            size += valueSize + separator;
+        }
+
+        if (batch.Count > 0) yield return batch.ToArray();
+    }
+
+    private sealed record GooglePayload(string[] Q, string Target, string Format = "text");
+    private sealed record DeepLPayload(string[] Text, [property: JsonPropertyName("target_lang")] string TargetLang);
+
     private static HttpRequestMessage CreateRequest(TranslationBackend selected, string[] batch, string language,
         string key, string? region)
     {
@@ -149,11 +233,11 @@ public sealed class TranslationPlugin : IPluginSettingsConsumer, ITranslator, IA
             case "deepl-free":
             case "deepl-pro":
                 request.Headers.Add("Authorization", "DeepL-Auth-Key " + key);
-                request.Content = JsonContent.Create(new { text = batch, target_lang = language.ToUpperInvariant() });
+                request.Content = JsonContent.Create(new DeepLPayload(batch, language.ToUpperInvariant()), options: JsonSerializerOptions.Web);
                 break;
             default:
                 request.Headers.Add("x-goog-api-key", key);
-                request.Content = JsonContent.Create(new { q = batch, target = language, format = "text" });
+                request.Content = JsonContent.Create(new GooglePayload(batch, language), options: JsonSerializerOptions.Web);
                 break;
         }
 

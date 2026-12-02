@@ -6,7 +6,6 @@ using System.Reflection;
 using System.Runtime.Loader;
 using System.Threading;
 using Microsoft.Extensions.Logging;
-using SkyCD.Couchbase;
 using SkyCD.Couchbase.Repository;
 using SkyCD.Translation.Contracts;
 using SkyCD.Plugin.Runtime.Collections;
@@ -17,6 +16,7 @@ using SkyCD.SDK.Capabilities.AiText;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
+using SkyCD.Plugin.Runtime.Repositories;
 
 namespace SkyCD.Plugin.Runtime.Managers;
 
@@ -76,9 +76,10 @@ public sealed class PluginManager(
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
-        var discovered = DiscoverByAssemblyScan(normalizedDirectories, hostVersion, cancellationToken);
+        var incompatible = new List<PluginDocument>();
+        var discovered = DiscoverByAssemblyScan(normalizedDirectories, hostVersion, incompatible, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        return new PluginDiscovery(discovered, assembliesListFactory.LoadedContexts);
+        return new PluginDiscovery(discovered, assembliesListFactory.LoadedContexts) { IncompatiblePlugins = incompatible };
     }
 
     /// <summary>Swaps the live plugin set to a completed <see cref="BuildDiscovery"/> result.</summary>
@@ -88,7 +89,11 @@ public sealed class PluginManager(
 
         RotateLoadContexts(discovery.LoadedContexts);
         availablePlugins = discovery.Discovered;
-        UpsertPluginDocuments(MapToPluginDocuments(discovery.Discovered));
+        var descriptorsById = discovery.Discovered.Select(plugin => plugin.ToDocument())
+            .Concat(discovery.IncompatiblePlugins)
+            .DistinctBy(plugin => plugin.Id, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        PluginRepository.UpsertPluginDocuments(pluginRepository, descriptorsById);
         var descriptors = GetPluginDescriptors();
         plugins.Import(discovery.Discovered, descriptors);
         aiTextPlugins = plugins.ToArray();
@@ -153,6 +158,7 @@ public sealed class PluginManager(
             if (byId.TryGetValue(pluginId, out var descriptor))
             {
                 descriptor.IsEnabled = isEnabled;
+                descriptor.IsEnabledExplicitlySet = true;
                 continue;
             }
 
@@ -160,6 +166,7 @@ public sealed class PluginManager(
             {
                 Id = pluginId,
                 IsEnabled = isEnabled,
+                IsEnabledExplicitlySet = true,
                 IsAvailable = false
             };
         }
@@ -170,22 +177,26 @@ public sealed class PluginManager(
         }
     }
 
-    private IReadOnlyCollection<PluginDocument> MapToPluginDocuments(IReadOnlyCollection<DiscoveredPlugin> discovered)
-    {
-        return new List<PluginDocument>(
-            discovered.Select(plugin => plugin.ToDocument())
-        );
-    }
-
-    private DiscoveredPlugin? DiscoverFromAssembly(Assembly assembly, Version hostVersion)
+    private DiscoveredPlugin? DiscoverFromAssembly(
+        Assembly assembly, Version hostVersion, ICollection<PluginDocument> incompatible)
     {
         try
         {
             var plugin = discoveredPluginFactory.BuildFromAssembly(assembly);
 
-            return !PluginCompatibilityEvaluator.IsCompatible(plugin.MinHostVersion, plugin.MaxHostVersion, hostVersion)
-                ? null
-                : plugin;
+            if (PluginCompatibilityEvaluator.IsCompatible(plugin.MinHostVersion, plugin.MaxHostVersion, hostVersion))
+            {
+                return plugin;
+            }
+
+            logger.LogWarning(
+                "Skipped plugin '{PluginId}' on host version {HostVersion}: required host versions {MinimumHostVersion} to {MaximumHostVersion}.",
+                plugin.Id, hostVersion, plugin.MinHostVersion, plugin.MaxHostVersion?.ToString() ?? "unbounded");
+            var descriptor = plugin.ToDocument();
+            descriptor.IsAvailable = false;
+            descriptor.IsHostIncompatible = true;
+            incompatible.Add(descriptor);
+            return null;
         }
         catch (Exception exception)
         {
@@ -201,6 +212,7 @@ public sealed class PluginManager(
     private DiscoveredPluginCollection DiscoverByAssemblyScan(
         IEnumerable<string> directories,
         Version hostVersion,
+        ICollection<PluginDocument> incompatible,
         CancellationToken cancellationToken)
     {
         var discovered = new DiscoveredPluginCollection();
@@ -211,7 +223,7 @@ public sealed class PluginManager(
         foreach (var assembly in bundledAssemblies.Concat(assemblies).Distinct())
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var plugin = DiscoverFromAssembly(assembly, hostVersion);
+            var plugin = DiscoverFromAssembly(assembly, hostVersion, incompatible);
             if (plugin is null)
             {
                 continue;
@@ -254,38 +266,4 @@ public sealed class PluginManager(
         previousContexts = current;
     }
 
-    private void UpsertPluginDocuments(IReadOnlyCollection<PluginDocument> discovered)
-    {
-        ArgumentNullException.ThrowIfNull(discovered);
-
-        var existingById = pluginRepository.GetAll()
-            .Where(static descriptor => !string.IsNullOrWhiteSpace(descriptor.Id))
-            .ToDictionary(static descriptor => descriptor.Id, StringComparer.OrdinalIgnoreCase);
-
-        var discoveredIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var document in discovered)
-        {
-            if (string.IsNullOrWhiteSpace(document.Id))
-            {
-                continue;
-            }
-
-            discoveredIds.Add(document.Id);
-            if (existingById.TryGetValue(document.Id, out var existing))
-            {
-                document.IsEnabled = (!existing.IsEnabled && !existing.IsAvailable)
-                    ? document.IsEnabled
-                    : existing.IsEnabled;
-            }
-
-            pluginRepository.Save(document.Id, document);
-            existingById[document.Id] = document;
-        }
-
-        foreach (var existing in existingById.Values.Where(existing => !discoveredIds.Contains(existing.Id)))
-        {
-            existing.IsAvailable = false;
-            pluginRepository.Save(existing.Id, existing);
-        }
-    }
 }

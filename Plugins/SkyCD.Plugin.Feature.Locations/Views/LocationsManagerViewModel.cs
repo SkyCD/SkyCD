@@ -5,15 +5,14 @@ using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.SDK.Capabilities.Catalog.Locations;
+using SkyCD.SDK.Plugins;
 using SkyCD.Plugin.Feature.Locations.Models;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Plugin.Feature.Locations.Views;
 
 /// <summary>
-/// Location manager page. Stored actions go straight through the host location API, so the catalog is
-/// updated immediately; a newly added row is the one exception and stays unstored until its inline
-/// editor commits.
+/// Edits locations through the API supplied by the owning view.
 /// </summary>
 public sealed partial class LocationsManagerViewModel : ObservableObject
 {
@@ -43,6 +42,7 @@ public sealed partial class LocationsManagerViewModel : ObservableObject
 
     /// <summary>Raised when the merge action runs; the view answers by showing the destination picker.</summary>
     public event EventHandler? MergeLocationsRequested;
+    internal event Action<LocationRow>? NewLocationEditorRequested;
 
     partial void OnIsCatalogOpenChanged(bool value)
     {
@@ -65,6 +65,7 @@ public sealed partial class LocationsManagerViewModel : ObservableObject
         SelectedLocation = draft;
         BeginLocationEdit(draft);
         NotifyCommands();
+        NewLocationEditorRequested?.Invoke(draft);
     }
 
     private bool CanAddLocation() => IsCatalogOpen;
@@ -107,7 +108,7 @@ public sealed partial class LocationsManagerViewModel : ObservableObject
 
     private bool CanMergeLocations() =>
         SelectedLocation is { IsStored: true } source &&
-        Locations.Any(location => location.IsStored && !ReferenceEquals(location, source));
+        Locations.Any(location => location.IsStored && !string.Equals(location.Id, source.Id, StringComparison.Ordinal));
 
     /// <summary>Opens the inline name editor on <paramref name="row"/>; only one row edits at a time.</summary>
     public void BeginLocationEdit(LocationRow row)
@@ -202,15 +203,28 @@ public sealed partial class LocationsManagerViewModel : ObservableObject
         NotifyCommands();
     }
 
+    internal LocationRow? PrepareMergeSource()
+    {
+        if (SelectedLocation is not { IsStored: true } source || !CommitPendingLocationEdit())
+        {
+            return null;
+        }
+
+        // Committing a rename reloads the rows. Find the originally selected location by catalog ID.
+        return Locations.FirstOrDefault(location =>
+            location.IsStored && string.Equals(location.Id, source.Id, StringComparison.Ordinal));
+    }
+
     /// <summary>Rows the merge dialog may offer as a destination: stored rows other than the source.</summary>
     public IReadOnlyList<LocationRow> GetMergeDestinations(LocationRow source) =>
-        Locations.Where(location => location.IsStored && !ReferenceEquals(location, source)).ToArray();
+        Locations.Where(location => location.IsStored &&
+            !string.Equals(location.Id, source.Id, StringComparison.Ordinal)).ToArray();
 
     /// <summary>Merges the source into the destination chosen in the merge dialog.</summary>
     public void ConfirmMergeLocations(LocationRow source, LocationRow target)
     {
         ErrorText = string.Empty;
-        if (ReferenceEquals(source, target) ||
+        if (string.Equals(source.Id, target.Id, StringComparison.Ordinal) ||
             !Locations.Contains(source) ||
             !Locations.Contains(target))
         {
@@ -227,6 +241,27 @@ public sealed partial class LocationsManagerViewModel : ObservableObject
         catch (LocationApiException exception)
         {
             ErrorText = Describe(exception);
+        }
+    }
+
+    internal string? ApplyPreparedLocationEdits(Action apply)
+    {
+        try
+        {
+            apply();
+            ErrorText = string.Empty;
+            return null;
+        }
+        catch (LocationApiException exception)
+        {
+            ErrorText = Describe(exception);
+            return ErrorText;
+        }
+        catch (Exception exception)
+        {
+            PluginFailure.Publish(GetType(), "configure", exception);
+            ErrorText = LocalizationService.Current.Get(LocationsKeys.LocationSaveFailed);
+            return ErrorText;
         }
     }
 

@@ -9,6 +9,7 @@
     <x:Double x:Key="SkySpaceXxs">2</x:Double>
     <x:Double x:Key="SkySpaceXs">4</x:Double>
     <x:Double x:Key="SkyQuestionDialogWidth">480</x:Double>
+    <x:Double x:Key="SkyWizardErrorMaxHeight">68</x:Double>
     <x:Double x:Key="SkyQuestionDetailsHeight">240</x:Double>
     <x:Double x:Key="SkyCapturePreviewHeight">120</x:Double>
     <x:Double x:Key="SkyCapturePreviewWidth">180</x:Double>
@@ -94,6 +95,8 @@
     <Thickness x:Key="SkyToolbarPadding">2,1</Thickness>
     <!-- Text inset of the inline property editor, so it opens exactly on the cell text it replaces. -->
     <Thickness x:Key="SkyPropertyEditorPadding">7,1</Thickness>
+    <!-- Offsets the grid editor’s focus border to preserve the same text inset. -->
+    <Thickness x:Key="SkyGridTextEditorPadding">7,3</Thickness>
 
     <!--
         Tab card geometry: the card is inset on three sides but stays flush with the footer it sits
@@ -156,21 +159,27 @@
     <GridLength x:Key="SkyFormLabelWidth">180</GridLength>
     <GridLength x:Key="SkySettingsLabelWidth">140</GridLength>
     <GridLength x:Key="SkyAcpAgentIconColumnWidth">34</GridLength>
-    <GridLength x:Key="SkyMcpToolNameColumnWidth">180</GridLength>
+    <GridLength x:Key="SkyGridCheckboxColumnWidth">40</GridLength>
     <GridLength x:Key="SkyMainSidebarWidth">121</GridLength>
     <GridLength x:Key="SkyMainSplitterWidth">3</GridLength>
     <GridLength x:Key="SkyOptionsSidebarWidth">250</GridLength>
     <GridLength x:Key="SkyAddToListSourceWidth">89</GridLength>
+    <x:Double x:Key="SkySourceButtonMinHeight">68</x:Double>
     <GridLength x:Key="SkyAdvancedFindLabelWidth">150</GridLength>
+    <x:Double x:Key="SkySavedSearchNameWidth">192</x:Double>
     <GridLength x:Key="SkyRemoteCredentialsLabelWidth">130</GridLength>
     <GridLength x:Key="SkyContactsLabelWidth">200</GridLength>
     <GridLength x:Key="SkyGenDescTemplateTreeWidth">220</GridLength>
+    <GridLength x:Key="SkyWizardBrandColumnWidth">124</GridLength>
+    <x:Double x:Key="SkyWizardBrandIconSize">48</x:Double>
+    <x:Double x:Key="SkyWizardButtonMinWidth">90</x:Double>
     <Thickness x:Key="SkyGenDescLanguageIndentAdjustment">-8,0,0,0</Thickness>
 
     <!--
         Fixed alert, status and chrome colors (issue #1206). These stay invariant across
         themes, so they live here as the single place literal colors may appear; every
-        other AXAML file references them instead of repeating a hex value.
+        other AXAML file references them instead of repeating a hex value. Inline validation
+        errors use theme-specific colors below to keep normal-size text legible in both themes.
     -->
     <SolidColorBrush x:Key="SkyAlertErrorBackground" Color="#7F1D1D" />
     <SolidColorBrush x:Key="SkyAlertErrorBorder" Color="#DC2626" />
@@ -179,7 +188,6 @@
     <SolidColorBrush x:Key="SkyAlertSuccessBorder" Color="#2E7D32" />
     <SolidColorBrush x:Key="SkyAlertSuccessForeground" Color="#FFFFFF" />
     <SolidColorBrush x:Key="SkyAlertWarningBorder" Color="#6A5C2D" />
-    <SolidColorBrush x:Key="SkyErrorForeground" Color="#DC2626" />
     <SolidColorBrush x:Key="SkyStatusInfoForeground" Color="#9BD1FF" />
     <SolidColorBrush x:Key="SkySourceSelectedBackground" Color="#207A7A7A" />
     <SolidColorBrush x:Key="SkySourceSelectedBorder" Color="#7A7A7A" />
@@ -190,6 +198,18 @@
     <SolidColorBrush x:Key="SkyAcpAgentSelectedForeground" Color="#E2F0FF" />
     <SolidColorBrush x:Key="SkyDropdownFieldBorder" Color="#3F3F46" />
     <SolidColorBrush x:Key="SkyDropdownChrome" Color="#9CA3AF" />
+
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="SkyErrorForeground" Color="#B91C1C" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="SkyErrorForeground" Color="#FCA5A5" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Default">
+            <SolidColorBrush x:Key="SkyErrorForeground" Color="#FCA5A5" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
 
     <!-- Type scale: caption/small, secondary, body, subtitle, title, window title. -->
     <x:Double x:Key="SkyFontCaption">11</x:Double>

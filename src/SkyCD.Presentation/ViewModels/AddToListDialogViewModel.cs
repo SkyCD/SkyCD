@@ -32,6 +32,8 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         IReadOnlyList<IAccountSession>? accountSessions = null,
         IReadOnlyList<ISourceFactoryPluginCapability>? captureProviders = null,
         RemoteCatalogProviderRegistry? internetProviders = null,
+        bool deferDriveEnumeration = false,
+        IReadOnlyList<MediaDriveInfo>? initialDrives = null,
         Func<IAccountSession, byte[]?>? accountIconResolver = null)
     {
         this.driveProvider = driveProvider ?? new SystemMediaDriveProvider();
@@ -43,11 +45,12 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         InternetSources = ProtocolSources;
         internetProtocol = InternetProtocols.FirstOrDefault() ?? string.Empty;
         InternetCredentials = new LoginDialogViewModel(InternetProviders.Find(internetProtocol));
-        this.driveProvider.DrivesChanged += OnDrivesChanged;
-        foreach (var option in locationOptions ?? [])
+        IsLoadingDrives = deferDriveEnumeration && initialDrives is null;
+        if (!deferDriveEnumeration)
         {
-            LocationChoices.Add(option);
+            this.driveProvider.DrivesChanged += OnDrivesChanged;
         }
+        SetLocationChoices(locationOptions ?? []);
 
         foreach (var provider in captureProviders ?? [])
         {
@@ -56,7 +59,11 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
         RefreshLocationChoiceLabels();
         SelectedLocation = LocationChoices[0];
-        RefreshDrives();
+        if (!IsLoadingDrives)
+        {
+            ApplyDrives(initialDrives ?? this.driveProvider.GetSupportedDrives());
+        }
+
         SourceMode = initialSourceMode == AddToListSourceMode.Media && !CanUseMedia
             ? AddToListSourceMode.Folder
             : initialSourceMode;
@@ -105,6 +112,17 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     partial void OnSelectedLocationChanged(LocationItemViewModel? value) =>
         OnPropertyChanged(nameof(SelectedLocationId));
 
+    public void SetLocationChoices(IReadOnlyList<LocationItemViewModel> options)
+    {
+        foreach (var option in options)
+        {
+            LocationChoices.Add(option);
+        }
+
+        OnPropertyChanged(nameof(IsLocationPickerVisible));
+        OnPropertyChanged(nameof(IsScannedPathNoteVisible));
+    }
+
     private void RefreshLocationChoiceLabels()
     {
         LocationChoices[0].Name = LocalizationService.Current.Get(UiKeys.LocationNone);
@@ -113,6 +131,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     [ObservableProperty] private MediaDriveInfo? selectedDrive;
 
     public bool CanConfirm =>
+        (!IsSourceMedia || !IsLoadingDrives) &&
         string.IsNullOrWhiteSpace(ValidationMessage) && (!IsSourceFromAccount || SelectedAccount is { Status.IsConnected: true });
 
     /// <summary>Every discovered connector shown inline so accounts are managed without leaving the dialog.</summary>
@@ -124,7 +143,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     /// <summary>True when the picked account folder exists but its token is missing.</summary>
     public bool SelectedAccountNeedsSignIn => SelectedAccount is { Status.IsConnected: false };
 
-    private IReadOnlyList<CatalogDocument>? catalogAccountFolders;
+    private IReadOnlyList<CatalogAccountDescriptor>? catalogAccountFolders;
 
     public bool IsSourceMedia => SourceMode == AddToListSourceMode.Media;
 
@@ -245,7 +264,20 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     /// <summary>An account folder always lands under the chosen destination.</summary>
     public bool IsDestinationSectionVisible => !IsSourceFromAccount && !IsSourceCapture;
 
-    public bool CanUseMedia => AvailableDrives.Count > 0;
+    public bool CanUseMedia => IsLoadingDrives || AvailableDrives.Count > 0;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanUseMedia))]
+    private bool isLoadingDrives;
+
+    [ObservableProperty]
+    private bool isLoadingAccounts;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLocationPickerVisible))]
+    private bool isLoadingLocations;
+
+    private bool refreshingDrives;
 
     /// <summary>True when at least one storage location is defined beyond the empty choice.</summary>
     public bool HasDefinedLocations => LocationChoices.Count > 1;
@@ -255,7 +287,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     /// when a storage location actually exists to pick; otherwise the picker stays hidden entirely.
     /// </summary>
     public bool IsLocationPickerVisible =>
-        SourceMode is AddToListSourceMode.Media or AddToListSourceMode.TitleOnly && HasDefinedLocations;
+        SourceMode is AddToListSourceMode.Media or AddToListSourceMode.TitleOnly && (IsLoadingLocations || HasDefinedLocations);
 
     /// <summary>
     /// Folder and Internet entries keep the scanned source path, so no separate location is offered;
@@ -315,12 +347,35 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] private string? validationMessage;
 
-    public void RefreshDrives()
+    public void RefreshDrives() => ApplyDrives(driveProvider.GetSupportedDrives());
+
+    public async Task RefreshDrivesAsync()
+    {
+        if (refreshingDrives || isDisposed)
+        {
+            return;
+        }
+
+        refreshingDrives = true;
+        try
+        {
+            var drives = await Task.Run(driveProvider.GetSupportedDrives);
+            if (!isDisposed)
+            {
+                IsLoadingDrives = false;
+                ApplyDrives(drives);
+            }
+        }
+        finally
+        {
+            refreshingDrives = false;
+        }
+    }
+
+    private void ApplyDrives(IReadOnlyList<MediaDriveInfo> newDrives)
     {
         var couldUseMedia = CanUseMedia;
-        var newDrives = driveProvider.GetSupportedDrives();
-
-        if (AreDrivesEqual(AvailableDrives, newDrives))
+        if (AreDrivesEqual(AvailableDrives, newDrives) && (CanUseMedia || !IsSourceMedia))
         {
             return;
         }
@@ -405,14 +460,18 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// <summary>
     /// Gives the dialog the open catalog's documents. The account list is derived from the account
     /// folders in this catalog, so a different catalog starts empty even when the machine holds
     /// connected sessions elsewhere. Null clears the filter (legacy machine-wide behavior).
     /// </summary>
     public void SetCatalogAccountFolders(IReadOnlyList<CatalogDocument>? catalogDocuments)
     {
-        catalogAccountFolders = catalogDocuments;
+        SetAccountFolderDescriptors(catalogDocuments is null ? null : CatalogAccountReader.ReadAccountFolders(catalogDocuments));
+    }
+
+    public void SetAccountFolderDescriptors(IReadOnlyList<CatalogAccountDescriptor>? folders)
+    {
+        catalogAccountFolders = folders;
         OnPropertyChanged(nameof(HasCatalogAccountFilter));
     }
 
@@ -425,67 +484,31 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     /// </summary>
     public async Task RefreshAccountsAsync(CancellationToken cancellationToken = default)
     {
-        await RefreshAccountChoicesAsync(cancellationToken);
         await RefreshAvailableConnectorsAsync(cancellationToken);
+        ApplyAccountSnapshots();
     }
 
-    private async Task RefreshAccountChoicesAsync(CancellationToken cancellationToken)
+    private void ApplyAccountSnapshots()
     {
-        if (catalogAccountFolders is not null)
+        var liveAccounts = AvailableAccountConnectors
+            .Where(item => item.Status is not null)
+            .Select(item => (item.Session, Status: item.Status!))
+            .ToArray();
+
+        if (catalogAccountFolders is null)
         {
-            await RefreshAccountsFromCatalogAsync(catalogAccountFolders, cancellationToken);
+            ApplyAccountChoices(liveAccounts.Where(live => live.Status.IsConnected)
+                .Select(live => new AddToListAccountChoice(live.Session, live.Status, AccountCatalogBuilder.BuildPlan(live.Status)))
+                .ToArray());
             return;
         }
 
+        var liveByProvider = liveAccounts
+            .DistinctBy(live => live.Status.ProviderId, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(live => live.Status.ProviderId, StringComparer.OrdinalIgnoreCase);
         var choices = new List<AddToListAccountChoice>();
-        foreach (var session in accountSessions)
+        foreach (var folder in catalogAccountFolders)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            try
-            {
-                var status = await session.GetStatusAsync(cancellationToken);
-                if (status.IsConnected)
-                {
-                    choices.Add(new AddToListAccountChoice(session, status, AccountCatalogBuilder.BuildPlan(status)));
-                }
-            }
-            catch (Exception exception) when (exception is not OperationCanceledException)
-            {
-                // A broken connector snapshot must not block the other accounts or the dialog.
-            }
-        }
-
-        ApplyAccountChoices(choices);
-    }
-
-    private async Task RefreshAccountsFromCatalogAsync(
-        IReadOnlyList<CatalogDocument> catalogDocuments,
-        CancellationToken cancellationToken)
-    {
-        var folders = CatalogAccountReader.ReadAccountFolders(catalogDocuments);
-        var liveByProvider = new Dictionary<string, (IAccountSession Session, AccountSessionStatus Status)>(
-            StringComparer.OrdinalIgnoreCase);
-        foreach (var session in accountSessions)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            try
-            {
-                var status = await session.GetStatusAsync(cancellationToken);
-                if (!liveByProvider.ContainsKey(status.ProviderId))
-                {
-                    liveByProvider[status.ProviderId] = (session, status);
-                }
-            }
-            catch (Exception exception) when (exception is not OperationCanceledException)
-            {
-                // A broken connector snapshot must not block the other accounts or the dialog.
-            }
-        }
-
-        var choices = new List<AddToListAccountChoice>();
-        foreach (var folder in folders)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
             if (liveByProvider.TryGetValue(folder.ProviderId, out var live) &&
                 string.Equals(live.Status.AccountId, folder.AccountKey, StringComparison.OrdinalIgnoreCase) &&
                 live.Status.IsConnected)
@@ -564,21 +587,12 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         AvailableAccountConnectors.Clear();
         foreach (var session in accountSessions)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var item = new AccountConnectorItemViewModel(session);
             item.StatusChanged += OnConnectorStatusChanged;
             AvailableAccountConnectors.Add(item);
-            try
-            {
-                await item.RefreshAsync(cancellationToken);
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch
-            {
-                // A broken connector must not block the inline form.
-            }
+            await item.RefreshAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
         }
 
         OnPropertyChanged(nameof(AvailableAccountConnectors));
@@ -598,19 +612,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>A connector signed in, synced or signed out, so the picker follows its new state.</summary>
-    private void OnConnectorStatusChanged(object? sender, EventArgs e) => _ = RefreshAccountChoicesAfterConnectorChangeAsync();
-
-    private async Task RefreshAccountChoicesAfterConnectorChangeAsync()
-    {
-        try
-        {
-            await RefreshAccountChoicesAsync(CancellationToken.None);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            // A refresh failure must not surface from a connector command that already succeeded.
-        }
-    }
+    private void OnConnectorStatusChanged(object? sender, EventArgs e) => ApplyAccountSnapshots();
 
     public ObservableCollection<DroppedSource> DroppedRoots { get; } = [];
 
@@ -972,11 +974,6 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     partial void OnSourceModeChanged(AddToListSourceMode value)
     {
-        if (value == AddToListSourceMode.Media && AvailableDrives.Count == 0)
-        {
-            RefreshDrives();
-        }
-
         if (value == AddToListSourceMode.FromAccount)
         {
             // The account folder always lands under the chosen destination.

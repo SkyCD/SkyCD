@@ -24,10 +24,9 @@ public static class WebDavRemoteListingMapper
             return entries;
         }
 
-        var directory = FtpPath.Normalize(directoryPath);
         foreach (var resource in resources)
         {
-            var entry = MapItem(resource, directory, requestUri);
+            var entry = MapItem(resource, directoryPath, requestUri);
             if (entry is not null)
             {
                 entries.Add(entry);
@@ -69,21 +68,10 @@ public static class WebDavRemoteListingMapper
             return null;
         }
 
-        string decodedPath;
-        try
+        var itemPath = DecodePath(resolved);
+        var directory = FtpPath.NormalizeSlashSeparated(directoryPath);
+        if (itemPath is null || itemPath == directory)
         {
-            decodedPath = Uri.UnescapeDataString(resolved.AbsolutePath);
-        }
-        catch (UriFormatException)
-        {
-            return null;
-        }
-
-        var itemPath = FtpPath.Normalize(decodedPath);
-        var directory = FtpPath.Normalize(directoryPath);
-        if (itemPath == directory)
-        {
-            // Depth: 1 always reports the collection itself first.
             return null;
         }
 
@@ -94,12 +82,7 @@ public static class WebDavRemoteListingMapper
             return null;
         }
 
-        var name = slash < 0 ? itemPath : itemPath[(slash + 1)..];
-        if (!IsCatalogName(name))
-        {
-            return null;
-        }
-
+        var name = itemPath[(slash + 1)..];
         var isDirectory = resource.IsCollection || resolved.AbsolutePath.EndsWith('/');
         var size = isDirectory ? 0 : Math.Max(0, resource.ContentLength ?? 0);
 
@@ -130,8 +113,28 @@ public static class WebDavRemoteListingMapper
         };
     }
 
-    private static bool IsCatalogName(string name) =>
-        !string.IsNullOrEmpty(name) &&
-        name is not "." and not ".." &&
-        name.IndexOfAny(['/', '\\', '\0']) < 0;
+    internal static string? DecodePath(Uri uri)
+    {
+        // Split the escaped path before decoding so encoded characters cannot change ancestry.
+        var segments = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        try
+        {
+            for (var index = 0; index < segments.Length; index++)
+            {
+                var name = Uri.UnescapeDataString(segments[index]);
+                if (name is "." or ".." || name.IndexOfAny(['/', '\0']) >= 0)
+                {
+                    return null;
+                }
+
+                segments[index] = name;
+            }
+        }
+        catch (UriFormatException)
+        {
+            return null;
+        }
+
+        return "/" + string.Join('/', segments);
+    }
 }

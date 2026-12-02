@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Documents;
@@ -22,6 +23,7 @@ public partial class MainWindowViewModel
     private readonly HashSet<string> visibleToolbarIds = new(StringComparer.OrdinalIgnoreCase) { FileToolbarId };
     private readonly List<string> topToolbarIds = [];
     private readonly List<string> bottomToolbarIds = [];
+    private readonly Dictionary<string, ToolbarPositionDocument> toolbarPositions = new(StringComparer.OrdinalIgnoreCase);
 
     public IReadOnlyList<ToolbarContribution> PluginToolbars =>
         (catalogFeatures?.GetToolbars() ?? [])
@@ -69,7 +71,9 @@ public partial class MainWindowViewModel
         return ordered.Intersect(available, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
-    public void MoveToolbar(string id, bool bottom, string? beforeId)
+    public ToolbarPositionDocument? GetToolbarPosition(string id) => toolbarPositions.GetValueOrDefault(id);
+
+    public void MoveToolbar(string id, bool bottom, string? beforeId, int row = 0, double offset = 0)
     {
         topToolbarIds.AddRange(GetDockedToolbarIds(bottom: false).Except(topToolbarIds, StringComparer.OrdinalIgnoreCase));
         topToolbarIds.RemoveAll(item => StringComparer.OrdinalIgnoreCase.Equals(item, id));
@@ -77,6 +81,7 @@ public partial class MainWindowViewModel
         var destination = bottom ? bottomToolbarIds : topToolbarIds;
         var index = destination.FindIndex(item => StringComparer.OrdinalIgnoreCase.Equals(item, beforeId));
         destination.Insert(index < 0 ? destination.Count : index, id);
+        toolbarPositions[id] = new ToolbarPositionDocument { ToolbarId = id, Row = row, Offset = offset };
         ToolbarLayoutChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -149,6 +154,7 @@ public partial class MainWindowViewModel
         options.VisibleToolbarIds = visibleToolbarIds.ToList();
         options.TopToolbarIds = topToolbarIds.ToList();
         options.BottomToolbarIds = bottomToolbarIds.ToList();
+        options.ToolbarPositions = toolbarPositions.Values.ToList();
         options.PluginToolbarLayouts = pluginToolbarLayouts.Select(pair => new PluginToolbarLayoutDocument
         {
             ToolbarId = pair.Key,
@@ -173,7 +179,8 @@ public partial class MainWindowViewModel
     /// <summary>Restores the saved layout without persisting it back, used when a window takes over the view model.</summary>
     public void LoadToolbarLayout(IEnumerable<ToolbarItemDocument>? layout,
         string? toolbarId = null, IReadOnlyList<PluginToolbarLayoutDocument>? layouts = null,
-        IReadOnlyList<string>? visibleIds = null, IReadOnlyList<string>? topIds = null, IReadOnlyList<string>? bottomIds = null)
+        IReadOnlyList<string>? visibleIds = null, IReadOnlyList<string>? topIds = null, IReadOnlyList<string>? bottomIds = null,
+        IReadOnlyList<ToolbarPositionDocument>? positions = null)
     {
         toolbarEntries = ToolbarLayout.Normalize(layout, ToolbarCommandIds.All);
         selectedToolbarId = toolbarId;
@@ -183,6 +190,15 @@ public partial class MainWindowViewModel
         topToolbarIds.AddRange(topIds ?? []);
         bottomToolbarIds.Clear();
         bottomToolbarIds.AddRange(bottomIds ?? []);
+        toolbarPositions.Clear();
+        foreach (var position in positions ?? [])
+        {
+            if (position is { Row: >= 0, Offset: >= 0 } && double.IsFinite(position.Offset)
+                && !string.IsNullOrWhiteSpace(position.ToolbarId))
+            {
+                toolbarPositions[position.ToolbarId] = position;
+            }
+        }
         pluginToolbarLayouts.Clear();
         if (layouts is not null)
         {
@@ -241,14 +257,16 @@ public partial class MainWindowViewModel
 
     private IReadOnlyList<ToolbarCommandDescriptor> BuildPluginToolbarCommands(ToolbarContribution toolbar, bool trackSelection)
     {
-        var commands = catalogFeatures!.GetEntryCommands().ToDictionary(command => command.CommandId, StringComparer.OrdinalIgnoreCase);
-        return toolbar.Buttons.DistinctBy(button => button.CommandId, StringComparer.OrdinalIgnoreCase)
-            .Where(button => commands.ContainsKey(button.CommandId))
-            .Select(button =>
+        var features = catalogFeatures!;
+        return features.GetToolbarCommands(toolbar.Id)
+            .Select(binding =>
             {
-                var contribution = commands[button.CommandId];
-                var command = new AsyncRelayCommand(() => ExecuteFeatureEntryCommandAsync(contribution.CommandId),
-                    () => CanExecuteFeatureCommand(contribution));
+                var (button, contribution, executeAsync) = binding;
+                var command = new AsyncRelayCommand(
+                    token => ReferenceEquals(features, catalogFeatures)
+                        ? ExecuteFeatureEntryCommandAsync(selection => executeAsync(selection, token))
+                        : Task.CompletedTask,
+                    () => ReferenceEquals(features, catalogFeatures) && CanExecuteFeatureCommand(contribution));
                 if (trackSelection)
                 {
                     toolbarPluginCommands.Add(command);

@@ -86,7 +86,7 @@ public partial class MainWindow
         e.Dialog.SetPluginMarketplace(pluginMarketplaceService);
         e.Dialog.SetPluginUninstaller(pluginUninstaller);
         e.Dialog.RefreshAfterMarketplaceInstallAsync = () => ScanPluginsAsync(e.Dialog,
-            PluginRuntimeSynchronizer.ResolveDiscoveryPath(appOptionsRepository.GetOrCreateAppOptions().PluginPath),
+            appOptionsRepository.GetOrCreateAppOptions().PluginPath,
             CancellationToken.None, refreshRuntimeConsumers: true);
         e.Dialog.SetPluginPathBrowser(() => RunUiActionAsync(() => e.Dialog.BrowsePluginPathAsync(PickPluginFolderAsync)));
         // Discovery is the dialog's only slow dependency: it runs off the UI thread on commit only.
@@ -345,8 +345,8 @@ public partial class MainWindow
             return;
         }
 
-        statusVariantRepository.ReplaceAll(statusVariantRepository.CreateDefaultEntries());
-        dialogVm.SetStatusVariants(statusVariantRepository.GetOrdered());
+        dialogVm.SetStatusVariants(statusVariantRepository.CreateDefaultEntries()
+            .OrderBy(static status => status.Name, StringComparer.OrdinalIgnoreCase));
     }
 
     private async Task ResetScanExclusionRulesRequestedAsync(object? sender, Window owner)
@@ -362,8 +362,9 @@ public partial class MainWindow
             return;
         }
 
-        scanExclusionRuleRepository.ReplaceAll(scanExclusionRuleRepository.CreateDefaultEntries());
-        dialogVm.SetScanExclusionRules(scanExclusionRuleRepository.GetOrdered());
+        dialogVm.SetScanExclusionRules(scanExclusionRuleRepository.CreateDefaultEntries()
+            .OrderBy(static rule => rule.IsInclude)
+            .ThenBy(static rule => rule.Pattern, StringComparer.OrdinalIgnoreCase));
     }
 
     private async Task ResetAiScanExclusionsRequestedAsync(object? sender, Window owner)
@@ -379,8 +380,8 @@ public partial class MainWindow
             return;
         }
 
-        aiScanExclusionRepository.ReplaceAll(aiScanExclusionRepository.CreateDefaultEntries());
-        dialogVm.SetAiScanExclusions(aiScanExclusionRepository.GetOrdered());
+        dialogVm.SetAiScanExclusions(aiScanExclusionRepository.CreateDefaultEntries()
+            .OrderBy(static entry => entry.MimeType, StringComparer.OrdinalIgnoreCase));
     }
 
     /// <summary>
@@ -403,9 +404,7 @@ public partial class MainWindow
                 // The tree walk and metadata reads are the slow part and leave live plugin state alone;
                 // the swap below stays on the UI thread with the list it rebuilds.
                 var discovery = await Task.Run(
-                    () => pluginManager.BuildDiscovery(
-                        PluginRuntimeSynchronizer.IncludeLegacyMarketplaceFolder(pluginPath),
-                        hostVersionProvider.Current, cancellationToken),
+                    () => pluginRuntimeSynchronizer.BuildDiscovery(pluginPath, cancellationToken),
                     cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 pluginManager.ApplyDiscovery(discovery);
@@ -490,6 +489,7 @@ public partial class MainWindow
             listIcon: discovered?.GetIconNearest(PluginListIconSize) ?? persistedIcon)
         {
             IsAvailable = discovered is not null,
+            IsHostIncompatible = descriptor.IsHostIncompatible,
             RequiredPluginIds = discovered?.RequiredPluginIds ?? []
         };
     }

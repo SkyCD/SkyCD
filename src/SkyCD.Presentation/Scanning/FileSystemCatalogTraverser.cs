@@ -42,7 +42,7 @@ internal sealed class FileSystemCatalogTraverser
             OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
     }
 
-    public (long TotalSize, int DirectChildrenCount, PropertiesCollection Properties) Traverse(
+    public (long TotalSize, int DirectChildrenCount, PropertiesCollection Properties, CatalogContentsState ContentsState) Traverse(
         string rootPath,
         string currentDocId,
         bool includeFolders,
@@ -65,7 +65,7 @@ internal sealed class FileSystemCatalogTraverser
         {
             // Should not happen for a fresh traverser, but keep cycle-safe.
             ReportSkip(rootPath, "Root path already visited (cycle).", "resolve-root");
-            return (0, 0, new PropertiesCollection());
+            return (0, 0, new PropertiesCollection(), CatalogContentsState.Known);
         }
 
         this.includeFolders = includeFolders;
@@ -92,7 +92,8 @@ internal sealed class FileSystemCatalogTraverser
                 documents.Add(document);
             }
 
-            return (rootWorkItem.TotalSize, rootWorkItem.DirectChildrenCount, rootWorkItem.Properties);
+            return (rootWorkItem.TotalSize, rootWorkItem.DirectChildrenCount, rootWorkItem.Properties,
+                rootWorkItem.ContentsState);
         }
         finally
         {
@@ -237,6 +238,7 @@ internal sealed class FileSystemCatalogTraverser
         }
         catch (Exception exception) when (!item.IsRoot && IsPerItemFailure(exception))
         {
+            item.FailureSummary ??= exception.Message;
             ReportFail(item.Entry.FullPath, exception.Message, "process-directory", exception);
             completed = true;
         }
@@ -261,9 +263,8 @@ internal sealed class FileSystemCatalogTraverser
         int fileCount = 0;
 
         var files = EnumerateEntries(
-            item.Entry.FullPath,
+            item,
             stage: "enumerate-files",
-            fatalOnExhaustion: item.IsRoot,
             enumerate: () => context.FileSystem.EnumerateFiles(item.Entry.FullPath));
 
         foreach (var entry in files)
@@ -327,6 +328,7 @@ internal sealed class FileSystemCatalogTraverser
             }
             catch (Exception exception) when (IsPerItemFailure(exception))
             {
+                item.FailureSummary ??= exception.Message;
                 ReportFail(entry.FullPath, exception.Message, "process-file", exception);
             }
         }
@@ -337,10 +339,9 @@ internal sealed class FileSystemCatalogTraverser
     private void EnqueueSubdirectories(DirectoryWorkItem item, BlockingCollection<DirectoryWorkItem> concurrencyQueue)
     {
         var subdirectories = EnumerateEntries(
-            item.Entry.FullPath,
+            item,
             stage: "enumerate-directories",
-            fatalOnExhaustion: item.IsRoot,
-            enumerate: () => context.FileSystem.EnumerateDirectories(item.Entry.FullPath));
+            enumerate: () => context.FileSystem.EnumerateDirectories(item.Entry));
 
         foreach (var subDir in subdirectories)
         {
@@ -416,7 +417,14 @@ internal sealed class FileSystemCatalogTraverser
             item.Finalized = true;
         }
 
-        var skip = !item.IsRoot && context.Traversal.SkipEmptyFolders && item.DirectChildrenCount == 0;
+        if (item.ContentsState == CatalogContentsState.Incomplete)
+        {
+            item.Properties["ScanErrorSummary"] = item.FailureSummary ?? "A subdirectory could not be fully scanned.";
+            item.Properties[CatalogDocument.SizeKnownPropertyKey] = false;
+        }
+
+        var skip = !item.IsRoot && context.Traversal.SkipEmptyFolders && item.DirectChildrenCount == 0 &&
+            item.ContentsState == CatalogContentsState.Known;
         if (skip)
         {
             ReportSkip(item.Entry.FullPath, "Empty folder excluded by policy.", "process-directory");
@@ -431,6 +439,7 @@ internal sealed class FileSystemCatalogTraverser
                 Type = CatalogDocumentType.Folder,
                 Size = item.TotalSize,
                 ChildrenCount = item.DirectChildrenCount,
+                ContentsState = item.ContentsState,
                 Properties = item.Properties
             };
 
@@ -456,6 +465,7 @@ internal sealed class FileSystemCatalogTraverser
                 parent.DirectChildrenCount++;
             }
 
+            parent.HasIncompleteChild |= item.ContentsState == CatalogContentsState.Incomplete;
             parent.PendingChildren--;
             parentReady = parent.OwnWorkCompleted && parent.PendingChildren == 0;
         }
@@ -529,16 +539,15 @@ internal sealed class FileSystemCatalogTraverser
     }
 
     private IReadOnlyList<ScanFileSystemEntry> EnumerateEntries(
-        string path,
+        DirectoryWorkItem item,
         string stage,
-        bool fatalOnExhaustion,
         Func<IEnumerable<ScanFileSystemEntry>> enumerate)
     {
         try
         {
             return ScanRetryExecutor.Execute(
                 context,
-                path,
+                item.Entry.FullPath,
                 stage,
                 () =>
                 {
@@ -556,18 +565,10 @@ internal sealed class FileSystemCatalogTraverser
         {
             throw;
         }
-        catch (ScanRetryExhaustedException) when (fatalOnExhaustion)
+        catch (Exception exception) when (!item.IsRoot && IsPerItemFailure(exception))
         {
-            throw;
-        }
-        catch (Exception ex) when (!fatalOnExhaustion && IsPerItemFailure(ex))
-        {
-            ReportFail(path, ex.Message, stage, ex);
-            return [];
-        }
-        catch (ScanRetryExhaustedException ex) when (!fatalOnExhaustion)
-        {
-            ReportFail(path, ex.Message, stage, ex);
+            item.FailureSummary ??= exception.Message;
+            ReportFail(item.Entry.FullPath, exception.Message, stage, exception);
             return [];
         }
     }
@@ -794,6 +795,12 @@ internal sealed class FileSystemCatalogTraverser
         public bool Finalized;
         public long TotalSize;
         public int DirectChildrenCount;
+        public string? FailureSummary;
+        public bool HasIncompleteChild;
+
+        public CatalogContentsState ContentsState => FailureSummary is not null || HasIncompleteChild
+            ? CatalogContentsState.Incomplete
+            : CatalogContentsState.Known;
     }
 
     private sealed class DocumentStore

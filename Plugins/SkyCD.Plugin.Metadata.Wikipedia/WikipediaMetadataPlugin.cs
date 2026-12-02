@@ -41,11 +41,20 @@ public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
         var language = string.IsNullOrWhiteSpace(request.Language) ? "en" : request.Language.Trim().ToLowerInvariant();
         if (UrlHelpers.MatchesHost(request.Url, Hosts))
         {
-            var title = WikipediaTitleFromUrl(request.Url!);
+            var article = new Uri(request.Url!, UriKind.Absolute);
+            var title = WikipediaTitleFromPath(article.AbsolutePath);
             if (!string.IsNullOrWhiteSpace(title))
-                return $"https://{language}.wikipedia.org/api/rest_v1/page/summary/{UrlHelpers.Encode(title)}";
+            {
+                var edition = article.Host.Split('.') switch
+                {
+                    [var code, "m", "wikipedia", "org"] => code,
+                    [var code, "wikipedia", "org"] when code is not ("www" or "m") => code,
+                    _ => language
+                };
+                return $"https://{edition}.wikipedia.org/api/rest_v1/page/summary/{UrlHelpers.Encode(title)}";
+            }
         }
-        if (!string.IsNullOrWhiteSpace(request.Query))
+        if (!string.IsNullOrWhiteSpace(request.Query) && !request.Query.Contains('|'))
             return $"https://{language}.wikipedia.org/w/api.php?action=query&format=json&redirects=1" +
                    $"&prop=extracts|pageimages|pageprops&ppprop=disambiguation&exintro&explaintext&piprop=thumbnail&pithumbsize=640&titles={UrlHelpers.Encode(request.Query.Trim())}";
         return null;
@@ -59,14 +68,19 @@ public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
         ArgumentNullException.ThrowIfNull(request);
         var url = ResolveUrl(request);
         if (url is null)
-            return OnlineMetadataResult.Failure(SourceId, null, "the source cannot serve this request");
+            return OnlineMetadataResult.Failure(SourceId, null, request.Query?.Contains('|') == true
+                ? "provide a single Wikipedia article title"
+                : "the source cannot serve this request");
 
         try
         {
             var body = await fetcher.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
             var facts = new DescriptionFacts();
             Parse(body, facts);
-            return OnlineMetadataResult.Success(SourceId, url, facts.Snapshot());
+            var articleFacts = facts.Snapshot();
+            return articleFacts.Count == 0
+                ? OnlineMetadataResult.Failure(SourceId, url, "no unambiguous Wikipedia article supplied metadata")
+                : OnlineMetadataResult.Success(SourceId, url, articleFacts);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -78,9 +92,8 @@ public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
         }
     }
 
-    private static string? WikipediaTitleFromUrl(string url)
+    private static string WikipediaTitleFromPath(string path)
     {
-        var path = new Uri(url, UriKind.Absolute).AbsolutePath;
         var marker = "/wiki/";
         var index = path.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
         if (index < 0) return string.Empty;

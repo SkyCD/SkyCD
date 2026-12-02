@@ -78,7 +78,8 @@ public sealed class XmlCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
                     ["ParentId"] = nodeElement.GetAttribute("parentId"),
                     ["Kind"] = nodeElement.GetAttribute("kind"),
                     ["Name"] = nodeElement.GetAttribute("name"),
-                    ["SizeBytes"] = nodeElement.GetAttribute("sizeBytes")
+                    ["SizeBytes"] = nodeElement.GetAttribute("sizeBytes"),
+                    ["ContentsState"] = nodeElement.GetAttribute("contentsState")
                 });
             }
 
@@ -101,6 +102,7 @@ public sealed class XmlCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
     public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var rows = ResolveRows(request.Payload)
@@ -122,21 +124,29 @@ public sealed class XmlCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
 
             foreach (var row in rows)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 await writer.WriteStartElementAsync("skycd", "node", NamespaceUri);
                 await writer.WriteAttributeStringAsync(null, "nodeId", null, GetValue(row, "NodeId"));
                 await writer.WriteAttributeStringAsync(null, "parentId", null, GetValue(row, "ParentId"));
                 await writer.WriteAttributeStringAsync(null, "kind", null, GetValue(row, "Kind"));
                 await writer.WriteAttributeStringAsync(null, "name", null, GetValue(row, "Name"));
                 await writer.WriteAttributeStringAsync(null, "sizeBytes", null, GetValue(row, "SizeBytes"));
+                var contentsState = GetValue(row, "contentsState");
+                if (!string.IsNullOrWhiteSpace(contentsState))
+                {
+                    await writer.WriteAttributeStringAsync(null, "contentsState", null, contentsState);
+                }
+
                 await writer.WriteEndElementAsync();
             }
 
             await writer.WriteEndElementAsync();
             await writer.WriteEndDocumentAsync();
             await writer.FlushAsync();
+            cancellationToken.ThrowIfCancellationRequested();
             return new FileFormatWriteResult { Success = true };
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             return new FileFormatWriteResult
             {

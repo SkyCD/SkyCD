@@ -6,6 +6,7 @@
         xmlns:sources="clr-namespace:SkyCD.SDK.Capabilities.Sources;assembly=SkyCD.SDK"
         xmlns:capture="clr-namespace:SkyCD.UI.Capture;assembly=SkyCD.UI"
         xmlns:avaloniaConverters="using:Avalonia.Data.Converters"
+        xmlns:automation="using:Avalonia.Automation"
         xmlns:converters="using:SkyCD.App.Converters"
         xmlns:iconPacks="https://github.com/MahApps/IconPacks.Avalonia"
         xmlns:icons="using:SkyCD.App.Icons"
@@ -41,7 +42,7 @@
 
     <Window.Styles>
         <Style Selector="Button.source">
-            <Setter Property="Height" Value="68" />
+            <Setter Property="MinHeight" Value="{DynamicResource SkySourceButtonMinHeight}" />
             <Setter Property="Padding" Value="{DynamicResource SkyInsetXxs}" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="Transparent" />
@@ -164,17 +165,23 @@
                                 Spacing="{DynamicResource SkySpaceSm}">
                         <StackPanel Spacing="{DynamicResource SkySpaceXs}">
                             <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.SelectMediaName}}" />
-                            <TextBox Classes="source-field" Text="{Binding MediaName}"
+                            <TextBox Name="MediaNameTextBox" Classes="source-field" Text="{Binding MediaName}"
+                                     AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SelectMediaName}}"
                                      AutomationProperties.HelpText="{Binding MediaNameValidationMessage}" />
                             <TextBlock x:Name="MediaNameValidationText"
                                        Foreground="{DynamicResource SkyErrorForeground}"
                                        Text="{Binding MediaNameValidationMessage}"
                                        TextWrapping="Wrap"
+                                       AutomationProperties.LiveSetting="{x:Static automation:AutomationLiveSetting.Polite}"
                                        IsVisible="{Binding MediaNameValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />
                         </StackPanel>
                         <StackPanel IsVisible="{Binding IsLocationPickerVisible}" Spacing="{DynamicResource SkySpaceXs}">
                             <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.PhysicalLocation}}" />
+                            <ProgressBar IsVisible="{Binding IsLoadingLocations}"
+                                         IsIndeterminate="True"
+                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PleaseWait}}" />
                             <ComboBox Classes="source-field"
+                                      IsVisible="{Binding !IsLoadingLocations}"
                                       ItemsSource="{Binding LocationChoices}"
                                       SelectedItem="{Binding SelectedLocation}"
                                       AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PhysicalLocation}}"
@@ -186,6 +193,7 @@
                                 </ComboBox.ItemTemplate>
                             </ComboBox>
                             <TextBlock Classes="caption"
+                                       IsVisible="{Binding !IsLoadingLocations}"
                                        Text="{i18n:Translate {x:Static i18n:UiKeys.PhysicalLocationHint}}"
                                        TextWrapping="Wrap" />
                         </StackPanel>
@@ -216,7 +224,13 @@
 
                         <StackPanel Grid.Row="1" IsVisible="{Binding IsSourceMedia}" Spacing="{DynamicResource SkySpaceXs}" VerticalAlignment="Top">
                             <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.SelectDrive}}" />
-                            <ComboBox Classes="source-field"
+                            <ProgressBar x:Name="DriveLoadingIndicator"
+                                         IsVisible="{Binding IsLoadingDrives}"
+                                         IsIndeterminate="True"
+                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PleaseWait}}" />
+                            <ComboBox x:Name="MediaDriveComboBox"
+                                      Classes="source-field"
+                                      IsVisible="{Binding !IsLoadingDrives}"
                                       ItemsSource="{Binding AvailableDrives}"
                                       SelectedItem="{Binding SelectedDrive}"
                                       AutomationProperties.HelpText="{Binding DriveValidationMessage}"
@@ -246,17 +260,22 @@
                             <StackPanel Spacing="{DynamicResource SkySpaceXs}">
                                 <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.SelectFolder}}" />
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                                    <TextBox Classes="source-field" Text="{Binding SourceValue}"
+                                    <TextBox Name="FolderPathTextBox" Classes="source-field" Text="{Binding SourceValue}"
+                                             AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SelectFolder}}"
                                              AutomationProperties.HelpText="{Binding FolderPathValidationMessage}" />
                                     <Button Grid.Column="1"
+                                            Name="BrowseFolderButton"
                                             Classes="source-field"
                                             Content="..."
+                                            AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.BrowseFolder}}"
                                             Width="28"
                                             Click="OnBrowseFolderClicked" />
                                 </Grid>
-                                <TextBlock Foreground="{DynamicResource SkyErrorForeground}"
+                                <TextBlock x:Name="FolderPathValidationText"
+                                           Foreground="{DynamicResource SkyErrorForeground}"
                                            Text="{Binding FolderPathValidationMessage}"
                                            TextWrapping="Wrap"
+                                           AutomationProperties.LiveSetting="{x:Static automation:AutomationLiveSetting.Polite}"
                                            IsVisible="{Binding FolderPathValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />
                             </StackPanel>
                             <StackPanel Spacing="{DynamicResource SkySpaceXs}">
@@ -304,6 +323,9 @@
                                             Click="OnPasteInternetUrlClicked" />
                                 </Grid>
                             </StackPanel>
+                            <ProgressBar IsVisible="{Binding IsLoadingAccounts}"
+                                         IsIndeterminate="True"
+                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PleaseWait}}" />
                             <StackPanel IsVisible="{Binding IsSourceInternet}" Spacing="{DynamicResource SkySpaceXs}">
                                 <Grid ColumnDefinitions="*,72" RowDefinitions="Auto,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}" RowSpacing="{DynamicResource SkySpaceXs}">
                                     <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.InternetHost}}" />
@@ -684,10 +706,12 @@
                 <Button Content="{i18n:Translate {x:Static i18n:UiKeys.Ok}}"
                         Width="72"
                         Height="25"
+                        IsDefault="True"
                         Command="{Binding ConfirmCommand}" />
                 <Button Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
                         Width="72"
                         Height="25"
+                        IsCancel="True"
                         Click="OnCancelClicked" />
             </StackPanel>
         </Grid>

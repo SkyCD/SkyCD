@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Presentation.Accounts;
@@ -39,9 +40,18 @@ public static class InternetSourceRefreshSettings
     }
 
     public static bool IsEnabled(CatalogDocument document) =>
-        document.Properties.TryGetValue(EnabledKey, out var value) && value is bool enabled
-            ? enabled
-            : IsAccount(document);
+        ReadBoolean(document, EnabledKey) ?? IsAccount(document);
+
+    public static bool IsAnonymous(CatalogDocument document) =>
+        ReadBoolean(document, AnonymousKey) ?? false;
+
+    private static bool? ReadBoolean(CatalogDocument document, string key) =>
+        document.Properties.GetValueOrDefault(key) switch
+        {
+            bool enabled => enabled,
+            string text when bool.TryParse(text, out var enabled) => enabled,
+            _ => null
+        };
 
     public static int ReadInterval(CatalogDocument document) =>
         document.Properties.TryGetValue(IntervalKey, out var value) &&

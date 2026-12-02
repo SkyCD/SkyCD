@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using CommandDotNet;
 using Couchbase.Lite;
 using DryIoc;
+using LiteCore.Interop;
 using SkyCD.Cli.DependencyInjection;
 using SkyCD.Cli.Console;
 using SkyCD.Cli.Console.FileFormats;
@@ -34,7 +35,8 @@ namespace SkyCD.Cli;
 
 public sealed class CliHost(
     TextWriter stdout,
-    TextWriter stderr)
+    TextWriter stderr,
+    IReadOnlyCollection<Assembly>? bundledAssemblies = null)
 {
     private sealed record SystemCommandNamespace(
         string BasePath,
@@ -54,37 +56,57 @@ public sealed class CliHost(
         WriteIndented = true
     };
 
-    internal TextWriter Stdout => stdout;
-    internal TextWriter Stderr => stderr;
+    private readonly PluginManager? pluginManagerOverride;
+
+    internal CliHost(TextWriter stdout, TextWriter stderr, PluginManager pluginManager)
+        : this(stdout, stderr)
+    {
+        pluginManagerOverride = pluginManager;
+    }
+
     internal JsonSerializerOptions JsonOptions => jsonOptions;
 
-    public async Task<CliRunResult> TryRunAsync(string[] args, CancellationToken cancellationToken = default)
-    {
-        using var cliServiceProvider = CreateCliExecutionServiceProvider();
+    public Task<CliRunResult> TryRunAsync(string[] args, CancellationToken cancellationToken = default) =>
+        TryRunAsync(args, cancellationToken, requiredCommandPath: null);
 
+    internal Task<CliRunResult> TryRunRegisteredCommandAsync(
+        string commandPath, string[] args, CancellationToken cancellationToken) =>
+        TryRunAsync(args, cancellationToken, requiredCommandPath: commandPath);
+
+    private async Task<CliRunResult> TryRunAsync(
+        string[] args, CancellationToken cancellationToken, string? requiredCommandPath)
+    {
         if (args.Length == 0)
         {
             return new CliRunResult { Handled = false, ExitCode = CliExitCodes.Success };
         }
 
-        var (jsonOutput, commandTokens) = ExtractJsonFlag(args);
-        var normalized = Normalize(commandTokens);
-        var routedTokens = ExpandCompositeCommandToken(normalized);
+        if (cancellationToken.IsCancellationRequested)
+        {
+            await stderr.WriteLineAsync("Operation cancelled.");
+            return new CliRunResult { Handled = true, ExitCode = CliExitCodes.Cancelled };
+        }
 
-        if (routedTokens.Count == 1 && IsVersionToken(routedTokens[0]))
+        using var cliServiceProvider = CreateCliExecutionServiceProvider();
+        var (jsonOutput, commandTokens) = ExtractJsonFlag(args);
+        var routedTokens = ExpandCompositeCommandToken(commandTokens);
+
+        if (requiredCommandPath is null && routedTokens.Count == 1 && IsVersionToken(routedTokens[0]))
         {
             await stdout.WriteLineAsync(GetVersionText());
             return new CliRunResult { Handled = true, ExitCode = CliExitCodes.Success };
         }
 
-        if (TryGetConcatenatedSubcommandHint(routedTokens, out var invalidCommandEarly, out var suggestedCommandEarly))
+        if (requiredCommandPath is null &&
+            TryGetConcatenatedSubcommandHint(routedTokens, out var invalidCommandEarly, out var suggestedCommandEarly))
         {
             await stderr.WriteLineAsync(
                 $"Unknown command '{invalidCommandEarly}'. Did you mean '{suggestedCommandEarly}'?");
             return new CliRunResult { Handled = true, ExitCode = CliExitCodes.InvalidArguments };
         }
 
-        if (ShouldHandleWithSystemRunner(routedTokens) && CanRunWithoutPluginRuntime(routedTokens))
+        if (requiredCommandPath is null &&
+            ShouldHandleWithSystemRunner(routedTokens) && CanRunWithoutPluginRuntime(routedTokens))
         {
             var systemRunnerTokens = NormalizeImplicitNamespaceHelp(routedTokens);
             var lightweightFileFormatManager = cliServiceProvider.Resolve<FileFormatManager>();
@@ -101,16 +123,20 @@ public sealed class CliHost(
             return new CliRunResult { Handled = true, ExitCode = exitCode };
         }
 
-        var pluginPath = TryReadPluginPathFromAppSettings(cliServiceProvider);
-        IReadOnlyList<DiscoveredPlugin> discoveredPlugins;
-        FileFormatManager fileFormatManager;
+        var pluginPath = IncludeLegacyMarketplaceFolder(
+            TryReadPluginPathFromAppSettings(cliServiceProvider),
+            PluginServiceRegistrator.CreatePluginInstallLayout().PluginRoot);
+        string? pluginDiscoveryBusyMessage = null;
+        IReadOnlyList<DiscoveredPlugin> discoveredPlugins = [];
+        IReadOnlyList<CliPluginInventoryEntry> pluginInventory = [];
+        FileFormatManager fileFormatManager = null!;
         lock (PluginRuntimeLock)
         {
-            var pluginManager = ServiceProvider.Resolve<PluginManager>();
+            var pluginManager = pluginManagerOverride ?? ServiceProvider.Resolve<PluginManager>();
             // An embedding host (the desktop app's in-process MCP bridge) already registered plugin services;
             // swapping the container here would leave the host's plugin instances and contribution managers
             // stale, so the CLI reuses the registered state instead.
-            if (!ServiceProvider.ArePluginsRegistered)
+            if (pluginManagerOverride is null && !ServiceProvider.ArePluginsRegistered)
             {
                 // Staged catalog installs and updates become visible to assembly discovery only here, before the scan.
                 PluginServiceRegistrator.ApplyPendingOperationsBeforeDiscoveryAsync(
@@ -118,13 +144,38 @@ public sealed class CliHost(
                     .GetAwaiter()
                     .GetResult();
                 var hostVersionProvider = ServiceProvider.Resolve<HostVersionProvider>();
-                pluginManager.Discover(pluginPath ?? string.Empty, hostVersionProvider.Current);
-                ServiceProvider.ReregisterPluginsService();
-                ServiceProvider.Resolve<PluginConfigurationManager>().RefreshConsumers();
+                foreach (var assembly in bundledAssemblies ?? [])
+                {
+                    pluginManager.RegisterBundledAssembly(assembly);
+                }
+
+                pluginDiscoveryBusyMessage = TryDiscoverPlugins(
+                    () => pluginManager.Discover(pluginPath ?? string.Empty, hostVersionProvider.Current));
+                if (pluginDiscoveryBusyMessage is null)
+                {
+                    ServiceProvider.ReregisterPluginsService();
+                    ServiceProvider.Resolve<PluginConfigurationManager>().RefreshConsumers();
+                }
             }
 
-            discoveredPlugins = pluginManager.Plugins.ToArray();
-            fileFormatManager = ServiceProvider.Resolve<FileFormatManager>();
+            if (pluginDiscoveryBusyMessage is null)
+            {
+                discoveredPlugins = pluginManager.Plugins.ToArray();
+                if (routedTokens is [var group, var action, ..] &&
+                    group.Equals("plugins", StringComparison.OrdinalIgnoreCase) &&
+                    action.Equals("list", StringComparison.OrdinalIgnoreCase))
+                {
+                    pluginInventory = CliPluginInventoryEntry.Capture(pluginManager, discoveredPlugins);
+                }
+
+                fileFormatManager = ServiceProvider.Resolve<FileFormatManager>();
+            }
+        }
+
+        if (pluginDiscoveryBusyMessage is not null)
+        {
+            await stderr.WriteLineAsync(pluginDiscoveryBusyMessage);
+            return new CliRunResult { Handled = true, ExitCode = CliExitCodes.CommandFailed };
         }
         using var registry = new CliContributionRegistry();
         var pluginCapabilities = discoveredPlugins
@@ -137,16 +188,32 @@ public sealed class CliHost(
         // Do not fail built-in CLI command execution when optional plugin CLI
         // contributions are invalid. Invalid contributions are skipped by registry.
 
-        var pluginCommand = registry.ResolveCommand(routedTokens, out var consumedTokens);
-        if (pluginCommand is not null)
+        // A named tool selects the registered command before its arguments are considered.
+        var commandTokensToResolve = requiredCommandPath is null
+            ? routedTokens
+            : routedTokens.Take(requiredCommandPath.Count(character => character == ' ') + 1).ToArray();
+        var pluginCommand = registry.ResolveCommand(commandTokensToResolve, out var consumedTokens);
+        if (pluginCommand is not null && (requiredCommandPath is null ||
+            string.Equals(pluginCommand.CommandPath, requiredCommandPath, StringComparison.OrdinalIgnoreCase)))
         {
+            var collisions = registry.GetCollisionErrors(pluginCommand.CommandPath);
+            if (collisions.Count > 0)
+            {
+                foreach (var collision in collisions)
+                {
+                    await stderr.WriteLineAsync(collision);
+                }
+
+                return new CliRunResult { Handled = true, ExitCode = CliExitCodes.ConfigurationError };
+            }
+
             var pluginArgs = routedTokens.Skip(consumedTokens).ToArray();
             var context = new CliCommandExecutionContext(
                 this,
                 jsonOutput,
                 fileFormatManager,
                 registry,
-                discoveredPlugins,
+                pluginInventory,
                 pluginPath,
                 cancellationToken);
             try
@@ -169,7 +236,40 @@ public sealed class CliHost(
             }
         }
 
+        if (requiredCommandPath is null &&
+            routedTokens.TakeWhile(token => token != "--").Any(IsHelpToken))
+        {
+            await stderr.WriteLineAsync(
+                $"Help is unavailable for '{routedTokens[0]}'. Check the command name and whether its plugin is enabled.");
+            return new CliRunResult { Handled = true, ExitCode = CliExitCodes.InvalidArguments };
+        }
+
         return new CliRunResult { Handled = false, ExitCode = CliExitCodes.Success };
+    }
+
+    internal static string? TryDiscoverPlugins(Action discover)
+    {
+        try
+        {
+            discover();
+            return null;
+        }
+        catch (Exception exception) when (GetPluginDiscoveryDatabaseBusyMessage(exception) is not null)
+        {
+            return GetPluginDiscoveryDatabaseBusyMessage(exception);
+        }
+    }
+
+    internal static string? GetPluginDiscoveryDatabaseBusyMessage(Exception exception)
+    {
+        const string message = "Plugin discovery could not access the SkyCD profile database because another process has it locked. Close other SkyCD processes or retry after they finish.";
+
+        return exception switch
+        {
+            CouchbaseSQLiteException { BaseError: SQLiteStatus.Busy or SQLiteStatus.Locked } => message,
+            CouchbaseLiteException { Error: CouchbaseLiteError.Busy } => message,
+            _ => null
+        };
     }
 
     internal static string? TryReadPluginPathFromAppSettings()
@@ -180,7 +280,22 @@ public sealed class CliHost(
 
     internal static string? TryReadPluginPathFromAppSettings(IResolverContext resolver)
     {
-        return ResolveInstalledPluginPath();
+        return ResolveInstalledPluginPath(AppContext.BaseDirectory);
+    }
+
+    internal static string IncludeLegacyMarketplaceFolder(string? configuredPath, string legacyPluginRoot)
+    {
+        var paths = (configuredPath ?? string.Empty)
+            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(Path.GetFullPath)
+            .ToList();
+        var legacyPath = Path.GetFullPath(legacyPluginRoot);
+        if (Directory.Exists(legacyPath) && !paths.Contains(legacyPath, StringComparer.OrdinalIgnoreCase))
+        {
+            paths.Add(legacyPath);
+        }
+
+        return string.Join(Path.PathSeparator, paths);
     }
 
     private static IContainer CreateCliExecutionServiceProvider()
@@ -196,7 +311,7 @@ public sealed class CliHost(
         bool jsonOutput,
         FileFormatManager fileFormatManager,
         CliContributionRegistry registry,
-        IReadOnlyList<DiscoveredPlugin> discoveredPlugins,
+        IReadOnlyList<CliPluginInventoryEntry> pluginInventory,
         string? pluginDirectory,
         CancellationToken cancellationToken)
     {
@@ -206,7 +321,7 @@ public sealed class CliHost(
             jsonOutput,
             fileFormatManager,
             registry,
-            discoveredPlugins,
+            pluginInventory,
             pluginDirectory,
             cancellationToken);
 
@@ -379,11 +494,17 @@ public sealed class CliHost(
     private static (bool JsonOutput, IReadOnlyList<string> Tokens) ExtractJsonFlag(IReadOnlyList<string> args)
     {
         var json = false;
+        var optionsEnded = false;
         var tokens = new List<string>(args.Count);
 
         foreach (var token in args)
         {
-            if (token.Equals("--json", StringComparison.OrdinalIgnoreCase))
+            if (token == "--")
+            {
+                optionsEnded = true;
+            }
+
+            if (!optionsEnded && token.Equals("--json", StringComparison.OrdinalIgnoreCase))
             {
                 json = true;
                 continue;
@@ -393,14 +514,6 @@ public sealed class CliHost(
         }
 
         return (json, tokens);
-    }
-
-    private static IReadOnlyList<string> Normalize(IReadOnlyList<string> args)
-    {
-        return args
-            .Where(static token => !string.IsNullOrWhiteSpace(token))
-            .Select(static token => token.Trim())
-            .ToArray();
     }
 
     private static IReadOnlyList<string> ExpandCompositeCommandToken(IReadOnlyList<string> args)
@@ -515,21 +628,35 @@ public sealed class CliHost(
         return $"SkyCD {version}";
     }
 
-    private static string? ResolveInstalledPluginPath()
+    internal static string? ResolveInstalledPluginPath(string baseDirectory)
     {
-        var current = new DirectoryInfo(AppContext.BaseDirectory);
-        while (current is not null)
+        var applicationDirectory = new DirectoryInfo(baseDirectory);
+        var deployed = Path.Combine(applicationDirectory.FullName, "Plugins");
+        if (Directory.Exists(deployed))
+        {
+            return deployed;
+        }
+
+        string? nearest = null;
+        for (var current = applicationDirectory.Parent; current is not null; current = current.Parent)
         {
             var candidate = Path.Combine(current.FullName, "Plugins");
-            if (Directory.Exists(candidate))
+            if (!Directory.Exists(candidate))
+            {
+                continue;
+            }
+
+            // In a source build, the solution's Plugins directory contains the project outputs.
+            // A closer source folder such as src/SkyCD.App/Plugins only holds app code.
+            if (File.Exists(Path.Combine(current.FullName, "SkyCD.slnx")))
             {
                 return candidate;
             }
 
-            current = current.Parent;
+            nearest ??= candidate;
         }
 
-        return null;
+        return nearest;
     }
 
     private static async Task<CliExitCodes> ExecuteContributionCommandAsync(
@@ -542,8 +669,10 @@ public sealed class CliHost(
         bool jsonOutput,
         CancellationToken cancellationToken)
     {
+        var commandOutput = jsonOutput ? new CommandOutputWriter(stdout) : null;
         var executionResult = await ExecuteWithTimeoutAsync(
-            token => InvokeContributionCommandAsync(consoleRedirectLock, stdout, stderr, command, pluginArgs, jsonOutput, token),
+            token => InvokeContributionCommandAsync(
+                consoleRedirectLock, commandOutput ?? stdout, stderr, command, pluginArgs, jsonOutput, token),
             cancellationToken);
 
         if (!executionResult.Success)
@@ -552,11 +681,7 @@ public sealed class CliHost(
             return executionResult.ExitCode;
         }
 
-        if (!string.IsNullOrWhiteSpace(executionResult.Output))
-        {
-            await stdout.WriteLineAsync(executionResult.Output);
-        }
-        else if (jsonOutput && !HasBufferedOutput(stdout))
+        if (commandOutput is { HasWritten: false })
         {
             await stdout.WriteJsonAsync(new
             {
@@ -607,19 +732,33 @@ public sealed class CliHost(
             var mappedExitCode = System.Enum.IsDefined(typeof(CliExitCodes), exitCode)
                 ? (CliExitCodes)exitCode
                 : CliExitCodes.InvalidArguments;
+            if (mappedExitCode != CliExitCodes.Success)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+
             return mappedExitCode == CliExitCodes.Success
-                ? new ContributionCommandExecutionResult(true, null, null, mappedExitCode)
-                : new ContributionCommandExecutionResult(false, null, $"Plugin command returned {mappedExitCode}.",
+                ? new ContributionCommandExecutionResult(true, null, mappedExitCode)
+                : new ContributionCommandExecutionResult(false, $"Plugin command returned {mappedExitCode}.",
                     mappedExitCode);
+        }
+        catch (TargetInvocationException exception) when (exception.InnerException is OperationCanceledException &&
+                                                          cancellationToken.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(exception.InnerException.Message, exception, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (TargetInvocationException exception)
         {
-            return new ContributionCommandExecutionResult(false, null,
+            return new ContributionCommandExecutionResult(false,
                 exception.InnerException?.Message ?? exception.Message, CliExitCodes.CommandFailed);
         }
         catch (Exception exception)
         {
-            return new ContributionCommandExecutionResult(false, null, exception.Message, CliExitCodes.CommandFailed);
+            return new ContributionCommandExecutionResult(false, exception.Message, CliExitCodes.CommandFailed);
         }
     }
 
@@ -634,14 +773,18 @@ public sealed class CliHost(
         {
             return await executor(timeoutCts.Token);
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException exception) when (cancellationToken.IsCancellationRequested)
         {
-            return new ContributionCommandExecutionResult(false, null, "Plugin CLI handler timed out after 5 seconds.",
+            return new ContributionCommandExecutionResult(false, exception.Message, CliExitCodes.Cancelled);
+        }
+        catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested)
+        {
+            return new ContributionCommandExecutionResult(false, "Plugin CLI handler timed out after 5 seconds.",
                 CliExitCodes.CommandFailed);
         }
         catch (Exception exception)
         {
-            return new ContributionCommandExecutionResult(false, null, exception.Message, CliExitCodes.CommandFailed);
+            return new ContributionCommandExecutionResult(false, exception.Message, CliExitCodes.CommandFailed);
         }
     }
 
@@ -691,12 +834,6 @@ public sealed class CliHost(
         return canonical;
     }
 
-    private static bool HasBufferedOutput(TextWriter writer)
-    {
-        return writer is StringWriter stringWriter
-               && stringWriter.GetStringBuilder().Length > 0;
-    }
-
     internal static AppRunner CreateContributionRunner(object commandInstance) =>
         new AppRunner(commandInstance.GetType(), new AppSettings(), new Resources())
             .UseDependencyResolver(new CliContributionDependencyResolver(commandInstance));
@@ -721,7 +858,6 @@ public sealed class CliHost(
 
     private sealed record ContributionCommandExecutionResult(
         bool Success,
-        string? Output,
         string? Error,
         CliExitCodes ExitCode);
 }

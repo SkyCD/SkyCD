@@ -5,17 +5,34 @@
              xmlns:multiSelect="clr-namespace:SkyCD.UI.Controls.Selectors.MultiSelectDropdown"
              x:Class="SkyCD.UI.Controls.Selectors.MultiSelectDropdown.MultiSelectDropdown"
              x:Name="Root">
+    <UserControl.Styles>
+        <Style Selector="Border.dropdown-field">
+            <Setter Property="BorderBrush" Value="{DynamicResource SkyDropdownFieldBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{DynamicResource SkyCornerRadius}" />
+            <Setter Property="Padding" Value="{DynamicResource SkyGapXXs}" />
+            <Setter Property="MinHeight" Value="32" />
+        </Style>
+        <Style Selector="multiSelect|MultiSelectDropdown.grid-editor Border.dropdown-field">
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="{DynamicResource SkyControlPadding}" />
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+        <Style Selector="TextBox#InlineSearchTextBox">
+            <Setter Property="Padding" Value="{DynamicResource SkyInputPadding}" />
+        </Style>
+        <Style Selector="multiSelect|MultiSelectDropdown.grid-editor TextBox#InlineSearchTextBox">
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+    </UserControl.Styles>
     <Grid RowDefinitions="Auto">
-        <Border BorderBrush="{DynamicResource SkyDropdownFieldBorder}"
-                BorderThickness="1"
-                CornerRadius="{DynamicResource SkyCornerRadius}"
-                Padding="{DynamicResource SkyGapXXs}"
-                MinHeight="32">
+        <Border Classes="dropdown-field">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
                 <TextBox x:Name="InlineSearchTextBox"
                          Background="Transparent"
                          BorderThickness="0"
-                         Padding="{DynamicResource SkyInputPadding}"
                          VerticalContentAlignment="Center"
                          IsReadOnly="{Binding IsIconPicker, ElementName=Root}"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"

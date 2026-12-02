@@ -90,6 +90,18 @@ public sealed class CatalogSearchIndex
             return FilterByTypes(byId.Values, scope.Types);
         }
 
+        if (scope.ImmediateChildrenOnly)
+        {
+            if (scope.RootId.Length == 0)
+            {
+                return FilterByTypes(byId.Values.Where(document => string.IsNullOrEmpty(document.ParentId)), scope.Types);
+            }
+
+            return childrenByParent.TryGetValue(scope.RootId, out var children)
+                ? FilterByTypes(children.Select(id => byId[id]), scope.Types)
+                : [];
+        }
+
         if (!byId.ContainsKey(scope.RootId))
         {
             return [];

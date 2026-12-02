@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -18,6 +20,35 @@ public class SplitDialogViewModelTests
     private static readonly SplitFormatOption Json = new("skycd-json", "SkyCD JSON", "json", [".json"]);
 
     static SplitDialogViewModelTests() => SplitTestLocalization.EnsureRegistered();
+
+    [Fact]
+    public async Task FolderPickerPreservesThePathOnCancelAndReportsUnavailableOrNonlocalSelection()
+    {
+        var viewModel = new SplitDialogViewModel("catalog", 1, "original", [Scd], "legacy-scd", UnusedRunner);
+        string? focusedField = null;
+        viewModel.ValidationFailed += field => focusedField = field;
+
+        await viewModel.ChooseOutputFolderAsync(() => Task.FromResult<(bool, string?)>((false, null)));
+        Assert.Equal("original", viewModel.OutputFolder);
+        Assert.Empty(viewModel.ErrorText);
+
+        await viewModel.ChooseOutputFolderAsync(() => throw new OperationCanceledException());
+        Assert.Equal("original", viewModel.OutputFolder);
+        Assert.Empty(viewModel.ErrorText);
+
+        await viewModel.ChooseOutputFolderAsync(() => throw new IOException());
+        Assert.Equal("original", viewModel.OutputFolder);
+        Assert.Contains("folder picker", viewModel.ErrorText);
+        Assert.Equal(nameof(viewModel.OutputFolder), focusedField);
+
+        await viewModel.ChooseOutputFolderAsync(() => Task.FromResult<(bool, string?)>((true, null)));
+        Assert.Equal("original", viewModel.OutputFolder);
+        Assert.Contains("local folder", viewModel.ErrorText);
+
+        await viewModel.ChooseOutputFolderAsync(() => Task.FromResult<(bool, string?)>((true, "selected")));
+        Assert.Equal("selected", viewModel.OutputFolder);
+        Assert.Empty(viewModel.ErrorText);
+    }
 
     [Fact]
     public void TheDefaultsPointAtTheSourceFolderAndTheDefaultFormatExtension()
@@ -148,7 +179,7 @@ public class SplitDialogViewModelTests
 
         await viewModel.SplitCommand.ExecuteAsync(null);
 
-        Assert.Contains("outside the output folder", viewModel.ErrorText);
+        Assert.Contains("Do not include a folder path", viewModel.ErrorText);
         Assert.Equal(0, calls);
     }
 
@@ -238,6 +269,99 @@ public class SplitDialogViewModelTests
         Assert.Contains("part file(s)", viewModel.OutcomeMessage);
         Assert.Equal(1, closed);
         Assert.False(viewModel.IsBusy);
+    }
+
+    [Theory]
+    [InlineData("lt-LT", "1,5")]
+    [InlineData("en-US", "1.5")]
+    public async Task SizeUsesTheActiveNumericCulture(string cultureName, string value)
+    {
+        var previous = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(cultureName);
+            SplitRequest? seen = null;
+            var viewModel = new SplitDialogViewModel("catalog", 1, "output", [Scd], "legacy-scd",
+                (request, _, _) =>
+                {
+                    seen = request;
+                    return Task.FromResult(new SplitResult([], 0));
+                })
+            { PartSize = value, PartSizeUnit = "KB" };
+
+            viewModel.NextCommand.Execute(null);
+            Assert.True(viewModel.IsOutputStep);
+            await viewModel.SplitCommand.ExecuteAsync(null);
+            Assert.Equal(1536, seen!.MaxPartSizeBytes);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
+    }
+
+    [Fact]
+    public async Task SplitWithoutSynchronizationContextDeliversProgressInOrderBeforeCompletion()
+    {
+        using var workspace = new TestWorkspace();
+        var updates = new ConcurrentQueue<(int Percent, int Thread)>();
+        var viewModel = new SplitDialogViewModel("catalog", 2, workspace.Root, [Scd], "legacy-scd",
+            (_, progress, _) =>
+            {
+                var producerThread = Environment.CurrentManagedThreadId;
+                progress.Report(new SplitProgress(1, 2, 1, 2));
+                Assert.Equal([(50, producerThread)], updates.ToArray());
+                progress.Report(new SplitProgress(2, 2, 2, 2));
+                Assert.Equal([(50, producerThread), (100, producerThread)], updates.ToArray());
+                return Task.FromResult(new SplitResult([new SplitPart("a", 1, 1), new SplitPart("b", 1, 1)], 2));
+            });
+        viewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(SplitDialogViewModel.ProgressPercent))
+            {
+                updates.Enqueue((viewModel.ProgressPercent, Environment.CurrentManagedThreadId));
+            }
+        };
+
+        await Task.Run(() => viewModel.SplitCommand.ExecuteAsync(null));
+
+        Assert.Empty(viewModel.ErrorText);
+        Assert.Equal(100, viewModel.ProgressPercent);
+        Assert.Equal([50, 100], updates.Select(update => update.Percent));
+        Assert.Equal(viewModel.OutcomeMessage, viewModel.StatusText);
+    }
+
+    [Fact]
+    public async Task PlanningShowsActivityUntilTheFirstPartIsReported()
+    {
+        var started = new TaskCompletionSource<IProgress<SplitProgress>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource<SplitResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var viewModel = new SplitDialogViewModel("catalog", 2, "output", [Scd], "legacy-scd",
+            (_, progress, _) =>
+            {
+                started.SetResult(progress);
+                return finish.Task;
+            });
+
+        var run = viewModel.SplitCommand.ExecuteAsync(null);
+        var progress = await started.Task;
+        Assert.True(viewModel.IsPlanning);
+        Assert.Contains("Preparing", viewModel.StatusText);
+        var reported = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        viewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(SplitDialogViewModel.ProgressPercent) && viewModel.ProgressPercent == 50)
+            {
+                reported.TrySetResult();
+            }
+        };
+        progress.Report(new SplitProgress(1, 2, 1, 2));
+        await reported.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.False(viewModel.IsPlanning);
+        Assert.Equal(50, viewModel.ProgressPercent);
+        finish.SetResult(new SplitResult([], 2));
+        await run;
+        Assert.False(viewModel.IsPlanning);
     }
 
     [Fact]

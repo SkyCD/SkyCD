@@ -316,6 +316,39 @@ public sealed class MediaCapabilityTests
         await disposed.Task.WaitAsync(TimeSpan.FromSeconds(30));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FormatProbe_ThatOutlivesItsBudgetRetainsSlotUntilItExits(bool local)
+    {
+        var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        ValueTask<bool> Probe(CancellationToken token) =>
+            Interlocked.Increment(ref calls) == 1 ? new ValueTask<bool>(release.Task) : ValueTask.FromResult(true);
+
+        var capability = local
+            ? (SkyCD.SDK.Capabilities.IPluginCapability)new ProbeLocalMetadataCapability { Probe = Probe }
+            : new ScriptedProbeCapability((_, _, token) => Probe(token));
+        var manager = Create(capability, new MediaExecutionLimits(
+            Concurrency: 1, TimeoutMilliseconds: 1000, ProbeTimeoutMilliseconds: 100));
+        Task<IReadOnlyList<MediaProviderResult>> Process() => manager.ProcessAsync(
+            ProbeItem(), OpenProbeSource, sourcePath: local ? Path.GetFullPath("probe.script") : null);
+
+        try
+        {
+            Assert.Empty(await Process());
+            Assert.True(Assert.Single(await Process()).TimedOut);
+            Assert.Equal(1, calls);
+        }
+        finally
+        {
+            release.TrySetException(new IOException("Probe failed after timeout"));
+        }
+
+        Assert.False(Assert.Single(await Process()).Failed);
+        Assert.Equal(2, calls);
+    }
+
     [Fact]
     public async Task FormatProbe_IsNotInvokedByIdentityResolutionOrUnselectedProviders()
     {
@@ -350,7 +383,7 @@ public sealed class MediaCapabilityTests
             return new MediaExtractionResult([new("value", MediaMetadataType.Integer, Integer: head.Span[0] * 100 + tail.Span[3])]);
         }
 
-        var limits = new MediaExecutionLimits(SourceBytes: 8, ProbeBytes: 4);
+        var limits = new MediaExecutionLimits(SourceBytes: 8, ProbeBytes: 4, ProbeTimeoutMilliseconds: 5000);
         byte[] data = [1, 2, 3, 4, 5, 6, 7, 8];
         var seekable = new ScriptedProbeCapability(ProbeHeader, ReadAll);
         var nonSeekable = new ScriptedProbeCapability(ProbeHeader, ReadAll);
@@ -471,6 +504,7 @@ public sealed class MediaCapabilityTests
     private sealed class ProbeLocalMetadataCapability : ILocalMediaMetadataCapability, ILocalMediaFormatProbe
     {
         public bool Accept { get; init; }
+        public Func<CancellationToken, ValueTask<bool>>? Probe { get; init; }
         public int ProbeCalls { get; private set; }
         public int ExtractCalls { get; private set; }
 
@@ -480,7 +514,7 @@ public sealed class MediaCapabilityTests
         public ValueTask<bool> CanHandleAsync(LocalMediaContext context, CancellationToken cancellationToken)
         {
             ProbeCalls++;
-            return ValueTask.FromResult(Accept);
+            return Probe?.Invoke(cancellationToken) ?? ValueTask.FromResult(Accept);
         }
 
         public Task<MediaExtractionResult> ExtractAsync(LocalMediaContext source,

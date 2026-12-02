@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Avalonia.Platform.Storage;
 using SkyCD.Plugin.Runtime.Managers;
+using SkyCD.SDK.Capabilities.FileFormats;
 
 namespace SkyCD.App.Views;
 
@@ -13,12 +15,12 @@ internal static class CatalogSavePicker
 {
     public static FilePickerSaveOptions? Create(
         Func<FileFormatManager> ensureFileFormatManager,
-        bool saveAs,
         string title,
-        string? allFilesLabel)
+        string? allFilesLabel,
+        out IReadOnlyList<FileFormatDescriptor> saveFormats)
     {
         var manager = ensureFileFormatManager();
-        var saveFormats = manager.GetSaveFormats();
+        var filters = manager.GetSaveFilters(out saveFormats);
         if (saveFormats.Count == 0)
         {
             return null;
@@ -26,15 +28,29 @@ internal static class CatalogSavePicker
 
         var defaultExtension = saveFormats.Any(format => format.FormatId == "skycd-json")
             ? "json"
-            : manager.GetPreferredSaveExtension();
+            : saveFormats.SelectMany(format => format.Extensions)
+                .Select(extension => extension.Trim().TrimStart('.'))
+                .FirstOrDefault(extension => !string.IsNullOrWhiteSpace(extension)) ?? "scd";
 
         return new FilePickerSaveOptions
         {
             Title = title,
             SuggestedFileName = $"catalog.{defaultExtension}",
             DefaultExtension = defaultExtension,
-            FileTypeChoices = manager.GetSaveFilters()
+            FileTypeChoices = filters
                 .ToFilePickerTypes(allSupportedFilesLabel: null, allFilesLabel: allFilesLabel)
         };
+    }
+
+    public static string? ResolveSelectedFormatId(FilePickerSaveOptions options,
+        IReadOnlyList<FileFormatDescriptor> formats, FilePickerFileType? selectedFileType)
+    {
+        if (selectedFileType is null)
+        {
+            return null;
+        }
+
+        var index = options.FileTypeChoices?.ToList().IndexOf(selectedFileType) ?? -1;
+        return index >= 0 && index < formats.Count ? formats[index].FormatId : null;
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Linq;
+using System.Reflection;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -8,6 +9,8 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.App.Views;
@@ -26,6 +29,35 @@ namespace SkyCD.UI.Tests;
 /// </summary>
 public class PropertiesWindowRatingTests
 {
+    [AvaloniaFact]
+    public void UnselectedStarOutlinesFollowThePropertiesWindowTheme()
+    {
+        var (window, _, stars) = ShowProperties(new PropertiesCollection());
+        try
+        {
+            var outline = typeof(StarRatingControl).GetProperty("OutlineBrush", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            window.RequestedThemeVariant = ThemeVariant.Dark;
+            Dispatcher.UIThread.RunJobs();
+            var darkOutline = Assert.IsAssignableFrom<ISolidColorBrush>(outline.GetValue(stars));
+            var darkForeground = Assert.IsAssignableFrom<ISolidColorBrush>(
+                window.FindResource(ThemeVariant.Dark, "ThemeForegroundBrush"));
+            Assert.Equal(darkForeground.Color, darkOutline.Color);
+            Assert.All(stars.Stars, star => Assert.False(star.IsFilled));
+
+            window.RequestedThemeVariant = ThemeVariant.Light;
+            Dispatcher.UIThread.RunJobs();
+            var lightOutline = Assert.IsAssignableFrom<ISolidColorBrush>(outline.GetValue(stars));
+            var lightForeground = Assert.IsAssignableFrom<ISolidColorBrush>(
+                window.FindResource(ThemeVariant.Light, "ThemeForegroundBrush"));
+            Assert.Equal(lightForeground.Color, lightOutline.Color);
+            Assert.NotEqual(darkOutline.Color, lightOutline.Color);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaFact]
     public void GeneralTab_ShowsStarControlBoundToTheDraftRating()
     {
@@ -205,6 +237,49 @@ public class PropertiesWindowRatingTests
             Dispatcher.UIThread.RunJobs();
 
             Assert.Same(stars, window.FocusManager?.GetFocusedElement());
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void GeneralTab_ExposesLocalizedNamesForEditableFields()
+    {
+        var (window, _, _) = ShowProperties(new PropertiesCollection());
+        try
+        {
+            var fields = window.GetVisualDescendants().OfType<TextBox>()
+                .Where(textBox => textBox.IsEffectivelyVisible).ToArray();
+            var comments = Assert.Single(fields, textBox => textBox.Name == "EditorTextBox");
+            var name = Assert.Single(fields, textBox => !ReferenceEquals(textBox, comments));
+
+            Assert.Equal(LocalizationService.Current.Get(UiKeys.NameLabel), AutomationProperties.GetName(name));
+            Assert.Equal(LocalizationService.Current.Get(UiKeys.CommentsLabel), AutomationProperties.GetName(comments));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void TabFromCommentsMovesFocusToOk()
+    {
+        var (window, _, _) = ShowProperties(new PropertiesCollection());
+        try
+        {
+            var editor = window.GetVisualDescendants().OfType<TextBox>()
+                .Single(textBox => textBox.Name == "EditorTextBox");
+            var ok = window.GetVisualDescendants().OfType<Button>().Single(button => button.IsDefault);
+            Assert.True(editor.Focus());
+            Dispatcher.UIThread.RunJobs();
+
+            window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, "\t");
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Same(ok, window.FocusManager?.GetFocusedElement());
         }
         finally
         {

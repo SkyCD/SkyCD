@@ -31,9 +31,11 @@ public sealed class PluginInstallService(
     long maxPackageBytes = PluginInstallService.DefaultMaxPackageBytes)
     : IPluginPackageInstaller, IPluginInstallStateSource, IPluginPackageUninstaller
 {
-    public const long DefaultMaxPackageBytes = 128L * 1024 * 1024;
+    // Multi-platform packages can contain several native runtimes. Keep a bounded download while
+    // allowing a single release to carry the supported platform payloads.
+    public const long DefaultMaxPackageBytes = 320L * 1024 * 1024;
 
-    public static readonly TimeSpan DefaultDownloadTimeout = TimeSpan.FromSeconds(60);
+    public static readonly TimeSpan DefaultDownloadTimeout = TimeSpan.FromMinutes(5);
 
     private readonly PluginInstallStore store = new(layout);
     private readonly PluginPackageStager stager = new(httpHandler, hostVersion,
@@ -264,8 +266,8 @@ public sealed class PluginInstallService(
     /// <inheritdoc />
     /// <remarks>
     /// The target is resolved only from <see cref="PluginInstallLayout.ResolveInstallFolder(string)"/> and every
-    /// path check runs before the first filesystem write. The folder is renamed out of discovery, deleted, and
-    /// renamed back when the delete fails, so a failed uninstall leaves the plugin listed with its files intact.
+    /// path check runs before the first filesystem write. A pending uninstall marker is persisted before mutation;
+    /// files that are in use are deferred until startup, before plugin discovery loads their assemblies.
     /// </remarks>
     public async Task<PluginInstallResult> UninstallAsync(string pluginId,
         CancellationToken cancellationToken = default)
@@ -289,6 +291,11 @@ public sealed class PluginInstallService(
                 "The plugin folder is outside the plugin root.", pluginId);
         }
 
+        if (store.TryReadPending(pluginId) is { IsUninstall: true } pendingUninstall)
+        {
+            return ApplyPendingUninstall(pendingUninstall, installFolder);
+        }
+
         var receipt = Directory.Exists(installFolder) ? store.TryReadReceipt(installFolder) : null;
         if (receipt is null ||
             receipt.SchemaVersion > PluginInstallReceipt.CurrentSchemaVersion ||
@@ -298,37 +305,173 @@ public sealed class PluginInstallService(
                 "The plugin folder was not installed by the catalog or its receipt is unreadable.", pluginId);
         }
 
-        string uninstallFolder;
         try
         {
-            uninstallFolder = store.MoveToUninstallFolder(pluginId, installFolder);
+            var pending = CreatePendingUninstall(receipt);
+
+            if (!store.CanDeleteUninstallFolder(installFolder))
+            {
+                logger.LogInformation("Deferred uninstall of plugin {PluginId} until startup because files are in use or read-only.", pluginId);
+                return PluginInstallResult.Success(receipt.ToState(pending));
+            }
+
+            return ApplyPendingUninstall(pending, installFolder);
         }
-        catch (PluginInstallException exception)
+        catch (Exception exception) when (exception is PluginInstallException or IOException
+                                          or UnauthorizedAccessException)
         {
-            return Failure(exception.Reason, exception.Message, pluginId);
+            var failure = exception as PluginInstallException ??
+                          new PluginInstallDestinationException(pluginId,
+                              "the uninstall operation could not be recorded", exception);
+            return Failure(failure.Reason, failure.Message, pluginId);
+        }
+    }
+
+    private PluginInstallOperation CreatePendingUninstall(PluginInstallReceipt receipt)
+    {
+        var existing = store.TryReadPending(receipt.PluginId);
+        var pending = new PluginInstallOperation
+        {
+            PluginId = receipt.PluginId,
+            Status = PluginInstallOperationStatus.PendingRestart,
+            IsUninstall = true,
+            UninstallReceipt = receipt,
+            SourceUrl = receipt.SourceUrl,
+            PackageId = receipt.PackageId,
+            Version = receipt.Version,
+            PreviousVersion = receipt.Version,
+            EntryAssemblyName = receipt.EntryAssemblyName,
+            AssemblyVersion = receipt.AssemblyVersion,
+            StagedAt = clock.GetUtcNow(),
+            InstalledAt = receipt.InstalledAt,
+            EntryAssemblyPath = receipt.EntryAssemblyPath,
+            ClaimedPluginIds = receipt.ClaimedPluginIds
+        };
+        store.WritePending(pending);
+        if (existing?.StagedPath is { } stagedPath)
+        {
+            store.TryDeleteStaging(stagedPath);
         }
 
-        PluginInstallStore.TryDeleteDirectory(uninstallFolder);
-        if (Directory.Exists(uninstallFolder))
+        return pending;
+    }
+
+    private PluginInstallResult ApplyPendingUninstall(PluginInstallOperation pending, string installFolder)
+    {
+        if (!pending.IsUninstall || pending.UninstallReceipt is not { } expectedReceipt ||
+            !string.Equals(expectedReceipt.PluginId, pending.PluginId, StringComparison.OrdinalIgnoreCase) ||
+            expectedReceipt.SchemaVersion > PluginInstallReceipt.CurrentSchemaVersion)
         {
+            return Failure(PluginInstallFailureReason.NotCatalogOwned,
+                "The pending uninstall marker is invalid.", pending.PluginId);
+        }
+
+        var uninstallFolder = store.FindUninstallFolder(pending.PluginId);
+        var targetFolder = Directory.Exists(installFolder) ? installFolder : uninstallFolder;
+        if (targetFolder is null)
+        {
+            TryCleanupAfterUninstall(pending.PluginId);
+            return PluginInstallResult.Success(PluginInstallState.NotInstalled(pending.PluginId));
+        }
+
+        var receipt = store.TryReadReceipt(targetFolder);
+        if (receipt is not null &&
+            (!string.Equals(receipt.PluginId, pending.PluginId, StringComparison.OrdinalIgnoreCase) ||
+             !string.Equals(receipt.PackageId, expectedReceipt.PackageId, StringComparison.OrdinalIgnoreCase) ||
+             !string.Equals(receipt.Version, expectedReceipt.Version, StringComparison.OrdinalIgnoreCase)))
+        {
+            return Failure(PluginInstallFailureReason.NotCatalogOwned,
+                "The plugin folder is no longer owned by this uninstall operation.", pending.PluginId);
+        }
+
+        if (receipt is null && store.HasReceipt(targetFolder))
+        {
+            return Failure(PluginInstallFailureReason.NotCatalogOwned,
+                "The plugin install receipt is unreadable, so its ownership cannot be verified.", pending.PluginId);
+        }
+
+        if (receipt is null)
+        {
+            // A previous interrupted recursive delete may have removed the receipt first. The durable pending
+            // marker contains the exact receipt read before that deletion, so restore ownership before retrying.
             try
             {
-                Directory.Move(uninstallFolder, installFolder);
+                store.WriteReceipt(targetFolder, expectedReceipt);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                logger.LogWarning(exception,
-                    "Uninstall of plugin {PluginId} failed and the renamed files could not be moved back to '{Folder}'.",
-                    pluginId, installFolder);
+                return Failure(PluginInstallFailureReason.DestinationUnavailable,
+                    "The interrupted uninstall could not restore its ownership receipt.", pending.PluginId);
             }
-
-            return Failure(PluginInstallFailureReason.DestinationUnavailable,
-                "The plugin files could not be deleted because they are in use or read-only.", pluginId);
         }
 
-        TryCleanupAfterUninstall(pluginId);
-        logger.LogInformation("Uninstalled catalog plugin {PluginId} version {Version}.", pluginId, receipt.Version);
-        return PluginInstallResult.Success(PluginInstallState.NotInstalled(pluginId));
+        if (!store.CanDeleteUninstallFolder(targetFolder))
+        {
+            if (string.Equals(targetFolder, uninstallFolder, StringComparison.OrdinalIgnoreCase) &&
+                !Directory.Exists(installFolder))
+            {
+                TryRestoreUninstallFolder(targetFolder, installFolder, pending.PluginId);
+            }
+
+            var state = store.TryReadReceipt(installFolder)?.ToState(pending) ?? PluginInstallState.From(pending);
+            return PluginInstallResult.Failure(PluginInstallFailureReason.DestinationUnavailable,
+                "The plugin files are still in use or read-only; the uninstall remains pending for retry.", state);
+        }
+
+        if (string.Equals(targetFolder, installFolder, StringComparison.OrdinalIgnoreCase))
+        {
+            // Both folders are siblings below PluginRoot, so this rename is atomic on the same volume and the
+            // plugin scanner never observes a partially deleted install folder.
+            try
+            {
+                uninstallFolder = store.MoveToUninstallFolder(pending.PluginId, installFolder);
+            }
+            catch (PluginInstallException exception)
+            {
+                var state = store.TryReadReceipt(installFolder)?.ToState(pending) ?? PluginInstallState.From(pending);
+                return PluginInstallResult.Failure(exception.Reason, exception.Message, state);
+            }
+        }
+        else
+        {
+            uninstallFolder = targetFolder;
+        }
+
+        if (!store.TryDeleteUninstallFolder(uninstallFolder))
+        {
+            if (Directory.Exists(uninstallFolder) && !store.HasReceipt(uninstallFolder))
+            {
+                store.WriteReceipt(uninstallFolder, expectedReceipt);
+            }
+
+            TryRestoreUninstallFolder(uninstallFolder, installFolder, pending.PluginId);
+
+            var state = store.TryReadReceipt(installFolder)?.ToState(pending) ?? PluginInstallState.From(pending);
+            return PluginInstallResult.Failure(PluginInstallFailureReason.DestinationUnavailable,
+                "The plugin files could not yet be deleted; the uninstall remains pending for retry.", state);
+        }
+
+        TryCleanupAfterUninstall(pending.PluginId);
+        logger.LogInformation("Uninstalled catalog plugin {PluginId} version {Version}.", pending.PluginId,
+            expectedReceipt.Version);
+        return PluginInstallResult.Success(PluginInstallState.NotInstalled(pending.PluginId));
+    }
+
+    private void TryRestoreUninstallFolder(string uninstallFolder, string installFolder, string pluginId)
+    {
+        try
+        {
+            if (!Directory.Exists(installFolder) && Directory.Exists(uninstallFolder))
+            {
+                Directory.Move(uninstallFolder, installFolder);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            logger.LogCritical(exception,
+                "Uninstall of plugin {PluginId} failed and its folder could not be restored; the pending marker was retained.",
+                pluginId);
+        }
     }
 
     // A staged update of a plugin that no longer exists must not activate on the next start, and the hidden
@@ -344,6 +487,7 @@ public sealed class PluginInstallService(
 
             store.DeletePending(pluginId);
             store.DeleteBackups(pluginId);
+            store.DeleteUninstallFolders(pluginId);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -402,6 +546,18 @@ public sealed class PluginInstallService(
         }
 
         var installFolder = store.GetInstallFolder(pluginId);
+        if (!PluginInstallLayout.IsValidPluginId(pending.PluginId) ||
+            !string.Equals(pending.PluginId, pluginId, StringComparison.OrdinalIgnoreCase))
+        {
+            return Failure(PluginInstallFailureReason.InvalidPluginId,
+                "The pending marker does not name a safe plugin folder.", pluginId);
+        }
+
+        if (pending.IsUninstall)
+        {
+            return ApplyPendingUninstall(pending, installFolder);
+        }
+
         try
         {
             if (!PluginInstallLayout.IsValidPluginId(pending.PluginId) ||

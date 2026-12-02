@@ -30,7 +30,12 @@ public sealed class PluginDocument
 
     public bool IsEnabled { get; set; } = true;
 
+    /// <summary>Whether the enabled state was explicitly saved, even before discovery.</summary>
+    public bool IsEnabledExplicitlySet { get; set; }
+
     public bool IsAvailable { get; set; } = true;
+
+    public bool IsHostIncompatible { get; set; }
 
     public DateTimeOffset LastDiscoveredAt { get; set; }
 }

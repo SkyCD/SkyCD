@@ -28,7 +28,9 @@ public partial class OptionsDialogViewModel
     private string pluginActionAlertMessage = string.Empty;
 
     [ObservableProperty] private bool isPluginUninstallConfirmationVisible;
-    [ObservableProperty] private bool isPluginActionBusy;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanToggleSelectedPlugin))]
+    private bool isPluginActionBusy;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPluginUninstallConfirmation))]
@@ -39,14 +41,17 @@ public partial class OptionsDialogViewModel
     public bool HasPluginUninstallConfirmation =>
         IsPluginUninstallConfirmationVisible && !string.IsNullOrWhiteSpace(PluginUninstallConfirmationPrompt);
 
-    /// <summary>Disable/Enable label of the selected installed plugin.</summary>
-    public string PluginPrimaryActionLabel => SelectedPlugin is { IsEnabled: true }
-        ? LocalizationService.Current.Get(TextKeys.PluginDisableAction)
-        : LocalizationService.Current.Get(TextKeys.PluginEnableAction);
+    public bool CanToggleSelectedPlugin => !IsPluginActionBusy && SelectedPlugin is { IsAvailable: true };
 
-    public string PluginPrimaryActionToolTip => SelectedPlugin is { IsEnabled: true }
-        ? LocalizationService.Current.Get(TextKeys.PluginEnabledActionToolTip)
-        : LocalizationService.Current.Get(TextKeys.PluginDisabledActionToolTip);
+    public string PluginPrimaryActionLabel => SelectedPlugin is { IsAvailable: false } plugin
+        ? plugin.AvailabilityLabel
+        : LocalizationService.Current.Get(SelectedPlugin is { IsEnabled: true }
+            ? TextKeys.PluginDisableAction : TextKeys.PluginEnableAction);
+
+    public string PluginPrimaryActionToolTip => SelectedPlugin is { IsAvailable: false } plugin
+        ? plugin.AvailabilityLabel
+        : LocalizationService.Current.Get(SelectedPlugin is { IsEnabled: true }
+            ? TextKeys.PluginEnabledActionToolTip : TextKeys.PluginDisabledActionToolTip);
 
     /// <summary>Attaches the uninstaller used by the dropdown action of both plugin panes.</summary>
     public void SetPluginUninstaller(IPluginPackageUninstaller uninstaller)
@@ -57,7 +62,7 @@ public partial class OptionsDialogViewModel
     [RelayCommand]
     private void ToggleSelectedPluginEnabled()
     {
-        if (SelectedPlugin is not { } plugin)
+        if (IsPluginActionBusy || SelectedPlugin is not { IsAvailable: true } plugin)
         {
             return;
         }
@@ -151,6 +156,7 @@ public partial class OptionsDialogViewModel
             item.ApplyResult(PluginInstallResult.Success(PluginInstallState.NotInstalled(pluginId)));
         }
 
+        RefreshFilteredMarketplacePlugins(keepSelection: true);
         OnPropertyChanged(nameof(HasAvailableMarketplaceUpdates));
         UpdateAllPluginsCommand.NotifyCanExecuteChanged();
 
@@ -200,6 +206,7 @@ public partial class OptionsDialogViewModel
     {
         OnPropertyChanged(nameof(PluginPrimaryActionLabel));
         OnPropertyChanged(nameof(PluginPrimaryActionToolTip));
+        OnPropertyChanged(nameof(CanToggleSelectedPlugin));
     }
 
     private void OnPluginActionSourceChanged(object? sender, PropertyChangedEventArgs e)

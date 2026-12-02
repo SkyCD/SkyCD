@@ -186,6 +186,41 @@ public sealed class PluginCatalogResolutionTests
             packages["SkyCD.Plugin.Linux"].Releases[0].Compatibility.Reason);
     }
 
+    [Theory]
+    [InlineData("win-x64", "win-arm64", false)]
+    [InlineData("win-arm64", "win-x64", false)]
+    [InlineData("osx-arm64", "osx-x64", false)]
+    [InlineData("linux-x64", "linux-arm64", false)]
+    [InlineData("linux-x64", "linux-musl-x64", false)]
+    [InlineData("win-x64", "win-x64", true)]
+    [InlineData("WIN-X64", "win-x64", true)]
+    [InlineData("win", "win-arm64", true)]
+    [InlineData("osx", "osx-x64", true)]
+    [InlineData("linux", "linux-musl-x64", true)]
+    [InlineData("linux", "win-x64", false)]
+    public async Task RuntimeSpecificPlatformsRequireAnExactMatch(string platform, string runtime, bool compatible)
+    {
+        var (catalog, feed) = PluginCatalogFixture.Create(options => options with { RuntimeIdentifier = runtime });
+        feed.Serve(PluginCatalogFixture.CatalogUrl, PluginCatalogFixture.Catalog(PluginCatalogFixture.SourceAUri));
+        feed.ServeNuGetFeed(PluginCatalogFixture.FeedA, PluginCatalogFixture.FeedABase,
+            ("SkyCD.Plugin.Native", ["1.0.0"]));
+        feed.Serve(PluginCatalogFixture.SourceAUri, PluginCatalogFixture.Manifest(PluginCatalogFixture.FeedA,
+            PluginCatalogFixture.Package("SkyCD.Plugin.Native",
+                PluginCatalogFixture.Release("1.0.0", platforms: PluginCatalogFixture.Platforms(platform)))));
+        using var _ = catalog;
+
+        var snapshot = (await catalog.GetCatalogAsync()).Snapshot;
+        var package = Assert.Single(snapshot.Packages);
+
+        Assert.Equal(compatible, package.BestRelease is not null);
+        Assert.Equal(compatible, snapshot.BestReleases.Count == 1);
+        if (!compatible)
+        {
+            Assert.Equal(PluginReleaseIncompatibility.PlatformMismatch,
+                Assert.Single(package.Releases).Compatibility.Reason);
+        }
+    }
+
     [Fact]
     public async Task ReleaseMissingFromTheFeedIsUnavailable()
     {
@@ -440,20 +475,25 @@ public sealed class PluginCatalogResolutionTests
             recovered.Snapshot.Packages.Select(static package => package.PackageId).Order(StringComparer.Ordinal));
     }
 
-    [Fact]
-    public async Task OfflineSourceFallsBackToLastKnownGoodAfterABootstrap()
+    [Theory]
+    [InlineData("https://plugin.test/project", "https://plugin.test/project")]
+    [InlineData("http://plugin.test/project", null)]
+    [InlineData(null, null)]
+    public async Task OfflineSourceFallsBackToLastKnownGoodAfterCatalogRead(string? projectUrl, string? expectedUrl)
     {
         var (catalog, feed) = PluginCatalogFixture.Create();
         feed.Serve(PluginCatalogFixture.CatalogUrl, PluginCatalogFixture.Catalog(PluginCatalogFixture.SourceAUri));
         feed.ServeNuGetFeed(PluginCatalogFixture.FeedA, PluginCatalogFixture.FeedABase,
             ("SkyCD.Plugin.A", ["1.0.0"]));
         feed.Serve(PluginCatalogFixture.SourceAUri, PluginCatalogFixture.Manifest(PluginCatalogFixture.FeedA,
-            PluginCatalogFixture.Package("SkyCD.Plugin.A", PluginCatalogFixture.Release("1.0.0"))));
+            PluginCatalogFixture.Package("SkyCD.Plugin.A", PluginCatalogFixture.Release("1.0.0"),
+                $$""" "displayName": "Fixture package", "projectUrl": {{System.Text.Json.JsonSerializer.Serialize(projectUrl)}} """)));
         using var _ = catalog;
 
-        var online = await catalog.BootstrapAsync();
-        Assert.Equal(PluginCompatibilityStatus.Compatible,
-            Assert.Single(online.Snapshot.Packages).BestRelease!.Compatibility.Status);
+        var online = await catalog.GetCatalogAsync();
+        var onlinePackage = Assert.Single(online.Snapshot.Packages);
+        Assert.Equal(PluginCompatibilityStatus.Compatible, onlinePackage.BestRelease!.Compatibility.Status);
+        Assert.Equal(expectedUrl, onlinePackage.ProjectUrl?.AbsoluteUri);
 
         feed.Remove(PluginCatalogFixture.SourceAUri);
         var offline = await catalog.RefreshAsync();
@@ -464,6 +504,7 @@ public sealed class PluginCatalogResolutionTests
         Assert.True(offline.Snapshot.HasTotalFailure);
         var package = Assert.Single(source.Packages);
         Assert.Equal("SkyCD.Plugin.A", package.PackageId);
+        Assert.Equal(expectedUrl, package.ProjectUrl?.AbsoluteUri);
         Assert.Equal(PluginCompatibilityStatus.Unknown, package.Releases[0].Compatibility.Status);
         Assert.Null(package.BestRelease);
         Assert.Empty(offline.Snapshot.BestReleases);
@@ -496,7 +537,47 @@ public sealed class PluginCatalogResolutionTests
     }
 
     [Fact]
-    public async Task OfflineWithoutBootstrapIsDistinguishableFromAnEmptyCatalog()
+    public async Task OfflineRefreshRetainsTheLatestCatalogAndConfiguredPublisher()
+    {
+        var (catalog, feed) = PluginCatalogFixture.Create();
+        using var _ = catalog;
+        await catalog.UpdateRepositorySourcesAsync([new Uri(PluginCatalogFixture.SourceBUri)]);
+        feed.Serve(PluginCatalogFixture.CatalogUrl, PluginCatalogFixture.Catalog());
+        feed.ServeNuGetFeed(PluginCatalogFixture.FeedB, PluginCatalogFixture.FeedBBase,
+            ("SkyCD.Plugin.B", ["1.0.0", "2.0.0"]));
+        feed.Serve(PluginCatalogFixture.SourceBUri, PluginCatalogFixture.Manifest(PluginCatalogFixture.FeedB,
+            PluginCatalogFixture.Package("SkyCD.Plugin.B", PluginCatalogFixture.Release("1.0.0"))));
+        Assert.Single((await catalog.GetCatalogAsync()).Snapshot.Packages);
+
+        feed.Serve(PluginCatalogFixture.CatalogUrl, PluginCatalogFixture.Catalog(PluginCatalogFixture.SourceAUri));
+        feed.ServeNuGetFeed(PluginCatalogFixture.FeedA, PluginCatalogFixture.FeedABase,
+            ("SkyCD.Plugin.A", ["1.0.0"]));
+        feed.Serve(PluginCatalogFixture.SourceAUri, PluginCatalogFixture.Manifest(PluginCatalogFixture.FeedA,
+            PluginCatalogFixture.Package("SkyCD.Plugin.A", PluginCatalogFixture.Release("1.0.0"))));
+        feed.Serve(PluginCatalogFixture.SourceBUri, PluginCatalogFixture.Manifest(PluginCatalogFixture.FeedB,
+            PluginCatalogFixture.Package("SkyCD.Plugin.B", PluginCatalogFixture.Release("2.0.0"))));
+        Assert.Equal(2, (await catalog.RefreshAsync()).Snapshot.Packages.Count);
+
+        feed.Serve(PluginCatalogFixture.CatalogUrl, "{}", HttpStatusCode.ServiceUnavailable);
+        feed.Serve(PluginCatalogFixture.SourceAUri, "{}", HttpStatusCode.ServiceUnavailable);
+        feed.Serve(PluginCatalogFixture.SourceBUri, "{}", HttpStatusCode.ServiceUnavailable);
+        var offline = await catalog.RefreshAsync();
+
+        Assert.Equal(PluginCatalogStatus.Offline, offline.Snapshot.CatalogStatus);
+        Assert.Equal(2, offline.Snapshot.Sources.Count);
+        Assert.All(offline.Snapshot.Sources, source =>
+        {
+            Assert.Equal(PluginSourceStatus.Offline, source.Status);
+            Assert.True(source.IsStale);
+        });
+        Assert.Equal(2, offline.Snapshot.Packages.Count);
+        var configuredPackage = Assert.Single(offline.Snapshot.FindPackages("SkyCD.Plugin.B"));
+        Assert.Equal("2.0.0", Assert.Single(configuredPackage.Releases).Version.Normalized);
+        Assert.Empty(offline.Snapshot.BestReleases);
+    }
+
+    [Fact]
+    public async Task OfflineOnFirstLoadIsDistinguishableFromAnEmptyCatalog()
     {
         var (catalog, feed) = PluginCatalogFixture.Create();
         feed.Fail(PluginCatalogFixture.CatalogUrl);

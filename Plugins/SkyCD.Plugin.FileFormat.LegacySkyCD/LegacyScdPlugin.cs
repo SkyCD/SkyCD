@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -25,12 +26,12 @@ public sealed class LegacyScdPlugin : IFileFormatPluginCapability, IDataLossAwar
     public bool PreservesCatalogScope => false;
 
     public FileFormatDataLossAssessment AssessDataLoss(FileFormatDataLossRequest request) =>
-        new(FileFormatDataLossAssessmentBuilder.AssessEntries(request,
-            FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Size));
+        LegacyTextDataLoss.Assess(request);
 
     public async Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             using var buffered = new MemoryStream();
@@ -53,6 +54,7 @@ public sealed class LegacyScdPlugin : IFileFormatPluginCapability, IDataLossAwar
 
             while ((line = await reader.ReadLineAsync(cancellationToken)) is not null)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 processed++;
                 if (LegacyCatalogLine.IsIgnored(line))
                 {
@@ -62,7 +64,7 @@ public sealed class LegacyScdPlugin : IFileFormatPluginCapability, IDataLossAwar
                 if (line.Contains('\0'))
                     throw new InvalidLegacyScdBinaryException("unrecognized binary header");
 
-                var parsed = LegacyCatalogLine.Parse(line.Trim());
+                var parsed = LegacyCatalogLine.ParseTextRecord(line.Trim());
                 catalog.Entries.Add(new LegacyScdEntry
                 {
                     Path = parsed.Path,
@@ -76,7 +78,7 @@ public sealed class LegacyScdPlugin : IFileFormatPluginCapability, IDataLossAwar
             request.Progress?.Report(100);
             return new FileFormatReadResult { Success = true, Payload = catalog };
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             return new FileFormatReadResult { Success = false, Error = exception.Message };
         }
@@ -85,14 +87,19 @@ public sealed class LegacyScdPlugin : IFileFormatPluginCapability, IDataLossAwar
     public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
         CancellationToken cancellationToken = default)
     {
-        var catalog = ResolveCatalog(request.Payload);
-        if (catalog is null)
-        {
-            return new FileFormatWriteResult { Success = false, Error = "Payload must be LegacyScdCatalog." };
-        }
-
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
+            var catalog = ResolveCatalog(request.Payload);
+            if (catalog is null)
+            {
+                return new FileFormatWriteResult { Success = false, Error = "Payload must be LegacyScdCatalog." };
+            }
+
+            LegacyCatalogLine.ValidateForWrite(
+                catalog.Entries.Select(entry => (entry.Path, entry.SizeBytes)), cancellationToken,
+                rejectNullCharacters: true);
+
             using var writer = new StreamWriter(request.Target, Encoding.UTF8, leaveOpen: true);
             for (var i = 0; i < catalog.Entries.Count; i++)
             {
@@ -106,7 +113,7 @@ public sealed class LegacyScdPlugin : IFileFormatPluginCapability, IDataLossAwar
             request.Progress?.Report(100);
             return new FileFormatWriteResult { Success = true };
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             return new FileFormatWriteResult { Success = false, Error = exception.Message };
         }

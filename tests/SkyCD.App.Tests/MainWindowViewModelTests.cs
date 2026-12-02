@@ -24,6 +24,25 @@ public class MainWindowViewModelTests
     private readonly MenuHotKeyConverter gestureConverter = new();
 
     [Fact]
+    public void Constructor_PreservesFoldersWithCaseDistinctIds()
+    {
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(
+        [
+            new CatalogDocument { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "Folder", Name = "First", ParentId = "library", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "folder", Name = "Second", ParentId = "library", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "nested", Name = "second-child.txt", ParentId = "folder", Type = CatalogDocumentType.File }
+        ]);
+
+        var children = vm.TreeNodes.Single().Children;
+        vm.SelectedTreeNode = children.Single(node => node.Key == "Folder");
+        Assert.Empty(vm.BrowserItems);
+
+        vm.SelectedTreeNode = children.Single(node => node.Key == "folder");
+        Assert.Equal("nested", Assert.Single(vm.BrowserItems).Id);
+    }
+
+    [Fact]
     public void Constructor_InitializesLegacyShellDefaults()
     {
         var vm = CreateViewModel();
@@ -296,6 +315,50 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
+    public void SortByColumnCommand_PreservesTheSelectedIdWhenNamesDifferOnlyByCase()
+    {
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(
+        [
+            new CatalogDocument { Id = "root", Name = "Root", Type = CatalogDocumentType.Folder },
+            new CatalogDocument
+            {
+                Id = "large", Name = "Report.txt", ParentId = "root", Type = CatalogDocumentType.File, Size = 30
+            },
+            new CatalogDocument
+            {
+                Id = "small", Name = "report.txt", ParentId = "root", Type = CatalogDocumentType.File, Size = 10
+            }
+        ]);
+        vm.SelectedBrowserItem = vm.BrowserItems.Single(item => item.Id == "large");
+
+        vm.SortByColumnCommand.Execute(DetailsColumnsCatalog.SizeId);
+
+        Assert.Equal(["small", "large"], vm.BrowserItems.Select(item => item.Id));
+        Assert.Same(vm.BrowserItems[1], vm.SelectedBrowserItem);
+        Assert.Same(vm.BrowserItems[1], Assert.Single(vm.SelectedBrowserItems.Cast<CatalogDocument>()));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SortingPreservesAllSelectedEntries(bool useColumnHeader)
+    {
+        using var vm = CreateViewModel();
+        vm.SelectedTreeNode = vm.TreeNodes.Single().Children.Single(node => node.Key == "movies");
+        var selected = vm.BrowserItems.Reverse().ToList();
+        Assert.Equal(2, selected.Count);
+        vm.SelectedBrowserItems = selected;
+        var command = useColumnHeader ? vm.SortByColumnCommand : vm.SetSortModeCommand;
+
+        command.Execute(DetailsColumnsCatalog.SizeId);
+
+        var restoredSelection = vm.SelectedBrowserItems.Cast<CatalogDocument>().ToArray();
+        Assert.Equal(selected.Select(item => item.Id), restoredSelection.Select(item => item.Id));
+        Assert.Same(restoredSelection[0], vm.SelectedBrowserItem);
+        Assert.All(restoredSelection, item => Assert.Same(vm.BrowserItems.Single(row => row.Id == item.Id), item));
+    }
+
+    [Fact]
     public void BrowserItems_UseNaturalNameOrderWithFoldersFirst()
     {
         var vm = MainWindowViewModel.CreateForInMemoryCatalog(
@@ -510,13 +573,78 @@ public class MainWindowViewModelTests
             vm.SelectedBrowserItem = item;
 
             // Copy command targets selection
-            vm.CopyCommand.Execute(null);
+            vm.CopyCommand.Execute(ActivePane.Browser);
             Assert.Same(item, vm.ClipboardItem);
 
             // Delete command targets selection
             await vm.DeleteItemCommand.ExecuteAsync(null);
             Assert.DoesNotContain(vm.BrowserItems, doc => doc.Name == item.Name);
         }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TreeContextMenu_CopyTargetsTheSelectedFolder(bool hasBrowserSelection)
+    {
+        using var vm = CreateViewModel();
+        var movies = vm.TreeNodes[0].Children.Single(node => node.Key == "movies");
+        vm.SelectedTreeNode = movies;
+        vm.SelectedBrowserItem = hasBrowserSelection ? vm.BrowserItems.First() : null;
+        var copy = Assert.Single(vm.TreeContextMenuItems, item => ReferenceEquals(item.Command, vm.CopyCommand));
+
+        Assert.True(copy.Command!.CanExecute(copy.CommandParameter));
+        copy.Command.Execute(copy.CommandParameter);
+
+        Assert.Equal(movies.Key, vm.ClipboardItem?.Id);
+        Assert.Equal(LocalizationService.Current.Format(TextKeys.Copied, movies.Title), vm.StatusText);
+    }
+
+    [Fact]
+    public void Cut_UpdatesTheClipboardWithoutChangingTheCatalog()
+    {
+        using var vm = CreateViewModel();
+        var movies = vm.TreeNodes[0].Children.Single(node => node.Key == "movies");
+        vm.SelectedTreeNode = movies;
+        var source = vm.BrowserItems.Single(item => item.Id == "arrival");
+        vm.SelectedBrowserItem = source;
+
+        vm.CutCommand.Execute(null);
+
+        Assert.Same(source, vm.ClipboardItem);
+        Assert.Contains(source, vm.BrowserItems);
+        Assert.False(vm.IsDirtyDocument);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void TreeContextMenu_PasteReportsNoEditAndPreservesDirtyState(bool cut, bool alreadyDirty)
+    {
+        using var vm = CreateViewModel();
+        var movies = vm.TreeNodes[0].Children.Single(node => node.Key == "movies");
+        var music = vm.TreeNodes[0].Children.Single(node => node.Key == "music");
+        vm.SelectedTreeNode = movies;
+        var source = vm.BrowserItems.Single(item => item.Id == "arrival");
+        vm.SelectedBrowserItem = source;
+        if (cut)
+            vm.CutCommand.Execute(null);
+        else
+            vm.CopyCommand.Execute(null);
+
+        vm.IsDirtyDocument = alreadyDirty;
+        vm.SelectedTreeNode = music;
+        var paste = Assert.Single(vm.TreeContextMenuItems, item => ReferenceEquals(item.Command, vm.PasteCommand));
+        Assert.True(paste.Command!.CanExecute(paste.CommandParameter));
+
+        paste.Command.Execute(paste.CommandParameter);
+
+        Assert.Equal(alreadyDirty, vm.IsDirtyDocument);
+        Assert.Equal(LocalizationService.Current.Get(TextKeys.PasteUnavailable), vm.StatusText);
+        Assert.DoesNotContain(vm.BrowserItems, item => item.Name == source.Name);
+        vm.SelectedTreeNode = movies;
+        Assert.Contains(vm.BrowserItems, item => item.Id == source.Id);
     }
 
     [Fact]
@@ -533,6 +661,24 @@ public class MainWindowViewModelTests
         vm.CollapseSelectionCommand.Execute("tree");
         Assert.False(moviesNode.IsExpanded);
         Assert.Equal("movies", vm.SelectedTreeNode?.Key);
+    }
+
+    [Fact]
+    public void ExpansionMenuCommands_OnlyAppearForTreeNodesWithChildren()
+    {
+        using var vm = CreateViewModel();
+        var root = Assert.Single(vm.TreeNodes);
+        vm.SelectedTreeNode = root;
+
+        Assert.Contains(vm.TreeContextMenuItems, item => item.Command == vm.ExpandSelectionCommand);
+        Assert.Contains(vm.TreeContextMenuItems, item => item.Command == vm.CollapseSelectionCommand);
+        Assert.DoesNotContain(vm.BrowserContextMenuItems, item =>
+            item.Command == vm.ExpandSelectionCommand || item.Command == vm.CollapseSelectionCommand);
+
+        root.Children.Clear();
+
+        Assert.DoesNotContain(vm.TreeContextMenuItems, item =>
+            item.Command == vm.ExpandSelectionCommand || item.Command == vm.CollapseSelectionCommand);
     }
 
     [Fact]
@@ -1560,7 +1706,7 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
-    public void MenuItems_WithShortcut_SetBothHotKeyAndInputGesture()
+    public void MenuItems_WithShortcut_DisplayGestureAndRegisterItUnlessWindowHandlesIt()
     {
         var vm = CreateViewModel();
 
@@ -1569,12 +1715,22 @@ public class MainWindowViewModelTests
             .ToList();
 
         Assert.NotEmpty(shortcutItems);
-        // The menu theme binds HotKey (registers the key binding) and InputGesture (renders the
-        // shortcut text); an item declaring only one of them either does nothing or shows nothing.
+        var treeCopy = Assert.Single(vm.TreeContextMenuItems, item => ReferenceEquals(item.Command, vm.CopyCommand));
+        var treePaste = Assert.Single(vm.TreeContextMenuItems, item => ReferenceEquals(item.Command, vm.PasteCommand));
+        Assert.Equal("Ctrl+C", treeCopy.InputGesture);
+        Assert.Equal("Ctrl+V", treePaste.InputGesture);
+        Assert.Null(treeCopy.HotKey);
+        Assert.Null(treePaste.HotKey);
+
+        // The window routes these two clipboard shortcuts according to focus.
         Assert.All(shortcutItems, item =>
         {
-            Assert.Equal(item.InputGesture, item.HotKey);
-            Assert.IsType<KeyGesture>(gestureConverter.Convert(item.HotKey, typeof(KeyGesture), null, CultureInfo.InvariantCulture));
+            if (!ReferenceEquals(item, treeCopy) && !ReferenceEquals(item, treePaste))
+            {
+                Assert.Equal(item.InputGesture, item.HotKey);
+            }
+
+            Assert.IsType<KeyGesture>(gestureConverter.Convert(item.InputGesture, typeof(KeyGesture), null, CultureInfo.InvariantCulture));
         });
     }
 

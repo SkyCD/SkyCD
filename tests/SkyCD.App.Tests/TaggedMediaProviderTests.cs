@@ -10,21 +10,64 @@ namespace SkyCD.App.Tests;
 public sealed class TaggedMediaProviderTests
 {
     [Theory]
-    [InlineData(1, true)]
-    [InlineData(2, false)]
-    public async Task OpenLibraryAcceptsUniquelyIdentifiedBook(int hits, bool accepted)
+    [InlineData("9780140328721", "9780140328721", 1, true)]
+    [InlineData("9780140328721", "9780140328721", 2, false)]
+    [InlineData("0140328726", "9780140328721", 1, true)]
+    [InlineData("9780140328721", "0140328726", 1, true)]
+    [InlineData("0-8044-2957-x", "9780804429573", 1, true)]
+    [InlineData("0140328725", "9780140328721", 1, false)]
+    [InlineData("0140328726", "9790140328720", 1, false)]
+    [InlineData("9790140328720", "9790140328720", 1, true)]
+    public async Task OpenLibraryAcceptsUniquelyIdentifiedBook(string queryIsbn, string listedIsbn, int hits,
+        bool accepted)
     {
-        const string first = """
-            {"key":"/works/OL1W","title":"Matilda","author_name":["Roald Dahl"],"isbn":["9780140328721"]}
+        var first = $$"""
+            {"key":"/works/OL1W","title":"Fantastic Mr. Fox","author_name":["Roald Dahl"],"isbn":["{{listedIsbn}}"]}
             """;
-        const string second = """
-            {"key":"/works/OL2W","title":"Matilda","author_name":["Roald Dahl"],"isbn":["9780140328721"]}
-            """;
+        var second = first.Replace("/works/OL1W", "/works/OL2W", System.StringComparison.Ordinal);
         var rows = hits == 1 ? first : first + "," + second;
         var provider = new OpenLibraryMetadataPlugin(new StubFetcher($$"""{"numFound":{{hits}},"docs":[{{rows}}]}"""));
 
         var result = await provider.FetchAsync(new OnlineMetadataRequest(
-            """{"Identifier":"9780140328721"}""", null, "en"), CancellationToken.None);
+            $$"""{"Identifier":"{{queryIsbn}}"}""", null, "en"), CancellationToken.None);
+
+        Assert.Equal(accepted, result.Succeeded);
+        if (accepted)
+        {
+            Assert.Equal(13, result.Facts["ISBN"].Length);
+        }
+    }
+
+    [Theory]
+    [InlineData("Alice", """["Alice","Bob"]""", false)]
+    [InlineData("Alice", """["Alice"]""", true)]
+    [InlineData("Alice; Bob", """["Bob"," alice "]""", true)]
+    [InlineData("Alice; Alice; Bob", """["Alice","Bob","Bob"]""", false)]
+    public async Task OpenLibraryRequiresTheCompleteAuthorshipForTitleSearch(
+        string taggedAuthors, string returnedAuthorsJson, bool accepted)
+    {
+        var provider = new OpenLibraryMetadataPlugin(new StubFetcher($$"""
+            {"numFound":1,"docs":[{"key":"/works/OL2W","title":"Example","author_name":{{returnedAuthorsJson}}}]}
+            """));
+        var result = await provider.FetchAsync(new OnlineMetadataRequest(
+            $$"""{"Title":"Example","Creator":"{{taggedAuthors}}"}""", null, "en"), CancellationToken.None);
+
+        Assert.Equal(accepted, result.Succeeded);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task OpenLibraryRequiresAnExactSearchHitCount(bool numFoundExact, bool accepted)
+    {
+        var provider = new OpenLibraryMetadataPlugin(new StubFetcher($$"""
+            {"numFound":1,"numFoundExact":{{numFoundExact.ToString().ToLowerInvariant()}},"start":0,"docs":[
+              {"key":"/works/OL1W","title":"Example","author_name":["Alice"]}
+            ]}
+            """));
+
+        var result = await provider.FetchAsync(new OnlineMetadataRequest(
+            "{\"Title\":\"Example\",\"Creator\":\"Alice\"}", null, "en"), CancellationToken.None);
 
         Assert.Equal(accepted, result.Succeeded);
     }

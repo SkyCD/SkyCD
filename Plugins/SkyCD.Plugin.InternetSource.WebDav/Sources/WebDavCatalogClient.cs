@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Threading;
@@ -51,7 +52,7 @@ public sealed class WebDavCatalogConnector : IRemoteCatalogConnector
     /// <summary>HTTP paths are case-sensitive; the server defines the casing.</summary>
     public StringComparer PathComparer => StringComparer.Ordinal;
 
-    public string NormalizePath(string? path) => FtpPath.Normalize(path);
+    public string NormalizePath(string? path) => FtpPath.NormalizeSlashSeparated(path);
 
     public bool CanConfirmCredentials(RemoteCredentials credentials) =>
         credentials.Anonymous ||
@@ -89,7 +90,7 @@ public sealed class WebDavCatalogConnector : IRemoteCatalogConnector
     /// <summary>Builds the absolute request URI of a collection; the trailing slash keeps relative hrefs resolvable.</summary>
     internal static Uri RequestUri(RemoteLocation location, string path)
     {
-        var normalized = FtpPath.Normalize(path);
+        var normalized = FtpPath.NormalizeSlashSeparated(path);
         var builder = new UriBuilder(
             string.Equals(location.Scheme, "webdavs", StringComparison.OrdinalIgnoreCase)
                 ? Uri.UriSchemeHttps
@@ -110,7 +111,7 @@ public sealed class WebDavCatalogConnector : IRemoteCatalogConnector
         ResolveCredentials(credentials);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var responseUriHandler = new WebDavResponseUriHandler(handler ?? CreateHttpHandler(credentials));
+        var responseUriHandler = new WebDavResponseUriHandler(handler ?? CreateHttpHandler(location, credentials));
         var client = new WebDavClient(new HttpClient(responseUriHandler, disposeHandler: handler is null)
         {
             Timeout = TimeSpan.FromSeconds(RequestTimeoutSeconds),
@@ -156,7 +157,7 @@ public sealed class WebDavCatalogConnector : IRemoteCatalogConnector
         return new WebDavRemoteSession(client, responseUriHandler, location, cancellationToken);
     }
 
-    private HttpClientHandler CreateHttpHandler(RemoteCredentials credentials)
+    private HttpClientHandler CreateHttpHandler(RemoteLocation location, RemoteCredentials credentials)
     {
         var httpHandler = new HttpClientHandler
         {
@@ -164,10 +165,16 @@ public sealed class WebDavCatalogConnector : IRemoteCatalogConnector
         };
         if (!credentials.Anonymous)
         {
-            // HttpClientHandler negotiates Basic or Digest from the server's WWW-Authenticate
-            // challenge; anonymous access sends no Authorization header.
+            // A URI-scoped cache lets the HTTP handler answer challenges after a redirect on this origin.
             var resolved = ResolveCredentials(credentials);
-            httpHandler.Credentials = new NetworkCredential(resolved.Username, resolved.Password);
+            var origin = RequestUri(location, "/");
+            var credential = new NetworkCredential(resolved.Username, resolved.Password);
+            var cache = new CredentialCache();
+            cache.Add(origin, "Basic", credential);
+            cache.Add(origin, "Digest", credential);
+            cache.Add(origin, "Negotiate", credential);
+            cache.Add(origin, "NTLM", credential);
+            httpHandler.Credentials = cache;
         }
 
         return httpHandler;
@@ -260,11 +267,12 @@ internal sealed class WebDavRemoteSession : IRemoteCatalogSession
 
     public IReadOnlyList<RemoteEntry> ListDirectory(string path)
     {
-        var normalized = FtpPath.Normalize(path);
+        var normalized = FtpPath.NormalizeSlashSeparated(path);
         cancellationToken.ThrowIfCancellationRequested();
 
         var requestUri = WebDavCatalogConnector.RequestUri(location, normalized);
         Uri responseUri;
+        IReadOnlySet<string> failedResourceHrefs;
         PropfindResponse response;
         try
         {
@@ -278,6 +286,7 @@ internal sealed class WebDavRemoteSession : IRemoteCatalogSession
                     CancellationToken = cancellationToken,
                 }).GetAwaiter().GetResult();
                 responseUri = responseUriHandler.ResponseUri ?? requestUri;
+                failedResourceHrefs = responseUriHandler.FailedResourceHrefs;
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -302,8 +311,11 @@ internal sealed class WebDavRemoteSession : IRemoteCatalogSession
 
         var responsePath = responseUri.AbsolutePath == requestUri.AbsolutePath
             ? normalized
-            : Uri.UnescapeDataString(responseUri.AbsolutePath);
-        return WebDavRemoteListingMapper.Map(response.Resources, responsePath, responseUri);
+            : WebDavRemoteListingMapper.DecodePath(responseUri)
+                ?? throw WebDavCatalogConnector.MalformedListing(normalized, location);
+        var successfulResources = response.Resources.Where(resource =>
+            resource?.Uri is not { } href || !failedResourceHrefs.Contains(href.Trim()));
+        return WebDavRemoteListingMapper.Map(successfulResources, responsePath, responseUri);
     }
 
     public void Dispose() => client.Dispose();

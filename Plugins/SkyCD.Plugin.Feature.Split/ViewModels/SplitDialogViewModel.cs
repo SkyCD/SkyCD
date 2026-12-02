@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Threading;
@@ -62,6 +63,8 @@ public sealed partial class SplitDialogViewModel : ObservableObject
     /// <summary>Raised when the parts are written and the dialog can close.</summary>
     public event Action? CloseRequested;
 
+    internal event Action<string>? ValidationFailed;
+
     [ObservableProperty] private string outputFolder;
     [ObservableProperty] private string fileNamePattern;
     [ObservableProperty] private SplitFormatOption? selectedSplitFormat;
@@ -70,18 +73,20 @@ public sealed partial class SplitDialogViewModel : ObservableObject
     [ObservableProperty] private string partSizeUnit = "MB";
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SplitCommand))]
     private bool isBusy;
+    [ObservableProperty] private bool isPlanning;
     [ObservableProperty] private int progressPercent;
     [ObservableProperty] private string statusText = string.Empty;
     [ObservableProperty] private string errorText = string.Empty;
+    [ObservableProperty] private (string Field, string Message)? fieldValidation;
 
     [ObservableProperty] private bool isOutputStep;
 
     [RelayCommand]
     private void Next()
     {
-        if (!TryLimits(out _, out _, out var failure))
+        if (!TryLimits(out _, out _, out var failure, out var field))
         {
-            ErrorText = failure;
+            ReportValidation(failure, field);
             return;
         }
 
@@ -107,33 +112,58 @@ public sealed partial class SplitDialogViewModel : ObservableObject
         OutcomeMessage = null;
         if (SelectedSplitFormat is not { } format)
         {
-            ErrorText = LocalizationService.Current.Get(SplitKeys.NoWritableFormat);
+            ReportValidation(LocalizationService.Current.Get(SplitKeys.NoWritableFormat), nameof(SelectedSplitFormat));
             return;
         }
 
-        if (!TryBuildRequest(format, out var request, out var failure))
+        if (!TryBuildRequest(format, out var request, out var failure, out var field))
         {
-            ErrorText = failure;
+            ReportValidation(failure, field);
             return;
         }
 
         using var cancellation = new CancellationTokenSource();
         runCancellation = cancellation;
         IsBusy = true;
+        IsPlanning = true;
         ProgressPercent = 0;
-        var progress = new Progress<SplitProgress>(Report);
+        StatusText = LocalizationService.Current.Get(SplitKeys.Planning);
+        IProgress<SplitProgress> progress = SynchronizationContext.Current is null
+            ? new InlineProgress(Report)
+            : new Progress<SplitProgress>(update =>
+            {
+                if (ReferenceEquals(runCancellation, cancellation))
+                {
+                    Report(update);
+                }
+            });
         try
         {
             var result = await Task.Run(() =>
                 runSplitAsync(request, progress, cancellation.Token), cancellation.Token).ConfigureAwait(true);
             ProgressPercent = 100;
             OutcomeMessage = LocalizationService.Current.Format(SplitKeys.Outcome,
-                SourceName, EntryCount, result.Parts.Count, request.OutputFolder);
+                SourceName, result.TotalEntries, result.Parts.Count, request.OutputFolder);
             StatusText = OutcomeMessage;
         }
         catch (OperationCanceledException)
         {
             StatusText = LocalizationService.Current.Get(SplitKeys.Cancelled);
+            return;
+        }
+        catch (SplitOutputConflictException exception)
+        {
+            StatusText = LocalizationService.Current.Get(SplitKeys.Failed);
+            ReportValidation(LocalizationService.Current.Format(SplitKeys.OutputConflict, exception.TargetPath),
+                nameof(FileNamePattern));
+            return;
+        }
+        catch (Exception exception) when (exception is SplitOutputFolderException or UnauthorizedAccessException
+            or DirectoryNotFoundException or PathTooLongException)
+        {
+            StatusText = LocalizationService.Current.Get(SplitKeys.Failed);
+            ReportValidation(LocalizationService.Current.Format(SplitKeys.OutputFolderUnavailable, request.OutputFolder),
+                nameof(OutputFolder));
             return;
         }
         catch (Exception exception)
@@ -145,6 +175,7 @@ public sealed partial class SplitDialogViewModel : ObservableObject
         finally
         {
             runCancellation = null;
+            IsPlanning = false;
             IsBusy = false;
         }
 
@@ -166,19 +197,83 @@ public sealed partial class SplitDialogViewModel : ObservableObject
 
     private void Report(SplitProgress progress)
     {
+        IsPlanning = false;
         ProgressPercent = progress.Percent;
         StatusText = LocalizationService.Current.Format(SplitKeys.ProgressStatus,
             progress.PartsWritten, progress.TotalParts, progress.EntriesWritten, progress.TotalEntries);
     }
 
-    private bool TryBuildRequest(SplitFormatOption format, out SplitRequest request, out string failure)
+    private sealed class InlineProgress(Action<SplitProgress> report) : IProgress<SplitProgress>
+    {
+        public void Report(SplitProgress value) => report(value);
+    }
+
+    private void ReportValidation(string message, string field)
+    {
+        ErrorText = message;
+        FieldValidation = (field, message);
+        ValidationFailed?.Invoke(field);
+    }
+
+    internal async Task ChooseOutputFolderAsync(Func<Task<(bool Selected, string? Path)>> chooseFolder)
+    {
+        try
+        {
+            var (selected, path) = await chooseFolder();
+            if (!selected)
+            {
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                ReportValidation(LocalizationService.Current.Get(SplitKeys.FolderPickerNotLocal), nameof(OutputFolder));
+                return;
+            }
+
+            OutputFolder = path;
+            ErrorText = string.Empty;
+        }
+        catch (OperationCanceledException)
+        {
+            // Canceling the picker leaves the current selection unchanged.
+        }
+        catch (Exception)
+        {
+            ReportValidation(LocalizationService.Current.Get(SplitKeys.FolderPickerUnavailable), nameof(OutputFolder));
+        }
+    }
+
+    partial void OnErrorTextChanged(string value)
+    {
+        if (FieldValidation is { } validation && validation.Message != value)
+        {
+            FieldValidation = null;
+        }
+    }
+
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        if (FieldValidation is { } validation &&
+            (e.PropertyName == validation.Field ||
+                (e.PropertyName is nameof(PartSize) or nameof(PartSizeUnit) &&
+                    validation.Field is nameof(PartSize) or nameof(PartSizeUnit))))
+        {
+            ErrorText = string.Empty;
+        }
+
+        base.OnPropertyChanged(e);
+    }
+
+    private bool TryBuildRequest(SplitFormatOption format, out SplitRequest request, out string failure, out string field)
     {
         request = null!;
-        if (!TryLimits(out var entries, out var bytes, out failure))
+        if (!TryLimits(out var entries, out var bytes, out failure, out field))
         {
             return false;
         }
 
+        field = nameof(OutputFolder);
         var folder = OutputFolder.Trim();
         if (folder.Length == 0)
         {
@@ -186,14 +281,31 @@ public sealed partial class SplitDialogViewModel : ObservableObject
             return false;
         }
 
+        try
+        {
+            folder = Path.GetFullPath(folder);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            failure = LocalizationService.Current.Get(SplitKeys.OutputFolderInvalid);
+            return false;
+        }
+
+        if (File.Exists(folder))
+        {
+            failure = LocalizationService.Current.Get(SplitKeys.OutputFolderInvalid);
+            return false;
+        }
+
+        field = nameof(FileNamePattern);
         string pattern;
         try
         {
             pattern = SplitPattern.Normalize(FileNamePattern);
         }
-        catch (SplitPatternException exception)
+        catch (SplitPatternException)
         {
-            failure = exception.Message;
+            failure = LocalizationService.Current.Get(SplitKeys.PatternInvalid);
             return false;
         }
 
@@ -217,10 +329,11 @@ public sealed partial class SplitDialogViewModel : ObservableObject
         return true;
     }
 
-    private bool TryLimits(out int entries, out long bytes, out string failure)
+    private bool TryLimits(out int entries, out long bytes, out string failure, out string field)
     {
         entries = 0;
         bytes = 0;
+        field = nameof(EntriesPerPart);
         var entryText = EntriesPerPart.Trim();
         if (entryText.Length == 0
             || !int.TryParse(entryText, NumberStyles.Integer, CultureInfo.InvariantCulture, out entries)
@@ -232,6 +345,7 @@ public sealed partial class SplitDialogViewModel : ObservableObject
             return false;
         }
 
+        field = nameof(PartSize);
         var sizeText = PartSize.Trim();
         if (sizeText.Length == 0)
         {
@@ -239,7 +353,8 @@ public sealed partial class SplitDialogViewModel : ObservableObject
             return true;
         }
 
-        if (!double.TryParse(sizeText, NumberStyles.Float, CultureInfo.InvariantCulture, out var size) || size <= 0)
+        if (!double.TryParse(sizeText, NumberStyles.Float, CultureInfo.CurrentCulture, out var size)
+            || !double.IsFinite(size) || size <= 0)
         {
             failure = LocalizationService.Current.Format(SplitKeys.SizeInvalid, sizeText);
             return false;
@@ -255,6 +370,7 @@ public sealed partial class SplitDialogViewModel : ObservableObject
         };
         if (multiplier == 0)
         {
+            field = nameof(PartSizeUnit);
             failure = LocalizationService.Current.Get(SplitKeys.SizeUnitRequired);
             return false;
         }

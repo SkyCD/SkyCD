@@ -10,13 +10,13 @@ using SkyCD.Cli.Execution;
 using SkyCD.Cli.Extensions;
 using SkyCD.Cli.Exceptions;
 using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.Cli;
 
 namespace SkyCD.Cli.Console.Plugins;
 
-[Command("list", Description = "List installed plugins, their capabilities, supported formats, and available CLI commands.")]
+[Command("list", Description = "List installed plugins, their capabilities, supported formats, and available CLI commands.",
+    Usage = "%AppName% %CmdPath% [--json]")]
 internal sealed class PluginsListSubcommand : ICliPluginCapability
 {
     [DefaultCommand]
@@ -30,17 +30,17 @@ internal sealed class PluginsListSubcommand : ICliPluginCapability
             context.Host.JsonOptions,
             context.Registry,
             context.FileFormatManager,
-            context.DiscoveredPlugins,
+            context.PluginInventory,
             context.PluginDirectory);
     }
 
-    private static async Task<CliExitCodes> ExecutePluginsListAsync(
+    internal static async Task<CliExitCodes> ExecutePluginsListAsync(
         TextWriter stdout,
         bool jsonOutput,
         JsonSerializerOptions jsonOptions,
         CliContributionRegistry registry,
         FileFormatManager fileFormatManager,
-        IReadOnlyList<DiscoveredPlugin> discoveredPlugins,
+        IReadOnlyList<CliPluginInventoryEntry> pluginInventory,
         string? pluginDirectory)
     {
         var availableFormatIds = fileFormatManager.GetOpenFormats()
@@ -49,32 +49,21 @@ internal sealed class PluginsListSubcommand : ICliPluginCapability
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var formatsByPlugin = discoveredPlugins
-            .ToDictionary(
-                static plugin => plugin.Id,
-                plugin => plugin.Capabilities
-                    .OfType<IFileFormatPluginCapability>()
-                    .Select(static capability => capability.SupportedFormat.FormatId)
-                    .Where(formatId => availableFormatIds.Contains(formatId))
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .OrderBy(static id => id)
-                    .ToArray(),
-                StringComparer.OrdinalIgnoreCase)
-            .Where(static item => item.Value.Length > 0)
-            .ToDictionary(
-                static item => item.Key,
-                static item => item.Value,
-                StringComparer.OrdinalIgnoreCase);
-
-        var pluginInfo = discoveredPlugins
-            .Select(plugin => new
+        var pluginInfo = pluginInventory
+            .Select(entry => new
             {
-                PluginId = plugin.Id,
-                DisplayName = plugin.Name,
-                Capabilities = plugin.Capabilities.Select(static capability => capability.GetType().Name)
+                PluginId = entry.Plugin.Id,
+                DisplayName = entry.Plugin.Name,
+                Status = entry.IsActive ? "active" : entry.IsEnabled ? "inactive" : "disabled",
+                Capabilities = entry.Plugin.Capabilities.Select(static capability => capability.GetType().Name)
                     .OrderBy(static name => name).ToArray(),
-                Formats = formatsByPlugin.TryGetValue(plugin.Id, out var formats)
-                    ? formats
+                Formats = entry.IsActive
+                    ? entry.Plugin.Capabilities.OfType<IFileFormatPluginCapability>()
+                        .Select(static capability => capability.SupportedFormat.FormatId)
+                        .Where(availableFormatIds.Contains)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .OrderBy(static id => id)
+                        .ToArray()
                     : Array.Empty<string>()
             })
             .OrderBy(static plugin => plugin.PluginId, StringComparer.OrdinalIgnoreCase)
@@ -95,14 +84,14 @@ internal sealed class PluginsListSubcommand : ICliPluginCapability
 
         if (pluginInfo.Count == 0)
         {
-            await stdout.WriteLineAsync("No plugins loaded.");
+            await stdout.WriteLineAsync("No installed plugins found.");
         }
         else
         {
             foreach (var plugin in pluginInfo)
             {
                 var formats = plugin.Formats.Length == 0 ? "-" : string.Join(", ", plugin.Formats);
-                await stdout.WriteLineAsync($"{plugin.PluginId} ({plugin.DisplayName})");
+                await stdout.WriteLineAsync($"{plugin.PluginId} ({plugin.DisplayName}) [{plugin.Status}]");
                 await stdout.WriteLineAsync($"  capabilities: {string.Join(", ", plugin.Capabilities)}");
                 await stdout.WriteLineAsync($"  formats: {formats}");
             }

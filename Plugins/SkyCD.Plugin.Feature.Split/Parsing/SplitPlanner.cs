@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.FileFormats;
 using SkyCD.Plugin.Feature.Split.Exceptions;
 using SkyCD.Plugin.Feature.Split.Models;
 using SkyCD.SDK.Capabilities.Catalog;
@@ -75,35 +76,25 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         ArgumentNullException.ThrowIfNull(entries);
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(confirmLoss);
+        cancellationToken.ThrowIfCancellationRequested();
+        var sourceEntries = entries;
+        entries = OmitLegacyLibraryRoot(entries, request.FormatId);
         if (entries.Count == 0)
         {
             throw new ArgumentException("Splitting needs at least one catalog entry.", nameof(entries));
         }
 
         var outputFolder = Path.GetFullPath(request.OutputFolder);
-        Directory.CreateDirectory(outputFolder);
         var catalogScopeItems = saveHost.CollectCatalogScopeItems();
         var plans = await PlanAsync(entries, request,
                 (name, slice, token) => MeasureAsync(request.FormatId, name, slice, catalogScopeItems, token),
                 cancellationToken)
             .ConfigureAwait(false);
 
-        var loss = saveHost.AssessDataLoss(request.FormatId, plans[0].FileName, entries, catalogScopeItems);
-        if (loss.Count > 0)
-        {
-            var displayName = saveHost.GetRewritableFormats()
-                .FirstOrDefault(format =>
-                    format.FormatId.Equals(request.FormatId, StringComparison.OrdinalIgnoreCase))
-                ?.DisplayName ?? request.FormatId;
-            if (!await confirmLoss(new SplitDataLossPreview(displayName, loss)).ConfigureAwait(false))
-            {
-                throw new OperationCanceledException("The split was declined at the data-loss confirmation.");
-            }
-        }
-
         var targets = new List<string>(plans.Count);
         foreach (var plan in plans)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var target = Path.GetFullPath(Path.Combine(outputFolder, plan.FileName));
             if (!IsInside(target, outputFolder))
             {
@@ -111,12 +102,61 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
                     "it addresses a location outside the output folder");
             }
 
-            if (File.Exists(target))
+            if (File.Exists(target) || Directory.Exists(target))
             {
                 throw new SplitOutputConflictException(target);
             }
 
             targets.Add(target);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var firstPartName = plans[0].FileName;
+        var formatLosses = saveHost.AssessDataLoss(request.FormatId, firstPartName, sourceEntries, catalogScopeItems)
+            .ToList();
+        var pathLossIndex = entries.Count == sourceEntries.Count ? -1 : formatLosses.FindIndex(IsLegacyPathNameLoss);
+        if (pathLossIndex >= 0)
+        {
+            // Keep the omitted Library root's metadata warnings. Only count path syntax changes on names written.
+            var writtenNameLoss = saveHost.AssessDataLoss(request.FormatId, firstPartName, entries, [])
+                .Where(IsLegacyPathNameLoss);
+            formatLosses.RemoveAt(pathLossIndex);
+            formatLosses.InsertRange(pathLossIndex, writtenNameLoss);
+        }
+
+        var promoted = 0;
+        if (request.FormatId.ToLowerInvariant() is not ("legacy-scd" or "legacy-cscd" or "legacy-scd-binary"))
+        {
+            var sourceIds = entries.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
+            foreach (var plan in plans)
+            {
+                var part = entries.Skip(plan.FirstEntry).Take(plan.EntryCount).ToArray();
+                var partIds = part.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
+                promoted += part.Count(entry => entry.ParentId is { } parent && sourceIds.Contains(parent)
+                    && !partIds.Contains(parent));
+            }
+        }
+
+        if (promoted > 0 || formatLosses.Count > 0)
+        {
+            var displayName = saveHost.GetRewritableFormats()
+                .FirstOrDefault(format =>
+                    format.FormatId.Equals(request.FormatId, StringComparison.OrdinalIgnoreCase))
+                ?.DisplayName ?? request.FormatId;
+            if (!await confirmLoss(new SplitDataLossPreview(displayName, formatLosses, promoted)).ConfigureAwait(false))
+            {
+                throw new OperationCanceledException("The split was declined at the data-loss confirmation.");
+            }
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            Directory.CreateDirectory(outputFolder);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new SplitOutputFolderException(outputFolder, exception);
         }
 
         var written = new List<string>();
@@ -129,7 +169,7 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
                 cancellationToken.ThrowIfCancellationRequested();
                 var plan = plans[index];
                 var slice = entries.Skip(plan.FirstEntry).Take(plan.EntryCount).ToArray();
-                await saveHost.WriteFileAsync(request.FormatId, targets[index], slice, catalogScopeItems,
+                await WritePartAsync(request.FormatId, targets[index], slice, catalogScopeItems,
                     cancellationToken).ConfigureAwait(false);
                 written.Add(targets[index]);
                 entriesWritten += plan.EntryCount;
@@ -144,6 +184,82 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         {
             Rollback(written);
             throw;
+        }
+    }
+
+    private static bool IsLegacyPathNameLoss(FileFormatDataLossItem item) =>
+        item.Category == FileFormatDataLossCategories.Entries && item.Name == LegacyPathLossNames.ReservedPathSyntax;
+
+    internal static bool IsLibraryRoot(CatalogEntry entry) =>
+        // The desktop reserves this ID for the wrapper, and users can rename it.
+        entry is { Id: "library", ParentId: null, Kind: CatalogEntryKind.Folder };
+
+    private static IReadOnlyList<CatalogEntry> OmitLegacyLibraryRoot(
+        IReadOnlyList<CatalogEntry> entries, string formatId)
+    {
+        if (formatId.ToLowerInvariant() is not ("legacy-scd" or "legacy-cscd" or "legacy-scd-binary") ||
+            entries.FirstOrDefault(IsLibraryRoot) is not { } root)
+        {
+            return entries;
+        }
+
+        var byId = entries.ToDictionary(entry => entry.Id, StringComparer.Ordinal);
+        var rootPrefix = root.Path + "/";
+        // The legacy importer creates the Library wrapper. Store paths relative to it even when a part
+        // lacks an ancestor, and leave an unrelated top-level folder named Library alone.
+        return entries.Where(entry => entry.Id != root.Id).Select(entry =>
+        {
+            if (!entry.Path.StartsWith(rootPrefix, StringComparison.Ordinal))
+            {
+                return entry;
+            }
+
+            var ancestor = entry;
+            var remainingSegments = entry.Path.Count(character => character == '/');
+            while (remainingSegments-- > 0 && ancestor.ParentId is { } parent &&
+                   byId.TryGetValue(parent, out ancestor))
+            {
+                if (ancestor.Id == root.Id)
+                {
+                    return entry with { Path = entry.Path[root.Path.Length..] };
+                }
+            }
+
+            return entry;
+        }).ToArray();
+    }
+
+    private async Task WritePartAsync(
+        string formatId,
+        string target,
+        IReadOnlyList<CatalogEntry> slice,
+        IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
+        CancellationToken cancellationToken)
+    {
+        var temporary = Path.Combine(Path.GetDirectoryName(target)!, $".skycd-split-{Guid.NewGuid():N}.tmp");
+        var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        try
+        {
+            await using (stream.ConfigureAwait(false))
+            {
+                await saveHost.WriteAsync(formatId, Path.GetFileName(target), stream, slice, catalogScopeItems,
+                    cancellationToken).ConfigureAwait(false);
+                await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                File.Move(temporary, target, overwrite: false);
+            }
+            catch (IOException) when (File.Exists(target) || Directory.Exists(target))
+            {
+                throw new SplitOutputConflictException(target);
+            }
+        }
+        finally
+        {
+            TryDelete(temporary);
         }
     }
 
@@ -240,14 +356,19 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
     {
         foreach (var path in paths)
         {
-            try
-            {
-                File.Delete(path);
-            }
-            catch (IOException)
-            {
-                // Cleanup must not replace the cancellation or failure that triggered it.
-            }
+            TryDelete(path);
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Cleanup must not replace the cancellation or failure that triggered it.
         }
     }
 }

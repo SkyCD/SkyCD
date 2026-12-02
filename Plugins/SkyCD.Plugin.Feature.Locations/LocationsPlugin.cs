@@ -9,6 +9,7 @@ using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Catalog.Locations;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Localization;
+using SkyCD.Plugin.Feature.Locations.Configuration;
 using SkyCD.Plugin.Feature.Locations.Models;
 using SkyCD.Plugin.Feature.Locations.Views;
 using SkyCD.UI.Localization;
@@ -72,8 +73,9 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
 
         var api = locationApi
             ?? throw new InvalidOperationException("The locations page requires the host location API.");
-        var viewModel = new LocationsManagerViewModel(api, RaiseDataChanged);
-        var view = new LocationsView { DataContext = viewModel };
+        var draft = new LocationOptionsDraft(api);
+        var viewModel = new LocationsManagerViewModel(draft);
+        var view = new LocationsView { DataContext = viewModel, ApplyLocationEdits = draft.Apply };
         return Task.FromResult(new PluginConfigurationPage(
             () => view,
             token =>
@@ -139,8 +141,6 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
 
     private void OnLocationsChanged(object? sender, EventArgs args) => DataChanged?.Invoke(this, EventArgs.Empty);
 
-    private void RaiseDataChanged() => DataChanged?.Invoke(this, EventArgs.Empty);
-
     private static readonly Dictionary<string, string> English = new()
     {
         ["ui.Locations"] = "Locations",
@@ -161,6 +161,7 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
         ["ui.AddLocationTooltip"] = "Add location",
         ["ui.DeleteLocationTooltip"] = "Delete selected location",
         ["ui.LocationNameRequired"] = "Enter a location name.",
+        ["ui.LocationSaveFailed"] = "Could not save the location changes.",
         ["ui.LocationNameDuplicate"] = "Another location already uses the name \"{0}\".",
         ["ui.LocationNotFound"] = "The selected location no longer exists.",
         ["ui.CatalogUnavailable"] = "Open a catalog before managing locations.",
@@ -191,6 +192,7 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
         ["ui.AddLocationTooltip"] = "Pridėti vietą",
         ["ui.DeleteLocationTooltip"] = "Pašalinti pasirinktą vietą",
         ["ui.LocationNameRequired"] = "Įveskite vietos pavadinimą.",
+        ["ui.LocationSaveFailed"] = "Nepavyko išsaugoti vietų pakeitimų.",
         ["ui.LocationNameDuplicate"] = "Kita vieta jau naudoja pavadinimą „{0}“.",
         ["ui.LocationNotFound"] = "Pasirinktos vietos kataloge jau nėra.",
         ["ui.CatalogUnavailable"] = "Prieš tvarkydami vietas atverkite katalogą.",

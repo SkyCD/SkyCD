@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.IO.Compression;
 using System.Text;
 using System.Threading;
@@ -25,15 +26,15 @@ public sealed class LegacyCscdPlugin : IFileFormatPluginCapability, IDataLossAwa
     public bool PreservesCatalogScope => false;
 
     public FileFormatDataLossAssessment AssessDataLoss(FileFormatDataLossRequest request) =>
-        new(FileFormatDataLossAssessmentBuilder.AssessEntries(request,
-            FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Size));
+        LegacyTextDataLoss.Assess(request);
 
     public async Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            using var compressed = new DeflateStream(request.Source, CompressionMode.Decompress, leaveOpen: true);
+            using var compressed = new DeflateStream(new CscdCompressedInput(request.Source), CompressionMode.Decompress);
             using var reader = new StreamReader(compressed, Encoding.UTF8, leaveOpen: true);
             var catalog = new LegacyCscdCatalog();
             string? line;
@@ -41,13 +42,14 @@ public sealed class LegacyCscdPlugin : IFileFormatPluginCapability, IDataLossAwa
 
             while ((line = await reader.ReadLineAsync(cancellationToken)) is not null)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 processed++;
                 if (LegacyCatalogLine.IsIgnored(line))
                 {
                     continue;
                 }
 
-                var parsed = LegacyCatalogLine.Parse(line.Trim());
+                var parsed = LegacyCatalogLine.ParseTextRecord(line.Trim());
                 catalog.Entries.Add(new LegacyCscdEntry
                 {
                     Path = parsed.Path,
@@ -61,7 +63,7 @@ public sealed class LegacyCscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             request.Progress?.Report(100);
             return new FileFormatReadResult { Success = true, Payload = catalog };
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             return new FileFormatReadResult { Success = false, Error = exception.Message };
         }
@@ -70,14 +72,18 @@ public sealed class LegacyCscdPlugin : IFileFormatPluginCapability, IDataLossAwa
     public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
         CancellationToken cancellationToken = default)
     {
-        var catalog = ResolveCatalog(request.Payload);
-        if (catalog is null)
-        {
-            return new FileFormatWriteResult { Success = false, Error = "Payload must be LegacyCscdCatalog." };
-        }
-
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
+            var catalog = ResolveCatalog(request.Payload);
+            if (catalog is null)
+            {
+                return new FileFormatWriteResult { Success = false, Error = "Payload must be LegacyCscdCatalog." };
+            }
+
+            LegacyCatalogLine.ValidateForWrite(
+                catalog.Entries.Select(entry => (entry.Path, entry.SizeBytes)), cancellationToken);
+
             using var compressed = new DeflateStream(request.Target, CompressionMode.Compress, leaveOpen: true);
             using var writer = new StreamWriter(compressed, Encoding.UTF8, leaveOpen: true);
             for (var i = 0; i < catalog.Entries.Count; i++)
@@ -92,7 +98,7 @@ public sealed class LegacyCscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             request.Progress?.Report(100);
             return new FileFormatWriteResult { Success = true };
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             return new FileFormatWriteResult { Success = false, Error = exception.Message };
         }
@@ -111,7 +117,7 @@ public sealed class LegacyCscdPlugin : IFileFormatPluginCapability, IDataLossAwa
         }
 
         var catalog = new LegacyCscdCatalog();
-        foreach (var entry in LegacyRowPaths.Build(rows))
+        foreach (var entry in LegacyRowPaths.Build(rows, omitCatalogLibraryRoot: true))
         {
             catalog.Entries.Add(new LegacyCscdEntry
             {

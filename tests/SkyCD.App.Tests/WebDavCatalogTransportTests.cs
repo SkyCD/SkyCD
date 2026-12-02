@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -6,6 +7,8 @@ using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using SkyCD.Plugin.InternetSource.WebDav.Sources;
 using SkyCD.Presentation.Scanning;
 using SkyCD.UI.Localization;
@@ -15,10 +18,8 @@ namespace SkyCD.App.Tests;
 
 /// <summary>
 /// Integration coverage for the WebDav.Client-based WebDAV transport (#625). Every test drives
-/// the real <c>WebDavCatalogConnector</c> against a fake <see cref="HttpMessageHandler"/>, so the
-/// PROPFIND requests, the 207 Multi-Status mapping and the exception semantics are exercised
-/// without a live server. Basic/Digest authentication itself is delegated to
-/// <see cref="HttpClientHandler"/>; live-server verification is documented in the PR.
+/// the real <c>WebDavCatalogConnector</c>. A fake <see cref="HttpMessageHandler"/> covers request
+/// and response mapping, and a loopback server covers authentication after redirects.
 /// </summary>
 public sealed class WebDavCatalogTransportTests
 {
@@ -32,6 +33,47 @@ public sealed class WebDavCatalogTransportTests
 
     private static RemoteCredentials Credentials(string? password = Password, bool anonymous = false) =>
         new(Username, password, anonymous);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RedirectReauthenticatesOnlyOnTheConfiguredOrigin(bool sameOrigin)
+    {
+        await using var server = WebApplication.CreateSlimBuilder().Build();
+        server.Urls.Add("http://127.0.0.1:0");
+        var receivedAuth = new ConcurrentQueue<string>();
+        var expectedAuth = "Basic " + Convert.ToBase64String(Encoding.ASCII.GetBytes($"{Username}:{Password}"));
+        server.MapMethods("/alias/", ["PROPFIND"], (HttpContext context) => Results.Redirect(
+            sameOrigin ? "/pub/docs/" : $"http://localhost:{context.Request.Host.Port}/pub/docs/",
+            preserveMethod: true));
+        server.MapMethods("/pub/docs/", ["PROPFIND"], (HttpContext context) =>
+        {
+            var authorization = context.Request.Headers.Authorization.ToString();
+            receivedAuth.Enqueue(authorization);
+            if (authorization == expectedAuth)
+            {
+                return Results.Text(ListingBody, "application/xml", statusCode: StatusCodes.Status207MultiStatus);
+            }
+
+            context.Response.Headers.WWWAuthenticate = "Basic realm=\"fixture\"";
+            return Results.Unauthorized();
+        });
+        await server.StartAsync();
+
+        var location = Location(new Uri(server.Urls.Single()).Port, "/alias");
+        var connector = new WebDavCatalogConnector();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        if (sameOrigin)
+        {
+            using var session = connector.Connect(location, Credentials(), timeout.Token);
+            Assert.Contains(expectedAuth, receivedAuth);
+        }
+        else
+        {
+            Assert.Throws<RemoteAuthenticationException>(() => connector.Connect(location, Credentials(), timeout.Token));
+            Assert.Equal([string.Empty], receivedAuth);
+        }
+    }
 
     private static WebDavCatalogConnector Connector(FakeWebDavHandler handler) =>
         new("webdav", 80, handler);
@@ -141,6 +183,38 @@ public sealed class WebDavCatalogTransportTests
     }
 
     [Fact]
+    public void Scan_IncludesFilesWithLiteralBackslashesAndCountsTheirBytes()
+    {
+        var listing = ListingBody
+            .Replace("file%20one.txt", "with%5Cbackslash.txt", StringComparison.Ordinal)
+            .Replace("sub/", "nested%5Ccollection/", StringComparison.Ordinal);
+        var nestedSelf = SelfResponse.Replace("/pub/docs/", "/pub/docs/nested%5Ccollection/", StringComparison.Ordinal);
+        using var handler = new FakeWebDavHandler(request =>
+        {
+            if (request.RequestUri!.AbsolutePath == "/pub/docs/nested%5Ccollection/")
+            {
+                // Serve an empty collection here so traversal verifies the exact follow-up URI.
+                return Multistatus($"<D:multistatus xmlns:D=\"DAV:\">{nestedSelf}</D:multistatus>");
+            }
+
+            return request.RequestUri.AbsolutePath == "/pub/docs/" ? Multistatus(listing) : Status(HttpStatusCode.NotFound);
+        });
+        var scanner = new RemoteCatalogScanner(Connector(handler));
+
+        var result = scanner.ScanDetailed(new RemoteScanOptions("webdav://127.0.0.1:2121/pub/docs",
+            username: null, password: null, anonymous: true, mediaName: null, targetParentId: null,
+            includeExtendedInfo: true));
+
+        var file = Assert.Single(result.Documents, entry => entry.Name == @"with\backslash.txt");
+        Assert.Equal(42, file.Size);
+        Assert.Equal(@"/pub/docs/with\backslash.txt", file.Properties["FullName"]);
+        Assert.Equal(42, result.Documents[0].Size);
+        Assert.Contains(result.Documents, entry => entry.Name == @"nested\collection");
+        Assert.Contains(handler.RequestLines, request => request.Contains("/nested%5Ccollection/", StringComparison.Ordinal));
+        Assert.Equal(0, result.Statistics.Failed);
+    }
+
+    [Fact]
     public void ListDirectory_SpaceOnlyName_PreservesNamePathAndMetadata()
     {
         using var handler = new FakeWebDavHandler(_ =>
@@ -156,6 +230,42 @@ public sealed class WebDavCatalogTransportTests
         Assert.Equal(42, file.Size);
         Assert.Equal(new DateTime(2024, 5, 6, 7, 8, 9, DateTimeKind.Utc), file.ModifiedUtc);
         Assert.Equal(2, entries.Count);
+    }
+
+    [Fact]
+    public void ListDirectory_SkipsFailedMembersAndKeepsMembersWithSuccessfulProperties()
+    {
+        var body = """
+            <D:multistatus xmlns:D="DAV:">
+            """ + SelfResponse + """
+              <D:response>
+                <D:href>/pub/docs/forbidden.txt</D:href>
+                <D:status>HTTP/1.1 403 Forbidden</D:status>
+              </D:response>
+              <D:response>
+                <D:href>gone/</D:href>
+                <D:status>HTTP/1.1 404 Not Found</D:status>
+              </D:response>
+              <D:response>
+                <D:href>/pub/docs/visible.txt</D:href>
+                <D:propstat>
+                  <D:prop><D:getetag/></D:prop>
+                  <D:status>HTTP/1.1 403 Forbidden</D:status>
+                </D:propstat>
+                <D:propstat>
+                  <D:prop><D:resourcetype/><D:getcontentlength>42</D:getcontentlength></D:prop>
+                  <D:status>HTTP/1.1 200 OK</D:status>
+                </D:propstat>
+              </D:response>
+            </D:multistatus>
+            """;
+        using var handler = new FakeWebDavHandler(_ => Multistatus(body));
+        using var session = Connector(handler).Connect(Location(2121), Credentials(), CancellationToken.None);
+
+        var entry = Assert.Single(session.ListDirectory("/pub/docs"));
+
+        Assert.Equal("visible.txt", entry.Name);
+        Assert.Equal(42, entry.Size);
     }
 
     [Fact]

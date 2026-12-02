@@ -16,6 +16,7 @@ namespace SkyCD.Plugin.Host.Modal;
 public sealed class ModalExtensionManager(IEnumerable<IModalPluginCapability> modalCapabilities)
 {
     private readonly IReadOnlyList<ModalBinding> _bindings = modalCapabilities
+        .Distinct<IModalPluginCapability>(ReferenceEqualityComparer.Instance)
         .Select(capability =>
         {
             var pluginId = capability.GetType().Assembly.GetName().Name ?? capability.GetType().FullName ?? "unknown";
@@ -74,6 +75,9 @@ public sealed class ModalExtensionManager(IEnumerable<IModalPluginCapability> mo
             };
         }
 
+        using var timeoutCts = new CancellationTokenSource(timeout);
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
+
         var enteredBlockingGate = false;
         var addedToActive = _activeModalIds.TryAdd(modal.ModalId, 0);
         if (!addedToActive && !modal.AllowReentry)
@@ -89,18 +93,23 @@ public sealed class ModalExtensionManager(IEnumerable<IModalPluginCapability> mo
         {
             if (modal.IsBlocking)
             {
-                await _blockingModalGate.WaitAsync(cancellationToken);
+                await _blockingModalGate.WaitAsync(linkedCts.Token);
                 enteredBlockingGate = true;
-                cancellationToken.ThrowIfCancellationRequested();
+                linkedCts.Token.ThrowIfCancellationRequested();
             }
-
-            using var timeoutCts = new CancellationTokenSource(timeout);
-            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
 
             ModalOpenResult result;
             try
             {
-                result = await resolved.Capability.OpenModalAsync(request, linkedCts.Token);
+                var token = linkedCts.Token;
+                token.ThrowIfCancellationRequested();
+                var execution = resolved.Capability.OpenModalAsync(request, token);
+                // Observe a fault even if it arrives after the host stops waiting.
+                _ = execution.ContinueWith(static task => _ = task.Exception, CancellationToken.None,
+                    TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                    TaskScheduler.Default);
+                result = await execution.WaitAsync(token);
+                token.ThrowIfCancellationRequested();
             }
             catch (OperationCanceledException exception) when (timeoutCts.IsCancellationRequested ||
                                                      cancellationToken.IsCancellationRequested)
@@ -109,14 +118,7 @@ public sealed class ModalExtensionManager(IEnumerable<IModalPluginCapability> mo
                 {
                     PluginFailure.Publish(resolved.Capability.GetType(), "modal", exception);
                 }
-                return new ModalOpenResult
-                {
-                    Success = false,
-                    Canceled = true,
-                    Error = timeoutCts.IsCancellationRequested
-                        ? $"Modal '{modal.ModalId}' timed out."
-                        : $"Modal '{modal.ModalId}' canceled."
-                };
+                return CreateCancellationResult(modal.ModalId, timeoutCts.IsCancellationRequested);
             }
             catch (Exception exception)
             {
@@ -151,14 +153,9 @@ public sealed class ModalExtensionManager(IEnumerable<IModalPluginCapability> mo
 
             return result;
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (linkedCts.IsCancellationRequested)
         {
-            return new ModalOpenResult
-            {
-                Success = false,
-                Canceled = true,
-                Error = $"Modal '{modal.ModalId}' canceled."
-            };
+            return CreateCancellationResult(modal.ModalId, timeoutCts.IsCancellationRequested);
         }
         finally
         {
@@ -173,6 +170,14 @@ public sealed class ModalExtensionManager(IEnumerable<IModalPluginCapability> mo
             }
         }
     }
+
+    private static ModalOpenResult CreateCancellationResult(string modalId, bool timedOut) =>
+        new()
+        {
+            Success = false,
+            Canceled = true,
+            Error = timedOut ? $"Modal '{modalId}' timed out." : $"Modal '{modalId}' canceled."
+        };
 
     private (IModalPluginCapability Capability, ModalDescriptor Modal) ResolveCapability(string modalId)
     {

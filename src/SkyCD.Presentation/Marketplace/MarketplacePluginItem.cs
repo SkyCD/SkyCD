@@ -109,6 +109,8 @@ public sealed partial class MarketplacePluginItem : ObservableObject
 
     public bool HasStatusMessage => !string.IsNullOrEmpty(StatusMessage);
 
+    public bool ShowActivityStatus => IsBusy || (IsPendingRestart && !HasStatusMessage);
+
     public MarketplacePluginItemState State
     {
         get
@@ -193,10 +195,12 @@ public sealed partial class MarketplacePluginItem : ObservableObject
         if (result.IsSuccess)
         {
             ErrorMessage = null;
-            StatusMessage = result.Status == PluginInstallOperationStatus.PendingRestart
-                ? LocalizationService.Current.Format(TextKeys.PluginStagedMessage, Title,
-                    result.State.PendingVersion ?? AvailableVersion)
-                : string.Empty;
+            StatusMessage = result.State.IsUninstallPending
+                ? LocalizationService.Current.Format(TextKeys.PluginUninstallPendingRestart, Title)
+                : result.Status == PluginInstallOperationStatus.PendingRestart
+                    ? LocalizationService.Current.Format(TextKeys.PluginStagedMessage, Title,
+                        result.State.PendingVersion ?? AvailableVersion)
+                    : string.Empty;
         }
         else
         {
@@ -267,6 +271,7 @@ public sealed partial class MarketplacePluginItem : ObservableObject
         OnPropertyChanged(nameof(UpdateAvailable));
         OnPropertyChanged(nameof(HasError));
         OnPropertyChanged(nameof(HasStatusMessage));
+        OnPropertyChanged(nameof(ShowActivityStatus));
         OnPropertyChanged(nameof(CanInstallOrUpdate));
         OnPropertyChanged(nameof(ShowPrimaryAction));
         OnPropertyChanged(nameof(ShowRetryAction));

@@ -618,6 +618,11 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
         }
 
         var removed = service.PruneDeletedReferences(SelectedCollection.Id);
+        if (removed > 0)
+        {
+            undoManager?.History.InvalidateSavedRevision();
+        }
+
         StatusText = LocalizationService.Current.Format(TextKeys.CollectionCleaned, removed);
         RefreshCollections();
         SelectCollection(SelectedCollection.Id);
@@ -729,12 +734,10 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
 
         var oldIds = service.GetEntryIds(current.Id);
         service.AddEntries(current.Id, ids);
-        undoManager?.RecordCollectionEntriesChanged(
-            collectionRepository,
-            current.Id,
-            oldIds,
-            service.GetEntryIds(current.Id));
-        StatusText = LocalizationService.Current.Format(TextKeys.CollectionAddedTo, current.Name, ids.Count);
+        var newIds = service.GetEntryIds(current.Id);
+        undoManager?.RecordCollectionEntriesChanged(collectionRepository, current.Id, oldIds, newIds);
+        var addedCount = newIds.Except(oldIds, StringComparer.Ordinal).Count();
+        StatusText = LocalizationService.Current.Format(TextKeys.CollectionAddedTo, current.Name, addedCount);
         RefreshCollections();
         SelectCollection(current.Id);
         Changed();

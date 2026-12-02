@@ -21,10 +21,48 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         return BuildFilters(GetOpenFormats());
     }
 
-    public FileFormatFilterCollection GetSaveFilters()
+    public FileFormatFilterCollection GetSaveFilters() => GetSaveFilters(out _);
+
+    public FileFormatFilterCollection GetSaveFilters(out IReadOnlyList<FileFormatDescriptor> formats)
     {
-        return BuildFilters(GetSaveFormats());
+        formats = GetCatalogSaveFormats();
+        return BuildFilters(formats);
     }
+
+    public IReadOnlyList<FileFormatDescriptor> GetCatalogSaveFormats() =>
+        GetSaveFormats().Where(static format => format.CanRead || IsLegacyBinarySaveFormat(format)).ToList();
+
+    public string ResolveCatalogSaveFormatId(string path, string? selectedFormatId)
+    {
+        var matches = GetCatalogSaveFormats()
+            .Select(format => (Format: format, ExtensionLength: format.Extensions
+                .Where(extension => MatchesExtension(path, extension))
+                .Select(extension => NormalizeExtension(extension).Length)
+                .DefaultIfEmpty().Max()))
+            .Where(match => match.ExtensionLength > 0)
+            .ToList();
+
+        if (selectedFormatId is not null)
+        {
+            return matches.FirstOrDefault(match =>
+                match.Format.FormatId.Equals(selectedFormatId, StringComparison.OrdinalIgnoreCase))
+                .Format?.FormatId ?? throw new UnsupportedFileFormatException(path);
+        }
+
+        if (matches.Count == 0)
+        {
+            throw new UnsupportedFileFormatException(path);
+        }
+
+        var longestExtension = matches.Max(match => match.ExtensionLength);
+        var bestMatches = matches.Where(match => match.ExtensionLength == longestExtension).ToList();
+        return bestMatches.Count == 1
+            ? bestMatches[0].Format.FormatId
+            : throw new AmbiguousCatalogSaveFormatException(path);
+    }
+
+    private static bool IsLegacyBinarySaveFormat(FileFormatDescriptor format) =>
+        format.FormatId.Equals("legacy-scd-binary", StringComparison.OrdinalIgnoreCase);
 
     public FileFormatFilterCollection GetExportFilters(out IReadOnlyList<FileFormatDescriptor> formats)
     {
@@ -52,8 +90,15 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
             .ToList();
     }
 
-    public IReadOnlyList<FileFormatDescriptor> GetRewritableFormats() =>
-        GetSaveFormats().Where(static format => format.CanRead).ToList();
+    public IReadOnlyList<FileFormatDescriptor> GetRewritableFormats()
+    {
+        var hasSharedScdReader = GetOpenFormats().Any(static format =>
+            format.FormatId.Equals("legacy-scd", StringComparison.OrdinalIgnoreCase));
+        return GetSaveFormats()
+            .Where(format => format.CanRead || (hasSharedScdReader && IsLegacyBinarySaveFormat(format)))
+            .OrderByDescending(static format => format.CanRead)
+            .ToList();
+    }
 
     /// <summary>
     /// Write-only export formats. Legacy binary SCD is a catalog save format whose reader is
@@ -64,7 +109,7 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         return fileFormatProviders
             .Select(static capability => capability.SupportedFormat)
             .Where(static format => format.CanWrite && !format.CanRead &&
-                !format.FormatId.Equals("legacy-scd-binary", StringComparison.OrdinalIgnoreCase))
+                !IsLegacyBinarySaveFormat(format))
             .DistinctBy(static format => format.FormatId, StringComparer.OrdinalIgnoreCase)
             .OrderBy(static format => format.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -94,11 +139,18 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         return GetInstanceFor(fileName, contentStream: null);
     }
 
-    public IFileFormatPluginCapability GetInstanceFor(string fileName, Stream? contentStream)
+    public IFileFormatPluginCapability GetInstanceFor(string fileName, Stream? contentStream) =>
+        GetInstanceFor(fileName, contentStream, fileFormatProviders);
+
+    public IFileFormatPluginCapability GetReaderFor(string fileName, Stream? contentStream) =>
+        GetInstanceFor(fileName, contentStream, fileFormatProviders.Where(provider => provider.SupportedFormat.CanRead));
+
+    private static IFileFormatPluginCapability GetInstanceFor(string fileName, Stream? contentStream,
+        IEnumerable<IFileFormatPluginCapability> providers)
     {
         if (Directory.Exists(fileName))
         {
-            foreach (var folderCapability in fileFormatProviders.OfType<IFolderAwareFileFormatCapability>())
+            foreach (var folderCapability in providers.OfType<IFolderAwareFileFormatCapability>())
             {
                 try
                 {
@@ -113,7 +165,7 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
                 }
             }
 
-            var folderCandidates = fileFormatProviders
+            var folderCandidates = providers
                 .Where(capability => capability.SupportedFormat.SupportsFolder)
                 .ToList();
 
@@ -123,7 +175,7 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
             }
         }
 
-        var candidates = fileFormatProviders
+        var candidates = providers
             .Where(capability => capability.SupportedFormat.Extensions.Any(extension => MatchesExtension(fileName, extension)))
             .OrderByDescending(capability =>
                 capability.SupportedFormat.Extensions.Where(extension => MatchesExtension(fileName, extension))
@@ -254,6 +306,7 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         var byExtension = formats
             .OrderByDescending(format => format.Extensions.Where(candidate => MatchesExtension(path, candidate))
                 .Select(candidate => candidate.Length).DefaultIfEmpty(0).Max())
+            .ThenByDescending(format => format.CanRead)
             .FirstOrDefault(format => format.Extensions.Any(candidate => MatchesExtension(path, candidate)));
 
         return byExtension is null ? throw new UnsupportedFileFormatException(path) : byExtension.FormatId;
@@ -325,8 +378,13 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
     }
 
     /// <summary>Writes beside the destination and replaces it only after successful serialization.</summary>
-    public async Task<FileFormatWriteResult> WriteFileAsync(string formatId, string path, object payload,
+    public Task<FileFormatWriteResult> WriteFileAsync(string formatId, string path, object payload,
         IProgress<int>? progress = null, CancellationToken cancellationToken = default,
+        IReadOnlyList<FileFormatDataLossItem>? catalogScopeItems = null) =>
+        WriteFileAsync(formatId, path, payload, overwrite: true, progress, cancellationToken, catalogScopeItems);
+
+    public async Task<FileFormatWriteResult> WriteFileAsync(string formatId, string path, object payload,
+        bool overwrite, IProgress<int>? progress = null, CancellationToken cancellationToken = default,
         IReadOnlyList<FileFormatDataLossItem>? catalogScopeItems = null)
     {
         var destination = Path.GetFullPath(path);
@@ -358,10 +416,10 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
                 await stream.FlushAsync(cancellationToken);
             }
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporary, destination, overwrite: true);
+            File.Move(temporary, destination, overwrite);
             return result;
         }
-        catch (UnauthorizedAccessException) when (IsReplaceOnly(destination))
+        catch (UnauthorizedAccessException) when (overwrite && IsReplaceOnly(destination))
         {
             // The folder denies creating siblings but the catalog file itself is writable, so the
             // advertised writability still holds: serialize fully to memory first, so a format error

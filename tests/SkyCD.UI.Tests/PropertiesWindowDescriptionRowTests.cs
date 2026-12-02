@@ -1,6 +1,7 @@
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -19,26 +20,47 @@ namespace SkyCD.UI.Tests;
 /// </summary>
 public class PropertiesWindowDescriptionRowTests
 {
-    [AvaloniaFact]
-    public void PropertiesList_ShowsTheStoredDescriptionOnceAsTheFirstRow()
+    [AvaloniaTheory]
+    [InlineData(1.0)]
+    [InlineData(1.5)]
+    [InlineData(2.0)]
+    public void PropertiesList_ShowsTheStoredDescriptionAndKeepsDialogActionsVisible(double scaling)
     {
+        const string description = "Imported description for a catalog entry with a longer text value.";
         var (window, viewModel, list) = ShowProperties(
-            new PropertiesCollection { ["Description"] = "Imported description", ["Size"] = 1536 });
+            new PropertiesCollection { ["Description"] = description, ["Size"] = 1536 });
         try
         {
+            window.SetRenderScaling(scaling);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(scaling, window.RenderScaling);
+
             var descriptionRow = Assert.Single(list.PropertiesRows.OfType<PropertiesRow>(), row => row.IsDescriptionRow);
             Assert.Same(list.PropertiesRows[0], descriptionRow);
             Assert.Equal(viewModel.DescriptionHeader, descriptionRow.Key);
-            Assert.Equal("Imported description", descriptionRow.Value);
+            Assert.Equal(description, descriptionRow.Value);
 
             var texts = RowTexts(list, viewModel.DescriptionHeader);
-            Assert.Contains("Imported description", texts);
+            Assert.Contains(description, texts);
             Assert.Contains(LocalizationService.Current.Get(UiKeys.DescriptionCatalogSource), texts);
 
             // Without a provider the row offers no AI generation, and Copy stays available for the stored text.
             Assert.DoesNotContain(texts, text => text == LocalizationService.Current.Get(UiKeys.Generate));
             Assert.Contains(window.GetVisualDescendants().OfType<Button>(),
                 button => button.IsEffectivelyVisible && Equals(button.Command, viewModel.Description!.CopyCommand));
+
+            var actions = window.GetVisualDescendants().OfType<Button>()
+                .Where(button => button.IsEffectivelyVisible && (button.IsDefault || button.IsCancel)).ToArray();
+            Assert.Equal(2, actions.Length);
+            foreach (var button in actions)
+            {
+                var topLeft = button.TranslatePoint(default, window)!.Value;
+                var bottomRight = button.TranslatePoint(new Point(button.Bounds.Width, button.Bounds.Height), window)!.Value;
+                Assert.InRange(topLeft.X, 0, bottomRight.X);
+                Assert.InRange(topLeft.Y, 0, bottomRight.Y);
+                Assert.InRange(bottomRight.X, topLeft.X, window.ClientSize.Width);
+                Assert.InRange(bottomRight.Y, topLeft.Y, window.ClientSize.Height);
+            }
         }
         finally
         {

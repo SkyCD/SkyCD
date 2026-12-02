@@ -30,6 +30,25 @@
           "Microsoft.TestPlatform.TestHost": "18.11.0"
         }
       },
+      "SkyCD.Plugin.FileFormat.Access.Export": {
+        "type": "Direct",
+        "requested": "[0.1.0, 0.1.0]",
+        "resolved": "0.1.0",
+        "contentHash": "FrULl5ggo/3BZfekPPDoApm3k195Um9vMSXOSe2CrzQxUnjOgZjdRmKfYh01FLD6GdqfUEToGgy4akpUea5UmA==",
+        "dependencies": {
+          "JustyBase.UCanAccess.File": "1.1.0",
+          "SkyCD.SDK": "[3.0.0-alpha.6]"
+        }
+      },
+      "SkyCD.Plugin.FileFormat.Html.Export": {
+        "type": "Direct",
+        "requested": "[0.1.0, 0.1.0]",
+        "resolved": "0.1.0",
+        "contentHash": "Ge0/3DxJQFdgETiN1Ox+Bvk7gLBxsYwz015eYATpzVfZD3VE/jEZDHeMgJYIjMB44HsojHegvbJGGLv2X55XCg==",
+        "dependencies": {
+          "SkyCD.SDK": "[3.0.0-alpha.6]"
+        }
+      },
       "SkyCD.Plugin.FileFormat.Katalog": {
         "type": "Direct",
         "requested": "[0.1.0, 0.1.0]",
@@ -39,6 +58,25 @@
           "Microsoft.Data.Sqlite": "11.0.0",
           "SQLitePCLRaw.lib.e_sqlite3": "2.1.14",
           "SkyCD.SDK": "[3.0.0-alpha.2]"
+        }
+      },
+      "SkyCD.Plugin.FileFormat.Markdown.Export": {
+        "type": "Direct",
+        "requested": "[0.1.0, 0.1.0]",
+        "resolved": "0.1.0",
+        "contentHash": "K7TqBPINEjDUMziMafIzwS+oJar3KznjBH4dVBFbnoOwYzDp75RkK8FpfbRGTIhlGsfUQiiqMapMugg/wPhWag==",
+        "dependencies": {
+          "SkyCD.SDK": "[3.0.0-alpha.6]"
+        }
+      },
+      "SkyCD.Plugin.FileFormat.PlainText.Export": {
+        "type": "Direct",
+        "requested": "[0.1.0, 0.1.0]",
+        "resolved": "0.1.0",
+        "contentHash": "vtFXgobHxlpVq2rJKUwDeNgs09VXm9h5ObaIe0J1VFm74SDeKeIpLLWsZhjLlMkBjcujFNian/bZ0/tbNyh6yA==",
+        "dependencies": {
+          "SkyCD.SDK": "[3.0.0-alpha.6]",
+          "Wcwidth": "4.0.1"
         }
       },
       "SkyCD.Plugin.FileFormat.Playlist": {
@@ -70,6 +108,15 @@
           "SQLitePCLRaw.lib.e_sqlite3": "2.1.14",
           "SkyCD.SDK": "[3.0.0-alpha.2]",
           "UTF.Unknown": "2.8.0"
+        }
+      },
+      "SkyCD.Plugin.FileFormat.Xml.Export": {
+        "type": "Direct",
+        "requested": "[0.1.0, 0.1.0]",
+        "resolved": "0.1.0",
+        "contentHash": "RgtQ7XY9z6+gXAs0enWJ2xXeG2UW/Gqspfo6ZRSFqgiALFewnBF3j5t+/j01iYOMdi2oUq9c7Vq9pevqTUIyMA==",
+        "dependencies": {
+          "SkyCD.SDK": "[3.0.0-alpha.6]"
         }
       },
       "SkyCD.SDK": {
@@ -1263,6 +1310,11 @@
         "resolved": "6.3.2",
         "contentHash": "t0EynAcq1IhhLmFIkVeiIHt1Rj2XVH2qGcPaHi2VrRVLYEcMRZQmJ9BcYN3h6GhYN+TSHANRzMLgFIk4AHji1A=="
       },
+      "Wcwidth": {
+        "type": "Transitive",
+        "resolved": "4.0.1",
+        "contentHash": "PMU8u3pGf9nUkee39KMrB8qqId7u7kyGWaZpOh9E4Mal3xChq+relS/hHQOicGAswyzi7F5DjXjac0mTnRBX8Q=="
+      },
       "WebDav.Client": {
         "type": "Transitive",
         "resolved": "2.9.0",
@@ -1434,23 +1486,19 @@
           "SkyCD.UI": "[1.0.0, )"
         }
       },
-      "skycd.plugin.fileformat.access.export": {
+      "skycd.plugin.feature.split": {
         "type": "Project",
         "dependencies": {
-          "JustyBase.UCanAccess.File": "[1.1.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.6, 3.0.0-alpha.6]"
+          "Avalonia": "[12.1.6, )",
+          "CommunityToolkit.Mvvm": "[8.4.2, )",
+          "SkyCD.SDK": "[3.0.0-alpha.6, 3.0.0-alpha.6]",
+          "SkyCD.UI": "[1.0.0, )"
         }
       },
       "skycd.plugin.fileformat.csv": {
         "type": "Project",
         "dependencies": {
           "CsvHelper": "[34.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.6, 3.0.0-alpha.6]"
-        }
-      },
-      "skycd.plugin.fileformat.html.export": {
-        "type": "Project",
-        "dependencies": {
           "SkyCD.SDK": "[3.0.0-alpha.6, 3.0.0-alpha.6]"
         }
       },
@@ -1466,18 +1514,6 @@
           "SkyCD.SDK": "[3.0.0-alpha.6, 3.0.0-alpha.6]"
         }
       },
-      "skycd.plugin.fileformat.markdown.export": {
-        "type": "Project",
-        "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.6, 3.0.0-alpha.6]"
-        }
-      },
-      "skycd.plugin.fileformat.plaintext.export": {
-        "type": "Project",
-        "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.6, 3.0.0-alpha.6]"
-        }
-      },
       "skycd.plugin.fileformat.toml": {
         "type": "Project",
         "dependencies": {
@@ -1486,12 +1522,6 @@
         }
       },
       "skycd.plugin.fileformat.xml": {
-        "type": "Project",
-        "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.6, 3.0.0-alpha.6]"
-        }
-      },
-      "skycd.plugin.fileformat.xml.export": {
         "type": "Project",
         "dependencies": {
           "SkyCD.SDK": "[3.0.0-alpha.6, 3.0.0-alpha.6]"

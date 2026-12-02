@@ -27,6 +27,9 @@ public sealed record PluginInstallState
     /// <summary>True when the pending operation is a fresh install rather than an update.</summary>
     public bool IsFreshInstall { get; init; }
 
+    /// <summary>True when the pending restart operation removes this catalog-owned installation.</summary>
+    public bool IsUninstallPending { get; init; }
+
     public DateTimeOffset? PendingSince { get; init; }
 
     public DateTimeOffset? InstalledAt { get; init; }
@@ -58,6 +61,7 @@ public sealed record PluginInstallState
         SourceUrl = operation.SourceUrl,
         PackageId = operation.PackageId,
         IsFreshInstall = operation.PreviousVersion is null,
+        IsUninstallPending = operation.IsUninstall && operation.Status == PluginInstallOperationStatus.PendingRestart,
         PendingSince = operation.StagedAt,
         InstalledAt = operation.InstalledAt,
         FailureReason = operation.FailureReason,

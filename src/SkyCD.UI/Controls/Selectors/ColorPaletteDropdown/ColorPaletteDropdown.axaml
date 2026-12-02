@@ -1,21 +1,39 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
+             xmlns:palette="clr-namespace:SkyCD.UI.Controls.Selectors.ColorPaletteDropdown"
+             xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
              x:Class="SkyCD.UI.Controls.Selectors.ColorPaletteDropdown.ColorPaletteDropdownControl"
              x:Name="Root">
+    <UserControl.Styles>
+        <Style Selector="Button#ToggleButton">
+            <Setter Property="Height" Value="32" />
+        </Style>
+        <Style Selector="Border.palette-field">
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Background" Value="{DynamicResource ThemeBackgroundBrush}" />
+            <Setter Property="CornerRadius" Value="{DynamicResource SkyCornerRadius}" />
+            <Setter Property="Padding" Value="{DynamicResource SkyRowPadding}" />
+        </Style>
+        <Style Selector="palette|ColorPaletteDropdownControl.grid-editor Button#ToggleButton">
+            <Setter Property="Height" Value="NaN" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="MinWidth" Value="0" />
+        </Style>
+        <Style Selector="palette|ColorPaletteDropdownControl.grid-editor Border.palette-field">
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="{DynamicResource SkyControlPadding}" />
+        </Style>
+    </UserControl.Styles>
     <Grid>
         <Button x:Name="ToggleButton"
                 Click="OnToggleButtonClick"
                 HorizontalContentAlignment="Stretch"
                 Background="Transparent"
                 BorderThickness="0"
-                Padding="0"
-                Height="32">
-            <Border BorderBrush="{DynamicResource ThemeBorderMidBrush}"
-                    BorderThickness="1"
-                    Background="{DynamicResource ThemeBackgroundBrush}"
-                    CornerRadius="{DynamicResource SkyCornerRadius}"
-                    Padding="{DynamicResource SkyRowPadding}">
+                Padding="0">
+            <Border Classes="palette-field"
+                    BorderBrush="{DynamicResource ThemeBorderMidBrush}">
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
                     <Border Width="16"
                             Height="16"
