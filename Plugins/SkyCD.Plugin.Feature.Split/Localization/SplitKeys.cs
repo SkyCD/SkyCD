@@ -36,6 +36,9 @@ public static class SplitKeys
     public const string PatternExtensionMismatch = Prefix + "PatternExtensionMismatch";
     public const string PatternInvalid = Prefix + "PatternInvalid";
     public const string ProgressStatus = Prefix + "ProgressStatus";
+    public const string LossWarningTitle = Prefix + "LossWarningTitle";
+    public const string HierarchyWarning = Prefix + "HierarchyWarning";
+    public const string FormatLossWarning = Prefix + "FormatLossWarning";
     public const string Planning = Prefix + "Planning";
     public const string Outcome = Prefix + "Outcome";
     public const string Cancelled = Prefix + "Cancelled";
