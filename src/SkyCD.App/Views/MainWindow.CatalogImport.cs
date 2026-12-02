@@ -10,6 +10,7 @@ using System.Text.Json;
 using System.Xml;
 using System.Xml.Linq;
 using SkyCD.Documents;
+using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.FileFormats;
@@ -182,6 +183,11 @@ public partial class MainWindow
 
     private static IReadOnlyList<CatalogDocument> BuildEntriesFromRows(IReadOnlyList<Dictionary<string, object?>> rows)
     {
+        if (rows.Any(IsHistoricalAscdRow))
+        {
+            return BuildHistoricalAscdEntries(rows);
+        }
+
         if (rows.Count > 0 && rows.All(row => !string.IsNullOrWhiteSpace(ReadString(row, "fullPath"))))
         {
             return BuildEntriesFromPaths(rows.Select(row => new PathEntry(
@@ -190,6 +196,114 @@ public partial class MainWindow
                 ReadString(row, "icon", "Icon"))).ToArray());
         }
 
+        return BuildStructuredEntries(rows);
+    }
+
+    private static bool IsHistoricalAscdRow(Dictionary<string, object?> row) =>
+        LegacyAscdPropertyValueCodec.IsHistoricalPropertiesMarkup(ReadString(row, "properties"));
+
+    private static IReadOnlyList<CatalogDocument> BuildHistoricalAscdEntries(
+        IReadOnlyList<Dictionary<string, object?>> rows)
+    {
+        var structured = new List<Dictionary<string, object?>>();
+        var paths = new List<PathEntry>();
+        var allHavePaths = rows.All(row => !string.IsNullOrWhiteSpace(ReadString(row, "fullPath")));
+        foreach (var row in rows)
+        {
+            if (!allHavePaths && !string.IsNullOrEmpty(ReadEntryName(row)))
+            {
+                structured.Add(row);
+                continue;
+            }
+
+            var path = ReadString(row, "fullPath");
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                throw new InvalidHistoricalAscdPathException(path);
+            }
+
+            var properties = new PropertiesCollection();
+            if (row.TryGetValue("properties", out var raw) && raw is not null)
+            {
+                CopyProperties(properties, raw);
+            }
+
+            var size = ReadLong(row, "size", "sizeBytes");
+            var icon = ReadString(row, "icon");
+            PathEntry entry;
+            if (allHavePaths)
+            {
+                // Keep the existing all-fullPath interpretation, including its synthetic IDs.
+                var directory = ReadString(row, "kind").Equals("folder", StringComparison.OrdinalIgnoreCase);
+                entry = new PathEntry(path, directory ? 0L : size, false, null, directory, icon);
+            }
+            else
+            {
+                var kind = ReadString(row, "kind", "type");
+                var directory = kind.Equals("folder", StringComparison.OrdinalIgnoreCase) ||
+                    kind.Equals("media", StringComparison.OrdinalIgnoreCase) ||
+                    kind.Equals("networkfolder", StringComparison.OrdinalIgnoreCase);
+                entry = CreatePathEntry(path, size, directory, icon);
+            }
+
+            var status = ReadString(row, "status", "statusName");
+            if (!string.IsNullOrEmpty(status) && !properties.ContainsKey("StatusName"))
+            {
+                properties["StatusName"] = status;
+            }
+
+            paths.Add(entry with
+            {
+                Properties = properties,
+                SourceId = allHavePaths ? null : ReadString(row, "id", "nodeId"),
+                Status = string.IsNullOrEmpty(status) ? null : status,
+                ContentsState = ReadContentsState(row, properties)
+            });
+        }
+
+        var entries = BuildStructuredEntries(structured).ToDictionary(document => document.Id, StringComparer.Ordinal);
+        if (paths.Count > 0)
+        {
+            foreach (var document in BuildEntriesFromPaths(paths))
+            {
+                if (document is { Id: "library", ParentId: null } &&
+                    entries.TryGetValue(document.Id, out var structuredRoot) &&
+                    structuredRoot.ParentId is null && structuredRoot.Type == CatalogDocumentType.Folder)
+                {
+                    // Both groups share the desktop's reserved root, with the structured row
+                    // providing its actual name and metadata.
+                    continue;
+                }
+
+                if (!entries.TryAdd(document.Id, document))
+                {
+                    throw new DuplicateCatalogEntryIdException(document.Id);
+                }
+            }
+        }
+
+        if (allHavePaths || paths.Count == 0)
+        {
+            return entries.Values.ToArray();
+        }
+
+        // A named entry may refer to a path terminal's explicit ID. Count archive
+        // children after remapping those IDs and joining both groups.
+        var childCounts = entries.Values.Where(document =>
+                document.ParentId is { } parent && parent != document.Id && entries.ContainsKey(parent))
+            .GroupBy(document => document.ParentId!, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.LongCount(), StringComparer.Ordinal);
+        return entries.Values.Select(document =>
+        {
+            var count = childCounts.GetValueOrDefault(document.Id);
+            return document.Type == CatalogDocumentType.File && document.ChildrenCount != count
+                ? CopyImportedDocument(document, document.Id, document.ParentId, count)
+                : document;
+        }).ToArray();
+    }
+
+    private static IReadOnlyList<CatalogDocument> BuildStructuredEntries(IReadOnlyList<Dictionary<string, object?>> rows)
+    {
         var accepted = new List<(Dictionary<string, object?> Row, string Id, string Name, string? ParentId)>(rows.Count);
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var row in rows)
@@ -258,16 +372,18 @@ public partial class MainWindow
             }
 
             var properties = new SkyCD.Documents.Collections.PropertiesCollection();
+            var hasHistoricalProperties = false;
             if (row.TryGetValue("properties", out var rawProps) && rawProps is not null)
             {
-                CopyProperties(properties, rawProps);
+                hasHistoricalProperties = CopyProperties(properties, rawProps);
             }
             else if (row.TryGetValue("Properties", out rawProps) && rawProps is not null)
             {
-                CopyProperties(properties, rawProps);
+                hasHistoricalProperties = CopyProperties(properties, rawProps);
             }
 
-            if (!string.IsNullOrWhiteSpace(status))
+            if (!string.IsNullOrWhiteSpace(status) &&
+                (!hasHistoricalProperties || !properties.ContainsKey("StatusName")))
             {
                 properties["StatusName"] = status;
             }
@@ -296,7 +412,7 @@ public partial class MainWindow
         return results;
     }
 
-    private static void CopyProperties(SkyCD.Documents.Collections.PropertiesCollection target, object rawProps)
+    private static bool CopyProperties(SkyCD.Documents.Collections.PropertiesCollection target, object rawProps)
     {
         if (rawProps is JsonElement { ValueKind: JsonValueKind.String } text)
         {
@@ -339,23 +455,34 @@ public partial class MainWindow
                 var root = XElement.Load(reader);
                 if (root.Name != "properties")
                 {
-                    return;
+                    return false;
                 }
 
+                var historicalNames = (string?)root.Attribute(LegacyAscdPropertyValueCodec.HistoricalJsonObjectAttribute) == "1"
+                    ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                    : null;
                 foreach (var property in root.Elements("property"))
                 {
                     if ((string?)property.Attribute("name") is { Length: > 0 } name &&
                         (string?)property.Attribute("value") is { } value)
                     {
+                        if (historicalNames is not null && (target.ContainsKey(name) || !historicalNames.Add(name)))
+                        {
+                            throw new UnsupportedHistoricalAscdPropertyException(name);
+                        }
+
                         target[name] = LegacyAscdPropertyValueCodec.ReadProperty(property, value);
                     }
                 }
+                return historicalNames is not null;
             }
             catch (XmlException)
             {
                 // Older catalogs may contain opaque or malformed optional property data.
             }
         }
+
+        return false;
     }
 
     private static IReadOnlyList<CatalogDocument> BuildEntriesFromPaths(IReadOnlyList<PathEntry> pathEntries)
@@ -372,6 +499,7 @@ public partial class MainWindow
             ChildrenCount = 0
         };
 
+        var ownedTerminals = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var pathEntry in pathEntries
                      .OrderBy(static entry => entry.IsHttps ? 0 : 1)
                      .ThenBy(static entry => entry.Domain, StringComparer.OrdinalIgnoreCase)
@@ -379,7 +507,7 @@ public partial class MainWindow
         {
             if (pathEntry.IsHttps)
             {
-                BuildHttpsEntry(entries, rootId, pathEntry);
+                BuildHttpsEntry(entries, rootId, pathEntry, ownedTerminals);
                 continue;
             }
 
@@ -387,6 +515,11 @@ public partial class MainWindow
                 .Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             if (parts.Length == 0)
             {
+                if (pathEntry.Properties is not null)
+                {
+                    throw new InvalidHistoricalAscdPathException(pathEntry.Path);
+                }
+
                 continue;
             }
 
@@ -399,14 +532,21 @@ public partial class MainWindow
                                   ((name.Length == 2 && char.IsLetter(name[0]) && name[1] == ':') ||
                                    (name.StartsWith('[') && name.EndsWith(']')));
                 var id = CreateImportedNodeId(currentParentId, name);
-                if (entries.ContainsKey(id))
+                var isOwnedTerminal = pathEntry.Properties is not null && i == parts.Length - 1;
+                if (isOwnedTerminal && (!ownedTerminals.TryAdd(id, pathEntry.SourceId ?? string.Empty) ||
+                    entries.TryGetValue(id, out var existing) && existing.Type == CatalogDocumentType.NetworkFolder))
+                {
+                    throw new DuplicateHistoricalAscdPathException(pathEntry.Path);
+                }
+
+                if (!isOwnedTerminal && entries.ContainsKey(id))
                 {
                     currentParentId = id;
                     continue;
                 }
 
-                var entryProperties = new SkyCD.Documents.Collections.PropertiesCollection();
-                if (isFile && !string.IsNullOrWhiteSpace(pathEntry.Icon))
+                var entryProperties = isOwnedTerminal ? pathEntry.Properties! : new PropertiesCollection();
+                if ((isFile || isOwnedTerminal) && !string.IsNullOrWhiteSpace(pathEntry.Icon) && !entryProperties.ContainsKey("Icon"))
                 {
                     entryProperties["Icon"] = pathEntry.Icon;
                 }
@@ -421,8 +561,10 @@ public partial class MainWindow
                         : isMediaRoot
                             ? CatalogDocumentType.Media
                             : CatalogDocumentType.Folder,
-                    Size = isFile ? pathEntry.Size : 0L,
+                    Size = isFile || isOwnedTerminal ? pathEntry.Size : 0L,
                     ChildrenCount = 0L,
+                    Status = isOwnedTerminal ? pathEntry.Status : null,
+                    ContentsState = isOwnedTerminal ? pathEntry.ContentsState : CatalogContentsState.Known,
                     Properties = entryProperties
                 };
 
@@ -430,10 +572,34 @@ public partial class MainWindow
             }
         }
 
-        return entries.Values.ToArray();
+        return ownedTerminals.Count == 0 ? entries.Values.ToArray() : entries.Values.Select(document =>
+        {
+            var id = RemapPathEntryId(document.Id, ownedTerminals);
+            var parentId = document.ParentId is { } parent ? RemapPathEntryId(parent, ownedTerminals) : null;
+            return id == document.Id && parentId == document.ParentId
+                ? document : CopyImportedDocument(document, id, parentId, document.ChildrenCount);
+        }).ToArray();
     }
 
-    private static void BuildHttpsEntry(IDictionary<string, CatalogDocument> entries, string rootId, PathEntry pathEntry)
+    private static CatalogDocument CopyImportedDocument(CatalogDocument document, string id, string? parentId,
+        long childrenCount) => new()
+        {
+            Id = id,
+            Name = document.Name,
+            ParentId = parentId,
+            Type = document.Type,
+            Size = document.Size,
+            ChildrenCount = childrenCount,
+            ContentsState = document.ContentsState,
+            Status = document.Status,
+            Properties = document.Properties
+        };
+
+    private static string RemapPathEntryId(string id, IReadOnlyDictionary<string, string> ownedTerminals) =>
+        ownedTerminals.TryGetValue(id, out var sourceId) && !string.IsNullOrEmpty(sourceId) ? sourceId : id;
+
+    private static void BuildHttpsEntry(IDictionary<string, CatalogDocument> entries, string rootId, PathEntry pathEntry,
+        Dictionary<string, string> ownedTerminals)
     {
         if (string.IsNullOrWhiteSpace(pathEntry.Domain))
         {
@@ -456,10 +622,15 @@ public partial class MainWindow
 
         var canonicalUrl = new Uri(pathEntry.Path).AbsoluteUri;
         var resourceNodeId = CreateImportedNodeId(domainNodeId, canonicalUrl, ignoreCase: false);
+        if (pathEntry.Properties is not null && !ownedTerminals.TryAdd(resourceNodeId, pathEntry.SourceId ?? string.Empty))
+        {
+            throw new DuplicateHistoricalAscdPathException(pathEntry.Path);
+        }
+
         if (!entries.ContainsKey(resourceNodeId))
         {
-            var entryProperties = new SkyCD.Documents.Collections.PropertiesCollection();
-            if (!string.IsNullOrWhiteSpace(pathEntry.Icon))
+            var entryProperties = pathEntry.Properties ?? new PropertiesCollection();
+            if (!string.IsNullOrWhiteSpace(pathEntry.Icon) && !entryProperties.ContainsKey("Icon"))
             {
                 entryProperties["Icon"] = pathEntry.Icon;
             }
@@ -472,6 +643,8 @@ public partial class MainWindow
                 Type = CatalogDocumentType.NetworkResource,
                 Size = pathEntry.Size,
                 ChildrenCount = 0L,
+                Status = pathEntry.Status,
+                ContentsState = pathEntry.ContentsState,
                 Properties = entryProperties
             };
         }
@@ -551,5 +724,7 @@ public partial class MainWindow
         return "import-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
     }
 
-    private sealed record PathEntry(string Path, long Size, bool IsHttps, string? Domain, bool IsDirectory, string? Icon = null);
+    private sealed record PathEntry(string Path, long Size, bool IsHttps, string? Domain, bool IsDirectory, string? Icon = null,
+        PropertiesCollection? Properties = null, string? SourceId = null, string? Status = null,
+        CatalogContentsState ContentsState = CatalogContentsState.Known);
 }

@@ -1,0 +1,6 @@
+using System;
+
+namespace SkyCD.FileFormats;
+
+internal sealed class UnsupportedHistoricalAscdPropertyException(string name)
+    : Exception($"The historical ASCD property '{name}' cannot be represented without data loss.");

@@ -78,12 +78,24 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
                 }
 
                 var trimmedLine = line.Trim();
-                if (TryParseDocumentRecord(trimmedLine, out var document))
+                try
                 {
-                    documents.Add(document);
-                    processed++;
-                    request.Progress?.Report(Math.Min(99, processed % 100));
-                    continue;
+                    if (TryParseDocumentRecord(trimmedLine, out var document))
+                    {
+                        documents.Add(document);
+                        processed++;
+                        request.Progress?.Report(Math.Min(99, processed % 100));
+                        continue;
+                    }
+                }
+                catch (Exception exception) when (exception is DuplicateLegacyAscdPropertyException or
+                    UnsupportedHistoricalAscdPropertyException or InvalidOperationException)
+                {
+                    return new FileFormatReadResult
+                    {
+                        Success = false,
+                        Error = $"Line {lineNumber}: {exception.Message}"
+                    };
                 }
 
                 if (trimmedLine.StartsWith('{'))
@@ -345,7 +357,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
         var normalizedType = NormalizeLegacyType(entry.Type);
         var parentId = entry.ParentId is "-1" or "" ? null : entry.ParentId;
 
-        return new Dictionary<string, object?>(KeyComparer)
+        var row = new Dictionary<string, object?>(KeyComparer)
         {
             ["id"] = entry.Id,
             ["name"] = entry.Name,
@@ -359,6 +371,27 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             ["legacyType"] = entry.Type,
             ["applicationId"] = string.IsNullOrWhiteSpace(entry.ApplicationId) ? Guid.Empty.ToString() : entry.ApplicationId
         };
+        if (entry.FullPath is not null)
+        {
+            row["fullPath"] = entry.FullPath;
+        }
+
+        if (entry.Kind is not null)
+        {
+            row["kind"] = entry.Kind;
+        }
+
+        if (entry.Status is not null)
+        {
+            row["status"] = entry.Status;
+        }
+
+        if (entry.Icon is not null)
+        {
+            row["icon"] = entry.Icon;
+        }
+
+        return row;
     }
 
     private static bool TryParseDocumentRecord(string line, out Dictionary<string, object?> document)
@@ -379,8 +412,27 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             }
 
             document = new Dictionary<string, object?>(KeyComparer);
+            var sawProperties = false;
+            var sawHistoricalObject = false;
             foreach (var property in parsed.RootElement.EnumerateObject())
             {
+                if (KeyComparer.Equals(property.Name, "properties"))
+                {
+                    var isHistoricalObject = property.Value.ValueKind == JsonValueKind.Object;
+                    if (sawProperties && (sawHistoricalObject || isHistoricalObject))
+                    {
+                        throw new DuplicateLegacyAscdPropertyException("properties");
+                    }
+
+                    sawProperties = true;
+                    sawHistoricalObject = isHistoricalObject;
+                    if (isHistoricalObject)
+                    {
+                        document[property.Name] = LegacyAscdPropertyValueCodec.WriteHistoricalProperties(property.Value);
+                        continue;
+                    }
+                }
+
                 document[property.Name] = property.Value.ValueKind switch
                 {
                     JsonValueKind.Null => null,
@@ -446,13 +498,26 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
     {
         var normalizedType = GetString(row, "type", defaultValue: GetString(row, "kind", defaultValue: "File"));
 
+        var name = row.GetValueOrDefault("name")?.ToString() ?? string.Empty;
+        var fullPath = row.GetValueOrDefault("fullPath")?.ToString();
+        var defaultId = string.IsNullOrEmpty(name) && !string.IsNullOrWhiteSpace(fullPath)
+            ? string.Empty : Guid.NewGuid().ToString();
+        var propertiesXml = SerializeProperties(row.GetValueOrDefault("properties"), GetString(row, "propertiesXml"));
+        // Desktop-generated rows also carry a wrapper status, but historical ASCD writes did
+        // not emit it. Adding it can overwrite a distinct custom StatusName on reopen.
+        var preserveWrapper = !string.IsNullOrWhiteSpace(fullPath) ||
+            LegacyAscdPropertyValueCodec.IsHistoricalPropertiesMarkup(propertiesXml);
         return new LegacyAscdEntry
         {
-            Id = GetString(row, "id", defaultValue: GetString(row, "nodeId", defaultValue: Guid.NewGuid().ToString())),
-            Name = row.GetValueOrDefault("name")?.ToString() ?? string.Empty,
+            Id = GetString(row, "id", defaultValue: GetString(row, "nodeId", defaultValue: defaultId)),
+            Name = name,
+            FullPath = fullPath,
+            Kind = preserveWrapper ? row.GetValueOrDefault("kind")?.ToString() : null,
+            Status = preserveWrapper ? GetString(row, "status", GetString(row, "statusName")) : null,
+            Icon = preserveWrapper ? row.GetValueOrDefault("icon")?.ToString() : null,
             ParentId = GetString(row, "parentId", defaultValue: "-1"),
             Type = GetString(row, "legacyType", defaultValue: DenormalizeLegacyType(normalizedType)),
-            PropertiesXml = SerializeProperties(row.GetValueOrDefault("properties"), GetString(row, "propertiesXml")),
+            PropertiesXml = propertiesXml,
             SizeBytes = GetLong(row, "size", "sizeBytes"),
             ChildrenCount = GetLong(row, "childrenCount"),
             ContentsState = GetString(row, "contentsState"),
@@ -481,17 +546,28 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
 
     private static LegacyAscdEntry FromJsonDocument(JsonElement element)
     {
-        var normalizedType = ReadJsonString(element, "type") ?? "File";
+        var normalizedType = ReadJsonString(element, "type") ?? ReadJsonString(element, "kind") ?? "File";
 
+        var name = ReadJsonString(element, "name") ?? string.Empty;
+        var fullPath = ReadJsonString(element, "fullPath");
+        var defaultId = string.IsNullOrEmpty(name) && !string.IsNullOrWhiteSpace(fullPath)
+            ? string.Empty : Guid.NewGuid().ToString();
+        var propertiesXml = SerializeProperties(
+            element.TryGetProperty("properties", out var properties) ? properties : null,
+            ReadJsonString(element, "propertiesXml") ?? string.Empty);
+        var preserveWrapper = !string.IsNullOrWhiteSpace(fullPath) ||
+            LegacyAscdPropertyValueCodec.IsHistoricalPropertiesMarkup(propertiesXml);
         return new LegacyAscdEntry
         {
-            Id = ReadJsonString(element, "id") ?? Guid.NewGuid().ToString(),
-            Name = ReadJsonString(element, "name") ?? string.Empty,
+            Id = ReadJsonString(element, "id") ?? defaultId,
+            Name = name,
+            FullPath = fullPath,
+            Kind = preserveWrapper ? ReadJsonString(element, "kind") : null,
+            Status = preserveWrapper ? ReadJsonString(element, "status") ?? ReadJsonString(element, "statusName") : null,
+            Icon = preserveWrapper ? ReadJsonString(element, "icon") : null,
             ParentId = ReadJsonString(element, "parentId") ?? "-1",
             Type = ReadJsonString(element, "legacyType") ?? DenormalizeLegacyType(normalizedType),
-            PropertiesXml = SerializeProperties(
-                element.TryGetProperty("properties", out var properties) ? properties : null,
-                ReadJsonString(element, "propertiesXml") ?? string.Empty),
+            PropertiesXml = propertiesXml,
             SizeBytes = ReadJsonLong(element, "size") ?? ReadJsonLong(element, "sizeBytes") ?? 0L,
             ChildrenCount = ReadJsonLong(element, "childrenCount") ?? 0L,
             ContentsState = ReadJsonString(element, "contentsState"),
