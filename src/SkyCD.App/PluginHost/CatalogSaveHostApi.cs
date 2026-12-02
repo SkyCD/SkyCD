@@ -69,6 +69,7 @@ public sealed class CatalogSaveHostApi(
         return CatalogScopeDataService.Collect(
             ((VirtualCollectionDocumentRepository)repositories.For<VirtualCollectionDocument>()).GetOrdered(),
             ((StatusVariantDocumentRepository)repositories.For<StatusVariantDocument>()).GetOrdered(),
+            ((TagDocumentRepository)repositories.For<TagDocument>()).GetOrdered(),
             ((ScanExclusionRuleDocumentRepository)repositories.For<ScanExclusionRuleDocument>()).GetOrdered(),
             ((AiScanExclusionDocumentRepository)repositories.For<AiScanExclusionDocument>()).GetOrdered(),
             repositories.For<LocationDocument>().GetAll(),

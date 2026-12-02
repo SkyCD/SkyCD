@@ -114,11 +114,18 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         return GetInstanceFor(fileName, contentStream: null);
     }
 
-    public IFileFormatPluginCapability GetInstanceFor(string fileName, Stream? contentStream)
+    public IFileFormatPluginCapability GetInstanceFor(string fileName, Stream? contentStream) =>
+        GetInstanceFor(fileName, contentStream, fileFormatProviders);
+
+    public IFileFormatPluginCapability GetReaderFor(string fileName, Stream? contentStream) =>
+        GetInstanceFor(fileName, contentStream, fileFormatProviders.Where(provider => provider.SupportedFormat.CanRead));
+
+    private static IFileFormatPluginCapability GetInstanceFor(string fileName, Stream? contentStream,
+        IEnumerable<IFileFormatPluginCapability> providers)
     {
         if (Directory.Exists(fileName))
         {
-            foreach (var folderCapability in fileFormatProviders.OfType<IFolderAwareFileFormatCapability>())
+            foreach (var folderCapability in providers.OfType<IFolderAwareFileFormatCapability>())
             {
                 try
                 {
@@ -133,7 +140,7 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
                 }
             }
 
-            var folderCandidates = fileFormatProviders
+            var folderCandidates = providers
                 .Where(capability => capability.SupportedFormat.SupportsFolder)
                 .ToList();
 
@@ -143,7 +150,7 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
             }
         }
 
-        var candidates = fileFormatProviders
+        var candidates = providers
             .Where(capability => capability.SupportedFormat.Extensions.Any(extension => MatchesExtension(fileName, extension)))
             .OrderByDescending(capability =>
                 capability.SupportedFormat.Extensions.Where(extension => MatchesExtension(fileName, extension))

@@ -1,12 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using SkyCD.Couchbase;
 using SkyCD.Couchbase.Attributes;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Catalog.Locations;
 using SkyCD.Presentation.Locations;
+using SkyCD.UI.Configuration;
 
 namespace SkyCD.Presentation.Catalog;
 
@@ -15,7 +17,7 @@ namespace SkyCD.Presentation.Catalog;
 /// and inheritance resolution host-internal. Caches the effective projection for one projection pass and
 /// invalidates it after every mutation or catalog change.
 /// </summary>
-public sealed class LocationApiAdapter : ILocationApi, IDisposable
+public sealed class LocationApiAdapter : ILocationApi, ILocationEditBatch, IDisposable
 {
     private readonly OpenCatalogState state;
     private CatalogDocumentRepository? boundRepository;
@@ -27,6 +29,7 @@ public sealed class LocationApiAdapter : ILocationApi, IDisposable
     // single catalog scan while still picking up assignments written outside the location API (imports).
     private const int ProjectionCacheMilliseconds = 2000;
     private bool disposed;
+    private bool applyingBatch;
 
     public LocationApiAdapter(OpenCatalogState state)
     {
@@ -163,6 +166,41 @@ public sealed class LocationApiAdapter : ILocationApi, IDisposable
         }
     }
 
+    public Action<Action> CaptureLocationEditBatch()
+    {
+        var repository = state.Repository;
+        return edits =>
+        {
+            if (disposed || repository is null || !ReferenceEquals(repository, state.Repository))
+            {
+                throw new LocationApiCatalogUnavailableException();
+            }
+
+            var database = repository.Collection.Database;
+            DatabaseGate.Run(database, () =>
+            {
+                if (!ReferenceEquals(repository, state.Repository))
+                {
+                    throw new LocationApiCatalogUnavailableException();
+                }
+
+                applyingBatch = true;
+                try
+                {
+                    DatabaseGate.InBatch(database, edits);
+                }
+                finally
+                {
+                    applyingBatch = false;
+                    repository.InvalidateSnapshot();
+                    effectiveNames = null;
+                    usageCounts = null;
+                }
+            });
+            Changed?.Invoke(this, EventArgs.Empty);
+        };
+    }
+
     public void Dispose()
     {
         if (disposed)
@@ -249,7 +287,10 @@ public sealed class LocationApiAdapter : ILocationApi, IDisposable
     {
         effectiveNames = null;
         usageCounts = null;
-        Changed?.Invoke(this, EventArgs.Empty);
+        if (!applyingBatch)
+        {
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     private static CatalogLocationService? CreateService(CatalogDocumentRepository catalog)

@@ -47,7 +47,13 @@ internal static class PageMeta
         facts.Set("Title", ogTitle ?? CleanTitle(doc.QuerySelector("title")?.TextContent));
         facts.Set("Plot", ogDescription);
 
-        foreach (var node in EnumerateJsonLd(doc))
+        // Facts keep their first value. Apply media-specific nodes before generic page nodes
+        // so the latter only fill gaps. Equal-ranked nodes retain their document order.
+        var rankedNodes = EnumerateJsonLd(doc)
+            .Select(node => (Node: node, Rank: Rank(GetStringArray(node, "@type"))))
+            .Where(item => item.Rank > 0)
+            .OrderByDescending(item => item.Rank);
+        foreach (var (node, _) in rankedNodes)
             ApplyJsonLd(node, facts);
     }
 
@@ -99,10 +105,6 @@ internal static class PageMeta
 
     private static void ApplyJsonLd(JsonElement node, DescriptionFacts facts)
     {
-        var types = GetStringArray(node, "@type");
-        var rank = Rank(types);
-        if (rank == 0) return;
-
         var name = GetString(node, "name");
         if (name is not null) facts.Set("Title", name);
         facts.Set("OriginalTitle", GetString(node, "alternateName"));
@@ -131,12 +133,8 @@ internal static class PageMeta
 
     private static int Rank(IReadOnlyList<string> types)
     {
-        foreach (var type in types)
-        {
-            if (PreferredTypes.Contains(type, StringComparer.OrdinalIgnoreCase)) return 2;
-            if (SecondaryTypes.Contains(type, StringComparer.OrdinalIgnoreCase)) return 1;
-        }
-        return 0;
+        if (types.Any(type => PreferredTypes.Contains(type, StringComparer.OrdinalIgnoreCase))) return 2;
+        return types.Any(type => SecondaryTypes.Contains(type, StringComparer.OrdinalIgnoreCase)) ? 1 : 0;
     }
 
     private static string? AggregateRating(JsonElement node)

@@ -55,7 +55,18 @@ internal sealed class LocalFtpServer : IDisposable
         listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         Port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        thread = new Thread(Listen) { IsBackground = true, Name = "SkyCD FTP fixture" };
+        thread = new Thread(() =>
+        {
+            try
+            {
+                Listen();
+            }
+            finally
+            {
+                certificate?.Dispose();
+            }
+        })
+        { IsBackground = true, Name = "SkyCD FTP fixture" };
         thread.Start();
     }
 
