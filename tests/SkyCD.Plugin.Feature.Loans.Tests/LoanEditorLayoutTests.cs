@@ -35,6 +35,17 @@ public sealed class LoanEditorLayoutTests
         Assert.Equal("{Binding History}", (string?)list.Attribute("ItemsSource"));
         Assert.Equal("160", (string?)list.Attribute("MinHeight"));
         Assert.Null((string?)list.Attribute("MaxHeight"));
+        Assert.Equal("{Binding HasHistory}", (string?)list.Attribute("IsVisible"));
+    }
+
+    [Fact]
+    public void EmptyHistoryState_IsLocalizedAndOnlyShownWithoutHistory()
+    {
+        var emptyState = Assert.Single(GetRootGrid().Elements(Avalonia + "TextBlock"), text =>
+            ((string?)text.Attribute("Text"))?.Contains("LoansKeys.NoLoanHistory", StringComparison.Ordinal) == true);
+
+        Assert.Equal("{Binding IsEmptyHistoryVisible}", (string?)emptyState.Attribute("IsVisible"));
+        Assert.Equal("Wrap", (string?)emptyState.Attribute("TextWrapping"));
     }
 
     [Fact]
@@ -83,7 +94,8 @@ public sealed class LoanEditorLayoutTests
         Assert.Single(GetRootGrid().Elements(Avalonia + "StackPanel"));
 
     private static XElement GetSaveCaption() =>
-        Assert.Single(GetRootGrid().Elements(Avalonia + "TextBlock"));
+        Assert.Single(GetRootGrid().Elements(Avalonia + "TextBlock"), text =>
+            (string?)text.Attribute("Grid.Row") == "2");
 
     private static string ReadRepoFile(params string[] parts)
     {

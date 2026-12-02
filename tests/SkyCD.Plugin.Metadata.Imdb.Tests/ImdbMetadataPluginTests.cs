@@ -30,6 +30,18 @@ public class ImdbMetadataPluginTests
     }
 
     [Fact]
+    public void MovieFactsTakePrecedenceOverEarlierWebPageFacts()
+    {
+        var facts = new DescriptionFacts();
+        Plugin().Parse(OnlineMetadataFixtures.Read("imdb-title-mixed-graph.html"), facts);
+
+        Assert.Equal("Film Title", facts.Get("Title"));
+        Assert.Equal("Film plot", facts.Get("Plot"));
+        Assert.Equal("2024", facts.Get("Year"));
+        Assert.Equal("Drama", facts.Get("Genre"));
+    }
+
+    [Fact]
     public void ParseNeverOverwritesAnExistingFact()
     {
         var facts = new DescriptionFacts();
@@ -84,6 +96,20 @@ public class ImdbMetadataPluginTests
         Assert.Equal(request.Url, result.SourceUrl);
         Assert.Equal(request.Url, fetcher.Requested.Single());
         Assert.Equal("The Matrix", result.Facts["Title"]);
+    }
+
+    [Fact]
+    public async Task FetchFailsWhenTheDetailPageProvidesNoFacts()
+    {
+        const string detailUrl = "https://www.imdb.com/title/tt0133093/";
+        var plugin = Plugin("<html><body></body></html>");
+
+        var result = await plugin.FetchAsync(new OnlineMetadataRequest("", detailUrl, "en"),
+            CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(detailUrl, result.SourceUrl);
+        Assert.Contains("did not provide metadata facts", result.Error);
     }
 
     [Fact]

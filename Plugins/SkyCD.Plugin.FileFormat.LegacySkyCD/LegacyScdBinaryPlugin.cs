@@ -25,8 +25,7 @@ public sealed class LegacyScdBinaryPlugin : IFileFormatPluginCapability, IDataLo
     public bool PreservesCatalogScope => false;
 
     public FileFormatDataLossAssessment AssessDataLoss(FileFormatDataLossRequest request) =>
-        new(FileFormatDataLossAssessmentBuilder.AssessEntries(request,
-            FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Size));
+        LegacyTextDataLoss.Assess(request, preservesMediaKind: true);
 
     public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
         CancellationToken cancellationToken = default) =>
@@ -35,14 +34,14 @@ public sealed class LegacyScdBinaryPlugin : IFileFormatPluginCapability, IDataLo
     public Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
         CancellationToken cancellationToken = default)
     {
-        var catalog = ResolveCatalog(request.Payload);
-        if (catalog is null)
-        {
-            return Task.FromResult(new FileFormatWriteResult { Success = false, Error = "Payload must be LegacyScdCatalog." });
-        }
-
         try
         {
+            var catalog = ResolveCatalog(request.Payload);
+            if (catalog is null)
+            {
+                return Task.FromResult(new FileFormatWriteResult { Success = false, Error = "Payload must be LegacyScdCatalog." });
+            }
+
             LegacyScdBinaryWriter.Write(request.Target, catalog, request.Progress, cancellationToken);
             return Task.FromResult(new FileFormatWriteResult { Success = true });
         }

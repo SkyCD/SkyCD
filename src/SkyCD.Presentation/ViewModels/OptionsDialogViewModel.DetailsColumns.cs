@@ -73,12 +73,12 @@ public partial class OptionsDialogViewModel
 
     private void MoveSelectedDetailsColumn(int offset)
     {
-        if (SelectedDetailsColumn is null)
+        if (SelectedDetailsColumn is not { } moved)
         {
             return;
         }
 
-        var index = DetailsColumns.IndexOf(SelectedDetailsColumn);
+        var index = DetailsColumns.IndexOf(moved);
         var target = index + offset;
         if (index < 0 || target < 0 || target >= DetailsColumns.Count)
         {
@@ -86,6 +86,7 @@ public partial class OptionsDialogViewModel
         }
 
         DetailsColumns.Move(index, target);
+        SelectedDetailsColumn = moved;
         NotifyDetailsColumnMoveCommands();
     }
 

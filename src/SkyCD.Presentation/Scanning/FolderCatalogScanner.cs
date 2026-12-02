@@ -55,7 +55,7 @@ public sealed class FolderCatalogScanner(IScanFileSystem? fileSystem = null,
         var rootId = $"folder-{Guid.NewGuid():N}";
         var traverser = new FileSystemCatalogTraverser(context);
 
-        var (totalSize, directChildrenCount, rootProperties) = traverser.Traverse(
+        var (totalSize, directChildrenCount, rootProperties, contentsState) = traverser.Traverse(
             options.FolderPath,
             rootId,
             options.IncludeSubfolders,
@@ -74,6 +74,7 @@ public sealed class FolderCatalogScanner(IScanFileSystem? fileSystem = null,
             Type = options.RootType,
             Size = totalSize,
             ChildrenCount = directChildrenCount,
+            ContentsState = contentsState,
             Properties = rootProperties
         };
 

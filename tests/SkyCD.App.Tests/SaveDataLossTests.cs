@@ -57,8 +57,8 @@ public sealed class SaveDataLossTests
     [InlineData("skycd-md", ".md", "status|property:custom-property|property:Path", false)]
     [InlineData("skycd-txt-list", ".txt",
         "id|parentId|status|property:custom-property|property:Path", false)]
-    [InlineData("skycd-xml-catalog", ".xml", "property:custom-property|property:Path", false)]
-    [InlineData("skycd-xml-list", ".xml", "id|parentId|property:custom-property|property:Path", false)]
+    [InlineData("skycd-xml-catalog", ".xml", "", false)]
+    [InlineData("skycd-xml-list", ".xml", "id|parentId", false)]
     public async Task DeclaredLoss_MatchesWhatTheWriterActuallyDrops(string formatId, string extension,
         string expectedLostText, bool preservesCatalogScope)
     {
@@ -113,6 +113,37 @@ public sealed class SaveDataLossTests
         }
     }
 
+    [Fact]
+    public async Task NativeJsonSaveWarnsAboutLocationDefinitionLoss()
+    {
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("catalog.json");
+        var service = new CatalogSaveService(new FileFormatManager([new JsonCatalogPlugin()]));
+        var locations = new[] { new LocationDocument { Id = "shelf", Name = "Shelf A" } };
+        var scope = CatalogScopeDataService.Collect([], [], [], [], [], locations, []);
+        var entry = new CatalogDocument
+        {
+            Id = "disc",
+            Name = "Disc",
+            Type = CatalogDocumentType.Media,
+            Properties = new PropertiesCollection { ["LocationId"] = "shelf" }
+        };
+        CatalogSavePreview? warning = null;
+
+        var saved = await service.SaveAsync(target, [entry], scope, preview =>
+        {
+            warning = preview;
+            return Task.FromResult(false);
+        });
+
+        Assert.False(saved);
+        Assert.False(File.Exists(target));
+        Assert.NotNull(warning);
+        var lost = Assert.Single(warning.Items, item => item.Name == "locationDefinitions");
+        Assert.Equal(1, lost.AffectedCount);
+        Assert.Equal("Shelf A", lost.Sample);
+    }
+
     [Theory]
     [InlineData("legacy-scd", ".scd")]
     [InlineData("legacy-cscd", ".cscd")]
@@ -163,6 +194,8 @@ public sealed class SaveDataLossTests
             UiKeys.SaveDataLoss, UiKeys.SaveDataLossIntro, UiKeys.SaveDataLossSaveAnyway,
             UiKeys.SaveDataLossDoNotSave, UiKeys.DataLossItemLine, UiKeys.DataLossItemLineWithSample,
             UiKeys.DataLossCategoryEntries, UiKeys.DataLossCategoryCollections, UiKeys.DataLossCategoryStatuses,
+            UiKeys.DataLossCategoryTags,
+            UiKeys.DataLossTagDefinitions,
             UiKeys.DataLossCategoryLoans, UiKeys.DataLossCategoryBorrowers, UiKeys.DataLossCategoryScanExclusions,
             UiKeys.DataLossCategoryAiScanExclusions, UiKeys.DataLossFieldId, UiKeys.DataLossFieldParentId,
             UiKeys.DataLossFieldKind, UiKeys.DataLossFieldSize, UiKeys.DataLossFieldStatus,
@@ -177,6 +210,7 @@ public sealed class SaveDataLossTests
             new(FileFormatDataLossCategories.Entries, "property:custom-property", 2, "One, Two"),
             new(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.Size, 1, "Track.mp3"),
             new(FileFormatDataLossCategories.Collections, "virtualCollections", 3, "Favorites"),
+            new("tags", "tagDefinitions", 2, "Favorites, Wishlist"),
             new(FileFormatDataLossCategories.Statuses, "statusDefinitions", 1),
             new(FileFormatDataLossCategories.Loans, "activeLoans", 1, "Alice"),
             new(FileFormatDataLossCategories.Borrowers, "contacts", 2),
@@ -184,7 +218,7 @@ public sealed class SaveDataLossTests
             new(FileFormatDataLossCategories.AiScanExclusions, "customMimeTypes", 1, "image/png")
         ]);
 
-        Assert.Equal(8, lines.Count);
+        Assert.Equal(9, lines.Count);
         Assert.Contains(lines, line => line.Contains("custom-property", StringComparison.Ordinal));
         Assert.Contains(lines, line => line.Contains("One, Two", StringComparison.Ordinal));
         Assert.All(lines, line => Assert.DoesNotContain('_', line));
