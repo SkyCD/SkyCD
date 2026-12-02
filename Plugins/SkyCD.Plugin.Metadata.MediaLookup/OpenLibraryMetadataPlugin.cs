@@ -42,6 +42,12 @@ public sealed class OpenLibraryMetadataPlugin : IOnlineMetadataSourceCapability
                 : $"title={Uri.EscapeDataString(query.Title!)}&author={Uri.EscapeDataString(authorsToMatch[0])}";
             var url = $"https://openlibrary.org/search.json?{search}&fields=key,title,author_name,isbn&limit=20";
             using var json = JsonDocument.Parse(await fetcher.GetStringAsync(url, cancellationToken).ConfigureAwait(false));
+            if (json.RootElement.TryGetProperty("numFoundExact", out var exactCount) &&
+                exactCount.ValueKind == JsonValueKind.False)
+            {
+                return OnlineMetadataResult.Failure(SourceId, null, "No unique book match.");
+            }
+
             var candidates = LookupJson.CompleteResults(json.RootElement, "numFound", "docs")
                 .Where(row => isbn is not null
                     ? Values(row, "isbn").Any(value => TaggedMediaQuery.Isbn(value) == isbn)
