@@ -240,8 +240,6 @@ text.AdvancedFilterInvalidSize: "Įveskite tinkamą dydį baitais arba naudokite
 
 text.ScanCanceled: Nuskaitymas atšauktas.
 
-text.ScanFailedItems: "Nuskaitymo metu nepavyko apdoroti {0} elementų. Katalogas nepakeistas."
-
 text.Tags: "Žymos"
 text.TagAddedToItems: "Žyma {0} pridėta elementams: {1}."
 text.TagRemovedFromItems: "Žyma {0} pašalinta iš elementų: {1}."
