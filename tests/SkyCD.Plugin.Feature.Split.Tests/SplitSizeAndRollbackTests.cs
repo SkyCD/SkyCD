@@ -65,19 +65,24 @@ public sealed class SplitSizeAndRollbackTests
         }
     }
 
-    [Fact]
-    public async Task Split_PartialWriterFailureRollsBackPublishedAndStagedParts()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Split_PartialWriterFailureRollsBackPublishedAndStagedParts(bool throws)
     {
         using var workspace = new TestWorkspace();
         const string sentinelText = "unrelated file";
         var sentinel = workspace.CreateFile("keep.txt", sentinelText);
-        var writer = new FailingSecondPartWriter(workspace.Root);
-        var catalog = new TestCatalog([
+        var writer = new FailingSecondPartWriter(workspace.Root, throws);
+        CatalogDocument[] documents =
+        [
             new CatalogDocument { Id = "a", Name = "First", Size = 1 },
             new CatalogDocument { Id = "b", Name = "Second", Size = 2 }
-        ], new FileFormatManager([writer]));
+        ];
+        var catalog = new TestCatalog(documents, new FileFormatManager([writer]));
+        var before = documents.Select(document => (document.Id, document.Name, document.Size)).ToArray();
 
-        var error = await Assert.ThrowsAsync<FileFormatWriteFailedException>(() =>
+        var error = await Record.ExceptionAsync(() =>
             new SplitPlanner(catalog.SaveHost).SplitAsync(catalog.Entries(), new SplitRequest
             {
                 FormatId = writer.SupportedFormat.FormatId,
@@ -87,14 +92,26 @@ public sealed class SplitSizeAndRollbackTests
                 MaxEntriesPerPart = 1
             }, _ => Task.FromResult(true)));
 
-        Assert.Contains(FailingSecondPartWriter.Error, error.Message);
+        if (throws)
+        {
+            Assert.Same(writer.WriteException, error);
+        }
+        else
+        {
+            var failure = Assert.IsType<FileFormatWriteFailedException>(error);
+            Assert.Contains(FailingSecondPartWriter.Error, failure.Message);
+        }
+
+        Assert.Equal(before, documents.Select(document => (document.Id, document.Name, document.Size)));
         Assert.Equal(sentinelText, await File.ReadAllTextAsync(sentinel));
         Assert.Equal([sentinel], Directory.GetFileSystemEntries(workspace.Root));
     }
 
-    private sealed class FailingSecondPartWriter(string outputFolder) : IFileFormatPluginCapability
+    private sealed class FailingSecondPartWriter(string outputFolder, bool throws) : IFileFormatPluginCapability
     {
         internal const string Error = "Test writer failed after writing part of the second file";
+
+        internal IOException WriteException { get; } = new(Error);
 
         public FileFormatDescriptor SupportedFormat { get; } =
             new("test-partial-writer", "Test writer", [".test"], ["application/test"], true, true);
@@ -112,6 +129,11 @@ public sealed class SplitSizeAndRollbackTests
                 Assert.True(File.Exists(Path.Combine(outputFolder, "part 1.test")));
                 Assert.False(File.Exists(Path.Combine(outputFolder, "part 2.test")));
                 Assert.True(request.Target.Length > 0);
+                if (throws)
+                {
+                    throw WriteException;
+                }
+
                 return new FileFormatWriteResult { Success = false, Error = Error };
             }
 
