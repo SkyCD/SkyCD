@@ -352,8 +352,13 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
     }
 
     /// <summary>Writes beside the destination and replaces it only after successful serialization.</summary>
-    public async Task<FileFormatWriteResult> WriteFileAsync(string formatId, string path, object payload,
+    public Task<FileFormatWriteResult> WriteFileAsync(string formatId, string path, object payload,
         IProgress<int>? progress = null, CancellationToken cancellationToken = default,
+        IReadOnlyList<FileFormatDataLossItem>? catalogScopeItems = null) =>
+        WriteFileAsync(formatId, path, payload, overwrite: true, progress, cancellationToken, catalogScopeItems);
+
+    public async Task<FileFormatWriteResult> WriteFileAsync(string formatId, string path, object payload,
+        bool overwrite, IProgress<int>? progress = null, CancellationToken cancellationToken = default,
         IReadOnlyList<FileFormatDataLossItem>? catalogScopeItems = null)
     {
         var destination = Path.GetFullPath(path);
@@ -385,10 +390,10 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
                 await stream.FlushAsync(cancellationToken);
             }
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporary, destination, overwrite: true);
+            File.Move(temporary, destination, overwrite);
             return result;
         }
-        catch (UnauthorizedAccessException) when (IsReplaceOnly(destination))
+        catch (UnauthorizedAccessException) when (overwrite && IsReplaceOnly(destination))
         {
             // The folder denies creating siblings but the catalog file itself is writable, so the
             // advertised writability still holds: serialize fully to memory first, so a format error

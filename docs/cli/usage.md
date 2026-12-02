@@ -7,7 +7,7 @@ Running with no CLI arguments keeps desktop startup unchanged.
 
 ```text
 skycd open <file> [--format <id>] [--json]
-skycd convert --in <file> --out <file> [--in-format <id>] [--format <id>] [--json]
+skycd convert --in <file> --out <file> [--in-format <id>] [--format <id>] [--overwrite] [--json]
 skycd fileformats list [--json]
 skycd plugins list [--json]
 skycd --help

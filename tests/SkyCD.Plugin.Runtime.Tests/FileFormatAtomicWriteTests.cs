@@ -38,6 +38,21 @@ public sealed class FileFormatAtomicWriteTests
     }
 
     [Fact]
+    public async Task WriteFileAsync_WithoutOverwritePreservesAnExistingFile()
+    {
+        using var workspace = new TestWorkspace();
+        var destination = workspace.GetPath("catalog.ascd");
+        await File.WriteAllTextAsync(destination, "existing bytes");
+        var manager = new FileFormatManager([new WritingFileFormatCapability()]);
+
+        await Assert.ThrowsAsync<IOException>(() =>
+            manager.WriteFileAsync("test", destination, new object(), overwrite: false));
+
+        Assert.Equal("existing bytes", await File.ReadAllTextAsync(destination));
+        Assert.Empty(Directory.EnumerateFiles(workspace.Root, "*.tmp"));
+    }
+
+    [Fact]
     public async Task WriteFileAsync_WhenReplaceDenied_ThrowsNamingFolderNotTemp()
     {
         // A read-only destination makes the atomic replace fail on Windows; Unix renames over it.
