@@ -50,9 +50,10 @@ public sealed class AddToListFolderAccessibilityTests
             Dispatcher.UIThread.RunJobs();
 
             Assert.Equal(folderError, folderPathPeer.GetHelpText());
-            Assert.Equal(AutomationLiveSetting.Polite,
-                ControlAutomationPeer.CreatePeerForElement(window.FindControl<TextBlock>("FolderPathValidationText")!)
-                    .GetLiveSetting());
+            var validationPeer = ControlAutomationPeer.CreatePeerForElement(
+                window.FindControl<TextBlock>("FolderPathValidationText")!);
+            Assert.Equal(AutomationLiveSetting.Polite, validationPeer.GetLiveSetting());
+            Assert.Equal(folderError, validationPeer.GetName());
             Assert.Equal(AutomationLiveSetting.Polite,
                 ControlAutomationPeer.CreatePeerForElement(window.FindControl<TextBlock>("MediaNameValidationText")!)
                     .GetLiveSetting());

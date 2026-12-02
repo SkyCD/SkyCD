@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
@@ -82,6 +83,8 @@ public sealed class AddingProgressWindowLayoutTests
             Assert.Equal(
                 LocalizationService.Current.Format(UiKeys.ProgressSeverityAnnouncement, "Reading source", 1, 1),
                 viewModel.ProgressAnnouncement);
+            Assert.Equal(viewModel.ProgressAnnouncement,
+                ControlAutomationPeer.CreatePeerForElement(liveCaption).GetName());
         }
         finally
         {

@@ -52,6 +52,10 @@ The `win-x64` Release package at `6b2023ab` ran on Windows 11 build 26300 in the
 
 The `win-x64` Release package at `6b2023ab` ran on Windows 11 build 26300 in the dark theme with the seeded catalog. Advanced Find showed instructions before searching and disabled Open. An unfiltered search returned ten entries and enabled Open. The saved-search name field exposed its label. Result rows exposed a raw `CatalogFindResult` record string as their UI Automation name, including implementation fields. This change binds the selectable row's accessible name to its catalog path so results with the same filename in different folders can be distinguished. With the fix built in Release, native UI Automation returned `Library / Movies / Arrival.mkv` and `Library / Movies / Interstellar.mkv` as selectable row names. The headless regression checks the actual row peer in both themes. Screen-reader announcements remain open.
 
+## Validation and progress automation peers
+
+The Release build on Windows 11 build 26300 passed all 11 targeted Add To List folder accessibility and Adding Progress layout tests. The synthetic folder fixture verified that the required-path error is exposed on both the field and the polite live-region peer in English and Lithuanian. The synthetic scan verified that the progress bar is named and that the live-region peer exposes the updated stage and severity summary after a warning and an error. This checks the text available to assistive technology. Native live-region event delivery and spoken announcements remain open.
+
 ## Earlier desktop and package evidence
 
 The earlier partial passes cover [Windows dark-theme findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329819618), [Lithuanian layout findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7328283584) and [cross-publish results](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329270015). These were recorded against older commits. The Windows visual findings reference locally retained screenshots. The cross-publish verified binaries for Windows, Linux and macOS from a Windows host. Native Linux and macOS validation is still open.
