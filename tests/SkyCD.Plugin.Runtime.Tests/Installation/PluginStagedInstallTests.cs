@@ -227,7 +227,10 @@ public sealed class PluginStagedInstallTests : IDisposable
         Assert.Equal("2.0.0", ReadReceipt(installer).Version);
         Assert.Equal("1.0.0", ReadReceipt(installer).PreviousVersion);
         Assert.Equal("2.0.0", InstalledMarker(installer));
-        Assert.Equal(SliceAssemblyVersion, DiscoveredVersion(installer));
+        var active = Assert.Single(Discover(installer.Layout.PluginRoot), plugin => plugin.Id == PluginId);
+        Assert.Equal(SliceAssemblyVersion, active.Version);
+        Assert.Equal(Path.GetFullPath(Path.Combine(installer.Layout.ResolveInstallFolder(PluginId), ReadReceipt(installer).EntryAssemblyPath)),
+            active.AssemblyLocation);
         var backup = Assert.Single(Directory.GetDirectories(installer.Layout.PluginRoot, $".backup-{PluginId}-*"));
         Assert.True(File.Exists(Path.Combine(backup, ReceiptFileName)), "The previous version stays recoverable.");
         Assert.Empty(OperationStagingDirectories(installer));

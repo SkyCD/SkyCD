@@ -82,6 +82,23 @@ public sealed class PluginLoadContextTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(".backup-")]
+    [InlineData(".REPLACE-")]
+    [InlineData(".uninstall-")]
+    public void Discovery_IgnoresMarketplaceWorkingFolders(string prefix)
+    {
+        const string assemblyFile = "SkyCD.Plugin.SlipSlice.dll";
+        var workingDirectory = workspace.CreateDirectory(Path.Combine("configured", prefix + "test-123", "lib", "net10.0"));
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Slice.dll"), Path.Combine(workingDirectory, assemblyFile));
+        File.WriteAllText(Path.Combine(workingDirectory, "broken.dll"), "not a CLR assembly");
+
+        var factory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance);
+        Assert.Empty(factory.BuildFromPaths([root]));
+        Assert.Empty(factory.LoadedContexts);
+        Assert.Empty(PluginEntryScanner.FindUnreadableAssemblyPaths(root));
+    }
+
     [Fact]
     public void Discovery_LoadsDistinctPluginsWithTheSameAssemblyIdentityFromOneRoot()
     {
