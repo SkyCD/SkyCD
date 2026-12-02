@@ -21,6 +21,7 @@ public partial class SplitEditor : UserControl
     private SplitDialogViewModel? boundViewModel;
     private Window? hostWindow;
     private bool isPickingFolder;
+    private long pickerGeneration;
 
     public SplitEditor() => InitializeComponent();
 
@@ -36,6 +37,7 @@ public partial class SplitEditor : UserControl
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        pickerGeneration++;
         if (hostWindow is not null)
         {
             hostWindow.Closing -= OnHostWindowClosing;
@@ -52,6 +54,8 @@ public partial class SplitEditor : UserControl
         {
             return;
         }
+
+        pickerGeneration++;
 
         if (boundViewModel is not null)
         {
@@ -71,6 +75,12 @@ public partial class SplitEditor : UserControl
 
     private void OnStepChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(SplitDialogViewModel.IsOutputStep) or nameof(SplitDialogViewModel.IsBusy)
+            or nameof(SplitDialogViewModel.OutputFolder))
+        {
+            pickerGeneration++;
+        }
+
         if (e.PropertyName == nameof(SplitDialogViewModel.IsOutputStep))
         {
             PageScroll.Offset = default;
@@ -113,49 +123,57 @@ public partial class SplitEditor : UserControl
 
         var topLevel = TopLevel.GetTopLevel(this);
         var originalFolder = viewModel.OutputFolder;
+        var generation = pickerGeneration;
         bool IsCurrent() => ReferenceEquals(hostWindow, topLevel) && topLevel is { IsVisible: true } &&
                             ReferenceEquals(DataContext, viewModel) && viewModel.IsOutputStep && !viewModel.IsBusy &&
-                            viewModel.OutputFolder == originalFolder;
+                            viewModel.OutputFolder == originalFolder && generation == pickerGeneration;
 
         isPickingFolder = true;
         try
         {
             await viewModel.ChooseOutputFolderAsync(async () =>
             {
-                var picker = topLevel?.StorageProvider;
-                if (picker is null || !picker.CanPickFolder)
-                {
-                    throw new InvalidOperationException("The folder picker is unavailable.");
-                }
-
-                var suggestedStartLocation = await SuggestedFolderLocator.FindAsync(originalFolder,
-                    picker.TryGetFolderFromPathAsync);
                 try
                 {
-                    if (!IsCurrent()) return (false, null);
-                    var folders = await picker.OpenFolderPickerAsync(new FolderPickerOpenOptions
+                    var picker = topLevel?.StorageProvider;
+                    if (picker is null || !picker.CanPickFolder)
                     {
-                        Title = LocalizationService.Current.Get(SplitKeys.OutputFolder),
-                        AllowMultiple = false,
-                        SuggestedStartLocation = suggestedStartLocation
-                    });
+                        throw new InvalidOperationException("The folder picker is unavailable.");
+                    }
+
+                    var suggestedStartLocation = await SuggestedFolderLocator.FindAsync(originalFolder,
+                        picker.TryGetFolderFromPathAsync);
                     try
                     {
-                        return folders.Count == 0 || !IsCurrent()
-                            ? (false, null)
-                            : (true, folders[0].TryGetLocalPath());
+                        if (!IsCurrent()) return (false, null);
+                        var folders = await picker.OpenFolderPickerAsync(new FolderPickerOpenOptions
+                        {
+                            Title = LocalizationService.Current.Get(SplitKeys.OutputFolder),
+                            AllowMultiple = false,
+                            SuggestedStartLocation = suggestedStartLocation
+                        });
+                        try
+                        {
+                            return folders.Count == 0 || !IsCurrent()
+                                ? (false, null)
+                                : (true, folders[0].TryGetLocalPath());
+                        }
+                        finally
+                        {
+                            foreach (var selectedFolder in folders)
+                            {
+                                if (!ReferenceEquals(selectedFolder, suggestedStartLocation)) selectedFolder.Dispose();
+                            }
+                        }
                     }
                     finally
                     {
-                        foreach (var selectedFolder in folders)
-                        {
-                            if (!ReferenceEquals(selectedFolder, suggestedStartLocation)) selectedFolder.Dispose();
-                        }
+                        suggestedStartLocation?.Dispose();
                     }
                 }
-                finally
+                catch (Exception) when (!IsCurrent())
                 {
-                    suggestedStartLocation?.Dispose();
+                    return (false, null);
                 }
             });
         }
