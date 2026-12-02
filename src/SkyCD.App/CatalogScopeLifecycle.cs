@@ -26,8 +26,8 @@ internal static class CatalogScopeLifecycle
         var result = await load();
         if (!IsSameCatalogPath(currentPath, targetPath))
         {
-            // Read results contain no catalog-scope payload, and all current file formats declare that they
-            // do not preserve catalog scope. A different file therefore starts with empty host-owned scope.
+            // Catalog files do not restore virtual collections. A different file starts without
+            // the previous catalog's collections.
             ClearCollections(collections);
         }
 
