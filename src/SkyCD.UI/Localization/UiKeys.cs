@@ -369,6 +369,17 @@ public static class UiKeys
     public const string LatestThumbnail = "core.ui.LatestThumbnail";
     public const string AnalysisTime = "core.ui.AnalysisTime";
     public const string PleaseWait = "core.ui.PleaseWait";
+    public const string ProgressStageAnnouncement = "core.ui.ProgressStageAnnouncement";
+    public const string ProgressPercentAnnouncement = "core.ui.ProgressPercentAnnouncement";
+    public const string ProgressSeverityAnnouncement = "core.ui.ProgressSeverityAnnouncement";
+    public const string LogLevelDebug = "core.ui.LogLevelDebug";
+    public const string LogLevelInformation = "core.ui.LogLevelInformation";
+    public const string LogLevelStageChanged = "core.ui.LogLevelStageChanged";
+    public const string LogLevelWarning = "core.ui.LogLevelWarning";
+    public const string LogLevelError = "core.ui.LogLevelError";
+    public const string LogLevelProcessed = "core.ui.LogLevelProcessed";
+    public const string LogLevelSkipped = "core.ui.LogLevelSkipped";
+    public const string LogLevelFailed = "core.ui.LogLevelFailed";
     public const string ClearLog = "core.ui.ClearLog";
     public const string CopyLog = "core.ui.CopyLog";
     public const string FindCatalog = "core.ui.FindCatalog";
