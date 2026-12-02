@@ -110,7 +110,7 @@ public sealed class LegacyCscdPlugin : IFileFormatPluginCapability, IDataLossAwa
         }
 
         var catalog = new LegacyCscdCatalog();
-        foreach (var entry in LegacyRowPaths.Build(rows))
+        foreach (var entry in LegacyRowPaths.Build(rows, omitCatalogLibraryRoot: true))
         {
             catalog.Entries.Add(new LegacyCscdEntry
             {
