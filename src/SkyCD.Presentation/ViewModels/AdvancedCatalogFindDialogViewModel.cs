@@ -68,7 +68,9 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
     private bool includeDescendants = true;
 
     public bool HasScopeRoot => ScopeRootId is not null;
-    public string ScopeRootLabel => this.documents.FirstOrDefault(entry => entry.Id == ScopeRootId)?.Name
+    public string ScopeRootLabel => ScopeRootId == string.Empty
+        ? LocalizationService.Current.Get(UiKeys.CatalogRoot)
+        : this.documents.FirstOrDefault(entry => entry.Id == ScopeRootId)?.Name
         ?? ScopeRootId
         ?? string.Empty;
 
