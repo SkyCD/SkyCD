@@ -110,11 +110,11 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        var loss = saveHost.AssessDataLoss(request.FormatId, plans[0].FileName, sourceEntries, catalogScopeItems).ToList();
+        var formatLosses = saveHost.AssessDataLoss(request.FormatId, plans[0].FileName, sourceEntries, catalogScopeItems);
+        var promoted = 0;
         if (request.FormatId.ToLowerInvariant() is not ("legacy-scd" or "legacy-cscd" or "legacy-scd-binary"))
         {
             var sourceIds = entries.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
-            var promoted = 0;
             foreach (var plan in plans)
             {
                 var part = entries.Skip(plan.FirstEntry).Take(plan.EntryCount).ToArray();
@@ -122,20 +122,15 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
                 promoted += part.Count(entry => entry.ParentId is { } parent && sourceIds.Contains(parent)
                     && !partIds.Contains(parent));
             }
-
-            if (promoted > 0)
-            {
-                loss.Add(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
-                    FileFormatDataLossFields.ParentId, promoted));
-            }
         }
-        if (loss.Count > 0)
+
+        if (promoted > 0 || formatLosses.Count > 0)
         {
             var displayName = saveHost.GetRewritableFormats()
                 .FirstOrDefault(format =>
                     format.FormatId.Equals(request.FormatId, StringComparison.OrdinalIgnoreCase))
                 ?.DisplayName ?? request.FormatId;
-            if (!await confirmLoss(new SplitDataLossPreview(displayName, loss)).ConfigureAwait(false))
+            if (!await confirmLoss(new SplitDataLossPreview(displayName, formatLosses, promoted)).ConfigureAwait(false))
             {
                 throw new OperationCanceledException("The split was declined at the data-loss confirmation.");
             }

@@ -35,7 +35,8 @@
                                 <TextBlock Text="{i18n:Translate {x:Static loc:SplitKeys.PartSize}}" />
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceXs}">
                                     <TextBox Name="SizeInput" Text="{Binding PartSize, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                             AutomationProperties.Name="{i18n:Translate {x:Static loc:SplitKeys.PartSize}}" />
+                                             AutomationProperties.Name="{i18n:Translate {x:Static loc:SplitKeys.PartSize}}"
+                                             AutomationProperties.HelpText="{i18n:Translate {x:Static loc:SplitKeys.PartSizeHint}}" />
                                     <ComboBox Name="SizeUnitPicker" Grid.Column="1" MinWidth="88"
                                               ItemsSource="{Binding SizeUnits}"
                                               SelectedItem="{Binding PartSizeUnit, Mode=TwoWay}"
@@ -74,7 +75,8 @@
                             <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
                                 <TextBlock Text="{i18n:Translate {x:Static loc:SplitKeys.FileNamePattern}}" />
                                 <TextBox Name="PatternInput" Text="{Binding FileNamePattern, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                         AutomationProperties.Name="{i18n:Translate {x:Static loc:SplitKeys.FileNamePattern}}" />
+                                         AutomationProperties.Name="{i18n:Translate {x:Static loc:SplitKeys.FileNamePattern}}"
+                                         AutomationProperties.HelpText="{i18n:Translate {x:Static loc:SplitKeys.PatternHint}}" />
                                 <TextBlock Text="{i18n:Translate {x:Static loc:SplitKeys.PatternHint}}"
                                            Classes="caption" TextWrapping="Wrap" />
                             </StackPanel>
@@ -84,7 +86,8 @@
             </ScrollViewer>
         </Grid>
         <StackPanel Grid.Row="1" Margin="{DynamicResource SkyInsetSm}" Spacing="{DynamicResource SkySpaceXs}">
-            <ProgressBar IsVisible="{Binding IsBusy}" Value="{Binding ProgressPercent}"
+            <ProgressBar AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Progress}}"
+                         IsVisible="{Binding IsBusy}" Value="{Binding ProgressPercent}"
                          IsIndeterminate="{Binding IsPlanning}" />
             <TextBlock IsVisible="{Binding StatusText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
                        Text="{Binding StatusText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />

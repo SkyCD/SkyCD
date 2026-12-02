@@ -20,6 +20,7 @@ public partial class SplitEditor : UserControl
 {
     private SplitDialogViewModel? boundViewModel;
     private Window? hostWindow;
+    private bool isPickingFolder;
 
     public SplitEditor() => InitializeComponent();
 
@@ -105,40 +106,70 @@ public partial class SplitEditor : UserControl
 
     private async void OnBrowseClicked(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not SplitDialogViewModel viewModel)
+        if (isPickingFolder || DataContext is not SplitDialogViewModel viewModel)
         {
             return;
         }
 
-        var picker = TopLevel.GetTopLevel(this)?.StorageProvider;
-        if (picker is null)
+        isPickingFolder = true;
+        try
         {
-            return;
-        }
-
-        IStorageFolder? suggestedStartLocation = null;
-        var folder = viewModel.OutputFolder.Trim();
-        if (Directory.Exists(folder))
-        {
-            try
+            await viewModel.ChooseOutputFolderAsync(async () =>
             {
-                suggestedStartLocation = await picker.TryGetFolderFromPathAsync(Path.GetFullPath(folder));
-            }
-            catch (Exception exception) when (exception is not OperationCanceledException)
-            {
-                // A provider that cannot resolve the current folder will open at its default location.
-            }
-        }
+                var picker = TopLevel.GetTopLevel(this)?.StorageProvider;
+                if (picker is null || !picker.CanPickFolder)
+                {
+                    throw new InvalidOperationException("The folder picker is unavailable.");
+                }
 
-        var folders = await picker.OpenFolderPickerAsync(new FolderPickerOpenOptions
+                IStorageFolder? suggestedStartLocation = null;
+                var folder = viewModel.OutputFolder.Trim();
+                if (Directory.Exists(folder))
+                {
+                    try
+                    {
+                        suggestedStartLocation = await picker.TryGetFolderFromPathAsync(Path.GetFullPath(folder));
+                    }
+                    catch (Exception exception) when (exception is not OperationCanceledException)
+                    {
+                        // A provider that cannot resolve the current folder will open at its default location.
+                    }
+                }
+
+                try
+                {
+                    var folders = await picker.OpenFolderPickerAsync(new FolderPickerOpenOptions
+                    {
+                        Title = LocalizationService.Current.Get(SplitKeys.OutputFolder),
+                        AllowMultiple = false,
+                        SuggestedStartLocation = suggestedStartLocation
+                    });
+                    try
+                    {
+                        return folders.Count == 0 || !ReferenceEquals(DataContext, viewModel)
+                            ? (false, null)
+                            : (true, folders[0].TryGetLocalPath());
+                    }
+                    finally
+                    {
+                        foreach (var selectedFolder in folders)
+                        {
+                            if (!ReferenceEquals(selectedFolder, suggestedStartLocation))
+                            {
+                                selectedFolder.Dispose();
+                            }
+                        }
+                    }
+                }
+                finally
+                {
+                    suggestedStartLocation?.Dispose();
+                }
+            });
+        }
+        finally
         {
-            Title = LocalizationService.Current.Get(SplitKeys.OutputFolder),
-            AllowMultiple = false,
-            SuggestedStartLocation = suggestedStartLocation
-        });
-        if (folders.Count > 0 && folders[0].TryGetLocalPath() is { Length: > 0 } path)
-        {
-            viewModel.OutputFolder = path;
+            isPickingFolder = false;
         }
     }
 
