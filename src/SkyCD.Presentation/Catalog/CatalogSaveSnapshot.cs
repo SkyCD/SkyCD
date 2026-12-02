@@ -64,7 +64,8 @@ public static class CatalogSaveSnapshot
             var properties = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
             foreach (var (key, value) in document.Properties)
             {
-                properties[key] = value;
+                // Keep the first original key/value pair if a user confirms a collision warning.
+                properties.TryAdd(key, value);
             }
 
             var row = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
@@ -109,7 +110,7 @@ public static class CatalogSaveSnapshot
             {
                 if (value is not null)
                 {
-                    properties[key] = value.ToString();
+                    properties.TryAdd(key, value.ToString());
                 }
             }
 
