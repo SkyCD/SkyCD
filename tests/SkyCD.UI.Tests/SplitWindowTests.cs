@@ -9,6 +9,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -140,6 +141,76 @@ public sealed class SplitWindowTests
         }
         finally
         {
+            localization.SetCulture(previousCulture);
+            localization.Unregister(localizationNamespace);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en", "Details")]
+    [InlineData("lt", "Išsami informacija")]
+    public async Task SplitWarningDetailsCanBeReadWithTheKeyboardAndKeepCancelAsTheDefault(
+        string cultureName, string detailsName)
+    {
+        const string localizationNamespace = "plugins.SkyCD.Plugin.Feature.Split";
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        localization.Register(localizationNamespace, new SplitPlugin());
+        var owner = new Window();
+        owner.Show();
+        try
+        {
+            localization.SetCulture(CultureInfo.GetCultureInfo(cultureName));
+            var losses = Enumerable.Range(1, 25).Select(index => new FileFormatDataLossItem(
+                FileFormatDataLossCategories.Entries, $"Metadata field {index}", index)).ToArray();
+            var request = SplitPlugin.BuildDataLossQuestion(new SplitDataLossPreview("Legacy SCD", losses, 0));
+            Assert.Equal(25, request.Details!.Count);
+
+            await InspectWarning(PhysicalKey.Escape);
+            await InspectWarning(PhysicalKey.Enter);
+
+            async Task InspectWarning(PhysicalKey dismissal)
+            {
+                var dialog = new QuestionDialog(request);
+                var decision = dialog.ShowDialog<QuestionResult>(owner);
+                Dispatcher.UIThread.RunJobs();
+
+                var details = dialog.FindControl<ScrollViewer>("QuestionDetails")!;
+                var buttons = dialog.FindControl<UniformGrid>("Actions")!.Children.OfType<Button>().ToArray();
+                var cancel = Assert.Single(buttons, button => button.IsCancel && button.IsDefault);
+                var save = Assert.Single(buttons, button => !button.IsCancel && !button.IsDefault);
+                Assert.Equal(detailsName, ControlAutomationPeer.CreatePeerForElement(details).GetName());
+                Assert.True(details.Extent.Height > details.Viewport.Height);
+                Assert.True(cancel.Focus());
+
+                Press(PhysicalKey.Tab);
+                Assert.Same(details, dialog.FocusManager?.GetFocusedElement());
+                Press(PhysicalKey.PageDown);
+                Assert.True(details.Offset.Y > 0);
+                Assert.False(decision.IsCompleted);
+
+                Press(PhysicalKey.Tab);
+                Assert.Same(save, dialog.FocusManager?.GetFocusedElement());
+                if (dismissal == PhysicalKey.Enter)
+                {
+                    Press(PhysicalKey.Tab, RawInputModifiers.Shift);
+                    Assert.Same(details, dialog.FocusManager?.GetFocusedElement());
+                }
+
+                dialog.KeyPressQwerty(dismissal, RawInputModifiers.None);
+                Assert.Equal(QuestionResult.Cancel, await decision.WaitAsync(TimeSpan.FromSeconds(5)));
+
+                void Press(PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
+                {
+                    dialog.KeyPressQwerty(key, modifiers);
+                    dialog.KeyReleaseQwerty(key, modifiers);
+                    Dispatcher.UIThread.RunJobs();
+                }
+            }
+        }
+        finally
+        {
+            owner.Close();
             localization.SetCulture(previousCulture);
             localization.Unregister(localizationNamespace);
         }
