@@ -114,11 +114,18 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         return GetInstanceFor(fileName, contentStream: null);
     }
 
-    public IFileFormatPluginCapability GetInstanceFor(string fileName, Stream? contentStream)
+    public IFileFormatPluginCapability GetInstanceFor(string fileName, Stream? contentStream) =>
+        GetInstanceFor(fileName, contentStream, fileFormatProviders);
+
+    public IFileFormatPluginCapability GetReaderFor(string fileName, Stream? contentStream) =>
+        GetInstanceFor(fileName, contentStream, fileFormatProviders.Where(provider => provider.SupportedFormat.CanRead));
+
+    private static IFileFormatPluginCapability GetInstanceFor(string fileName, Stream? contentStream,
+        IEnumerable<IFileFormatPluginCapability> providers)
     {
         if (Directory.Exists(fileName))
         {
-            foreach (var folderCapability in fileFormatProviders.OfType<IFolderAwareFileFormatCapability>())
+            foreach (var folderCapability in providers.OfType<IFolderAwareFileFormatCapability>())
             {
                 try
                 {
@@ -133,7 +140,7 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
                 }
             }
 
-            var folderCandidates = fileFormatProviders
+            var folderCandidates = providers
                 .Where(capability => capability.SupportedFormat.SupportsFolder)
                 .ToList();
 
@@ -143,7 +150,7 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
             }
         }
 
-        var candidates = fileFormatProviders
+        var candidates = providers
             .Where(capability => capability.SupportedFormat.Extensions.Any(extension => MatchesExtension(fileName, extension)))
             .OrderByDescending(capability =>
                 capability.SupportedFormat.Extensions.Where(extension => MatchesExtension(fileName, extension))
@@ -274,6 +281,7 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         var byExtension = formats
             .OrderByDescending(format => format.Extensions.Where(candidate => MatchesExtension(path, candidate))
                 .Select(candidate => candidate.Length).DefaultIfEmpty(0).Max())
+            .ThenByDescending(format => format.CanRead)
             .FirstOrDefault(format => format.Extensions.Any(candidate => MatchesExtension(path, candidate)));
 
         return byExtension is null ? throw new UnsupportedFileFormatException(path) : byExtension.FormatId;
@@ -345,8 +353,13 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
     }
 
     /// <summary>Writes beside the destination and replaces it only after successful serialization.</summary>
-    public async Task<FileFormatWriteResult> WriteFileAsync(string formatId, string path, object payload,
+    public Task<FileFormatWriteResult> WriteFileAsync(string formatId, string path, object payload,
         IProgress<int>? progress = null, CancellationToken cancellationToken = default,
+        IReadOnlyList<FileFormatDataLossItem>? catalogScopeItems = null) =>
+        WriteFileAsync(formatId, path, payload, overwrite: true, progress, cancellationToken, catalogScopeItems);
+
+    public async Task<FileFormatWriteResult> WriteFileAsync(string formatId, string path, object payload,
+        bool overwrite, IProgress<int>? progress = null, CancellationToken cancellationToken = default,
         IReadOnlyList<FileFormatDataLossItem>? catalogScopeItems = null)
     {
         var destination = Path.GetFullPath(path);
@@ -378,10 +391,10 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
                 await stream.FlushAsync(cancellationToken);
             }
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporary, destination, overwrite: true);
+            File.Move(temporary, destination, overwrite);
             return result;
         }
-        catch (UnauthorizedAccessException) when (IsReplaceOnly(destination))
+        catch (UnauthorizedAccessException) when (overwrite && IsReplaceOnly(destination))
         {
             // The folder denies creating siblings but the catalog file itself is writable, so the
             // advertised writability still holds: serialize fully to memory first, so a format error

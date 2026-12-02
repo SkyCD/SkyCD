@@ -77,6 +77,39 @@ public sealed class CatalogLoanIntegrationTests
     }
 
     [Fact]
+    public void ReturnCommandRequiresAnActiveLoanAndHistoryEmptinessIsExposed()
+    {
+        using var workspace = new TestWorkspace();
+        using var database = OpenDatabase(workspace.Root);
+        var catalog = OpenCatalog(database);
+        catalog.Save("book", new CatalogDocument { Id = "book", Name = "Book" });
+        var service = CatalogLoanService.Open(catalog);
+        var contacts = new ContactsDialogViewModel(service);
+        contacts.AddContactCommand.Execute(null);
+        contacts.ContactName = "Alice";
+        contacts.SaveContactCommand.Execute(null);
+        Assert.Empty(contacts.Error);
+
+        var editor = new LoanDialogViewModel(service, "book", () => { });
+        Assert.True(editor.IsEmptyHistoryVisible);
+        Assert.False(editor.HasHistory);
+        Assert.False(editor.MarkReturnedCommand.CanExecute(null));
+
+        editor.SelectedBorrower = Assert.Single(editor.Borrowers);
+        editor.MarkLentCommand.Execute(null);
+        Assert.Empty(editor.Error);
+        Assert.False(editor.IsEmptyHistoryVisible);
+        Assert.True(editor.HasHistory);
+        Assert.True(editor.MarkReturnedCommand.CanExecute(null));
+
+        editor.MarkReturnedCommand.Execute(null);
+        Assert.Empty(editor.Error);
+        Assert.False(editor.MarkReturnedCommand.CanExecute(null));
+        Assert.True(editor.HasHistory);
+        Assert.False(editor.IsEmptyHistoryVisible);
+    }
+
+    [Fact]
     public async Task SyncRemapsScannedIdsAndPreservesLoansAndRenamedBorrowerReferences()
     {
         using var workspace = new TestWorkspace();

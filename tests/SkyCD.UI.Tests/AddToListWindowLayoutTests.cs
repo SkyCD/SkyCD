@@ -25,7 +25,7 @@ using Xunit;
 namespace SkyCD.UI.Tests;
 
 /// <summary>
-/// Issues #823 and #826: the Add To List dialog keeps one fixed size while the source type is
+/// Issues #823, #826, and #1994: the Add To List dialog keeps one fixed size while the source type is
 /// switched. The source content flexes, the OK/Cancel row stays anchored, and the bordered source
 /// column stretches to the bottom of the content area. Issue #1313 moved validation errors out of a
 /// window footer and inline beside the failing field.
@@ -255,7 +255,8 @@ public sealed class AddToListWindowLayoutTests
         foreach (var button in buttons)
         {
             var buttonBounds = BoundsRelativeTo(button, fixture.Root);
-            Assert.Equal(68, buttonBounds.Height, 1);
+            Assert.True(buttonBounds.Height >= 68,
+                $"source button is shorter than its minimum at {buttonBounds.Height} px.");
             Assert.Equal(panelBounds.Left + 3, buttonBounds.Left, 1);
             Assert.Equal(panelBounds.Right - 3, buttonBounds.Right, 1);
             Assert.True(buttonBounds.Top >= previousBottom - 0.5,
@@ -266,6 +267,67 @@ public sealed class AddToListWindowLayoutTests
         // The extra height is absorbed by the panel background below the buttons.
         Assert.True(panelBounds.Bottom - previousBottom >= 10,
             $"only {panelBounds.Bottom - previousBottom} px of background left below the source buttons.");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en")]
+    [InlineData("lt")]
+    public void SourceButtons_FitLocalizedLabelsAndRemainReachable(string cultureName)
+    {
+        var previousCulture = LocalizationService.Current.CurrentCulture;
+        try
+        {
+            LocalizationService.Current.SetCulture(CultureInfo.GetCultureInfo(cultureName));
+            using var fixture = ShowWindow(AddToListSourceMode.Media);
+            var panel = fixture.Window.FindControl<Border>("SourcePanel")!;
+            var panelBounds = BoundsRelativeTo(panel, fixture.Root);
+            var buttons = fixture.Root.GetVisualDescendants().OfType<Button>()
+                .Where(button => button.Classes.Contains("source"))
+                .ToList();
+            Assert.Equal(5, buttons.Count);
+
+            var previousBottom = panelBounds.Top;
+            foreach (var button in buttons)
+            {
+                var buttonBounds = BoundsRelativeTo(button, fixture.Root);
+                Assert.True(button.IsEffectivelyVisible, $"{cultureName}: a source button is not visible.");
+                Assert.True(buttonBounds.Height >= 68,
+                    $"{cultureName}: source button is shorter than 68 px ({buttonBounds.Height}).");
+                Assert.True(buttonBounds.Top >= previousBottom - 0.5,
+                    $"{cultureName}: source buttons are not stacked in order.");
+                Assert.True(buttonBounds.Bottom <= panelBounds.Bottom + 0.5,
+                    $"{cultureName}: a source button extends beyond its panel.");
+                Assert.True(buttonBounds.Bottom <= fixture.Root.Bounds.Height + 0.5,
+                    $"{cultureName}: a source button is outside the dialog content.");
+
+                var icon = Assert.Single(button.GetVisualDescendants().OfType<Image>());
+                Assert.Equal(40, icon.Bounds.Width, 1);
+                Assert.True(icon.Bounds.Height <= 40,
+                    $"{cultureName}: a source icon grew beyond its 40 px design size.");
+                previousBottom = buttonBounds.Bottom;
+            }
+
+            var title = LocalizationService.Current.Get(UiKeys.TitleOnly);
+            var titleButton = Assert.Single(buttons, button => button.GetVisualDescendants().OfType<TextBlock>()
+                .Any(text => text.Text == title));
+            var titleLabel = Assert.Single(titleButton.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == title);
+            var titleButtonBounds = BoundsRelativeTo(titleButton, fixture.Root);
+            var titleLabelBounds = BoundsRelativeTo(titleLabel, fixture.Root);
+            Assert.True(titleLabelBounds.Bottom <= titleButtonBounds.Bottom + 0.5,
+                $"{cultureName}: title label is clipped by its source button.");
+            Assert.True(titleLabelBounds.Height >= MeasureWrappedText(title, titleLabel.Bounds.Width),
+                $"{cultureName}: title label is shorter than its wrapped text.");
+
+            if (cultureName == "lt")
+            {
+                Assert.True(titleButtonBounds.Height > 68,
+                    $"Lithuanian title button should grow past its 68 px minimum, but measured {titleButtonBounds.Height} px.");
+            }
+        }
+        finally
+        {
+            LocalizationService.Current.SetCulture(previousCulture);
+        }
     }
 
     [AvaloniaFact]
@@ -685,6 +747,9 @@ public sealed class AddToListWindowLayoutTests
     }
 
     private static double MeasureWrappedText(string text)
+        => MeasureWrappedText(text, ContentWidth);
+
+    private static double MeasureWrappedText(string text, double maxWidth)
     {
         var layout = new TextLayout(
             text,
@@ -695,7 +760,7 @@ public sealed class AddToListWindowLayoutTests
             TextWrapping.Wrap,
             TextTrimming.None,
             flowDirection: FlowDirection.LeftToRight,
-            maxWidth: ContentWidth,
+            maxWidth: maxWidth,
             maxHeight: double.PositiveInfinity);
         return layout.Height;
     }
