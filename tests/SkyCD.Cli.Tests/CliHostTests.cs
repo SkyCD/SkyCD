@@ -609,6 +609,41 @@ public sealed class CliHostTests
     }
 
     [Fact]
+    public async Task Convert_InferredCsvUsesCatalogFormatAndExplicitCsvListStillExports()
+    {
+        using var workspace = new TestWorkspace();
+        var inputPath = Path.Combine(workspace.Root, "catalog.xml");
+        var csvPath = Path.Combine(workspace.Root, "catalog.csv");
+        var reopenedPath = Path.Combine(workspace.Root, "reopened.xml");
+        var listPath = Path.Combine(workspace.Root, "list.csv");
+        await File.WriteAllTextAsync(inputPath, """
+            <skycd:catalog schemaVersion="1.0" xmlns:skycd="urn:skycd:catalog">
+              <skycd:node nodeId="1" parentId="" kind="folder" name="Movies" sizeBytes="" />
+            </skycd:catalog>
+            """);
+
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var host = new CliHost(output, error);
+
+        await ConvertAsync(["convert", "--in", inputPath, "--out", csvPath]);
+        Assert.StartsWith("NodeId,ParentId,Kind,Name,SizeBytes", await File.ReadAllTextAsync(csvPath));
+
+        await ConvertAsync(["convert", "--in", csvPath, "--out", reopenedPath]);
+        Assert.Contains("name=\"Movies\"", await File.ReadAllTextAsync(reopenedPath));
+
+        await ConvertAsync(["convert", "--in", inputPath, "--out", listPath, "--format", "skycd-csv-list"]);
+        Assert.StartsWith("Name,Path,Kind,SizeBytes,Modified,Description,Disk", await File.ReadAllTextAsync(listPath));
+
+        async Task ConvertAsync(string[] args)
+        {
+            var result = await host.TryRunAsync(args);
+            Assert.True(result.Handled);
+            Assert.True(result.ExitCode == CliExitCodes.Success, error.ToString());
+        }
+    }
+
+    [Fact]
     public async Task Convert_CsvToAscd_PreservesHierarchyAndFolderKinds()
     {
         using var workspace = new TestWorkspace();

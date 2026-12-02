@@ -202,7 +202,7 @@ public sealed class McpServerHostTests
         var convert = Assert.Single(tools, tool => tool.Name == "skycd.convert");
 
         Assert.Equal(["file", "format"], ReadArgumentNames(open));
-        Assert.Equal(["format", "in", "in-format", "out"], ReadArgumentNames(convert));
+        Assert.Equal(["format", "in", "in-format", "out", "overwrite"], ReadArgumentNames(convert));
 
         static string[] ReadArgumentNames(McpClientTool tool) =>
             tool.ProtocolTool.InputSchema.GetProperty("properties").EnumerateObject()

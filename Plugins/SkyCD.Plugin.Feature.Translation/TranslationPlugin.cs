@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using SkyCD.Translation.Contracts;
 using SkyCD.Plugin.Feature.Translation.Configuration;
 using SkyCD.Plugin.Feature.Translation.Exceptions;
+using SkyCD.Plugin.Feature.Translation.Parsing;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.AiText;
 
@@ -70,6 +71,15 @@ public sealed class TranslationPlugin : IPluginSettingsConsumer, ITranslator, IA
             try
             {
                 using var response = await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+                if (!response.IsSuccessStatusCode)
+                {
+                    var errorBody = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                    if (TranslationProviderErrorClassifier.IsUnsupportedTargetLanguage(response.StatusCode, errorBody))
+                    {
+                        throw new TranslationRequestException("the target language is not supported by the service");
+                    }
+                }
+
                 response.EnsureSuccessStatusCode();
                 using var result = await response.Content.ReadFromJsonAsync<JsonDocument>(
                     cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -113,8 +123,11 @@ public sealed class TranslationPlugin : IPluginSettingsConsumer, ITranslator, IA
                     translated.Add(value.GetString()!);
                 }
             }
-            catch (Exception exception) when (exception is HttpRequestException or JsonException or KeyNotFoundException ||
-                                              exception is OperationCanceledException && !cancellationToken.IsCancellationRequested)
+            catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                throw new TranslationRequestException("the service request timed out", exception);
+            }
+            catch (Exception exception) when (exception is HttpRequestException or JsonException or KeyNotFoundException)
             {
                 throw new TranslationRequestException("the service request did not complete successfully", exception);
             }

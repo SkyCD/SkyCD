@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using SkyCD.Couchbase.Attributes;
 
 namespace SkyCD.Plugin.Feature.Loans.Models;
@@ -28,4 +29,10 @@ public sealed class BorrowerDocument
     public string Company { get; set; } = string.Empty;
 
     public string Position { get; set; } = string.Empty;
+
+    public BorrowerVCardName? VCardName { get; set; }
+
+    public List<BorrowerVCardAddress> VCardAddresses { get; set; } = [];
+
+    public BorrowerVCardOrganization? VCardOrganization { get; set; }
 }

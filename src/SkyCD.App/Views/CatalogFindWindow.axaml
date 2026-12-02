@@ -13,6 +13,7 @@
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
             <search:SearchTextBox Name="QueryTextBox"
                                    PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.FindCatalogHint}}"
+                                   AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.FindCatalogHint}}"
                                    Text="{Binding Query, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
             <Button Grid.Column="1" MinWidth="90"
                     Content="{i18n:Translate {x:Static i18n:UiKeys.Find}}"
