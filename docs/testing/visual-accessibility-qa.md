@@ -26,6 +26,10 @@ dotnet test tests/SkyCD.UI.Tests/SkyCD.UI.Tests.csproj --configuration Release -
 
 The Release build at `62ce48746` ran on Windows 11 build 26300 with an isolated database and the seeded Library, Movies, Music and Projects folders. In the dark desktop theme, Windows UI Automation exposed named tree items and selectable details rows for the fixture folders. The Find toolbar button opened Quick Find and moved focus into the field announced as “Filter by name or catalog path.” Pressing Escape closed Quick Find and restored focus to the selected Movies row. This pass covered the main window and Quick Find. The dialog matrix and assistive-technology checks are still open.
 
+## Native Windows Add To List automation spot check
+
+The Release build at `acd5302a` ran on Windows 11 build 26300 in the dark theme with a fresh QA database and the seeded Library destination. Edit > Add opened the From Folder page. Windows UI Automation exposed names for the media name field, folder path, icon-only Browse for folder button, Add folders and Add files checkboxes, and OK and Cancel. OK was disabled for the blank fixture, and clicking Cancel closed the dialog. The automation tool listed only the owner as a keyboard target and shifted focus to the owner when sending keys. Tab order, default Enter, Escape and focus restoration therefore remain unverified for this modal.
+
 ## English and Lithuanian resource comparison
 
 The Windows 11 build 26300 Release checkout at `c68886bb` has 1,047 matching English and Lithuanian keys across the six core YAML catalogs. The audit parsed the YAML with YamlDotNet and compared each translation's numeric format argument indices. The same key and index comparison covered 169 entries in the in-tree Split, Loans, Locations and GenDesc catalogs. No missing or blank Lithuanian values, extra keys or differing numeric argument indices were found in those catalogs.
