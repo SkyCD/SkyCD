@@ -148,6 +148,8 @@ public sealed class DesignTokensTests
             Assert.Equal(variant, fixture.Window.ActualThemeVariant);
             Assert.NotNull(licenseBox.Background);
             Assert.NotNull(licenseBox.BorderBrush);
+            Assert.True(fixture.Window.TryFindResource("ThemeBackgroundBrush", variant, out var surface));
+            Assert.Equal(surface, licenseBox.Background);
         }
     }
 

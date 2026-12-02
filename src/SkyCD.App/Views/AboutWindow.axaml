@@ -60,6 +60,20 @@
             <Setter Property="HorizontalAlignment" Value="Left" />
             <Setter Property="Padding" Value="0" />
         </Style>
+        <Style Selector="Border.ThanksCard">
+            <Setter Property="Background" Value="{DynamicResource ThemeBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBorderLowBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{DynamicResource SkyCornerRadiusLarge}" />
+            <Setter Property="Padding" Value="{DynamicResource SkyInsetMd}" />
+        </Style>
+        <Style Selector="HyperlinkButton.ThanksLink">
+            <Setter Property="FontSize" Value="{DynamicResource SkyFontSubtitle}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource ThemeForegroundBrush}" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
     </Window.Styles>
 
     <DockPanel Margin="{DynamicResource SkyWindowPadding}" LastChildFill="True">
@@ -91,35 +105,6 @@
 
                             <StackPanel Spacing="{DynamicResource SkySpaceSm}">
                                 <TextBlock Classes="h2"
-                                           Text="{i18n:Translate {x:Static i18n:UiKeys.AboutStoryReferences}}" />
-
-                                <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                                    <TextBlock Classes="caption"
-                                               Text="{i18n:Translate {x:Static i18n:UiKeys.AboutStoryRepository}}" />
-                                    <HyperlinkButton Classes="RepositoryLink"
-                                                     Content="https://github.com/SkyCD/SkyCD"
-                                                     Click="OnOpenRepositoryUrl" />
-                                </StackPanel>
-
-                                <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                                    <TextBlock Classes="caption"
-                                               Text="{i18n:Translate {x:Static i18n:UiKeys.AboutStorySourceForge}}" />
-                                    <HyperlinkButton Classes="RepositoryLink"
-                                                     Content="https://sourceforge.net/projects/skycd/"
-                                                     Click="OnOpenRepositoryUrl" />
-                                </StackPanel>
-
-                                <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                                    <TextBlock Classes="caption"
-                                               Text="{i18n:Translate {x:Static i18n:UiKeys.AboutStorySite}}" />
-                                    <HyperlinkButton Classes="RepositoryLink"
-                                                     Content="http://skycd.sf.net"
-                                                     Click="OnOpenRepositoryUrl" />
-                                </StackPanel>
-                            </StackPanel>
-
-                            <StackPanel Spacing="{DynamicResource SkySpaceSm}">
-                                <TextBlock Classes="h2"
                                            Text="{i18n:Translate {x:Static i18n:UiKeys.AboutStoryAuthors}}" />
 
                                 <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
@@ -135,25 +120,63 @@
                     </ScrollViewer>
                 </TabItem>
                 <TabItem Header="{i18n:Translate {x:Static i18n:UiKeys.AboutStoryThanks}}">
-                    <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                    <ScrollViewer x:Name="ThanksScroll" HorizontalScrollBarVisibility="Disabled"
                                   VerticalScrollBarVisibility="Auto"
                                   AllowAutoHide="False">
-                        <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                            <TextBlock Classes="body"
-                                       Text="{i18n:Translate {x:Static i18n:UiKeys.AboutStoryThanksFreewareBase}}"
-                                       TextWrapping="Wrap" />
-                            <TextBlock Classes="body"
-                                       Text="{i18n:Translate {x:Static i18n:UiKeys.AboutStoryThanksSourceForge}}"
-                                       TextWrapping="Wrap" />
-                            <TextBlock Classes="body"
-                                       Text="{i18n:Translate {x:Static i18n:UiKeys.AboutStoryThanksGbit}}"
-                                       TextWrapping="Wrap" />
-                            <TextBlock Classes="body"
-                                       Text="{i18n:Translate {x:Static i18n:UiKeys.AboutStoryThanksSlivickas}}"
-                                       TextWrapping="Wrap" />
-                            <TextBlock Classes="body"
-                                       Text="{i18n:Translate {x:Static i18n:UiKeys.AboutStoryThanksAndYou}}"
-                                       TextWrapping="Wrap" />
+                        <StackPanel Spacing="{DynamicResource SkySpaceMd}">
+                            <StackPanel Spacing="{DynamicResource SkySpaceXs}">
+                                <TextBlock Classes="h2" TextWrapping="Wrap"
+                                           Text="{i18n:Translate {x:Static i18n:UiKeys.AboutThanksHeading}}" />
+                                <TextBlock Classes="body" TextWrapping="Wrap"
+                                           Text="{i18n:Translate {x:Static i18n:UiKeys.AboutThanksIntro}}" />
+                            </StackPanel>
+                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"
+                                  ColumnSpacing="{DynamicResource SkySpaceSm}" RowSpacing="{DynamicResource SkySpaceSm}">
+                                <Border Classes="ThanksCard" Grid.Row="0" Grid.Column="0">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
+                                        <TextBlock Classes="h1" Text="◈" AutomationProperties.AccessibilityView="Raw" Foreground="{DynamicResource ThemeAccentBrush}" />
+                                        <StackPanel Grid.Column="1" Spacing="{DynamicResource SkySpaceXs}">
+                                            <HyperlinkButton Classes="ThanksLink" Content="Freeware-base.de"
+                                                             Tag="https://www.freeware-base.de/heim-und-hobby/verwaltung/skycd"
+                                                             Click="OnOpenRepositoryUrl" />
+                                            <TextBlock Classes="body" TextWrapping="Wrap"
+                                                       Text="{i18n:Translate {x:Static i18n:UiKeys.AboutStoryThanksFreewareBase}}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                                <Border Classes="ThanksCard" Grid.Row="0" Grid.Column="1">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
+                                        <TextBlock Classes="h1" Text="⌂" AutomationProperties.AccessibilityView="Raw" Foreground="{DynamicResource ThemeAccentBrush}" />
+                                        <StackPanel Grid.Column="1" Spacing="{DynamicResource SkySpaceXs}">
+                                            <HyperlinkButton Classes="ThanksLink" Content="SourceForge.net"
+                                                             Tag="https://sourceforge.net/projects/skycd/"
+                                                             Click="OnOpenRepositoryUrl" />
+                                            <TextBlock Classes="body" TextWrapping="Wrap"
+                                                       Text="{i18n:Translate {x:Static i18n:UiKeys.AboutStoryThanksSourceForge}}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                                <Border Classes="ThanksCard" Grid.Row="1" Grid.Column="0">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
+                                        <TextBlock Classes="h1" Text="✦" AutomationProperties.AccessibilityView="Raw" Foreground="{DynamicResource ThemeAccentBrush}" />
+                                        <StackPanel Grid.Column="1" Spacing="{DynamicResource SkySpaceXs}">
+                                            <TextBlock Classes="h2" Text="GBiT" TextWrapping="Wrap" />
+                                            <TextBlock Classes="body" TextWrapping="Wrap"
+                                                       Text="{i18n:Translate {x:Static i18n:UiKeys.AboutStoryThanksGbit}}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                                <Border x:Name="ThanksLastCard" Classes="ThanksCard" Grid.Row="1" Grid.Column="1">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
+                                        <TextBlock Classes="h1" Text="♥" AutomationProperties.AccessibilityView="Raw" Foreground="{DynamicResource ThemeAccentBrush}" />
+                                        <StackPanel Grid.Column="1" Spacing="{DynamicResource SkySpaceXs}">
+                                            <TextBlock Classes="h2" Text="doc. V. Slivickas" TextWrapping="Wrap" />
+                                            <TextBlock Classes="body" TextWrapping="Wrap"
+                                                       Text="{i18n:Translate {x:Static i18n:UiKeys.AboutStoryThanksSlivickas}}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </Grid>
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>
@@ -301,12 +324,13 @@
                                 BorderBrush="{DynamicResource ThemeBorderLowBrush}"
                                 BorderThickness="1"
                                 CornerRadius="{DynamicResource SkyCornerRadius}"
-                                Background="{DynamicResource ThemeControlLowBrush}">
+                                Background="{DynamicResource ThemeBackgroundBrush}">
                             <ScrollViewer x:Name="LicenseScroll"
                                           HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
                                           AllowAutoHide="False"
                                           Padding="{DynamicResource SkyInsetSm}">
-                                <TextBox Text="{Binding LicenseText}"
+                                <TextBox x:Name="LicenseText" Text="{Binding LicenseText}"
+                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.ProjectLicense}}"
                                          IsReadOnly="True"
                                          AcceptsReturn="True"
                                          TextWrapping="Wrap"

@@ -15,38 +15,37 @@ namespace SkyCD.UI.Tests;
 
 public sealed class AboutLinkKeyboardTests
 {
-    [AvaloniaFact]
-    public void OverviewLinksCanBeTabbedToAndActivatedWithoutOpeningExternalApps()
+    [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void AboutLinksCanBeTabbedToAndActivated(int tabIndex)
     {
         var opened = new List<string>();
-        var window = new AboutWindow(opened.Add) { DataContext = new AboutDialogViewModel() };
+        var vm = new AboutDialogViewModel { SelectedTabIndex = tabIndex };
+        var window = new AboutWindow(opened.Add) { DataContext = vm };
         window.Show();
         try
         {
             Dispatcher.UIThread.RunJobs();
             var tabs = window.FindControl<TabControl>("MainTabs")!;
-            var overview = Assert.IsType<TabItem>(tabs.ContainerFromIndex(0));
-            Assert.True(overview.Focus());
+            var selected = Assert.IsType<TabItem>(tabs.ContainerFromIndex(tabIndex));
+            Assert.True(selected.Focus());
             var links = window.GetVisualDescendants().OfType<HyperlinkButton>()
-                .Where(link => link.Classes.Contains("RepositoryLink") && link.IsEffectivelyVisible).ToArray();
-            Assert.Equal(4, links.Length);
-
+                .Where(link => link.IsEffectivelyVisible && (link.Classes.Contains("RepositoryLink") || link.Classes.Contains("ThanksLink"))).ToArray();
+            Assert.Equal(tabIndex == 0 ? 1 : 2, links.Length);
             foreach (var link in links)
             {
                 window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, "\t");
                 Dispatcher.UIThread.RunJobs();
-
                 Assert.Same(link, window.FocusManager?.GetFocusedElement());
                 Assert.Contains(":focus-visible", link.Classes);
                 window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
             }
 
-            Assert.Equal([
-                "https://github.com/SkyCD/SkyCD",
-                "https://sourceforge.net/projects/skycd/",
-                "http://skycd.sf.net",
-                "mailto:skycd@mekdrop.name"
-            ], opened);
+            var expected = tabIndex == 0
+                ? new[] { "mailto:skycd@mekdrop.name" }
+                : new[] { "https://www.freeware-base.de/heim-und-hobby/verwaltung/skycd", "https://sourceforge.net/projects/skycd/" };
+            Assert.Equal(expected, opened);
             Assert.True(window.IsVisible);
         }
         finally
