@@ -5,6 +5,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Couchbase.Lite;
@@ -29,6 +30,72 @@ namespace SkyCD.UI.Tests;
 /// </summary>
 public sealed class OptionsContributedPageLayoutTests
 {
+    [AvaloniaTheory]
+    [InlineData(false, 1.0)]
+    [InlineData(true, 2.0)]
+    public void LoansEditor_ExposesEmptyHistoryAndNamesSavedLoanRows(bool dark, double scaling)
+    {
+        const string localizationNamespace = "plugins.skycd.loans";
+        using var workspace = new TestWorkspace();
+        using var database = new Database("loan-editor", new DatabaseConfiguration { Directory = workspace.Root });
+        var collection = database.GetDefaultCollection();
+        var repository = new CatalogDocumentRepository();
+        repository.Initialize(typeof(CatalogDocument), collection.Name, collection);
+        var entry = new CatalogDocument { Id = "entry", Name = "Fixture" };
+        repository.Save(entry.Id, entry);
+        var service = CatalogLoanService.Open(repository);
+        var contacts = new ContactsDialogViewModel(service);
+        contacts.AddContactCommand.Execute(null);
+        contacts.ContactName = "Živilė Example";
+        contacts.SaveContactCommand.Execute(null);
+        var model = new LoanDialogViewModel(service, entry.Id, () => { });
+        var localization = LocalizationService.Current;
+        localization.Register(localizationNamespace, new LoansPlugin());
+        var view = new LoanEditor { DataContext = model };
+        var window = new Window
+        {
+            Width = 411,
+            Height = 460,
+            RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light,
+            Content = view
+        };
+        try
+        {
+            window.Show();
+            window.SetRenderScaling(scaling);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(scaling, window.RenderScaling);
+
+            var history = view.FindControl<ListBox>("LoanHistoryList")!;
+            var empty = view.FindControl<TextBlock>("EmptyLoanHistoryText")!;
+            Assert.True(empty.IsEffectivelyVisible);
+            Assert.Equal(localization.Get(LoansKeys.NoLoanHistory), empty.Text);
+            Assert.False(history.IsEffectivelyVisible);
+            Assert.False(model.MarkReturnedCommand.CanExecute(null));
+
+            var note = Assert.Single(view.GetVisualDescendants().OfType<TextBox>(),
+                field => field.PlaceholderText == localization.Get(LoansKeys.LoanNote));
+            Assert.Equal(localization.Get(LoansKeys.LoanNote), ControlAutomationPeer.CreatePeerForElement(note).GetName());
+
+            model.SelectedBorrower = Assert.Single(model.Borrowers);
+            model.MarkLentCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Empty(model.Error);
+            Assert.False(empty.IsEffectivelyVisible);
+            Assert.True(history.IsEffectivelyVisible);
+            var loan = Assert.Single(model.History);
+            var row = Assert.IsType<ListBoxItem>(history.ContainerFromItem(loan));
+            Assert.Equal(loan.Summary, ControlAutomationPeer.CreatePeerForElement(row).GetName());
+            history.SelectedItem = loan;
+            Assert.True(model.MarkReturnedCommand.CanExecute(null));
+        }
+        finally
+        {
+            window.Close();
+            localization.Unregister(localizationNamespace);
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(1.0)]
     [InlineData(1.5)]

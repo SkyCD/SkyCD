@@ -72,6 +72,10 @@ The Windows 11 build 26300 Release checkout passed all 32 targeted tests for the
 
 The Windows 11 build 26300 Release checkout passed five targeted UI tests and all 55 Loans plugin tests. At simulated 100%, 150% and 200% in a 430 × 440 headless host, the contributed Contacts page exposed its long Unicode contact name on the selectable row and named all 11 editor fields. The Lent Items tab showed its localized empty state. Contact rows now use ellipsis when display text exceeds the column width, and their automation name retains the full contact name. Native screen-reader behavior and Loans dialog coverage remain open.
 
+## Loans editor empty state and history
+
+The Windows 11 build 26300 Release checkout passed all seven targeted contributed-page UI tests. A 411 × 460 headless Loan Editor fixture used an isolated catalog entry and borrower at light/100% and dark/200%. Before lending, the localized empty-history message was visible and Mark Returned was disabled. Lending through the editor populated history, removed the empty state and enabled Mark Returned for the selected active loan. The note field now has a localized accessible name, and the selectable history row exposes the same borrower and status summary as its displayed text. Native screen-reader announcements remain open.
+
 ## Earlier desktop and package evidence
 
 The earlier partial passes cover [Windows dark-theme findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329819618), [Lithuanian layout findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7328283584) and [cross-publish results](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329270015). These were recorded against older commits. The Windows visual findings reference locally retained screenshots. The cross-publish verified binaries for Windows, Linux and macOS from a Windows host. Native Linux and macOS validation is still open.

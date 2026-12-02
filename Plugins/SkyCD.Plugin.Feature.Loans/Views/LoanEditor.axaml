@@ -31,7 +31,8 @@
                              AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.LoanDueLabel}}" />
                 </StackPanel>
             </Grid>
-            <TextBox Text="{Binding Note}" PlaceholderText="{i18n:Translate {x:Static loans:LoansKeys.LoanNote}}" />
+            <TextBox Text="{Binding Note}" PlaceholderText="{i18n:Translate {x:Static loans:LoansKeys.LoanNote}}"
+                     AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.LoanNote}}" />
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceXs}">
                 <Button Content="{Binding SaveLabel}" Command="{Binding MarkLentCommand}" />
                 <Button Content="{i18n:Translate {x:Static loans:LoansKeys.MarkReturned}}" Command="{Binding MarkReturnedCommand}" IsVisible="{Binding !IsPopup}" />
@@ -47,8 +48,14 @@
                    TextWrapping="Wrap"
                    Text="{i18n:Translate {x:Static loans:LoansKeys.NoLoanHistory}}"
                    IsVisible="{Binding IsEmptyHistoryVisible}" />
-        <ListBox Grid.Row="1" IsVisible="{Binding HasHistory}" ItemsSource="{Binding History}" SelectedItem="{Binding SelectedLoan}" MinHeight="160"
+        <ListBox x:Name="LoanHistoryList" Grid.Row="1" IsVisible="{Binding HasHistory}" ItemsSource="{Binding History}" SelectedItem="{Binding SelectedLoan}" MinHeight="160"
                  AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.LoanHistory}}">
+            <ListBox.Styles>
+                <Style Selector="ListBoxItem">
+                    <Setter Property="AutomationProperties.Name"
+                            Value="{ReflectionBinding Content.Summary, RelativeSource={RelativeSource Self}}" />
+                </Style>
+            </ListBox.Styles>
             <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="loans:LoanHistoryRow">
                     <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" />
