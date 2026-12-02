@@ -19,6 +19,7 @@ public static class SplitKeys
     public const string PartSize = Prefix + "PartSize";
     public const string PartSizeHint = Prefix + "PartSizeHint";
     public const string PartSizeUnit = Prefix + "PartSizeUnit";
+    public const string Bytes = Prefix + "Bytes";
     public const string SavingFormat = Prefix + "SavingFormat";
     public const string Action = Prefix + "Action";
     public const string NoEntries = Prefix + "NoEntries";
