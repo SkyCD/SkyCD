@@ -7,14 +7,22 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.Plugin.Feature.Locations.Models;
+using SkyCD.UI.Configuration;
 
 namespace SkyCD.Plugin.Feature.Locations.Views;
 
-public partial class LocationsView : UserControl
+public partial class LocationsView : UserControl, IDeferredPluginSettings
 {
     private LocationsManagerViewModel? boundViewModel;
 
     public LocationsView() => InitializeComponent();
+
+    internal Action? ApplyLocationEdits { get; init; }
+
+    int IDeferredPluginSettings.CommitOrder => int.MaxValue;
+
+    public string? CommitPreparedSettings() =>
+        ApplyLocationEdits is { } apply ? boundViewModel?.ApplyPreparedLocationEdits(apply) : null;
 
     protected override void OnDataContextChanged(EventArgs e)
     {
@@ -27,12 +35,14 @@ public partial class LocationsView : UserControl
         if (boundViewModel is not null)
         {
             boundViewModel.MergeLocationsRequested -= OnMergeLocationsRequested;
+            boundViewModel.NewLocationEditorRequested -= FocusLocationEditor;
         }
 
         boundViewModel = DataContext as LocationsManagerViewModel;
         if (boundViewModel is not null)
         {
             boundViewModel.MergeLocationsRequested += OnMergeLocationsRequested;
+            boundViewModel.NewLocationEditorRequested += FocusLocationEditor;
         }
     }
 
@@ -156,6 +166,12 @@ public partial class LocationsView : UserControl
     {
         Dispatcher.UIThread.Post(() =>
         {
+            if (!row.IsEditing || boundViewModel?.SelectedLocation != row)
+            {
+                return;
+            }
+
+            LocationsList.ScrollIntoView(row);
             if (LocationsList.ContainerFromItem(row) is not Control container)
             {
                 return;

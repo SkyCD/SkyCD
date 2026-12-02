@@ -4,7 +4,7 @@ namespace SkyCD.Plugin.Host.Media;
 
 public sealed record MediaProviderResult(string PluginId, string PluginVersion, string Capability,
     MediaMetadataSchema? Schema, MediaExtractionResult? Metadata, MediaPreviewResult? Preview,
-    bool Failed, bool TimedOut);
+    bool Failed, bool TimedOut, string? FailureReason = null);
 
 /// <summary>
 /// Per-provider execution budget. <paramref name="ProbeBytes"/> and <paramref name="ProbeTimeoutMilliseconds"/>

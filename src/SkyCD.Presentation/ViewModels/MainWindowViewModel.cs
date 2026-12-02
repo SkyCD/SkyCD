@@ -1427,11 +1427,17 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             throw new InvalidOperationException("Catalog repository must be CatalogDocumentRepository.");
         }
 
+        if (repositoryManager.For<TagDocument>() is not TagDocumentRepository tags)
+        {
+            throw new InvalidOperationException("Tag repository must be TagDocumentRepository.");
+        }
+
         var collections = repositoryManager.For<VirtualCollectionDocument>();
         DatabaseGate.InBatch(repository.Collection.Database, () =>
         {
             DeleteDocuments(repository.Collection, repository.GetAll().Select(static entry => entry.Id));
             DeleteDocuments(collections.Collection, collections.GetAll().Select(static collection => collection.Id));
+            DeleteDocuments(tags.Collection, tags.GetAll().Select(static tag => tag.Id));
             repository.InvalidateSnapshot();
         });
         var catalog = new MainWindowViewModel(repository, new PropertyValueLocalizer(),
@@ -5912,8 +5918,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Rename), Command = RenameItemCommand, CommandParameter = "tree" },
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Delete), HotKey = "Delete", InputGesture = "Delete", Command = DeleteItemCommand, CommandParameter = "tree" },
             Separator(),
-            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Copy), HotKey = "Ctrl+C", InputGesture = "Ctrl+C", Command = CopyCommand, CommandParameter = "tree" },
-            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Paste), HotKey = "Ctrl+V", InputGesture = "Ctrl+V", Command = PasteCommand },
+            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Copy), InputGesture = "Ctrl+C", Command = CopyCommand, CommandParameter = "tree" },
+            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Paste), InputGesture = "Ctrl+V", Command = PasteCommand },
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.CutMenu), HotKey = "Ctrl+X", InputGesture = "Ctrl+X", Command = CutCommand },
             Separator(),
             ..BuildFeatureMenuGroups(),

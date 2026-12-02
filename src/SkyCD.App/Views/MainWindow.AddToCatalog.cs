@@ -40,6 +40,7 @@ public partial class MainWindow
         progressVm.FlushPendingReports();
         progressVm.FinishCancellation();
         UntrackAddingDialog(progressVm);
+        progressDialog.ClearTaskbarProgress();
 
         if (progressVm.HasErrors)
         {
@@ -307,12 +308,6 @@ public partial class MainWindow
                 progressVm.CancellationToken.ThrowIfCancellationRequested();
                 progressVm.ReportScanStatistics(scanResult.Statistics);
                 scanIssues = progressVm.GetScanIssues();
-                if (scanResult.Statistics.Failed > 0 && !scanErrorOptions.ShowScanErrorsAfterScan)
-                {
-                    vm.StatusText = LocalizationService.Current.Format(TextKeys.ScanFailedItems, scanResult.Statistics.Failed);
-                    progressVm.ReportError(vm.StatusText);
-                    return;
-                }
                 var scannedDocuments = scanResult.Documents;
                 try
                 {
@@ -432,12 +427,6 @@ public partial class MainWindow
                 progressVm.CancellationToken.ThrowIfCancellationRequested();
                 progressVm.ReportScanStatistics(scanResult.Statistics);
                 scanIssues = progressVm.GetScanIssues();
-                if (scanResult.Statistics.Failed > 0 && !scanErrorOptions.ShowScanErrorsAfterScan)
-                {
-                    vm.StatusText = LocalizationService.Current.Format(TextKeys.ScanFailedItems, scanResult.Statistics.Failed);
-                    progressVm.ReportError(vm.StatusText);
-                    return;
-                }
                 var scannedDocuments = scanResult.Documents;
 
                 progressVm.ReportStage(LocalizationService.Current.Get(TextKeys.PreparingDatabaseForModifications), stagePercentage: 100, overallPercentage: 60);
@@ -529,12 +518,6 @@ public partial class MainWindow
                 progressVm.CancellationToken.ThrowIfCancellationRequested();
                 progressVm.ReportScanStatistics(scanResult.Statistics);
                 scanIssues = progressVm.GetScanIssues();
-                if (scanResult.Statistics.Failed > 0 && !scanErrorOptions.ShowScanErrorsAfterScan)
-                {
-                    vm.StatusText = LocalizationService.Current.Format(TextKeys.ScanFailedItems, scanResult.Statistics.Failed);
-                    progressVm.ReportError(vm.StatusText);
-                    return;
-                }
                 var scannedDocuments = scanResult.Documents;
 
                 progressVm.ReportStage(LocalizationService.Current.Get(TextKeys.PreparingDatabaseForModifications), stagePercentage: 100, overallPercentage: 60);

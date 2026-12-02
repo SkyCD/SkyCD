@@ -12,6 +12,8 @@ namespace SkyCD.Plugin.FileFormat.Json;
 public sealed class JsonCatalogPlugin : IFileFormatPluginCapability, IDataLossAwareFileFormatCapability
 {
     private const string SchemaVersion = "skycd.catalog.v1";
+    private static readonly Encoding StrictUtf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true,
+        throwOnInvalidBytes: true);
 
     public FileFormatDescriptor SupportedFormat =>
         new(
@@ -32,7 +34,7 @@ public sealed class JsonCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
     {
         try
         {
-            using var reader = new StreamReader(request.Source, Encoding.UTF8, leaveOpen: true);
+            using var reader = new StreamReader(request.Source, StrictUtf8, leaveOpen: true);
             var json = await reader.ReadToEndAsync(cancellationToken);
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
@@ -88,6 +90,14 @@ public sealed class JsonCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
             {
                 Success = true,
                 Payload = payloadElement.Clone()
+            };
+        }
+        catch (DecoderFallbackException)
+        {
+            return new FileFormatReadResult
+            {
+                Success = false,
+                Error = "JSON contains invalid UTF-8. Convert the source file to UTF-8 before importing."
             };
         }
         catch (Exception exception)

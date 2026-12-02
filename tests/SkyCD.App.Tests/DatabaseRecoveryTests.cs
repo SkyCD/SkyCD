@@ -1,8 +1,11 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Reflection;
+using Avalonia.Controls;
 using Couchbase.Lite;
 using SkyCD.App;
+using SkyCD.App.Views;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.TestSupport;
@@ -12,6 +15,31 @@ namespace SkyCD.App.Tests;
 
 public sealed class DatabaseRecoveryTests
 {
+    [Fact]
+    public void IsDatabaseFailure_RequiresCouchbaseOrKnownDatabaseInitializationFailure()
+    {
+        var couchbaseFailure = CreateCouchbaseLiteException("Busy");
+
+        Assert.True(DatabaseRecoveryWindow.IsDatabaseFailure(couchbaseFailure));
+        Assert.True(DatabaseRecoveryWindow.IsDatabaseFailure(
+            new IOException("Database directory is inaccessible."), databaseInitializationIsActive: true));
+        Assert.True(DatabaseRecoveryWindow.IsDatabaseFailure(
+            new UnauthorizedAccessException("Database directory is inaccessible."), databaseInitializationIsActive: true));
+        Assert.False(DatabaseRecoveryWindow.IsDatabaseFailure(new IOException("Startup artwork is missing.")));
+        Assert.False(DatabaseRecoveryWindow.IsDatabaseFailure(new UnauthorizedAccessException("Startup artwork is unreadable.")));
+    }
+
+    [Fact]
+    public void StartupErrorWindow_ShowsFailureWithoutDatabaseReplacementControls()
+    {
+        var content = StartupErrorWindow.CreateContent(new FileNotFoundException("Startup artwork is missing."));
+
+        Assert.Equal(2, content.Children.Count);
+        Assert.All(content.Children, child => Assert.IsType<TextBlock>(child));
+        Assert.Contains("Startup artwork is missing.", Assert.IsType<TextBlock>(content.Children[1]).Text,
+            StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -47,4 +75,14 @@ public sealed class DatabaseRecoveryTests
 
     private static string? Canonicalize(string? path) =>
         string.IsNullOrEmpty(path) ? path : Path.GetFullPath(path);
+
+    private static CouchbaseLiteException CreateCouchbaseLiteException(string errorName)
+    {
+        var exceptionType = typeof(CouchbaseLiteException);
+        var constructor = exceptionType.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+            .Single(candidate => candidate.GetParameters() is [{ ParameterType: var parameterType }] && parameterType.IsEnum);
+        var errorType = constructor.GetParameters()[0].ParameterType;
+        var error = System.Enum.Parse(errorType, errorName);
+        return (CouchbaseLiteException)constructor.Invoke([error]);
+    }
 }

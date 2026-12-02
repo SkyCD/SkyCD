@@ -78,9 +78,10 @@ public sealed class MediaCatalogScanner(
         long totalSize = 0;
         int directChildrenCount = 0;
         var rootProperties = new PropertiesCollection();
+        var contentsState = CatalogContentsState.Known;
         if (hasFileSystem)
         {
-            (totalSize, directChildrenCount, rootProperties) = traverser.Traverse(
+            (totalSize, directChildrenCount, rootProperties, contentsState) = traverser.Traverse(
                 driveInfo.RootDirectory,
                 rootId,
                 options.IncludeSubfolders,
@@ -115,6 +116,7 @@ public sealed class MediaCatalogScanner(
             Type = options.RootType,
             Size = totalSize,
             ChildrenCount = directChildrenCount,
+            ContentsState = contentsState,
             Properties = rootProperties
         };
 

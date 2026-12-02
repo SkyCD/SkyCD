@@ -37,13 +37,16 @@ public class WikipediaMetadataPluginTests
         Assert.Contains("feature directed by Jane Doe", facts.Get("Plot"));
     }
 
-    [Fact]
-    public void ResolvesSummaryFromArticleUrl()
+    [Theory]
+    [InlineData("https://de.wikipedia.org/wiki/Der_Himmel_%C3%BCber_Berlin", "de")]
+    [InlineData("https://de.m.wikipedia.org/wiki/Der_Himmel_%C3%BCber_Berlin#Handlung", "de")]
+    [InlineData("https://zh-min-nan.wikipedia.org/wiki/Der_Himmel_%C3%BCber_Berlin", "zh-min-nan")]
+    [InlineData("https://www.wikipedia.org/wiki/Der_Himmel_%C3%BCber_Berlin", "en")]
+    public void ResolvesSummaryFromArticleUrl(string article, string edition)
     {
-        var url = Plugin().ResolveUrl(new OnlineMetadataRequest("", "https://en.wikipedia.org/wiki/Example_Film", "en"));
+        var url = Plugin().ResolveUrl(new OnlineMetadataRequest("", article, "en"));
 
-        Assert.NotNull(url);
-        Assert.Contains("/api/rest_v1/page/summary/Example%20Film", url);
+        Assert.Equal($"https://{edition}.wikipedia.org/api/rest_v1/page/summary/Der%20Himmel%20%C3%BCber%20Berlin", url);
     }
 
     [Fact]
@@ -67,14 +70,14 @@ public class WikipediaMetadataPluginTests
     {
         var fetcher = new StubFetcher(OnlineMetadataFixtures.Read("wikipedia-summary.json"));
         var plugin = new WikipediaMetadataPlugin(fetcher);
-        var request = new OnlineMetadataRequest("", "https://en.wikipedia.org/wiki/Example_Film", "en");
+        var request = new OnlineMetadataRequest("", "https://de.wikipedia.org/wiki/Example_Film", "en");
 
         var result = await plugin.FetchAsync(request, CancellationToken.None);
 
         Assert.True(result.Succeeded);
         Assert.Equal("wikipedia", result.SourceId);
         Assert.Equal(fetcher.Requested.Single(), result.SourceUrl);
-        Assert.Contains("/api/rest_v1/page/summary/", result.SourceUrl);
+        Assert.Equal("https://de.wikipedia.org/api/rest_v1/page/summary/Example%20Film", result.SourceUrl);
         Assert.Equal("Example Film", result.Facts["Title"]);
     }
 

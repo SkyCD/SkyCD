@@ -198,12 +198,9 @@
                         <Grid ColumnDefinitions="2*,4*,Auto,Auto"
                               ColumnSpacing="{DynamicResource SkySpaceMd}">
                             <TextBlock Text="{Binding Document.Name}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Grid.Column="1" Text="{Binding FullPath}" TextTrimming="CharacterEllipsis"
-                                       Foreground="{DynamicResource ThemeForegroundLowBrush}" />
-                            <TextBlock Grid.Column="2" Text="{Binding Document.DisplayType}" TextTrimming="CharacterEllipsis"
-                                       Foreground="{DynamicResource ThemeForegroundLowBrush}" />
-                            <TextBlock Grid.Column="3" Text="{Binding Document.Status}" TextTrimming="CharacterEllipsis"
-                                       Foreground="{DynamicResource ThemeForegroundLowBrush}" />
+                            <TextBlock Grid.Column="1" Text="{Binding FullPath}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="2" Text="{Binding Document.DisplayType}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="3" Text="{Binding Document.Status}" TextTrimming="CharacterEllipsis" />
                         </Grid>
                     </Border>
                 </DataTemplate>
@@ -221,7 +218,8 @@
             <WrapPanel Orientation="Horizontal"
                        ItemSpacing="{DynamicResource SkySpaceSm}"
                        LineSpacing="{DynamicResource SkySpaceXs}">
-                <TextBox Width="150" Text="{Binding SavedSearchName}"
+                <TextBox Name="SavedSearchNameBox" Width="{DynamicResource SkySavedSearchNameWidth}"
+                         Text="{Binding SavedSearchName}"
                          PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.SaveSearchName}}"
                          AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SaveSearchName}}" />
                 <Button Content="{i18n:Translate {x:Static i18n:UiKeys.SaveSearch}}" Command="{Binding SaveSearchCommand}" />

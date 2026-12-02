@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -39,7 +40,7 @@ public sealed class XmlCatalogExportPlugin : IFileFormatPluginCapability, IDataL
         new(FileFormatDataLossAssessmentBuilder.AssessEntries(request,
             FileFormatEntryFieldSupport.Id | FileFormatEntryFieldSupport.ParentId |
             FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Size |
-            FileFormatEntryFieldSupport.Status));
+            FileFormatEntryFieldSupport.Status | FileFormatEntryFieldSupport.Properties));
 
     public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
         CancellationToken cancellationToken = default)
@@ -56,7 +57,7 @@ public sealed class XmlCatalogExportPlugin : IFileFormatPluginCapability, IDataL
         {
             var (rows, databaseName, stylesheet) = NormalizeRequest(request.Payload, request.FileName);
             var nodes = BuildNodes(rows);
-            var roots = LinkHierarchy(nodes);
+            var roots = LinkHierarchy(nodes, cancellationToken);
 
             var settings = new XmlWriterSettings
             {
@@ -162,7 +163,6 @@ public sealed class XmlCatalogExportPlugin : IFileFormatPluginCapability, IDataL
                     "Every exported item must have a name.");
             }
 
-            var trimmedName = name.Trim();
             var sizeRaw = FirstValue(row, "size", "sizebytes");
             var dateValue = FirstRawValue(row, "date", "modified", "modifiedutc", "lastmodified", "lastmodifiedutc");
             var node = new CatalogNode
@@ -171,13 +171,13 @@ public sealed class XmlCatalogExportPlugin : IFileFormatPluginCapability, IDataL
                 NodeId = XmlExportRules.GetValue(row, "nodeid"),
                 ParentId = XmlExportRules.GetValue(row, "parentid"),
                 ElementName = XmlExportRules.MapKindElement(XmlExportRules.GetValue(row, "kind")),
-                Name = trimmedName,
+                Name = name,
                 Size = XmlExportRules.FormatSize(identity, "Size", sizeRaw),
                 Date = XmlExportRules.FormatTimestamp(identity, "Date", dateValue)
             };
 
-            XmlExportRules.ValidateText(identity, "Name", trimmedName);
-            foreach (var (key, value) in row)
+            XmlExportRules.ValidateText(identity, "Name", name);
+            foreach (var (key, value) in XmlExportRules.ExpandProperties(row))
             {
                 if (XmlExportRules.IsStructuralCatalogKey(key) || value is null)
                 {
@@ -196,7 +196,7 @@ public sealed class XmlCatalogExportPlugin : IFileFormatPluginCapability, IDataL
         return nodes;
     }
 
-    private static List<CatalogNode> LinkHierarchy(List<CatalogNode> nodes)
+    private static List<CatalogNode> LinkHierarchy(List<CatalogNode> nodes, CancellationToken cancellationToken)
     {
         var byId = new Dictionary<string, CatalogNode>(StringComparer.Ordinal);
         foreach (var node in nodes)
@@ -211,8 +211,7 @@ public sealed class XmlCatalogExportPlugin : IFileFormatPluginCapability, IDataL
         foreach (var node in nodes)
         {
             if (!string.IsNullOrEmpty(node.ParentId)
-                && byId.TryGetValue(node.ParentId, out var parent)
-                && !ReferenceEquals(parent, node))
+                && byId.TryGetValue(node.ParentId, out var parent))
             {
                 parent.Children.Add(node);
             }
@@ -220,6 +219,26 @@ public sealed class XmlCatalogExportPlugin : IFileFormatPluginCapability, IDataL
             {
                 roots.Add(node);
             }
+        }
+
+        // Each node has at most one parent, so cycles and their descendants cannot be reached from a root.
+        var reachable = new HashSet<CatalogNode>();
+        var pending = new Stack<CatalogNode>(roots);
+        while (pending.TryPop(out var node))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            reachable.Add(node);
+            foreach (var child in node.Children)
+            {
+                pending.Push(child);
+            }
+        }
+
+        if (reachable.Count != nodes.Count)
+        {
+            var affected = nodes.Where(node => !reachable.Contains(node))
+                .Select(node => $"'{node.Identity}' (ID '{node.NodeId}')");
+            throw new XmlExportCircularParentException(string.Join(", ", affected));
         }
 
         return roots;

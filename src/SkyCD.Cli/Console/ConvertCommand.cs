@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -22,18 +24,20 @@ internal sealed class ConvertCommand : ICliPluginCapability
         [Option("in")] string? inputPath = null,
         [Option("out")] string? outputPath = null,
         [Option("in-format")] string? inputFormat = null,
-        [Option("format")] string? outputFormat = null)
+        [Option("format")] string? outputFormat = null,
+        [Option("overwrite", Description = "Allow replacing an existing output file.")] bool overwrite = false)
     {
         var context = CliCommandExecutionContextScope.Current
                       ?? throw new CliCommandContextMissingException();
         return (int)await ExecuteConvertAsync(
-            context.Host.Stdout,
-            context.Host.Stderr,
+            System.Console.Out,
+            System.Console.Error,
             context.Host.JsonOptions,
             inputPath,
             outputPath,
             inputFormat,
             outputFormat,
+            overwrite,
             context.JsonOutput,
             context.FileFormatManager,
             context.CancellationToken);
@@ -47,6 +51,7 @@ internal sealed class ConvertCommand : ICliPluginCapability
         string? outputPath,
         string? inputFormat,
         string? outputFormat,
+        bool overwrite,
         bool jsonOutput,
         FileFormatManager fileFormatManager,
         CancellationToken cancellationToken)
@@ -66,10 +71,16 @@ internal sealed class ConvertCommand : ICliPluginCapability
             return CliExitCodes.InvalidArguments;
         }
 
+        if (!overwrite && File.Exists(fullOutputPath))
+        {
+            await stderr.WriteLineAsync($"Output file already exists: {fullOutputPath}. Use --overwrite to replace it.");
+            return CliExitCodes.InvalidArguments;
+        }
+
         var resolvedInputFormat = fileFormatManager.ResolveFormatId(inputFormat, fullInputPath, forWrite: false);
         var resolvedOutputFormat = fileFormatManager.ResolveFormatId(outputFormat, fullOutputPath, forWrite: true);
 
-        await using var source = File.OpenRead(fullInputPath);
+        await using var source = File.Open(fullInputPath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
         var readResult = await fileFormatManager.ReadAsync(new FileFormatReadRequest
         {
             FormatId = resolvedInputFormat,
@@ -80,7 +91,9 @@ internal sealed class ConvertCommand : ICliPluginCapability
 
         var payload = readResult.Payload
                       ?? throw new CliSourcePayloadMissingException();
-        FileFormatDataLossItem[] catalogScopeItems = [];
+        var dataLoss = fileFormatManager.AssessDataLoss(
+            resolvedOutputFormat, Path.GetFileName(fullOutputPath), BuildLossEntries(payload), []);
+        var catalogScopeItems = new List<FileFormatDataLossItem>();
         if (string.Equals(resolvedInputFormat, "skycd-json", StringComparison.OrdinalIgnoreCase))
         {
             // The SDK read result exposes only the payload, so recover scope from the same input stream.
@@ -89,18 +102,20 @@ internal sealed class ConvertCommand : ICliPluginCapability
             using var envelope = JsonDocument.Parse(await reader.ReadToEndAsync(cancellationToken));
             if (envelope.RootElement.TryGetProperty("catalogScope", out var scope))
             {
-                catalogScopeItems = scope.Deserialize<FileFormatDataLossItem[]>(new JsonSerializerOptions
+                catalogScopeItems.AddRange(scope.Deserialize<FileFormatDataLossItem[]>(new JsonSerializerOptions
                 {
                     PropertyNameCaseInsensitive = true
-                }) ?? [];
+                }) ?? []);
             }
+
+            payload = NativeJsonCatalogPayload.NormalizeForOutput(payload, resolvedOutputFormat, catalogScopeItems);
         }
 
-        var scopeLoss = catalogScopeItems.Length == 0
+        var scopeLoss = catalogScopeItems.Count == 0
             ? []
             : fileFormatManager.AssessDataLoss(resolvedOutputFormat, Path.GetFileName(fullOutputPath), [],
                 catalogScopeItems);
-        await fileFormatManager.WriteFileAsync(resolvedOutputFormat, fullOutputPath, payload,
+        await fileFormatManager.WriteFileAsync(resolvedOutputFormat, fullOutputPath, payload, overwrite,
             cancellationToken: cancellationToken, catalogScopeItems: catalogScopeItems);
 
         foreach (var item in scopeLoss)
@@ -118,15 +133,99 @@ internal sealed class ConvertCommand : ICliPluginCapability
                 inputPath = fullInputPath,
                 outputPath = fullOutputPath,
                 inputFormatId = resolvedInputFormat,
-                outputFormatId = resolvedOutputFormat
+                outputFormatId = resolvedOutputFormat,
+                dataLoss = dataLoss.Select(item => new
+                {
+                    category = item.Category,
+                    name = item.Name,
+                    affectedCount = item.AffectedCount
+                })
             }, jsonOptions);
         }
         else
         {
             await stdout.WriteLineAsync(
                 $"Converted '{fullInputPath}' ({resolvedInputFormat}) -> '{fullOutputPath}' ({resolvedOutputFormat}).");
+            foreach (var item in dataLoss)
+            {
+                await stderr.WriteLineAsync(
+                    $"Warning: '{resolvedOutputFormat}' cannot preserve {item.Name} ({item.AffectedCount} affected).");
+            }
         }
 
         return CliExitCodes.Success;
+    }
+
+    private static IReadOnlyList<FileFormatDataLossEntry> BuildLossEntries(object payload)
+    {
+        var rows = payload switch
+        {
+            JsonElement json => json,
+            IEnumerable<Dictionary<string, object?>> dictionaries => JsonSerializer.SerializeToElement(dictionaries),
+            _ => default
+        };
+        if (rows.ValueKind == JsonValueKind.Object)
+        {
+            var nodes = ReadField(rows, "nodes");
+            rows = nodes.ValueKind == JsonValueKind.Undefined ? ReadField(rows, "items") : nodes;
+        }
+
+        if (rows.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        var entries = new List<FileFormatDataLossEntry>();
+        foreach (var row in rows.EnumerateArray())
+        {
+            if (row.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            var properties = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+            var propertyValues = ReadField(row, "properties");
+            if (propertyValues.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var property in propertyValues.EnumerateObject())
+                {
+                    if (property.Value.ValueKind != JsonValueKind.Null)
+                    {
+                        properties[property.Name] = property.Value.ToString();
+                    }
+                }
+            }
+
+            long.TryParse(ReadField(row, "sizeBytes").ToString(), System.Globalization.CultureInfo.InvariantCulture,
+                out var size);
+            entries.Add(new FileFormatDataLossEntry(
+                ReadField(row, "nodeId").ToString(),
+                ReadField(row, "parentId").ToString(),
+                ReadField(row, "name").ToString(),
+                ReadField(row, "kind").ToString(),
+                size,
+                ReadField(row, "status").ToString(),
+                properties));
+        }
+
+        return entries;
+    }
+
+    private static JsonElement ReadField(JsonElement row, string name)
+    {
+        if (row.TryGetProperty(name, out var value))
+        {
+            return value;
+        }
+
+        foreach (var property in row.EnumerateObject())
+        {
+            if (property.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+            {
+                return property.Value;
+            }
+        }
+
+        return default;
     }
 }

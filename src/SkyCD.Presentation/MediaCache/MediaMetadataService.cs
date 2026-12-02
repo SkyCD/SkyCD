@@ -113,9 +113,24 @@ public sealed class MediaMetadataService
             stored = true;
         }
 
-        await IndexWorkItemMetadataAsync(entry, path, file, catalog, batchId, cancellationToken).ConfigureAwait(false);
+        var workItemOutcome = await IndexWorkItemMetadataAsync(entry, path, file, catalog, batchId, cancellationToken)
+            .ConfigureAwait(false);
+        stored |= workItemOutcome.Stored;
+        if (workItemOutcome.Failures.Count > 0)
+        {
+            var workItemFailure = string.Join(Environment.NewLine, workItemOutcome.Failures);
+            failure = failure is null
+                ? new MediaMetadataOutcome(entry.Id, Stored: false, MediaMetadataSkipReason.Failed, workItemFailure)
+                : failure with
+                {
+                    FailureReason = string.Join(Environment.NewLine,
+                    new[] { failure.FailureReason, workItemFailure }.Where(reason => !string.IsNullOrWhiteSpace(reason)))
+                };
+        }
 
-        return failure ?? (stored
+        return failure is not null
+            ? failure with { Stored = stored }
+            : (stored
             ? new MediaMetadataOutcome(entry.Id, Stored: true, MediaMetadataSkipReason.None, FailureReason: null)
             : MediaMetadataOutcome.Skipped(entry.Id, MediaMetadataSkipReason.NoProvider));
     }
@@ -124,7 +139,7 @@ public sealed class MediaMetadataService
     /// Runs plugin-contributed work items for the source and stores their metadata on the owning entry.
     /// Item results use an item-scoped fingerprint so several contained files keep separate records.
     /// </summary>
-    private async Task IndexWorkItemMetadataAsync(
+    private async Task<WorkItemMetadataOutcome> IndexWorkItemMetadataAsync(
         CatalogDocument entry,
         string path,
         FileInfo file,
@@ -134,7 +149,7 @@ public sealed class MediaMetadataService
     {
         if (workItems is not { HasMetadataProviders: true } sequence)
         {
-            return;
+            return WorkItemMetadataOutcome.Empty;
         }
 
         var indexed = await sequence.ProcessAsync(new IndexWorkItemRequest
@@ -147,12 +162,14 @@ public sealed class MediaMetadataService
 
         if (indexed.Count == 0)
         {
-            return;
+            return WorkItemMetadataOutcome.Empty;
         }
 
         var store = scheduler.Store;
         var ownsBatch = batchId is null;
         var effectiveBatch = batchId ?? store.BeginBatch().BatchId;
+        var stored = false;
+        var failures = new List<string>();
         try
         {
             var now = timeProvider.GetUtcNow();
@@ -165,7 +182,16 @@ public sealed class MediaMetadataService
                 foreach (var result in item.Results)
                 {
                     priority--;
-                    if (result.Failed || result.Metadata is null)
+                    if (result.Failed)
+                    {
+                        var reason = string.IsNullOrWhiteSpace(result.FailureReason)
+                            ? result.TimedOut ? "metadata provider timed out" : "metadata provider failed"
+                            : $"metadata provider failed: {result.FailureReason}";
+                        failures.Add($"Archive '{entry.Name}', member '{item.Name}': {reason}.");
+                        continue;
+                    }
+
+                    if (result.Metadata is null)
                     {
                         continue;
                     }
@@ -192,6 +218,7 @@ public sealed class MediaMetadataService
                     };
                     record.MetadataBytes = record.CalculateMetadataBytes();
                     store.Stage(effectiveBatch, new MediaCachePayload(record));
+                    stored = true;
                 }
             }
 
@@ -199,6 +226,8 @@ public sealed class MediaMetadataService
             {
                 store.PublishBatch(effectiveBatch);
             }
+
+            return new WorkItemMetadataOutcome(stored, failures);
         }
         catch
         {
@@ -209,6 +238,11 @@ public sealed class MediaMetadataService
 
             throw;
         }
+    }
+
+    private sealed record WorkItemMetadataOutcome(bool Stored, IReadOnlyList<string> Failures)
+    {
+        public static WorkItemMetadataOutcome Empty { get; } = new(false, []);
     }
 
     private static Task<Stream> OpenReadAsync(string path, CancellationToken cancellationToken)

@@ -41,9 +41,18 @@ public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
         var language = string.IsNullOrWhiteSpace(request.Language) ? "en" : request.Language.Trim().ToLowerInvariant();
         if (UrlHelpers.MatchesHost(request.Url, Hosts))
         {
-            var title = WikipediaTitleFromUrl(request.Url!);
+            var article = new Uri(request.Url!, UriKind.Absolute);
+            var title = WikipediaTitleFromPath(article.AbsolutePath);
             if (!string.IsNullOrWhiteSpace(title))
-                return $"https://{language}.wikipedia.org/api/rest_v1/page/summary/{UrlHelpers.Encode(title)}";
+            {
+                var edition = article.Host.Split('.') switch
+                {
+                    [var code, "m", "wikipedia", "org"] => code,
+                    [var code, "wikipedia", "org"] when code is not ("www" or "m") => code,
+                    _ => language
+                };
+                return $"https://{edition}.wikipedia.org/api/rest_v1/page/summary/{UrlHelpers.Encode(title)}";
+            }
         }
         if (!string.IsNullOrWhiteSpace(request.Query) && !request.Query.Contains('|'))
             return $"https://{language}.wikipedia.org/w/api.php?action=query&format=json&redirects=1" +
@@ -83,9 +92,8 @@ public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
         }
     }
 
-    private static string? WikipediaTitleFromUrl(string url)
+    private static string WikipediaTitleFromPath(string path)
     {
-        var path = new Uri(url, UriKind.Absolute).AbsolutePath;
         var marker = "/wiki/";
         var index = path.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
         if (index < 0) return string.Empty;
