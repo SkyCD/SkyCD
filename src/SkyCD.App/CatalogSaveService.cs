@@ -64,14 +64,13 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         catch (CatalogSaveIOException) when (retryElevatedOnAccessDenied && ElevatedCatalogSave.IsSupported)
         {
             var destination = Path.GetFullPath(path);
-            var stagedFile = Path.Combine(Path.GetTempPath(), $"skycd-{Guid.NewGuid():N}.tmp");
-            var createdStagingFile = false;
+            string? stagedFile = null;
             try
             {
                 // Keep plugin serialization in the current process. The elevated process only commits the bytes.
-                await using (var stream = new FileStream(stagedFile, FileMode.CreateNew, FileAccess.Write))
+                await using (var stream = ElevatedCatalogSave.OpenStagingFile(Path.GetTempPath()))
                 {
-                    createdStagingFile = true;
+                    stagedFile = stream.Name;
                     await formats.WriteAsync(new FileFormatWriteRequest
                     {
                         FormatId = formatId,
@@ -90,7 +89,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
             }
             finally
             {
-                if (createdStagingFile) ElevatedCatalogSave.DeleteTemporaryFile(stagedFile);
+                if (stagedFile is not null) ElevatedCatalogSave.DeleteTemporaryFile(stagedFile);
             }
         }
 
