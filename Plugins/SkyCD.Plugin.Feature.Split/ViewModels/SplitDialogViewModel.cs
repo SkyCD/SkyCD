@@ -123,7 +123,13 @@ public sealed partial class SplitDialogViewModel : ObservableObject
         ProgressPercent = 0;
         IProgress<SplitProgress> progress = SynchronizationContext.Current is null
             ? new InlineProgress(Report)
-            : new Progress<SplitProgress>(Report);
+            : new Progress<SplitProgress>(update =>
+            {
+                if (ReferenceEquals(runCancellation, cancellation))
+                {
+                    Report(update);
+                }
+            });
         try
         {
             var result = await Task.Run(() =>

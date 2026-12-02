@@ -708,15 +708,17 @@ public sealed class AdvancedCatalogSearchTests
         Assert.Equal(["f1", "f2"], ids);
     }
 
-    [Fact]
-    public void Search_Duplicates_Crc32_DecimalFormat()
+    [Theory]
+    [InlineData("3735928559", "DEADBEEF")]
+    [InlineData("4294967295", "0xFFFFFFFF")]
+    public void Search_Duplicates_Crc32_DecimalFormat(string decimalHash, string hexHash)
     {
         var docs = new List<CatalogDocument>
         {
             new() { Id = "f1", Name = "a.bin", Type = CatalogDocumentType.File, Size = 512,
-                Properties = new SkyCD.Documents.Collections.PropertiesCollection { ["Crc32"] = "3735928559" } },
+                Properties = new SkyCD.Documents.Collections.PropertiesCollection { ["Crc32"] = decimalHash } },
             new() { Id = "f2", Name = "b.bin", Type = CatalogDocumentType.File, Size = 512,
-                Properties = new SkyCD.Documents.Collections.PropertiesCollection { ["Crc32"] = "DEADBEEF" } },
+                Properties = new SkyCD.Documents.Collections.PropertiesCollection { ["Crc32"] = hexHash } },
         };
 
         var index = CreateIndex(docs);
@@ -730,6 +732,27 @@ public sealed class AdvancedCatalogSearchTests
         var results = AdvancedCatalogSearchService.Search(index, query);
 
         Assert.Equal(2, results.Count);
+    }
+
+    [Theory]
+    [InlineData("4294967296", "0x00000000")]
+    [InlineData(4294967296L, "0x00000000")]
+    [InlineData(-1, "0xFFFFFFFF")]
+    public void Search_Duplicates_Crc32_OutOfRangeValuesAreExcluded(object invalidHash, string validHash)
+    {
+        var index = CreateIndex([
+            new() { Id = "f1", Name = "valid.bin", Type = CatalogDocumentType.File, Size = 512,
+                Properties = new SkyCD.Documents.Collections.PropertiesCollection { ["Crc32"] = validHash } },
+            new() { Id = "f2", Name = "invalid.bin", Type = CatalogDocumentType.File, Size = 512,
+                Properties = new SkyCD.Documents.Collections.PropertiesCollection { ["Crc32"] = invalidHash } },
+        ]);
+        var query = new AdvancedCatalogQuery
+        {
+            DuplicateFilter = DuplicateFilterMode.Duplicates,
+            HashAlgorithm = ComparisonAlgorithm.Crc32
+        };
+
+        Assert.Empty(AdvancedCatalogSearchService.Search(index, query));
     }
 
     [Fact]

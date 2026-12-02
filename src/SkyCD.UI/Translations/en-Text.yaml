@@ -240,7 +240,6 @@ text.AdvancedFilterInvalidSize: "Enter a valid size in bytes or use a unit such 
 
 text.ScanCanceled: Scan canceled.
 
-text.ScanFailedItems: "Scan found {0} failed items. The catalog was not changed."
 text.Tags: "Tags"
 text.TagAddedToItems: "Added tag {0} to {1} items."
 text.TagRemovedFromItems: "Removed tag {0} from {1} items."
@@ -297,6 +296,7 @@ text.PluginUnavailable: "Unavailable"
 text.PluginNotInstalled: "The plugin is not installed."
 text.PluginStagedMessage: "{0} {1} will activate after SkyCD restarts."
 text.PluginStillInstalled: "Version {0} is still installed."
+text.PluginUninstallPendingRestart: "{0} will be uninstalled after SkyCD restarts."
 text.PluginInstallFailed: "The plugin could not be installed."
 text.PluginInstallFailedDetail: "The plugin could not be installed: {0}"
 text.PluginInstallConfirmation: "Install {0} from {1}?"

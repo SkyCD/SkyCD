@@ -115,7 +115,8 @@ public sealed class MediaExtensionManager
                 // refresh as "keep the previous capture", and callers tell a timed-out poster from a
                 // stored one by this result. The dialog still collapses the published failure by
                 // fingerprint, so a missing poster does not spam one error line per file.
-                results.Add((int.MinValue, Failure(provider, timeout.IsCancellationRequested)));
+                results.Add((int.MinValue, Failure(provider, timeout.IsCancellationRequested,
+                    FirstLine(exception.Message))));
             }
         }
 
@@ -455,8 +456,9 @@ public sealed class MediaExtensionManager
             _ => false
         };
 
-    private static MediaProviderResult Failure(MediaProvider provider, bool timedOut) =>
-        new(provider.PluginId, provider.PluginVersion, provider.Capability.GetType().FullName!, null, null, null, true, timedOut);
+    private static MediaProviderResult Failure(MediaProvider provider, bool timedOut, string? reason) =>
+        new(provider.PluginId, provider.PluginVersion, provider.Capability.GetType().FullName!, null, null, null,
+            true, timedOut, reason);
 
     private static string FirstLine(string? value)
     {

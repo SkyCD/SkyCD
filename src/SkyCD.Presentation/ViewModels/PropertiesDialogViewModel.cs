@@ -218,7 +218,8 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
         CustomProperties.Clear();
         foreach (var property in properties ?? [])
         {
-            if (string.IsNullOrWhiteSpace(property.Name))
+            if (string.IsNullOrWhiteSpace(property.Name) ||
+                string.Equals(property.Name.Trim(), StarRating.PropertyKey, StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
@@ -243,6 +244,11 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
         ApplyRating(result);
         foreach (var property in CustomProperties)
         {
+            if (string.Equals(property.Name.Trim(), StarRating.PropertyKey, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             if (!sourceProperties.TryGetValue(property.Name, out var original) ||
                 property.DefaultValue != (Convert.ToString(original, CultureInfo.CurrentCulture) ?? string.Empty))
             {

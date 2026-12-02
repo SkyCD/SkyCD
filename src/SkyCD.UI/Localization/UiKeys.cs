@@ -147,6 +147,7 @@ public static class UiKeys
     public const string Options = "core.ui.Options";
     public const string Settings = "core.ui.Settings";
     public const string Search = "core.ui.Search";
+    public const string SearchOptionsCategories = "core.ui.SearchOptionsCategories";
     public const string AcpAgents = "core.ui.AcpAgents";
     public const string AcpAgentInstalled = "core.ui.AcpAgentInstalled";
     public const string SearchAcpAgents = "core.ui.SearchAcpAgents";
@@ -208,6 +209,7 @@ public static class UiKeys
     public const string PluginPathDirectoryMissing = "core.ui.PluginPathDirectoryMissing";
     public const string PluginScanInProgress = "core.ui.PluginScanInProgress";
     public const string Browse = "core.ui.Browse";
+    public const string BrowseFolder = "core.ui.BrowseFolder";
     public const string BrowseCatalog = "core.ui.BrowseCatalog";
     public const string CatalogRoot = "core.ui.CatalogRoot";
     public const string Plugins = "core.ui.Plugins";
@@ -308,6 +310,8 @@ public static class UiKeys
     public const string DataLossItemLineWithSample = "core.ui.DataLossItemLineWithSample";
     public const string DataLossCategoryEntries = "core.ui.DataLossCategoryEntries";
     public const string DataLossCategoryCollections = "core.ui.DataLossCategoryCollections";
+    public const string DataLossCategoryTags = "core.ui.DataLossCategoryTags";
+    public const string DataLossTagDefinitions = "core.ui.DataLossTagDefinitions";
     public const string DataLossCategoryStatuses = "core.ui.DataLossCategoryStatuses";
     public const string DataLossCategoryLoans = "core.ui.DataLossCategoryLoans";
     public const string DataLossCategoryBorrowers = "core.ui.DataLossCategoryBorrowers";
@@ -322,6 +326,7 @@ public static class UiKeys
     public const string DataLossFieldProperty = "core.ui.DataLossFieldProperty";
     public const string DataLossVirtualCollections = "core.ui.DataLossVirtualCollections";
     public const string DataLossStatusDefinitions = "core.ui.DataLossStatusDefinitions";
+    public const string DataLossLocationDefinitions = "core.ui.DataLossLocationDefinitions";
     public const string DataLossScanRules = "core.ui.DataLossScanRules";
     public const string DataLossAiExclusions = "core.ui.DataLossAiExclusions";
     public const string DataLossActiveLoans = "core.ui.DataLossActiveLoans";
@@ -342,6 +347,7 @@ public static class UiKeys
     public const string AddProperty = "core.ui.AddProperty";
     public const string RemoveProperty = "core.ui.RemoveProperty";
     public const string InvalidPropertyNames = "core.ui.InvalidPropertyNames";
+    public const string ReservedCustomPropertyName = "core.ui.ReservedCustomPropertyName";
     public const string Bold = "core.ui.Bold";
     public const string Italic = "core.ui.Italic";
     public const string Underline = "core.ui.Underline";
@@ -368,6 +374,17 @@ public static class UiKeys
     public const string LatestThumbnail = "core.ui.LatestThumbnail";
     public const string AnalysisTime = "core.ui.AnalysisTime";
     public const string PleaseWait = "core.ui.PleaseWait";
+    public const string ProgressStageAnnouncement = "core.ui.ProgressStageAnnouncement";
+    public const string ProgressPercentAnnouncement = "core.ui.ProgressPercentAnnouncement";
+    public const string ProgressSeverityAnnouncement = "core.ui.ProgressSeverityAnnouncement";
+    public const string LogLevelDebug = "core.ui.LogLevelDebug";
+    public const string LogLevelInformation = "core.ui.LogLevelInformation";
+    public const string LogLevelStageChanged = "core.ui.LogLevelStageChanged";
+    public const string LogLevelWarning = "core.ui.LogLevelWarning";
+    public const string LogLevelError = "core.ui.LogLevelError";
+    public const string LogLevelProcessed = "core.ui.LogLevelProcessed";
+    public const string LogLevelSkipped = "core.ui.LogLevelSkipped";
+    public const string LogLevelFailed = "core.ui.LogLevelFailed";
     public const string ClearLog = "core.ui.ClearLog";
     public const string CopyLog = "core.ui.CopyLog";
     public const string FindCatalog = "core.ui.FindCatalog";

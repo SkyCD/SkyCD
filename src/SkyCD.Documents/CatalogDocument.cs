@@ -132,7 +132,9 @@ public sealed class CatalogDocument
     /// total now describes the entry; an unknown size keeps it and leaves the last stored value untouched so
     /// nothing is silently zeroed.
     /// </summary>
-    public CatalogDocument WithSize(long size, bool sizeKnown)
+    public CatalogDocument WithSize(long size, bool sizeKnown) => WithSize(size, sizeKnown, ChildrenCount);
+
+    public CatalogDocument WithSize(long size, bool sizeKnown, long childrenCount)
     {
         var properties = new PropertiesCollection(Properties);
         if (sizeKnown)
@@ -151,7 +153,7 @@ public sealed class CatalogDocument
             ParentId = ParentId,
             Type = Type,
             Size = size,
-            ChildrenCount = ChildrenCount,
+            ChildrenCount = childrenCount,
             ContentsState = ContentsState,
             Status = Status,
             Properties = properties,

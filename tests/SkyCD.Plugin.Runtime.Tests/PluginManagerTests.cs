@@ -4,6 +4,7 @@ using System.IO;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Couchbase;
 using SkyCD.Couchbase.Repository;
@@ -48,14 +49,38 @@ public class PluginManagerTests : IDisposable
         var assemblyPath = Assembly.GetExecutingAssembly().Location;
         File.Copy(assemblyPath, Path.Combine(root, Path.GetFileName(assemblyPath)), overwrite: true);
 
+        var logger = new TestLogger<PluginManager>();
         var discovery = new PluginManager(
-            NullLogger<PluginManager>.Instance,
+            logger,
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance),
             new DiscoveredPluginFactory(),
             CreatePluginRepository());
         discovery.Discover(root, new Version(2, 9, 0));
 
         Assert.Empty(discovery.Plugins);
+        var incompatible = Assert.Single(discovery.GetPluginDescriptors());
+        Assert.False(incompatible.IsAvailable);
+        Assert.True(incompatible.IsHostIncompatible);
+        Assert.True(incompatible.IsEnabled);
+        Assert.Contains(logger.Entries, entry => entry.LogLevel == LogLevel.Warning &&
+            entry.Message.Contains(incompatible.Id, StringComparison.Ordinal) &&
+            entry.Message.Contains("2.9.0", StringComparison.Ordinal) &&
+            entry.Message.Contains("3.0.0", StringComparison.Ordinal));
+
+        discovery.Discover(root, new Version(3, 0, 0));
+        Assert.Single(discovery.Plugins);
+        Assert.False(Assert.Single(discovery.GetPluginDescriptors()).IsHostIncompatible);
+
+        discovery.SavePluginEnabledStates([(incompatible.Id, false)]);
+        discovery.Discover(workspace.CreateDirectory("empty-plugins"), new Version(3, 0, 0));
+        var missing = Assert.Single(discovery.GetPluginDescriptors());
+        Assert.False(missing.IsAvailable);
+        Assert.False(missing.IsHostIncompatible);
+        Assert.False(missing.IsEnabled);
+
+        discovery.Discover(root, new Version(3, 0, 0));
+        Assert.Empty(discovery.Plugins);
+        Assert.True(Assert.Single(discovery.GetPluginDescriptors()).IsAvailable);
     }
 
     [Fact]

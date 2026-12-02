@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using SkyCD.Plugin.Runtime.Collections;
 using SkyCD.Plugin.Runtime.Loading;
+using SkyCD.Plugin.Runtime.Documents;
 
 namespace SkyCD.Plugin.Runtime.Discovery;
 
@@ -11,4 +12,7 @@ namespace SkyCD.Plugin.Runtime.Discovery;
 /// </summary>
 public sealed record PluginDiscovery(
     DiscoveredPluginCollection Discovered,
-    IReadOnlyCollection<PluginLoadContext> LoadedContexts);
+    IReadOnlyCollection<PluginLoadContext> LoadedContexts)
+{
+    public IReadOnlyCollection<PluginDocument> IncompatiblePlugins { get; init; } = [];
+}
