@@ -34,7 +34,7 @@ public static class SplitKeys
     public const string SizeTooLarge = Prefix + "SizeTooLarge";
     public const string SizeTooSmall = Prefix + "SizeTooSmall";
     public const string OutputFolderRequired = Prefix + "OutputFolderRequired";
-    public const string ValidationFeedback = Prefix + "ValidationFeedback";
+    public const string SplitFeedback = Prefix + "SplitFeedback";
     public const string OutputFolderInvalid = Prefix + "OutputFolderInvalid";
     public const string OutputFolderUnavailable = Prefix + "OutputFolderUnavailable";
     public const string FolderPickerUnavailable = Prefix + "FolderPickerUnavailable";

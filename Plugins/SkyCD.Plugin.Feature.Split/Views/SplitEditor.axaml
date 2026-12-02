@@ -101,7 +101,7 @@
                           IsVisible="{Binding FeedbackText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
                           MaxHeight="{DynamicResource SkyWizardErrorMaxHeight}"
                           HorizontalScrollBarVisibility="Disabled" Focusable="True" IsTabStop="False"
-                          AutomationProperties.Name="{i18n:Translate {x:Static loc:SplitKeys.ValidationFeedback}}">
+                          AutomationProperties.Name="{i18n:Translate {x:Static loc:SplitKeys.SplitFeedback}}">
                 <SelectableTextBlock Name="FeedbackMessage" Text="{Binding FeedbackText}" TextWrapping="Wrap" Focusable="True"
                                      AutomationProperties.LiveSetting="Assertive"
                                      Foreground="{DynamicResource SkyErrorForeground}"

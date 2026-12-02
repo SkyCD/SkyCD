@@ -869,6 +869,10 @@ public sealed class SplitWindowTests
                 block.IsEffectivelyVisible && block.Text == viewModel.FeedbackText);
             Assert.Contains(targetGuidance, feedback.Text);
             Assert.Contains(firstPart, feedback.Text);
+            var feedbackScroll = feedback.FindAncestorOfType<ScrollViewer>()!;
+            var feedbackPeer = ControlAutomationPeer.CreatePeerForElement(feedbackScroll);
+            var feedbackRegionName = cultureName == "lt" ? "Skaidymo informacija" : "Split feedback";
+            Assert.Equal(feedbackRegionName, feedbackPeer.GetName());
 
             pattern.Text = "renamed-{n}.json";
             Dispatcher.UIThread.RunJobs();
@@ -922,7 +926,6 @@ public sealed class SplitWindowTests
             viewModel.OutputFolder = deepFolder;
             pattern.Text = "completed-{n}.json";
             Dispatcher.UIThread.RunJobs();
-            var feedbackScroll = feedback.FindAncestorOfType<ScrollViewer>()!;
             Assert.True(feedback.Focus());
             PressKey(PhysicalKey.PageDown, RawInputModifiers.None);
             Assert.True(feedbackScroll.Offset.Y > 0);
@@ -974,6 +977,7 @@ public sealed class SplitWindowTests
             var expectedFeedback = viewModel.CleanupWarning + Environment.NewLine + Environment.NewLine
                 + viewModel.OutcomeMessage;
             Assert.Equal(expectedFeedback, feedback.Text);
+            Assert.Equal(feedbackRegionName, feedbackPeer.GetName());
             Assert.Contains(deepFolder, ControlAutomationPeer.CreatePeerForElement(feedback).GetName());
             Assert.True(feedbackScroll.Extent.Height > feedbackScroll.Viewport.Height);
             var priorOffset = feedbackScroll.Offset.Y;
