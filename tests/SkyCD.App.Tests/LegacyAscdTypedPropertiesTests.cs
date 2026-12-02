@@ -7,6 +7,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Xml.Linq;
+using Couchbase.Lite;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.PluginHost;
 using SkyCD.Couchbase;
@@ -114,6 +115,77 @@ public sealed class LegacyAscdTypedPropertiesTests
         }
 
         Assert.Equal(["first", "second"], fresh.GetAll().Select(document => document.Id).Order().ToArray());
+    }
+
+    [Fact]
+    public async Task Split_ConfirmsPersistedUnsupportedValuesOnceBeforeWritingAnyPart()
+    {
+        using var workspace = new TestWorkspace();
+        using var database = new DatabaseManager();
+        using var sourceDatabase = database.Connect("default", workspace.GetPath("source-profile"));
+        var repositories = new RepositoryManager(database);
+        var source = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
+        foreach (var id in new[] { "first", "second" })
+        {
+            // Use Couchbase's native writer to exercise a persisted value outside the ASCD value set.
+            using var document = new MutableDocument(id);
+            document.SetString(nameof(CatalogDocument.Id), id);
+            document.SetString(nameof(CatalogDocument.Name), id);
+            var properties = new MutableDictionaryObject();
+            properties.SetString("Note", "Keep this note");
+            properties.SetBlob("Artwork", new Blob("application/octet-stream", new byte[] { 1, 2, 3 }));
+            document.SetDictionary(nameof(CatalogDocument.Properties), properties);
+            source.Collection.Save(document);
+        }
+
+        Assert.All(source.GetAll(), entry => Assert.IsType<Blob>(entry.Properties["Artwork"]));
+        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var state = new OpenCatalogState();
+        state.Attach(source);
+        var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
+            repositories.For<PluginDocument>());
+        var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
+        var entries = await new CatalogApiAdapter(state).GetEntriesAsync();
+        var output = workspace.CreateDirectory("parts");
+        var sentinel = workspace.CreateFile(Path.Combine("parts", "existing.txt"), "unchanged");
+        var request = new SplitRequest
+        {
+            SourceName = "catalog",
+            OutputFolder = output,
+            FormatId = FormatId,
+            FileNamePattern = "part #N.ascd",
+            MaxEntriesPerPart = 1
+        };
+        var planner = new SplitPlanner(host);
+        var confirmations = 0;
+
+        Task<bool> Confirm(SplitDataLossPreview preview, bool accept)
+        {
+            confirmations++;
+            var warning = Assert.Single(preview.FormatLosses);
+            Assert.Equal(FileFormatDataLossFields.PropertyKeyPrefix + "Artwork", warning.Name);
+            Assert.Equal(2, warning.AffectedCount);
+            return Task.FromResult(accept);
+        }
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            planner.SplitAsync(entries, request, preview => Confirm(preview, false)));
+        Assert.Equal(1, confirmations);
+        Assert.Equal([sentinel], Directory.GetFileSystemEntries(output));
+        Assert.Equal("unchanged", await File.ReadAllTextAsync(sentinel));
+
+        var result = await planner.SplitAsync(entries, request, preview => Confirm(preview, true));
+        Assert.Equal(2, confirmations);
+        Assert.Equal(2, result.Parts.Count);
+        foreach (var part in result.Parts)
+        {
+            var reopened = Assert.Single(await LoadEntriesAsync(formats, part.Path));
+            Assert.IsType<string>(reopened.Properties["Artwork"]);
+            Assert.Equal("Keep this note", reopened.Properties["Note"]);
+        }
+
+        Assert.All(source.GetAll(), entry => Assert.IsType<Blob>(entry.Properties["Artwork"]));
     }
 
     [Fact]
