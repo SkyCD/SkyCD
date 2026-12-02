@@ -16,6 +16,186 @@ namespace SkyCD.App.Tests;
 public sealed class LegacyPathCaseCollisionTests
 {
     private const string CaseLoss = "Paths merged on reopen because their capitalization differs";
+    private const string SizeNameLoss = "Paths changed because names resemble legacy size prefixes";
+
+    [Theory]
+    [InlineData("legacy-scd", ".scd", "[1 Bytes]")]
+    [InlineData("legacy-cscd", ".cscd", "[1 Bytes]")]
+    [InlineData("legacy-scd-binary", ".scd", "[1 Bytes]")]
+    [InlineData("legacy-scd", ".scd", "[1 Bytes]   report")]
+    [InlineData("legacy-cscd", ".cscd", "[1 Bytes]   report")]
+    [InlineData("legacy-scd-binary", ".scd", "[1 Bytes]   report")]
+    [InlineData("legacy-scd", ".scd", "[1 Bytes]   [2 Bytes] report")]
+    [InlineData("legacy-scd", ".scd", "[1 Bytes] report\nsecond")]
+    [InlineData("legacy-scd", ".scd", "[1 Bytes] \ud800")]
+    public async Task SizeNameWarningIncludesEmptyAndWhitespacePrefixedResults(string formatId, string extension, string name)
+    {
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("catalog" + extension);
+        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin(), new LegacyScdBinaryPlugin()]);
+        CatalogDocument[] documents = [new() { Id = "file", Name = name, Size = -1 }];
+        Assert.False(await new CatalogSaveService(formats).SaveAsync(target, documents, [], preview =>
+        {
+            Assert.Equal(1, Assert.Single(preview.Items, item => item.Name == SizeNameLoss).AffectedCount);
+            return Task.FromResult(false);
+        }, selectedFormatId: formatId));
+        Assert.False(File.Exists(target));
+    }
+
+    [Theory]
+    [InlineData(@"foo\\bar")]
+    [InlineData(@"[1 Bytes] foo\\bar")]
+    public async Task BinarySeparatorNormalizationAloneIsNotASizeNameLoss(string name)
+    {
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("catalog.scd");
+        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyScdBinaryPlugin()]);
+        CatalogDocument[] documents = [new() { Id = "file", Name = name, Size = -1 }];
+        Assert.True(await new CatalogSaveService(formats).SaveAsync(target, documents, [], preview =>
+        {
+            Assert.DoesNotContain(preview.Items, item => item.Name == SizeNameLoss);
+            return Task.FromResult(true);
+        }, selectedFormatId: "legacy-scd-binary"));
+    }
+
+    [Theory]
+    [InlineData("legacy-scd", ".scd")]
+    [InlineData("legacy-cscd", ".cscd")]
+    public async Task IndependentTextLinesAreNotComparedWithEachOther(string formatId, string extension)
+    {
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("catalog" + extension);
+        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin()]);
+        CatalogDocument[] documents = [new() { Id = "file", Name = "[1 Bytes] report\nreport", Size = 24 }];
+        Assert.True(await new CatalogSaveService(formats).SaveAsync(target, documents, [], preview =>
+        {
+            Assert.DoesNotContain(preview.Items, item => item.Name == SizeNameLoss);
+            return Task.FromResult(true);
+        }, selectedFormatId: formatId));
+    }
+
+    [Fact]
+    public async Task BinaryReportsBothAnAddedAndRemovedSizeOnlyComponent()
+    {
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("catalog.scd");
+        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyScdBinaryPlugin()]);
+        CatalogDocument[] documents = [
+            new() { Id = "parent", Name = "[1 Bytes]", Size = 24 },
+            new() { Id = "child", ParentId = "parent", Name = "[2 Bytes]", Size = -1 }
+        ];
+        Assert.False(await new CatalogSaveService(formats).SaveAsync(target, documents, [], preview =>
+        {
+            Assert.Equal(2, Assert.Single(preview.Items, item => item.Name == SizeNameLoss).AffectedCount);
+            return Task.FromResult(false);
+        }, selectedFormatId: "legacy-scd-binary"));
+    }
+
+    [Theory]
+    [InlineData("legacy-scd", ".scd")]
+    [InlineData("legacy-cscd", ".cscd")]
+    [InlineData("legacy-scd-binary", ".scd")]
+    public async Task LegacySaveAsWarnsBeforeLosingAnUnsizedSizeShapedName(string formatId, string extension)
+    {
+        using var workspace = new TestWorkspace();
+        var target = workspace.CreateFile("catalog" + extension, "unchanged");
+        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin(), new LegacyScdBinaryPlugin()]);
+        CatalogDocument[] documents = [new() { Id = "file", Name = "[1 Bytes] report", Size = -1 }];
+        Assert.False(await new CatalogSaveService(formats).SaveAsync(target, documents, [], preview =>
+        {
+            var warning = Assert.Single(preview.Items, item => item.Name == SizeNameLoss);
+            Assert.Equal(1, warning.AffectedCount);
+            Assert.Contains("report", warning.Sample);
+            return Task.FromResult(false);
+        }, selectedFormatId: formatId));
+        Assert.Equal("unchanged", File.ReadAllText(target));
+
+        Assert.True(await new CatalogSaveService(formats).SaveAsync(target, documents, [], _ => Task.FromResult(true),
+            selectedFormatId: formatId));
+        var imported = await new CatalogLoadService(formats).LoadAsync(target,
+            (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>(_ => { }));
+        Assert.Contains(imported, entry => entry.Name == "report");
+    }
+
+    [Theory]
+    [InlineData("legacy-scd", ".scd")]
+    [InlineData("legacy-cscd", ".cscd")]
+    [InlineData("legacy-scd-binary", ".scd")]
+    public async Task SizedFileWithSizeShapedNameDoesNotRaiseSizeNameWarning(string formatId, string extension)
+    {
+        using var workspace = new TestWorkspace();
+        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin(), new LegacyScdBinaryPlugin()]);
+        CatalogDocument[] documents = [new() { Id = "file", Name = "[1 Bytes] report", Size = 24 }];
+        Assert.True(await new CatalogSaveService(formats).SaveAsync(workspace.GetPath("catalog" + extension), documents, [], preview =>
+        {
+            Assert.DoesNotContain(preview.Items, item => item.Name == SizeNameLoss);
+            return Task.FromResult(true);
+        }, selectedFormatId: formatId));
+    }
+
+    [Theory]
+    [InlineData("legacy-scd", ".scd")]
+    [InlineData("legacy-cscd", ".cscd")]
+    public async Task UnsizedDescendantWarnsWhenFirstAncestorLooksLikeASize(string formatId, string extension)
+    {
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("catalog" + extension);
+        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin()]);
+        CatalogDocument[] documents = [
+            new() { Id = "folder", Name = "[1 Bytes] folder", Type = CatalogDocumentType.Folder },
+            new() { Id = "child", ParentId = "folder", Name = "report", Size = -1 }
+        ];
+        Assert.True(await new CatalogSaveService(formats).SaveAsync(target, documents, [], preview =>
+        {
+            Assert.Equal(1, Assert.Single(preview.Items, item => item.Name == SizeNameLoss).AffectedCount);
+            return Task.FromResult(true);
+        }, selectedFormatId: formatId));
+        var imported = await new CatalogLoadService(formats).LoadAsync(target,
+            (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>(_ => { }));
+        Assert.Contains(imported, item => item.Name == "folder");
+    }
+
+    [Theory]
+    [InlineData("legacy-scd", ".scd")]
+    [InlineData("legacy-cscd", ".cscd")]
+    public async Task UnsizedDescendantWarnsWhenTheWholeAncestorDisappears(string formatId, string extension)
+    {
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("catalog" + extension);
+        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin()]);
+        CatalogDocument[] documents = [
+            new() { Id = "folder", Name = "[1 Bytes]", Type = CatalogDocumentType.Folder },
+            new() { Id = "child", ParentId = "folder", Name = "report", Size = -1 }
+        ];
+        Assert.False(await new CatalogSaveService(formats).SaveAsync(target, documents, [], preview =>
+        {
+            Assert.Equal(1, Assert.Single(preview.Items, item => item.Name == SizeNameLoss).AffectedCount);
+            return Task.FromResult(false);
+        }, selectedFormatId: formatId));
+    }
+
+    [Theory]
+    [InlineData(false, 2)]
+    [InlineData(true, 0)]
+    public async Task BinaryParentWarningReflectsWhichRowCreatesTheNodeFirst(bool childFirst, int expected)
+    {
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("catalog.scd");
+        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyScdBinaryPlugin()]);
+        CatalogDocument parent = new() { Id = "parent", Name = "archive", Size = 24 };
+        CatalogDocument child = new() { Id = "child", ParentId = "parent", Name = "report", Size = 24 };
+        CatalogDocument[] documents = childFirst ? [child, parent] : [parent, child];
+        Assert.True(await new CatalogSaveService(formats).SaveAsync(target, documents, [], preview =>
+        {
+            var matches = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Where(preview.Items, item => item.Name == SizeNameLoss));
+            if (expected == 0) Assert.Empty(matches);
+            else Assert.Equal(expected, Assert.Single(matches).AffectedCount);
+            return Task.FromResult(true);
+        }, selectedFormatId: "legacy-scd-binary"));
+        var imported = await new CatalogLoadService(formats).LoadAsync(target,
+            (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>(_ => { }));
+        Assert.Contains(imported, item => item.Name == (childFirst ? "archive" : "[24         Bytes] archive"));
+    }
 
     [Theory]
     [InlineData("legacy-scd", ".scd")]

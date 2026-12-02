@@ -10,7 +10,7 @@ using SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 
 namespace SkyCD.FileFormats;
 
-internal readonly record struct LegacyDecodedPath(string Path, int? SourceIndex);
+internal readonly record struct LegacyDecodedPath(string Path, int? SourceIndex, int? LineIndex = null);
 
 internal static class LegacyDecodedPaths
 {
@@ -32,8 +32,10 @@ internal static class LegacyDecodedPaths
             var row = rows[index];
             var formatted = LegacyCatalogLine.Format(row.Path, row.SizeBytes);
             using var reader = new StringReader(encoding.GetString(encoding.GetBytes(formatted)));
+            var lineIndex = 0;
             while (reader.ReadLine() is { } line)
             {
+                var currentLine = lineIndex++;
                 if (LegacyCatalogLine.IsIgnored(line))
                 {
                     continue;
@@ -44,7 +46,7 @@ internal static class LegacyDecodedPaths
                     throw new InvalidLegacyScdBinaryException("unrecognized binary header");
                 }
 
-                yield return new LegacyDecodedPath(LegacyCatalogLine.ParseTextRecord(line.Trim()).Path, index);
+                yield return new LegacyDecodedPath(LegacyCatalogLine.ParseTextRecord(line.Trim()).Path, index, currentLine);
             }
         }
     }
