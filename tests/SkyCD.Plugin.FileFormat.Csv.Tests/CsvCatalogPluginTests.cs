@@ -15,6 +15,40 @@ namespace SkyCD.Plugin.Host.Tests;
 public class CsvCatalogPluginTests
 {
     [Theory]
+    [InlineData("1,,file,\"report.txt\"junk,5")]
+    [InlineData("1,,file,report.txt,\"5")]
+    public async Task ReadAsync_RejectsMalformedQuotesAndIdentifiesRecord(string record)
+    {
+        await using var source = new MemoryStream(Encoding.UTF8.GetBytes($"NodeId,ParentId,Kind,Name,SizeBytes\n{record}"));
+
+        var result = await new CsvCatalogPlugin().ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "skycd-csv",
+            Source = source
+        });
+
+        Assert.False(result.Success);
+        Assert.Contains("record 2", result.Error, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task ReadAsync_PreservesEscapedQuotesAndNewlines()
+    {
+        const string csv = "NodeId,ParentId,Kind,Name,SizeBytes\n1,,file,\"first \"\"quoted\"\"\nsecond\",5\n";
+        await using var source = new MemoryStream(Encoding.UTF8.GetBytes(csv));
+
+        var result = await new CsvCatalogPlugin().ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "skycd-csv",
+            Source = source
+        });
+
+        Assert.True(result.Success, result.Error);
+        var row = Assert.Single(Assert.IsType<List<Dictionary<string, object?>>>(result.Payload));
+        Assert.Equal("first \"quoted\"\nsecond", row["Name"]);
+    }
+
+    [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(false, true)]
