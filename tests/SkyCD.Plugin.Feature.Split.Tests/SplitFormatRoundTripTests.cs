@@ -94,6 +94,67 @@ public sealed class SplitFormatRoundTripTests
         }
     }
 
+    [Theory]
+    [InlineData("skycd-json", ".json", 1, 0)]
+    [InlineData("skycd-json", ".json", 3, 1)]
+    [InlineData("legacy-ascd", ".ascd", 1, 0)]
+    [InlineData("legacy-ascd", ".ascd", 3, 1)]
+    public async Task Split_ArchiveChildCountReflectsOnlyDirectChildrenInThePart(
+        string formatId, string extension, int maxEntries, long expectedChildren)
+    {
+        using var workspace = new TestWorkspace();
+        var manager = new FileFormatManager([new JsonCatalogPlugin(), new LegacyAscdPlugin()]);
+        var catalog = new TestCatalog([
+            new CatalogDocument
+            {
+                Id = "archive", Name = "Bundle.zip", Size = 200, ChildrenCount = 2,
+                ContentsState = CatalogContentsState.Incomplete
+            },
+            new CatalogDocument
+            {
+                Id = "folder", ParentId = "archive", Name = "Nested", Type = CatalogDocumentType.Folder
+            },
+            new CatalogDocument { Id = "nested", ParentId = "folder", Name = "Nested.txt", Size = 500 },
+            new CatalogDocument { Id = "outside", ParentId = "archive", Name = "Outside.txt" }
+        ], manager);
+
+        var split = await new SplitPlanner(catalog.SaveHost).SplitAsync(catalog.Entries(), new SplitRequest
+        {
+            SourceName = "catalog",
+            OutputFolder = workspace.Root,
+            FileNamePattern = "part #N" + extension,
+            FormatId = formatId,
+            MaxEntriesPerPart = maxEntries
+        }, _ => Task.FromResult(true));
+
+        Assert.True(split.Parts.Count > 1);
+        var part = split.Parts[0];
+        await using var stream = File.OpenRead(part.Path);
+        var reopened = await manager.ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = formatId,
+            FileName = Path.GetFileName(part.Path),
+            Source = stream
+        });
+        if (reopened.Payload is JsonElement json)
+        {
+            var archive = json.EnumerateArray().Single(row => row.GetProperty("id").GetString() == "archive");
+            Assert.Equal(expectedChildren, archive.GetProperty("childrenCount").GetInt64());
+            Assert.Equal(200L, archive.GetProperty("size").GetInt64());
+            Assert.Equal("Incomplete", archive.GetProperty("contentsState").GetString());
+        }
+        else
+        {
+            var rows = Assert.IsType<List<Dictionary<string, object?>>>(reopened.Payload);
+            var archive = Assert.Single(rows, row => (string?)row["id"] == "archive");
+            Assert.Equal(expectedChildren, archive["childrenCount"]);
+            Assert.Equal(200L, archive["size"]);
+            Assert.Equal("Incomplete", archive["contentsState"]);
+        }
+
+        Assert.Equal(2L, catalog.Documents[0].ChildrenCount);
+    }
+
     private static IEnumerable<(string Name, long? Size)> ReadEntries(object? payload) => payload switch
     {
         JsonElement json => json.EnumerateArray().Select(entry =>

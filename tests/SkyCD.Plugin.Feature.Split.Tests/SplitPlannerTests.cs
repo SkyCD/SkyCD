@@ -301,20 +301,38 @@ public sealed class SplitPlannerTests
         Assert.Equal([competingFile], Directory.GetFileSystemEntries(output));
     }
 
-    [Fact]
-    public async Task Split_FailureRollsBackThePartsAlreadyWritten()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Split_PreflightsExistingTargetsBeforeConfirmingLoss(bool targetIsDirectory)
     {
         using var workspace = new TestWorkspace();
         var catalog = SampleCatalog();
+        catalog.ScopeItems = LossyScopeItems();
         var output = workspace.CreateDirectory("parts");
-        var collision = workspace.CreateFile(Path.Combine("parts", "part #2.json"), "taken");
+        var target = Path.Combine("parts", "part #2.scd");
+        if (targetIsDirectory)
+        {
+            workspace.CreateDirectory(target);
+        }
 
-        await Assert.ThrowsAsync<SplitOutputConflictException>(() => Planner(catalog).SplitAsync(catalog.Entries(),
-            Request(output, "part #N.json", TestCatalog.JsonFormatId, maxEntries: 4),
-            _ => Task.FromResult(true), progress: null, cancellationToken: CancellationToken.None));
+        var sentinel = workspace.CreateFile(targetIsDirectory ? Path.Combine(target, "sentinel") : target, "taken");
+        var confirmations = 0;
+        var progress = new List<SplitProgress>();
 
-        Assert.Equal("taken", File.ReadAllText(collision));
-        Assert.Equal(["part #2.json"], Directory.GetFiles(output).Select(Path.GetFileName));
+        var conflict = await Assert.ThrowsAsync<SplitOutputConflictException>(() => Planner(catalog).SplitAsync(
+            catalog.Entries(), Request(output, "part #N.scd", TestCatalog.LegacyFormatId, maxEntries: 4),
+            _ =>
+            {
+                confirmations++;
+                return Task.FromResult(true);
+            }, new CollectProgress(progress)));
+
+        Assert.Contains(workspace.GetPath(target), conflict.Message);
+        Assert.Equal(0, confirmations);
+        Assert.Empty(progress);
+        Assert.Equal("taken", File.ReadAllText(sentinel));
+        Assert.Equal([workspace.GetPath(target)], Directory.GetFileSystemEntries(output));
     }
 
     [Fact]

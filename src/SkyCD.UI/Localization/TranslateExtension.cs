@@ -1,4 +1,5 @@
 using Avalonia.Data;
+using Avalonia.Data.Converters;
 using Avalonia.Markup.Xaml;
 
 namespace SkyCD.UI.Localization;
@@ -6,7 +7,20 @@ namespace SkyCD.UI.Localization;
 /// <summary>Explicit-source binding independent of a view's compiled data context.</summary>
 public sealed class TranslateExtension(string key) : MarkupExtension
 {
-    public override object ProvideValue(System.IServiceProvider serviceProvider) => CreateBinding(key);
+    private static readonly FuncValueConverter<string, string> StripMnemonicConverter = new(MnemonicText.Strip);
+
+    public bool StripMnemonic { get; set; }
+
+    public override object ProvideValue(System.IServiceProvider serviceProvider)
+    {
+        var binding = CreateBinding(key);
+        if (StripMnemonic)
+        {
+            binding.Converter = StripMnemonicConverter;
+        }
+
+        return binding;
+    }
 
     public static Binding CreateBinding(string key) =>
         new($"[{key}]")

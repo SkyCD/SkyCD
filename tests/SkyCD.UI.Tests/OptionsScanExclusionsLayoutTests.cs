@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using SkyCD.App.Views;
 using SkyCD.Documents;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.UI.Controls.Grids;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -41,7 +42,7 @@ public sealed class OptionsScanExclusionsLayoutTests : IDisposable
             Assert.True(scroll.Bounds.Height > 0);
             Assert.True(scroll.Extent.Height > scroll.Viewport.Height,
                 $"Expected scrollable scan settings ({scroll.Extent.Height} > {scroll.Viewport.Height}); window {window.Bounds.Height} client {window.ClientSize.Height}.");
-            Assert.False(FindRulesBorder(window).IsEffectivelyVisible);
+            Assert.False(FindRulesGrid(window).IsEffectivelyVisible);
             Assert.False(FindCompletionScroll(window).IsEffectivelyVisible);
             Assert.True(TranslateBottom(scroll, window) <= saveButton.TranslatePoint(default, window)!.Value.Y,
                 "The scan settings must not reach the footer.");
@@ -74,18 +75,15 @@ public sealed class OptionsScanExclusionsLayoutTests : IDisposable
         {
             Select(viewModel, OptionsDialogViewModel.ScanRulesCategoryId);
 
-            var rulesBorder = FindRulesBorder(window);
-            var rulesList = window.GetVisualDescendants().OfType<ListBox>()
-                .Single(control => control.Name == "ScanExclusionRulesList");
+            var rulesGrid = FindRulesGrid(window);
             var saveButton = window.GetVisualDescendants().OfType<Button>()
                 .Single(control => control.IsDefault);
 
-            Assert.True(rulesBorder.IsEffectivelyVisible);
-            Assert.True(rulesBorder.Bounds.Height > 0);
-            Assert.True(rulesList.Bounds.Height > 0);
+            Assert.True(rulesGrid.IsEffectivelyVisible);
+            Assert.True(rulesGrid.Bounds.Height > 0);
             Assert.False(FindSettingsScroll(window).IsEffectivelyVisible);
             Assert.False(FindCompletionScroll(window).IsEffectivelyVisible);
-            Assert.True(TranslateBottom(rulesBorder, window) <= saveButton.TranslatePoint(default, window)!.Value.Y,
+            Assert.True(TranslateBottom(rulesGrid, window) <= saveButton.TranslatePoint(default, window)!.Value.Y,
                 "The rules table must not reach the footer.");
         }
         finally
@@ -112,7 +110,7 @@ public sealed class OptionsScanExclusionsLayoutTests : IDisposable
             Assert.True(scroll.IsEffectivelyVisible);
             Assert.Equal(3, visibleChecks.Length);
             Assert.False(FindSettingsScroll(window).IsEffectivelyVisible);
-            Assert.False(FindRulesBorder(window).IsEffectivelyVisible);
+            Assert.False(FindRulesGrid(window).IsEffectivelyVisible);
             Assert.All(visibleChecks, checkBox =>
                 Assert.True(TranslateBottom(checkBox, window) <= saveButton.TranslatePoint(default, window)!.Value.Y));
         }
@@ -151,8 +149,8 @@ public sealed class OptionsScanExclusionsLayoutTests : IDisposable
     private static ScrollViewer FindCompletionScroll(OptionsWindow window) =>
         window.GetVisualDescendants().OfType<ScrollViewer>().Single(control => control.Name == "ScanCompletionScrollViewer");
 
-    private static Border FindRulesBorder(OptionsWindow window) =>
-        window.GetVisualDescendants().OfType<Border>().Single(control => control.Name == "ScanExclusionRulesBorder");
+    private static SkyGrid FindRulesGrid(OptionsWindow window) =>
+        window.GetVisualDescendants().OfType<SkyGrid>().Single(control => control.Name == "ScanExclusionRulesList");
 
     private static double TranslateBottom(Visual visual, Visual relativeTo) =>
         visual.TranslatePoint(new Point(0, visual.Bounds.Height), relativeTo)!.Value.Y;
