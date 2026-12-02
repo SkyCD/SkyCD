@@ -153,7 +153,7 @@ public sealed class CliHostTests
         Assert.Equal(CliExitCodes.Success, result.ExitCode);
         var text = output.ToString();
         Assert.Contains("Usage:", text, StringComparison.Ordinal);
-        Assert.Contains("open [options]", text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("open <file> [--format <id>] [--json]", text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("--format", text, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(string.Empty, error.ToString());
     }
@@ -172,12 +172,30 @@ public sealed class CliHostTests
         Assert.True(result.Handled);
         Assert.Equal(CliExitCodes.Success, result.ExitCode);
         var text = output.ToString();
-        Assert.Contains("convert [options]", text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("convert --in <file> --out <file>", text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("[--json]", text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("--in", text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("--out", text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("--in-format", text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("--overwrite", text, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(string.Empty, error.ToString());
+    }
+
+    [Theory]
+    [InlineData("plugins")]
+    [InlineData("fileformats")]
+    public async Task ListHelp_ShowsJsonFlag(string group)
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var host = new CliHost(output, error);
+
+        var result = await host.TryRunAsync([group, "list", "--help"]);
+
+        Assert.True(result.Handled);
+        Assert.Equal(CliExitCodes.Success, result.ExitCode);
+        Assert.Contains($"{group} list [--json]", output.ToString(), StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(error.ToString());
     }
 
     [Fact]
@@ -606,6 +624,41 @@ public sealed class CliHostTests
         Assert.Contains("library,,Folder,Library,0", converted, StringComparison.Ordinal);
         Assert.Contains("track,library,File,Track A.mp3,1234", converted, StringComparison.Ordinal);
         Assert.DoesNotContain("Command failed", error.ToString(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Convert_InferredCsvUsesCatalogFormatAndExplicitCsvListStillExports()
+    {
+        using var workspace = new TestWorkspace();
+        var inputPath = Path.Combine(workspace.Root, "catalog.xml");
+        var csvPath = Path.Combine(workspace.Root, "catalog.csv");
+        var reopenedPath = Path.Combine(workspace.Root, "reopened.xml");
+        var listPath = Path.Combine(workspace.Root, "list.csv");
+        await File.WriteAllTextAsync(inputPath, """
+            <skycd:catalog schemaVersion="1.0" xmlns:skycd="urn:skycd:catalog">
+              <skycd:node nodeId="1" parentId="" kind="folder" name="Movies" sizeBytes="" />
+            </skycd:catalog>
+            """);
+
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var host = new CliHost(output, error);
+
+        await ConvertAsync(["convert", "--in", inputPath, "--out", csvPath]);
+        Assert.StartsWith("NodeId,ParentId,Kind,Name,SizeBytes", await File.ReadAllTextAsync(csvPath));
+
+        await ConvertAsync(["convert", "--in", csvPath, "--out", reopenedPath]);
+        Assert.Contains("name=\"Movies\"", await File.ReadAllTextAsync(reopenedPath));
+
+        await ConvertAsync(["convert", "--in", inputPath, "--out", listPath, "--format", "skycd-csv-list"]);
+        Assert.StartsWith("Name,Path,Kind,SizeBytes,Modified,Description,Disk", await File.ReadAllTextAsync(listPath));
+
+        async Task ConvertAsync(string[] args)
+        {
+            var result = await host.TryRunAsync(args);
+            Assert.True(result.Handled);
+            Assert.True(result.ExitCode == CliExitCodes.Success, error.ToString());
+        }
     }
 
     [Fact]

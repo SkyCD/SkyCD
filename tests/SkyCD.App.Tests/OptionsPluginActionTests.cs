@@ -33,6 +33,24 @@ public sealed class OptionsPluginActionTests
     }
 
     [Fact]
+    public void UnavailablePluginShowsAvailabilityWithoutChangingItsEnabledPreference()
+    {
+        using var vm = CreateViewModel();
+        var plugin = new OptionsPluginItem("Demo", "Formats", "demo v1")
+        {
+            IsAvailable = false,
+            IsHostIncompatible = true
+        };
+        vm.SetPlugins([plugin]);
+
+        Assert.Equal(LocalizationService.Current.Get(TextKeys.PluginIncompatible), plugin.AvailabilityLabel);
+        Assert.Equal(plugin.AvailabilityLabel, vm.PluginPrimaryActionLabel);
+        Assert.False(vm.CanToggleSelectedPlugin);
+        vm.ToggleSelectedPluginEnabledCommand.Execute(null);
+        Assert.True(plugin.IsEnabled);
+    }
+
+    [Fact]
     public void PrimaryAction_TogglesEnableState_AndPersistsOnlyDisabledIds()
     {
         using var vm = CreateViewModel();

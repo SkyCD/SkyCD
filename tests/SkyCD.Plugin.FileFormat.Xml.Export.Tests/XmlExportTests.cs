@@ -7,6 +7,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Xml;
+using System.Xml.Linq;
 using System.Xml.Schema;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.Runtime.Exceptions;
@@ -197,6 +198,24 @@ public class XmlExportTests
         Assert.Contains("a &amp; b &lt;c&gt; &quot;d&quot; 'e' \U0001F600 \u4E2D\u6587", xml);
         Assert.Contains("<Metadata Name=\"comment\" Value=\"x &gt; y &amp; &quot;z&quot;\" />", xml);
         Assert.Empty(ValidateAgainstSchema(xml, CatalogXsd));
+    }
+
+    [Fact]
+    public async Task Catalog_WriteAsync_PreservesLeadingAndTrailingSpacesInNames()
+    {
+        var payload = new List<Dictionary<string, object?>>
+        {
+            Row(("nodeId", "1"), ("kind", "disk"), ("name", "Disk")),
+            Row(("nodeId", "2"), ("parentId", "1"), ("kind", "file"), ("name", " report.txt ")),
+            Row(("nodeId", "3"), ("parentId", "1"), ("kind", "file"), ("name", "report.txt"))
+        };
+
+        var xml = await WriteAsync(CreateService(), "skycd-xml-catalog", new XmlExportRequest { Rows = payload });
+        var disk = Assert.Single(XDocument.Parse(xml).Descendants("Disk"));
+
+        Assert.Collection(disk.Elements("File"),
+            file => Assert.Equal(" report.txt ", (string?)file.Attribute("Name")),
+            file => Assert.Equal("report.txt", (string?)file.Attribute("Name")));
     }
 
     [Fact]

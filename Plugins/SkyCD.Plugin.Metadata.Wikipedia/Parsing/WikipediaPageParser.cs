@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using System.Text.Json;
 using SkyCD.Plugin.OnlineMetadata.Models;
 
@@ -40,18 +39,20 @@ internal static class WikipediaPageParser
             !query.TryGetProperty("pages", out var pages) ||
             pages.ValueKind != JsonValueKind.Object) return;
 
-        var page = pages.EnumerateObject().FirstOrDefault();
-        if (page.Value.ValueKind != JsonValueKind.Object) return;
-        if (page.Value.TryGetProperty("missing", out _) || page.Value.TryGetProperty("invalid", out _) ||
-            (page.Value.TryGetProperty("pageprops", out var props) && props.ValueKind == JsonValueKind.Object &&
+        var candidates = pages.EnumerateObject();
+        if (!candidates.MoveNext()) return;
+        var page = candidates.Current.Value;
+        if (candidates.MoveNext() || page.ValueKind != JsonValueKind.Object) return;
+        if (page.TryGetProperty("missing", out _) || page.TryGetProperty("invalid", out _) ||
+            (page.TryGetProperty("pageprops", out var props) && props.ValueKind == JsonValueKind.Object &&
              props.TryGetProperty("disambiguation", out _))) return;
 
-        if (page.Value.TryGetProperty("title", out var title) &&
+        if (page.TryGetProperty("title", out var title) &&
             !title.ToString().StartsWith("No title", StringComparison.OrdinalIgnoreCase))
             facts.Set("Title", title.ToString());
-        if (page.Value.TryGetProperty("extract", out var extract))
+        if (page.TryGetProperty("extract", out var extract))
             facts.Set("Plot", extract.ToString());
-        if (page.Value.TryGetProperty("thumbnail", out var thumbnail) && thumbnail.ValueKind == JsonValueKind.Object)
+        if (page.TryGetProperty("thumbnail", out var thumbnail) && thumbnail.ValueKind == JsonValueKind.Object)
             facts.Set("Image", String(thumbnail, "source"));
     }
 

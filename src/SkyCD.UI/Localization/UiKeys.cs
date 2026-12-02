@@ -147,6 +147,7 @@ public static class UiKeys
     public const string Options = "core.ui.Options";
     public const string Settings = "core.ui.Settings";
     public const string Search = "core.ui.Search";
+    public const string SearchOptionsCategories = "core.ui.SearchOptionsCategories";
     public const string AcpAgents = "core.ui.AcpAgents";
     public const string AcpAgentInstalled = "core.ui.AcpAgentInstalled";
     public const string SearchAcpAgents = "core.ui.SearchAcpAgents";
@@ -346,6 +347,7 @@ public static class UiKeys
     public const string AddProperty = "core.ui.AddProperty";
     public const string RemoveProperty = "core.ui.RemoveProperty";
     public const string InvalidPropertyNames = "core.ui.InvalidPropertyNames";
+    public const string ReservedCustomPropertyName = "core.ui.ReservedCustomPropertyName";
     public const string Bold = "core.ui.Bold";
     public const string Italic = "core.ui.Italic";
     public const string Underline = "core.ui.Underline";
