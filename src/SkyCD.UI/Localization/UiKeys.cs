@@ -324,6 +324,7 @@ public static class UiKeys
     public const string DataLossFieldLegacyPathNames = "core.ui.DataLossFieldLegacyPathNames";
     public const string DataLossFieldStatus = "core.ui.DataLossFieldStatus";
     public const string DataLossFieldProperties = "core.ui.DataLossFieldProperties";
+    public const string DataLossFieldPropertyNameCollisions = "core.ui.DataLossFieldPropertyNameCollisions";
     public const string DataLossFieldProperty = "core.ui.DataLossFieldProperty";
     public const string DataLossVirtualCollections = "core.ui.DataLossVirtualCollections";
     public const string DataLossStatusDefinitions = "core.ui.DataLossStatusDefinitions";

@@ -48,13 +48,20 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         IReadOnlyList<LocationDocument>? locationDefinitions = null)
     {
         var formatId = formats.ResolveCatalogSaveFormatId(path, selectedFormatId);
-        var rows = CatalogSaveSnapshot.BuildRows(documents);
+        // Assess the original property keys before building the collapsed write rows.
+        var collisionLoss = CatalogPropertyCollisionLoss.Assess(documents);
+        if (confirmLoss is null && collisionLoss.Count > 0)
+        {
+            return null;
+        }
+
         if (confirmLoss is not null)
         {
             var entries = CatalogSaveSnapshot.BuildEntries(documents);
             var lossScopeItems = GetLossScopeItems(formatId, catalogScopeItems, tagDefinitions, locationDefinitions);
             var loss = formats.AssessDataLoss(formatId, System.IO.Path.GetFileName(path), entries, lossScopeItems)
-                .Concat(LegacyAscdPropertyLoss.Assess(formatId, documents)).ToArray();
+                .Concat(LegacyAscdPropertyLoss.Assess(formatId, documents))
+                .Concat(collisionLoss).ToArray();
             if (loss.Length > 0)
             {
                 var displayName = formats.GetSaveFormats()
@@ -67,6 +74,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
             }
         }
 
+        var rows = CatalogSaveSnapshot.BuildRows(documents);
         try
         {
             var payload = BuildPayload(formatId, rows, tagDefinitions, locationDefinitions);
