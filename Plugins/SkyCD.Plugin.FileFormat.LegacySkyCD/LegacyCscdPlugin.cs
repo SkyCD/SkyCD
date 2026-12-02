@@ -49,7 +49,7 @@ public sealed class LegacyCscdPlugin : IFileFormatPluginCapability, IDataLossAwa
                     continue;
                 }
 
-                var parsed = LegacyCatalogLine.Parse(line.Trim());
+                var parsed = LegacyCatalogLine.ParseTextRecord(line.Trim());
                 catalog.Entries.Add(new LegacyCscdEntry
                 {
                     Path = parsed.Path,
