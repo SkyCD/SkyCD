@@ -30,6 +30,11 @@ public partial class SplitEditor : UserControl
     public SplitEditor()
     {
         InitializeComponent();
+        SizeUnitPicker.DisplayMemberBinding = new MultiBinding
+        {
+            Bindings = { new Binding("."), TranslateExtension.CreateBinding(SplitKeys.Bytes) },
+            Converter = new SizeUnitLabelConverter()
+        };
         BindInputHelp(EntriesInput, nameof(SplitDialogViewModel.EntriesPerPart));
         BindInputHelp(SizeInput, nameof(SplitDialogViewModel.PartSize), SplitKeys.PartSizeHint);
         BindInputHelp(SizeUnitPicker, nameof(SplitDialogViewModel.PartSizeUnit));
@@ -51,6 +56,15 @@ public partial class SplitEditor : UserControl
         }
 
         input.Bind(AutomationProperties.HelpTextProperty, binding);
+    }
+
+    private sealed class SizeUnitLabelConverter : IMultiValueConverter
+    {
+        public object? Convert(IList<object?> values, Type targetType, object? parameter, CultureInfo culture)
+        {
+            var unit = values[0] as string;
+            return unit == "Bytes" ? values[1] as string ?? unit : unit;
+        }
     }
 
     private sealed class InputHelpConverter(string field) : IMultiValueConverter

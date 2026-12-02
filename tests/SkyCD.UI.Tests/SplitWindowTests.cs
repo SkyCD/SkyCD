@@ -34,6 +34,61 @@ namespace SkyCD.UI.Tests;
 public sealed class SplitWindowTests
 {
     [AvaloniaTheory]
+    [InlineData("en", "Bytes")]
+    [InlineData("lt", "Baitai")]
+    public async Task SizeUnitMenuLocalizesBytesWithoutChangingTheByteLimit(string cultureName, string bytesLabel)
+    {
+        const string localizationNamespace = "plugins.SkyCD.Plugin.Feature.Split";
+        using var workspace = new TestWorkspace();
+        SplitRequest? captured = null;
+        var viewModel = new SplitDialogViewModel("catalog", 12, workspace.Root,
+            [new SplitFormatOption("json", "JSON", "json", [".json"])], "json",
+            (request, _, _) =>
+            {
+                captured = request;
+                return Task.FromResult(new SplitResult([], 0));
+            })
+        {
+            PartSize = "37"
+        };
+        var editor = new SplitEditor { DataContext = viewModel };
+        var window = new Window { Width = 480, Height = 340, Content = editor };
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        localization.Register(localizationNamespace, new SplitPlugin());
+        try
+        {
+            localization.SetCulture(CultureInfo.GetCultureInfo(cultureName));
+            window.Show();
+            var sizeUnitPicker = editor.FindControl<ComboBox>("SizeUnitPicker")!;
+            sizeUnitPicker.IsDropDownOpen = true;
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+
+            var labels = sizeUnitPicker.GetRealizedContainers().OfType<ComboBoxItem>()
+                .Select(item => Assert.Single(item.GetVisualDescendants().OfType<TextBlock>()).Text);
+            Assert.Equal([bytesLabel, "KB", "MB", "GB"], labels);
+
+            sizeUnitPicker.SelectedIndex = 0;
+            sizeUnitPicker.IsDropDownOpen = false;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("Bytes", viewModel.PartSizeUnit);
+            Assert.Contains(sizeUnitPicker.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == bytesLabel);
+            viewModel.NextCommand.Execute(null);
+            await viewModel.SplitCommand.ExecuteAsync(null);
+
+            Assert.NotNull(captured);
+            Assert.Equal(37L, captured.MaxPartSizeBytes);
+        }
+        finally
+        {
+            window.Close();
+            localization.SetCulture(previousCulture);
+            localization.Unregister(localizationNamespace);
+        }
+    }
+
+    [AvaloniaTheory]
     [InlineData("en", 3, false)]
     [InlineData("lt", 3, false)]
     [InlineData("en", 0, true)]
