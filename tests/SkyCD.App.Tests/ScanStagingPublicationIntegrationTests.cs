@@ -462,6 +462,47 @@ public sealed class ScanStagingPublicationIntegrationTests : IDisposable
     }
 
     [Fact]
+    public void UnreadableFolderPersistsIncompleteStateUntilSuccessfulRescan()
+    {
+        using var source = new TestWorkspace();
+        var lockedPath = source.GetPath("locked");
+        var fileSystem = new FakeScanFileSystem();
+        fileSystem.AddDirectory(source.Root);
+        fileSystem.AddFile(source.GetPath("readable.txt"), length: 3);
+        fileSystem.AddDirectory(lockedPath);
+        fileSystem.AddFile(Path.Combine(lockedPath, "hidden.txt"), length: 5);
+        fileSystem.SetEnumerateFailure(lockedPath, () => new UnauthorizedAccessException("Access denied"), failTimes: 2);
+
+        var scanner = new FolderCatalogScanner(fileSystem);
+        var options = new FolderScanOptions(source.Root, MediaName: "Permission test",
+            Traversal: new ScanTraversalOptions { SkipEmptyFolders = true });
+        var publisher = new CatalogScanPublisher();
+        string rootId;
+        using (var setup = InitializeRepositories())
+        {
+            rootId = publisher.PublishDirect(scanner.Scan(options), setup.CatalogRepository).RootDocumentId!;
+        }
+
+        using var reopened = OpenRepositories();
+        var repository = reopened.CatalogRepository;
+        var locked = Assert.Single(repository.GetAll(), document => document.Name == "locked");
+        Assert.Equal(CatalogContentsState.Incomplete, repository.Get(rootId)!.ContentsState);
+        Assert.Equal(CatalogContentsState.Incomplete, locked.ContentsState);
+        Assert.Equal("Access denied", locked.Properties["ScanErrorSummary"]);
+        Assert.False(locked.HasKnownSize);
+        Assert.Contains(repository.GetAll(), document => document.Name == "readable.txt");
+
+        publisher.PublishDirect(scanner.Scan(options), repository);
+
+        Assert.Equal(CatalogContentsState.Known, repository.Get(rootId)!.ContentsState);
+        var rescanned = repository.Get(locked.Id)!;
+        Assert.Equal(CatalogContentsState.Known, rescanned.ContentsState);
+        Assert.False(rescanned.Properties.ContainsKey("ScanErrorSummary"));
+        Assert.True(rescanned.HasKnownSize);
+        Assert.Contains(repository.GetAll(), document => document.Name == "hidden.txt");
+    }
+
+    [Fact]
     public void CatalogEntryMerger_PreservesExistingIdsAndUserMetadata_OnRescan()
     {
         var existingRoot = new CatalogDocument

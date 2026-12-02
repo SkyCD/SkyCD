@@ -86,7 +86,7 @@ public class HtmlCatalogExportPluginTests
         Assert.Contains("<nav", html);
         Assert.Contains("href=\"#node-1\"", html);
         Assert.Contains("Root &lt;Catalog&gt;", html);
-        Assert.Contains("<style>.catalog-name { white-space: pre-wrap; }</style>", html);
+        Assert.Contains("<style>.catalog-name { white-space: pre-wrap; overflow-wrap: anywhere; }</style>", html);
         Assert.Contains("<a class=\"catalog-name\" href=\"#node-2\">track &amp; one.mp3</a>", html);
         Assert.Contains("<a class=\"catalog-name\" href=\"#node-3\">track &amp;  one.mp3</a>", html);
         Assert.Contains("<h2 class=\"catalog-name\">track &amp; one.mp3</h2>", html);
