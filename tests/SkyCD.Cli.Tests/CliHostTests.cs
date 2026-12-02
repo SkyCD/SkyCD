@@ -818,4 +818,39 @@ public sealed class CliHostTests
         Assert.Contains("skycd-json", output.ToString(), StringComparison.OrdinalIgnoreCase);
         Assert.Equal(string.Empty, error.ToString());
     }
+
+    [Fact]
+    public void FileFormatsList_WithJson_WritesOneJsonValueToStdout()
+    {
+        using var sandbox = new AppDataSandbox();
+        using var outputStream = new MemoryStream();
+        using var output = new StreamWriter(outputStream, new UTF8Encoding(false), leaveOpen: true);
+        using var error = new StringWriter();
+        using var consoleOutput = new StringWriter();
+        using var consoleError = new StringWriter();
+        var previousConsoleOutput = System.Console.Out;
+        var previousConsoleError = System.Console.Error;
+
+        CliRunResult result;
+        try
+        {
+            System.Console.SetOut(consoleOutput);
+            System.Console.SetError(consoleError);
+            result = CliEntryPoint.TryRun(["fileformats", "list", "--json"], output, error);
+        }
+        finally
+        {
+            System.Console.SetOut(previousConsoleOutput);
+            System.Console.SetError(previousConsoleError);
+        }
+
+        output.Flush();
+        outputStream.Position = 0;
+        using var json = JsonDocument.Parse(outputStream);
+
+        Assert.True(result.Handled);
+        Assert.Equal(CliExitCodes.Success, result.ExitCode);
+        Assert.Equal(JsonValueKind.Array, json.RootElement.ValueKind);
+        Assert.Empty(consoleOutput.ToString());
+    }
 }

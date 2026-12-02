@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Threading;
+using Couchbase.Lite.Logging;
 
 namespace SkyCD.Cli;
 
@@ -14,6 +15,8 @@ public static class CliEntryPoint
         TextWriter? stderr = null,
         IReadOnlyCollection<Assembly>? bundledAssemblies = null)
     {
+        ConfigureCouchbaseLogging();
+
         using var cts = new CancellationTokenSource();
         ConsoleCancelEventHandler? handler = null;
         handler = (_, eventArgs) =>
@@ -35,5 +38,17 @@ public static class CliEntryPoint
         {
             System.Console.CancelKeyPress -= handler;
         }
+    }
+
+    private static void ConfigureCouchbaseLogging()
+    {
+        LogSinks.Console = null;
+        LogSinks.Custom = new StandardErrorLogSink();
+    }
+
+    private sealed class StandardErrorLogSink() : BaseLogSink(LogLevel.Verbose)
+    {
+        protected override void WriteLog(LogLevel level, LogDomain domain, string message) =>
+            System.Console.Error.WriteLine(message);
     }
 }
