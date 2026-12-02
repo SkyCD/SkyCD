@@ -106,6 +106,21 @@ public sealed class AboutDiagnosticsViewModelTests
     }
 
     [Fact]
+    public void ApplicationGroup_UpdatesWhenCatalogCountArrives()
+    {
+        var vm = Create(new AboutApplicationSnapshot(CatalogName: "media.scd"));
+        var notified = false;
+        vm.PropertyChanged += (_, e) => notified |= e.PropertyName == nameof(vm.ApplicationGroup);
+
+        vm.SetCatalogEntryCount(1234);
+
+        Assert.True(notified);
+        Assert.Equal("media.scd", Fact(vm.ApplicationGroup, UiKeys.SystemInfoCatalog));
+        Assert.Equal(1234.ToString("N0", CultureInfo.CurrentCulture),
+            Fact(vm.ApplicationGroup, UiKeys.SystemInfoCatalogEntries));
+    }
+
+    [Fact]
     public void ApplicationGroup_UsesUntitledNameForUnnamedCatalog()
     {
         var vm = Create(new AboutApplicationSnapshot(CatalogEntryCount: 0));

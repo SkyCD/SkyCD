@@ -35,6 +35,19 @@ public partial class AboutWindow : Window
 
     internal bool IsSystemInfoSampling => statsTimer.IsEnabled;
 
+    internal void FitToOwnerScreen(Window owner)
+    {
+        var screen = owner.Screens.ScreenFromVisual(owner) ?? owner.Screens.Primary;
+        if (screen is null)
+        {
+            return;
+        }
+
+        var scaling = screen.Scaling > 0 ? screen.Scaling : 1;
+        Width = Math.Min(Width, screen.WorkingArea.Width / scaling * 0.9);
+        Height = Math.Min(Height, screen.WorkingArea.Height / scaling * 0.9);
+    }
+
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
         if (subscribedViewModel is not null)
