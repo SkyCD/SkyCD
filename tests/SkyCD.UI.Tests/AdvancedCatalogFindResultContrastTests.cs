@@ -1,4 +1,5 @@
 using System.Linq;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
@@ -18,7 +19,7 @@ public sealed class AdvancedCatalogFindResultContrastTests
     [AvaloniaTheory]
     [InlineData(true)]
     [InlineData(false)]
-    public void ResultDetailsFollowTheRowForegroundInBothSelectionStates(bool darkTheme)
+    public void ResultRowsExposeTheirPathAndUseConsistentForeground(bool darkTheme)
     {
         var selected = MakeResult("Selected.txt");
         var unselected = MakeResult("Other.txt");
@@ -52,6 +53,7 @@ public sealed class AdvancedCatalogFindResultContrastTests
     private static void AssertDetailForeground(ListBox results, int index, CatalogFindResult result, bool isSelected)
     {
         var row = Assert.IsType<ListBoxItem>(results.ContainerFromIndex(index));
+        Assert.Equal(result.FullPath, ControlAutomationPeer.CreatePeerForElement(row).GetName());
         Assert.Equal(isSelected, row.IsSelected);
         var labels = row.GetVisualDescendants().OfType<TextBlock>().ToArray();
         var name = Assert.Single(labels, label => label.Text == result.Document.Name);

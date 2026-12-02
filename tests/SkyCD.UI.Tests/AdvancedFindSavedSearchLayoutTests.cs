@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Linq;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
@@ -89,9 +91,13 @@ public sealed class AdvancedFindSavedSearchLayoutTests
     }
 
     [AvaloniaTheory]
-    [InlineData("en")]
-    [InlineData("lt")]
-    public void SavedSearchPlaceholderFitsTheDefaultWindow(string language)
+    [InlineData("en", 760, 580, 1.0)]
+    [InlineData("lt", 760, 580, 1.0)]
+    [InlineData("en", 640, 440, 1.5)]
+    [InlineData("lt", 640, 440, 1.5)]
+    [InlineData("en", 640, 440, 2.0)]
+    [InlineData("lt", 640, 440, 2.0)]
+    public void SavedSearchAndDialogActionsFitTheWindow(string language, int width, int height, double scaling)
     {
         var localization = LocalizationService.Current;
         var originalServiceCulture = localization.CurrentCulture;
@@ -110,11 +116,13 @@ public sealed class AdvancedFindSavedSearchLayoutTests
         {
             localization.SetCulture(CultureInfo.GetCultureInfo(language));
             using var vm = new AdvancedCatalogFindDialogViewModel(savedSearchService: savedSearches);
-            var window = new AdvancedCatalogFindWindow { DataContext = vm };
+            var window = new AdvancedCatalogFindWindow { DataContext = vm, Width = width, Height = height };
             window.Show();
             try
             {
+                window.SetRenderScaling(scaling);
                 Dispatcher.UIThread.RunJobs();
+                Assert.Equal(scaling, window.RenderScaling);
                 var name = window.FindControl<TextBox>("SavedSearchNameBox")!;
                 Assert.True(name.IsEffectivelyVisible);
                 var viewport = Assert.Single(name.GetVisualDescendants().OfType<TextPresenter>());
@@ -124,6 +132,20 @@ public sealed class AdvancedFindSavedSearchLayoutTests
 
                 Assert.True(viewport.Bounds.Width >= layout.Width,
                     $"The placeholder needs {layout.Width}px but the field has {viewport.Bounds.Width}px.");
+
+                var actionLabels = new[] { UiKeys.SaveSearch, UiKeys.LoadSearch, UiKeys.UpdateSearch, UiKeys.OpenResult, UiKeys.Close };
+                var buttons = window.GetVisualDescendants().OfType<Button>().ToArray();
+                foreach (var label in actionLabels)
+                {
+                    var button = Assert.Single(buttons, candidate => Equals(candidate.Content, localization.Get(label)));
+                    Assert.True(button.IsEffectivelyVisible);
+                    var topLeft = button.TranslatePoint(default, window)!.Value;
+                    var bottomRight = button.TranslatePoint(new Point(button.Bounds.Width, button.Bounds.Height), window)!.Value;
+                    Assert.InRange(topLeft.X, 0, window.ClientSize.Width);
+                    Assert.InRange(topLeft.Y, 0, window.ClientSize.Height);
+                    Assert.InRange(bottomRight.X, topLeft.X, window.ClientSize.Width);
+                    Assert.InRange(bottomRight.Y, topLeft.Y, window.ClientSize.Height);
+                }
             }
             finally
             {

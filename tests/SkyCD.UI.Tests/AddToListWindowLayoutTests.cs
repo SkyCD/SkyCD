@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
@@ -270,15 +271,22 @@ public sealed class AddToListWindowLayoutTests
     }
 
     [AvaloniaTheory]
-    [InlineData("en")]
-    [InlineData("lt")]
-    public void SourceButtons_FitLocalizedLabelsAndRemainReachable(string cultureName)
+    [InlineData("en", 1.0)]
+    [InlineData("lt", 1.0)]
+    [InlineData("en", 1.5)]
+    [InlineData("lt", 1.5)]
+    [InlineData("en", 2.0)]
+    [InlineData("lt", 2.0)]
+    public void SourceButtons_FitLocalizedLabelsAndRemainReachable(string cultureName, double scaling)
     {
         var previousCulture = LocalizationService.Current.CurrentCulture;
         try
         {
             LocalizationService.Current.SetCulture(CultureInfo.GetCultureInfo(cultureName));
             using var fixture = ShowWindow(AddToListSourceMode.Media);
+            fixture.Window.SetRenderScaling(scaling);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(scaling, fixture.Window.RenderScaling);
             var panel = fixture.Window.FindControl<Border>("SourcePanel")!;
             var panelBounds = BoundsRelativeTo(panel, fixture.Root);
             var buttons = fixture.Root.GetVisualDescendants().OfType<Button>()

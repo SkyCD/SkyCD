@@ -18,8 +18,11 @@ namespace SkyCD.UI.Tests;
 
 public sealed class LocationsEditorFocusTests
 {
-    [AvaloniaFact]
-    public void AddMovesFocusIntoTheNewInlineEditorEvenBeyondTheRealizedRows()
+    [AvaloniaTheory]
+    [InlineData(1.0)]
+    [InlineData(1.5)]
+    [InlineData(2.0)]
+    public void AddMovesFocusIntoTheNewInlineEditorEvenBeyondTheRealizedRows(double scaling)
     {
         using var sandbox = new TestWorkspace();
         using var database = new DatabaseManager();
@@ -39,7 +42,9 @@ public sealed class LocationsEditorFocusTests
         window.Show();
         try
         {
+            window.SetRenderScaling(scaling);
             Dispatcher.UIThread.RunJobs();
+            Assert.Equal(scaling, window.RenderScaling);
             var add = Assert.Single(view.GetVisualDescendants().OfType<Button>(), button => Equals(button.Content, "+"));
             Assert.True(add.Focus());
             ControlAutomationPeer.CreatePeerForElement(add).GetProvider<IInvokeProvider>()!.Invoke();

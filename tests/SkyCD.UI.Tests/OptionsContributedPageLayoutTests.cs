@@ -1,6 +1,14 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Couchbase.Lite;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
@@ -23,8 +31,88 @@ namespace SkyCD.UI.Tests;
 /// </summary>
 public sealed class OptionsContributedPageLayoutTests
 {
-    [AvaloniaFact]
-    public async Task LoansContactsPage_RendersTheManagerAndAcceptsVerbatimSettings()
+    [AvaloniaTheory]
+    [InlineData(false, 1.0)]
+    [InlineData(true, 2.0)]
+    public void LoansEditor_ExposesEmptyHistoryAndNamesSavedLoanRows(bool dark, double scaling)
+    {
+        const string localizationNamespace = "plugins.skycd.loans";
+        using var workspace = new TestWorkspace();
+        using var database = new Database("loan-editor", new DatabaseConfiguration { Directory = workspace.Root });
+        var collection = database.GetDefaultCollection();
+        var repository = new CatalogDocumentRepository();
+        repository.Initialize(typeof(CatalogDocument), collection.Name, collection);
+        var entry = new CatalogDocument { Id = "entry", Name = "Fixture" };
+        repository.Save(entry.Id, entry);
+        var service = CatalogLoanService.Open(repository);
+        var contacts = new ContactsDialogViewModel(service);
+        contacts.AddContactCommand.Execute(null);
+        contacts.ContactName = "Živilė Example";
+        contacts.SaveContactCommand.Execute(null);
+        var model = new LoanDialogViewModel(service, entry.Id, () => { });
+        var localization = LocalizationService.Current;
+        localization.Register(localizationNamespace, new LoansPlugin());
+        var view = new LoanEditor { DataContext = model };
+        var window = new Window
+        {
+            Width = 411,
+            Height = 460,
+            RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light,
+            Content = view
+        };
+        try
+        {
+            window.Show();
+            window.SetRenderScaling(scaling);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(scaling, window.RenderScaling);
+
+            var history = view.FindControl<ListBox>("LoanHistoryList")!;
+            var empty = view.FindControl<TextBlock>("EmptyLoanHistoryText")!;
+            Assert.True(empty.IsEffectivelyVisible);
+            Assert.Equal(localization.Get(LoansKeys.NoLoanHistory), empty.Text);
+            Assert.False(history.IsEffectivelyVisible);
+            Assert.False(model.MarkReturnedCommand.CanExecute(null));
+
+            var noteLabel = localization.Get(LoansKeys.LoanNote);
+            Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(), label =>
+                label.IsEffectivelyVisible && label.Text == noteLabel);
+            var fields = view.GetVisualDescendants().OfType<TextBox>().ToArray();
+            var note = Assert.Single(fields, field => AutomationProperties.GetName(field) == noteLabel);
+            Assert.Equal(noteLabel, ControlAutomationPeer.CreatePeerForElement(note).GetName());
+            var dateHint = localization.Get(LoansKeys.DateFormatHint);
+            Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(), label =>
+                label.IsEffectivelyVisible && label.Text == dateHint);
+            foreach (var dateLabel in new[] { LoansKeys.LoanDateLabel, LoansKeys.LoanDueLabel })
+            {
+                var field = Assert.Single(fields, input => AutomationProperties.GetName(input) == localization.Get(dateLabel));
+                Assert.Equal(dateHint, ControlAutomationPeer.CreatePeerForElement(field).GetHelpText());
+            }
+
+            model.SelectedBorrower = Assert.Single(model.Borrowers);
+            model.MarkLentCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Empty(model.Error);
+            Assert.False(empty.IsEffectivelyVisible);
+            Assert.True(history.IsEffectivelyVisible);
+            var loan = Assert.Single(model.History);
+            var row = Assert.IsType<ListBoxItem>(history.ContainerFromItem(loan));
+            Assert.Equal(loan.Summary, ControlAutomationPeer.CreatePeerForElement(row).GetName());
+            history.SelectedItem = loan;
+            Assert.True(model.MarkReturnedCommand.CanExecute(null));
+        }
+        finally
+        {
+            window.Close();
+            localization.Unregister(localizationNamespace);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1.0)]
+    [InlineData(1.5)]
+    [InlineData(2.0)]
+    public async Task LoansContactsPage_RendersTheManagerAndAcceptsVerbatimSettings(double scaling)
     {
         using var workspace = new TestWorkspace();
         using var database = new Database("options-contacts", new DatabaseConfiguration { Directory = workspace.Root });
@@ -53,6 +141,43 @@ public sealed class OptionsContributedPageLayoutTests
         contacts.AddContactCommand.Execute(null);
         Assert.Empty(contacts.Error);
         Assert.Single(contacts.Contacts);
+
+        const string localizationNamespace = "plugins.skycd.loans";
+        const string contactName = "Živilė Example — a deliberately long contact name for the catalog fixture";
+        LocalizationService.Current.Register(localizationNamespace, plugin);
+        var window = new Window { Width = 430, Height = 440, Content = view };
+        try
+        {
+            contacts.ContactName = contactName;
+            contacts.SaveContactCommand.Execute(null);
+            Assert.Empty(contacts.Error);
+            window.Show();
+            window.SetRenderScaling(scaling);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(scaling, window.RenderScaling);
+
+            var list = view.FindControl<ListBox>("PART_ContactList")!;
+            var row = Assert.IsType<ListBoxItem>(list.ContainerFromIndex(0));
+            Assert.Equal(contactName, ControlAutomationPeer.CreatePeerForElement(row).GetName());
+            var fields = view.GetVisualDescendants().OfType<TextBox>().ToArray();
+            Assert.Equal(11, fields.Length);
+            Assert.All(fields, field =>
+                Assert.False(string.IsNullOrWhiteSpace(ControlAutomationPeer.CreatePeerForElement(field).GetName())));
+            var nameField = Assert.Single(fields, field => field.Text == contactName);
+            Assert.Equal(LocalizationService.Current.Get(UiKeys.NameLabel),
+                ControlAutomationPeer.CreatePeerForElement(nameField).GetName());
+
+            var tabs = Assert.Single(view.GetVisualDescendants().OfType<TabControl>());
+            tabs.SelectedIndex = 1;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(), label =>
+                label.IsEffectivelyVisible && label.Text == LocalizationService.Current.Get(LoansKeys.NoLentItems));
+        }
+        finally
+        {
+            window.Close();
+            LocalizationService.Current.Unregister(localizationNamespace);
+        }
 
         var result = await page.AcceptAsync();
 

@@ -76,7 +76,8 @@
                                     Grid.Column="2"
                                     Spacing="{DynamicResource SkySpaceXxs}">
                             <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.NameLabel}}" VerticalAlignment="Top" />
-                            <TextBox Text="{Binding Name}" />
+                            <TextBox Text="{Binding Name}"
+                                     AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.NameLabel}}" />
                         </StackPanel>
 
                         <Grid x:Name="RatingRow"
@@ -103,6 +104,7 @@
                         <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.CommentsLabel}}" VerticalAlignment="Top" />
                         <rt:RichTextEditor Grid.Row="1"
                                            Margin="{DynamicResource SkyGapTopXs}"
+                                           AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.CommentsLabel}}"
                                            RtfText="{Binding Comments, Mode=TwoWay}" />
                     </Grid>
                 </Grid>

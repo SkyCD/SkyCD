@@ -683,10 +683,12 @@
                 <Button Content="{i18n:Translate {x:Static i18n:UiKeys.Ok}}"
                         Width="72"
                         Height="25"
+                        IsDefault="True"
                         Command="{Binding ConfirmCommand}" />
                 <Button Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
                         Width="72"
                         Height="25"
+                        IsCancel="True"
                         Click="OnCancelClicked" />
             </StackPanel>
         </Grid>
