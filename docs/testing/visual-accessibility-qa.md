@@ -26,6 +26,12 @@ dotnet test tests/SkyCD.UI.Tests/SkyCD.UI.Tests.csproj --configuration Release -
 
 The Release build at `62ce48746` ran on Windows 11 build 26300 with an isolated database and the seeded Library, Movies, Music and Projects folders. In the dark desktop theme, Windows UI Automation exposed named tree items and selectable details rows for the fixture folders. The Find toolbar button opened Quick Find and moved focus into the field announced as “Filter by name or catalog path.” Pressing Escape closed Quick Find and restored focus to the selected Movies row. This pass covered the main window and Quick Find. The dialog matrix and assistive-technology checks are still open.
 
+## English and Lithuanian resource comparison
+
+The Windows 11 build 26300 Release checkout at `c68886bb` has 1,047 matching English and Lithuanian keys across the six core YAML catalogs. The audit parsed the YAML with YamlDotNet and compared each translation's numeric format argument indices. The same key and index comparison covered 169 entries in the in-tree Split, Loans, Locations and GenDesc catalogs. No missing or blank Lithuanian values, extra keys or differing numeric argument indices were found in those catalogs.
+
+All 40 selected headless UI tests passed, including live language switching, Advanced Find field names and saved-search placeholder layout, the Options MCP status label, and Add To List labels and validation. This verifies the resource structure and those specific controls. The desktop review for long strings, mixed-language text and clipping across the full dialog matrix remains open.
+
 ## Earlier desktop and package evidence
 
 The earlier partial passes cover [Windows dark-theme findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329819618), [Lithuanian layout findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7328283584) and [cross-publish results](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329270015). These were recorded against older commits. The Windows visual findings reference locally retained screenshots. The cross-publish verified binaries for Windows, Linux and macOS from a Windows host. Native Linux and macOS validation is still open.
