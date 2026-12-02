@@ -88,8 +88,7 @@ internal sealed class PluginInstallStore(PluginInstallLayout layout)
     }
 
     /// <summary>
-    /// Reads every catalog receipt below the plugin root, keyed by plugin id. Receipts deeper than
-    /// <see cref="MaxReceiptScanDepth"/> are ignored because they cannot be a catalog install folder itself.
+    /// Reads receipts from active catalog install folders, keyed by plugin id.
     /// </summary>
     public IReadOnlyDictionary<string, (string InstallFolder, PluginInstallReceipt Receipt)> ReadOwnedReceipts()
     {
@@ -102,11 +101,13 @@ internal sealed class PluginInstallStore(PluginInstallLayout layout)
         foreach (var receiptPath in EnumerateReceiptPaths(Layout.PluginRoot, 0))
         {
             var installFolder = Path.GetDirectoryName(receiptPath)!;
-            if (!Layout.IsStrictlyWithinPluginRoot(installFolder) ||
+            var pluginId = Path.GetFileName(installFolder);
+            if (!PluginInstallLayout.IsValidPluginId(pluginId) ||
+                !Layout.IsStrictlyWithinPluginRoot(installFolder) ||
                 !string.Equals(Path.GetDirectoryName(installFolder), Layout.PluginRoot,
                     StringComparison.OrdinalIgnoreCase))
             {
-                // Only the immediate plugin folder is catalog-owned; nested copies are ignored.
+                // Backup and other temporary folders cannot be active install folders.
                 continue;
             }
 
@@ -116,7 +117,7 @@ internal sealed class PluginInstallStore(PluginInstallLayout layout)
                 continue;
             }
 
-            receipts[Path.GetFileName(installFolder)] = (installFolder, receipt);
+            receipts[pluginId] = (installFolder, receipt);
         }
 
         return receipts;

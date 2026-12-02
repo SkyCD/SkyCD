@@ -230,6 +230,13 @@ public sealed class PluginStagedInstallTests : IDisposable
         Assert.Equal(SliceAssemblyVersion, DiscoveredVersion(installer));
         var backup = Assert.Single(Directory.GetDirectories(installer.Layout.PluginRoot, $".backup-{PluginId}-*"));
         Assert.True(File.Exists(Path.Combine(backup, ReceiptFileName)), "The previous version stays recoverable.");
+
+        var (activePluginId, activeState) = Assert.Single(CreateInstaller(feed).GetInstallStates());
+        Assert.Equal(PluginId, activePluginId);
+        Assert.Equal(PackageId, activeState.PackageId);
+        Assert.Equal(PluginInstallOperationStatus.Installed, activeState.Status);
+        Assert.Equal("2.0.0", activeState.ActiveVersion);
+        Assert.Null(activeState.PendingVersion);
         Assert.Empty(OperationStagingDirectories(installer));
     }
 
