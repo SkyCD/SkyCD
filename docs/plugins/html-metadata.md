@@ -5,7 +5,7 @@ Implements #1240 on the capability contracts from #435 (`docs/plugins/media-capa
 Assembly: [SkyCD.Plugin.Metadata.Html](https://github.com/SkyCD/SkyCD.Plugin.Metadata.Html) → plugin id `SkyCD.Plugin.Html.Metadata`.
 Tests: `tests/SkyCD.Plugin.Metadata.Html.Tests/`.
 
-This plugin is separate from `SkyCD.Plugin.FileFormat.Html.Export`, which is a write-only catalog export
+This plugin is separate from [SkyCD.Plugin.FileFormat.Html.Export](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.Html.Export), which is a write-only catalog export
 plugin. The metadata plugin claims `.html` and `.htm` (`text/html`) and catalogues documents end to
 end. The text plugin also matches `text/html` sources and provides the readable pane excerpt; the
 priority described under "Rendered page thumbnail" decides which page image wins.

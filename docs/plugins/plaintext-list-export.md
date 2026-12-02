@@ -1,6 +1,6 @@
 # Catalog list plain-text export (`skycd-txt-list`)
 
-Export-only capability in `SkyCD.Plugin.FileFormat.PlainText.Export` that writes the current catalog
+Export-only capability in [SkyCD.Plugin.FileFormat.PlainText.Export](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.PlainText.Export) that writes the current catalog
 list or result set as human-readable plain text, without external software.
 
 ## Layout
