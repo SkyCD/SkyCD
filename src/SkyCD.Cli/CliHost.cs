@@ -203,6 +203,14 @@ public sealed class CliHost(
             }
         }
 
+        if (requiredCommandPath is null &&
+            routedTokens.TakeWhile(token => token != "--").Any(IsHelpToken))
+        {
+            await stderr.WriteLineAsync(
+                $"Help is unavailable for '{routedTokens[0]}'. Check the command name and whether its plugin is enabled.");
+            return new CliRunResult { Handled = true, ExitCode = CliExitCodes.InvalidArguments };
+        }
+
         return new CliRunResult { Handled = false, ExitCode = CliExitCodes.Success };
     }
 

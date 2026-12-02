@@ -358,6 +358,33 @@ public sealed class CliHostTests
 
 
     [Fact]
+    public async Task UnavailablePluginHelp_ReturnsInvalidArguments()
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var host = new CliHost(output, error);
+
+        var result = await host.TryRunAsync(["unregistered-plugin", "subcommand", "--help"]);
+
+        Assert.True(result.Handled);
+        Assert.Equal(CliExitCodes.InvalidArguments, result.ExitCode);
+        Assert.Contains("Help is unavailable for 'unregistered-plugin'.", error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task HelpLikeOperandAfterDelimiter_RemainsUnhandled()
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var host = new CliHost(output, error);
+
+        var result = await host.TryRunAsync(["unregistered-plugin", "--", "--help"]);
+
+        Assert.False(result.Handled);
+        Assert.Empty(error.ToString());
+    }
+
+    [Fact]
     public async Task PluginsList_AsConcatenatedToken_ReturnsInvalidArgumentsWithHint()
     {
         var output = new StringWriter();
