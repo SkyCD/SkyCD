@@ -97,7 +97,8 @@
                          IsIndeterminate="{Binding IsPlanning}" />
             <TextBlock IsVisible="{Binding StatusText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
                        Text="{Binding StatusText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-            <ScrollViewer IsVisible="{Binding FeedbackText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
+            <ScrollViewer Name="FeedbackScroll"
+                          IsVisible="{Binding FeedbackText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
                           MaxHeight="{DynamicResource SkyWizardErrorMaxHeight}"
                           HorizontalScrollBarVisibility="Disabled" Focusable="True" IsTabStop="False"
                           AutomationProperties.Name="{i18n:Translate {x:Static loc:SplitKeys.ValidationFeedback}}">

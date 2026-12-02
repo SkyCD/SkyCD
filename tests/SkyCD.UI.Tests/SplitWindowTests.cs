@@ -776,7 +776,8 @@ public sealed class SplitWindowTests
     {
         const string localizationNamespace = "plugins.SkyCD.Plugin.Feature.Split";
         using var workspace = new TestWorkspace();
-        var output = workspace.CreateDirectory("parts");
+        var output = workspace.CreateDirectory(Path.Combine("parts",
+            Path.Combine(Enumerable.Repeat(new string('p', 92), 6).ToArray())));
         var firstPart = Path.Combine(output, "part #1.json");
         var secondPart = Path.Combine(output, "part #2.json");
         var retryFirstPart = Path.Combine(output, "renamed-1.json");
@@ -920,6 +921,11 @@ public sealed class SplitWindowTests
             window.UpdateLayout();
             viewModel.OutputFolder = deepFolder;
             pattern.Text = "completed-{n}.json";
+            Dispatcher.UIThread.RunJobs();
+            var feedbackScroll = feedback.FindAncestorOfType<ScrollViewer>()!;
+            Assert.True(feedback.Focus());
+            PressKey(PhysicalKey.PageDown, RawInputModifiers.None);
+            Assert.True(feedbackScroll.Offset.Y > 0);
             bool? acknowledgmentRequiredWhenIdle = null;
             viewModel.PropertyChanged += (_, args) =>
             {
@@ -956,7 +962,7 @@ public sealed class SplitWindowTests
 
             Assert.Equal(240, window.ClientSize.Width, 0);
             var close = editor.FindControl<Button>("DismissButton")!;
-            var feedbackScroll = feedback.FindAncestorOfType<ScrollViewer>()!;
+            Assert.Equal(0d, feedbackScroll.Offset.Y);
             foreach (var control in new Control[] { feedbackScroll, close })
             {
                 var top = control.TranslatePoint(default, window)!.Value;

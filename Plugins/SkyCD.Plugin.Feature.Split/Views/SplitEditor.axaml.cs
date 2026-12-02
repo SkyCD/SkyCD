@@ -156,7 +156,11 @@ public partial class SplitEditor : UserControl
         if (e.PropertyName == nameof(SplitDialogViewModel.RequiresCleanupAcknowledgment)
             && boundViewModel is { RequiresCleanupAcknowledgment: true })
         {
-            Dispatcher.UIThread.Post(() => FeedbackMessage.Focus(), DispatcherPriority.Loaded);
+            Dispatcher.UIThread.Post(() =>
+            {
+                FeedbackScroll.Offset = default;
+                FeedbackMessage.Focus();
+            }, DispatcherPriority.Loaded);
         }
 
         if (e.PropertyName == nameof(SplitDialogViewModel.IsOutputStep))
