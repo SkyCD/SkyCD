@@ -165,6 +165,37 @@ public class YamlCatalogPluginTests
         Assert.Contains("YAML_UNSUPPORTED_CONSTRUCT", exception.Message);
     }
 
+    [Theory]
+    [InlineData("\r")]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    [InlineData("\u0085")]
+    [InlineData("\u2028")]
+    [InlineData("\u2029")]
+    public async Task ReadAndWriteAsync_PreservesFilenameLineSeparators(string separator)
+    {
+        var service = CreateService();
+        var name = $"A{separator}B.txt";
+        var rows = new List<Dictionary<string, object?>> { new() { ["nodeId"] = "file", ["name"] = name } };
+        await using var target = new MemoryStream();
+        await service.WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "skycd-yaml",
+            Target = target,
+            Payload = rows
+        });
+
+        target.Position = 0;
+        var read = await service.ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "skycd-yaml",
+            Source = target
+        });
+
+        var row = Assert.Single(Assert.IsType<List<Dictionary<string, object?>>>(read.Payload));
+        Assert.Equal(name, row["name"]);
+    }
+
     private static FileFormatManager CreateService()
     {
         return new FileFormatManager([new YamlCatalogPlugin()]);

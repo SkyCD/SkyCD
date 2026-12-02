@@ -162,6 +162,7 @@ public sealed class YamlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
 
             var serializer = new SerializerBuilder()
                 .WithNamingConvention(CamelCaseNamingConvention.Instance)
+                .WithEventEmitter(next => new LineBreakQuotingEmitter(next))
                 .DisableAliases()
                 .WithQuotingNecessaryStrings()
                 .ConfigureDefaultValuesHandling(DefaultValuesHandling.OmitNull)
