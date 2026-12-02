@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -19,8 +20,10 @@ using SkyCD.Plugin.Feature.Split;
 using SkyCD.Plugin.Feature.Split.Exceptions;
 using SkyCD.Plugin.Feature.Split.Localization;
 using SkyCD.Plugin.Feature.Split.Models;
+using SkyCD.Plugin.Feature.Split.Parsing;
 using SkyCD.Plugin.Feature.Split.ViewModels;
 using SkyCD.Plugin.Feature.Split.Views;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.TestSupport;
@@ -256,6 +259,95 @@ public sealed class SplitWindowTests
             localization.SetCulture(previousCulture);
             localization.Unregister(localizationNamespace);
         }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en", "generates an invalid file name", "full path is too long", "Choose an output folder you can write to")]
+    [InlineData("lt", "sugeneruoja netinkamą failo pavadinimą", "kelias yra per ilgas", "į kurį galite rašyti")]
+    public async Task GeneratedNamesAndFolderFailuresFocusTheCorrectInput(
+        string cultureName, string invalidNameText, string longTargetText, string badFolderText)
+    {
+        const string localizationNamespace = "plugins.SkyCD.Plugin.Feature.Split";
+        using var workspace = new TestWorkspace();
+        var output = workspace.CreateDirectory("parts");
+        var blockedFolder = Path.Combine(workspace.CreateFile("block", "keep"), "parts");
+        var planner = new SplitPlanner(new StagingSaveHost());
+        CatalogEntry[] entries =
+        [
+            new("entry", "readme.txt", "/readme.txt", null, CatalogEntryKind.File, 1, new Dictionary<string, string>())
+        ];
+        var viewModel = new SplitDialogViewModel("vol:1.json", entries.Length, output,
+            [new SplitFormatOption("json", "JSON", "json", [".json"])], "json",
+            (request, progress, token) =>
+                planner.SplitAsync(entries, request, _ => Task.FromResult(true), progress, token));
+        var editor = new SplitEditor { DataContext = viewModel };
+        var window = new Window { Width = 480, Height = 340, Content = editor };
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        localization.Register(localizationNamespace, new SplitPlugin());
+        try
+        {
+            localization.SetCulture(CultureInfo.GetCultureInfo(cultureName));
+            window.Show();
+            viewModel.NextCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            var folder = editor.FindControl<TextBox>("OutputFolderInput")!;
+            var pattern = editor.FindControl<TextBox>("PatternInput")!;
+            var split = Assert.Single(editor.GetVisualDescendants().OfType<Button>(), button =>
+                button.IsEffectivelyVisible && ReferenceEquals(button.Command, viewModel.SplitCommand));
+
+            pattern.Text = "{source}-{n}.json";
+            await SubmitAndCheck(pattern, invalidNameText);
+            Assert.Equal("{source}-{n}.json", pattern.Text);
+
+            pattern.Text = new string('x', 5000) + "-{n}.json";
+            await SubmitAndCheck(pattern, longTargetText);
+            Assert.Empty(Directory.GetFileSystemEntries(output));
+
+            pattern.Text = "part-{n}.json";
+            folder.Text = blockedFolder;
+            await SubmitAndCheck(folder, badFolderText);
+            Assert.Equal("keep", File.ReadAllText(Path.GetDirectoryName(blockedFolder)!));
+
+            async Task SubmitAndCheck(Control expectedFocus, string expectedMessage)
+            {
+                Assert.True(split.Focus());
+                PressEnter(window);
+                var completion = viewModel.SplitCommand.ExecutionTask;
+                Assert.NotNull(completion);
+                await completion;
+                Dispatcher.UIThread.RunJobs();
+                Assert.Contains(expectedMessage, viewModel.ErrorText, StringComparison.Ordinal);
+                Assert.Same(expectedFocus, window.FocusManager?.GetFocusedElement());
+                Assert.StartsWith(viewModel.ErrorText, ControlAutomationPeer.CreatePeerForElement(expectedFocus).GetHelpText());
+            }
+        }
+        finally
+        {
+            window.Close();
+            localization.SetCulture(previousCulture);
+            localization.Unregister(localizationNamespace);
+        }
+    }
+
+    private sealed class StagingSaveHost : ICatalogSaveHostApi
+    {
+        public IReadOnlyList<FileFormatDescriptor> GetRewritableFormats() => [];
+
+        public string ResolveRewritableFormatId(string? path) => "json";
+
+        public IReadOnlyList<FileFormatDataLossItem> CollectCatalogScopeItems() => [];
+
+        public IReadOnlyList<FileFormatDataLossItem> AssessDataLoss(string formatId, string fileName,
+            IReadOnlyList<CatalogEntry> entries, IReadOnlyList<FileFormatDataLossItem> catalogScopeItems) => [];
+
+        public Task WriteAsync(string formatId, string fileName, Stream target,
+            IReadOnlyList<CatalogEntry> entries, IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
+            CancellationToken cancellationToken = default) => target.WriteAsync(new byte[] { 1 }, cancellationToken).AsTask();
+
+        public Task WriteFileAsync(string formatId, string path, IReadOnlyList<CatalogEntry> entries,
+            IReadOnlyList<FileFormatDataLossItem> catalogScopeItems, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 
     [AvaloniaTheory]
