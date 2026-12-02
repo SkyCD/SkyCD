@@ -93,6 +93,8 @@ At `7f4fb1a5`, Avalonia's headless Skia renderer captured four Release fixtures 
 
 Native desktop capture was unavailable during this pass. These captures cover the fixture client areas and leave native chrome, monitor scaling and the complete theme comparison open.
 
+The Loans follow-up moved the note label and localized date-format hint into persistent text. The date fields expose the hint as automation help text. The same light/100% and dark/200% fixtures were rendered again and inspected. Both labels, the action buttons and the empty-history message fit in the client area. [Updated light](../screenshots/2087-loans-labels-light.png) · [Updated dark](../screenshots/2087-loans-labels-dark.png)
+
 ## Earlier desktop and package evidence
 
 The earlier partial passes cover [Windows dark-theme findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329819618), [Lithuanian layout findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7328283584) and [cross-publish results](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329270015). These were recorded against older commits. The Windows visual findings reference locally retained screenshots. The cross-publish verified binaries for Windows, Linux and macOS from a Windows host. Native Linux and macOS validation is still open.

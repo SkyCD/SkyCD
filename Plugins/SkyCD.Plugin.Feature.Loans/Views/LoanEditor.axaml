@@ -22,17 +22,23 @@
             <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                 <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
                     <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.LoanDateLabel}}" />
-                    <TextBox Text="{Binding LoanDate}" PlaceholderText="YYYY-MM-DD"
-                             AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.LoanDateLabel}}" />
+                    <TextBox Text="{Binding LoanDate}"
+                             AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.LoanDateLabel}}"
+                             AutomationProperties.HelpText="{i18n:Translate {x:Static loans:LoansKeys.DateFormatHint}}" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Spacing="{DynamicResource SkySpaceXxs}">
                     <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.LoanDueLabel}}" />
-                    <TextBox Text="{Binding DueDate}" PlaceholderText="YYYY-MM-DD"
-                             AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.LoanDueLabel}}" />
+                    <TextBox Text="{Binding DueDate}"
+                             AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.LoanDueLabel}}"
+                             AutomationProperties.HelpText="{i18n:Translate {x:Static loans:LoansKeys.DateFormatHint}}" />
                 </StackPanel>
             </Grid>
-            <TextBox Text="{Binding Note}" PlaceholderText="{i18n:Translate {x:Static loans:LoansKeys.LoanNote}}"
-                     AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.LoanNote}}" />
+            <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.DateFormatHint}}" TextWrapping="Wrap" />
+            <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
+                <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.LoanNote}}" TextWrapping="Wrap" />
+                <TextBox Text="{Binding Note}"
+                         AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.LoanNote}}" />
+            </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceXs}">
                 <Button Content="{Binding SaveLabel}" Command="{Binding MarkLentCommand}" />
                 <Button Content="{i18n:Translate {x:Static loans:LoansKeys.MarkReturned}}" Command="{Binding MarkReturnedCommand}" IsVisible="{Binding !IsPopup}" />

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -73,9 +74,20 @@ public sealed class OptionsContributedPageLayoutTests
             Assert.False(history.IsEffectivelyVisible);
             Assert.False(model.MarkReturnedCommand.CanExecute(null));
 
-            var note = Assert.Single(view.GetVisualDescendants().OfType<TextBox>(),
-                field => field.PlaceholderText == localization.Get(LoansKeys.LoanNote));
-            Assert.Equal(localization.Get(LoansKeys.LoanNote), ControlAutomationPeer.CreatePeerForElement(note).GetName());
+            var noteLabel = localization.Get(LoansKeys.LoanNote);
+            Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(), label =>
+                label.IsEffectivelyVisible && label.Text == noteLabel);
+            var fields = view.GetVisualDescendants().OfType<TextBox>().ToArray();
+            var note = Assert.Single(fields, field => AutomationProperties.GetName(field) == noteLabel);
+            Assert.Equal(noteLabel, ControlAutomationPeer.CreatePeerForElement(note).GetName());
+            var dateHint = localization.Get(LoansKeys.DateFormatHint);
+            Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(), label =>
+                label.IsEffectivelyVisible && label.Text == dateHint);
+            foreach (var dateLabel in new[] { LoansKeys.LoanDateLabel, LoansKeys.LoanDueLabel })
+            {
+                var field = Assert.Single(fields, input => AutomationProperties.GetName(input) == localization.Get(dateLabel));
+                Assert.Equal(dateHint, ControlAutomationPeer.CreatePeerForElement(field).GetHelpText());
+            }
 
             model.SelectedBorrower = Assert.Single(model.Borrowers);
             model.MarkLentCommand.Execute(null);

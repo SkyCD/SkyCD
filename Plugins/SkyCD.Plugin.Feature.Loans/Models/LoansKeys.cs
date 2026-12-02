@@ -11,6 +11,7 @@ public static class LoansKeys
     public const string ContactsRequireCatalog = Prefix + "ContactsRequireCatalog";
     public const string LoanDateLabel = Prefix + "LoanDateLabel";
     public const string LoanDueLabel = Prefix + "LoanDueLabel";
+    public const string DateFormatHint = Prefix + "DateFormatHint";
     public const string LoanNote = Prefix + "LoanNote";
     public const string ToolbarLend = Prefix + "ToolbarLend";
     public const string ToolbarReturn = Prefix + "ToolbarReturn";
