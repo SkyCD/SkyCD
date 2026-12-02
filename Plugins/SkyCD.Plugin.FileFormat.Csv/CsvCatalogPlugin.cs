@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using CsvHelper;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.FileFormat.Csv.Parsing;
 
@@ -40,13 +41,29 @@ public sealed class CsvCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
         {
             using var reader = new StreamReader(request.Source, StrictUtf8, detectEncodingFromByteOrderMarks: true,
                 leaveOpen: true);
-            var headerLine = await reader.ReadLineAsync(cancellationToken);
-            if (string.IsNullOrWhiteSpace(headerLine))
+            using var csv = CsvReader.Create(reader, new CsvReaderOptions
             {
-                return new FileFormatReadResult { Success = true, Payload = new List<Dictionary<string, object?>>() };
+                Separator = ',',
+                HasHeader = false,
+                SkipEmptyLines = true,
+                MalformedData = CsvMalformedDataHandling.Throw,
+                AllowLineBreaksInQuotes = true,
+                Mode = CsvMode.Rfc4180
+            }, leaveOpen: true);
+
+            var rows = new List<Dictionary<string, object?>>();
+            bool hasHeader;
+            do
+            {
+                hasHeader = await csv.ReadAsync(cancellationToken);
+            } while (hasHeader && csv.FieldCount == 1 && string.IsNullOrWhiteSpace(csv.GetString(0)));
+
+            if (!hasHeader)
+            {
+                return new FileFormatReadResult { Success = true, Payload = rows };
             }
 
-            var actualHeader = ParseCsvLine(headerLine);
+            var actualHeader = Enumerable.Range(0, csv.FieldCount).Select(index => csv.GetString(index));
             if (!HeaderColumns.SequenceEqual(actualHeader, StringComparer.OrdinalIgnoreCase))
             {
                 return new FileFormatReadResult
@@ -56,32 +73,24 @@ public sealed class CsvCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
                 };
             }
 
-            var rows = new List<Dictionary<string, object?>>();
-            string? line;
-            while ((line = await reader.ReadLineAsync(cancellationToken)) is not null)
+            while (await csv.ReadAsync(cancellationToken))
             {
-                if (line.Length == 0)
-                {
-                    continue;
-                }
-
-                var fields = ParseCsvLine(line);
-                if (fields.Count != HeaderColumns.Length)
+                if (csv.FieldCount != HeaderColumns.Length)
                 {
                     return new FileFormatReadResult
                     {
                         Success = false,
-                        Error = $"CSV row has {fields.Count} fields, expected {HeaderColumns.Length}."
+                        Error = $"CSV record {csv.RowNumber} has {csv.FieldCount} fields, expected {HeaderColumns.Length}."
                     };
                 }
 
                 rows.Add(new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
                 {
-                    ["NodeId"] = fields[0],
-                    ["ParentId"] = fields[1],
-                    ["Kind"] = fields[2],
-                    ["Name"] = fields[3],
-                    ["SizeBytes"] = fields[4]
+                    ["NodeId"] = csv.GetString(0),
+                    ["ParentId"] = csv.GetString(1),
+                    ["Kind"] = csv.GetString(2),
+                    ["Name"] = csv.GetString(3),
+                    ["SizeBytes"] = csv.GetString(4)
                 });
             }
 
@@ -89,6 +98,14 @@ public sealed class CsvCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
             {
                 Success = true,
                 Payload = rows
+            };
+        }
+        catch (CsvFormatException exception)
+        {
+            return new FileFormatReadResult
+            {
+                Success = false,
+                Error = $"CSV record {exception.RecordNumber}: {exception.Message}"
             };
         }
         catch (DecoderFallbackException)
@@ -182,6 +199,4 @@ public sealed class CsvCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
     }
 
     private static string EscapeCsv(string? value) => CsvParser.Escape(value, ',');
-
-    private static List<string> ParseCsvLine(string line) => CsvParser.ParseLine(line, ',');
 }

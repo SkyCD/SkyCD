@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.FileFormats;
@@ -56,6 +57,16 @@ public sealed class TomlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
                 {
                     Success = false,
                     Error = "TOML_SCHEMA_ERROR: missing or unsupported schema.version."
+                };
+            }
+
+            if (schema.TryGetValue("hierarchy", out var hierarchy) &&
+                (hierarchy is not string strategy || !HierarchyStrategy.Equals(strategy, StringComparison.Ordinal)))
+            {
+                return new FileFormatReadResult
+                {
+                    Success = false,
+                    Error = $"TOML_SCHEMA_ERROR: unsupported schema.hierarchy. Expected '{HierarchyStrategy}'."
                 };
             }
 
@@ -113,8 +124,13 @@ public sealed class TomlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
     {
         try
         {
-            var rows = request.Payload as List<Dictionary<string, object?>>
-                       ?? throw new InvalidOperationException("TOML payload must be a list of row dictionaries.");
+            var rows = request.Payload is JsonElement { ValueKind: JsonValueKind.Array } jsonRows
+                ? jsonRows.Deserialize<List<Dictionary<string, object?>>>()
+                : request.Payload as List<Dictionary<string, object?>>;
+            if (rows is null)
+            {
+                throw new InvalidOperationException("TOML payload must be a list of row dictionaries.");
+            }
 
             var table = new TomlTable
             {

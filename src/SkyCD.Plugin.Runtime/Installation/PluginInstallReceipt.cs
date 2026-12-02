@@ -61,6 +61,7 @@ public sealed record PluginInstallReceipt
         SourceUrl = SourceUrl,
         PackageId = PackageId,
         IsFreshInstall = pending?.PreviousVersion is null,
+        IsUninstallPending = pending?.IsUninstall == true && pending.Status == PluginInstallOperationStatus.PendingRestart,
         PendingSince = pending?.StagedAt,
         InstalledAt = InstalledAt,
         FailureReason = pending?.FailureReason ?? PluginInstallFailureReason.None,

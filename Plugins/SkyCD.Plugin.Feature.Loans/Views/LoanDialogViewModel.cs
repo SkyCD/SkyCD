@@ -43,13 +43,22 @@ public sealed partial class LoanDialogViewModel : ObservableObject
     public string SaveLabel => LocalizationService.Current.Get(editLoan is null ? LoansKeys.MarkLent : "core.ui.Save");
 
     [ObservableProperty] private IReadOnlyList<BorrowerDocument> borrowers = [];
-    [ObservableProperty] private IReadOnlyList<LoanHistoryRow> history = [];
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasHistory))]
+    [NotifyPropertyChangedFor(nameof(IsEmptyHistoryVisible))]
+    private IReadOnlyList<LoanHistoryRow> history = [];
     [ObservableProperty] private BorrowerDocument? selectedBorrower;
-    [ObservableProperty] private LoanHistoryRow? selectedLoan;
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(MarkReturnedCommand))]
+    private LoanHistoryRow? selectedLoan;
     [ObservableProperty] private string loanDate = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     [ObservableProperty] private string dueDate = string.Empty;
     [ObservableProperty] private string note = string.Empty;
     [ObservableProperty] private string error = string.Empty;
+
+    public bool HasHistory => !IsPopup && History.Count > 0;
+
+    public bool IsEmptyHistoryVisible => !IsPopup && History.Count == 0;
 
     [RelayCommand(CanExecute = nameof(CanManageBorrowers))]
     private async Task ManageBorrowersAsync()
@@ -88,7 +97,7 @@ public sealed partial class LoanDialogViewModel : ObservableObject
         SelectedLoan = null;
     });
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanMarkReturned))]
     private void MarkReturned() => Apply(() =>
     {
         if (SelectedLoan is not { IsActive: true } loan)
@@ -98,6 +107,8 @@ public sealed partial class LoanDialogViewModel : ObservableObject
 
         service.Return(entryId, loan.Id, DateOnly.FromDateTime(DateTime.Today));
     });
+
+    private bool CanMarkReturned() => SelectedLoan is { IsActive: true };
 
     private void Apply(Action action)
     {

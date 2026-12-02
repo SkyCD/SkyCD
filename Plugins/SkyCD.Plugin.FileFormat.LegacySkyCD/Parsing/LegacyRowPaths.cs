@@ -10,7 +10,8 @@ namespace SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 /// </summary>
 internal static class LegacyRowPaths
 {
-    public static List<LegacyRowEntry> Build(IEnumerable<Dictionary<string, object?>> rows)
+    public static List<LegacyRowEntry> Build(
+        IEnumerable<Dictionary<string, object?>> rows, bool omitCatalogLibraryRoot = false)
     {
         var list = rows.ToList();
         var byId = new Dictionary<string, Dictionary<string, object?>>(System.StringComparer.Ordinal);
@@ -29,6 +30,17 @@ internal static class LegacyRowPaths
         }
 
         var paths = new Dictionary<Dictionary<string, object?>, string>();
+        Dictionary<string, object?>? wrapper = null;
+        if (omitCatalogLibraryRoot && byId.TryGetValue("library", out var library) &&
+            ReadString(library, "parentId").Length == 0 &&
+            ReadString(library, "name") == "Library" &&
+            ReadString(library, "kind").Equals("folder", System.StringComparison.OrdinalIgnoreCase))
+        {
+            // The desktop importer recreates this root when opening any path-based catalog.
+            wrapper = library;
+            paths[wrapper] = string.Empty;
+        }
+
         string Resolve(Dictionary<string, object?> row)
         {
             var pending = new Stack<Dictionary<string, object?>>();
@@ -60,7 +72,7 @@ internal static class LegacyRowPaths
             while (pending.TryPop(out var child))
             {
                 var name = ReadString(child, "name").TrimEnd();
-                resolved = resolved.EndsWith('\\') ? resolved + name : $"{resolved}\\{name}";
+                resolved = resolved.Length == 0 || resolved.EndsWith('\\') ? resolved + name : $"{resolved}\\{name}";
                 paths[child] = resolved;
             }
 
@@ -70,6 +82,11 @@ internal static class LegacyRowPaths
         var result = new List<LegacyRowEntry>(list.Count);
         foreach (var row in list)
         {
+            if (ReferenceEquals(row, wrapper))
+            {
+                continue;
+            }
+
             var kind = ReadString(row, "kind");
             if (string.IsNullOrWhiteSpace(kind))
             {
