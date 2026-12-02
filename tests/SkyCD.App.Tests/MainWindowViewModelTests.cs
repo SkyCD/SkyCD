@@ -1688,7 +1688,7 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
-    public void MenuItems_WithShortcut_SetBothHotKeyAndInputGesture()
+    public void MenuItems_WithShortcut_DisplayGestureAndRegisterItUnlessWindowHandlesIt()
     {
         var vm = CreateViewModel();
 
@@ -1697,12 +1697,22 @@ public class MainWindowViewModelTests
             .ToList();
 
         Assert.NotEmpty(shortcutItems);
-        // The menu theme binds HotKey (registers the key binding) and InputGesture (renders the
-        // shortcut text); an item declaring only one of them either does nothing or shows nothing.
+        var treeCopy = Assert.Single(vm.TreeContextMenuItems, item => ReferenceEquals(item.Command, vm.CopyCommand));
+        var treePaste = Assert.Single(vm.TreeContextMenuItems, item => ReferenceEquals(item.Command, vm.PasteCommand));
+        Assert.Equal("Ctrl+C", treeCopy.InputGesture);
+        Assert.Equal("Ctrl+V", treePaste.InputGesture);
+        Assert.Null(treeCopy.HotKey);
+        Assert.Null(treePaste.HotKey);
+
+        // The window routes these two clipboard shortcuts according to focus.
         Assert.All(shortcutItems, item =>
         {
-            Assert.Equal(item.InputGesture, item.HotKey);
-            Assert.IsType<KeyGesture>(gestureConverter.Convert(item.HotKey, typeof(KeyGesture), null, CultureInfo.InvariantCulture));
+            if (!ReferenceEquals(item, treeCopy) && !ReferenceEquals(item, treePaste))
+            {
+                Assert.Equal(item.InputGesture, item.HotKey);
+            }
+
+            Assert.IsType<KeyGesture>(gestureConverter.Convert(item.InputGesture, typeof(KeyGesture), null, CultureInfo.InvariantCulture));
         });
     }
 
