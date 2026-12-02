@@ -110,7 +110,7 @@ public sealed class FileFormatCompatibilityTests
         }
 
         var reopened = Assert.Single(CatalogImportTests.Extract(payload));
-        Assert.True(bool.Parse(Assert.IsType<string>(reopened.Properties["CapturePaused"])));
+        Assert.True(Assert.IsType<bool>(reopened.Properties["CapturePaused"]));
         Assert.Equal("street & 1", reopened.Properties["SkyCD.Capture.SourceId"]);
     }
 
