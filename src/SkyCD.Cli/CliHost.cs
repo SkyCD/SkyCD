@@ -34,7 +34,8 @@ namespace SkyCD.Cli;
 
 public sealed class CliHost(
     TextWriter stdout,
-    TextWriter stderr)
+    TextWriter stderr,
+    IReadOnlyCollection<Assembly>? bundledAssemblies = null)
 {
     private sealed record SystemCommandNamespace(
         string BasePath,
@@ -136,6 +137,11 @@ public sealed class CliHost(
                     .GetAwaiter()
                     .GetResult();
                 var hostVersionProvider = ServiceProvider.Resolve<HostVersionProvider>();
+                foreach (var assembly in bundledAssemblies ?? [])
+                {
+                    pluginManager.RegisterBundledAssembly(assembly);
+                }
+
                 pluginManager.Discover(pluginPath ?? string.Empty, hostVersionProvider.Current);
                 ServiceProvider.ReregisterPluginsService();
                 ServiceProvider.Resolve<PluginConfigurationManager>().RefreshConsumers();

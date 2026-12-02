@@ -1,12 +1,18 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using System.Threading;
 
 namespace SkyCD.Cli;
 
 public static class CliEntryPoint
 {
-    public static CliRunResult TryRun(string[] args, TextWriter? stdout = null, TextWriter? stderr = null)
+    public static CliRunResult TryRun(
+        string[] args,
+        TextWriter? stdout = null,
+        TextWriter? stderr = null,
+        IReadOnlyCollection<Assembly>? bundledAssemblies = null)
     {
         using var cts = new CancellationTokenSource();
         ConsoleCancelEventHandler? handler = null;
@@ -21,7 +27,8 @@ public static class CliEntryPoint
         {
             var host = new CliHost(
                 stdout ?? System.Console.Out,
-                stderr ?? System.Console.Error);
+                stderr ?? System.Console.Error,
+                bundledAssemblies);
             return host.TryRunAsync(args, cts.Token).GetAwaiter().GetResult();
         }
         finally
