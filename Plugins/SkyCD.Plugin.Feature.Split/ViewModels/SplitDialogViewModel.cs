@@ -212,6 +212,35 @@ public sealed partial class SplitDialogViewModel : ObservableObject
         ValidationFailed?.Invoke(field);
     }
 
+    internal async Task ChooseOutputFolderAsync(Func<Task<(bool Selected, string? Path)>> chooseFolder)
+    {
+        try
+        {
+            var (selected, path) = await chooseFolder();
+            if (!selected)
+            {
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                ReportValidation(LocalizationService.Current.Get(SplitKeys.FolderPickerNotLocal), nameof(OutputFolder));
+                return;
+            }
+
+            OutputFolder = path;
+            ErrorText = string.Empty;
+        }
+        catch (OperationCanceledException)
+        {
+            // Canceling the picker leaves the current selection unchanged.
+        }
+        catch (Exception)
+        {
+            ReportValidation(LocalizationService.Current.Get(SplitKeys.FolderPickerUnavailable), nameof(OutputFolder));
+        }
+    }
+
     private bool TryBuildRequest(SplitFormatOption format, out SplitRequest request, out string failure, out string field)
     {
         request = null!;
