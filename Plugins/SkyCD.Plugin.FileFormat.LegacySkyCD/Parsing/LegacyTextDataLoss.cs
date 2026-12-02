@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using SkyCD.FileFormats;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
 using SkyCD.SDK.Capabilities.FileFormats;
 
@@ -12,6 +14,7 @@ internal static class LegacyTextDataLoss
         var fieldLosses = FileFormatDataLossAssessmentBuilder.AssessEntries(request,
             FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Size);
         var items = fieldLosses.ToList();
+        AddNameLoss(request, items);
         if (!preservesMediaKind)
         {
             var mediaEntries = request.Entries
@@ -50,4 +53,60 @@ internal static class LegacyTextDataLoss
 
         return new FileFormatDataLossAssessment(items);
     }
+
+    private static void AddNameLoss(FileFormatDataLossRequest request, List<FileFormatDataLossItem> items)
+    {
+        var formatId = request.FormatId.ToLowerInvariant();
+        var affected = 0;
+        string? sample = null;
+        foreach (var entry in request.Entries)
+        {
+            if (!LosesName(entry, formatId))
+            {
+                continue;
+            }
+
+            affected++;
+            sample ??= QuoteName(entry.Name);
+        }
+
+        if (affected > 0)
+        {
+            items.Add(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
+                LegacyPathLossNames.ReservedPathSyntax, affected, sample));
+        }
+    }
+
+    private static bool LosesName(FileFormatDataLossEntry entry, string formatId)
+    {
+        var name = entry.Name.AsSpan();
+        if ((formatId is "legacy-scd" or "legacy-scd-binary") && name.Contains('\0'))
+        {
+            // The SCD writers reject these paths instead of attempting a lossy write.
+            return false;
+        }
+
+        if (name.ContainsAny("/\\") || name.Trim().Length != name.Length)
+        {
+            return true;
+        }
+
+        if (formatId == "legacy-scd-binary")
+        {
+            // Binary nodes are length-prefixed. A line feed still breaks the size-prefix parser for a file.
+            return name.Contains('\n') && entry.Size >= 0 &&
+                !string.Equals(entry.Kind, "folder", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(entry.Kind, "media", StringComparison.OrdinalIgnoreCase);
+        }
+
+        return name.ContainsAny("\r\n");
+    }
+
+    private static string QuoteName(string name) =>
+        "\"" + name.Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("\"", "\\\"", StringComparison.Ordinal)
+            .Replace("\r", "\\r", StringComparison.Ordinal)
+            .Replace("\n", "\\n", StringComparison.Ordinal)
+            .Replace("\t", "\\t", StringComparison.Ordinal)
+            .Replace("\0", "\\0", StringComparison.Ordinal) + "\"";
 }

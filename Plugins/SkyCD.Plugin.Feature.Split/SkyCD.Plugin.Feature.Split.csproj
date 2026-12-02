@@ -9,6 +9,9 @@
         <Description>Splits the open catalog into numbered part catalogs written in a loaded file format.</Description>
     </PropertyGroup>
     <ItemGroup>
+        <Compile Include="..\Shared\FileFormatLoss\LegacyPathLossNames.cs" Link="Shared/FileFormatLoss/LegacyPathLossNames.cs" />
+    </ItemGroup>
+    <ItemGroup>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
         <ProjectReference Include="..\..\src\SkyCD.UI\SkyCD.UI.csproj"/>
     </ItemGroup>

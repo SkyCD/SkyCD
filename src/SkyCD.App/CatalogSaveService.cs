@@ -32,6 +32,18 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         CancellationToken cancellationToken = default,
         bool retryElevatedOnAccessDenied = false,
         string? selectedFormatId = null,
+        IReadOnlyList<TagDocument>? tagDefinitions = null) =>
+        await SaveWithFormatAsync(path, documents, catalogScopeItems, confirmLoss, cancellationToken,
+            retryElevatedOnAccessDenied, selectedFormatId, tagDefinitions) is not null;
+
+    internal async Task<string?> SaveWithFormatAsync(
+        string path,
+        IReadOnlyList<CatalogDocument> documents,
+        IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
+        Func<CatalogSavePreview, Task<bool>>? confirmLoss,
+        CancellationToken cancellationToken = default,
+        bool retryElevatedOnAccessDenied = false,
+        string? selectedFormatId = null,
         IReadOnlyList<TagDocument>? tagDefinitions = null)
     {
         var formatId = formats.ResolveCatalogSaveFormatId(path, selectedFormatId);
@@ -58,7 +70,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
                     ?.DisplayName ?? formatId;
                 if (!await confirmLoss(new CatalogSavePreview(displayName, loss)))
                 {
-                    return false;
+                    return null;
                 }
             }
         }
@@ -101,7 +113,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
             }
         }
 
-        return true;
+        return formatId;
     }
 
     public Task ExportAsync(

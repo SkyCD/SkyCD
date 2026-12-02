@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
@@ -14,15 +15,19 @@ public partial class ClassicToolbar
     private readonly TranslateTransform dragTransform = new();
     private IPointer? dragPointer;
     private Point dragStart;
-    private WrapPanel? sourceDock;
+    private Point gripOffset;
+    private ToolbarDockPanel? sourceDock;
     private IDisposable? dragTranslation;
     private IDisposable? toolbarLayer;
     private IDisposable? dockLayer;
 
-    public WrapPanel? TopDock { get; set; }
-    public WrapPanel? BottomDock { get; set; }
+    public ToolbarDockPanel? TopDock { get; set; }
+    public ToolbarDockPanel? BottomDock { get; set; }
 
-    public event Action<ClassicToolbar, WrapPanel, ClassicToolbar?>? DockDropped;
+    public int DockRow { get; set; }
+    public double DockOffset { get; set; }
+
+    public event Action<ClassicToolbar, ToolbarDockPanel, ClassicToolbar?>? DockDropped;
 
     private void InitializeDockDrag()
     {
@@ -41,7 +46,7 @@ public partial class ClassicToolbar
 
     private void OnGripPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (dragPointer is not null || Parent is not WrapPanel dock
+        if (dragPointer is not null || Parent is not ToolbarDockPanel dock
             || (dock != TopDock && dock != BottomDock) || TopLevel.GetTopLevel(this) is not { } root
             || e.GetCurrentPoint(root).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed)
         {
@@ -49,6 +54,7 @@ public partial class ClassicToolbar
         }
 
         dragStart = e.GetPosition(root);
+        gripOffset = e.GetPosition(this);
         sourceDock = dock;
         dragPointer = e.Pointer;
         e.Pointer.Capture(DragHandle);
@@ -82,11 +88,10 @@ public partial class ClassicToolbar
             && dock.TranslatePoint(Bounds.Position, root) is { } origin
             && target.Dock.TranslatePoint(default, root) is { } destination)
         {
-            var rowTop = destination.Y + target.RowTop;
-            if (Math.Abs(origin.Y + offset.Y - rowTop) <= Bounds.Height / 2)
-            {
-                dragTransform.Y = rowTop - origin.Y;
-            }
+            var (slot, height) = target.Dock.Preview(this, target.Index, target.Row, target.Offset);
+            var bottomShift = target.Dock == BottomDock ? target.Dock.Bounds.Height - height : 0;
+            dragTransform.X = destination.X + slot.X - origin.X;
+            dragTransform.Y = destination.Y + slot.Y + bottomShift - origin.Y;
         }
 
         e.Handled = true;
@@ -111,23 +116,25 @@ public partial class ClassicToolbar
         }
 
         var sourceIndex = source.Children.IndexOf(this);
-        var destinationIndex = drop.Before is null ? drop.Dock.Children.Count : drop.Dock.Children.IndexOf(drop.Before);
-        if (source == drop.Dock && sourceIndex < destinationIndex)
-        {
-            destinationIndex--;
-        }
-
-        if (source == drop.Dock && sourceIndex == destinationIndex)
+        if (source == drop.Dock && sourceIndex == drop.Index && DockRow == drop.Row && DockOffset == drop.Offset)
         {
             return;
         }
 
-        source.Children.RemoveAt(sourceIndex);
-        drop.Dock.Children.Insert(destinationIndex, this);
+        DockRow = drop.Row;
+        DockOffset = drop.Offset;
+        if (source != drop.Dock || sourceIndex != drop.Index)
+        {
+            source.Children.RemoveAt(sourceIndex);
+            drop.Dock.Children.Insert(drop.Index, this);
+        }
+
+        drop.Dock.InvalidateMeasure();
         DockDropped?.Invoke(this, drop.Dock, drop.Before);
     }
 
-    private (WrapPanel Dock, ClassicToolbar? Before, double RowTop)? GetDropTarget(TopLevel root, Point position)
+    private (ToolbarDockPanel Dock, int Index, ClassicToolbar? Before, int Row, double Offset)?
+        GetDropTarget(TopLevel root, Point position)
     {
         if (!new Rect(root.Bounds.Size).Contains(position)
             || TopDock is not { } top || BottomDock is not { } bottom
@@ -143,29 +150,31 @@ public partial class ClassicToolbar
             return null;
         }
 
-        // Use the nearest occupied row for preview, including drops after its last toolbar.
-        double? rowTop = null;
-        foreach (var child in dock.Children)
+        var peers = dock.Children.OfType<ClassicToolbar>().Where(toolbar => toolbar != this).ToList();
+        // Keep the bottom dock reachable above its first row and when the dock is empty.
+        var rowSlots = dock.Slots.Where(item => local.Y < item.Slot.Bottom)
+            .GroupBy(item => item.Slot.Top).FirstOrDefault();
+        ClassicToolbar? before = null;
+        int row;
+        if (rowSlots is null)
         {
-            if (child is not ClassicToolbar toolbar || toolbar == this)
+            row = peers.Count == 0 ? 0 : Math.Min(peers.Max(toolbar => toolbar.DockRow), int.MaxValue - 1) + 1;
+        }
+        else
+        {
+            var lastInRow = rowSlots.Last().Toolbar;
+            row = lastInRow.DockRow;
+            before = rowSlots.FirstOrDefault(item => item.Toolbar != this && local.X < item.Slot.Center.X).Toolbar;
+            if (before is null)
             {
-                continue;
+                before = dock.Slots.SkipWhile(item => item.Toolbar != lastInRow).Skip(1)
+                    .FirstOrDefault(item => item.Toolbar != this).Toolbar;
             }
-
-            if (local.Y < toolbar.Bounds.Top)
-            {
-                return (dock, toolbar, rowTop ?? toolbar.Bounds.Top);
-            }
-
-            if (local.Y < toolbar.Bounds.Bottom && local.X < toolbar.Bounds.Center.X)
-            {
-                return (dock, toolbar, toolbar.Bounds.Top);
-            }
-
-            rowTop = toolbar.Bounds.Top;
         }
 
-        return (dock, null, rowTop ?? (dock == bottom && dock.Children.Count == 0 ? -Bounds.Height : 0));
+        var index = before is null ? peers.Count : peers.IndexOf(before);
+        var offset = Math.Clamp(local.X - gripOffset.X, 0, Math.Max(0, dock.Bounds.Width - DesiredSize.Width));
+        return (dock, index, before, row, offset);
     }
 
     private void EndDockDrag()

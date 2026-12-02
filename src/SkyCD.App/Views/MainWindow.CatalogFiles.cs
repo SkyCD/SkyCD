@@ -204,7 +204,7 @@ public partial class MainWindow
         public async Task<bool> SaveCatalogAsync(MainWindowViewModel vm, bool saveAs = false)
         {
             var targetPath = saveAs ? null : vm.CurrentCatalogPath;
-            string? selectedFormatId = null;
+            var selectedFormatId = saveAs ? null : vm.CurrentCatalogFormatId;
             if (string.IsNullOrWhiteSpace(targetPath))
             {
                 var options = CatalogSavePicker.Create(
@@ -244,7 +244,7 @@ public partial class MainWindow
                     window.aiScanExclusionRepository.GetOrdered(),
                     window.repositoryManager.For<LocationDocument>().GetAll(),
                     window.pluginManager.GetCapabilities<ICatalogAuxiliaryDataProvider>());
-                var saved = await new CatalogSaveService(window.fileFormatManager).SaveAsync(
+                var savedFormatId = await new CatalogSaveService(window.fileFormatManager).SaveWithFormatAsync(
                     targetPath,
                     vm.GetAllCatalogEntries(),
                     scopeItems,
@@ -255,13 +255,13 @@ public partial class MainWindow
                     retryElevatedOnAccessDenied: true,
                     selectedFormatId: selectedFormatId,
                     tagDefinitions: tags);
-                if (!saved)
+                if (savedFormatId is null)
                 {
                     return false;
                 }
 
-                if (saveAs) vm.CompleteSaveCatalogAs(targetPath);
-                else vm.CompleteSaveCatalog(targetPath);
+                if (saveAs) vm.CompleteSaveCatalogAs(targetPath, savedFormatId);
+                else vm.CompleteSaveCatalog(targetPath, savedFormatId);
                 return true;
             }
             catch (CatalogSaveStagingException ex)

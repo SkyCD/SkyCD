@@ -15,6 +15,15 @@ public sealed class SplitEditorLayoutTests
     private static readonly XNamespace Avalonia = "https://github.com/avaloniaui";
 
     [Fact]
+    public void ProgressHasAnAccessibleName()
+    {
+        var root = ReadSplitEditor();
+        var progress = root.Descendants(Avalonia + "ProgressBar").Single();
+
+        Assert.Contains("UiKeys.Progress", progress.Attribute("AutomationProperties.Name")?.Value);
+    }
+
+    [Fact]
     public void TheFormIsEmbeddableContentNotAWindow()
     {
         var root = ReadSplitEditor();

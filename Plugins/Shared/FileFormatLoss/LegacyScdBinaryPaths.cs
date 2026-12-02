@@ -20,6 +20,11 @@ internal static class LegacyScdBinaryPaths
         foreach (var entry in entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (entry.Path.Contains('\0'))
+            {
+                throw new LegacyNullPathException();
+            }
+
             var segments = entry.Path.Split('\\', StringSplitOptions.RemoveEmptyEntries);
             var parentPath = string.Empty;
             var parentKey = string.Empty;

@@ -2,15 +2,13 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
-using Avalonia.Data;
 using Avalonia.Headless.XUnit;
-using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using SkyCD.App.Views;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.UI.Controls.Tree;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -27,20 +25,11 @@ public class TreeViewDeleteFocusTests
         var menuBar = new Menu();
         menuBar.Items.Add(new MenuItem { Header = "File" });
 
-        var treeView = new TreeView
+        var treeView = new CatalogTreeView
         {
-            ItemsSource = viewModel.TreeNodes,
-            ItemTemplate = new FuncTreeDataTemplate<BrowserTreeNode>(
-                (node, _) => new TextBlock { Text = node.Title },
-                node => node.Children)
+            Roots = viewModel.TreeNodes,
+            ItemTemplate = new FuncDataTemplate<BrowserTreeNode>((node, _) => new TextBlock { Text = node?.Title })
         };
-
-        // Mirrors MainWindow.axaml, where TreeViewItem.IsExpanded follows BrowserTreeNode.IsExpanded.
-        var expansionStyle = new Style(x => x.OfType<TreeViewItem>());
-        expansionStyle.Setters.Add(new Setter(
-            TreeViewItem.IsExpandedProperty,
-            new Binding(nameof(BrowserTreeNode.IsExpanded)) { Mode = BindingMode.TwoWay }));
-        treeView.Styles.Add(expansionStyle);
 
         var layout = new DockPanel();
         DockPanel.SetDock(menuBar, Dock.Top);
@@ -54,8 +43,8 @@ public class TreeViewDeleteFocusTests
         var rootNode = viewModel.TreeNodes.Single();
         var moviesNode = rootNode.Children.Single(node => node.Key == "movies");
         var musicNode = rootNode.Children.Single(node => node.Key == "music");
-        var moviesContainer = Assert.IsType<TreeViewItem>(TreeViewFocus.FindContainer(treeView, moviesNode));
-        var musicContainerBefore = Assert.IsType<TreeViewItem>(TreeViewFocus.FindContainer(treeView, musicNode));
+        var moviesContainer = Assert.IsType<CatalogTreeItem>(treeView.ContainerFromItem(moviesNode));
+        var musicContainerBefore = Assert.IsType<CatalogTreeItem>(treeView.ContainerFromItem(musicNode));
 
         moviesContainer.Focus();
         Dispatcher.UIThread.RunJobs();
@@ -68,15 +57,15 @@ public class TreeViewDeleteFocusTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal("music", viewModel.SelectedTreeNode?.Key);
-        Assert.Null(TreeViewFocus.FindContainer(treeView, moviesNode));
+        Assert.Null(treeView.ContainerFromItem(moviesNode));
         Assert.False(moviesContainer.IsAttachedToVisualTree());
 
         // The neighbour keeps the container it already had, which is what gives focus somewhere to land.
-        var musicContainerAfter = Assert.IsType<TreeViewItem>(TreeViewFocus.FindContainer(treeView, musicNode));
+        var musicContainerAfter = Assert.IsType<CatalogTreeItem>(treeView.ContainerFromItem(musicNode));
         Assert.Same(musicContainerBefore, musicContainerAfter);
 
         // This is what MainWindow.OnFocusTreeRequested does once the delete completes.
-        Assert.True(TreeViewFocus.FocusItem(treeView, viewModel.SelectedTreeNode));
+        treeView.FocusNode(viewModel.SelectedTreeNode);
         Dispatcher.UIThread.RunJobs();
 
         Assert.Same(musicContainerAfter, window.FocusManager?.GetFocusedElement());
