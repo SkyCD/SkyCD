@@ -26,10 +26,13 @@
             <Setter Property="MinWidth" Value="0" />
             <Setter Property="Padding" Value="0" />
         </Style>
+        <Style Selector="multiSelect|MultiSelectDropdown.grid-editor[IsIconPicker=true] Grid#DropdownFieldContent">
+            <Setter Property="MinHeight" Value="{DynamicResource SkyIconSize}" />
+        </Style>
     </UserControl.Styles>
     <Grid RowDefinitions="Auto">
         <Border Classes="dropdown-field">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
+            <Grid x:Name="DropdownFieldContent" ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
                 <TextBox x:Name="InlineSearchTextBox"
                          Background="Transparent"
                          BorderThickness="0"
@@ -42,13 +45,16 @@
                          GotFocus="OnInlineSearchTextBoxGotFocus"
                          LostFocus="OnInlineSearchTextBoxLostFocus" />
                 <ContentControl x:Name="SelectedIconPreview"
+                                Grid.ColumnSpan="2"
                                 IsVisible="False"
                                 IsHitTestVisible="False"
-                                HorizontalAlignment="Left"
+                                HorizontalAlignment="Center"
                                 VerticalAlignment="Center"
                                 ContentTemplate="{Binding ItemPreviewTemplate, ElementName=Root}"
                                 Content="{Binding SelectedIconKey, ElementName=Root}" />
-                <TextBlock Grid.Column="1"
+                <TextBlock x:Name="DropdownChevron"
+                           Grid.Column="1"
+                           Background="Transparent"
                            VerticalAlignment="Center"
                            Text="▾"
                            Foreground="{DynamicResource SkyDropdownChrome}"
