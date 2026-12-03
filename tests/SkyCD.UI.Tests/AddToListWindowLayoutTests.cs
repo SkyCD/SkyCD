@@ -657,32 +657,38 @@ public sealed class AddToListWindowLayoutTests
     }
 
     [AvaloniaFact]
-    public void SelectingProtocolDisplaysTheFormFromItsConnector()
+    public void SelectingProtocolShowsTheFieldsDeclaredByItsConnector()
     {
-        var customConnector = new CustomFormConnector();
+        var customConnector = new CustomFieldsConnector();
         var registry = new RemoteCatalogProviderRegistry([
             RemoteCatalogProviderRegistry.Default.Get("ftp"),
             customConnector,
         ]);
         using var fixture = ShowWindow(AddToListSourceMode.Internet, internetProviders: registry);
-        var host = fixture.Window.FindControl<ContentControl>("InternetConnectionForm")!;
+        var form = fixture.Root.GetVisualDescendants().OfType<RemoteConnectionForm>().Single();
+        bool ShowsLabel(string key) => form.GetVisualDescendants().OfType<TextBlock>()
+            .Any(label => label.IsEffectivelyVisible && label.Text == LocalizationService.Current.Get(key));
 
         fixture.ViewModel.InternetProtocol = "ftp";
-        Assert.IsType<RemoteConnectionForm>(host.Content);
+        Assert.True(ShowsLabel(UiKeys.TlsMode));
+        Assert.False(ShowsLabel(UiKeys.Domain));
 
         fixture.ViewModel.InternetProtocol = customConnector.Scheme;
-        Assert.Same(customConnector.Form, host.Content);
-        Assert.Same(fixture.ViewModel, customConnector.Form.DataContext);
+        Assert.False(ShowsLabel(UiKeys.TlsMode));
+        Assert.True(ShowsLabel(UiKeys.Domain));
+        fixture.ViewModel.InternetCredentials.Domain = "EXAMPLE";
+        Assert.Equal("EXAMPLE", fixture.ViewModel.CreateInternetScanOptions(null).Domain);
 
         fixture.ViewModel.InternetProtocol = "ftp";
-        Assert.IsType<RemoteConnectionForm>(host.Content);
+        Assert.True(ShowsLabel(UiKeys.TlsMode));
+        Assert.False(ShowsLabel(UiKeys.Domain));
+        Assert.Null(fixture.ViewModel.CreateInternetScanOptions(null).Domain);
     }
 
-    private sealed class CustomFormConnector : IRemoteCatalogConnector, IRemoteCatalogConnectionFormProvider
+    private sealed class CustomFieldsConnector : IRemoteCatalogConnector, IRemoteConnectionFieldsProvider
     {
         private readonly IRemoteCatalogConnector transport = RemoteCatalogProviderRegistry.Default.Get("webdav");
 
-        public TextBlock Form { get; } = new() { Text = "Custom connection settings" };
         public string Scheme => transport.Scheme;
         public int DefaultPort => transport.DefaultPort;
         public RemoteTlsMode DefaultTlsMode => transport.DefaultTlsMode;
@@ -696,11 +702,7 @@ public sealed class AddToListWindowLayoutTests
         public IRemoteCatalogSession Connect(RemoteLocation location, RemoteCredentials credentials, CancellationToken cancellationToken) =>
             transport.Connect(location, credentials, cancellationToken);
 
-        public Control CreateConnectionForm(AddToListDialogViewModel context)
-        {
-            Form.DataContext = context;
-            return Form;
-        }
+        public RemoteConnectionFields GetConnectionFields() => RemoteConnectionFields.AccountDomain;
     }
 
     [AvaloniaFact]

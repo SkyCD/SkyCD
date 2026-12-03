@@ -4,11 +4,9 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Presentation.Scanning;
-using SkyCD.Presentation.Views;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;
@@ -115,14 +113,6 @@ public partial class AddToListDialogViewModel
 
     public LoginDialogViewModel InternetCredentials { get; }
 
-    public Control? CreateInternetConnectionForm() =>
-        InternetProviders.Find(InternetProtocol) switch
-        {
-            IRemoteCatalogConnectionFormProvider provider => provider.CreateConnectionForm(this),
-            not null => new RemoteConnectionForm { DataContext = this },
-            _ => null,
-        };
-
     [ObservableProperty] private string internetProtocol;
 
     [ObservableProperty] private string internetHost = string.Empty;
@@ -135,7 +125,7 @@ public partial class AddToListDialogViewModel
 
     [ObservableProperty] private string internetPath = string.Empty;
 
-    public bool IsSmbInternetProtocol => InternetProtocol == "smb";
+    public bool UsesSharePath => InternetCredentials.UsesSharePath;
 
     public string SuggestedInternetPort => DefaultInternetPort.ToString(CultureInfo.InvariantCulture);
 
@@ -160,7 +150,7 @@ public partial class AddToListDialogViewModel
             authMethod: InternetCredentials.AuthMethod,
             keyFilePath: InternetCredentials.IsKeyAuthentication ? InternetCredentials.KeyFilePath : null,
             keyFilePassphrase: InternetCredentials.IsKeyAuthentication ? InternetCredentials.KeyFilePassphrase : null,
-            domain: IsSmbInternetProtocol ? InternetCredentials.Domain : null)
+            domain: InternetCredentials.HasAccountDomain ? InternetCredentials.Domain : null)
         {
             PreserveFileTransferPaths = true,
         };
@@ -246,7 +236,7 @@ public partial class AddToListDialogViewModel
         InternetCredentials.SetProtocol(InternetProviders.Find(value));
         OnPropertyChanged(nameof(SelectedInternetSource));
         OnPropertyChanged(nameof(SuggestedInternetPort));
-        OnPropertyChanged(nameof(IsSmbInternetProtocol));
+        OnPropertyChanged(nameof(UsesSharePath));
         UpdateInternetLocation();
     }
 
@@ -278,7 +268,7 @@ public partial class AddToListDialogViewModel
     [RelayCommand]
     private async Task CheckInternetHostKeyAsync()
     {
-        if (!IsSourceInternet || !InternetCredentials.IsSftp)
+        if (!IsSourceInternet || !InternetCredentials.HasSshHostKeyVerification)
         {
             return;
         }
@@ -296,7 +286,7 @@ public partial class AddToListDialogViewModel
     }
 
     private bool CanCheckInternetConnection() =>
-        IsSourceInternet && InternetProtocol != "sftp";
+        IsSourceInternet && !InternetCredentials.HasSshHostKeyVerification;
 
     [RelayCommand(CanExecute = nameof(CanCheckInternetConnection))]
     private async Task CheckInternetConnectionAsync(CancellationToken cancellationToken)
@@ -325,7 +315,8 @@ public partial class AddToListDialogViewModel
             {
                 var location = RemoteLocation.Parse(options.Address, InternetProviders);
                 var connector = InternetProviders.Get(location.Scheme);
-                var credentials = new RemoteCredentials(options.Username, options.Password, options.Anonymous, domain: options.Domain);
+                var credentials = new RemoteCredentials(options.Username, options.Password, options.Anonymous,
+                    options.AuthMethod, options.KeyFilePath, options.KeyFilePassphrase, options.Domain);
                 using var session = connector.Connect(location, credentials, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 session.ListDirectory(location.Path);
@@ -401,7 +392,7 @@ public partial class AddToListDialogViewModel
             yield return (ValidationTarget.InternetPort, LocalizationService.Current.Get(UiKeys.InvalidInternetPort));
         }
 
-        if (IsSmbInternetProtocol && (internetLocation?.Path ?? InternetPath.Trim()).Trim('/').Length == 0)
+        if (UsesSharePath && (internetLocation?.Path ?? InternetPath.Trim()).Trim('/').Length == 0)
         {
             yield return (ValidationTarget.InternetPath, LocalizationService.Current.Get(UiKeys.InternetShareRequired));
         }

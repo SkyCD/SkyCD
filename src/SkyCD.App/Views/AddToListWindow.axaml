@@ -8,6 +8,7 @@
         xmlns:avaloniaConverters="using:Avalonia.Data.Converters"
         xmlns:converters="using:SkyCD.App.Converters"
         xmlns:iconPacks="https://github.com/MahApps/IconPacks.Avalonia"
+        xmlns:remoteViews="clr-namespace:SkyCD.Presentation.Views;assembly=SkyCD.Presentation"
         xmlns:icons="using:SkyCD.App.Icons"
         x:Class="SkyCD.App.Views.AddToListWindow"
         x:DataType="vm:AddToListDialogViewModel"
@@ -337,7 +338,7 @@
                             <ProgressBar IsVisible="{Binding IsLoadingAccounts}"
                                          IsIndeterminate="True"
                                          AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PleaseWait}}" />
-                            <ContentControl x:Name="InternetConnectionForm"
+                            <remoteViews:RemoteConnectionForm
                                             IsVisible="{Binding IsSourceInternet}" />
 
                             <StackPanel IsVisible="{Binding IsSourceFromAccount}" Spacing="{DynamicResource SkySpaceSm}" VerticalAlignment="Top">

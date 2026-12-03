@@ -46,9 +46,9 @@
             </StackPanel>
         </Grid>
         <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-            <TextBlock IsVisible="{Binding !IsSmbInternetProtocol}"
+            <TextBlock IsVisible="{Binding !UsesSharePath}"
                        Text="{i18n:Translate {x:Static i18n:UiKeys.InternetPath}}" />
-            <TextBlock IsVisible="{Binding IsSmbInternetProtocol}"
+            <TextBlock IsVisible="{Binding UsesSharePath}"
                        Text="{i18n:Translate {x:Static i18n:UiKeys.InternetSharePath}}" />
             <Grid>
                 <TextBox Classes="source-field" Text="{Binding InternetPath}"
@@ -73,7 +73,7 @@
                            Text="{Binding InternetCredentialsValidationMessage}" />
             </Border>
         </Grid>
-        <StackPanel Spacing="{DynamicResource SkySpaceXxs}" IsVisible="{Binding !InternetCredentials.IsSftp}">
+        <StackPanel Spacing="{DynamicResource SkySpaceXxs}" IsVisible="{Binding !InternetCredentials.HasSshHostKeyVerification}">
             <Button HorizontalAlignment="Right" Classes="text-action source-field"
                     Content="{i18n:Translate {x:Static i18n:UiKeys.CheckHostKey}}"
                     Command="{Binding CheckInternetConnectionCommand}" />

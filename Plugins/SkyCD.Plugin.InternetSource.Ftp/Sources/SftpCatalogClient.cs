@@ -9,10 +9,8 @@ using Renci.SshNet.Common;
 using Renci.SshNet.Sftp;
 using SkyCD.Presentation.Operations;
 
-using Avalonia.Controls;
 using SkyCD.Presentation.Scanning;
-using SkyCD.Presentation.ViewModels;
-using SkyCD.Presentation.Views;
+using SkyCD.SDK.Capabilities.Sources;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 
@@ -22,7 +20,7 @@ namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 /// maps the negotiated state onto the catalog session contract and onto the SkyCD exception
 /// semantics, and enforces host-key trust through <see cref="SftpHostKeyService"/>.
 /// </summary>
-public sealed class SftpCatalogConnector : IRemoteCatalogConnector, IRemoteCatalogConnectionFormProvider, ISftpHostKeyProvider
+public sealed class SftpCatalogConnector : IRemoteCatalogConnector, IRemoteConnectionFieldsProvider, ISftpHostKeyProvider
 {
     private readonly SftpHostKeyService hostKeys;
 
@@ -76,8 +74,8 @@ public sealed class SftpCatalogConnector : IRemoteCatalogConnector, IRemoteCatal
 
     public SftpHostKeyService HostKeys => hostKeys;
 
-    public Control CreateConnectionForm(AddToListDialogViewModel context) =>
-        new RemoteConnectionForm { DataContext = context };
+    public RemoteConnectionFields GetConnectionFields() =>
+        RemoteConnectionFields.PrivateKeyAuthentication | RemoteConnectionFields.SshHostKeyVerification;
 
     public string Scheme => "sftp";
 
