@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using SkyCD.FileFormats;
 using SkyCD.SDK.Capabilities.FileFormats;
 
@@ -10,6 +11,12 @@ namespace SkyCD.UI.Localization;
 /// </summary>
 public static class CatalogDataLossText
 {
+    private const string OlderReaderCompatibility = "propertyNameOlderReaderCompatibility";
+    private const string OlderReaderCompatibilityUnchecked = "propertyNameOlderReaderCompatibilityUnchecked";
+
+    public static bool HasCompatibilityAdvisory(IReadOnlyList<FileFormatDataLossItem> items) =>
+        items.Any(item => item.Category == FileFormatDataLossCategories.Entries &&
+            item.Name is OlderReaderCompatibility or OlderReaderCompatibilityUnchecked);
     public static IReadOnlyList<string> BuildLines(IReadOnlyList<FileFormatDataLossItem> items)
     {
         var localization = LocalizationService.Current;
@@ -91,6 +98,8 @@ public static class CatalogDataLossText
             FileFormatDataLossFields.Status => localization.Get(UiKeys.DataLossFieldStatus),
             FileFormatDataLossFields.Properties => localization.Get(UiKeys.DataLossFieldProperties),
             "propertyNameCollisions" => localization.Get(UiKeys.DataLossFieldPropertyNameCollisions),
+            OlderReaderCompatibility => localization.Get(UiKeys.DataLossFieldPropertyNameOlderReaderCompatibility),
+            OlderReaderCompatibilityUnchecked => localization.Get(UiKeys.DataLossFieldPropertyNameOlderReaderCompatibilityUnchecked),
             _ => name
         };
     }

@@ -5,6 +5,7 @@ using System.Linq;
 using SkyCD.Core.UndoRedo;
 using SkyCD.Documents.Repository;
 using SkyCD.Documents;
+using SkyCD.Documents.Collections;
 
 namespace SkyCD.Presentation.UndoRedo
 {
@@ -93,6 +94,22 @@ namespace SkyCD.Presentation.UndoRedo
             if (propertyName == null) throw new ArgumentNullException(nameof(propertyName));
             if (Equals(oldValue, newValue)) return;
             _history.PushAction(new Actions.ChangePropertyAction(_catalogRepository, document.Id, propertyName, oldValue, newValue));
+        }
+
+        internal void RecordPropertyChanges(CatalogDocument document, PropertiesCollection previous)
+        {
+            var oldValues = previous.ToDictionary(property => property.Key, property => property.Value, StringComparer.Ordinal);
+            var newValues = document.Properties.ToDictionary(property => property.Key, property => property.Value, StringComparer.Ordinal);
+            foreach (var key in oldValues.Keys.Union(newValues.Keys, StringComparer.Ordinal))
+            {
+                var oldExists = oldValues.TryGetValue(key, out var oldValue);
+                var newExists = newValues.TryGetValue(key, out var newValue);
+                if (oldExists != newExists || !Equals(oldValue, newValue))
+                {
+                    _history.PushAction(new Actions.ChangePropertyAction(_catalogRepository, document.Id, key,
+                        oldExists, oldValue, newExists, newValue));
+                }
+            }
         }
 
         public void RecordTagsChange(CatalogDocument document, IReadOnlyList<string> oldTagIds, IReadOnlyList<string> newTagIds)

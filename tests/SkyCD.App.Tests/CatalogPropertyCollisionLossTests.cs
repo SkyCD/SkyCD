@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.PluginHost;
@@ -42,7 +43,7 @@ public sealed class CatalogPropertyCollisionLossTests
             var document = MakeDocument("one");
             var original = document.Properties.ToArray();
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(saveCulture);
-            var formats = new FileFormatManager([new JsonCatalogPlugin()]);
+            var formats = new FileFormatManager([new AlternateJsonWriter()]);
             var saver = new CatalogSaveService(formats);
 
             Assert.False(await saver.SaveAsync(path, [document], [], preview =>
@@ -71,6 +72,139 @@ public sealed class CatalogPropertyCollisionLossTests
     }
 
     [Fact]
+    public void ExhaustedOlderReaderBudgetReportsUnverifiedEntriesSeparatelyFromKnownConflicts()
+    {
+        var unverified = new CatalogDocument
+        {
+            Id = "unchecked",
+            Name = "Unchecked",
+            Properties = new PropertiesCollection(new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                ["Author"] = "value",
+                ["Publisher"] = "value"
+            })
+        };
+        var known = new CatalogDocument
+        {
+            Id = "known",
+            Name = "Known",
+            Properties = new PropertiesCollection(new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                ["Rating"] = "3",
+                ["rating"] = "4"
+            })
+        };
+
+        var exact = CatalogPropertyCollisionLoss.Assess([unverified, known],
+            preservesExactNames: true, comparisonsRemaining: 0);
+        Assert.Collection(exact, collision =>
+        {
+            Assert.Equal(CatalogPropertyCollisionLoss.OlderReaderField, collision.Name);
+            Assert.Equal(1, collision.AffectedCount);
+            Assert.Contains("Known", collision.Sample);
+        }, uncheckedEntries =>
+        {
+            Assert.Equal(CatalogPropertyCollisionLoss.OlderReaderUncheckedField, uncheckedEntries.Name);
+            Assert.Equal(1, uncheckedEntries.AffectedCount);
+            Assert.Null(uncheckedEntries.Sample);
+        });
+
+        var lossy = Assert.Single(CatalogPropertyCollisionLoss.Assess([unverified, known],
+            preservesExactNames: false, comparisonsRemaining: 0));
+        Assert.Equal(CatalogPropertyCollisionLoss.Field, lossy.Name);
+        Assert.Equal(1, lossy.AffectedCount);
+    }
+
+    [Fact]
+    public async Task ExactWriterWarnsWhenAnOlderReaderInAnotherCultureWouldMergePropertyNames()
+    {
+        using var workspace = new TestWorkspace();
+        var previousCulture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
+            const string dotlessI = "ı";
+            Assert.False(StringComparer.CurrentCultureIgnoreCase.Equals("I", dotlessI));
+            Assert.False(StringComparer.OrdinalIgnoreCase.Equals("I", dotlessI));
+            Assert.True(StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), true).Equals("I", dotlessI));
+
+            var document = new CatalogDocument
+            {
+                Id = "entry",
+                Name = "Report",
+                Properties = new PropertiesCollection(new Dictionary<string, object?>(StringComparer.Ordinal)
+                {
+                    ["I"] = "uppercase",
+                    [dotlessI] = "dotless"
+                })
+            };
+            var formats = new FileFormatManager([new JsonCatalogPlugin()]);
+            var savePath = workspace.GetPath("catalog.json");
+            var saveWarnings = 0;
+            Assert.True(await new CatalogSaveService(formats).SaveAsync(savePath, [document], [], preview =>
+            {
+                saveWarnings++;
+                return Confirm(preview.Items);
+            }, selectedFormatId: "skycd-json"));
+            Assert.Equal(1, saveWarnings);
+
+            using var database = new DatabaseManager();
+            using var connection = database.Connect("default", workspace.GetPath("source"));
+            var repositories = new RepositoryManager(database);
+            var source = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
+            source.Save(document.Id, document);
+            var state = new OpenCatalogState();
+            state.Attach(source);
+            var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
+                new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
+                repositories.For<PluginDocument>());
+            var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
+            var entries = await new CatalogApiAdapter(state).GetEntriesAsync();
+            var splitWarnings = 0;
+            var split = await new SplitPlanner(host).SplitAsync(entries, new SplitRequest
+            {
+                FormatId = "skycd-json",
+                SourceName = "catalog",
+                OutputFolder = workspace.GetPath("parts"),
+                FileNamePattern = "part {n}.json",
+                MaxEntriesPerPart = 1
+            }, preview =>
+            {
+                splitWarnings++;
+                return Confirm(preview.FormatLosses);
+            });
+            Assert.Equal(1, splitWarnings);
+
+            foreach (var path in new[] { savePath, Assert.Single(split.Parts).Path })
+            {
+                var documents = await new CatalogLoadService(formats).LoadWithFormatAsync(path,
+                    (payload, resolved, _) => Views.MainWindow.ExtractCatalogEntriesForFormat(payload, resolved,
+                        () => throw new InvalidOperationException("The exact writer should preserve both values.")),
+                    new Progress<int>());
+                var reopened = Assert.Single(documents).Properties;
+                Assert.Equal(2, reopened.Count);
+                Assert.Equal("uppercase", reopened["I"]);
+                Assert.Equal("dotless", reopened[dotlessI]);
+            }
+
+            static Task<bool> Confirm(IReadOnlyList<FileFormatDataLossItem> items)
+            {
+                var warning = Assert.Single(items);
+                Assert.Equal(CatalogPropertyCollisionLoss.OlderReaderField, warning.Name);
+                Assert.Equal(1, warning.AffectedCount);
+                Assert.Contains("Report", warning.Sample);
+                Assert.Contains("I", warning.Sample);
+                Assert.Contains(dotlessI, warning.Sample);
+                return Task.FromResult(true);
+            }
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previousCulture;
+        }
+    }
+
+    [Fact]
     public async Task Split_WarnsOnceAcrossAllPartsAndDoesNotMutateTheSource()
     {
         using var workspace = new TestWorkspace();
@@ -90,7 +224,7 @@ public sealed class CatalogPropertyCollisionLossTests
             var original = source.GetAll().ToDictionary(document => document.Id,
                 document => document.Properties.ToArray(), StringComparer.Ordinal);
             Assert.All(original.Values, values => Assert.Equal(2, values.Length));
-            var formats = new FileFormatManager([new JsonCatalogPlugin()]);
+            var formats = new FileFormatManager([new AlternateJsonWriter()]);
             var state = new OpenCatalogState();
             state.Attach(source);
             var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
@@ -168,6 +302,24 @@ public sealed class CatalogPropertyCollisionLossTests
         {
             CultureInfo.CurrentCulture = previousCulture;
         }
+    }
+
+    private sealed class AlternateJsonWriter : IFileFormatPluginCapability, IDataLossAwareFileFormatCapability
+    {
+        private readonly JsonCatalogPlugin writer = new();
+
+        public FileFormatDescriptor SupportedFormat => writer.SupportedFormat;
+
+        public bool PreservesCatalogScope => writer.PreservesCatalogScope;
+
+        public FileFormatDataLossAssessment AssessDataLoss(FileFormatDataLossRequest request) =>
+            writer.AssessDataLoss(request);
+
+        public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
+            CancellationToken cancellationToken = default) => writer.ReadAsync(request, cancellationToken);
+
+        public Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
+            CancellationToken cancellationToken = default) => writer.WriteAsync(request, cancellationToken);
     }
 
     private static CatalogDocument MakeDocument(string id) => new()
