@@ -43,15 +43,16 @@ internal sealed class MagixRemoteMetadataSource(string path, string directory, s
     }
 
     public static async Task<MagixRemoteMetadataSource?> DownloadAsync(CatalogDocument entry,
-        CancellationToken cancellationToken, Action? downloading = null)
+        CancellationToken cancellationToken, Action? downloading = null, HttpClient? client = null)
     {
         if (GetUri(entry) is not { } address)
         {
             return null;
         }
 
+        client ??= Client;
         using var head = new HttpRequestMessage(HttpMethod.Head, address);
-        using var headers = await Client.SendAsync(head, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+        using var headers = await client.SendAsync(head, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
             .ConfigureAwait(false);
         var mime = headers.Content.Headers.ContentType?.MediaType;
         var expected = FileMimeTypeResolver.FromExtension(System.IO.Path.GetExtension(entry.Name));
@@ -62,7 +63,7 @@ internal sealed class MagixRemoteMetadataSource(string path, string directory, s
         }
 
         downloading?.Invoke();
-        using var response = await Client.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+        using var response = await client.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
             .ConfigureAwait(false);
         if (!response.IsSuccessStatusCode ||
             !string.Equals(response.Content.Headers.ContentType?.MediaType, mime, StringComparison.OrdinalIgnoreCase))

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
@@ -24,20 +25,28 @@ public sealed class MediaMetadataService
     private readonly MediaExtractionScheduler scheduler;
     private readonly IndexWorkItemSequence? workItems;
     private readonly TimeProvider timeProvider;
+    private readonly HttpClient? remoteClient;
 
     public MediaMetadataService(MediaExtensionManager manager, IMediaCacheStore store, TimeProvider? timeProvider = null,
         IndexWorkItemSequence? workItems = null)
+        : this(manager, store, timeProvider, workItems, remoteClient: null)
+    {
+    }
+
+    internal MediaMetadataService(MediaExtensionManager manager, IMediaCacheStore store, TimeProvider? timeProvider,
+        IndexWorkItemSequence? workItems, HttpClient? remoteClient)
     {
         this.manager = manager ?? throw new ArgumentNullException(nameof(manager));
         scheduler = new MediaExtractionScheduler(manager, store, timeProvider);
         this.timeProvider = timeProvider ?? TimeProvider.System;
         this.workItems = workItems;
+        this.remoteClient = remoteClient;
     }
 
     /// <summary>
-    /// True when a scan can collect metadata, index-time previews, or contributed entries.
+    /// True when a scan can collect metadata, previews, or contributed entries.
     /// </summary>
-    public bool CanCollect => manager.HasMetadataProviders || manager.HasIndexingPreviewProviders ||
+    public bool CanCollect => manager.HasMetadataProviders || manager.HasStandardPreviewProviders ||
                               workItems is { HasWorkItemProviders: true };
 
     public async Task<MediaMetadataOutcome> CollectAsync(
@@ -61,7 +70,7 @@ public sealed class MediaMetadataService
 
         using var download = inspectDownload
             ? await MagixRemoteMetadataSource.DownloadAsync(entry, cancellationToken,
-                () => ReportDownloadProgress(UiKeys.DownloadingForInspection)).ConfigureAwait(false)
+                () => ReportDownloadProgress(UiKeys.DownloadingForInspection), remoteClient).ConfigureAwait(false)
             : null;
         if (download is not null)
         {
@@ -109,7 +118,7 @@ public sealed class MediaMetadataService
         MediaMetadataOutcome? failure = null;
         var pending = thumbnailProgress is null ? null : new FirstThumbnailForwarder(thumbnailProgress);
         var name = entry.Name ?? Path.GetFileName(path);
-        foreach (var selection in new[] { MediaProviderSelection.StandardMetadata, MediaProviderSelection.OptInMetadata })
+        foreach (var selection in new[] { MediaProviderSelection.Standard, MediaProviderSelection.OptInMetadata })
         {
             var request = MediaExtractionRequest.ForCatalogEntry(
                 entry, token => OpenReadAsync(path, token), catalog, batchId: batchId, providerSelection: selection,
