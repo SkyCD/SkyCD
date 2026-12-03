@@ -16,7 +16,7 @@ namespace SkyCD.App.Views;
 public partial class MainWindow
 {
     private const double InternetFileDragThreshold = 6;
-    private (PointerPressedEventArgs Press, Point Origin, InternetSourceFile File)? pendingInternetFileDrag;
+    private (PointerPressedEventArgs Press, Point Origin, string FileId)? pendingInternetFileDrag;
     private bool internetFileDragActive;
 
     private void InitializeInternetFileDrag()
@@ -34,12 +34,12 @@ public partial class MainWindow
             e.GetCurrentPoint(this).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed ||
             e.Source is not Visual source || FindAncestor<TextBox>(source) is not null ||
             FindAncestor<ListBoxItem>(source)?.DataContext is not CatalogDocument document ||
-            subscribedViewModel?.GetInternetSourceFile(document.Id) is not { } file)
+            subscribedViewModel?.GetInternetSourceFile(document.Id) is null)
         {
             return;
         }
 
-        pendingInternetFileDrag = (e, e.GetPosition(this), file);
+        pendingInternetFileDrag = (e, e.GetPosition(this), document.Id);
     }
 
     private async void OnInternetFilePointerMoved(object? sender, PointerEventArgs e)
@@ -62,44 +62,55 @@ public partial class MainWindow
         }
 
         pendingInternetFileDrag = null;
+        if (subscribedViewModel?.GetInternetSourceFile(drag.FileId) is not { } file)
+        {
+            return;
+        }
+
         e.Handled = true;
         await RunUiActionAsync(async () =>
         {
             internetFileDragActive = true;
             try
             {
-                if (OperatingSystem.IsWindows())
+                var canDrop = file.CanDrop;
+                if (OperatingSystem.IsLinux() && TryGetPlatformHandle()?.HandleDescriptor == "XID")
                 {
-                    if (!WindowsVirtualFileDrag.IsValidName(drag.File.Name))
+                    if (canDrop && !LinuxDirectSaveDrag.IsValidName(file.Name))
+                    {
+                        throw new IOException(LocalizationService.Current.Get(UiKeys.InternetFileInvalidName));
+                    }
+
+                    e.Pointer.Capture(null);
+                    await new LinuxDirectSaveDrag(file.Name, canDrop ? path => SaveDroppedFileAsync(file, path) : null)
+                        .RunAsync(PlatformImpl);
+                }
+                else if (!canDrop)
+                {
+                    await DragDrop.DoDragDropAsync(drag.Press, new DataTransfer(), DragDropEffects.None);
+                }
+                else if (OperatingSystem.IsWindows())
+                {
+                    if (!WindowsVirtualFileDrag.IsValidName(file.Name))
                     {
                         throw new IOException(LocalizationService.Current.Get(UiKeys.InternetFileInvalidName));
                     }
 
                     e.Pointer.Capture(null);
                     using var windowsDrag = new WindowsVirtualFileDrag(
-                        drag.File.Name, path => DownloadDroppedFileAsync(drag.File, path));
+                        file.Name, path => DownloadDroppedFileAsync(file, path));
                     windowsDrag.Run();
-                }
-                else if (OperatingSystem.IsLinux() && TryGetPlatformHandle()?.HandleDescriptor == "XID")
-                {
-                    if (!LinuxDirectSaveDrag.IsValidName(drag.File.Name))
-                    {
-                        throw new IOException(LocalizationService.Current.Get(UiKeys.InternetFileInvalidName));
-                    }
-
-                    e.Pointer.Capture(null);
-                    await new LinuxDirectSaveDrag(drag.File.Name, path => SaveDroppedFileAsync(drag.File, path)).RunAsync(PlatformImpl);
                 }
                 else if (OperatingSystem.IsMacOS() &&
                          TryGetPlatformHandle() is { HandleDescriptor: "NSWindow" } window)
                 {
-                    if (!MacFilePromiseDrag.IsValidName(drag.File.Name))
+                    if (!MacFilePromiseDrag.IsValidName(file.Name))
                     {
                         throw new IOException(LocalizationService.Current.Get(UiKeys.InternetFileInvalidName));
                     }
 
                     e.Pointer.Capture(null);
-                    await new MacFilePromiseDrag(drag.File.Name, path => SaveDroppedFileAsync(drag.File, path),
+                    await new MacFilePromiseDrag(file.Name, path => SaveDroppedFileAsync(file, path),
                         error => _ = RunUiActionAsync(() => Task.FromException(error))).RunAsync(window.Handle);
                 }
                 else

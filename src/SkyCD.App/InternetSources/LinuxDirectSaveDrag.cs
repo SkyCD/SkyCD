@@ -10,7 +10,7 @@ using SkyCD.UI.Localization;
 namespace SkyCD.App.InternetSources;
 
 /// <summary>Offers XDS through GTK's X11 drag source and cursor handling.</summary>
-internal sealed class LinuxDirectSaveDrag(string fileName, Func<string, Task> save)
+internal sealed class LinuxDirectSaveDrag(string fileName, Func<string, Task>? save)
 {
     private const uint Copy = 1 << 1;
     private const int ConnectAfter = 1;
@@ -82,7 +82,7 @@ internal sealed class LinuxDirectSaveDrag(string fileName, Func<string, Task> sa
         DataGet onData = (_, context, selection, info, _, _) =>
         {
             var result = (byte)'E';
-            if (isDrop && !attempted && info == TargetDataId)
+            if (save is not null && isDrop && !attempted && info == TargetDataId)
             {
                 attempted = true;
                 try
@@ -140,9 +140,13 @@ internal sealed class LinuxDirectSaveDrag(string fileName, Func<string, Task> sa
             gtk_widget_realize(widget);
             g_signal_connect_data(widget, "drag-end", onEnd, IntPtr.Zero, IntPtr.Zero, 0);
             g_signal_connect_data(widget, "drag-data-get", onData, IntPtr.Zero, IntPtr.Zero, 0);
-            gtk_target_list_add(targets, directSave, 0, TargetDataId);
+            if (save is not null)
+            {
+                gtk_target_list_add(targets, directSave, 0, TargetDataId);
+            }
+
             ReleaseAvaloniaPointerGrab(avaloniaWindow);
-            var context = gtk_drag_begin_with_coordinates(widget, targets, Copy, 1, IntPtr.Zero, -1, -1);
+            var context = gtk_drag_begin_with_coordinates(widget, targets, save is null ? 0 : Copy, 1, IntPtr.Zero, -1, -1);
             if (context == IntPtr.Zero)
             {
                 throw Unavailable();
@@ -151,8 +155,12 @@ internal sealed class LinuxDirectSaveDrag(string fileName, Func<string, Task> sa
             g_signal_connect_data(context, "drop-performed", onDrop, IntPtr.Zero, IntPtr.Zero, 0);
             g_signal_connect_data(context, "action-changed", onActionChanged, IntPtr.Zero, IntPtr.Zero, ConnectAfter);
             SetNoDropCursor(context, noDropCursor);
-            var name = Encoding.UTF8.GetBytes(fileName);
-            gdk_property_change(gdk_drag_context_get_source_window(context), directSave, text, 8, 0, name, name.Length);
+            if (save is not null)
+            {
+                var name = Encoding.UTF8.GetBytes(fileName);
+                gdk_property_change(gdk_drag_context_get_source_window(context), directSave, text, 8, 0, name, name.Length);
+            }
+
             gdk_display_flush(display);
             timer.Start();
             await ended.Task;
