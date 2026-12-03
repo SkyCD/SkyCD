@@ -1918,36 +1918,46 @@
                                 <TextBlock DockPanel.Dock="Top"
                                            Text="{i18n:Translate {x:Static i18n:UiKeys.ToolbarCommands}}"
                                            Margin="{DynamicResource SkyGapBottomXs}" />
-                                <ListBox x:Name="ToolbarCommandsList"
-                                         ItemsSource="{Binding Toolbar.AvailableCommands}"
-                                         SelectedItem="{Binding Toolbar.SelectedCommand}"
-                                         DoubleTapped="OnToolbarCommandDoubleTapped">
-                                    <ListBox.Styles>
-                                        <Style Selector="ListBoxItem">
-                                            <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Label}" />
-                                        </Style>
-                                    </ListBox.Styles>
-                                    <ListBox.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:ToolbarCommandChoiceViewModel">
-                                            <!-- Every command carries an icon (issue #933); it shares the toolbar slot. -->
-                                            <Grid ColumnDefinitions="Auto,*"
-                                                  ColumnSpacing="{DynamicResource SkySpaceXs}"
-                                                  Margin="{DynamicResource SkyGapYXxs}">
-                                                <Image Width="{DynamicResource SkyIconSize}"
-                                                       Height="{DynamicResource SkyIconSize}"
-                                                       Source="{Binding IconPath, Converter={StaticResource ToolbarIconConverter}}"
-                                                       Stretch="Uniform"
-                                                       VerticalAlignment="Top" />
-                                                <StackPanel Grid.Column="1">
-                                                    <TextBlock Text="{Binding Label}" />
-                                                    <TextBlock Text="{Binding Category}"
-                                                               FontSize="{DynamicResource SkyFontCaption}"
-                                                               Opacity="0.65" />
-                                                </StackPanel>
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ListBox.ItemTemplate>
-                                </ListBox>
+                                <Grid>
+                                    <ListBox x:Name="ToolbarCommandsList"
+                                             ItemsSource="{Binding Toolbar.AvailableCommands}"
+                                             SelectedItem="{Binding Toolbar.SelectedCommand}"
+                                             DoubleTapped="OnToolbarCommandDoubleTapped">
+                                        <ListBox.Styles>
+                                            <Style Selector="ListBoxItem">
+                                                <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Label}" />
+                                            </Style>
+                                        </ListBox.Styles>
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:ToolbarCommandChoiceViewModel">
+                                                <!-- Every command carries an icon (issue #933); it shares the toolbar slot. -->
+                                                <Grid ColumnDefinitions="Auto,*"
+                                                      ColumnSpacing="{DynamicResource SkySpaceXs}"
+                                                      Margin="{DynamicResource SkyGapYXxs}">
+                                                    <Image Width="{DynamicResource SkyIconSize}"
+                                                           Height="{DynamicResource SkyIconSize}"
+                                                           Source="{Binding IconPath, Converter={StaticResource ToolbarIconConverter}}"
+                                                           Stretch="Uniform"
+                                                           VerticalAlignment="Top" />
+                                                    <StackPanel Grid.Column="1">
+                                                        <TextBlock Text="{Binding Label}" />
+                                                        <TextBlock Text="{Binding Category}"
+                                                                   FontSize="{DynamicResource SkyFontCaption}"
+                                                                   Opacity="0.65" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <Border x:Name="ToolbarRemovalMarker" IsVisible="False" IsHitTestVisible="False"
+                                            BorderBrush="{DynamicResource ThemeAccentBrush}"
+                                            BorderThickness="{DynamicResource SkyInsetXxs}">
+                                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.RemoveToolbarButton}}"
+                                                   Background="{DynamicResource ThemeBackgroundBrush}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                                                   Margin="{DynamicResource SkyInsetXs}" />
+                                    </Border>
+                                </Grid>
                             </DockPanel>
 
                             <StackPanel Grid.Column="1"
@@ -2001,40 +2011,47 @@
                                 <TextBlock DockPanel.Dock="Top"
                                            Text="{i18n:Translate {x:Static i18n:UiKeys.ToolbarButtons}}"
                                            Margin="{DynamicResource SkyGapBottomXs}" />
-                                <ListBox x:Name="ToolbarLayoutList"
-                                         ItemsSource="{Binding Toolbar.SelectedItems}"
-                                         SelectedItem="{Binding Toolbar.SelectedItem}">
-                                    <ListBox.Styles>
-                                        <Style Selector="ListBoxItem">
-                                            <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Label}" />
-                                        </Style>
-                                    </ListBox.Styles>
-                                    <ListBox.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:ToolbarEntryViewModel">
-                                            <Grid Margin="{DynamicResource SkyInsetXxs}"
-                                                  ColumnDefinitions="Auto,*"
-                                                  ColumnSpacing="{DynamicResource SkySpaceXs}">
-                                                <!-- A separator keeps its plain line: its IconPath is null, so no image resolves and the line spans the row. -->
-                                                <Image Width="{DynamicResource SkyIconSize}"
-                                                       Height="{DynamicResource SkyIconSize}"
-                                                       Source="{Binding IconPath, Converter={StaticResource ToolbarIconConverter}}"
-                                                       IsVisible="{Binding !IsSeparator}"
-                                                       Stretch="Uniform"
-                                                       VerticalAlignment="Center" />
-                                                <TextBlock Grid.Column="1"
-                                                           Text="{Binding Label}"
+                                <Grid>
+                                    <ListBox x:Name="ToolbarLayoutList"
+                                             ItemsSource="{Binding Toolbar.SelectedItems}"
+                                             SelectedItem="{Binding Toolbar.SelectedItem}">
+                                        <ListBox.Styles>
+                                            <Style Selector="ListBoxItem">
+                                                <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Label}" />
+                                            </Style>
+                                        </ListBox.Styles>
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:ToolbarEntryViewModel">
+                                                <Grid Margin="{DynamicResource SkyInsetXxs}"
+                                                      ColumnDefinitions="Auto,*"
+                                                      ColumnSpacing="{DynamicResource SkySpaceXs}">
+                                                    <!-- A separator keeps its plain line: its IconPath is null, so no image resolves and the line spans the row. -->
+                                                    <Image Width="{DynamicResource SkyIconSize}"
+                                                           Height="{DynamicResource SkyIconSize}"
+                                                           Source="{Binding IconPath, Converter={StaticResource ToolbarIconConverter}}"
                                                            IsVisible="{Binding !IsSeparator}"
+                                                           Stretch="Uniform"
                                                            VerticalAlignment="Center" />
-                                                <Border Grid.Column="0"
-                                                        Grid.ColumnSpan="2"
-                                                        Height="1"
-                                                        Background="{DynamicResource ThemeBorderMidBrush}"
-                                                        IsVisible="{Binding IsSeparator}"
-                                                        VerticalAlignment="Center" />
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ListBox.ItemTemplate>
-                                </ListBox>
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="{Binding Label}"
+                                                               IsVisible="{Binding !IsSeparator}"
+                                                               VerticalAlignment="Center" />
+                                                    <Border Grid.Column="0"
+                                                            Grid.ColumnSpan="2"
+                                                            Height="1"
+                                                            Background="{DynamicResource ThemeBorderMidBrush}"
+                                                            IsVisible="{Binding IsSeparator}"
+                                                            VerticalAlignment="Center" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <Canvas IsHitTestVisible="False" ClipToBounds="True">
+                                        <Border x:Name="ToolbarInsertionMarker" IsVisible="False"
+                                                Height="{DynamicResource SkySpaceXxs}"
+                                                Background="{DynamicResource ThemeAccentBrush}" />
+                                    </Canvas>
+                                </Grid>
                             </DockPanel>
                         </Grid>
                     </Grid>

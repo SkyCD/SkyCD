@@ -160,6 +160,86 @@ public sealed class OptionsReorderSelectionTests
         }
     }
 
+    [AvaloniaFact]
+    public void ToolbarDragInsertsMovesRemovesAndSavesTheLayout()
+    {
+        using var vm = new OptionsDialogViewModel(["English"]);
+        var toolbar = new ToolbarCustomizationViewModel(
+            [Command("find"), Command("open"), Command("refresh")],
+            [ToolbarItemDocument.Command("find"), ToolbarItemDocument.Separator()]);
+        vm.SetToolbarCustomization([new ToolbarCustomizationTarget("main", "Main", toolbar)], "main");
+        SelectCategory(vm, "toolbar");
+        ToolbarLayoutAppliedEventArgs? saved = null;
+        vm.ToolbarLayoutApplied += (_, args) => saved = args;
+        var window = new OptionsWindow { DataContext = vm };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var commands = FindList(window, toolbar.AvailableCommands);
+            var layout = FindList(window, toolbar.SelectedItems);
+            var insertion = window.FindControl<Border>("ToolbarInsertionMarker")!;
+            var removal = window.FindControl<Border>("ToolbarRemovalMarker")!;
+            var open = ListRowPoint(commands, 1, window, 0.5);
+            var beforeFirst = ListRowPoint(layout, 0, window, 0.25);
+
+            window.MouseDown(open, MouseButton.Left);
+            window.MouseMove(beforeFirst, RawInputModifiers.LeftMouseButton);
+            Assert.True(insertion.IsVisible);
+            Assert.Equal(2, toolbar.SelectedItems.Count);
+            window.MouseUp(beforeFirst, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("open", toolbar.SelectedItems[0].CommandId);
+            Assert.Equal(3, toolbar.AvailableCommands.Count);
+            Assert.True(toolbar.AvailableCommands[1].IsInToolbar);
+            Assert.False(insertion.IsVisible);
+
+            var afterLast = ListRowPoint(layout, 2, window, 0.75);
+            window.MouseDown(ListRowPoint(layout, 0, window, 0.5), MouseButton.Left);
+            window.MouseMove(afterLast, RawInputModifiers.LeftMouseButton);
+            Assert.True(insertion.IsVisible);
+            window.MouseUp(afterLast, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("open", toolbar.SelectedItems[^1].CommandId);
+            Assert.Same(toolbar.SelectedItems[^1], layout.SelectedItem);
+
+            var find = ListRowPoint(layout, 0, window, 0.5);
+            window.MouseDown(find, MouseButton.Left);
+            window.MouseMove(open, RawInputModifiers.LeftMouseButton);
+            Assert.True(removal.IsVisible);
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            window.MouseUp(open, MouseButton.Left);
+            Assert.False(removal.IsVisible);
+            Assert.Equal("find", toolbar.SelectedItems[0].CommandId);
+
+            var outside = new Point((open.X + find.X) / 2, find.Y);
+            window.MouseDown(find, MouseButton.Left);
+            window.MouseMove(outside, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(outside, MouseButton.Left);
+            Assert.Equal("find", toolbar.SelectedItems[0].CommandId);
+
+            window.MouseDown(find, MouseButton.Left);
+            window.MouseMove(open, RawInputModifiers.LeftMouseButton);
+            Assert.True(removal.IsVisible);
+            window.MouseUp(open, MouseButton.Left);
+            Assert.False(removal.IsVisible);
+            Assert.False(toolbar.AvailableCommands[0].IsInToolbar);
+            Assert.True(toolbar.SelectedItems[0].IsSeparator);
+
+            vm.ConfirmCommand.Execute(null);
+            Assert.Collection(Assert.IsType<ToolbarLayoutAppliedEventArgs>(saved).Layouts["main"],
+                item => Assert.Equal(ToolbarItemDocument.SeparatorKind, item.Kind),
+                item => Assert.Equal("open", item.CommandId));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private static Point ListRowPoint(ListBox list, int index, Window window, double fraction) =>
+        RowPoint(Assert.IsType<ListBoxItem>(list.ContainerFromIndex(index)), window, fraction);
+
     private static ToolbarCommandDescriptor Command(string id) =>
         new() { Id = id, Label = id, Category = "Catalog", Command = new RelayCommand(() => { }) };
 
