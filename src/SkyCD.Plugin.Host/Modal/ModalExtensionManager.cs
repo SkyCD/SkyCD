@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using SkyCD.SDK.Capabilities.Modal;
 using SkyCD.Plugin.Host.Exceptions;
 using SkyCD.SDK.Plugins;
@@ -13,7 +14,8 @@ namespace SkyCD.Plugin.Host.Modal;
 /// <summary>
 /// Host facade for plugin modal registration and guarded modal execution.
 /// </summary>
-public sealed class ModalExtensionManager(IEnumerable<IModalPluginCapability> modalCapabilities)
+public sealed class ModalExtensionManager(IEnumerable<IModalPluginCapability> modalCapabilities,
+    ILogger<ModalExtensionManager>? logger = null)
 {
     private readonly IReadOnlyList<ModalBinding> _bindings = modalCapabilities
         .Distinct<IModalPluginCapability>(ReferenceEqualityComparer.Instance)
@@ -58,6 +60,7 @@ public sealed class ModalExtensionManager(IEnumerable<IModalPluginCapability> mo
         var permissionError = ValidatePermissions(modal, request.GrantedPermissions);
         if (permissionError is not null)
         {
+            logger?.LogWarning("Plugin modal {ModalId} did not complete because permission check failed.", modal.ModalId);
             return new ModalOpenResult
             {
                 Success = false,
@@ -68,6 +71,7 @@ public sealed class ModalExtensionManager(IEnumerable<IModalPluginCapability> mo
         var inputError = ValidatePayload("Input", modal.InputContract, request.Input);
         if (inputError is not null)
         {
+            logger?.LogWarning("Plugin modal {ModalId} did not complete because input validation failed.", modal.ModalId);
             return new ModalOpenResult
             {
                 Success = false,
@@ -82,6 +86,7 @@ public sealed class ModalExtensionManager(IEnumerable<IModalPluginCapability> mo
         var addedToActive = _activeModalIds.TryAdd(modal.ModalId, 0);
         if (!addedToActive && !modal.AllowReentry)
         {
+            logger?.LogWarning("Plugin modal {ModalId} did not complete because already active.", modal.ModalId);
             return new ModalOpenResult
             {
                 Success = false,
@@ -98,6 +103,8 @@ public sealed class ModalExtensionManager(IEnumerable<IModalPluginCapability> mo
                 linkedCts.Token.ThrowIfCancellationRequested();
             }
 
+            logger?.LogInformation("Opening plugin modal {ModalId} from {PluginType}.",
+                modal.ModalId, resolved.Capability.GetType().FullName);
             ModalOpenResult result;
             try
             {
@@ -118,7 +125,7 @@ public sealed class ModalExtensionManager(IEnumerable<IModalPluginCapability> mo
                 {
                     PluginFailure.Publish(resolved.Capability.GetType(), "modal", exception);
                 }
-                return CreateCancellationResult(modal.ModalId, timeoutCts.IsCancellationRequested);
+                return LogCancellation();
             }
             catch (Exception exception)
             {
@@ -132,6 +139,7 @@ public sealed class ModalExtensionManager(IEnumerable<IModalPluginCapability> mo
 
             if (result.Canceled)
             {
+                logger?.LogInformation("Plugin modal {ModalId} was canceled.", modal.ModalId);
                 return result;
             }
 
@@ -144,6 +152,7 @@ public sealed class ModalExtensionManager(IEnumerable<IModalPluginCapability> mo
             var outputError = ValidatePayload("Output", modal.OutputContract, result.Output);
             if (outputError is not null)
             {
+                logger?.LogWarning("Plugin modal {ModalId} did not complete because output validation failed.", modal.ModalId);
                 return new ModalOpenResult
                 {
                     Success = false,
@@ -151,11 +160,12 @@ public sealed class ModalExtensionManager(IEnumerable<IModalPluginCapability> mo
                 };
             }
 
+            logger?.LogInformation("Plugin modal {ModalId} completed.", modal.ModalId);
             return result;
         }
         catch (OperationCanceledException) when (linkedCts.IsCancellationRequested)
         {
-            return CreateCancellationResult(modal.ModalId, timeoutCts.IsCancellationRequested);
+            return LogCancellation();
         }
         finally
         {
@@ -168,6 +178,13 @@ public sealed class ModalExtensionManager(IEnumerable<IModalPluginCapability> mo
             {
                 _blockingModalGate.Release();
             }
+        }
+        ModalOpenResult LogCancellation()
+        {
+            var timedOut = timeoutCts.IsCancellationRequested;
+            logger?.Log(timedOut ? LogLevel.Warning : LogLevel.Information,
+                "Plugin modal {ModalId} was interrupted (timeout: {TimedOut}).", modal.ModalId, timedOut);
+            return CreateCancellationResult(modal.ModalId, timedOut);
         }
     }
 
