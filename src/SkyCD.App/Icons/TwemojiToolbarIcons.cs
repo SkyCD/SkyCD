@@ -79,7 +79,7 @@ internal static class TwemojiToolbarIcons
             return null;
         }
 
-        var image = TwemojiArtwork.Create(entry.Icon());
+        var image = IconifyArtwork.Create(entry.Icon());
         Images[key] = image;
         return image;
     }

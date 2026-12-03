@@ -15,6 +15,8 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using SkyCD.App.Converters;
+using SkyCD.Icons;
 using SkyCD.UI.Controls.Lists;
 using Xunit;
 
@@ -45,6 +47,34 @@ public class BrowserViewModesTests
         }
 
         return items;
+    }
+
+    [AvaloniaFact]
+    public void SwitchingIconViews_UsesTheSharedBitmapForEachViewSize()
+    {
+        const string extension = "skycd-view-size-test";
+        var view = new BrowserItemsView { IconConverter = new IconGlyphConverter() };
+        var listBox = view.FindControl<ListBox>("IconGridListBox")!;
+        var item = new TestBrowserItem { IconGlyph = "ext:" + extension };
+
+        Bitmap RenderIcon(BrowserViewMode mode)
+        {
+            view.ViewMode = mode;
+            var rendered = Assert.IsType<StackPanel>(listBox.ItemTemplate!.Build(item));
+            rendered.DataContext = item;
+            Dispatcher.UIThread.RunJobs();
+            var iconGrid = Assert.Single(rendered.Children.OfType<Grid>());
+            var image = Assert.Single(iconGrid.Children.OfType<Image>());
+            return Assert.IsAssignableFrom<Bitmap>(image.Source);
+        }
+
+        var small = RenderIcon(BrowserViewMode.SmallIcons);
+        var large = RenderIcon(BrowserViewMode.LargeIcons);
+
+        Assert.Same(FileIconResolver.ResolveExtension(extension, 16), small);
+        Assert.Same(FileIconResolver.ResolveExtension(extension, 32), large);
+        Assert.NotSame(small, large);
+        Assert.Same(small, RenderIcon(BrowserViewMode.SmallIcons));
     }
 
     [AvaloniaFact]

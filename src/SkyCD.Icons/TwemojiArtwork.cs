@@ -4,16 +4,15 @@ using System.Globalization;
 using System.Xml.Linq;
 using Avalonia;
 using Avalonia.Media;
-using IconifyBundle;
 
-namespace SkyCD.App.Icons;
+namespace SkyCD.Icons;
 
 /// <summary>
 /// Renders Twemoji artwork as flat solid-filled geometry (issue #1022). The palette is carried by the
 /// artwork itself, so nothing here reads a theme brush and the same result reads on the dark and light
-/// themes. Both the language flags and the colored toolbar icons are built through this one pipeline.
+/// themes.
 /// </summary>
-internal static class TwemojiArtwork
+public static class TwemojiArtwork
 {
     // Avalonia picks the fill rule with the leading "F": F1 is non-zero winding, which is the SVG default
     // the Twemoji bodies are authored for.
@@ -22,14 +21,8 @@ internal static class TwemojiArtwork
     /// <summary>One painted layer: the artwork's own color and the path data it fills.</summary>
     internal sealed record Layer(string Fill, string PathData);
 
-    /// <summary>The image for an icon, sized to the icon's own canvas.</summary>
-    internal static DrawingImage Create(Icon icon) => CreateDrawing(XElement.Parse(icon.Svg), icon.Width, icon.Height, icon.Name);
-
-    /// <summary>
-    /// Builds the drawing of an already parsed <c>&lt;svg&gt;</c> document, which lets a test read a shipped
-    /// asset from disk instead of relying on the icon registry.
-    /// </summary>
-    internal static DrawingImage CreateDrawing(XElement svg, double width, double height, string iconName)
+    /// <summary>Builds a drawing from SVG data using the dimensions of the artwork canvas.</summary>
+    public static DrawingImage CreateDrawing(XElement svg, double width, double height, string iconName)
     {
         var drawing = new DrawingGroup();
 

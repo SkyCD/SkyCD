@@ -5,6 +5,7 @@ using System.Linq;
 using System.Xml.Linq;
 using Avalonia.Media;
 using SkyCD.App.Icons;
+using SkyCD.Icons;
 using Xunit;
 
 namespace SkyCD.App.Tests;
