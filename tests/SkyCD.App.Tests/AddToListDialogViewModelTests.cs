@@ -45,6 +45,35 @@ public class AddToListDialogViewModelTests
         }
     }
 
+    [Theory]
+    [InlineData("TitleOnly", false, AddToListSourceMode.TitleOnly)]
+    [InlineData("CaptureSource", true, AddToListSourceMode.Media)]
+    [InlineData("CaptureSource", false, AddToListSourceMode.Folder)]
+    [InlineData("Media", false, AddToListSourceMode.Folder)]
+    public void RestoreSourcePage_UsesRememberedPageOrFirstEnabledPage(
+        string page, bool hasDrive, AddToListSourceMode expected)
+    {
+        var drive = new MediaDriveInfo("D:", "CD_ROM", "D:", DriveType.CDRom, true, 0, 0, 700_000_000);
+        using var vm = new AddToListDialogViewModel(new FakeDriveProvider(hasDrive ? [drive] : []));
+
+        vm.RestoreSourcePage(page);
+
+        Assert.Equal(expected, vm.SourceMode);
+    }
+
+    [Fact]
+    public void RestoreInternetProtocol_PreselectsTheProtocolWhenOpeningInternet()
+    {
+        using var vm = new AddToListDialogViewModel(new FakeDriveProvider([]));
+        var protocol = vm.InternetSources.Last().Protocol;
+
+        vm.RestoreInternetProtocol(protocol);
+        vm.RestoreSourcePage("Internet");
+
+        Assert.True(vm.IsSourceInternet);
+        Assert.Equal(protocol, vm.SelectedInternetSource?.Protocol);
+    }
+
     [Fact]
     public void MediaSource_RequiresMediaName()
     {

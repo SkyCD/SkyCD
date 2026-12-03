@@ -206,6 +206,7 @@ public partial class MainWindow
         var targetParent = dropDestination ?? (vm.SelectedTreeNode is { } node
             ? DropDestination.FromTreeNode(node.Key, node.Title)
             : DropDestination.LibraryRoot);
+        var savedSelection = LoadAppOptions();
         var accounts = pluginManager.GetCapabilities<IAccountSession>();
         var dialogVm = new AddToListDialogViewModel(
             mediaDriveProvider,
@@ -220,9 +221,15 @@ public partial class MainWindow
             IsLoadingLocations = true,
         };
         dialogVm.SetTargetParent(targetParent.ParentId, targetParent.DisplayName);
+        dialogVm.RestoreInternetProtocol(savedSelection.AddToListInternetProtocol);
+        dialogVm.RestoreCaptureSource(savedSelection.AddToListCaptureProvider, savedSelection.AddToListCaptureKind);
         if (droppedSources is { Count: > 0 })
         {
             dialogVm.ApplyDroppedSources(droppedSources);
+        }
+        else
+        {
+            dialogVm.RestoreSourcePage(savedSelection.AddToListPage);
         }
 
         var dialog = new AddToListWindow
@@ -259,6 +266,7 @@ public partial class MainWindow
                 return;
             }
 
+            var initialInternetSource = dialogVm.SelectedInternetSource;
             try
             {
                 var folders = await Task.Run(
@@ -272,6 +280,19 @@ public partial class MainWindow
                 if (!preparationToken.IsCancellationRequested)
                 {
                     dialogVm.IsLoadingAccounts = false;
+                    if (droppedSources is not { Count: > 0 } && dialogVm.SelectedInternetSource == initialInternetSource)
+                    {
+                        dialogVm.RestoreInternetAccount(savedSelection.AddToListInternetAccount);
+                    }
+
+                    if (dialogVm.IsInternetSourceSection && !dialogVm.HasInternetSources)
+                    {
+                        dialogVm.RestoreSourcePage(null);
+                    }
+                    else if (dialogVm.IsSourceInternet && dialogVm.SelectedInternetSource is null)
+                    {
+                        dialogVm.SelectSourceCommand.Execute(nameof(AddToListSourceMode.Internet));
+                    }
                 }
             }
         }
@@ -282,6 +303,24 @@ public partial class MainWindow
             dialogVm.ClearInternetSecrets();
             return;
         }
+
+        var options = LoadAppOptions();
+        options.AddToListPage = dialogVm.IsInternetSourceSection
+            ? nameof(AddToListSourceMode.Internet)
+            : dialogVm.SourceMode.ToString();
+        if (dialogVm.IsInternetSourceSection)
+        {
+            options.AddToListInternetProtocol = dialogVm.InternetProtocol;
+            options.AddToListInternetAccount = dialogVm.SelectedInternetAccountId;
+        }
+
+        if (dialogVm.IsSourceCapture)
+        {
+            options.AddToListCaptureProvider = dialogVm.SelectedCaptureProvider?.ProviderId;
+            options.AddToListCaptureKind = dialogVm.SelectedCaptureKind?.Id;
+        }
+
+        SaveAppOptions(options);
 
         var targetParentId = vm.ResolveAddToListParentId(dialogVm.TargetPlacement, dialogVm.TargetParentId);
 
