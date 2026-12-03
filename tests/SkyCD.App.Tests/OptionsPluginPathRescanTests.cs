@@ -331,6 +331,25 @@ public sealed class OptionsPluginPathRescanTests : IDisposable
     }
 
     [Fact]
+    public async Task MarketplaceReload_ObservesInstallCancellationAndClearsProgress()
+    {
+        using var vm = CreateViewModel(out var scanner);
+        using var cancellation = new CancellationTokenSource();
+        vm.InitializePluginPath(storedFolder);
+        scanner.Behavior = (_, token) => Task.Delay(Timeout.Infinite, token);
+
+        var reload = vm.ReloadPluginsAsync(storedFolder, scanner.ScanAsync, cancellation.Token);
+        Assert.True(vm.IsPluginPathScanning);
+
+        cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reload);
+
+        Assert.True(Assert.Single(scanner.Tokens).IsCancellationRequested);
+        Assert.False(vm.IsPluginPathScanning);
+        Assert.False(vm.PluginScanFailed);
+    }
+
+    [Fact]
     public async Task FailedReload_ShowsAnErrorAndCanRetryTheSameFolder()
     {
         using var vm = CreateViewModel(out var scanner);

@@ -435,11 +435,12 @@ public partial class MainWindow
                     window.aiScanExclusionRepository.GetOrdered(),
                     window.repositoryManager.For<LocationDocument>().GetAll(),
                     window.pluginManager.GetCapabilities<ICatalogAuxiliaryDataProvider>());
-                await new CatalogSaveService(manager).ExportAsync(
+                await new CatalogSaveService(manager).ExportWithElevatedRetryAsync(
                     targetPath,
                     selectedIndex >= 0 ? formats[selectedIndex].FormatId : null,
                     vm.GetAllCatalogEntries(),
-                    scopeItems);
+                    scopeItems,
+                    ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null);
 
                 vm.StatusText = LocalizationService.Current.Format(TextKeys.ExportedCatalogTo,
                     Path.GetFileName(targetPath));

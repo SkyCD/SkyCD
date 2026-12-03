@@ -41,6 +41,82 @@ public sealed class SplitLegacyPathCaseCollisionTests
     [InlineData("legacy-scd", ".scd")]
     [InlineData("legacy-cscd", ".cscd")]
     [InlineData("legacy-scd-binary", ".scd")]
+    public async Task LegacySaveAsAndSplitWarnWhenDescendantsLoseAWhitespaceOnlyFolder(
+        string formatId, string extension)
+    {
+        const string blankAncestorLoss = "Entries whose paths lose a whitespace-only parent folder on reopen";
+        using var workspace = new TestWorkspace();
+        CatalogDocument[] documents =
+        [
+            new() { Id = "media", Name = "Disc", Type = CatalogDocumentType.Media },
+            new() { Id = "blank", ParentId = "media", Name = " ", Type = CatalogDocumentType.Folder },
+            new() { Id = "nested", ParentId = "blank", Name = "report.txt", Size = 24 },
+            new() { Id = "sibling", ParentId = "media", Name = "report.txt", Size = 48 },
+            new() { Id = "other", ParentId = "blank", Name = "notes.txt", Size = 12 }
+        ];
+        using var catalog = await CreateCatalog(workspace, documents);
+        var saver = new CatalogSaveService(catalog.Formats);
+        var destination = workspace.GetPath("save" + extension);
+        Assert.False(await saver.SaveAsync(destination, documents, [], preview =>
+        {
+            AssertWarnings(preview.Items, collision: true);
+            return Task.FromResult(false);
+        }, selectedFormatId: formatId));
+        Assert.False(File.Exists(destination));
+
+        var planner = new SplitPlanner(catalog.SaveHost);
+        var output = workspace.GetPath("parts");
+        await Assert.ThrowsAsync<OperationCanceledException>(() => planner.SplitAsync(catalog.Entries,
+            Request(output, formatId, extension, documents.Length), preview =>
+            {
+                AssertWarnings(preview.FormatLosses, collision: true);
+                return Task.FromResult(false);
+            }));
+        Assert.False(Directory.Exists(output));
+
+        Assert.True(await saver.SaveAsync(destination, documents, [], _ => Task.FromResult(true),
+            selectedFormatId: formatId));
+        var reopened = await Reopen(destination);
+        Assert.Single(reopened, entry => entry.Name == "report.txt");
+        AssertDirectlyUnderDisc(reopened, "notes.txt");
+
+        // A part can lose a parent even when neither the parent nor a colliding sibling is in it.
+        var result = await planner.SplitAsync(catalog.Entries, Request(output, formatId, extension, 1), preview =>
+        {
+            AssertWarnings(preview.FormatLosses, collision: false);
+            return Task.FromResult(true);
+        });
+        var notes = await Reopen(result.Parts[^1].Path);
+        AssertDirectlyUnderDisc(notes, "notes.txt");
+
+        static void AssertWarnings(IReadOnlyList<FileFormatDataLossItem> items, bool collision)
+        {
+            Assert.Equal(2, Assert.Single(items, item => item.Name == blankAncestorLoss).AffectedCount);
+            if (collision)
+            {
+                // Both the blank folder and its report merge with their counterparts under Disc.
+                Assert.Equal(4, Assert.Single(items, item => item.Name == NormalizedLoss).AffectedCount);
+            }
+            else
+            {
+                Assert.DoesNotContain(items, item => item.Name == NormalizedLoss);
+            }
+        }
+
+        Task<IReadOnlyList<CatalogDocument>> Reopen(string path) => new CatalogLoadService(catalog.Formats)
+            .LoadAsync(path, (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>(_ => { }));
+
+        static void AssertDirectlyUnderDisc(IReadOnlyList<CatalogDocument> entries, string name)
+        {
+            var disc = Assert.Single(entries, entry => entry.Name == "Disc");
+            Assert.Equal(disc.Id, Assert.Single(entries, entry => entry.Name == name).ParentId);
+        }
+    }
+
+    [Theory]
+    [InlineData("legacy-scd", ".scd")]
+    [InlineData("legacy-cscd", ".cscd")]
+    [InlineData("legacy-scd-binary", ".scd")]
     public async Task SplitDeclinedSizeNameWarningDoesNotCreateOutput(string formatId, string extension)
     {
         using var workspace = new TestWorkspace();
@@ -465,6 +541,8 @@ public sealed class SplitLegacyPathCaseCollisionTests
                     PartSize = size,
                     FileNamePattern = "part {n}" + extension
                 };
+                viewModel.NextCommand.Execute(null);
+                viewModel.NextCommand.Execute(null);
                 await viewModel.SplitCommand.ExecuteAsync(null);
 
                 Assert.Equal(expected, viewModel.ErrorText);

@@ -19,6 +19,35 @@ namespace SkyCD.UI.Tests;
 
 public sealed class PluginMarketplaceOptionsTests
 {
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Browse_KeepsRowTextReadable(bool dark)
+    {
+        var service = new FakeMarketplaceService { Snapshot = SnapshotAt(Package("acme.one", "1.2.0")) };
+        using var vm = CreateViewModel(service);
+        vm.SelectedSettingCategory = vm.SettingCategories.Single(category => category.Id == "plugins");
+        await vm.ShowMarketplacePluginsCommand.ExecuteAsync(null);
+        await vm.ToggleMarketplaceSectionCommand.ExecuteAsync(null);
+        var item = Assert.Single(vm.FilteredMarketplacePlugins);
+        var window = new OptionsWindow
+        {
+            DataContext = vm,
+            RequestedThemeVariant = DetailsRowContrastTests.Theme(dark),
+            Width = 780,
+            Height = 620
+        };
+        window.Show();
+        try
+        {
+            DetailsRowContrastTests.AssertInteractionContrast(window, item.Title, item.Publisher, item.VersionSummary);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaFact]
     public async Task Browse_ShowsPublisherArtworkInRowAndDetails()
     {
@@ -314,6 +343,7 @@ public sealed class PluginMarketplaceOptionsTests
             "download failed",
             FailedState("acme.one", "1.0.0", "2.0.0"));
         using var vm = CreateViewModel(service);
+        vm.PluginInstallRetryCount = 0;
         await vm.ShowMarketplacePluginsCommand.ExecuteAsync(null);
         Assert.Empty(vm.FilteredMarketplacePlugins);
         vm.SelectedPlugin = new OptionsPluginItem("One", "Acme", "1.0.0", id: "acme.one");

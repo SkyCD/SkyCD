@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Xml.Linq;
 using SkyCD.Documents;
@@ -76,6 +77,76 @@ public sealed class ExportFormatTests
         await service.ExportAsync(target, formatId, BuildDocuments(), []);
 
         Assert.Equal(rootName, XDocument.Load(target).Root?.Name.LocalName);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DeniedExport_RetriesOnlyWithAnElevatedCommitAndPreservesSelectedFormat(bool? commitSucceeds)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        var service = new CatalogSaveService(new FileFormatManager(
+            [new XmlCatalogExportPlugin(), new XmlListExportPlugin()]));
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("export.xml");
+        await File.WriteAllTextAsync(target, "original");
+        File.SetAttributes(target, FileAttributes.ReadOnly);
+        string? stagedPath = null;
+
+        async Task<bool> CommitAsync(string staged, string destination)
+        {
+            stagedPath = staged;
+            Assert.Equal(target, destination);
+            Assert.Equal("original", await File.ReadAllTextAsync(destination));
+            Assert.Equal("ItemList", XDocument.Load(staged).Root?.Name.LocalName);
+            if (commitSucceeds != true) return false;
+
+            File.SetAttributes(destination, FileAttributes.Normal);
+            return ElevatedCatalogSave.Commit(staged, destination) == 0;
+        }
+
+        try
+        {
+            var export = service.ExportWithElevatedRetryAsync(target, "skycd-xml-list", BuildDocuments(), [],
+                commitSucceeds.HasValue ? CommitAsync : null);
+            if (commitSucceeds == true)
+            {
+                await export;
+                Assert.Equal("ItemList", XDocument.Load(target).Root?.Name.LocalName);
+            }
+            else
+            {
+                await Assert.ThrowsAsync<CatalogSaveIOException>(() => export);
+                Assert.Equal("original", await File.ReadAllTextAsync(target));
+            }
+
+            Assert.Equal(commitSucceeds.HasValue, stagedPath is not null);
+            Assert.False(File.Exists(stagedPath));
+            Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(target)!, "*.tmp"));
+        }
+        finally
+        {
+            File.SetAttributes(target, FileAttributes.Normal);
+        }
+    }
+
+    [Fact]
+    public async Task CancelledExport_PreservesDestinationAndDoesNotRequestElevation()
+    {
+        var service = new CatalogSaveService(new FileFormatManager([new XmlListExportPlugin()]));
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("export.xml");
+        await File.WriteAllTextAsync(target, "original");
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.ExportWithElevatedRetryAsync(
+            target, "skycd-xml-list", BuildDocuments(), [],
+            (_, _) => throw new InvalidOperationException("Elevation must not be requested for a cancelled export."),
+            new CancellationToken(canceled: true)));
+
+        Assert.Equal("original", await File.ReadAllTextAsync(target));
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(target)!, "*.tmp"));
     }
 
     [Theory]

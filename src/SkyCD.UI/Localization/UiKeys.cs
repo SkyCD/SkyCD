@@ -222,6 +222,7 @@ public static class UiKeys
     public const string PluginFilterMarketplace = "core.ui.PluginFilterMarketplace";
     public const string PluginUpdateAll = "core.ui.PluginUpdateAll";
     public const string PluginSettings = "core.ui.PluginSettings";
+    public const string PluginInstallRetryCount = "core.ui.PluginInstallRetryCount";
     public const string PluginRepositories = "core.ui.PluginRepositories";
     public const string PluginRepositoryColumn = "core.ui.PluginRepositoryColumn";
     public const string PluginRepositoryHint = "core.ui.PluginRepositoryHint";
@@ -252,7 +253,7 @@ public static class UiKeys
     public const string PluginProjectLinkLabel = "core.ui.PluginProjectLinkLabel";
     public const string PluginAuthorLinkLabel = "core.ui.PluginAuthorLinkLabel";
     public const string On = "core.ui.On";
-    public const string Installed = "core.ui.Installed";
+    public const string PluginCatalogPage = "core.ui.PluginCatalogPage";
     public const string Refresh = "core.ui.Refresh";
     public const string Configure = "core.ui.Configure";
     public const string Actions = "core.ui.Actions";
@@ -323,6 +324,7 @@ public static class UiKeys
     public const string DataLossFieldSize = "core.ui.DataLossFieldSize";
     public const string DataLossFieldLegacyFileFolderConflict = "core.ui.DataLossFieldLegacyFileFolderConflict";
     public const string DataLossFieldLegacyNormalizedPathCollision = "core.ui.DataLossFieldLegacyNormalizedPathCollision";
+    public const string DataLossFieldLegacyBlankAncestor = "core.ui.DataLossFieldLegacyBlankAncestor";
     public const string DataLossFieldLegacyPathCaseCollision = "core.ui.DataLossFieldLegacyPathCaseCollision";
     public const string DataLossFieldLegacySizeShapedPath = "core.ui.DataLossFieldLegacySizeShapedPath";
     public const string DataLossFieldWindows1252Names = "core.ui.DataLossFieldWindows1252Names";

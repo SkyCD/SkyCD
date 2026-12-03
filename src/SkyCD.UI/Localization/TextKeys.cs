@@ -304,6 +304,9 @@ public static class TextKeys
     public const string PluginUpdateAction = "core.text.PluginUpdateAction";
     public const string PluginRetryAction = "core.text.PluginRetryAction";
     public const string PluginInstalledAction = "core.text.PluginInstalledAction";
+    public const string PluginInstallRetryWaiting = "core.text.PluginInstallRetryWaiting";
+    public const string PluginInstallRetrying = "core.text.PluginInstallRetrying";
+    public const string PluginInstallQueued = "core.text.PluginInstallQueued";
     public const string PluginDownloading = "core.text.PluginDownloading";
     public const string PluginRestartRequired = "core.text.PluginRestartRequired";
     public const string PluginIncompatible = "core.text.PluginIncompatible";

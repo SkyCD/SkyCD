@@ -491,6 +491,7 @@ public sealed class AddToListWindowLayoutTests
     [InlineData(AddToListSourceMode.Folder)]
     [InlineData(AddToListSourceMode.Internet)]
     [InlineData(AddToListSourceMode.TitleOnly)]
+    [InlineData(AddToListSourceMode.FromAccount)]
     public void NameBlock_LeavesGapAboveSourceFields(AddToListSourceMode mode)
     {
         // Issue #1189: the name/Location block used to end exactly where the source panel begins.
@@ -503,6 +504,31 @@ public sealed class AddToListWindowLayoutTests
 
         Assert.True(sourceBounds.Top - nameBounds.Bottom >= 3,
             $"{mode}: source fields touch the name block (gap {sourceBounds.Top - nameBounds.Bottom}).");
+    }
+
+    [AvaloniaFact]
+    public void AccountSourceWithoutConnectedAccounts_KeepsMediaNameEditableAcrossSourceChanges()
+    {
+        using var fixture = ShowWindow(AddToListSourceMode.Folder);
+        var mediaName = fixture.Window.FindControl<TextBox>("MediaNameTextBox")!;
+        mediaName.Text = "Original name";
+
+        fixture.ViewModel.SelectSourceCommand.Execute("FromAccount");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(fixture.ViewModel.ShowAccountEmptyState);
+        Assert.True(mediaName.IsEffectivelyVisible);
+        Assert.Equal("Original name", mediaName.Text);
+
+        mediaName.Text = "Edited name";
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("Edited name", fixture.ViewModel.MediaName);
+        fixture.ViewModel.SelectSourceCommand.Execute("Folder");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(mediaName.IsEffectivelyVisible);
+        Assert.Equal("Edited name", mediaName.Text);
     }
 
     [AvaloniaFact]

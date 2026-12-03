@@ -38,6 +38,12 @@ internal static class ElevatedCatalogSave
 
     internal static async Task<bool> CommitAsync(string stagedFile, string destination)
     {
+        if (OperatingSystem.IsLinux() &&
+            await Task.Run(() => GvfsCatalogSave.TryCommit(stagedFile, destination)) is { } gvfsResult)
+        {
+            return gvfsResult;
+        }
+
         if (Environment.ProcessPath is not { } executable) return false;
 
         var startInfo = new ProcessStartInfo

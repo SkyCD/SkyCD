@@ -4,15 +4,19 @@ using System.IO;
 
 namespace SkyCD.Plugin.Feature.Split.Exceptions;
 
-/// <summary>Split could not remove every file it staged or published after an unsuccessful run.</summary>
+/// <summary>An unsuccessful Split run left published parts or staging paths behind.</summary>
 public sealed class SplitCleanupException : IOException
 {
-    internal SplitCleanupException(Exception originalFailure, IReadOnlyList<(string Path, Exception Error)> failures)
-        : base("Some Split output files could not be removed.", originalFailure)
+    internal SplitCleanupException(Exception originalFailure, IReadOnlyList<(string Path, Exception Error)> failures,
+        IReadOnlyList<string> publishedPaths)
+        : base("Split did not finish and left files or directories behind.", originalFailure)
     {
         OriginalFailure = originalFailure;
         Failures = failures;
+        PublishedPaths = publishedPaths;
     }
+
+    public IReadOnlyList<string> PublishedPaths { get; }
 
     public Exception OriginalFailure { get; }
 

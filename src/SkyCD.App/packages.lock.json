@@ -75,6 +75,15 @@
           "SerialQueue": "2.1.0"
         }
       },
+      "GirCore.Gio-2.0": {
+        "type": "Direct",
+        "requested": "[0.8.1, )",
+        "resolved": "0.8.1",
+        "contentHash": "/Ddc3QqosowxKBdNx2bYGjfkwpCvn0bJg2v1XPfR/IE6fDEsAw7zPEhLMJKeFPehl6Dlm2no/SKh/QXoJCYkTQ==",
+        "dependencies": {
+          "GirCore.GObject-2.0": "0.8.1"
+        }
+      },
       "IconifyBundle.Twemoji": {
         "type": "Direct",
         "requested": "[0.3.1, )",
@@ -300,14 +309,6 @@
         "contentHash": "Ez5HUcV3vjgqOAxFzo4b7YjbBTSIEFafeUDmzs4GlzjyT1ST6G3R/5lqWduNk2guCWHefa6/GkgThPirL/X6Fg==",
         "dependencies": {
           "GirCore.Gio-2.0": "0.8.1"
-        }
-      },
-      "GirCore.Gio-2.0": {
-        "type": "Transitive",
-        "resolved": "0.8.1",
-        "contentHash": "/Ddc3QqosowxKBdNx2bYGjfkwpCvn0bJg2v1XPfR/IE6fDEsAw7zPEhLMJKeFPehl6Dlm2no/SKh/QXoJCYkTQ==",
-        "dependencies": {
-          "GirCore.GObject-2.0": "0.8.1"
         }
       },
       "GirCore.GLib-2.0": {

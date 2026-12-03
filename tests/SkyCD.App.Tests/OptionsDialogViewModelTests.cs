@@ -159,7 +159,7 @@ public class OptionsDialogViewModelTests
 
         vm.SettingsSearchText = "plug";
 
-        Assert.Equal(["Installed"],
+        Assert.Equal(["Installed & Marketplace"],
             vm.FilteredSettingCategories.Select(category => category.Title));
         Assert.True(vm.ShowPluginPathSection);
         Assert.True(vm.ShowPluginListSection);

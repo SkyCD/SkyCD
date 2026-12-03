@@ -258,8 +258,8 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     public bool ShowAccountNoProducts => ShowAccountPicker && SelectedAccount is { Products.Count: 0 };
 
-    /// <summary>The account folder names itself, so no media name is entered.</summary>
-    public bool IsNameEntryVisible => !IsSourceFromAccount && !IsSourceCapture;
+    /// <summary>Capture sources use their own name field.</summary>
+    public bool IsNameEntryVisible => !IsSourceCapture;
 
     /// <summary>An account folder always lands under the chosen destination.</summary>
     public bool IsDestinationSectionVisible => !IsSourceFromAccount && !IsSourceCapture;

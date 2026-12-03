@@ -324,7 +324,8 @@
                                                        Padding="{DynamicResource SkyInsetSm}"
                                                        TextWrapping="Wrap"
                                                        IsVisible="{Binding ShowMarketplaceStatusMessage}" />
-                                            <ListBox ItemsSource="{Binding FilteredMarketplacePlugins}"
+                                            <ListBox Classes="details-rows"
+                                                     ItemsSource="{Binding FilteredMarketplacePlugins}"
                                                      SelectedItem="{Binding SelectedMarketplacePlugin}"
                                                      IsVisible="{Binding ShowMarketplacePaneList}"
                                                      ScrollViewer.VerticalScrollBarVisibility="Disabled"
@@ -354,7 +355,6 @@
                                                                         Height="20"
                                                                         HorizontalAlignment="Center"
                                                                         VerticalAlignment="Center"
-                                                                        Foreground="{DynamicResource ThemeForegroundLowBrush}"
                                                                         IsVisible="{Binding #MarketplaceRowIcon.Source, Converter={x:Static ObjectConverters.IsNull}}" />
                                                                 </Panel>
                                                                 <StackPanel Grid.Column="1"
@@ -377,7 +377,6 @@
                                                                           Height="{DynamicResource SkySpaceLg}"
                                                                           HorizontalAlignment="Center"
                                                                           VerticalAlignment="Center"
-                                                                          Foreground="{DynamicResource ThemeAccentBrush}"
                                                                           Data="M 8,0 A 8,8 0 1 1 0,8 L 2,8 A 6,6 0 1 0 8,2 Z"
                                                                           ToolTip.Tip="{Binding StatusLabel}"
                                                                           AutomationProperties.Name="{Binding StatusLabel}" />
@@ -641,7 +640,7 @@
 
                                 <TextBlock Text="{Binding SelectedMarketplacePlugin.StatusMessage}"
                                            TextWrapping="Wrap"
-                                           IsVisible="{Binding SelectedMarketplacePlugin.HasStatusMessage}" />
+                                           IsVisible="{Binding SelectedMarketplacePlugin.HasResultStatusMessage}" />
                                 <TextBlock Text="{Binding SelectedMarketplacePlugin.ErrorMessage}"
                                            TextWrapping="Wrap"
                                            IsVisible="{Binding SelectedMarketplacePlugin.HasError}" />
@@ -923,6 +922,20 @@
                                        IsVisible="{Binding HasPluginPathHint}"
                                        Text="{Binding PluginPathHint}"
                                        TextWrapping="Wrap" />
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
+                                <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.PluginInstallRetryCount}}"
+                                           VerticalAlignment="Center"
+                                           TextWrapping="Wrap" />
+                                <NumericUpDown Grid.Column="1"
+                                               HorizontalAlignment="Left"
+                                               Minimum="0"
+                                               Maximum="2147483647"
+                                               Increment="1"
+                                               ParsingNumberStyle="Integer"
+                                               FormatString="0"
+                                               AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PluginInstallRetryCount}}"
+                                               Value="{Binding PluginInstallRetryCount}" />
+                            </Grid>
                         </StackPanel>
                         <Grid Grid.Row="2"
                               RowDefinitions="Auto,Auto,*"
@@ -1065,7 +1078,8 @@
                                                                              PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.SelectIcon}}">
                                                 <multiSelect:MultiSelectDropdown.ItemPreviewTemplate>
                                                     <DataTemplate x:DataType="x:String">
-                                                        <ContentControl Width="16" Height="16"
+                                                        <ContentControl Width="{DynamicResource SkyIconSize}"
+                                                                        Height="{DynamicResource SkyIconSize}"
                                                                         Foreground="{DynamicResource ThemeForegroundBrush}"
                                                                         HorizontalContentAlignment="Stretch"
                                                                         VerticalContentAlignment="Stretch"
@@ -1831,6 +1845,17 @@
                                 <Style Selector="ListBoxItem">
                                     <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Header}" />
                                 </Style>
+                                <Style Selector="Border.column-drop-marker">
+                                    <Setter Property="IsVisible" Value="False" />
+                                </Style>
+                                <Style Selector="ListBoxItem.drop-before Border.column-drop-marker">
+                                    <Setter Property="IsVisible" Value="True" />
+                                    <Setter Property="VerticalAlignment" Value="Top" />
+                                </Style>
+                                <Style Selector="ListBoxItem.drop-after Border.column-drop-marker">
+                                    <Setter Property="IsVisible" Value="True" />
+                                    <Setter Property="VerticalAlignment" Value="Bottom" />
+                                </Style>
                             </sg:SkyGrid.Styles>
                             <sg:SkyGrid.ItemTemplate>
                                 <DataTemplate x:DataType="vm:DetailsColumnOptionItemViewModel">
@@ -1856,6 +1881,10 @@
                                                        Opacity="0.7"
                                                        VerticalAlignment="Center" />
                                         </Border>
+                                        <Border Grid.ColumnSpan="3" Classes="column-drop-marker"
+                                                IsHitTestVisible="False"
+                                                Height="{DynamicResource SkySpaceXxs}"
+                                                Background="{DynamicResource ThemeAccentBrush}" />
                                     </Grid>
                                 </DataTemplate>
                             </sg:SkyGrid.ItemTemplate>
@@ -1870,8 +1899,8 @@
                                         IsVisible="{Binding ShowToolbarSelector}">
                                 <TextBlock x:Name="ToolbarSelectorLabel" VerticalAlignment="Center"
                                            Text="{i18n:Translate {x:Static i18n:UiKeys.Toolbar}}" />
-                                <ComboBox ItemsSource="{Binding ToolbarTargets}"
-                                          SelectedItem="{Binding SelectedToolbarTarget}"
+                                <ComboBox x:Name="ToolbarSelector" ItemsSource="{Binding ToolbarTargets}"
+                                          SelectedItem="{Binding SelectedToolbarTarget, Mode=TwoWay}"
                                           AutomationProperties.LabeledBy="{Binding #ToolbarSelectorLabel}">
                                     <ComboBox.ItemTemplate>
                                         <DataTemplate x:DataType="vm:ToolbarCustomizationTarget">
@@ -1924,24 +1953,48 @@
                             <StackPanel Grid.Column="1"
                                         Spacing="{DynamicResource SkySpaceSm}"
                                         VerticalAlignment="Center">
-                                <Button Content="{i18n:Translate {x:Static i18n:UiKeys.AddToolbarButton}}"
-                                        Command="{Binding Toolbar.AddCommand}"
-                                        MinWidth="110" />
-                                <Button Content="{i18n:Translate {x:Static i18n:UiKeys.AddSeparator}}"
-                                        Command="{Binding Toolbar.AddSeparatorCommand}"
-                                        MinWidth="110" />
-                                <Button Content="{i18n:Translate {x:Static i18n:UiKeys.RemoveToolbarButton}}"
-                                        Command="{Binding Toolbar.RemoveCommand}"
-                                        MinWidth="110" />
-                                <Button Content="{i18n:Translate {x:Static i18n:UiKeys.MoveUp}}"
-                                        Command="{Binding Toolbar.MoveUpCommand}"
-                                        MinWidth="110" />
-                                <Button Content="{i18n:Translate {x:Static i18n:UiKeys.MoveDown}}"
-                                        Command="{Binding Toolbar.MoveDownCommand}"
-                                        MinWidth="110" />
-                                <Button Content="{i18n:Translate {x:Static i18n:UiKeys.ResetToolbar}}"
-                                        Command="{Binding Toolbar.ResetCommand}"
-                                        MinWidth="110" />
+                                <StackPanel.Styles>
+                                    <Style Selector="Button">
+                                        <Setter Property="Width" Value="{DynamicResource SkyIconTileSize}" />
+                                        <Setter Property="Padding" Value="{DynamicResource SkyInsetXs}" />
+                                        <Setter Property="HorizontalContentAlignment" Value="Center" />
+                                        <Setter Property="ToolTip.ShowOnDisabled" Value="True" />
+                                    </Style>
+                                    <Style Selector="iconPacks|PackIconControl">
+                                        <Setter Property="Width" Value="{DynamicResource SkyIconSize}" />
+                                        <Setter Property="Height" Value="{DynamicResource SkyIconSize}" />
+                                    </Style>
+                                </StackPanel.Styles>
+                                <Button Command="{Binding Toolbar.AddCommand}"
+                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddToolbarButton}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AddToolbarButton}}">
+                                    <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Plus}" />
+                                </Button>
+                                <Button Command="{Binding Toolbar.AddSeparatorCommand}"
+                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddSeparator}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AddSeparator}}">
+                                    <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.SeparatorVertical}" />
+                                </Button>
+                                <Button Command="{Binding Toolbar.RemoveCommand}"
+                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.RemoveToolbarButton}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.RemoveToolbarButton}}">
+                                    <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Minus}" />
+                                </Button>
+                                <Button Command="{Binding Toolbar.MoveUpCommand}"
+                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.MoveUp}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.MoveUp}}">
+                                    <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.ArrowUp}" />
+                                </Button>
+                                <Button Command="{Binding Toolbar.MoveDownCommand}"
+                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.MoveDown}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.MoveDown}}">
+                                    <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.ArrowDown}" />
+                                </Button>
+                                <Button Command="{Binding Toolbar.ResetCommand}"
+                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.ResetToolbar}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.ResetToolbar}}">
+                                    <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.RotateCcw}" />
+                                </Button>
                             </StackPanel>
 
                             <DockPanel Grid.Column="2">

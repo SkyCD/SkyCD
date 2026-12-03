@@ -77,8 +77,15 @@ public partial class OptionsDialogViewModel
     public Task ReloadPluginsAsync() => StartPluginPathScanAsync();
 
     /// <summary>Refreshes the persisted runtime after an immediate marketplace install.</summary>
-    public Task ReloadPluginsAsync(string path, Func<string, CancellationToken, Task> scanner) =>
-        StartPluginPathScanAsync(path, scanner);
+    public async Task ReloadPluginsAsync(
+        string path,
+        Func<string, CancellationToken, Task> scanner,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await StartPluginPathScanAsync(path, scanner, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+    }
 
     /// <summary>
     /// Commits the typed folder. A scan already running for the same folder is awaited instead of
@@ -138,8 +145,10 @@ public partial class OptionsDialogViewModel
 
     partial void OnPluginPathHintChanged(string value) => OnPropertyChanged(nameof(HasPluginPathHint));
 
-    private async Task StartPluginPathScanAsync(string? path = null,
-        Func<string, CancellationToken, Task>? scanner = null)
+    private async Task StartPluginPathScanAsync(
+        string? path = null,
+        Func<string, CancellationToken, Task>? scanner = null,
+        CancellationToken cancellationToken = default)
     {
         scanner ??= pluginPathScanner;
         if (scanner is null)
@@ -149,7 +158,7 @@ public partial class OptionsDialogViewModel
 
         // A superseding commit must not let the older result overwrite the newer one.
         pluginPathScanCancellation?.Cancel();
-        var cancellation = new CancellationTokenSource();
+        var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         pluginPathScanCancellation = cancellation;
         scanningPluginPath = path ?? PluginPath;
         IsPluginPathScanning = true;

@@ -191,7 +191,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
             var uiGroup = LocalizationService.Current.Get(UiKeys.UiGroup);
             List<OptionsSettingCategory> categories =
             [
-                new("plugins", LocalizationService.Current.Get(UiKeys.Installed), 0,
+                new("plugins", LocalizationService.Current.Get(UiKeys.PluginCatalogPage), 0,
                     Group: pluginsGroup),
                 new("language", LocalizationService.Current.Get(TextKeys.Language), 1),
                 new("statuses", LocalizationService.Current.Get(TextKeys.Statuses), 3),
@@ -721,7 +721,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         {
             return MatchesSearch(
                 LocalizationService.Current.Get(TextKeys.Plugins),
-                LocalizationService.Current.Get(UiKeys.Installed),
+                LocalizationService.Current.Get(UiKeys.PluginFilterInstalled),
                 "plugin",
                 "installed");
         }

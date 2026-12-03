@@ -21,6 +21,54 @@ namespace SkyCD.UI.Tests;
 public class OptionsIconPickerTests
 {
     [AvaloniaFact]
+    public void StatusIconColumn_CentersTheIconAndKeepsTheChevronAlignedAcrossRows()
+    {
+        var viewModel = new OptionsDialogViewModel(["English"]);
+        viewModel.SetStatusVariants([
+            new StatusVariantDocument { Name = "With icon", IconGlyph = "Lucide:Check" },
+            new StatusVariantDocument { Name = "Without icon", IconGlyph = string.Empty }
+        ]);
+        viewModel.SelectedTabIndex = viewModel.SettingCategories.ToList()
+            .FindIndex(category => category.Id == "statuses");
+        var window = new OptionsWindow { DataContext = viewModel };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        try
+        {
+            var pickers = window.GetVisualDescendants().OfType<MultiSelectDropdown>()
+                .Where(control => control.IsIconPicker).ToArray();
+            var populated = Assert.Single(pickers, picker => picker.SelectedIconKey == "Lucide:Check");
+            var empty = Assert.Single(pickers, picker => string.IsNullOrEmpty(picker.SelectedIconKey));
+            var preview = populated.FindControl<ContentControl>("SelectedIconPreview")!;
+            var populatedChevron = populated.FindControl<TextBlock>("DropdownChevron")!;
+            var emptyChevron = empty.FindControl<TextBlock>("DropdownChevron")!;
+
+            Assert.True(preview.IsVisible);
+            Assert.True(preview.Bounds.Width > 0);
+            var center = preview.TranslatePoint(new Point(preview.Bounds.Width / 2, 0), populated)!.Value;
+            Assert.InRange(center.X, populated.Bounds.Width / 2 - 1, populated.Bounds.Width / 2 + 1);
+            Assert.False(empty.FindControl<ContentControl>("SelectedIconPreview")!.IsVisible);
+            Assert.False(string.IsNullOrWhiteSpace(empty.FindControl<TextBox>("InlineSearchTextBox")!.Text));
+            Assert.True(populatedChevron.IsVisible);
+            Assert.True(emptyChevron.IsVisible);
+            Assert.Equal(populated.Bounds.Height, empty.Bounds.Height);
+            Assert.Equal(populatedChevron.Bounds, emptyChevron.Bounds);
+
+            var chevronCenter = emptyChevron.TranslatePoint(
+                new Point(emptyChevron.Bounds.Width / 2, emptyChevron.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(chevronCenter, MouseButton.Left, RawInputModifiers.None);
+            window.MouseUp(chevronCenter, MouseButton.Left, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(empty.FindControl<Popup>("DropdownPopup")!.IsOpen);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void StatusIconPicker_SearchesTheSheetAndUpdatesOnlyTheSelectedStatus()
     {
         var original = new[]

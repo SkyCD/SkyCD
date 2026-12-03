@@ -1,19 +1,48 @@
 using System.Linq;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
+using IconPacks.Avalonia;
+using IconPacks.Avalonia.Lucide;
 using SkyCD.App.Views;
 using SkyCD.Documents;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.UI.Localization;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
 
 public sealed class OptionsListAccessibilityTests
 {
+    [AvaloniaFact]
+    public void ToolbarSelectorIdentifiesTheOnlyAvailableToolbar()
+    {
+        using var vm = new OptionsDialogViewModel(["English"]);
+        var target = new ToolbarCustomizationTarget("file", "File", new ToolbarCustomizationViewModel([], []));
+        vm.SetToolbarCustomization([target], target.Id);
+        vm.SelectedTabIndex = vm.SettingCategories.ToList().FindIndex(category => category.Id == "toolbar");
+        var window = new OptionsWindow { DataContext = vm };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var selector = window.FindControl<ComboBox>("ToolbarSelector")!;
+            Assert.True(selector.IsEffectivelyVisible);
+            Assert.Same(target, selector.SelectedItem);
+            Assert.Equal(LocalizationService.Current.Get(UiKeys.Toolbar), ReadName(selector));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaFact]
     public void DetailsRowsAndVisibilityCheckboxesIdentifyTheirColumns()
     {
@@ -46,7 +75,9 @@ public sealed class OptionsListAccessibilityTests
         var toolbar = new ToolbarCustomizationViewModel(
             [new ToolbarCommandDescriptor { Id = "search", Label = "Find", Category = "Catalog", Command = new RelayCommand(() => { }) }],
             [ToolbarItemDocument.Command("search"), ToolbarItemDocument.Separator()]);
-        vm.SetToolbarCustomization([new ToolbarCustomizationTarget("main", "Main", toolbar)], "main");
+        var main = new ToolbarCustomizationTarget("main", "Main", toolbar);
+        var plugin = new ToolbarCustomizationTarget("plugin", "Plugin", new ToolbarCustomizationViewModel([], []));
+        vm.SetToolbarCustomization([main, plugin], main.Id);
         vm.SelectedTabIndex = vm.SettingCategories.ToList().FindIndex(category => category.Id == "toolbar");
         var window = new OptionsWindow { DataContext = vm };
         window.Show();
@@ -57,6 +88,67 @@ public sealed class OptionsListAccessibilityTests
             Assert.Equal("Find", ReadName(FindRow(window, "ToolbarLayoutList", 0)));
             Assert.True(toolbar.SelectedItems[1].IsSeparator);
             Assert.Equal(toolbar.SelectedItems[1].Label, ReadName(FindRow(window, "ToolbarLayoutList", 1)));
+
+            var selector = window.FindControl<ComboBox>("ToolbarSelector")!;
+            Assert.Equal(new[] { main, plugin }, selector.Items.Cast<ToolbarCustomizationTarget>());
+            selector.SelectedItem = plugin;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Same(plugin, vm.SelectedToolbarTarget);
+            Assert.Empty(window.FindControl<ListBox>("ToolbarLayoutList")!.Items);
+
+            selector.SelectedItem = main;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("Find", ReadName(FindRow(window, "ToolbarLayoutList", 0)));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ToolbarActionsExposeLocalizedNamesAndSupportKeyboardActivation()
+    {
+        using var vm = new OptionsDialogViewModel(["English"]);
+        var toolbar = new ToolbarCustomizationViewModel(
+            [new ToolbarCommandDescriptor { Id = "search", Label = "Find", Category = "Catalog", Command = new RelayCommand(() => { }) }],
+            []);
+        vm.SetToolbarCustomization([new ToolbarCustomizationTarget("main", "Main", toolbar)], "main");
+        vm.SelectedTabIndex = vm.SettingCategories.ToList().FindIndex(category => category.Id == "toolbar");
+        var window = new OptionsWindow { DataContext = vm };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var actions = new[]
+            {
+                (toolbar.AddCommand, UiKeys.AddToolbarButton, PackIconLucideKind.Plus),
+                (toolbar.AddSeparatorCommand, UiKeys.AddSeparator, PackIconLucideKind.SeparatorVertical),
+                (toolbar.RemoveCommand, UiKeys.RemoveToolbarButton, PackIconLucideKind.Minus),
+                (toolbar.MoveUpCommand, UiKeys.MoveUp, PackIconLucideKind.ArrowUp),
+                (toolbar.MoveDownCommand, UiKeys.MoveDown, PackIconLucideKind.ArrowDown),
+                (toolbar.ResetCommand, UiKeys.ResetToolbar, PackIconLucideKind.RotateCcw)
+            };
+            var buttons = window.GetVisualDescendants().OfType<Button>().ToList();
+            foreach (var (command, key, icon) in actions)
+            {
+                var button = Assert.Single(buttons, candidate => candidate.Command == command);
+                var label = LocalizationService.Current.Get(key);
+                Assert.Equal(icon, Assert.IsType<PackIconControl>(button.Content).Kind);
+                Assert.Equal(label, ReadName(button));
+                Assert.Equal(label, ToolTip.GetTip(button));
+                Assert.True(ToolTip.GetShowOnDisabled(button));
+                Assert.Equal(command.CanExecute(null), button.IsEffectivelyEnabled);
+            }
+
+            var add = Assert.Single(buttons, button => button.Command == toolbar.AddCommand);
+            Assert.False(add.IsEffectivelyEnabled);
+            toolbar.SelectedCommand = toolbar.AvailableCommands[0];
+            Assert.True(add.IsEffectivelyEnabled);
+            Assert.True(add.Focus());
+            window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+            window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+            Assert.Equal("Find", Assert.Single(toolbar.SelectedItems).Label);
         }
         finally
         {

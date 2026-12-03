@@ -7,6 +7,13 @@ public static class SplitKeys
 
     public const string MenuTitle = Prefix + "MenuTitle";
     public const string DialogTitle = Prefix + "DialogTitle";
+    public const string WelcomeStep = Prefix + "WelcomeStep";
+    public const string WelcomeText = Prefix + "WelcomeText";
+    public const string ProgressStep = Prefix + "ProgressStep";
+    public const string SummaryStep = Prefix + "SummaryStep";
+    public const string GeneratedCount = Prefix + "GeneratedCount";
+    public const string MissingCount = Prefix + "MissingCount";
+    public const string UnknownMissingCount = Prefix + "UnknownMissingCount";
     public const string LimitsStep = Prefix + "LimitsStep";
     public const string OutputStep = Prefix + "OutputStep";
     public const string Back = Prefix + "Back";
@@ -56,6 +63,7 @@ public static class SplitKeys
     public const string Completed = Prefix + "Completed";
     public const string Cancelled = Prefix + "Cancelled";
     public const string CancelledIncomplete = Prefix + "CancelledIncomplete";
+    public const string PublishedParts = Prefix + "PublishedParts";
     public const string CleanupIncomplete = Prefix + "CleanupIncomplete";
     public const string FailedIncomplete = Prefix + "FailedIncomplete";
     public const string Failed = Prefix + "Failed";

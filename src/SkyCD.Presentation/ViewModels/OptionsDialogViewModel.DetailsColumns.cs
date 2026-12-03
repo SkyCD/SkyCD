@@ -78,9 +78,13 @@ public partial class OptionsDialogViewModel
             return;
         }
 
+        MoveDetailsColumn(moved, DetailsColumns.IndexOf(moved) + offset);
+    }
+
+    public void MoveDetailsColumn(DetailsColumnOptionItemViewModel moved, int target)
+    {
         var index = DetailsColumns.IndexOf(moved);
-        var target = index + offset;
-        if (index < 0 || target < 0 || target >= DetailsColumns.Count)
+        if (index < 0 || target < 0 || target >= DetailsColumns.Count || index == target)
         {
             return;
         }

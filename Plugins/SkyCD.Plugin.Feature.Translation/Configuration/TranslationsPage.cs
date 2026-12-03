@@ -83,7 +83,26 @@ public sealed class TranslationsPage : IPluginConfigurationCapability, IAiTextGe
             var regionLabel = LocalizedLabel(TranslationSettingsText.Region);
             var region = new TextBox { Text = settings.GetValueOrDefault(TranslationBackend.RegionSetting) };
             AutomationProperties.SetLabeledBy(region, regionLabel);
+            var test = new Button();
+            test.Bind(ContentControl.ContentProperty, TranslateExtension.CreateBinding(TranslationSettingsText.TestProvider));
+            var usage = LocalizedLabel(TranslationSettingsText.TestUsage);
+            usage.TextWrapping = TextWrapping.Wrap;
+            var status = new TextBlock { TextWrapping = TextWrapping.Wrap, IsVisible = false };
+            AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
+            IDisposable? statusBinding = null;
             IDisposable? detailsBinding = null;
+            CancellationTokenSource? activeTest = null;
+
+            void ShowStatus(string? textKey)
+            {
+                statusBinding?.Dispose();
+                status.IsVisible = textKey is not null;
+                statusBinding = textKey is null ? null :
+                    status.Bind(TextBlock.TextProperty, TranslateExtension.CreateBinding(textKey));
+            }
+
+            void SetTesting(bool testing) =>
+                test.IsEnabled = picker.IsEnabled = key.IsEnabled = region.IsEnabled = !testing;
 
             void UpdateFields()
             {
@@ -115,9 +134,50 @@ public sealed class TranslationsPage : IPluginConfigurationCapability, IAiTextGe
             {
                 if (picker.SelectedItem is TranslationBackend backend)
                 {
+                    ShowStatus(null);
                     SaveFields();
                     selected = backend;
                     UpdateFields();
+                }
+            };
+
+            key.PropertyChanged += (_, args) =>
+            {
+                if (args.Property == TextBox.TextProperty && activeTest is null)
+                    ShowStatus(null);
+            };
+            region.PropertyChanged += (_, args) =>
+            {
+                if (args.Property == TextBox.TextProperty && activeTest is null)
+                    ShowStatus(null);
+            };
+            test.Click += async (_, _) =>
+            {
+                if (activeTest is not null) return;
+
+                SaveFields();
+                var snapshot = new Dictionary<string, string?>(settings, StringComparer.OrdinalIgnoreCase)
+                {
+                    [TranslationBackend.Setting] = selected.Id
+                };
+                using var lifetime = new CancellationTokenSource();
+                activeTest = lifetime;
+                SetTesting(true);
+                ShowStatus(TranslationSettingsText.TestRunning);
+                try
+                {
+                    var result = await TranslationProviderTest.RunAsync(snapshot, aiText, lifetime.Token);
+                    if (!lifetime.IsCancellationRequested)
+                        ShowStatus(result);
+                }
+                catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
+                {
+                    ShowStatus(null);
+                }
+                finally
+                {
+                    activeTest = null;
+                    SetTesting(false);
                 }
             };
 
@@ -125,8 +185,9 @@ public sealed class TranslationsPage : IPluginConfigurationCapability, IAiTextGe
             saveFields = SaveFields;
             var panel = new StackPanel
             {
-                Children = { providerLabel, picker, details, keyLabel, key, regionLabel, region }
+                Children = { providerLabel, picker, details, keyLabel, key, regionLabel, region, test, usage, status }
             };
+            panel.DetachedFromVisualTree += (_, _) => activeTest?.Cancel();
             panel.Bind(StackPanel.SpacingProperty, panel.GetResourceObservable("SkySpaceSm"));
             return panel;
         }, token =>

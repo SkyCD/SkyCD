@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Documents;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Marketplace.Models;
 using SkyCD.Presentation.Marketplace;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.UI.Localization;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -286,7 +288,7 @@ public sealed class OptionsPluginsPageTests
     }
 
     [Fact]
-    public async Task MarketplaceInstall_AllowsAnotherRowToInstallWhileFirstIsBusy()
+    public async Task MarketplaceInstall_QueuesAnotherRowUntilFirstInstallAndRefreshFinish()
     {
         var firstResult = new TaskCompletionSource<PluginInstallResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         var service = new FakeMarketplaceService
@@ -298,11 +300,18 @@ public sealed class OptionsPluginsPageTests
         };
         using var vm = CreateViewModel(service);
         vm.ConfirmMarketplaceInstallAsync = _ => Task.FromResult(true);
+        var refreshStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var firstRefresh = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var refreshCount = 0;
-        vm.RefreshAfterMarketplaceInstallAsync = () =>
+        vm.RefreshAfterMarketplaceInstallAsync = _ =>
         {
-            refreshCount++;
-            return Task.CompletedTask;
+            if (++refreshCount != 1)
+            {
+                return Task.CompletedTask;
+            }
+
+            refreshStarted.SetResult();
+            return firstRefresh.Task;
         };
         await vm.LoadMarketplaceAsync(forceRefresh: false);
         var first = vm.FilteredMarketplacePlugins.Single(item => item.PackageId == "acme.one");
@@ -310,22 +319,119 @@ public sealed class OptionsPluginsPageTests
 
         var firstInstall = vm.RequestMarketplaceInstallCommand.ExecuteAsync(first);
         Assert.True(first.IsBusy);
+        Assert.True(vm.RequestMarketplaceInstallCommand.CanExecute(second));
+        await vm.RequestMarketplaceInstallCommand.ExecuteAsync(first);
+        var secondInstall = vm.RequestMarketplaceInstallCommand.ExecuteAsync(second);
+
+        Assert.Single(service.StagedReleases);
+        Assert.True(second.IsBusy);
+        Assert.Equal(LocalizationService.Current.Get(TextKeys.PluginInstallQueued), second.StatusLabel);
         await vm.LoadMarketplaceAsync(forceRefresh: true);
         Assert.Contains(first, vm.FilteredMarketplacePlugins);
-        Assert.True(vm.RequestMarketplaceInstallCommand.CanExecute(second));
+        Assert.Contains(second, vm.FilteredMarketplacePlugins);
 
-        await vm.RequestMarketplaceInstallCommand.ExecuteAsync(first);
-        await vm.RequestMarketplaceInstallCommand.ExecuteAsync(second);
-
-        Assert.Equal(2, service.StagedReleases.Count);
-        Assert.True(first.IsBusy);
-        Assert.True(second.IsInstalled);
         firstResult.SetResult(PluginInstallResult.Success(ActiveState(first.PackageId, "1.0.0")));
-        await firstInstall;
+        await refreshStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Single(service.StagedReleases);
+        firstRefresh.SetResult();
+        await Task.WhenAll(firstInstall, secondInstall);
         Assert.False(first.IsBusy);
         Assert.True(first.IsInstalled);
+        Assert.True(second.IsInstalled);
+        Assert.Equal([first.PackageId, second.PackageId], service.StagedReleases.Select(release => release.PackageId));
         Assert.Equal(2, refreshCount);
     }
+
+    [Fact]
+    public async Task MarketplaceInstall_RecoversDuringAutomaticRetry()
+    {
+        var attempts = 0;
+        var service = new FakeMarketplaceService
+        {
+            Snapshot = SnapshotAt(Package("acme.one", "1.0.0")),
+            Install = release => Task.FromResult(++attempts == 1
+                ? FailedInstall(release.PackageId)
+                : PluginInstallResult.Success(ActiveState(release.PackageId, "1.0.0")))
+        };
+        using var vm = CreateViewModel(service);
+        Assert.Equal(5, vm.PluginInstallRetryCount);
+        Assert.Equal(5, new AppOptionsDocument().PluginInstallRetryCount);
+        vm.ConfirmMarketplaceInstallAsync = _ => Task.FromResult(true);
+        await vm.LoadMarketplaceAsync(forceRefresh: false);
+        var item = Assert.Single(vm.FilteredMarketplacePlugins);
+
+        var install = vm.RequestMarketplaceInstallCommand.ExecuteAsync(item);
+
+        Assert.True(item.IsBusy);
+        Assert.False(item.ShowRetryAction);
+        Assert.Equal(LocalizationService.Current.Format(TextKeys.PluginInstallRetryWaiting, 1, 5), item.StatusLabel);
+        await install;
+        Assert.Equal(2, attempts);
+        Assert.True(item.IsInstalled);
+        Assert.False(item.HasError);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task MarketplaceInstall_OffersManualRetryAfterConfiguredAttempts(int retryCount)
+    {
+        var service = new FakeMarketplaceService
+        {
+            Snapshot = SnapshotAt(Package("acme.one", "1.0.0")),
+            Install = release => Task.FromResult(FailedInstall(release.PackageId))
+        };
+        using var vm = CreateViewModel(service);
+        vm.PluginInstallRetryCount = retryCount;
+        vm.ConfirmMarketplaceInstallAsync = _ => Task.FromResult(true);
+        await vm.LoadMarketplaceAsync(forceRefresh: false);
+        var item = Assert.Single(vm.FilteredMarketplacePlugins);
+
+        await vm.RequestMarketplaceInstallCommand.ExecuteAsync(item);
+
+        Assert.Equal(1 + retryCount, service.StagedReleases.Count);
+        Assert.False(item.IsBusy);
+        Assert.True(item.ShowRetryAction);
+        Assert.Equal("download failed", item.ErrorMessage);
+
+        service.Install = release =>
+            Task.FromResult(PluginInstallResult.Success(ActiveState(release.PackageId, "1.0.0")));
+        await vm.RequestMarketplaceInstallCommand.ExecuteAsync(item);
+        Assert.True(item.IsInstalled);
+        Assert.False(item.ShowRetryAction);
+    }
+
+    [Fact]
+    public async Task MarketplaceInstall_DisposingOptionsCancelsDelayAndQueuedInstall()
+    {
+        var service = new FakeMarketplaceService
+        {
+            Snapshot = SnapshotAt(Package("acme.one", "1.0.0"), Package("acme.two", "1.0.0")),
+            Install = release => Task.FromResult(FailedInstall(release.PackageId))
+        };
+        using var vm = CreateViewModel(service);
+        vm.ConfirmMarketplaceInstallAsync = _ => Task.FromResult(true);
+        await vm.LoadMarketplaceAsync(forceRefresh: false);
+        var first = vm.FilteredMarketplacePlugins[0];
+        var second = vm.FilteredMarketplacePlugins[1];
+
+        var firstInstall = vm.RequestMarketplaceInstallCommand.ExecuteAsync(first);
+        var secondInstall = vm.RequestMarketplaceInstallCommand.ExecuteAsync(second);
+        vm.Dispose();
+        await Task.WhenAll(firstInstall, secondInstall);
+
+        Assert.Single(service.StagedReleases);
+        Assert.All(new[] { first, second }, item =>
+        {
+            Assert.False(item.IsBusy);
+            Assert.False(item.ShowRetryAction);
+            Assert.False(item.HasStatusMessage);
+        });
+    }
+
+    private static PluginInstallResult FailedInstall(string packageId) =>
+        PluginInstallResult.Failure(PluginInstallFailureReason.DownloadFailed, "download failed",
+            PluginInstallState.NotInstalled(packageId));
 
     /// <summary>Evaluates the private update-all guard; the cached async-command CanExecute state is not polled here.</summary>
     private static bool CanUpdateAllPlugins(OptionsDialogViewModel vm) =>
