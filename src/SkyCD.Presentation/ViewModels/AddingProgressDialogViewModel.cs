@@ -503,6 +503,11 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
 
         lock (gate)
         {
+            if (isCompleted)
+            {
+                return;
+            }
+
             pendingReport = MergePendingReport(pendingReport, report);
             if (report.LogEntry is { } entry)
             {
@@ -554,6 +559,25 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
             stageTotal,
             overallCurrent,
             overallTotal));
+    }
+
+    public void ReportFinished()
+    {
+        var finished = LocalizationService.Current.Get(UiKeys.Finished);
+        lock (gate)
+        {
+            if (isCompleted)
+            {
+                return;
+            }
+
+            isCompleted = true;
+            var report = OperationProgressReport.CreateStage(finished, stagePercentage: 100, overallPercentage: 100);
+            pendingReport = report with { CurrentItem = string.Empty };
+            EnqueueEntryLocked(new OperationLogEntry(OperationLogLevel.Information, finished, stage: finished));
+        }
+
+        ScheduleFlush();
     }
 
     public void ReportItem(

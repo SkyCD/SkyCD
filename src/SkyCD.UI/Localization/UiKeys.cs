@@ -404,6 +404,7 @@ public static class UiKeys
     public const string LatestThumbnail = "core.ui.LatestThumbnail";
     public const string AnalysisTime = "core.ui.AnalysisTime";
     public const string PleaseWait = "core.ui.PleaseWait";
+    public const string Finished = "core.ui.Finished";
     public const string ProgressStageAnnouncement = "core.ui.ProgressStageAnnouncement";
     public const string ProgressPercentAnnouncement = "core.ui.ProgressPercentAnnouncement";
     public const string ProgressSeverityAnnouncement = "core.ui.ProgressSeverityAnnouncement";

@@ -82,6 +82,7 @@ public partial class MainWindow
                 }
 
                 await session.EndImportSessionAsync(updatedPlan.AccountKey);
+                progress.ReportFinished();
             }
 
             vm.StatusText = LocalizationService.Current.Format(TextKeys.Added, updatedPlan.FolderName);
