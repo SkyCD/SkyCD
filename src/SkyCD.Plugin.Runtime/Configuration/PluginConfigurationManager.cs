@@ -15,12 +15,14 @@ public sealed class PluginConfigurationManager(PluginManager pluginManager, Plug
     /// <summary>Lists enabled configuration plugins, or all available plugins for pending Options toggles.</summary>
     public IReadOnlyList<PluginConfigurationRegistration> GetRegistrations(bool includeDisabled = false)
     {
-        var enabledIds = pluginManager.GetPluginDescriptors().Where(p => p.IsEnabled)
-            .Select(p => p.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var enabledIds = includeDisabled
+            ? null
+            : pluginManager.GetPluginDescriptors().Where(p => p.IsEnabled)
+                .Select(p => p.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var registrations = new List<PluginConfigurationRegistration>();
         foreach (var plugin in pluginManager.AvailablePlugins)
         {
-            if (!includeDisabled && !enabledIds.Contains(plugin.Id))
+            if (enabledIds is not null && !enabledIds.Contains(plugin.Id))
             {
                 continue;
             }

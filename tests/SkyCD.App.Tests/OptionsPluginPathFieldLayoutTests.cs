@@ -36,6 +36,10 @@ public sealed class OptionsPluginPathFieldLayoutTests
                          "{i18n:Translate {x:Static i18n:UiKeys.PluginScanInProgress}}");
 
         Assert.Equal("{Binding IsPluginPathScanning}", (string?)busy.Attribute("IsVisible"));
+
+        var progress = Assert.Single(GetFieldColumn().Elements(Avalonia + "ProgressBar"));
+        Assert.Equal("True", (string?)progress.Attribute("IsIndeterminate"));
+        Assert.Equal("{Binding IsPluginPathScanning}", (string?)progress.Attribute("IsVisible"));
     }
 
     [Fact]

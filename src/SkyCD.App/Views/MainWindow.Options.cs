@@ -85,9 +85,9 @@ public partial class MainWindow
         }
         e.Dialog.SetPluginMarketplace(pluginMarketplaceService);
         e.Dialog.SetPluginUninstaller(pluginUninstaller);
-        e.Dialog.RefreshAfterMarketplaceInstallAsync = () => ScanPluginsAsync(e.Dialog,
+        e.Dialog.RefreshAfterMarketplaceInstallAsync = () => e.Dialog.ReloadPluginsAsync(
             appOptionsRepository.GetOrCreateAppOptions().PluginPath,
-            CancellationToken.None, refreshRuntimeConsumers: true);
+            (path, token) => ScanPluginsAsync(e.Dialog, path, token, refreshRuntimeConsumers: true));
         e.Dialog.SetPluginPathBrowser(() => RunUiActionAsync(() => e.Dialog.BrowsePluginPathAsync(PickPluginFolderAsync)));
         // Discovery is the dialog's only slow dependency: it runs off the UI thread on commit only.
         e.Dialog.SetPluginPathScanner((pluginPath, cancellationToken) =>
@@ -115,21 +115,28 @@ public partial class MainWindow
         e.Dialog.ToolbarLayoutApplied += OnOptionsToolbarLayoutApplied;
         try
         {
-            await e.Dialog.ReloadPluginsAsync();
-            e.Dialog.RestoreSettingCategory(options.OptionsCategoryId, options.OptionsTabIndex);
-            if (!string.IsNullOrWhiteSpace(e.PreselectCategoryId))
-            {
-                e.Dialog.SettingsSearchText = string.Empty;
-                e.Dialog.SelectedSettingCategory = e.Dialog.SettingCategories.FirstOrDefault(category =>
-                    string.Equals(category.Id, e.PreselectCategoryId, StringComparison.Ordinal));
-            }
+            var requestedCategory = string.IsNullOrWhiteSpace(e.PreselectCategoryId)
+                ? options.OptionsCategoryId
+                : e.PreselectCategoryId;
+            e.Dialog.RestoreSettingCategory(requestedCategory, options.OptionsTabIndex);
+            var initialCategory = e.Dialog.SelectedSettingCategory?.Id;
 
             bool? accepted = false;
             try
             {
                 var dialogOwner = owner ?? this;
                 dialog.FitToOwnerScreen(dialogOwner);
-                accepted = await dialog.ShowDialog<bool?>(dialogOwner);
+                var closed = dialog.ShowDialog<bool?>(dialogOwner);
+                var loaded = e.Dialog.ReloadPluginsAsync();
+                if (await Task.WhenAny(closed, loaded) == loaded &&
+                    !closed.IsCompleted &&
+                    e.Dialog.SelectedSettingCategory?.Id == initialCategory &&
+                    string.IsNullOrEmpty(e.Dialog.SettingsSearchText))
+                {
+                    // Contributed categories become available when the first scan finishes.
+                    e.Dialog.RestoreSettingCategory(requestedCategory, options.OptionsTabIndex);
+                }
+                accepted = await closed;
             }
             finally
             {
@@ -220,6 +227,7 @@ public partial class MainWindow
         {
             e.Dialog.SetPluginPathBrowser(null);
             e.Dialog.SetPluginPathScanner(null);
+            e.Dialog.RefreshAfterMarketplaceInstallAsync = null;
             e.Dialog.RefreshPluginsRequested -= OnRefreshPluginsRequested;
             e.Dialog.ResetStatusVariantsRequested -= OnResetStatusVariantsRequested;
             e.Dialog.ResetScanExclusionRulesRequested -= OnResetScanExclusionRulesRequested;
@@ -397,17 +405,18 @@ public partial class MainWindow
     {
         try
         {
-            dialogVm.CapturePluginStates();
             await pluginScanGate.WaitAsync(cancellationToken);
             try
             {
-                // The tree walk and metadata reads are the slow part and leave live plugin state alone;
-                // the swap below stays on the UI thread with the list it rebuilds.
+                // Discovery and persistence run off-thread. The runtime swap and plugin callbacks
+                // stay on the UI thread with the collection and settings pages they feed.
                 var discovery = await Task.Run(
                     () => pluginRuntimeSynchronizer.BuildDiscovery(pluginPath, cancellationToken),
                     cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
-                pluginManager.ApplyDiscovery(discovery);
+                var descriptors = await pluginManager.ApplyDiscoveryAsync(discovery, cancellationToken);
+                // Persistence may have finished after cancellation. Cancel must still restore this path.
+                dialogVm.MarkPluginPathScanned(pluginPath);
 
                 // Discovery builds fresh capability instances, so the host APIs are re-injected before the
                 // contributed Options pages use them — otherwise a page like Locations fails with a plugin
@@ -418,19 +427,20 @@ public partial class MainWindow
                     RefreshPluginRuntimeConsumers(ServiceProvider.Resolve<FileFormatManager>(),
                         appOptionsRepository.GetOrCreateAppOptions().AiDescriptionImplementation);
                 }
-                // The runtime now reflects this folder: it is the path Cancel has to restore.
-                dialogVm.MarkPluginPathScanned(pluginPath);
-                var descriptors = pluginManager.GetPluginDescriptors();
-                var discoveredById = pluginManager.AvailablePlugins
-                    .ToDictionary(static item => item.Id, StringComparer.OrdinalIgnoreCase);
-                var installStates = pluginMarketplaceService.GetInstallStates();
+                var plugins = await Task.Run(() =>
+                {
+                    var discoveredById = discovery.Discovered
+                        .ToDictionary(static item => item.Id, StringComparer.OrdinalIgnoreCase);
+                    var installStates = pluginMarketplaceService.GetInstallStates();
+                    return descriptors
+                        .Select(descriptor => CreateOptionsPluginItem(descriptor, discoveredById, installStates))
+                        .OrderBy(static plugin => plugin.Name, StringComparer.OrdinalIgnoreCase)
+                        .ToArray();
+                }, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+
                 var configurationManager = ServiceProvider.Resolve<PluginConfigurationManager>();
-
-                var plugins = descriptors
-                    .Select(descriptor => CreateOptionsPluginItem(descriptor, discoveredById, installStates))
-                    .OrderBy(static plugin => plugin.Name, StringComparer.OrdinalIgnoreCase)
-                    .ToArray();
-
+                dialogVm.CapturePluginStates();
                 dialogVm.SetPlugins(plugins);
                 dialogVm.SetPluginConfigurations(configurationManager, PluginConfigurationTimeout);
                 dialogVm.SetMimeTypes(mimeTypeRegistry);
@@ -440,14 +450,10 @@ public partial class MainWindow
                 pluginScanGate.Release();
             }
         }
-        catch (OperationCanceledException)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            // A newer commit or a closed dialog superseded this pass; its result must not be applied.
-        }
-        catch (Exception exception)
-        {
-            // Keep plugin scan failures on the existing plugin error path.
             logger.LogWarning(exception, "Refreshing the plugin list failed; the Options dialog remains usable.");
+            throw;
         }
     }
 
