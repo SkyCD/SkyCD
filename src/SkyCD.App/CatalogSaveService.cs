@@ -113,7 +113,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
                 cancellationToken: cancellationToken, catalogScopeItems: catalogScopeItems,
                 allowInPlaceFallback: allowInPlaceFallback);
         }
-        catch (CatalogSaveIOException) when (commitElevated is not null)
+        catch (CatalogSaveIOException destinationError) when (commitElevated is not null)
         {
             cancellationToken.ThrowIfCancellationRequested();
             string? stagedFile = null;
@@ -139,6 +139,10 @@ public sealed class CatalogSaveService(FileFormatManager formats)
                 {
                     throw;
                 }
+            }
+            catch (CatalogSaveStagingException stagingError)
+            {
+                throw new CatalogSaveStagingException(stagingError.DirectoryPath, stagingError, destinationError);
             }
             finally
             {

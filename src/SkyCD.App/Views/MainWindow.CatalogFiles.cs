@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using DryIoc;
 using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Logging;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Couchbase;
 using SkyCD.Documents;
@@ -123,6 +124,7 @@ public partial class MainWindow
 
     private sealed class CatalogFileActions(MainWindow window)
     {
+        private static readonly Lazy<TextWriter> exportErrorWriter = new(CliStdIo.CreateErrorWriter);
         private static readonly IStringLocalizer PickerLocalizer = new PropertyValueLocalizer();
 
         public Task? LoadTask { get; private set; }
@@ -403,6 +405,7 @@ public partial class MainWindow
             var filters = manager.GetExportFilters(out var formats);
             if (filters.Count == 0)
             {
+                window.logger.LogWarning("Catalog export is unavailable because no export format is registered.");
                 await ShowExportErrorAsync(LocalizationService.Current.Get(
                     TextKeys.FailedToExportCatalogNoExportFormatCheckPluginSettings));
                 return;
@@ -443,21 +446,62 @@ public partial class MainWindow
                 vm.StatusText = LocalizationService.Current.Format(TextKeys.ExportedCatalogTo,
                     Path.GetFileName(targetPath));
             }
+            catch (CatalogSaveStagingException ex) when (ex.DestinationError is { } destinationError)
+            {
+                window.logger.LogError(destinationError, "Catalog export could not write to {Destination}.", targetPath);
+                window.logger.LogError(ex, "Catalog export could not stage an administrator retry for {Destination}.",
+                    targetPath);
+                var message = FormatExportWriteError(targetPath, destinationError);
+                var retry = LocalizationService.Current.Format(TextKeys.FailedToExportCatalogStagingDetails,
+                    ex.DirectoryPath, ex.GetBaseException().Message);
+                await ShowExportErrorAsync($"{message}{Environment.NewLine}{Environment.NewLine}{retry}",
+                    destinationError, ex);
+            }
             catch (CatalogSaveIOException ex)
             {
-                await ShowExportErrorAsync(LocalizationService.Current.Format(
-                    TextKeys.FailedToExportCatalogAccessDenied, ex.DirectoryPath));
+                window.logger.LogError(ex, "Catalog export could not write to {Destination}.", targetPath);
+                await ShowExportErrorAsync(FormatExportWriteError(targetPath, ex), ex);
             }
             catch (Exception ex)
             {
+                window.logger.LogError(ex, "Catalog export failed for {Destination}.", targetPath);
                 await ShowExportErrorAsync(LocalizationService.Current.Format(TextKeys.FailedToExportCatalog,
-                    ex.Message));
+                    CatalogWriteErrorText.Describe(ex)), ex);
             }
         }
 
-        private Task ShowExportErrorAsync(string message) =>
-            QuestionDialog.AskAsync(window, new QuestionRequest(
+        private static string FormatExportWriteError(string targetPath, IOException error)
+        {
+            var cause = error.GetBaseException();
+            var localization = LocalizationService.Current;
+            var message = localization.Format(TextKeys.FailedToExportCatalogWriteDetails, targetPath, cause.Message);
+            if (cause is UnauthorizedAccessException && OperatingSystem.IsWindows() &&
+                WindowsProcessIntegrity.IsBelowMedium())
+            {
+                message += Environment.NewLine + Environment.NewLine +
+                           localization.Get(TextKeys.FailedToExportCatalogLowIntegrity);
+            }
+
+            return message;
+        }
+
+        private Task ShowExportErrorAsync(string message, params Exception[] failures)
+        {
+            try
+            {
+                var stderr = exportErrorWriter.Value;
+                stderr.WriteLine(message);
+                foreach (var failure in failures)
+                    stderr.WriteLine(failure);
+            }
+            catch (IOException)
+            {
+                // A disconnected console or redirected pipe must not suppress the dialog.
+            }
+
+            return QuestionDialog.AskAsync(window, new QuestionRequest(
                 LocalizationService.Current.Get(TextKeys.ExportCatalog), message, QuestionButtons.Ok));
+        }
 
         private static async Task<bool> ConfirmSaveDataLossAsync(Window owner, CatalogSavePreview preview)
         {
