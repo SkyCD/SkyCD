@@ -118,12 +118,12 @@ public partial class OptionsDialogViewModel
         ClearMimeValidation();
     }
 
-    private bool CanRemoveMimeMapping() => SelectedMimeType is not null;
+    private bool CanRemoveMimeMapping(MimeTypeOptionRow? row) => (row ?? SelectedMimeType) is not null;
 
     [RelayCommand(CanExecute = nameof(CanRemoveMimeMapping))]
-    private void RemoveMimeMapping()
+    private void RemoveMimeMapping(MimeTypeOptionRow? row)
     {
-        if (SelectedMimeType is not { } selected) return;
+        if ((row ?? SelectedMimeType) is not { } selected) return;
         mimeTypeOverrides[selected.MimeType] = [];
         SelectedMimeType = null;
         OnPropertyChanged(nameof(FilteredMimeTypes));

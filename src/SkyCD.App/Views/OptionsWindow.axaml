@@ -958,30 +958,35 @@
                                                 Height="28"
                                                 ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddPluginRepositoryTooltip}}"
                                                 Command="{Binding AddPluginRepositoryCommand}" />
-                                        <Button Content="-"
-                                                FontSize="{DynamicResource SkyFontSubtitle}"
-                                                Width="34"
-                                                Height="28"
-                                                ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.RemovePluginRepositoryTooltip}}"
-                                                Command="{Binding RemovePluginRepositoryCommand}" />
                                     </StackPanel>
                                 </Grid>
                                 <sg:SkyGrid Grid.Row="2"
                                             ItemsSource="{Binding PluginRepositories}"
                                             SelectedItem="{Binding SelectedPluginRepository}">
                                     <sg:SkyGrid.Header>
-                                        <Grid ColumnDefinitions="*,180" UseLayoutRounding="False">
+                                        <Grid UseLayoutRounding="False">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="{DynamicResource SkyPluginRepositoryStatusColumnWidth}" />
+                                                <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
+                                            </Grid.ColumnDefinitions>
                                             <Border Classes="grid-cell heading">
                                                 <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.PluginRepositoryColumn}}" />
                                             </Border>
-                                            <Border Grid.Column="1" Classes="grid-cell last heading">
+                                            <Border Grid.Column="1" Classes="grid-cell heading">
                                                 <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Status}}" />
                                             </Border>
+                                            <Border Grid.Column="2" Classes="grid-cell last heading" />
                                         </Grid>
                                     </sg:SkyGrid.Header>
                                     <sg:SkyGrid.ItemTemplate>
                                         <DataTemplate x:DataType="vm:PluginRepositoryItemViewModel">
-                                            <Grid ColumnDefinitions="*,180" UseLayoutRounding="False" RowDefinitions="Auto,Auto">
+                                            <Grid UseLayoutRounding="False" RowDefinitions="Auto,Auto">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="{DynamicResource SkyPluginRepositoryStatusColumnWidth}" />
+                                                    <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
+                                                </Grid.ColumnDefinitions>
                                                 <Border Classes="grid-cell editor">
                                                     <TextBox Classes="grid-editor" Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}"
                                                              IsReadOnly="{Binding IsBuiltIn}"
@@ -989,7 +994,7 @@
                                                              AutomationProperties.HelpText="{Binding Error}"
                                                              LostFocus="OnOptionFieldLostFocus" />
                                                 </Border>
-                                                <Border Grid.Column="1" Classes="grid-cell last">
+                                                <Border Grid.Column="1" Classes="grid-cell">
                                                     <StackPanel Orientation="Horizontal"
                                                                 VerticalAlignment="Center"
                                                                 Spacing="{DynamicResource SkySpaceXs}">
@@ -1007,6 +1012,17 @@
                                                 </Border>
                                                 <TextBlock Grid.Row="1" Grid.ColumnSpan="2"
                                                            Classes="validation-message" Text="{Binding Error}" />
+                                                <Border Grid.Column="2" Classes="grid-cell last editor">
+                                                    <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                                            AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.RemovePluginRepositoryTooltip}}"
+                                                            ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.RemovePluginRepositoryTooltip}}"
+                                                            Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).RemovePluginRepositoryCommand}"
+                                                            CommandParameter="{Binding}">
+                                                        <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Trash2}"
+                                                                                  Width="{DynamicResource SkyIconSize}"
+                                                                                  Height="{DynamicResource SkyIconSize}" />
+                                                    </Button>
+                                                </Border>
                                             </Grid>
                                         </DataTemplate>
                                     </sg:SkyGrid.ItemTemplate>
@@ -1032,18 +1048,20 @@
                                     Width="34"
                                     Height="28"
                                     Command="{Binding AddStatusVariantCommand}" />
-                            <Button Content="-"
-                                    FontSize="{DynamicResource SkyFontSubtitle}"
-                                    Width="34"
-                                    Height="28"
-                                    Command="{Binding RemoveStatusVariantCommand}" />
                         </StackPanel>
 
                         <sg:SkyGrid Grid.Row="1"
                                     ItemsSource="{Binding StatusVariants}"
                                     SelectedItem="{Binding SelectedStatusVariant}">
                             <sg:SkyGrid.Header>
-                                <Grid ColumnDefinitions="3*,2*,6*,3*" UseLayoutRounding="False">
+                                <Grid UseLayoutRounding="False">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="0.66666667*" />
+                                        <ColumnDefinition Width="2*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
+                                    </Grid.ColumnDefinitions>
                                     <Border Classes="grid-cell heading">
                                         <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Status}}" />
                                     </Border>
@@ -1053,14 +1071,22 @@
                                     <Border Grid.Column="2" Classes="grid-cell heading">
                                         <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Type}}" />
                                     </Border>
-                                    <Border Grid.Column="3" Classes="grid-cell last heading">
+                                    <Border Grid.Column="3" Classes="grid-cell heading">
                                         <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Color}}" />
                                     </Border>
+                                    <Border Grid.Column="4" Classes="grid-cell last heading" />
                                 </Grid>
                             </sg:SkyGrid.Header>
                             <sg:SkyGrid.ItemTemplate>
                                 <DataTemplate x:DataType="vm:StatusVariantItemViewModel">
-                                    <Grid ColumnDefinitions="3*,2*,6*,3*" UseLayoutRounding="False">
+                                    <Grid UseLayoutRounding="False">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="0.66666667*" />
+                                            <ColumnDefinition Width="2*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
+                                        </Grid.ColumnDefinitions>
                                         <Border Classes="grid-cell editor">
                                             <TextBox Classes="grid-editor"
                                                      Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
@@ -1104,10 +1130,21 @@
                                                                              ItemsSource="{Binding TypeOptions}"
                                                                              PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.SelectItemTypes}}" />
                                         </Border>
-                                        <Border Grid.Column="3" Classes="grid-cell last editor">
+                                        <Border Grid.Column="3" Classes="grid-cell editor">
                                             <colorSelect:ColorPaletteDropdownControl Classes="grid-editor"
                                                                                      SelectedColor="{Binding IconColor, Mode=TwoWay}"
                                                                                      ItemsSource="{Binding ColorOptions}" />
+                                        </Border>
+                                        <Border Grid.Column="4" Classes="grid-cell last editor">
+                                            <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                                    AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Remove}}"
+                                                    ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.Remove}}"
+                                                    Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).RemoveStatusVariantCommand}"
+                                                    CommandParameter="{Binding}">
+                                                <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Trash2}"
+                                                                          Width="{DynamicResource SkyIconSize}"
+                                                                          Height="{DynamicResource SkyIconSize}" />
+                                            </Button>
                                         </Border>
                                     </Grid>
                                 </DataTemplate>
@@ -1129,9 +1166,6 @@
                                 <Button Content="+" Command="{Binding BeginAddMimeMappingCommand}"
                                         ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddMimeType}}"
                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AddMimeType}}" />
-                                <Button Content="−" Command="{Binding RemoveMimeMappingCommand}"
-                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.RemoveMimeType}}"
-                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.RemoveMimeType}}" />
                             </StackPanel>
                         </Grid>
                         <StackPanel Grid.Row="1" IsVisible="{Binding IsAddingMimeType}" Spacing="{DynamicResource SkySpaceXs}">
@@ -1160,23 +1194,45 @@
                         <sg:SkyGrid Grid.Row="2" ItemsSource="{Binding FilteredMimeTypes}"
                                     SelectedItem="{Binding SelectedMimeType, Mode=TwoWay}">
                             <sg:SkyGrid.Header>
-                                <Grid ColumnDefinitions="*,*" UseLayoutRounding="False">
+                                <Grid UseLayoutRounding="False">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
+                                    </Grid.ColumnDefinitions>
                                     <Border Classes="grid-cell heading">
                                         <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.MimeType}}" />
                                     </Border>
-                                    <Border Grid.Column="1" Classes="grid-cell last heading">
+                                    <Border Grid.Column="1" Classes="grid-cell heading">
                                         <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.FileExtensions}}" />
                                     </Border>
+                                    <Border Grid.Column="2" Classes="grid-cell last heading" />
                                 </Grid>
                             </sg:SkyGrid.Header>
                             <sg:SkyGrid.ItemTemplate>
                                 <DataTemplate x:DataType="vm:MimeTypeOptionRow">
-                                    <Grid ColumnDefinitions="*,*" UseLayoutRounding="False">
+                                    <Grid UseLayoutRounding="False">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
+                                        </Grid.ColumnDefinitions>
                                         <Border Classes="grid-cell">
                                             <TextBlock Text="{Binding MimeType}" TextWrapping="Wrap" />
                                         </Border>
-                                        <Border Grid.Column="1" Classes="grid-cell last">
+                                        <Border Grid.Column="1" Classes="grid-cell">
                                             <TextBlock Text="{Binding Extensions}" TextWrapping="Wrap" />
+                                        </Border>
+                                        <Border Grid.Column="2" Classes="grid-cell last editor">
+                                            <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                                    AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.RemoveMimeType}}"
+                                                    ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.RemoveMimeType}}"
+                                                    Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).RemoveMimeMappingCommand}"
+                                                    CommandParameter="{Binding}">
+                                                <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Trash2}"
+                                                                          Width="{DynamicResource SkyIconSize}"
+                                                                          Height="{DynamicResource SkyIconSize}" />
+                                            </Button>
                                         </Border>
                                     </Grid>
                                 </DataTemplate>
@@ -1194,7 +1250,12 @@
                         <sg:SkyGrid Grid.Row="2" ItemsSource="{Binding RequiredFieldRows}"
                                     SelectedItem="{Binding SelectedRequiredFieldRow}" AutoScrollToSelectedItem="True">
                             <sg:SkyGrid.Header>
-                                <Grid ColumnDefinitions="*,2*,40" UseLayoutRounding="False">
+                                <Grid UseLayoutRounding="False">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="2*" />
+                                        <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
+                                    </Grid.ColumnDefinitions>
                                     <Border Classes="grid-cell heading">
                                         <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.MimeType}}" />
                                     </Border>
@@ -1206,7 +1267,12 @@
                             </sg:SkyGrid.Header>
                             <sg:SkyGrid.ItemTemplate>
                                 <DataTemplate x:DataType="vm:RequiredFieldRuleRow">
-                                    <Grid ColumnDefinitions="*,2*,40" UseLayoutRounding="False">
+                                    <Grid UseLayoutRounding="False">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="2*" />
+                                            <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
+                                        </Grid.ColumnDefinitions>
                                         <Border Classes="grid-cell editor">
                                             <StackPanel>
                                                 <TextBox Classes="grid-editor" Text="{Binding FileType, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
@@ -1260,12 +1326,6 @@
                                         Height="28"
                                         Command="{Binding AddCustomPropertyCommand}"
                                         ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddProperty}}" />
-                                <Button Content="-"
-                                        FontSize="{DynamicResource SkyFontSubtitle}"
-                                        Width="34"
-                                        Height="28"
-                                        Command="{Binding RemoveCustomPropertyCommand}"
-                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.RemoveProperty}}" />
                             </StackPanel>
                         </Grid>
 
@@ -1273,18 +1333,29 @@
                                     ItemsSource="{Binding CustomProperties}"
                                     SelectedItem="{Binding SelectedCustomProperty}">
                             <sg:SkyGrid.Header>
-                                <Grid ColumnDefinitions="*,*" UseLayoutRounding="False">
+                                <Grid UseLayoutRounding="False">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
+                                    </Grid.ColumnDefinitions>
                                     <Border Classes="grid-cell heading">
                                         <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.PropertyName}}" />
                                     </Border>
-                                    <Border Grid.Column="1" Classes="grid-cell last heading">
+                                    <Border Grid.Column="1" Classes="grid-cell heading">
                                         <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.DefaultValue}}" />
                                     </Border>
+                                    <Border Grid.Column="2" Classes="grid-cell last heading" />
                                 </Grid>
                             </sg:SkyGrid.Header>
                             <sg:SkyGrid.ItemTemplate>
                                 <DataTemplate x:DataType="vm:CustomPropertyItemViewModel">
-                                    <Grid ColumnDefinitions="*,*" UseLayoutRounding="False">
+                                    <Grid UseLayoutRounding="False">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
+                                        </Grid.ColumnDefinitions>
                                         <Border Classes="grid-cell editor">
                                             <StackPanel>
                                                 <TextBox Classes="grid-editor" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
@@ -1294,8 +1365,19 @@
                                                 <TextBlock Classes="validation-message" Text="{Binding NameValidationMessage}" />
                                             </StackPanel>
                                         </Border>
-                                        <Border Grid.Column="1" Classes="grid-cell last editor">
+                                        <Border Grid.Column="1" Classes="grid-cell editor">
                                             <TextBox Classes="grid-editor" Text="{Binding DefaultValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        </Border>
+                                        <Border Grid.Column="2" Classes="grid-cell last editor">
+                                            <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                                    AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.RemoveProperty}}"
+                                                    ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.RemoveProperty}}"
+                                                    Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).RemoveCustomPropertyCommand}"
+                                                    CommandParameter="{Binding}">
+                                                <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Trash2}"
+                                                                          Width="{DynamicResource SkyIconSize}"
+                                                                          Height="{DynamicResource SkyIconSize}" />
+                                            </Button>
                                         </Border>
                                     </Grid>
                                 </DataTemplate>
@@ -1317,12 +1399,6 @@
                                         Height="28"
                                         Command="{Binding CollectionsPage.AddCollectionCommand}"
                                         ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.NewCollection}}" />
-                                <Button Content="-"
-                                        FontSize="{DynamicResource SkyFontSubtitle}"
-                                        Width="34"
-                                        Height="28"
-                                        Command="{Binding CollectionsPage.DeleteCollectionCommand}"
-                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.DeleteCollection}}" />
                             </StackPanel>
                             <Border IsVisible="{Binding CollectionsPage.IsDeleteCollectionConfirmationVisible}"
                                     BorderBrush="{DynamicResource ThemeBorderLowBrush}"
@@ -1352,7 +1428,14 @@
                                             SelectedItem="{Binding CollectionsPage.SelectedCollection}"
                                             AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Collections}}">
                                     <sg:SkyGrid.Header>
-                                        <Grid ColumnDefinitions="1.45*,1.1*,1.15*,52" UseLayoutRounding="False">
+                                        <Grid UseLayoutRounding="False">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="0.75862069*" />
+                                                <ColumnDefinition Width="0.79310345*" />
+                                                <ColumnDefinition Width="{DynamicResource SkyCollectionRenameColumnWidth}" />
+                                                <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
+                                            </Grid.ColumnDefinitions>
                                             <Border Classes="grid-cell heading">
                                                 <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.CollectionName}}" TextWrapping="Wrap" />
                                             </Border>
@@ -1362,7 +1445,8 @@
                                             <Border Grid.Column="2" Classes="grid-cell heading">
                                                 <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.CollectionEntries}}" TextWrapping="Wrap" />
                                             </Border>
-                                            <Border Grid.Column="3" Classes="grid-cell last heading" />
+                                            <Border Grid.Column="3" Classes="grid-cell heading" />
+                                            <Border Grid.Column="4" Classes="grid-cell last heading" />
                                         </Grid>
                                     </sg:SkyGrid.Header>
                                     <sg:SkyGrid.ContextMenu>
@@ -1373,7 +1457,14 @@
                                     </sg:SkyGrid.ContextMenu>
                                     <sg:SkyGrid.ItemTemplate>
                                         <DataTemplate x:DataType="vm:CollectionListItemViewModel">
-                                            <Grid ColumnDefinitions="1.45*,1.1*,1.15*,52" UseLayoutRounding="False">
+                                            <Grid UseLayoutRounding="False">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="0.75862069*" />
+                                                    <ColumnDefinition Width="0.79310345*" />
+                                                    <ColumnDefinition Width="{DynamicResource SkyCollectionRenameColumnWidth}" />
+                                                    <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
+                                                </Grid.ColumnDefinitions>
                                                 <Border Classes="grid-cell editor">
                                                     <Panel>
                                                         <TextBlock Padding="{DynamicResource SkyControlPadding}" Text="{Binding Name}"
@@ -1403,7 +1494,7 @@
                                                                VerticalAlignment="Center"
                                                                TextTrimming="CharacterEllipsis" />
                                                 </Border>
-                                                <Border Grid.Column="3" Classes="grid-cell last editor">
+                                                <Border Grid.Column="3" Classes="grid-cell editor">
                                                     <Panel>
                                                         <Button Classes="grid-editor"
                                                                 IsVisible="{Binding !IsRenaming}"
@@ -1440,6 +1531,17 @@
                                                             </Button>
                                                         </Grid>
                                                     </Panel>
+                                                </Border>
+                                                <Border Grid.Column="4" Classes="grid-cell last editor">
+                                                    <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                                            AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.DeleteCollection}}"
+                                                            ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.DeleteCollection}}"
+                                                            Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).CollectionsPage.DeleteCollectionCommand}"
+                                                            CommandParameter="{Binding}">
+                                                        <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Trash2}"
+                                                                                  Width="{DynamicResource SkyIconSize}"
+                                                                                  Height="{DynamicResource SkyIconSize}" />
+                                                    </Button>
                                                 </Border>
                                             </Grid>
                                         </DataTemplate>
@@ -1486,12 +1588,6 @@
                                                         Height="28"
                                                         Command="{Binding CollectionsPage.AddSelectedEntriesCommand}"
                                                         ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddSelected}}" />
-                                                <Button Content="-"
-                                                        FontSize="{DynamicResource SkyFontSubtitle}"
-                                                        Width="34"
-                                                        Height="28"
-                                                        Command="{Binding CollectionsPage.RequestRemoveSelectedMemberCommand}"
-                                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.Remove}}" />
                                             </StackPanel>
                                         </Grid>
                                     </Border>
@@ -1538,14 +1634,31 @@
                                                 <Border BorderBrush="{DynamicResource ThemeBorderLowBrush}"
                                                         BorderThickness="0,0,0,1"
                                                         Padding="{DynamicResource SkyRowPadding}">
-                                                    <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                                                        <TextBlock Text="{Binding Name}"
-                                                                   TextTrimming="CharacterEllipsis" />
-                                                        <TextBlock Text="{Binding FullPath}"
-                                                                   Classes="caption"
-                                                                   Opacity="0.7"
-                                                                   TextTrimming="CharacterEllipsis" />
-                                                    </StackPanel>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
+                                                            <TextBlock Text="{Binding Name}"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{Binding FullPath}"
+                                                                       Classes="caption"
+                                                                       Opacity="0.7"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                        </StackPanel>
+                                                        <Border Grid.Column="1" Classes="grid-cell last editor">
+                                                            <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                                                    AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Remove}}"
+                                                                    ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.Remove}}"
+                                                                    Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).CollectionsPage.RequestRemoveSelectedMemberCommand}"
+                                                                    CommandParameter="{Binding}">
+                                                                <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Trash2}"
+                                                                                          Width="{DynamicResource SkyIconSize}"
+                                                                                          Height="{DynamicResource SkyIconSize}" />
+                                                            </Button>
+                                                        </Border>
+                                                    </Grid>
                                                 </Border>
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
@@ -1725,12 +1838,6 @@
                                         Height="28"
                                         ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddRule}}"
                                         Command="{Binding AddScanExclusionRuleCommand}" />
-                                <Button Content="-"
-                                        FontSize="{DynamicResource SkyFontSubtitle}"
-                                        Width="34"
-                                        Height="28"
-                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.RemoveRule}}"
-                                        Command="{Binding RemoveScanExclusionRuleCommand}" />
                             </StackPanel>
                         </Grid>
 
@@ -1738,21 +1845,34 @@
                                     ItemsSource="{Binding ScanExclusionRules}"
                                     SelectedItem="{Binding SelectedScanExclusionRule}">
                             <sg:SkyGrid.Header>
-                                <Grid ColumnDefinitions="2*,160,120" UseLayoutRounding="False">
+                                <Grid UseLayoutRounding="False">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="160" />
+                                        <ColumnDefinition Width="120" />
+                                        <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
+                                    </Grid.ColumnDefinitions>
                                     <Border Classes="grid-cell heading">
                                         <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Pattern}}" />
                                     </Border>
                                     <Border Grid.Column="1" Classes="grid-cell heading">
                                         <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.EntryType}}" />
                                     </Border>
-                                    <Border Grid.Column="2" Classes="grid-cell last heading">
+                                    <Border Grid.Column="2" Classes="grid-cell heading">
                                         <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.IncludeByMask}}" />
                                     </Border>
+                                    <Border Grid.Column="3" Classes="grid-cell last heading" />
                                 </Grid>
                             </sg:SkyGrid.Header>
                             <sg:SkyGrid.ItemTemplate>
                                 <DataTemplate x:DataType="vm:ScanExclusionRuleItemViewModel">
-                                    <Grid ColumnDefinitions="2*,160,120" UseLayoutRounding="False">
+                                    <Grid UseLayoutRounding="False">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="160" />
+                                            <ColumnDefinition Width="120" />
+                                            <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
+                                        </Grid.ColumnDefinitions>
                                         <Border Classes="grid-cell editor">
                                             <StackPanel>
                                                 <TextBox Classes="grid-editor" Text="{Binding Pattern, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
@@ -1767,11 +1887,22 @@
                                                       ItemsSource="{Binding EntryTypeOptions}"
                                                       SelectedIndex="{Binding EntryTypeIndex, Mode=TwoWay}" />
                                         </Border>
-                                        <Border Grid.Column="2" Classes="grid-cell last">
+                                        <Border Grid.Column="2" Classes="grid-cell">
                                             <CheckBox Classes="grid-editor"
                                                       IsChecked="{Binding IsInclude, Mode=TwoWay}"
                                                       VerticalAlignment="Center"
                                                       ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.IncludeByMask}}" />
+                                        </Border>
+                                        <Border Grid.Column="3" Classes="grid-cell last editor">
+                                            <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                                    AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Remove}}"
+                                                    ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.Remove}}"
+                                                    Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).RemoveScanExclusionRuleCommand}"
+                                                    CommandParameter="{Binding}">
+                                                <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Trash2}"
+                                                                          Width="{DynamicResource SkyIconSize}"
+                                                                          Height="{DynamicResource SkyIconSize}" />
+                                            </Button>
                                         </Border>
                                     </Grid>
                                 </DataTemplate>
@@ -1803,20 +1934,13 @@
                     </Grid>
                     <Grid
                           Tag="options:details-columns" IsVisible="{Binding ShowDetailsColumnsSection}"
-                          RowDefinitions="Auto,Auto,*"
+                          RowDefinitions="Auto,*"
                           RowSpacing="{DynamicResource SkySpaceSm}">
                         <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.DetailsColumnsDescription}}"
                                    TextWrapping="Wrap"
                                    Opacity="0.8" />
 
-                        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}">
-                            <Button Content="{i18n:Translate {x:Static i18n:UiKeys.MoveUp}}"
-                                    Command="{Binding MoveDetailsColumnUpCommand}" />
-                            <Button Content="{i18n:Translate {x:Static i18n:UiKeys.MoveDown}}"
-                                    Command="{Binding MoveDetailsColumnDownCommand}" />
-                        </StackPanel>
-
-                        <sg:SkyGrid Grid.Row="2" x:Name="DetailsColumnsList"
+                        <sg:SkyGrid Grid.Row="1" x:Name="DetailsColumnsList"
                                     ItemsSource="{Binding DetailsColumns}"
                                     SelectedItem="{Binding SelectedDetailsColumn}">
                             <sg:SkyGrid.Header>
@@ -1825,12 +1949,14 @@
                                         <ColumnDefinition Width="{DynamicResource SkyGridCheckboxColumnWidth}" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="100" />
+                                        <ColumnDefinition Width="{DynamicResource SkyGridReorderColumnWidth}" />
                                     </Grid.ColumnDefinitions>
                                     <Border Classes="grid-cell heading" />
                                     <Border Grid.Column="1" Classes="grid-cell heading">
                                         <TextBlock Text="{i18n:Translate {x:Static i18n:TextKeys.Name}, StripMnemonic=True}" />
                                     </Border>
-                                    <Border Grid.Column="2" Classes="grid-cell last heading" />
+                                    <Border Grid.Column="2" Classes="grid-cell heading" />
+                                    <Border Grid.Column="3" Classes="grid-cell last heading" />
                                 </Grid>
                             </sg:SkyGrid.Header>
                             <sg:SkyGrid.Styles>
@@ -1856,6 +1982,7 @@
                                             <ColumnDefinition Width="{DynamicResource SkyGridCheckboxColumnWidth}" />
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="100" />
+                                            <ColumnDefinition Width="{DynamicResource SkyGridReorderColumnWidth}" />
                                         </Grid.ColumnDefinitions>
                                         <Border Classes="grid-cell">
                                             <CheckBox Classes="grid-editor" IsChecked="{Binding IsVisible, Mode=TwoWay}"
@@ -1867,13 +1994,35 @@
                                             <TextBlock Text="{Binding Header}"
                                                        VerticalAlignment="Center" />
                                         </Border>
-                                        <Border Grid.Column="2" Classes="grid-cell last">
+                                        <Border Grid.Column="2" Classes="grid-cell">
                                             <TextBlock Text="{Binding RequiredLabel}"
                                                        IsVisible="{Binding IsRequired}"
                                                        Opacity="0.7"
                                                        VerticalAlignment="Center" />
                                         </Border>
-                                        <Border Grid.ColumnSpan="3" Classes="column-drop-marker"
+                                        <Border Grid.Column="3" Classes="grid-cell last editor">
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                                <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.MoveUp}}"
+                                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.MoveUp}}"
+                                                        Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).MoveDetailsColumnUpCommand}"
+                                                        CommandParameter="{Binding}">
+                                                    <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.ArrowUp}"
+                                                                              Width="{DynamicResource SkyIconSize}"
+                                                                              Height="{DynamicResource SkyIconSize}" />
+                                                </Button>
+                                                <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.MoveDown}}"
+                                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.MoveDown}}"
+                                                        Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).MoveDetailsColumnDownCommand}"
+                                                        CommandParameter="{Binding}">
+                                                    <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.ArrowDown}"
+                                                                              Width="{DynamicResource SkyIconSize}"
+                                                                              Height="{DynamicResource SkyIconSize}" />
+                                                </Button>
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Grid.ColumnSpan="4" Classes="column-drop-marker"
                                                 IsHitTestVisible="False"
                                                 Height="{DynamicResource SkySpaceXxs}"
                                                 Background="{DynamicResource ThemeAccentBrush}" />
@@ -1977,11 +2126,6 @@
                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AddSeparator}}">
                                     <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.SeparatorVertical}" />
                                 </Button>
-                                <Button Command="{Binding Toolbar.RemoveCommand}"
-                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.RemoveToolbarButton}}"
-                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.RemoveToolbarButton}}">
-                                    <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Minus}" />
-                                </Button>
                                 <Button Command="{Binding Toolbar.MoveUpCommand}"
                                         ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.MoveUp}}"
                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.MoveUp}}">
@@ -2015,7 +2159,7 @@
                                         <ListBox.ItemTemplate>
                                             <DataTemplate x:DataType="vm:ToolbarEntryViewModel">
                                                 <Grid Margin="{DynamicResource SkyInsetXxs}"
-                                                      ColumnDefinitions="Auto,*"
+                                                      ColumnDefinitions="Auto,*,Auto"
                                                       ColumnSpacing="{DynamicResource SkySpaceXs}">
                                                     <!-- A separator keeps its plain line: its IconPath is null, so no image resolves and the line spans the row. -->
                                                     <Image Width="{DynamicResource SkyIconSize}"
@@ -2034,6 +2178,17 @@
                                                             Background="{DynamicResource ThemeBorderMidBrush}"
                                                             IsVisible="{Binding IsSeparator}"
                                                             VerticalAlignment="Center" />
+                                                    <Border Grid.Column="2" Classes="grid-cell last editor">
+                                                        <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                                                AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.RemoveToolbarButton}}"
+                                                                ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.RemoveToolbarButton}}"
+                                                                Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).Toolbar.RemoveCommand}"
+                                                                CommandParameter="{Binding}">
+                                                            <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Trash2}"
+                                                                                      Width="{DynamicResource SkyIconSize}"
+                                                                                      Height="{DynamicResource SkyIconSize}" />
+                                                        </Button>
+                                                    </Border>
                                                 </Grid>
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
@@ -2117,45 +2272,55 @@
                                             Height="28"
                                             ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddMimeType}}"
                                             Command="{Binding AddAiScanExclusionCommand}" />
-                                    <Button Content="-"
-                                            FontSize="{DynamicResource SkyFontSubtitle}"
-                                            Width="34"
-                                            Height="28"
-                                            ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.RemoveMimeType}}"
-                                            Command="{Binding RemoveAiScanExclusionCommand}" />
                                 </StackPanel>
                             </Grid>
 
-                            <Border x:Name="AiScanExclusionsListBorder"
-                                    Grid.Row="1"
-                                    BorderBrush="{DynamicResource ThemeBorderLowBrush}"
-                                    BorderThickness="1">
-                                <Grid RowDefinitions="Auto,*">
-                                    <Border BorderBrush="{DynamicResource ThemeBorderLowBrush}" BorderThickness="0,0,0,1" Padding="{DynamicResource SkyRowPadding}">
-                                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.MimeType}}" FontWeight="SemiBold" />
-                                    </Border>
-                                    <ListBox x:Name="AiScanExclusionsList"
-                                             Grid.Row="1"
-                                             ItemsSource="{Binding AiScanExclusions}"
-                                             SelectedItem="{Binding SelectedAiScanExclusion}"
-                                             ScrollViewer.VerticalScrollBarVisibility="Auto"
-                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                                        <ListBox.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:AiScanExclusionItemViewModel">
-                                                <Border BorderBrush="{DynamicResource ThemeBorderLowBrush}" BorderThickness="0,0,0,1" Padding="{DynamicResource SkyRowPadding}">
-                                                    <StackPanel>
-                                                        <TextBox Text="{Binding MimeType, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                                     AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.MimeType}}"
-                                                                     AutomationProperties.HelpText="{Binding MimeTypeValidationMessage}"
-                                                                     LostFocus="OnOptionFieldLostFocus" />
-                                                        <TextBlock Classes="validation-message" Text="{Binding MimeTypeValidationMessage}" />
-                                                    </StackPanel>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ListBox.ItemTemplate>
-                                    </ListBox>
-                                </Grid>
-                            </Border>
+                            <sg:SkyGrid Grid.Row="1" ItemsSource="{Binding AiScanExclusions}"
+                                        SelectedItem="{Binding SelectedAiScanExclusion}">
+                                <sg:SkyGrid.Header>
+                                    <Grid UseLayoutRounding="False">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Classes="grid-cell heading">
+                                            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.MimeType}}" />
+                                        </Border>
+                                        <Border Grid.Column="1" Classes="grid-cell last heading" />
+                                    </Grid>
+                                </sg:SkyGrid.Header>
+                                <sg:SkyGrid.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:AiScanExclusionItemViewModel">
+                                        <Grid UseLayoutRounding="False">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Classes="grid-cell editor">
+                                                <StackPanel>
+                                                    <TextBox Classes="grid-editor"
+                                                             Text="{Binding MimeType, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                             AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.MimeType}}"
+                                                             AutomationProperties.HelpText="{Binding MimeTypeValidationMessage}"
+                                                             LostFocus="OnOptionFieldLostFocus" />
+                                                    <TextBlock Classes="validation-message" Text="{Binding MimeTypeValidationMessage}" />
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Grid.Column="1" Classes="grid-cell last editor">
+                                                <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.RemoveMimeType}}"
+                                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.RemoveMimeType}}"
+                                                        Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).RemoveAiScanExclusionCommand}"
+                                                        CommandParameter="{Binding}">
+                                                    <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Trash2}"
+                                                                              Width="{DynamicResource SkyIconSize}"
+                                                                              Height="{DynamicResource SkyIconSize}" />
+                                                </Button>
+                                            </Border>
+                                        </Grid>
+                                    </DataTemplate>
+                                </sg:SkyGrid.ItemTemplate>
+                            </sg:SkyGrid>
                         </Grid>
 
                     </Grid>

@@ -44,9 +44,7 @@ public sealed class OptionsCollectionsPageLayoutTests
             var glyphCommands = new ICommand[]
             {
                 collections.AddCollectionCommand,
-                collections.DeleteCollectionCommand,
-                collections.AddSelectedEntriesCommand,
-                collections.RequestRemoveSelectedMemberCommand
+                collections.AddSelectedEntriesCommand
             };
             var glyphs = window.GetVisualDescendants().OfType<Button>()
                 .Where(button => button.Command is not null &&
@@ -114,12 +112,10 @@ public sealed class OptionsCollectionsPageLayoutTests
             var expectedReachable = new ICommand[]
             {
                 collections.AddCollectionCommand,
-                collections.DeleteCollectionCommand,
                 collections.RemoveMissingEntriesCommand,
                 collections.NavigateToSelectedCommand,
                 collections.OpenMemberFolderCommand,
                 collections.AddSelectedEntriesCommand,
-                collections.RequestRemoveSelectedMemberCommand,
                 collections.ConfirmRemoveSelectedMemberCommand,
                 collections.CancelRemoveMemberCommand,
                 collections.ConfirmDeleteCollectionCommand,

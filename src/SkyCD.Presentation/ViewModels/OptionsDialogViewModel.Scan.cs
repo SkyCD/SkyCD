@@ -124,14 +124,14 @@ public partial class OptionsDialogViewModel
     }
 
     [RelayCommand(CanExecute = nameof(CanRemoveScanExclusionRule))]
-    private void RemoveScanExclusionRule()
+    private void RemoveScanExclusionRule(ScanExclusionRuleItemViewModel? row)
     {
-        if (SelectedScanExclusionRule is null)
+        if ((row ?? SelectedScanExclusionRule) is not { } candidate)
         {
             return;
         }
 
-        ScanExclusionRules.Remove(SelectedScanExclusionRule);
+        ScanExclusionRules.Remove(candidate);
         SelectedScanExclusionRule = ScanExclusionRules.FirstOrDefault();
     }
 
@@ -237,9 +237,9 @@ public partial class OptionsDialogViewModel
         OnPropertyChanged(nameof(ShowScanAlert));
     }
 
-    private bool CanRemoveScanExclusionRule()
+    private bool CanRemoveScanExclusionRule(ScanExclusionRuleItemViewModel? row)
     {
-        return SelectedScanExclusionRule is not null;
+        return (row ?? SelectedScanExclusionRule) is not null;
     }
 
     private void RefreshScanLocalization()
