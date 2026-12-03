@@ -60,6 +60,11 @@ public static class UiKeys
     public const string InternetCheckFailed = "core.ui.InternetCheckFailed";
     public const string InternetCredentialsRequired = "core.ui.InternetCredentialsRequired";
     public const string FromInternet = "core.ui.FromInternet";
+    public const string SourceRefresh = "core.ui.SourceRefresh";
+    public const string AsNewSourceFolder = "core.ui.AsNewSourceFolder";
+    public const string CheckingDownloadType = "core.ui.CheckingDownloadType";
+    public const string DownloadingForInspection = "core.ui.DownloadingForInspection";
+    public const string DownloadUnavailableForInspection = "core.ui.DownloadUnavailableForInspection";
     public const string FromAccount = "core.ui.FromAccount";
     public const string TitleOnly = "core.ui.TitleOnly";
     public const string TitleOnlyMediaHint = "core.ui.TitleOnlyMediaHint";
@@ -399,6 +404,7 @@ public static class UiKeys
     public const string LatestThumbnail = "core.ui.LatestThumbnail";
     public const string AnalysisTime = "core.ui.AnalysisTime";
     public const string PleaseWait = "core.ui.PleaseWait";
+    public const string Finished = "core.ui.Finished";
     public const string ProgressStageAnnouncement = "core.ui.ProgressStageAnnouncement";
     public const string ProgressPercentAnnouncement = "core.ui.ProgressPercentAnnouncement";
     public const string ProgressSeverityAnnouncement = "core.ui.ProgressSeverityAnnouncement";

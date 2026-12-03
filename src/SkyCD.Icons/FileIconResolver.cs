@@ -63,4 +63,10 @@ public static class FileIconResolver
 
     public static Bitmap? ResolveWindowsPath(string path, int pixelSize = 16) =>
         WindowsShellIconProvider.Instance.ResolvePathIcon(path, pixelSize);
+
+    public static Bitmap? ResolveInstaller(int pixelSize = 16) =>
+        PortableExtensionIconProvider.Instance.ResolveExtensionIcon("installer", pixelSize);
+
+    public static Bitmap? ResolvePdfDocument() =>
+        PortableExtensionIconProvider.Instance.ResolveExtensionIcon("pdf");
 }

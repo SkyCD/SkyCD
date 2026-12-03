@@ -290,7 +290,8 @@ public partial class PropertiesList : UserControl
 /// cell can host the richer description surface while keeping the plain key/value text.
 /// </summary>
 public sealed record PropertiesRow(
-    string Key, string Value, bool IsDescriptionRow = false, string? Hint = null, bool IsCopyable = false)
+    string Key, string Value, bool IsDescriptionRow = false, string? Hint = null, bool IsCopyable = false, bool IsIconRow = false)
 {
     public bool HasHint => !string.IsNullOrEmpty(Hint);
+    public bool IsTextRow => !IsDescriptionRow && !IsIconRow;
 }

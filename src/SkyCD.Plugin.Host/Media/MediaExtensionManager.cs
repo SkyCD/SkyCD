@@ -44,6 +44,17 @@ public sealed class MediaExtensionManager
 
     public bool HasMetadataProviders => providers.Any(IsMetadataProvider);
 
+    public bool HasStandardPreviewProviders => providers.Any(provider => provider.Capability switch
+    {
+        IMediaPreviewCapability preview => !preview.Descriptor.IsOptIn,
+        ILocalMediaPreviewCapability local => !local.Descriptor.IsOptIn,
+        _ => false
+    });
+
+    /// <summary>Allows a provider to read a complete file while preserving the other execution limits.</summary>
+    public MediaExecutionLimits GetWholeFileReadLimits(long length) =>
+        limits with { SourceBytes = Math.Max(limits.SourceBytes, length) };
+
     /// <summary>True when a preview would be produced by an indexing pass.</summary>
     public bool HasIndexingPreviewProviders => providers.Any(provider => provider.Capability switch
     {

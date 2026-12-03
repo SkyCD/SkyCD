@@ -119,11 +119,17 @@
                     <cp:PropertiesList.ValueCellTemplate>
                         <DataTemplate x:DataType="cp:PropertiesRow">
                             <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                                <Border IsVisible="{Binding !IsDescriptionRow}"
+                                <Border IsVisible="{Binding IsTextRow}"
                                         Background="Transparent"
                                         DoubleTapped="OnPropertyValueDoubleTapped">
                                     <TextBlock Text="{Binding Value}" TextWrapping="Wrap" />
                                 </Border>
+                                <Image IsVisible="{Binding IsIconRow}"
+                                       Source="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).IconGlyph, Converter={StaticResource IconConverter}}"
+                                       Width="{DynamicResource SkyIconSize}"
+                                       Height="{DynamicResource SkyIconSize}"
+                                       HorizontalAlignment="Left"
+                                       AutomationProperties.Name="{Binding Key}" />
                                 <StackPanel Spacing="{DynamicResource SkySpaceXxs}"
                                             IsVisible="{Binding IsDescriptionRow}">
                                     <TextBlock Text="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).Description.DescriptionText}"
@@ -213,7 +219,7 @@
                     </cp:PropertiesList.ValueCellTemplate>
                 </cp:PropertiesList>
             </TabItem>
-            <TabItem Header="{i18n:Translate {x:Static i18n:UiKeys.FromInternet}}" IsVisible="{Binding HasInternetSourceSettings}">
+            <TabItem Header="{i18n:Translate {x:Static i18n:UiKeys.SourceRefresh}}" IsVisible="{Binding HasInternetSourceSettings}">
                 <StackPanel Spacing="{DynamicResource SkySpaceXs}">
                     <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.InternetSourceSyncEvery}}" />
                     <NumericUpDown Value="{Binding InternetSourceSyncMinutes}"

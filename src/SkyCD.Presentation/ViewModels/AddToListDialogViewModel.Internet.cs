@@ -63,10 +63,16 @@ public partial class AddToListDialogViewModel
             else
             {
                 SourceMode = AddToListSourceMode.FromAccount;
+                if (!IsMagixSource && CanTargetSelectedFolder)
+                {
+                    TargetPlacement = AddToListTargetPlacement.SelectedFolder;
+                }
             }
 
             OnPropertyChanged();
             OnPropertyChanged(nameof(VisibleAccountConnectors));
+            OnPropertyChanged(nameof(IsMagixSource));
+            OnPropertyChanged(nameof(IsDestinationSectionVisible));
             ApplyAccountChoices(accountChoices);
         }
     }
@@ -101,6 +107,9 @@ public partial class AddToListDialogViewModel
 
     public IEnumerable<AccountConnectorItemViewModel> VisibleAccountConnectors =>
         selectedAccountSource?.Connector is { } connector ? [connector] : AvailableAccountConnectors;
+
+    public bool IsMagixSource => IsSourceFromAccount &&
+        string.Equals(selectedAccountSource?.Connector?.ProviderId, "magix", StringComparison.OrdinalIgnoreCase);
 
     public LoginDialogViewModel InternetCredentials { get; }
 

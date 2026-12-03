@@ -17,6 +17,7 @@ using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Host.Media;
+using SkyCD.Plugin.InternetSource.Magix;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Accounts;
 using SkyCD.Presentation.Operations;
@@ -169,6 +170,21 @@ public sealed class InternetSourceRefreshService(
         CatalogDocument folder, CancellationToken cancellationToken)
     {
         var account = CatalogAccountReader.ReadAccountFolders([folder]).Single();
+        if (account.ProviderId == "magix" &&
+            InternetSourceRefreshSettings.TryReadEncryptedConnection(folder.Properties, out var savedConnection))
+        {
+            if (savedConnection is not string { Length: > 0 } ciphertext ||
+                !pluginManager.GetCapabilities<IAccountSession>().OfType<MagixAccountSession>().Any())
+            {
+                return null;
+            }
+
+            var refreshed = await MagixAccountSession.RefreshFolderAsync(account.AccountKey, ciphertext, cancellationToken);
+            return refreshed is null ? null : MagixCatalogEntries.BuildWithConnection(
+                AccountCatalogBuilder.BuildPlan(refreshed.Status), folder.ParentId, pluginManager, NetworkTraversal(),
+                refreshed.Products, refreshed.EncryptedConnection);
+        }
+
         foreach (var session in pluginManager.GetCapabilities<IAccountSession>())
         {
             AccountSessionStatus status;
@@ -187,9 +203,19 @@ public sealed class InternetSourceRefreshService(
 
             await session.SyncAsync(cancellationToken);
             status = await session.GetStatusAsync(cancellationToken);
-            return MatchesAccount(status)
-                ? AccountCatalogBuilder.BuildDocuments(AccountCatalogBuilder.BuildPlan(status), folder.ParentId)
-                : null;
+            if (!MatchesAccount(status))
+            {
+                return null;
+            }
+
+            var plan = AccountCatalogBuilder.BuildPlan(status);
+            if (session is not MagixAccountSession magix)
+            {
+                return AccountCatalogBuilder.BuildDocuments(plan, folder.ParentId);
+            }
+
+            return await MagixCatalogEntries.BuildAsync(plan, folder.ParentId, magix, pluginManager, NetworkTraversal(),
+                cancellationToken);
         }
 
         return null;
@@ -209,16 +235,13 @@ public sealed class InternetSourceRefreshService(
         }
 
         var anonymous = InternetSourceRefreshSettings.IsAnonymous(folder);
-        var credentials = await ReadInternetSourceCredentialsAsync(owner, address, anonymous, cancellationToken);
+        var credentials = await ReadInternetSourceCredentialsAsync(folder, owner, address, anonymous, cancellationToken);
         if (credentials is null)
         {
             return null;
         }
 
-        var settings = (AppOptionsDocumentRepository)repositories.For<AppOptionsDocument>();
-        var exclusions = (ScanExclusionRuleDocumentRepository)repositories.For<ScanExclusionRuleDocument>();
-        var traversal = ScanSettingsApplicator.BuildTraversalOptions(settings.GetOrCreateAppOptions(),
-            exclusions.GetOrdered(), ScanSourceProfile.Network);
+        var traversal = NetworkTraversal();
         var options = new RemoteScanOptions(address, credentials.Username, credentials.Password, anonymous,
             folder.Name, folder.ParentId, folder.Properties.ContainsKey("URL"), traversal,
             credentials.AuthMethod, credentials.KeyFilePath, credentials.KeyFilePassphrase, credentials.Domain);
@@ -238,6 +261,14 @@ public sealed class InternetSourceRefreshService(
         return result.Documents;
     }
 
+    private ScanTraversalOptions NetworkTraversal()
+    {
+        var settings = (AppOptionsDocumentRepository)repositories.For<AppOptionsDocument>();
+        var exclusions = (ScanExclusionRuleDocumentRepository)repositories.For<ScanExclusionRuleDocument>();
+        return ScanSettingsApplicator.BuildTraversalOptions(settings.GetOrCreateAppOptions(), exclusions.GetOrdered(),
+            ScanSourceProfile.Network);
+    }
+
     internal static async Task SaveConnectionAsync(IReadOnlyList<CatalogDocument> documents,
         RemoteScanOptions options, CancellationToken cancellationToken)
     {
@@ -253,8 +284,6 @@ public sealed class InternetSourceRefreshService(
             document.Properties[InternetSourceRefreshSettings.EntryNameKey] = document.Name;
         }
 
-        var path = InternetSourceCredentialsPath(root.Id);
-        var temporary = path + ".tmp";
         var purpose = InternetSourceCredentialsPurpose(root.Id, address);
         var credentials = new RemoteCredentials(options.Username, options.Password, false, options.AuthMethod,
             options.KeyFilePath, options.KeyFilePassphrase, options.Domain);
@@ -264,27 +293,39 @@ public sealed class InternetSourceRefreshService(
             var encrypted = options.Anonymous
                 ? SHA256.HashData(purpose)
                 : await Task.Run(() => OAuthDataProtectorFactory.Create().Protect(plaintext, purpose), cancellationToken);
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            await File.WriteAllBytesAsync(temporary, encrypted, cancellationToken);
-            File.Move(temporary, path, overwrite: true);
+            cancellationToken.ThrowIfCancellationRequested();
+            root.Properties[InternetSourceRefreshSettings.EncryptedConnectionKey] = Convert.ToBase64String(encrypted);
         }
         finally
         {
             CryptographicOperations.ZeroMemory(plaintext);
-            File.Delete(temporary);
         }
     }
 
     private static async Task<RemoteCredentials?> ReadInternetSourceCredentialsAsync(
-        string owner, string address, bool anonymous, CancellationToken cancellationToken)
+        CatalogDocument folder, string owner, string address, bool anonymous, CancellationToken cancellationToken)
     {
-        var path = InternetSourceCredentialsPath(owner);
-        if (!File.Exists(path))
+        byte[] encrypted;
+        if (InternetSourceRefreshSettings.TryReadEncryptedConnection(folder.Properties, out var saved))
         {
-            return null;
+            if (saved is not string { Length: > 0 } ciphertext)
+            {
+                return null;
+            }
+
+            encrypted = Convert.FromBase64String(ciphertext);
+        }
+        else
+        {
+            var path = InternetSourceCredentialsPath(owner);
+            if (!File.Exists(path))
+            {
+                return null;
+            }
+
+            encrypted = await File.ReadAllBytesAsync(path, cancellationToken);
         }
 
-        var encrypted = await File.ReadAllBytesAsync(path, cancellationToken);
         var purpose = InternetSourceCredentialsPurpose(owner, address);
         if (anonymous)
         {

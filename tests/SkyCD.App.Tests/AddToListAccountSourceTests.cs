@@ -167,7 +167,7 @@ public class AddToListAccountSourceTests
 
         var connector = Assert.Single(vm.AvailableAccountConnectors);
         Assert.True(connector.ShowConnect);
-        Assert.False(connector.ShowManage);
+        Assert.False(connector.ShowSignOut);
         Assert.Equal(LocalizationService.Current.Get(UiKeys.AccountNotSignedIn), connector.StateText);
     }
 
@@ -184,7 +184,7 @@ public class AddToListAccountSourceTests
 
         var connector = Assert.Single(vm.AvailableAccountConnectors);
         Assert.False(connector.ShowConnect);
-        Assert.True(connector.ShowManage);
+        Assert.True(connector.ShowSignOut);
     }
 
     [Fact]
@@ -217,7 +217,7 @@ public class AddToListAccountSourceTests
 
         Assert.True(session.SignedOut);
         Assert.True(vm.AvailableAccountConnectors[0].ShowConnect);
-        Assert.False(vm.AvailableAccountConnectors[0].ShowManage);
+        Assert.False(vm.AvailableAccountConnectors[0].ShowSignOut);
         Assert.Empty(vm.AccountChoices);
         Assert.True(vm.ShowAccountEmptyState);
         Assert.False(vm.CanConfirm);

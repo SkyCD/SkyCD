@@ -50,6 +50,21 @@ public sealed class MediaCapabilityTests
     }
 
     [Fact]
+    public async Task WholeFileReadBudgetAllowsExtractionBeyondDefaultSourceLimit()
+    {
+        var defaults = new MediaExecutionLimits(SourceBytes: 2, ArtifactBytes: 128);
+        var manager = Create(new FakeMediaCapability(), defaults);
+        var item = new MediaItem(".fake", null, 3);
+
+        var limits = manager.GetWholeFileReadLimits(item.Length);
+        Assert.Equal(defaults with { SourceBytes = 3 }, limits);
+        var result = Assert.Single(await manager.ProcessAsync(item, Open, limits: limits));
+        Assert.False(result.Failed);
+        Assert.Equal(3, Assert.Single(result.Metadata!.Values).Integer);
+        Assert.True(Assert.Single(await manager.ProcessAsync(item, Open)).Failed);
+    }
+
+    [Fact]
     public async Task PreviewArtifactsAreBoundedAndCopied()
     {
         var plugin = new FakePreviewCapability();

@@ -2815,13 +2815,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         ScanTraversalOptions? traversal,
         ConcurrentDictionary<string, IReadOnlyList<IndexedCatalogMember>> workItems)
     {
-        var service = mediaMetadataService is { CanCollect: true } ? mediaMetadataService : null;
+        var service = mediaMetadataService;
         var audioCdService = audioCdMetadataService is { CanCollect: true } ? audioCdMetadataService : null;
 
         var byId = catalog.ToDictionary(entry => entry.Id, StringComparer.Ordinal);
         IReadOnlyList<CatalogDocument> files = service is null
             ? []
-            : documents.Where(entry => HasLocalSource(entry, byId)).ToArray();
+            : documents.Where(entry => (service.CanCollect && HasLocalSource(entry, byId)) ||
+                MagixRemoteMetadataSource.CanRead(entry)).ToArray();
         IReadOnlyList<AudioCdDiscRoot> discs = audioCdService is null
             ? []
             : AudioCdMetadataService.FindDiscRoots(documents);
@@ -2875,7 +2876,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     var thumbnailProgress = progress is IThumbnailProgress thumbnailTarget
                         ? new Progress<MediaThumbnail>(thumbnail => _ = thumbnailTarget.ReportThumbnail(thumbnail))
                         : null;
-                    var outcome = await service!.CollectAsync(file, catalog, itemProgress, token, batchId, thumbnailProgress);
+                    var outcome = await service!.CollectAsync(file, catalog, itemProgress, token, batchId, thumbnailProgress, progress);
                     if (outcome.Members.Count > 0)
                     {
                         workItems[file.Id] = outcome.Members;

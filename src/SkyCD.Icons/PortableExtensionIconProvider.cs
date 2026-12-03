@@ -14,6 +14,11 @@ internal sealed class PortableExtensionIconProvider : IFileExtensionIconProvider
     public Bitmap? ResolveExtensionIcon(string extension, int pixelSize = 16)
     {
         var normalized = FileIconResolver.NormalizeExtension(extension);
+        if (normalized == "installer")
+        {
+            return RenderArchiveIcon(pixelSize);
+        }
+
         if (pixelSize == TemplateSize)
         {
             return CreateExtensionBitmap(normalized);
@@ -146,7 +151,7 @@ internal sealed class PortableExtensionIconProvider : IFileExtensionIconProvider
         return CreateBitmap(pixels, width, height);
     }
 
-    private static Bitmap RenderArchiveIcon()
+    private static Bitmap RenderArchiveIcon(int? installerSize = null)
     {
         const int size = 16;
         const uint outline = 0xFF795335;
@@ -164,8 +169,32 @@ internal sealed class PortableExtensionIconProvider : IFileExtensionIconProvider
             }
         }
 
-        Array.Fill(pixels, label, 8 * size + 6, 4);
-        Array.Fill(pixels, label, 9 * size + 6, 4);
+        if (installerSize is { } pixelSize)
+        {
+            // Down arrow centred on the package.
+            Array.Fill(pixels, label, 4 * size + 7, 2);
+            Array.Fill(pixels, label, 5 * size + 7, 2);
+            Array.Fill(pixels, label, 6 * size + 7, 2);
+            Array.Fill(pixels, label, 7 * size + 7, 2);
+            Array.Fill(pixels, label, 8 * size + 5, 6);
+            Array.Fill(pixels, label, 9 * size + 6, 4);
+            Array.Fill(pixels, label, 10 * size + 7, 2);
+            var scaled = new uint[pixelSize * pixelSize];
+            for (var y = 0; y < pixelSize; y++)
+            {
+                for (var x = 0; x < pixelSize; x++)
+                {
+                    scaled[y * pixelSize + x] = pixels[y * size / pixelSize * size + x * size / pixelSize];
+                }
+            }
+
+            return CreateBitmap(scaled, pixelSize, pixelSize);
+        }
+        else
+        {
+            Array.Fill(pixels, label, 8 * size + 6, 4);
+            Array.Fill(pixels, label, 9 * size + 6, 4);
+        }
 
         return CreateBitmap(pixels, size, size);
     }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
@@ -10,6 +11,8 @@ using SkyCD.SDK.Capabilities.Indexing;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
+using SkyCD.Presentation.Operations;
+using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MediaCache;
 
@@ -22,20 +25,28 @@ public sealed class MediaMetadataService
     private readonly MediaExtractionScheduler scheduler;
     private readonly IndexWorkItemSequence? workItems;
     private readonly TimeProvider timeProvider;
+    private readonly HttpClient? remoteClient;
 
     public MediaMetadataService(MediaExtensionManager manager, IMediaCacheStore store, TimeProvider? timeProvider = null,
         IndexWorkItemSequence? workItems = null)
+        : this(manager, store, timeProvider, workItems, remoteClient: null)
+    {
+    }
+
+    internal MediaMetadataService(MediaExtensionManager manager, IMediaCacheStore store, TimeProvider? timeProvider,
+        IndexWorkItemSequence? workItems, HttpClient? remoteClient)
     {
         this.manager = manager ?? throw new ArgumentNullException(nameof(manager));
         scheduler = new MediaExtractionScheduler(manager, store, timeProvider);
         this.timeProvider = timeProvider ?? TimeProvider.System;
         this.workItems = workItems;
+        this.remoteClient = remoteClient;
     }
 
     /// <summary>
-    /// True when a scan can collect metadata, index-time previews, or contributed entries.
+    /// True when a scan can collect metadata, previews, or contributed entries.
     /// </summary>
-    public bool CanCollect => manager.HasMetadataProviders || manager.HasIndexingPreviewProviders ||
+    public bool CanCollect => manager.HasMetadataProviders || manager.HasStandardPreviewProviders ||
                               workItems is { HasWorkItemProviders: true };
 
     public async Task<MediaMetadataOutcome> CollectAsync(
@@ -44,12 +55,36 @@ public sealed class MediaMetadataService
         IProgress<MediaProgress>? progress = null,
         CancellationToken cancellationToken = default,
         string? batchId = null,
-        IProgress<MediaThumbnail>? thumbnailProgress = null)
+        IProgress<MediaThumbnail>? thumbnailProgress = null,
+        IOperationProgress? operationProgress = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(catalog);
 
         var path = ReadString(entry.Properties, SourcePathPropertyKey);
+        var inspectDownload = string.IsNullOrWhiteSpace(path) && MagixRemoteMetadataSource.CanRead(entry);
+        if (inspectDownload)
+        {
+            ReportDownloadProgress(UiKeys.CheckingDownloadType);
+        }
+
+        using var download = inspectDownload
+            ? await MagixRemoteMetadataSource.DownloadAsync(entry, cancellationToken,
+                () => ReportDownloadProgress(UiKeys.DownloadingForInspection), remoteClient).ConfigureAwait(false)
+            : null;
+        if (download is not null)
+        {
+            path = download.Path;
+            ReportDownloadProgress(TextKeys.ReadingMediaMetadata);
+        }
+        else if (inspectDownload)
+        {
+            ReportDownloadProgress(UiKeys.DownloadUnavailableForInspection);
+        }
+
+        void ReportDownloadProgress(string key) =>
+            operationProgress?.ReportInfo(LocalizationService.Current.Get(key), entry.Name);
+
         if (string.IsNullOrWhiteSpace(path))
         {
             return MediaMetadataOutcome.Skipped(entry.Id, MediaMetadataSkipReason.NoSourcePath);
@@ -70,7 +105,11 @@ public sealed class MediaMetadataService
             return MediaMetadataOutcome.Skipped(entry.Id, MediaMetadataSkipReason.SourceUnavailable);
         }
 
-        if (file.Length != entry.Size || !MatchesRecordedTimestamp(entry, file))
+        if (download is not null)
+        {
+            entry.Properties["ContentType"] = download.ContentType;
+        }
+        else if (file.Length != entry.Size || !MatchesRecordedTimestamp(entry, file))
         {
             return MediaMetadataOutcome.Skipped(entry.Id, MediaMetadataSkipReason.SourceChanged);
         }
@@ -79,10 +118,11 @@ public sealed class MediaMetadataService
         MediaMetadataOutcome? failure = null;
         var pending = thumbnailProgress is null ? null : new FirstThumbnailForwarder(thumbnailProgress);
         var name = entry.Name ?? Path.GetFileName(path);
-        foreach (var selection in new[] { MediaProviderSelection.StandardMetadata, MediaProviderSelection.OptInMetadata })
+        foreach (var selection in new[] { MediaProviderSelection.Standard, MediaProviderSelection.OptInMetadata })
         {
             var request = MediaExtractionRequest.ForCatalogEntry(
-                entry, token => OpenReadAsync(path, token), catalog, batchId: batchId, providerSelection: selection);
+                entry, token => OpenReadAsync(path, token), catalog, batchId: batchId, providerSelection: selection,
+                temporarySourcePath: download?.Path, sourceSize: download is null ? null : file.Length);
             if (manager.ResolveProviders(request.Item, selection).Count == 0)
             {
                 continue;
@@ -91,7 +131,7 @@ public sealed class MediaMetadataService
             var limits = selection == MediaProviderSelection.OptInMetadata
                 ? new MediaExecutionLimits(SourceBytes: Math.Max(file.Length, 1), Concurrency: 1,
                     TimeoutMilliseconds: int.MaxValue)
-                : null;
+                : download is not null ? manager.GetWholeFileReadLimits(file.Length) : null;
             var selectionThumbnails = pending is null
                 ? null
                 : new Progress<MediaThumbnail>(thumbnail => pending.Offer(name, thumbnail));

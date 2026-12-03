@@ -332,6 +332,7 @@
                                     </ComboBox>
                                     <Button Grid.Column="1"
                                             x:Name="PasteInternetUrlButton"
+                                            IsVisible="{Binding !IsMagixSource}"
                                             Classes="source-field"
                                             IsEnabled="False"
                                             Content="{i18n:Translate {x:Static i18n:UiKeys.PasteInternetUrl}}"
@@ -404,8 +405,13 @@
                                                       ColumnSpacing="{DynamicResource SkySpaceSm}"
                                                       RowSpacing="{DynamicResource SkySpaceXxs}">
                                                     <TextBlock Text="{Binding ProviderName}"
+                                                               IsVisible="{Binding !IsMagixConnector}"
                                                                FontWeight="SemiBold"
                                                                TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding ConnectionStateText}"
+                                                               IsVisible="{Binding IsMagixConnector}"
+                                                               VerticalAlignment="Center"
+                                                               TextWrapping="Wrap" />
                                                     <StackPanel Grid.Column="1"
                                                                 Orientation="Horizontal"
                                                                 Spacing="{DynamicResource SkySpaceXs}"
@@ -418,20 +424,22 @@
                                                                 IsVisible="{Binding IsConnecting}"
                                                                 Command="{Binding ConnectCancelCommand}" />
                                                         <Button Content="{i18n:Translate {x:Static i18n:UiKeys.AccountSync}}"
-                                                                IsVisible="{Binding ShowManage}"
+                                                                IsVisible="{Binding ShowSync}"
                                                                 Command="{Binding SyncCommand}"
                                                                 ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AccountSync}}" />
                                                         <Button Content="{i18n:Translate {x:Static i18n:UiKeys.AccountSignOut}}"
-                                                                IsVisible="{Binding ShowManage}"
+                                                                IsVisible="{Binding ShowSignOut}"
                                                                 Command="{Binding SignOutCommand}"
                                                                 ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AccountSignOut}}" />
                                                     </StackPanel>
                                                     <TextBlock Grid.Row="1"
                                                                Grid.ColumnSpan="2"
+                                                               IsVisible="{Binding !IsMagixConnector}"
                                                                Text="{Binding ConnectionStateText}"
                                                                TextWrapping="Wrap" />
                                                     <StackPanel Grid.Row="2"
                                                                 Grid.ColumnSpan="2"
+                                                                IsVisible="{Binding ShowStatusDetails}"
                                                                 Orientation="Horizontal"
                                                                 Spacing="{DynamicResource SkySpaceSm}">
                                                         <TextBlock Classes="caption"
@@ -693,15 +701,22 @@
                         <TextBlock IsVisible="{Binding IsSourceTitleOnly}"
                                    Text="{i18n:Translate {x:Static i18n:UiKeys.TitleOnlyMediaHint}}"
                                    TextWrapping="Wrap" />
-                        <RadioButton Content="{i18n:Translate {x:Static i18n:UiKeys.AsNewMedia}}"
-                                     IsChecked="{Binding IsTargetNewMedia, Mode=OneWay}"
+                        <RadioButton IsChecked="{Binding IsTargetNewMedia, Mode=OneWay}"
                                      Command="{Binding SelectTargetCommand}"
-                                     CommandParameter="NewMedia" />
+                                     CommandParameter="NewMedia">
+                            <Panel>
+                                <TextBlock IsVisible="{Binding !IsMagixSource}"
+                                           Text="{i18n:Translate {x:Static i18n:UiKeys.AsNewMedia}}" />
+                                <TextBlock IsVisible="{Binding IsMagixSource}"
+                                           Text="{i18n:Translate {x:Static i18n:UiKeys.AsNewSourceFolder}}" />
+                            </Panel>
+                        </RadioButton>
                         <!--
                             The destination reads as the option's own second line so the value stays
                             attached to the choice that owns it (#1314), and vanishes with the choice.
                         -->
                         <RadioButton IsChecked="{Binding IsTargetSelectedFolder, Mode=OneWay}"
+                                     IsEnabled="{Binding CanTargetSelectedFolder}"
                                      Command="{Binding SelectTargetCommand}"
                                      CommandParameter="SelectedFolder">
                             <StackPanel>

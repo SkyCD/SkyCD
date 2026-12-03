@@ -62,7 +62,9 @@ public static class AccountCatalogBuilder
         var accountDisplay = string.IsNullOrWhiteSpace(status.AccountEmail)
             ? accountKey
             : status.AccountEmail.Trim();
-        var folderName = string.IsNullOrWhiteSpace(status.DisplayName)
+        var folderName = providerId == "magix"
+            ? "MAGIX"
+            : string.IsNullOrWhiteSpace(status.DisplayName)
             ? accountDisplay
             : LocalizationService.Current.Format(UiKeys.AccountFolderName, status.DisplayName.Trim(),
                 accountDisplay);
@@ -82,7 +84,7 @@ public static class AccountCatalogBuilder
             FolderName = folderName,
             ProviderId = providerId,
             AccountKey = accountKey,
-            AccountEmail = string.IsNullOrWhiteSpace(status.AccountEmail) ? null : status.AccountEmail.Trim(),
+            AccountEmail = providerId == "magix" || string.IsNullOrWhiteSpace(status.AccountEmail) ? null : status.AccountEmail.Trim(),
             DisplayName = string.IsNullOrWhiteSpace(status.DisplayName) ? null : status.DisplayName.Trim(),
             IsConnected = status.IsConnected,
             LastSyncedUtc = status.LastSyncedUtc,

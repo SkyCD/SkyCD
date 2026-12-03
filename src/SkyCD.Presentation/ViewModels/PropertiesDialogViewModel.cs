@@ -166,6 +166,8 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     /// <summary>Localized label of the single Description row in the Properties list.</summary>
     public string DescriptionHeader => MediaMetadataValueFormatter.ResolveLabel(DescriptionPropertyKey);
 
+    public string IconHeader => MediaMetadataValueFormatter.ResolveLabel("Icon");
+
     /// <summary>Raised with text the view should place on the clipboard.</summary>
     public event Action<string>? CopyTextRequested;
 
@@ -346,7 +348,12 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
         foreach (var (label, value) in InfoProperties)
         {
             var isDescription = HasDescription && label.Equals(DescriptionHeader, StringComparison.Ordinal);
-            if (storedKeys.TryGetValue(label, out var key) && captured.Remove(key, out var field))
+            storedKeys.TryGetValue(label, out var key);
+            if (string.Equals(key, "Icon", StringComparison.OrdinalIgnoreCase))
+            {
+                rows.Add(new PropertiesRow(label, string.Empty, IsIconRow: true));
+            }
+            else if (key is not null && captured.Remove(key, out var field))
             {
                 var displayValue = isDescription || (sizeKnown && size is not null && key == SizePropertyKey)
                     ? value?.ToString() ?? string.Empty
@@ -581,11 +588,12 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     }
 
     private static bool IsHiddenInfoProperty(string key, bool hasExactAliases) =>
-        key.Equals(StarRating.PropertyKey, StringComparison.OrdinalIgnoreCase)
+        SkyCD.Presentation.Scanning.InternetSourceRefreshSettings.IsEncryptedConnectionKey(key) ||
+        (key.Equals(StarRating.PropertyKey, StringComparison.OrdinalIgnoreCase)
             ? key.Equals(StarRating.PropertyKey, StringComparison.Ordinal)
             : hasExactAliases
                 ? HiddenInfoPropertyKeys.Contains(key, StringComparer.Ordinal)
-                : HiddenInfoPropertyKeys.Contains(key);
+                : HiddenInfoPropertyKeys.Contains(key));
 
     private static string NormalizeDisplayValue(
         string key,

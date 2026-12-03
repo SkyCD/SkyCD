@@ -340,6 +340,16 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
     }
 
     [Fact]
+    public void InstallerIconContainsArtworkAtLargeIconSize()
+    {
+        var bitmap = Assert.IsType<WriteableBitmap>(IconGlyphConverter.Resolve(
+            SkyCD.Documents.CatalogDocument.InstallerIconGlyph, 32));
+        Assert.Equal(new PixelSize(32, 32), bitmap.PixelSize);
+        using var pixels = bitmap.Lock();
+        Assert.NotEqual(0, System.Runtime.InteropServices.Marshal.ReadInt32(pixels.Address, 16 * pixels.RowBytes + 16 * 4));
+    }
+
+    [Fact]
     public void IconGlyphConverter_WithLinuxProvider_ResolvesThemeIconAndFallsBack()
     {
         var iconsDir = Path.Combine(_testTempDir, "icons");

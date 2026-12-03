@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
@@ -119,6 +122,50 @@ public sealed class MediaThumbnailProgressTests : IDisposable
     }
 
     [Fact]
+    public async Task CollectAsync_CachesPreviewsFromAStandardPreviewOnlyProvider()
+    {
+        using var store = new InMemoryMediaCacheStore();
+        var service = new MediaMetadataService(new MediaExtensionManager([
+            new MediaProvider("plugin.preview", "1.0.0", new PreviewCapability { IndexTimePreview = false })
+        ]), store);
+
+        Assert.True(service.CanCollect);
+        Assert.True((await service.CollectAsync(entry, Catalog)).Stored);
+        var resolver = new MediaPreviewResolver(store);
+        Assert.True(resolver.TryReadPayload(resolver.Resolve(entry), out var stored));
+        Assert.Equal(ThumbnailBytes, stored);
+    }
+
+    [Fact]
+    public async Task CollectAsync_CachesMagixPdfPreviewEvenWhenTheProviderSkipsOrdinaryIndexing()
+    {
+        using var client = new HttpClient(new ManualDownloadHandler());
+        using var store = new InMemoryMediaCacheStore();
+        var service = new MediaMetadataService(new MediaExtensionManager([
+            new MediaProvider("plugin.pdf.preview", "1.0.0", new PreviewCapability
+            {
+                Extension = ".pdf",
+                IndexTimePreview = false
+            })
+        ]), store, timeProvider: null, workItems: null, remoteClient: client);
+        var manual = new CatalogDocument
+        {
+            Id = "manual",
+            Name = "manual.pdf",
+            Properties = { ["AccountProvider"] = "magix", ["URL"] = "https://cdn.magix.com/manual.pdf" }
+        };
+
+        var outcome = await service.CollectAsync(manual, [manual]);
+
+        Assert.True(outcome.Stored);
+        var resolver = new MediaPreviewResolver(store);
+        var preview = resolver.Resolve(manual);
+        Assert.True(resolver.TryReadPayload(preview, out var stored));
+        Assert.Equal(ThumbnailBytes, stored);
+        Assert.False(manual.Properties.ContainsKey(MediaMetadataService.SourcePathPropertyKey));
+    }
+
+    [Fact]
     public async Task CollectAsync_ReportsNothingWhenNoPreviewIsProduced()
     {
         using var store = new InMemoryMediaCacheStore();
@@ -147,12 +194,14 @@ public sealed class MediaThumbnailProgressTests : IDisposable
     private sealed class PreviewCapability : IMediaPreviewCapability
     {
         public string SchemaId { get; init; } = "fake.preview";
+        public string Extension { get; init; } = ".mp4";
+        public bool IndexTimePreview { get; init; } = true;
 
         public MediaDescriptor Descriptor => new(
-            [".mp4"],
+            [Extension],
             [],
             new MediaMetadataSchema(SchemaId, 1, []),
-            IndexTimePreview: true);
+            IndexTimePreview: IndexTimePreview);
 
         public Task<MediaPreviewResult> GeneratePreviewAsync(
             MediaItem item,
@@ -160,6 +209,16 @@ public sealed class MediaThumbnailProgressTests : IDisposable
             IProgress<MediaProgress>? progress,
             CancellationToken cancellationToken) =>
             Task.FromResult(new MediaPreviewResult([new MediaPreviewArtifact("image/png", ThumbnailBytes)]));
+    }
+
+    private sealed class ManualDownloadHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var content = new ByteArrayContent(request.Method == HttpMethod.Head ? [] : new byte[64]);
+            content.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+        }
     }
 
     private sealed class MetadataOnlyCapability : IMediaMetadataCapability

@@ -10,7 +10,6 @@ using Microsoft.Extensions.Logging;
 using SkyCD.Couchbase.Repository;
 using SkyCD.Translation.Contracts;
 using SkyCD.Plugin.Runtime.Collections;
-using SkyCD.Plugin.Runtime.Loading;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Ai;
 using SkyCD.SDK.Capabilities.AiText;
@@ -33,7 +32,6 @@ public sealed class PluginManager(
     private readonly DiscoveredPluginCollection plugins = [];
     private IReadOnlyCollection<DiscoveredPlugin> availablePlugins = [];
     private volatile DiscoveredPlugin[] aiTextPlugins = [];
-    private IReadOnlyCollection<PluginLoadContext> previousContexts = [];
     private readonly HashSet<Assembly> bundledAssemblies = [];
 
     public IReadOnlyCollection<DiscoveredPlugin> Plugins => plugins;
@@ -114,7 +112,8 @@ public sealed class PluginManager(
 
     private void ActivateDiscovery(PluginDiscovery discovery, IReadOnlyList<PluginDocument> descriptors)
     {
-        RotateLoadContexts(discovery.LoadedContexts);
+        // Existing consumers can still be using capabilities from the previous discovery.
+        // Let their collectible contexts unload once those consumers release them.
         availablePlugins = discovery.Discovered;
         plugins.Import(discovery.Discovered, descriptors);
         aiTextPlugins = plugins.ToArray();
@@ -260,31 +259,4 @@ public sealed class PluginManager(
 
         return discovered;
     }
-
-    /// <summary>
-    /// Unloads superseded plugin contexts after a fresh discovery. Unload is best effort:
-    /// contexts stay alive until the host drops every instance they created, and installs,
-    /// updates and removals activate on the next host restart, which the installer enforces.
-    /// </summary>
-    private void RotateLoadContexts(IReadOnlyCollection<PluginLoadContext> current)
-    {
-        foreach (var previous in previousContexts)
-        {
-            if (!current.Contains(previous))
-            {
-                try
-                {
-                    previous.Unload();
-                }
-                catch (Exception exception)
-                {
-                    logger.LogWarning(exception,
-                        "A superseded plugin load context could not be unloaded; it stays alive until restart.");
-                }
-            }
-        }
-
-        previousContexts = current;
-    }
-
 }

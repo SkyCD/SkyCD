@@ -21,6 +21,38 @@ public partial class MainWindowViewModel
         !isDisposed && !IsCatalogLoading && FindCatalogDocument(id) is { } document &&
         InternetSourceRefreshSettings.SupportsRefresh(document) ? document : null;
 
+    public bool CanAddToCatalogParent(string? id)
+    {
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        while (id is not null && visited.Add(id) && FindCatalogDocument(id) is { } document)
+        {
+            if (InternetSourceRefreshSettings.SupportsRefresh(document) ||
+                document.Properties.ContainsKey(InternetSourceRefreshSettings.OwnerKey))
+            {
+                return false;
+            }
+
+            id = document.ParentId;
+        }
+
+        return true;
+    }
+
+    public void DisconnectInternetSourceAccount(string id)
+    {
+        if (GetInternetSource(id) is not { } folder || !InternetSourceRefreshSettings.IsAccount(folder))
+        {
+            return;
+        }
+
+        folder.Properties[InternetSourceRefreshSettings.EncryptedConnectionKey] = string.Empty;
+        InternetSourceRefreshSettings.NormalizeEncryptedConnection(folder.Properties);
+        folder.Properties[CatalogAccountReader.ConnectedKey] = false;
+        PersistAccountDocument(folder);
+        MarkCatalogEdited(isUndoRecorded: false);
+        RefreshFeatureContextMenus();
+    }
+
     [RelayCommand]
     private void ToggleInternetSourceRefresh(string id)
     {
@@ -71,7 +103,9 @@ public partial class MainWindowViewModel
             !Equals(folder.Properties.GetValueOrDefault(CatalogAccountReader.ProviderKey),
                 source.Properties.GetValueOrDefault(CatalogAccountReader.ProviderKey)) ||
             !Equals(folder.Properties.GetValueOrDefault(CatalogAccountReader.KeyKey),
-                source.Properties.GetValueOrDefault(CatalogAccountReader.KeyKey)))
+                source.Properties.GetValueOrDefault(CatalogAccountReader.KeyKey)) ||
+            !Equals(InternetSourceRefreshSettings.ReadEncryptedConnection(folder.Properties),
+                InternetSourceRefreshSettings.ReadEncryptedConnection(source.Properties)))
         {
             return;
         }
@@ -195,11 +229,30 @@ public partial class MainWindowViewModel
         {
             properties[property.Key] = property.Value;
         }
+        InternetSourceRefreshSettings.NormalizeEncryptedConnection(properties);
+
+        var name = previous?.Name ?? incoming.Name;
+        if (previous is not null && Equals(incoming.Properties.GetValueOrDefault(CatalogAccountReader.ProviderKey), "magix"))
+        {
+            if (previous.Name == "MAGIX — MAGIX Service Center" ||
+                string.Equals(previous.Name + ".exe", incoming.Name, StringComparison.Ordinal))
+            {
+                name = incoming.Name;
+            }
+
+            foreach (var key in new[] { "URL", "Serial number" })
+            {
+                if (!incoming.Properties.ContainsKey(key))
+                {
+                    properties.Remove(key);
+                }
+            }
+        }
 
         return new CatalogDocument
         {
             Id = id,
-            Name = previous?.Name ?? incoming.Name,
+            Name = name,
             ParentId = parentId,
             Type = incoming.Type,
             Size = incoming.Size,

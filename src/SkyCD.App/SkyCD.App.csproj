@@ -88,6 +88,7 @@
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Feature.Loans\SkyCD.Plugin.Feature.Loans.csproj" />
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Feature.Locations\SkyCD.Plugin.Feature.Locations.csproj" />
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.InternetSource.Ftp\SkyCD.Plugin.InternetSource.Ftp.csproj" />
+        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.InternetSource.Magix\SkyCD.Plugin.InternetSource.Magix.csproj" />
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.InternetSource.Smb\SkyCD.Plugin.InternetSource.Smb.csproj" />
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.InternetSource.WebDav\SkyCD.Plugin.InternetSource.WebDav.csproj" />
     </ItemGroup>

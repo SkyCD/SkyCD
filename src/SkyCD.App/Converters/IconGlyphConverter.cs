@@ -109,6 +109,16 @@ public sealed class IconGlyphConverter : IValueConverter
             }
         }
 
+        if (key.Equals(CatalogDocument.InstallerIconGlyph, StringComparison.OrdinalIgnoreCase))
+        {
+            return FileIconResolver.ResolveInstaller(pixelSize) ?? GetDefaultFileIcon();
+        }
+
+        if (key.Equals(CatalogDocument.PdfDocumentIconGlyph, StringComparison.OrdinalIgnoreCase))
+        {
+            return FileIconResolver.ResolvePdfDocument() ?? GetDefaultFileIcon();
+        }
+
         if (IconMap.TryGetValue(key, out var mapUri))
         {
             try

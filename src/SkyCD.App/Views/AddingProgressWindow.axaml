@@ -201,6 +201,7 @@
               ColumnDefinitions="*,Auto,Auto"
               ColumnSpacing="{DynamicResource SkySpaceMd}">
             <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.PleaseWait}}"
+                       IsVisible="{Binding !IsCloseMode}"
                        VerticalAlignment="Center"
                        Foreground="{DynamicResource ThemeForegroundLowBrush}" />
             <StackPanel Grid.Column="1"

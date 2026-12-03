@@ -133,9 +133,13 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     public bool CanConfirm =>
         CanAttemptConfirm &&
-        string.IsNullOrWhiteSpace(ValidationMessage) && (!IsSourceFromAccount || SelectedAccount is { Status.IsConnected: true });
+        string.IsNullOrWhiteSpace(ValidationMessage) &&
+        (!IsSourceFromAccount || SelectedAccount is { Status.IsConnected: true });
 
-    private bool CanAttemptConfirm => !IsSourceMedia || !IsLoadingDrives;
+    private bool CanAttemptConfirm =>
+        (!IsSourceMedia || !IsLoadingDrives) &&
+        (!IsTargetSelectedFolder || CanTargetSelectedFolder) &&
+        (!IsMagixSource || selectedAccountSource?.Connector is { ShowSignOut: true });
 
     partial void OnIsLoadingDrivesChanged(bool value) => ConfirmCommand.NotifyCanExecuteChanged();
 
@@ -144,6 +148,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     /// <summary>True when the dialog was given the open catalog's account folders.</summary>
     public bool HasCatalogAccountFilter => catalogAccountFolders is not null;
+    public Action<string>? DisconnectAccountFolder { get; set; }
 
     /// <summary>True when the picked account folder exists but its token is missing.</summary>
     public bool SelectedAccountNeedsSignIn => SelectedAccount is { Status.IsConnected: false };
@@ -259,7 +264,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     /// <summary>"From account" with no account folders explains itself and hosts the inline add form.</summary>
     public bool ShowAccountEmptyState => IsSourceFromAccount && AccountChoices.Count == 0;
 
-    public bool ShowAccountPicker => IsSourceFromAccount && AccountChoices.Count > 0;
+    public bool ShowAccountPicker => IsSourceFromAccount && !IsMagixSource && AccountChoices.Count > 0;
 
     public bool ShowAccountNoProducts => ShowAccountPicker && SelectedAccount is { Products.Count: 0 };
 
@@ -267,7 +272,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     public bool IsNameEntryVisible => !IsSourceCapture;
 
     /// <summary>An account folder always lands under the chosen destination.</summary>
-    public bool IsDestinationSectionVisible => !IsSourceFromAccount && !IsSourceCapture;
+    public bool IsDestinationSectionVisible => !IsSourceCapture && (!IsSourceFromAccount || IsMagixSource);
 
     public bool CanUseMedia => IsLoadingDrives || AvailableDrives.Count > 0;
 
@@ -307,6 +312,8 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     public bool IsTargetNewMedia => TargetPlacement == AddToListTargetPlacement.NewMedia;
 
+    public bool CanTargetSelectedFolder { get; private set; } = true;
+
     /// <summary>
     /// Catalog container chosen before the dialog opened (a drop target or the tree selection).
     /// Captured up front so the destination cannot drift while the dialog is open.
@@ -322,10 +329,19 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     public bool HasTargetParentDescription =>
         IsTargetSelectedFolder && !string.IsNullOrWhiteSpace(TargetParentDescription);
 
-    public void SetTargetParent(string? parentId, string? displayName)
+    public void SetTargetParent(string? parentId, string? displayName, bool canAdd = true)
     {
         TargetParentId = string.IsNullOrWhiteSpace(parentId) ? DropDestination.LibraryRootId : parentId;
         TargetParentName = displayName;
+        CanTargetSelectedFolder = canAdd;
+        OnPropertyChanged(nameof(CanTargetSelectedFolder));
+        if (!canAdd)
+        {
+            TargetPlacement = AddToListTargetPlacement.NewMedia;
+        }
+
+        UpdateAccountSignOutVisibility();
+        RecomputeValidation();
     }
 
     partial void OnTargetParentNameChanged(string? value)
@@ -478,6 +494,8 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     {
         catalogAccountFolders = folders;
         OnPropertyChanged(nameof(HasCatalogAccountFilter));
+        UpdateAccountSignOutVisibility();
+        RecomputeValidation();
     }
 
     /// <summary>
@@ -578,6 +596,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ShowAccountEmptyState));
         OnPropertyChanged(nameof(ShowAccountPicker));
         OnPropertyChanged(nameof(SelectedAccountNeedsSignIn));
+        UpdateAccountSignOutVisibility();
         RecomputeValidation();
     }
 
@@ -618,6 +637,27 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     /// <summary>A connector signed in, synced or signed out, so the picker follows its new state.</summary>
     private void OnConnectorStatusChanged(object? sender, EventArgs e) => ApplyAccountSnapshots();
+
+    private void UpdateAccountSignOutVisibility()
+    {
+        foreach (var connector in AvailableAccountConnectors.Where(item => item.ProviderId == "magix"))
+        {
+            var accountId = connector.Status?.AccountId;
+            var linked = catalogAccountFolders?.FirstOrDefault(folder => folder.ProviderId == "magix" &&
+                folder.FolderId == TargetParentId && folder.IsConnected && folder.HasFolderConnection &&
+                string.Equals(folder.AccountKey, accountId, StringComparison.OrdinalIgnoreCase));
+            connector.AllowSignOut = accountId is { Length: > 0 } &&
+                string.Equals(connector.AccountConnectedHere, accountId, StringComparison.OrdinalIgnoreCase);
+            connector.DisconnectFolder = linked is null ? null : () =>
+            {
+                DisconnectAccountFolder?.Invoke(linked.FolderId);
+                catalogAccountFolders = catalogAccountFolders?
+                    .Select(folder => folder.FolderId == linked.FolderId
+                        ? folder with { IsConnected = false, HasFolderConnection = false }
+                        : folder).ToArray();
+            };
+        }
+    }
 
     public ObservableCollection<DroppedSource> DroppedRoots { get; } = [];
 
@@ -823,7 +863,8 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void SelectTarget(string targetKey)
     {
-        if (Enum.TryParse<AddToListTargetPlacement>(targetKey, true, out var target))
+        if (Enum.TryParse<AddToListTargetPlacement>(targetKey, true, out var target) &&
+            (target != AddToListTargetPlacement.SelectedFolder || CanTargetSelectedFolder))
         {
             TargetPlacement = target;
         }
@@ -1014,7 +1055,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         ClearValidationMessages();
         CheckInternetConnectionCommand.NotifyCanExecuteChanged();
 
-        if (value == AddToListSourceMode.FromAccount)
+        if (value == AddToListSourceMode.FromAccount && CanTargetSelectedFolder)
         {
             // The account folder always lands under the chosen destination.
             TargetPlacement = AddToListTargetPlacement.SelectedFolder;
@@ -1164,12 +1205,16 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void RecomputeValidation() =>
+    private void RecomputeValidation()
+    {
         ValidationMessage = FindValidationFailures().FirstOrDefault().Message;
+        OnPropertyChanged(nameof(CanConfirm));
+        ConfirmCommand.NotifyCanExecuteChanged();
+    }
 
     private IEnumerable<(ValidationTarget Target, string Message)> FindValidationFailures()
     {
-        if (!IsSourceCapture && TargetPlacement == AddToListTargetPlacement.NewMedia &&
+        if (!IsSourceCapture && !IsMagixSource && TargetPlacement == AddToListTargetPlacement.NewMedia &&
             string.IsNullOrWhiteSpace(MediaName))
         {
             yield return (ValidationTarget.MediaName,

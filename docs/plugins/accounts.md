@@ -90,11 +90,27 @@ failures fail with exit code 3.
   derived statuses.
 - `export inventory` writes `{ version, exportedAtUtc, licenses, subscriptions }`.
 
-## Not covered
+## MAGIX Service Center
 
-No network access and no vendor APIs: sync works offline against the local
-store plus optional `--from` files. Passwords, tokens and keys are never
-stored — only product, seat, date and note metadata.
+Install and enable a Web Browser plugin version with cookie-session support,
+then enable MAGIX. In the desktop app, choose **Add to list → From Internet →
+MAGIX** and connect. Sign in and complete any CAPTCHA in the isolated
+Web Browser popup.
+The browser closes when SkyCD has read the registered product names.
+
+The MAGIX source uses the existing Internet source refresh settings. After
+sign-in, SkyCD fetches My Products over HTTPS using the MAGIX cookies. SkyCD
+encrypts the session and product snapshot before saving them in SkyCD's
+internal database. Imported folders keep a separate encrypted refresh
+connection in a hidden catalog property, so refresh can use that folder's
+account. The catalog
+stores MAGIX installer links and serial numbers as installer properties.
+Manuals and other downloads have separate file entries. If the
+session expires, SkyCD keeps the last successful catalog contents and reports
+that sign-in is required. Reconnect to the same MAGIX account to resume
+refresh. A different account receives a separate source identity.
+
+The CLI file import providers continue to sync against local records.
 
 ## JetBrains file import
 

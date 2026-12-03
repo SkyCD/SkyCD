@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
 using Couchbase.Lite;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -168,6 +169,32 @@ public sealed class PluginLoadContextTests : IDisposable
         finally
         {
             context.Unload();
+        }
+    }
+
+    [Fact]
+    public void RediscoveryDoesNotUnloadContextsStillUsedByAnOperation()
+    {
+        var pluginDir = workspace.CreateDirectory("retained");
+        var entryPath = Path.Combine(pluginDir, "SkyCD.Plugin.SlipSlice.dll");
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Slice.dll"), entryPath);
+        var factory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance);
+        var manager = new PluginManager(NullLogger<PluginManager>.Instance, factory,
+            new DiscoveredPluginFactory(), CreatePluginRepository());
+        var entry = DiscoverEntry();
+        manager.Discover(workspace.CreateDirectory("empty"), new Version(3, 0, 0));
+        Assert.Empty(manager.AvailablePlugins);
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        var context = Assert.IsType<PluginLoadContext>(AssemblyLoadContext.GetLoadContext(entry));
+        Assert.Same(entry, context.LoadEntry(entryPath));
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        Assembly DiscoverEntry()
+        {
+            manager.Discover(pluginDir, new Version(3, 0, 0));
+            return Assert.Single(Assert.Single(manager.AvailablePlugins).Capabilities).GetType().Assembly;
         }
     }
 

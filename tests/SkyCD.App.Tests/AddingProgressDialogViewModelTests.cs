@@ -57,6 +57,27 @@ public class AddingProgressDialogViewModelTests
     }
 
     [Fact]
+    public void ReportFinished_StopsProgressAtOneHundredAndLogsCompletion()
+    {
+        var vm = new AddingProgressDialogViewModel();
+        vm.ReportStage("Reading media metadata...", overallPercentage: 50, overallCurrent: 1, overallTotal: 2);
+        vm.ReportItem("manual.pdf");
+
+        vm.ReportFinished();
+        vm.ReportStage("Late update", overallPercentage: 75);
+        vm.FlushPendingReports();
+
+        Assert.False(vm.IsOverallIndeterminate);
+        Assert.False(vm.IsStageIndeterminate);
+        Assert.Equal(100d, vm.OverallProgressValue);
+        Assert.Equal("100%", vm.OverallProgressText);
+        Assert.Empty(vm.CurrentItemText);
+        var finished = LocalizationService.Current.Get(UiKeys.Finished);
+        Assert.Equal(finished, vm.CurrentStageName);
+        Assert.Equal(finished, vm.LogEntries[^1].Message);
+    }
+
+    [Fact]
     public void OperationText_CanBeUpdated()
     {
         var vm = new AddingProgressDialogViewModel();

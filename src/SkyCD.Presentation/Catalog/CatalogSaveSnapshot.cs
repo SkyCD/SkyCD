@@ -5,6 +5,7 @@ using System.Text.Json;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.FileFormats;
+using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 
@@ -119,6 +120,7 @@ public static class CatalogSaveSnapshot
                 // Keep the first original key/value pair if a user confirms a collision warning.
                 properties.TryAdd(key, value);
             }
+            InternetSourceRefreshSettings.NormalizeEncryptedConnection(properties);
 
             var row = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
             {

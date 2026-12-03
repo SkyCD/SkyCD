@@ -55,7 +55,9 @@ public sealed class MediaExtractionRequest
         string? batchId = null,
         bool forceRefresh = false,
         SkyCD.Plugin.Host.Media.MediaProviderSelection providerSelection =
-            SkyCD.Plugin.Host.Media.MediaProviderSelection.Standard)
+            SkyCD.Plugin.Host.Media.MediaProviderSelection.Standard,
+        string? temporarySourcePath = null,
+        long? sourceSize = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(openSource);
@@ -69,10 +71,10 @@ public sealed class MediaExtractionRequest
         {
             EntryId = entry.Id,
             Fingerprint = MediaSourceFingerprint.ForCatalogEntry(entry, catalog),
-            Item = new MediaItem(MediaSourceFingerprint.GetExtension(entry), contentType, entry.Size,
+            Item = new MediaItem(MediaSourceFingerprint.GetExtension(entry), contentType, sourceSize ?? entry.Size,
                 GroupKey: GroupKeyFor(entry)),
             OpenSource = openSource,
-            SourcePath = sourcePath,
+            SourcePath = temporarySourcePath ?? sourcePath,
             BatchId = batchId,
             ForceRefresh = forceRefresh,
             ProviderSelection = providerSelection

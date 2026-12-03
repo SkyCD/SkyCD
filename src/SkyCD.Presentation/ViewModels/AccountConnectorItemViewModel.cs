@@ -55,19 +55,36 @@ public partial class AccountConnectorItemViewModel : ObservableObject
 
     public string ConnectionStateText => IsConnecting
         ? LocalizationService.Current.Get(UiKeys.AccountFinishInBrowser)
-        : StateText;
+        : RequiresFolderSignIn ? LocalizationService.Current.Get(UiKeys.AccountNotSignedIn) : StateText;
 
     public bool IsManaging => IsBusy && !IsConnecting;
 
-    /// <summary>Connect only makes sense before the account is signed in.</summary>
-    public bool CanConnect => !IsConnected && !IsBusy;
+    private bool RequiresFolderSignIn => ProviderId == "magix" && !AllowSignOut;
+
+    public bool CanConnect => (!IsConnected || RequiresFolderSignIn) && !IsBusy;
 
     /// <summary>Sync and sign-out need a signed-in account.</summary>
     public bool CanManage => IsConnected && !IsBusy;
 
-    public bool ShowConnect => !IsConnected && !IsConnecting;
+    public bool ShowConnect => (!IsConnected || RequiresFolderSignIn) && !IsConnecting;
 
-    public bool ShowManage => IsConnected;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowConnect))]
+    [NotifyPropertyChangedFor(nameof(ShowSignOut))]
+    [NotifyPropertyChangedFor(nameof(ConnectionStateText))]
+    [NotifyCanExecuteChangedFor(nameof(ConnectCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SignOutCommand))]
+    private bool allowSignOut = true;
+
+    public bool ShowSignOut => IsConnected && AllowSignOut;
+    public bool CanSignOut => CanManage && AllowSignOut;
+    internal Action? DisconnectFolder { get; set; }
+    internal string? AccountConnectedHere { get; private set; }
+
+    public bool ShowSync => IsConnected && ProviderId != "magix";
+
+    public bool ShowStatusDetails => !IsMagixConnector;
+    public bool IsMagixConnector => ProviderId == "magix";
 
     public async Task RefreshAsync(CancellationToken cancellationToken = default)
     {
@@ -109,6 +126,7 @@ public partial class AccountConnectorItemViewModel : ObservableObject
                 }
 
                 ApplyStatus(await session.GetStatusAsync(token));
+                AccountConnectedHere = Status?.AccountId;
                 return true;
             }, UiKeys.AccountSignInFailed, cancellationToken);
         }
@@ -126,10 +144,19 @@ public partial class AccountConnectorItemViewModel : ObservableObject
         return true;
     }, UiKeys.AccountSyncFailed);
 
-    [RelayCommand(CanExecute = nameof(CanManage))]
+    [RelayCommand(CanExecute = nameof(CanSignOut))]
     private Task SignOutAsync() => RunAsync(async cancellationToken =>
     {
-        await session.SignOutAsync(cancellationToken);
+        if (DisconnectFolder is { } disconnect)
+        {
+            disconnect();
+        }
+        else
+        {
+            await session.SignOutAsync(cancellationToken);
+        }
+
+        AccountConnectedHere = null;
         ApplyStatus(await session.GetStatusAsync(cancellationToken));
         return true;
     }, UiKeys.AccountSignOutFailed);
@@ -175,13 +202,14 @@ public partial class AccountConnectorItemViewModel : ObservableObject
     {
         Status = status;
         ProviderId = status.ProviderId;
+        OnPropertyChanged(nameof(IsMagixConnector));
         ProviderName = string.IsNullOrWhiteSpace(status.DisplayName)
             ? LocalizationService.Current.Get(UiKeys.AccountUnknownProvider)
             : status.DisplayName;
         var accountName = string.IsNullOrWhiteSpace(status.AccountEmail) ? status.AccountId : status.AccountEmail;
         IsConnected = status.IsConnected;
         StateText = status.IsConnected
-            ? LocalizationService.Current.Format(UiKeys.AccountSignedInAs, accountName)
+            ? status.ProviderId == "magix" ? accountName : LocalizationService.Current.Format(UiKeys.AccountSignedInAs, accountName)
             : LocalizationService.Current.Get(UiKeys.AccountNotSignedIn);
         LastSyncedText = status.LastSyncedUtc is { } synced
             ? LocalizationService.Current.Format(UiKeys.AccountLastSynced, synced.ToLocalTime().ToString("g"))
@@ -210,7 +238,9 @@ public partial class AccountConnectorItemViewModel : ObservableObject
     partial void OnIsConnectedChanged(bool value)
     {
         OnPropertyChanged(nameof(ShowConnect));
-        OnPropertyChanged(nameof(ShowManage));
+        OnPropertyChanged(nameof(ShowSignOut));
+        OnPropertyChanged(nameof(ShowSync));
+        OnPropertyChanged(nameof(ShowStatusDetails));
         ConnectCommand.NotifyCanExecuteChanged();
         SyncCommand.NotifyCanExecuteChanged();
         SignOutCommand.NotifyCanExecuteChanged();
