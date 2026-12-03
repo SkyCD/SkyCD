@@ -16,6 +16,7 @@ public static class InternetSourceRefreshSettings
     public const string AnonymousKey = "InternetSourceAnonymous";
     public const string LastAttemptKey = "InternetSourceLastSyncAttempt";
     public const string ErrorKey = "InternetSourceSyncError";
+    internal const string FilePathKey = "skycd.internet_source_file_path";
     public const string EncryptedConnectionKey = "skycd.internet_source_encrypted_connection";
     private const string LegacyEncryptedConnectionKey = "SkyCD.InternetSource.EncryptedConnection";
     public const int DefaultIntervalMinutes = 60;

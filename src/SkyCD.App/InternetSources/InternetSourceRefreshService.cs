@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -34,6 +35,12 @@ public sealed class InternetSourceRefreshService(
     RepositoryManager repositories,
     ILogger<InternetSourceRefreshService> logger) : IAppBackgroundService
 {
+    private static readonly HttpClient AssetClient = new(new HttpClientHandler
+    {
+        AllowAutoRedirect = false,
+        UseCookies = false,
+    });
+
     private readonly CancellationTokenSource lifetime = new();
     private readonly SemaphoreSlim refreshGate = new(1);
     private Task? schedule;
@@ -225,6 +232,41 @@ public sealed class InternetSourceRefreshService(
             string.Equals(status.AccountId, account.AccountKey, StringComparison.OrdinalIgnoreCase);
     }
 
+    internal static async Task CopyInternetSourceFileAsync(
+        InternetSourceFile file, Stream destination, CancellationToken cancellationToken)
+    {
+        if (file.Owner is not { } owner || file.Path is not { } sourcePath)
+        {
+            var uri = InternetSourceFile.GetMagixDownloadUri(file.Address)
+                ?? throw new RemoteSchemeNotSupportedException("https");
+            using var response = await AssetClient.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead,
+                cancellationToken).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            await response.Content.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        var providers = RemoteCatalogProviderRegistry.Default;
+        var location = RemoteLocation.Parse(file.Address, providers);
+        var credentials = await ReadInternetSourceCredentialsAsync(file.Source, owner, file.Address,
+            InternetSourceRefreshSettings.IsAnonymous(file.Source), cancellationToken).ConfigureAwait(false)
+            ?? throw new RemoteAuthenticationException(location.Scheme);
+        var path = sourcePath.StartsWith('/')
+            ? sourcePath
+            : location.Path.TrimEnd('/') + "/" + sourcePath;
+        var connector = providers.Get(location.Scheme);
+        await Task.Run(async () =>
+        {
+            using var session = connector.Connect(location, credentials, cancellationToken);
+            if (session is not IRemoteCatalogFileSession fileSession)
+            {
+                throw new RemotePlatformNotSupportedException(location.Scheme);
+            }
+
+            await fileSession.CopyFileToAsync(path, destination, cancellationToken).ConfigureAwait(false);
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
     private async Task<IReadOnlyList<CatalogDocument>?> ReadRefreshedRemoteAsync(
         CatalogDocument folder, CancellationToken cancellationToken)
     {
@@ -244,7 +286,10 @@ public sealed class InternetSourceRefreshService(
         var traversal = NetworkTraversal();
         var options = new RemoteScanOptions(address, credentials.Username, credentials.Password, anonymous,
             folder.Name, folder.ParentId, folder.Properties.ContainsKey("URL"), traversal,
-            credentials.AuthMethod, credentials.KeyFilePath, credentials.KeyFilePassphrase, credentials.Domain);
+            credentials.AuthMethod, credentials.KeyFilePath, credentials.KeyFilePassphrase, credentials.Domain)
+        {
+            PreserveFileTransferPaths = true,
+        };
         var scanner = new RemoteCatalogScanner(ServiceProvider.Resolve<IMediaTargetMetadataProvider>());
         var result = await Task.Run(() => scanner.ScanDetailed(options, cancellationToken: cancellationToken), cancellationToken);
         if (result.Statistics.Failed > 0)

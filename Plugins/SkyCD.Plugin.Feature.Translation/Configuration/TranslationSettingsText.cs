@@ -43,7 +43,7 @@ internal static class TranslationSettingsText
             ui.AzureSetup: Use a Translator resource key. Enter the region if required by your resource.
             ui.UnavailableAi: Unavailable AI backend
             ui.UnavailableAiSetup: Enable and configure this model or ACP agent in Plugins.
-            ui.TestProvider: Test provider
+            ui.TestProvider: Test
             ui.TestUsage: The test sends a short sample translation request, which may use your provider quota or incur charges.
             ui.TestRunning: Testing the translation provider…
             ui.TestSucceeded: The provider translated the sample successfully.
@@ -66,7 +66,7 @@ internal static class TranslationSettingsText
             ui.AzureSetup: Naudokite „Translator“ ištekliaus raktą. Jei ištekliui reikia regiono, jį įveskite.
             ui.UnavailableAi: DI teikėjas nepasiekiamas
             ui.UnavailableAiSetup: Papildinių skiltyje įjunkite ir sukonfigūruokite šį modelį arba ACP agentą.
-            ui.TestProvider: Išbandyti teikėją
+            ui.TestProvider: Išbandyti
             ui.TestUsage: Bandymas siunčia trumpą vertimo užklausą, kuri gali sumažinti teikėjo kvotą arba būti apmokestinta.
             ui.TestRunning: Bandomas vertimo teikėjas…
             ui.TestSucceeded: Teikėjas sėkmingai išvertė bandomąjį tekstą.

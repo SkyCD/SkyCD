@@ -150,7 +150,10 @@ public partial class AddToListDialogViewModel
             authMethod: InternetCredentials.AuthMethod,
             keyFilePath: InternetCredentials.IsKeyAuthentication ? InternetCredentials.KeyFilePath : null,
             keyFilePassphrase: InternetCredentials.IsKeyAuthentication ? InternetCredentials.KeyFilePassphrase : null,
-            domain: IsSmbInternetProtocol ? InternetCredentials.Domain : null);
+            domain: IsSmbInternetProtocol ? InternetCredentials.Domain : null)
+        {
+            PreserveFileTransferPaths = true,
+        };
 
     public void ClearInternetSecrets()
     {

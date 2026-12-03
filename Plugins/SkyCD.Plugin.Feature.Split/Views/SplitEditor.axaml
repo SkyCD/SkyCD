@@ -91,7 +91,7 @@
                                 </Grid.Styles>
                                 <TextBox Name="OutputFolderInput" Text="{Binding OutputFolder, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                          AutomationProperties.Name="{i18n:Translate {x:Static loc:SplitKeys.OutputFolder}}" />
-                                <Button Name="OutputFolderBrowse" Grid.Column="1" HorizontalAlignment="Right"
+                                <Button Classes="text-action" Name="OutputFolderBrowse" Grid.Column="1" HorizontalAlignment="Right"
                                         Content="{i18n:Translate {x:Static i18n:UiKeys.Browse}}" Click="OnBrowseClicked" />
                             </Grid>
                         </StackPanel>

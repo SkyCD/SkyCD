@@ -133,6 +133,7 @@ public sealed class OptionsListAccessibilityTests
             {
                 var button = Assert.Single(buttons, candidate => candidate.Command == command);
                 var label = LocalizationService.Current.Get(key);
+                Assert.Equal(32, button.Bounds.Width);
                 Assert.Equal(icon, Assert.IsType<PackIconControl>(button.Content).Kind);
                 Assert.Equal(label, ReadName(button));
                 Assert.Equal(label, ToolTip.GetTip(button));
@@ -154,7 +155,7 @@ public sealed class OptionsListAccessibilityTests
             var remove = Assert.Single(row.GetVisualDescendants().OfType<Button>(),
                 button => button.Command == toolbar.RemoveCommand);
             var removeLabel = LocalizationService.Current.Get(UiKeys.RemoveToolbarButton);
-            Assert.Equal(PackIconLucideKind.Trash2, Assert.IsType<PackIconControl>(remove.Content).Kind);
+            Assert.Equal(PackIconLucideKind.Minus, Assert.IsType<PackIconControl>(remove.Content).Kind);
             Assert.Equal(removeLabel, ReadName(remove));
             Assert.Equal(removeLabel, ToolTip.GetTip(remove));
             Assert.True(remove.Focus());

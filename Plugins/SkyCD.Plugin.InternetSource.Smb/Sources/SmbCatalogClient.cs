@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
 using SkyCD.Presentation.Operations;
 
 using SkyCD.Presentation.Scanning;
@@ -417,7 +418,7 @@ internal static class SmbNetworkConnection
 /// A connected SMB catalog session. Listings come from the Windows redirector through
 /// <see cref="IScanFileSystem"/> and are projected onto <see cref="RemoteEntry"/>.
 /// </summary>
-internal sealed class SmbRemoteSession : IRemoteCatalogSession
+internal sealed class SmbRemoteSession : IRemoteCatalogFileSession
 {
     private readonly IScanFileSystem fileSystem;
     private readonly RemoteLocation location;
@@ -459,6 +460,15 @@ internal sealed class SmbRemoteSession : IRemoteCatalogSession
         {
             throw SmbCatalogConnector.TranslateException(ex, uncPath, location, isListing: true);
         }
+    }
+
+    public async Task CopyFileToAsync(string path, Stream destination, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var uncPath = SmbPath.ToUnc(location, FtpPath.Normalize(path));
+        await using var source = new FileStream(uncPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+            bufferSize: 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        await source.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
     }
 
     public void Dispose()
