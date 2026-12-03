@@ -369,58 +369,54 @@ public sealed class AddToListWindowLayoutTests
     }
 
     [AvaloniaFact]
-    public void InlineValidationMessage_RendersUnderTheInvalidField()
+    public void ValidationCallout_AppearsAboveHostWithoutMovingFields()
     {
-        // Issue #1313: the missing host error used to sit in a footer under the destination radios.
         using var fixture = ShowWindow(AddToListSourceMode.Internet);
         var host = fixture.Window.GetVisualDescendants().OfType<TextBox>().Single(textBox =>
             AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.InternetHost));
-        var message = fixture.Window.FindControl<TextBlock>("InternetAddressValidationText")!;
         var port = fixture.Window.GetVisualDescendants().OfType<TextBox>().Single(textBox =>
             AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.Port));
+        var path = fixture.Window.GetVisualDescendants().OfType<TextBox>().Single(textBox =>
+            AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.InternetPath));
+        var message = fixture.Window.FindControl<TextBlock>("InternetAddressValidationText")!;
         var ok = FindButton(fixture.Root, UiKeys.Ok);
+        var hostBounds = BoundsRelativeTo(host, fixture.Root);
         var portBounds = BoundsRelativeTo(port, fixture.Root);
-        var initialHostBounds = BoundsRelativeTo(host, fixture.Root);
-        Assert.Equal(initialHostBounds.Top, portBounds.Top, 1);
-        Assert.True(initialHostBounds.Right < portBounds.Left);
-
-        Assert.True(message.IsVisible);
+        var pathBounds = BoundsRelativeTo(path, fixture.Root);
+        Assert.Equal(hostBounds.Top, portBounds.Top, 1);
+        Assert.True(hostBounds.Right < portBounds.Left);
+        Assert.False(message.IsEffectivelyVisible);
         Assert.DoesNotContain("invalid", host.Classes);
-        Assert.True(string.IsNullOrEmpty(message.Text));
-        var emptyBounds = BoundsRelativeTo(message, fixture.Root);
-        Assert.True(emptyBounds.Height > 0);
 
         Assert.True(host.Focus());
         Assert.True(ok.Focus());
         Dispatcher.UIThread.RunJobs();
+        fixture.Window.UpdateLayout();
 
         Assert.Equal(LocalizationService.Current.Get(TextKeys.AddressIsRequiredForInternetSource), message.Text);
+        Assert.True(message.IsEffectivelyVisible);
         Assert.Contains("invalid", host.Classes);
         Assert.Equal(Assert.IsAssignableFrom<ISolidColorBrush>(message.Foreground).Color,
             Assert.IsAssignableFrom<ISolidColorBrush>(host.BorderBrush).Color);
-        Assert.Equal(emptyBounds, BoundsRelativeTo(message, fixture.Root));
-        Assert.Equal(portBounds, BoundsRelativeTo(port, fixture.Root));
-
-        var hostBounds = BoundsRelativeTo(host, fixture.Root);
         var messageBounds = BoundsRelativeTo(message, fixture.Root);
-        var okBounds = BoundsRelativeTo(ok, fixture.Root);
-
-        Assert.Equal(hostBounds.Left, messageBounds.Left, 1);
-        Assert.True(messageBounds.Top >= hostBounds.Bottom - 0.5,
-            $"the message at {messageBounds.Top} must sit below its field ending at {hostBounds.Bottom}.");
-        Assert.True(messageBounds.Bottom <= okBounds.Top + 0.5,
-            "the inline message must stay above the actions.");
+        Assert.True(messageBounds.Bottom <= hostBounds.Top + 1);
+        Assert.True(messageBounds.Left >= hostBounds.Left);
+        Assert.True(messageBounds.Right <= hostBounds.Right);
+        Assert.Equal(hostBounds, BoundsRelativeTo(host, fixture.Root));
+        Assert.Equal(portBounds, BoundsRelativeTo(port, fixture.Root));
+        Assert.Equal(pathBounds, BoundsRelativeTo(path, fixture.Root));
 
         Assert.True(host.Focus());
         fixture.ViewModel.InternetHost = "example.com";
         Dispatcher.UIThread.RunJobs();
-        Assert.False(string.IsNullOrEmpty(message.Text));
+        Assert.True(message.IsEffectivelyVisible);
         Assert.True(ok.Focus());
         Dispatcher.UIThread.RunJobs();
-        Assert.True(string.IsNullOrEmpty(message.Text));
+        fixture.Window.UpdateLayout();
+
+        Assert.False(message.IsEffectivelyVisible);
         Assert.DoesNotContain("invalid", host.Classes);
-        Assert.Equal(emptyBounds, BoundsRelativeTo(message, fixture.Root));
-        Assert.Equal(portBounds, BoundsRelativeTo(port, fixture.Root));
+        Assert.Equal(pathBounds, BoundsRelativeTo(path, fixture.Root));
     }
 
     [AvaloniaFact]
