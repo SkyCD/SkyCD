@@ -25,6 +25,15 @@ platform's native assets and no native debug symbols, which keeps a Release buil
 15 GB; if the disk still gets tight, `dotnet clean SkyCD.slnx --configuration Release` (or deleting
 `tests/**/bin`) removes it.
 
+## Desktop launch from publish output
+
+Run `bash tools/scripts/publish.sh` or `pwsh -File tools/scripts/publish.ps1` from the repository root.
+
+- On Linux, move the published `linux-x64` folder to its final location, then run `bash install-linux-launcher.sh` from that folder once. Open **SkyCD** from the application menu. Run the installer again if you move the folder.
+- On macOS, open `osx-x64/SkyCD.app` in Finder.
+
+To see startup logs or invoke CLI commands, run the executable from your terminal. Use `./SkyCD.App` in the Linux publish folder or `./SkyCD.app/Contents/MacOS/SkyCD.App` in the macOS publish folder.
+
 ## Local persistence
 SkyCD desktop now stores local data in Couchbase Lite under `%APPDATA%/SkyCD`:
 - `catalog` collection: browser/catalog seed data.
