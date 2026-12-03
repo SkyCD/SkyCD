@@ -275,6 +275,7 @@ ui.DataLossFieldLegacySizeShapedPath: "Keliai pasikeičia, nes pavadinimai pana�
 ui.DataLossFieldWindows1252Names: "Įrašų pavadinimai, kuriuos pakeis „Windows-1252“ koduotė"
 ui.DataLossFieldLegacyNetworkKinds: "Tinklo įrašų tipai (nustatomi tik pagal kelius)"
 ui.DataLossFieldLegacyDirectorySizes: "Išsaugoti aplankų dydžiai"
+ui.DataLossFieldLegacyBlankAncestor: "Įrašai, kurių keliuose iš naujo atvėrus katalogą dings aplankas, pavadintas vien tarpais"
 ui.DataLossFieldLegacyPathNames: "Įrašų pavadinimai, kuriuos pakeis senojo formato kelio sintaksė"
 ui.DataLossFieldStatus: "Elementų būsenos"
 ui.DataLossFieldContentsState: "Nuskaitymo būsena"

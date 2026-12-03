@@ -10,6 +10,8 @@ namespace SkyCD.FileFormats;
 
 internal sealed class LegacyPathCaseCollisions
 {
+    private int blankAncestorAffected;
+    private string? blankAncestorSample;
     private int affected;
     private string? sample;
     private int normalizedAffected;
@@ -36,6 +38,13 @@ internal sealed class LegacyPathCaseCollisions
         {
             // Leave an invalid hierarchy to the writer's existing error path.
             return;
+        }
+
+        foreach (var row in projected.Where(row => row.HasBlankAncestor))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            blankAncestorAffected++;
+            blankAncestorSample ??= row.Path.TrimEnd('\\');
         }
 
         var byComponent = new Dictionary<(PathNode? Parent, string FoldedName), PathNode>();
@@ -144,6 +153,12 @@ internal sealed class LegacyPathCaseCollisions
         {
             items.Add(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
                 LegacyCaseLossNames.FileFolderConflict, fileFolderAffected, fileFolderSample));
+        }
+
+        if (blankAncestorAffected > 0)
+        {
+            items.Add(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
+                LegacyCaseLossNames.BlankAncestor, blankAncestorAffected, blankAncestorSample));
         }
 
         return items;
