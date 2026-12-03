@@ -26,7 +26,7 @@ public sealed class PreviewPaneUiContractTests
         Assert.Contains("PreviewImage=\"{Binding Preview.PreviewImage}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("PreviewText=\"{Binding Preview.PreviewText}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("StateMessage=\"{Binding Preview.StateMessage}\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("Fields=\"{Binding Preview.Fields}\"", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("Fields=\"{Binding Preview.Fields}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("PreviewAutomationName=\"{Binding Preview.PreviewAutomationName}\"", xaml, StringComparison.Ordinal);
     }
 

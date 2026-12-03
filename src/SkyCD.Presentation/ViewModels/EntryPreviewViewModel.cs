@@ -86,6 +86,13 @@ public partial class EntryPreviewViewModel : ObservableObject, IDisposable
             return;
         }
 
+        if (State == MediaPreviewState.Loading)
+        {
+            StatusText = ResolveStatusText(State);
+            Fields = BuildFieldRows(snapshot.Fields);
+            return;
+        }
+
         Apply(snapshot, PreviewImage, EntryName);
     }
 
@@ -143,7 +150,9 @@ public partial class EntryPreviewViewModel : ObservableObject, IDisposable
         PreviewText = null;
         PreviewAutomationName = null;
 
-        EntryPreviewSnapshot snapshot;
+        EntryPreviewSnapshot? snapshot = null;
+        CurrentSnapshot = null;
+        Fields = [];
         IImage? image = null;
         try
         {
@@ -154,6 +163,8 @@ public partial class EntryPreviewViewModel : ObservableObject, IDisposable
 
             if (snapshot.PayloadKind == PreviewPayloadKind.Image && images is not null)
             {
+                CurrentSnapshot = snapshot;
+                Fields = BuildFieldRows(snapshot.Fields);
                 image = await images.GetImageAsync(snapshot, cancellationToken).ConfigureAwait(true);
             }
         }
@@ -168,7 +179,7 @@ public partial class EntryPreviewViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            ApplyFailed(entry.Name);
+            ApplyFailed(entry.Name, snapshot);
             return;
         }
         catch (Exception)
@@ -179,7 +190,7 @@ public partial class EntryPreviewViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            ApplyFailed(entry.Name);
+            ApplyFailed(entry.Name, snapshot);
             return;
         }
 
@@ -193,17 +204,14 @@ public partial class EntryPreviewViewModel : ObservableObject, IDisposable
 
     private bool IsSuperseded(int captured) => Volatile.Read(ref generation) != captured || isDisposed;
 
-    private void ApplyFailed(string? name)
+    private void ApplyFailed(string? name, EntryPreviewSnapshot? snapshot)
     {
-        CurrentSnapshot = null;
-        State = MediaPreviewState.Failed;
-        StatusText = LocalizationService.Current.Get(PreviewKeys.StateFailed);
-        StateMessage = LocalizationService.Current.Get(PreviewKeys.PreviewFailed);
-        PreviewImage = null;
-        PreviewText = null;
-        PreviewAutomationName = null;
-        Fields = [];
-        EntryName = name;
+        Apply(new EntryPreviewSnapshot
+        {
+            EntryId = snapshot?.EntryId ?? string.Empty,
+            State = MediaPreviewState.Failed,
+            Fields = snapshot?.Fields ?? []
+        }, image: null, name);
     }
 
     private void Apply(EntryPreviewSnapshot snapshot, IImage? image, string? name)
@@ -241,7 +249,8 @@ public partial class EntryPreviewViewModel : ObservableObject, IDisposable
                     IsStale: false,
                     view.IsUserEdited,
                     IsFailed: true,
-                    IsCopyable: false));
+                    IsCopyable: false)
+                { Key = view.Key });
                 continue;
             }
 
@@ -251,7 +260,8 @@ public partial class EntryPreviewViewModel : ObservableObject, IDisposable
                 ResolveHint(view),
                 view.IsFromStaleRecord,
                 view.IsUserEdited,
-                IsCopyable: view.Value is not null));
+                IsCopyable: view.Value is not null)
+            { Key = view.Key });
         }
 
         return rows;
