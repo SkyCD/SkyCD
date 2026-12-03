@@ -15,7 +15,7 @@ namespace SkyCD.Presentation.MediaCache;
 /// </summary>
 public static class FileMimeTypeResolver
 {
-    internal const string PropertyKey = "MimeType";
+    internal const string PropertyKey = "mimetype";
 
     private static readonly Dictionary<string, string> MimeTypesByExtension = new(StringComparer.OrdinalIgnoreCase)
     {
