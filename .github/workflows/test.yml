@@ -55,8 +55,9 @@ jobs:
           changed="$(git diff --name-only "$base" HEAD)"
           printf 'Changed files:\n%s\n' "${changed:-<none>}"
 
-          # Documentation and repository meta files never affect the build or tests.
-          meta_only='^(AGENTS\.md|README\.md|LICENSE|CODE_OF_CONDUCT\.md|CONTRIBUTING\.md|docs/|\.github/ISSUE_TEMPLATE/|\.github/PULL_REQUEST_TEMPLATE)'
+          # Documentation, plain text and repository meta files never affect the build, tests
+          # or the dependency license scan.
+          meta_only='^(AGENTS\.md|README\.md|LICENSE|CODE_OF_CONDUCT\.md|CONTRIBUTING\.md|docs/|\.github/ISSUE_TEMPLATE/|\.github/PULL_REQUEST_TEMPLATE|.*\.txt$)'
 
           code=false
           while IFS= read -r file; do

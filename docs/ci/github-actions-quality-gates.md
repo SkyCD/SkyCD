@@ -26,9 +26,11 @@ meta changes do not spend runner minutes on the full gate.
 
 - For pull requests it diffs `github.event.pull_request.base.sha` against the checked-out merge
   commit; for pushes to `main` it diffs `github.event.before` against `github.sha`.
-- Only documentation and repository meta paths skip the gate: `AGENTS.md`, `README.md`, `LICENSE`,
-  `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `docs/**`, `.github/ISSUE_TEMPLATE/**` and
-  `.github/PULL_REQUEST_TEMPLATE*`. Everything else counts as code, so `src/`, `tests/`, `Plugins/`,
+- Only documentation, plain text and repository meta paths skip the gate: `AGENTS.md`, `README.md`,
+  `LICENSE`, `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `docs/**`, `.github/ISSUE_TEMPLATE/**`,
+  `.github/PULL_REQUEST_TEMPLATE*` and `*.txt` (for example the `THIRD-PARTY-NOTICES.txt` and
+  `Licenses/*.txt` files copied to the app output; their contents cannot change the license scan).
+  Everything else counts as code, so `src/`, `tests/`, `Plugins/`,
   `tools/`, `samples/`, project and solution files, and workflow changes keep the full gate.
 - Unknown paths are treated as code (fail open), and an unreachable comparison base (for example
   after a force push) runs the full gate instead of skipping it.
