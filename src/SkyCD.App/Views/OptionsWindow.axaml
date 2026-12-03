@@ -2218,7 +2218,7 @@
                                                                 ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.RemoveToolbarButton}}"
                                                                 Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).Toolbar.RemoveCommand}"
                                                                 CommandParameter="{Binding}">
-                                                            <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Trash2}"
+                                                            <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Minus}"
                                                                                       Width="{DynamicResource SkyIconSize}"
                                                                                       Height="{DynamicResource SkyIconSize}" />
                                                         </Button>

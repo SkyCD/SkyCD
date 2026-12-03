@@ -155,7 +155,7 @@ public sealed class OptionsListAccessibilityTests
             var remove = Assert.Single(row.GetVisualDescendants().OfType<Button>(),
                 button => button.Command == toolbar.RemoveCommand);
             var removeLabel = LocalizationService.Current.Get(UiKeys.RemoveToolbarButton);
-            Assert.Equal(PackIconLucideKind.Trash2, Assert.IsType<PackIconControl>(remove.Content).Kind);
+            Assert.Equal(PackIconLucideKind.Minus, Assert.IsType<PackIconControl>(remove.Content).Kind);
             Assert.Equal(removeLabel, ReadName(remove));
             Assert.Equal(removeLabel, ToolTip.GetTip(remove));
             Assert.True(remove.Focus());
