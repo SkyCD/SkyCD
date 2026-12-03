@@ -24,7 +24,7 @@ public sealed class PluginToolbarTests
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
         var dialog = new OptionsDialogViewModel(["English"]);
         dialog.SetToolbarCustomization(vm.CreateToolbarCustomizationTargets(), vm.ActiveToolbarId);
-        Assert.False(dialog.ShowToolbarSelector);
+        Assert.True(dialog.ShowToolbarSelector);
 
         vm.RefreshCatalogFeatureServices(new CatalogFeatureExtensionManager([new TestFeature()]));
         var toolbarMenu = Assert.Single(vm.ViewMenuItems, item => item.Key == "view_toolbars");
@@ -46,6 +46,17 @@ public sealed class PluginToolbarTests
 
         dialog.SelectedToolbarTarget = plugin;
         Assert.Empty(dialog.Toolbar!.SelectedItems);
+        var editor = dialog.Toolbar;
+        editor.SelectedCommand = Assert.Single(editor.AvailableCommands);
+        Assert.False(editor.AddSeparatorCommand.CanExecute(null));
+        editor.AddCommand.Execute(null);
+        Assert.True(editor.AddSeparatorCommand.CanExecute(null));
+        editor.AddSeparatorCommand.Execute(null);
+        editor.MoveUpCommand.Execute(null);
+        Assert.True(editor.SelectedItems[0].IsSeparator);
+        editor.ResetCommand.Execute(null);
+        Assert.Equal(TestFeature.CommandId, Assert.Single(editor.SelectedItems).CommandId);
+        editor.RemoveCommand.Execute(null);
         Assert.NotEmpty(vm.GetToolbarEntries(TestFeature.ToolbarId));
         dialog.ConfirmCommand.Execute(null);
 
