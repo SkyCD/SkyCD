@@ -1,11 +1,15 @@
+using System;
 using System.IO;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Plugin.Feature.GenDesc.Configuration;
 using SkyCD.Plugin.Feature.GenDesc.Localization;
 using SkyCD.Plugin.Feature.GenDesc.Models;
 using SkyCD.Plugin.Feature.GenDesc.Parsing;
 using SkyCD.Plugin.Feature.GenDesc.ViewModels;
+using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.TestSupport;
 using SkyCD.UI.Localization;
@@ -68,10 +72,36 @@ public class GenDescTemplatesViewModelTests
         Assert.Equal(new[] { "video/mp4", "video/x-matroska" }, converted.MimeList);
     }
 
-    private sealed class TestMimeRegistry : IMimeTypeRegistry
+    [Theory]
+    [InlineData(GenDescConfigurationPlugin.InfoFilesConfigurationId)]
+    [InlineData(GenDescConfigurationPlugin.PostDescriptionsConfigurationId)]
+    public async Task OptionsPagePreparesTemplateDraftOffCallingThread(string configurationId)
     {
-        public IReadOnlyList<MimeTypeRegistration> GetMimeTypes() =>
-            [new("video/mp4", [".mp4"]), new("video/x-matroska", [".mkv"])];
+        using var workspace = new TestWorkspace();
+        var callingThread = 0;
+        var preparationThread = 0;
+        var capability = new GenDescConfigurationPlugin { TemplateDirectory = workspace.Root };
+        capability.InitializeMimeTypeRegistry(new TestMimeRegistry(() =>
+            preparationThread = Environment.CurrentManagedThreadId));
+
+        // Use a dedicated caller so the thread pool cannot reuse its thread after the await.
+        using var page = await Task.Factory.StartNew(() =>
+        {
+            callingThread = Environment.CurrentManagedThreadId;
+            return capability.CreatePageAsync(new PluginConfigurationRequest { ConfigurationId = configurationId });
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default).Unwrap();
+
+        Assert.NotEqual(0, preparationThread);
+        Assert.NotEqual(callingThread, preparationThread);
+    }
+
+    private sealed class TestMimeRegistry(Action? onRead = null) : IMimeTypeRegistry
+    {
+        public IReadOnlyList<MimeTypeRegistration> GetMimeTypes()
+        {
+            onRead?.Invoke();
+            return [new("video/mp4", [".mp4"]), new("video/x-matroska", [".mkv"])];
+        }
     }
 
     [Fact]

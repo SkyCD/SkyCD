@@ -92,9 +92,12 @@ public sealed class TemplateStore
     /// Writes each built-in template into <paramref name="userDirectory"/> only when a file of that id does
     /// not exist yet, so first-run templates become editable without overwriting user edits.
     /// </summary>
-    public int SeedUserTemplates(string userDirectory)
+    public int SeedUserTemplates(string userDirectory) => SeedUserTemplates(userDirectory, out _);
+
+    internal int SeedUserTemplates(string userDirectory, out bool updated)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(userDirectory);
+        updated = false;
         System.IO.Directory.CreateDirectory(userDirectory);
         var written = 0;
         foreach (var template in Templates.Where(template => template.Id.StartsWith("default-", StringComparison.OrdinalIgnoreCase)))
@@ -106,6 +109,7 @@ public sealed class TemplateStore
                     BuiltInTemplates.IsUntouchedOlderTemplate(TemplateInfo.Parse(File.ReadAllText(path), template.Id)))
                 {
                     File.WriteAllText(path, template.ToFileContent());
+                    updated = true;
                 }
                 continue;
             }
