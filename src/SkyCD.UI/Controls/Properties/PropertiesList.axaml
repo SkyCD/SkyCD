@@ -17,12 +17,12 @@
             <TextBlock Text="{Binding Value}" TextWrapping="Wrap" />
         </DataTemplate>
         <DataTemplate x:Key="SectionHeaderTemplate" x:DataType="cp:PropertiesSectionHeader">
-            <Border Padding="{DynamicResource SkyControlPadding}">
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceXs}">
+            <Border Padding="{DynamicResource SkyPropertySectionPadding}">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                     <TextBlock Text="{Binding Title}" FontWeight="SemiBold"
                                TextWrapping="Wrap" AutomationProperties.HeadingLevel="1" />
                     <Border Grid.Column="1" VerticalAlignment="Center"
-                            BorderBrush="{DynamicResource ThemeBorderMidBrush}" BorderThickness="0,1,0,0" />
+                            BorderBrush="{DynamicResource ThemeBorderLowBrush}" BorderThickness="0,1,0,0" />
                 </Grid>
             </Border>
         </DataTemplate>
@@ -47,9 +47,13 @@
         <Style Selector="ListBox.editable-rows">
             <Setter Property="KeyboardNavigation.TabNavigation" Value="Continue" />
         </Style>
+        <Style Selector="ListBox.compact-properties /template/ Border#border">
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
     </UserControl.Styles>
     <sg:SkyGrid x:Name="RowsListBox"
                 Classes.editable-rows="{Binding !RowIsTabStop, ElementName=Root}"
+                Classes.compact-properties="{Binding UseCompactRows, ElementName=Root}"
                 ItemsPanel="{Binding RowsPanel, ElementName=Root}"
                 ItemsSource="{Binding Rows, ElementName=Root}">
         <sg:SkyGrid.Header>
@@ -74,6 +78,14 @@
                 <Setter Property="Focusable" Value="False" />
                 <Setter Property="IsTabStop" Value="False" />
                 <Setter Property="IsHitTestVisible" Value="False" />
+            </Style>
+            <Style Selector="ListBox.compact-properties Border.grid-cell:not(.heading)">
+                <Setter Property="Padding" Value="{DynamicResource SkyPropertyDetailPadding}" />
+                <Setter Property="BorderThickness" Value="0" />
+            </Style>
+            <Style Selector="ListBox.compact-properties Border.grid-cell.heading">
+                <Setter Property="BorderThickness" Value="0,0,0,1" />
+                <Setter Property="BorderBrush" Value="{DynamicResource ThemeBorderLowBrush}" />
             </Style>
         </sg:SkyGrid.Styles>
     </sg:SkyGrid>

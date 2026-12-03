@@ -28,6 +28,9 @@ public partial class PropertiesList : UserControl
     public static readonly StyledProperty<bool> RowIsTabStopProperty =
         AvaloniaProperty.Register<PropertiesList, bool>(nameof(RowIsTabStop), true);
 
+    public static readonly StyledProperty<bool> UseCompactRowsProperty =
+        AvaloniaProperty.Register<PropertiesList, bool>(nameof(UseCompactRows));
+
     public static readonly StyledProperty<IDataTemplate?> PropertyCellTemplateProperty =
         AvaloniaProperty.Register<PropertiesList, IDataTemplate?>(nameof(PropertyCellTemplate));
 
@@ -106,6 +109,12 @@ public partial class PropertiesList : UserControl
     {
         get => GetValue(RowIsTabStopProperty);
         set => SetValue(RowIsTabStopProperty, value);
+    }
+
+    public bool UseCompactRows
+    {
+        get => GetValue(UseCompactRowsProperty);
+        set => SetValue(UseCompactRowsProperty, value);
     }
 
     public IDataTemplate? PropertyCellTemplate

@@ -111,6 +111,7 @@
             </TabItem>
             <TabItem Header="{i18n:Translate {x:Static i18n:UiKeys.Properties}}" IsVisible="{Binding HasInfoTab}">
                 <cp:PropertiesList x:Name="InfoPropertiesList"
+                                   UseCompactRows="True"
                                    Rows="{Binding InfoRows}"
                                    KeyDown="OnInfoPropertiesKeyDown"
                                    PropertyHeader="{i18n:Translate {x:Static i18n:UiKeys.Property}}"

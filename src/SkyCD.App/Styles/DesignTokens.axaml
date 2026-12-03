@@ -96,6 +96,8 @@
     <Thickness x:Key="SkyTabHeaderPadding">12,5,12,6</Thickness>
     <!-- The 25px toolbar holds 22px buttons, so only 1px is inset above and below them (issue #412). -->
     <Thickness x:Key="SkyToolbarPadding">2,1</Thickness>
+    <Thickness x:Key="SkyPropertyDetailPadding">8,2</Thickness>
+    <Thickness x:Key="SkyPropertySectionPadding">8,8,8,2</Thickness>
     <!-- Text inset of the inline property editor, so it opens exactly on the cell text it replaces. -->
     <Thickness x:Key="SkyPropertyEditorPadding">7,1</Thickness>
     <!-- Offsets the grid editor’s focus border to preserve the same text inset. -->
