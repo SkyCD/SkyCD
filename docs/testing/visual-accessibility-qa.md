@@ -130,3 +130,18 @@ Adding the first-party JSON format plugin to the temporary deployment enabled Op
 The earlier partial passes cover [Windows dark-theme findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329819618), [Lithuanian layout findings](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7328283584) and [cross-publish results](https://github.com/SkyCD/SkyCD/issues/1794#issuecomment-7329270015). These were recorded against older commits. The Windows visual findings reference locally retained screenshots. The cross-publish verified binaries for Windows, Linux and macOS from a Windows host. Native Linux and macOS validation is still open.
 
 For each remaining desktop pass, record the commit, OS, package variant, theme, display scaling, window size, language, fixture and outcome. Attach screenshots for visual findings using synthetic catalog data.
+
+## Linux Orca and the AT-SPI application root
+
+[SkyCD #2178](https://github.com/SkyCD/SkyCD/issues/2178) tracks the X11 screen-reader failure first observed in Split. With Avalonia 12.1.6, the AT-SPI registry lists `Avalonia Application`, but its `org.a11y.atspi.Accessible.Parent` returns the null object reference. Orca 51 then rejects the application as outside the accessible desktop and fails to establish an active Split window. The same failure affects other Avalonia applications in a regular GNOME session. Avalonia 12.2.1 still returns the null reference. [Avalonia #22697](https://github.com/AvaloniaUI/Avalonia/issues/22697) · [12.2.1 application handler](https://github.com/AvaloniaUI/Avalonia/blob/12.2.1/src/Avalonia.FreeDesktop.AtSpi/ApplicationAccessibleHandler.cs)
+
+The Release build at `b5625eb6` reproduced the null parent in a regular Xubuntu X11 session on Ubuntu 26.10. On the same accessibility bus, Thunar reported the registry desktop root as its parent. This run queried the registry and application over D-Bus. Orca and audible output were not exercised in this session.
+
+When testing an Avalonia release that fixes the application parent, use a regular Linux desktop session with working audio and run SkyCD through X11 or XWayland. Native Wayland registration is tracked separately. [Avalonia #22696](https://github.com/AvaloniaUI/Avalonia/issues/22696)
+
+1. Start Orca with `orca --debug-file=orca-skycd.log`. Confirm that it announces controls in a GTK application in the same session.
+2. Launch SkyCD. In Accerciser or through AT-SPI, confirm that SkyCD appears under the registry desktop and that its application parent resolves to the registry desktop root at `/org/a11y/atspi/accessible/root`.
+3. Navigate the main window by keyboard, then open Split on a test catalog. Tab and Shift+Tab through the dialog. Confirm that Orca follows focus and announces each focused control's name and role, including the selected split limit and its current value where applicable.
+4. Close Split with Escape and confirm that Orca follows focus back to the main window. Record the desktop session type, Avalonia and Orca versions, observed announcements and any application or window rejection in the Orca log.
+
+The application-parent check verifies AT-SPI registration. Audible announcements and keyboard navigation require the Orca pass.
