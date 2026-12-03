@@ -285,6 +285,7 @@ ui.DataLossFieldLegacyNetworkKinds: "Network entry kinds (can only be inferred f
 ui.DataLossFieldLegacyDirectorySizes: "Stored folder sizes"
 ui.DataLossFieldLegacyPathNames: "Entry names changed by legacy path syntax"
 ui.DataLossFieldStatus: "Item statuses"
+ui.DataLossFieldContentsState: "Scan state"
 ui.DataLossFieldProperties: "Custom properties"
 ui.DataLossFieldPropertyNameCollisions: "Properties with conflicting names"
 ui.DataLossFieldPropertyNameOlderReaderCompatibilityUnchecked: "Older-reader compatibility could not be fully assessed"

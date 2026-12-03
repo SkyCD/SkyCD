@@ -172,7 +172,10 @@ public static class CatalogSaveSnapshot
                 document.Type.ToString(),
                 document.Size,
                 document.Status,
-                properties));
+                properties)
+            {
+                ContentsState = document.ContentsState.ToString()
+            });
         }
 
         return entries;

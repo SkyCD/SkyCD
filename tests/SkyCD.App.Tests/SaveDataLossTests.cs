@@ -268,6 +268,7 @@ public sealed class SaveDataLossTests
             UiKeys.DataLossCategoryLoans, UiKeys.DataLossCategoryBorrowers, UiKeys.DataLossCategoryScanExclusions,
             UiKeys.DataLossCategoryAiScanExclusions, UiKeys.DataLossFieldId, UiKeys.DataLossFieldParentId,
             UiKeys.DataLossFieldKind, UiKeys.DataLossFieldSize, UiKeys.DataLossFieldStatus,
+            UiKeys.DataLossFieldContentsState,
             UiKeys.DataLossFieldProperties, UiKeys.DataLossFieldProperty, UiKeys.DataLossVirtualCollections,
             UiKeys.DataLossStatusDefinitions, UiKeys.DataLossScanRules, UiKeys.DataLossAiExclusions,
             UiKeys.DataLossActiveLoans, UiKeys.DataLossContacts
@@ -278,6 +279,7 @@ public sealed class SaveDataLossTests
         [
             new(FileFormatDataLossCategories.Entries, "property:custom-property", 2, "One, Two"),
             new(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.Size, 1, "Track.mp3"),
+            new(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.ContentsState, 2),
             new(FileFormatDataLossCategories.Collections, "virtualCollections", 3, "Favorites"),
             new("tags", "tagDefinitions", 2, "Favorites, Wishlist"),
             new(FileFormatDataLossCategories.Statuses, "statusDefinitions", 1),
@@ -287,10 +289,50 @@ public sealed class SaveDataLossTests
             new(FileFormatDataLossCategories.AiScanExclusions, "customMimeTypes", 1, "image/png")
         ]);
 
-        Assert.Equal(9, lines.Count);
+        Assert.Equal(10, lines.Count);
+        Assert.Contains(lines, line => line.Contains(LocalizationService.Current.Get(UiKeys.DataLossFieldContentsState),
+            StringComparison.Ordinal));
         Assert.Contains(lines, line => line.Contains("custom-property", StringComparison.Ordinal));
         Assert.Contains(lines, line => line.Contains("One, Two", StringComparison.Ordinal));
         Assert.All(lines, line => Assert.DoesNotContain('_', line));
+    }
+
+    [Theory]
+    [InlineData(CatalogContentsState.Known, false)]
+    [InlineData(CatalogContentsState.NotScanned, true)]
+    [InlineData(CatalogContentsState.Incomplete, true)]
+    public async Task CsvSaveAs_ReportsOnlyNonDefaultScanStateAndKeepsExistingHeader(
+        CatalogContentsState contentsState, bool expectedWarning)
+    {
+        using var workspace = new TestWorkspace();
+        var service = new CatalogSaveService(new FileFormatManager([new CsvCatalogPlugin()]));
+        var target = workspace.GetPath("catalog.csv");
+        CatalogDocument[] documents =
+        [
+            new() { Id = "complete", Name = "Complete disc", Type = CatalogDocumentType.Media },
+            new() { Id = "other", Name = "Other disc", Type = CatalogDocumentType.Media, ContentsState = contentsState }
+        ];
+        CatalogSavePreview? notice = null;
+
+        var saved = await service.SaveAsync(target, documents, [], preview =>
+        {
+            notice = preview;
+            return Task.FromResult(true);
+        });
+
+        Assert.True(saved);
+        if (expectedWarning)
+        {
+            var item = Assert.Single(Assert.IsType<CatalogSavePreview>(notice).Items);
+            Assert.Equal(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
+                FileFormatDataLossFields.ContentsState, 1, "Other disc"), item);
+        }
+        else
+        {
+            Assert.Null(notice);
+        }
+
+        Assert.Equal("NodeId,ParentId,Kind,Name,SizeBytes", File.ReadLines(target).First());
     }
 
     [Fact]
