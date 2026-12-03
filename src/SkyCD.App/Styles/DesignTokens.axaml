@@ -203,16 +203,19 @@
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="SkyErrorForeground" Color="#B91C1C" />
+            <SolidColorBrush x:Key="SkyDetailsRowHoverBackground" Color="#EDF2FA" />
             <SolidColorBrush x:Key="SkyTextSelectionBackground" Color="#D4E2FF" />
             <SolidColorBrush x:Key="SkyTextSelectionForeground" Color="#1E1F22" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
             <SolidColorBrush x:Key="SkyErrorForeground" Color="#FCA5A5" />
+            <SolidColorBrush x:Key="SkyDetailsRowHoverBackground" Color="#393F48" />
             <SolidColorBrush x:Key="SkyTextSelectionBackground" Color="#2A4371" />
             <SolidColorBrush x:Key="SkyTextSelectionForeground" Color="#FFFFFF" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Default">
             <SolidColorBrush x:Key="SkyErrorForeground" Color="#FCA5A5" />
+            <SolidColorBrush x:Key="SkyDetailsRowHoverBackground" Color="#393F48" />
             <SolidColorBrush x:Key="SkyTextSelectionBackground" Color="#2A4371" />
             <SolidColorBrush x:Key="SkyTextSelectionForeground" Color="#FFFFFF" />
         </ResourceDictionary>

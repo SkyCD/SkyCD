@@ -95,4 +95,16 @@
     <Style Selector="TextBlock.body">
         <Setter Property="FontSize" Value="{DynamicResource SkyFontBody}" />
     </Style>
+    <Style Selector="ListBox.details-rows ListBoxItem">
+        <Setter Property="Foreground" Value="{DynamicResource SkyTextSelectionForeground}" />
+    </Style>
+    <Style Selector="ListBox.details-rows ListBoxItem:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SkyDetailsRowHoverBackground}" />
+    </Style>
+    <Style Selector="ListBox.details-rows ListBoxItem:selected /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SkyTextSelectionBackground}" />
+    </Style>
+    <Style Selector="ListBox.details-rows ListBoxItem TextBlock.caption">
+        <Setter Property="Opacity" Value="1" />
+    </Style>
 </Styles>
