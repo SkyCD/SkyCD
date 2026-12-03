@@ -38,6 +38,31 @@ public class LegacyScdPluginTests
         Assert.Equal(0, target.Length);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WriteAsync_ReportsPerLineAndCompletionProgress(bool compressed)
+    {
+        IFileFormatPluginCapability plugin = compressed ? new LegacyCscdPlugin() : new LegacyScdPlugin();
+        var progress = new RecordingProgress();
+        await using var target = new MemoryStream();
+        var result = await plugin.WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = plugin.SupportedFormat.FormatId,
+            Target = target,
+            Progress = progress,
+            Payload = new List<Dictionary<string, object?>>
+            {
+                new() { ["nodeId"] = "1", ["kind"] = "folder", ["name"] = "Photos" },
+                new() { ["nodeId"] = "2", ["parentId"] = "1", ["kind"] = "file", ["name"] = "a.jpg", ["size"] = 10 },
+                new() { ["nodeId"] = "3", ["parentId"] = "1", ["kind"] = "file", ["name"] = "b.jpg", ["size"] = 20 }
+            }
+        });
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal([33, 66, 100, 100], progress.Values);
+    }
+
     [Fact]
     public void AssessDataLoss_ReportsSizePrecisionForLegacySizeFields()
     {
@@ -301,5 +326,12 @@ public class LegacyScdPluginTests
         Assert.True(result.Success, result.Error);
         Assert.Equal($"[Disk]\\Folder\\[{token}] File.txt" + Environment.NewLine,
             System.Text.Encoding.UTF8.GetString(target.ToArray()).TrimStart('\uFEFF'));
+    }
+
+    private sealed class RecordingProgress : IProgress<int>
+    {
+        public List<int> Values { get; } = [];
+
+        public void Report(int value) => Values.Add(value);
     }
 }
