@@ -314,6 +314,7 @@ public sealed class PluginMarketplaceOptionsTests
             "download failed",
             FailedState("acme.one", "1.0.0", "2.0.0"));
         using var vm = CreateViewModel(service);
+        vm.PluginInstallRetryCount = 0;
         await vm.ShowMarketplacePluginsCommand.ExecuteAsync(null);
         Assert.Empty(vm.FilteredMarketplacePlugins);
         vm.SelectedPlugin = new OptionsPluginItem("One", "Acme", "1.0.0", id: "acme.one");

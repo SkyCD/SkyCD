@@ -221,6 +221,7 @@ public static class UiKeys
     public const string PluginFilterMarketplace = "core.ui.PluginFilterMarketplace";
     public const string PluginUpdateAll = "core.ui.PluginUpdateAll";
     public const string PluginSettings = "core.ui.PluginSettings";
+    public const string PluginInstallRetryCount = "core.ui.PluginInstallRetryCount";
     public const string PluginRepositories = "core.ui.PluginRepositories";
     public const string PluginRepositoryColumn = "core.ui.PluginRepositoryColumn";
     public const string PluginRepositoryHint = "core.ui.PluginRepositoryHint";

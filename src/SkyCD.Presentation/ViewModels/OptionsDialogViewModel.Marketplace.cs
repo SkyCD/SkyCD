@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using SkyCD.Documents;
 using SkyCD.SDK.Plugins;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Marketplace.Models;
@@ -21,6 +22,7 @@ namespace SkyCD.Presentation.ViewModels;
 /// </summary>
 public partial class OptionsDialogViewModel
 {
+    private readonly SemaphoreSlim marketplaceInstallGate = new(1, 1);
     private IPluginMarketplaceService? marketplaceService;
     private CancellationTokenSource? marketplaceLifetime;
     private IReadOnlyList<MarketplacePluginItem> allMarketplaceItems = [];
@@ -40,7 +42,10 @@ public partial class OptionsDialogViewModel
     [ObservableProperty] private MarketplacePluginItem? selectedMarketplacePlugin;
 
     public Func<MarketplacePluginItem, Task<bool>>? ConfirmMarketplaceInstallAsync { get; set; }
-    public Func<Task>? RefreshAfterMarketplaceInstallAsync { get; set; }
+    public Func<CancellationToken, Task>? RefreshAfterMarketplaceInstallAsync { get; set; }
+
+    [ObservableProperty]
+    private int pluginInstallRetryCount = AppOptionsDocument.DefaultPluginInstallRetryCount;
 
     public bool HasSelectedMarketplacePlugin => SelectedMarketplacePlugin is not null;
 
@@ -122,7 +127,7 @@ public partial class OptionsDialogViewModel
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task RequestMarketplaceInstallAsync(MarketplacePluginItem? item)
     {
-        if (marketplaceService is null || marketplaceLifetime is null ||
+        if (marketplaceService is not { } service || marketplaceLifetime is null ||
             ConfirmMarketplaceInstallAsync is not { } confirm || item is null || !item.CanInstallOrUpdate)
         {
             return;
@@ -141,19 +146,36 @@ public partial class OptionsDialogViewModel
         item.BeginInstall();
         try
         {
-            var result = await marketplaceService.StageInstallAsync(
-                item.Release!,
-                cancellationToken);
-            if (result.IsSuccess && result.Status == PluginInstallOperationStatus.Installed &&
-                RefreshAfterMarketplaceInstallAsync is { } refresh)
+            item.StatusMessage = LocalizationService.Current.Get(TextKeys.PluginInstallQueued);
+            var retryCount = Math.Max(0, PluginInstallRetryCount);
+            await marketplaceInstallGate.WaitAsync(cancellationToken);
+            try
             {
-                await refresh();
-            }
+                var result = await InstallWithRetriesAsync(service, item, retryCount, cancellationToken);
+                if (result.IsSuccess && result.Status == PluginInstallOperationStatus.Installed &&
+                    RefreshAfterMarketplaceInstallAsync is { } refresh)
+                {
+                    try
+                    {
+                        await refresh(cancellationToken);
+                    }
+                    catch (Exception exception) when (exception is not OperationCanceledException ||
+                                                      !cancellationToken.IsCancellationRequested)
+                    {
+                        PluginFailure.Publish(GetType(), "refresh after install", exception);
+                    }
+                }
 
-            item.ApplyResult(result);
+                item.ApplyResult(result);
+            }
+            finally
+            {
+                marketplaceInstallGate.Release();
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            item.StatusMessage = string.Empty;
             item.IsBusy = false;
         }
         catch (Exception exception)
@@ -165,6 +187,36 @@ public partial class OptionsDialogViewModel
         RefreshFilteredMarketplacePlugins(keepSelection: true);
         OnPropertyChanged(nameof(HasAvailableMarketplaceUpdates));
         UpdateAllPluginsCommand.NotifyCanExecuteChanged();
+    }
+
+    private async Task<PluginInstallResult> InstallWithRetriesAsync(IPluginMarketplaceService service,
+        MarketplacePluginItem item, int retryCount, CancellationToken cancellationToken)
+    {
+        for (var retry = 0; ; retry++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            item.StatusMessage = retry == 0
+                ? LocalizationService.Current.Get(TextKeys.PluginDownloading)
+                : LocalizationService.Current.Format(TextKeys.PluginInstallRetrying, retry, retryCount);
+
+            try
+            {
+                var result = await service.StageInstallAsync(item.Release!, cancellationToken);
+                if (result.IsSuccess || retry == retryCount)
+                {
+                    return result;
+                }
+            }
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested && retry < retryCount)
+            {
+                PluginFailure.Publish(GetType(), "install", exception);
+            }
+
+            item.StatusMessage = LocalizationService.Current.Format(TextKeys.PluginInstallRetryWaiting,
+                retry + 1, retryCount);
+            var delay = TimeSpan.FromMilliseconds(250 * (1 << Math.Min(retry, 4)));
+            await Task.Delay(delay, cancellationToken);
+        }
     }
 
     /// <summary>Loads the catalog once, or force-refreshes it; a failure keeps the installed list untouched.</summary>

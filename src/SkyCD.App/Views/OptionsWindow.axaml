@@ -641,7 +641,7 @@
 
                                 <TextBlock Text="{Binding SelectedMarketplacePlugin.StatusMessage}"
                                            TextWrapping="Wrap"
-                                           IsVisible="{Binding SelectedMarketplacePlugin.HasStatusMessage}" />
+                                           IsVisible="{Binding SelectedMarketplacePlugin.HasResultStatusMessage}" />
                                 <TextBlock Text="{Binding SelectedMarketplacePlugin.ErrorMessage}"
                                            TextWrapping="Wrap"
                                            IsVisible="{Binding SelectedMarketplacePlugin.HasError}" />
@@ -915,6 +915,20 @@
                                        IsVisible="{Binding HasPluginPathHint}"
                                        Text="{Binding PluginPathHint}"
                                        TextWrapping="Wrap" />
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
+                                <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.PluginInstallRetryCount}}"
+                                           VerticalAlignment="Center"
+                                           TextWrapping="Wrap" />
+                                <NumericUpDown Grid.Column="1"
+                                               HorizontalAlignment="Left"
+                                               Minimum="0"
+                                               Maximum="2147483647"
+                                               Increment="1"
+                                               ParsingNumberStyle="Integer"
+                                               FormatString="0"
+                                               AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PluginInstallRetryCount}}"
+                                               Value="{Binding PluginInstallRetryCount}" />
+                            </Grid>
                         </StackPanel>
                         <Grid Grid.Row="2"
                               RowDefinitions="Auto,Auto,*"
