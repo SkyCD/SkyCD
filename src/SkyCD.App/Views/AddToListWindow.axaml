@@ -40,6 +40,10 @@
     </Window.Resources>
 
     <Window.Styles>
+        <Style Selector="TextBlock.validation-message">
+            <Setter Property="IsVisible"
+                    Value="{Binding $self.Text, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />
+        </Style>
         <Style Selector="Button.source">
             <Setter Property="MinHeight" Value="{DynamicResource SkySourceButtonMinHeight}" />
             <Setter Property="Padding" Value="{DynamicResource SkyInsetXxs}" />
@@ -364,9 +368,7 @@
                                 <ItemsControl ItemsSource="{Binding VisibleAccountConnectors}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="vm:AccountConnectorItemViewModel">
-                                            <Border BorderBrush="{DynamicResource ThemeBorderLowBrush}"
-                                                    BorderThickness="0,0,0,1"
-                                                    Padding="{DynamicResource SkyRowPadding}">
+                                            <Border Padding="{DynamicResource SkyRowPadding}">
                                                 <Grid ColumnDefinitions="*,Auto"
                                                       RowDefinitions="Auto,Auto,Auto,Auto"
                                                       ColumnSpacing="{DynamicResource SkySpaceSm}"
