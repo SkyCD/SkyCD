@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Media.Imaging;
@@ -10,28 +9,18 @@ namespace SkyCD.Icons;
 internal sealed class PortableExtensionIconProvider : IFileExtensionIconProvider
 {
     private const int TemplateSize = 16;
-    private static readonly ConcurrentDictionary<(string Extension, int PixelSize), Bitmap?> IconCache = new();
-
     public static PortableExtensionIconProvider Instance { get; } = new();
 
     public Bitmap? ResolveExtensionIcon(string extension, int pixelSize = 16)
     {
-        var normalized = (extension ?? string.Empty).Trim().TrimStart('.').ToLowerInvariant();
-        if (string.IsNullOrWhiteSpace(normalized))
+        var normalized = FileIconResolver.NormalizeExtension(extension);
+        if (pixelSize == TemplateSize)
         {
-            normalized = "file";
+            return CreateExtensionBitmap(normalized);
         }
 
-        return IconCache.GetOrAdd((normalized, pixelSize), static key =>
-        {
-            if (key.PixelSize == TemplateSize)
-            {
-                return CreateExtensionBitmap(key.Extension);
-            }
-
-            var template = Instance.ResolveExtensionIcon(key.Extension);
-            return template?.CreateScaledBitmap(new PixelSize(key.PixelSize, key.PixelSize), BitmapInterpolationMode.None);
-        });
+        using var template = CreateExtensionBitmap(normalized);
+        return template?.CreateScaledBitmap(new PixelSize(pixelSize, pixelSize), BitmapInterpolationMode.None);
     }
 
     private static Bitmap? CreateExtensionBitmap(string ext)
