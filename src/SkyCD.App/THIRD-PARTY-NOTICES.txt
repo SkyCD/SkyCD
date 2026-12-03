@@ -37,6 +37,16 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+Vanara.Core and Vanara.PInvoke libraries
+Copyright (c) 2017 David Hall
+https://github.com/dahall/Vanara
+License: MIT (full text above)
+
+GirCore.Gio-2.0, GirCore.GdkPixbuf-2.0, GirCore.GLib-2.0, and GirCore.GObject-2.0
+Copyright (c) 2020 Gir-Core
+https://github.com/gircore/gir.core
+License: MIT (full text above)
+
 AI provider picker artwork
 
 Colibrì desktop icon

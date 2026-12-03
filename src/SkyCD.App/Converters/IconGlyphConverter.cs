@@ -8,6 +8,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using SkyCD.App.Icons;
 using SkyCD.Documents;
+using SkyCD.Icons;
 
 namespace SkyCD.App.Converters;
 
@@ -58,31 +59,35 @@ public sealed class IconGlyphConverter : IValueConverter
         ["circle"] = "avares://SkyCD.App/Assets/legacy/icon-folder.png",
     };
 
-    private static readonly ConcurrentDictionary<string, Bitmap?> Cache = new(StringComparer.OrdinalIgnoreCase);
+    private const int DefaultIconSize = 16;
+    private static readonly ConcurrentDictionary<int, ConcurrentDictionary<string, Bitmap?>> IconCaches = new();
+    private static readonly object DefaultIconCacheLock = new();
+    private static Bitmap? defaultFileIcon;
 
     public static IIconResolver? CustomResolver { get; set; }
 
-    public static void ClearCache() => Cache.Clear();
+    public static void ClearCache()
+    {
+        IconCaches.Clear();
+        lock (DefaultIconCacheLock)
+        {
+            defaultFileIcon = null;
+        }
+    }
 
-    public static Bitmap? Resolve(string? key)
+    public static Bitmap? Resolve(string? key, int pixelSize = DefaultIconSize)
     {
         if (string.IsNullOrWhiteSpace(key))
         {
             return GetDefaultFileIcon();
         }
 
-        var normalizedKey = key.Trim();
-        if (Cache.TryGetValue(normalizedKey, out var cached))
-        {
-            return cached;
-        }
-
-        var bitmap = ResolveUncached(normalizedKey);
-        Cache[normalizedKey] = bitmap;
-        return bitmap;
+        pixelSize = Math.Clamp(pixelSize, 1, 256);
+        var cache = IconCaches.GetOrAdd(pixelSize, static _ => new(StringComparer.OrdinalIgnoreCase));
+        return cache.GetOrAdd(key.Trim(), normalizedKey => ResolveUncached(normalizedKey, pixelSize));
     }
 
-    private static Bitmap? ResolveUncached(string key)
+    private static Bitmap? ResolveUncached(string key, int pixelSize)
     {
         if (CustomResolver is not null)
         {
@@ -115,7 +120,7 @@ public sealed class IconGlyphConverter : IValueConverter
         if (key.StartsWith("ext:", StringComparison.OrdinalIgnoreCase))
         {
             var ext = key[4..].TrimStart('.');
-            return ResolveExtensionIcon(ext);
+            return ResolveExtensionIcon(ext, pixelSize);
         }
 
         if (key.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase) ||
@@ -144,7 +149,7 @@ public sealed class IconGlyphConverter : IValueConverter
                     (key.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
                      key.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)))
                 {
-                    var shellIcon = WindowsShellIconProvider.Instance.ResolvePathIcon(key);
+                    var shellIcon = FileIconResolver.ResolveWindowsPath(key, pixelSize);
                     if (shellIcon is not null)
                     {
                         return shellIcon;
@@ -155,7 +160,7 @@ public sealed class IconGlyphConverter : IValueConverter
             }
             catch
             {
-                return ResolveExtensionIcon(Path.GetExtension(key));
+                return ResolveExtensionIcon(Path.GetExtension(key), pixelSize);
             }
         }
 
@@ -173,14 +178,14 @@ public sealed class IconGlyphConverter : IValueConverter
             var ext = Path.GetExtension(key);
             if (!string.IsNullOrWhiteSpace(ext))
             {
-                return ResolveExtensionIcon(ext);
+                return ResolveExtensionIcon(ext, pixelSize);
             }
         }
 
         return GetDefaultFileIcon();
     }
 
-    public static Bitmap? ResolveExtensionIcon(string? extension)
+    public static Bitmap? ResolveExtensionIcon(string? extension, int pixelSize = DefaultIconSize)
     {
         var ext = (extension ?? string.Empty).Trim().TrimStart('.').ToLowerInvariant();
         if (string.IsNullOrWhiteSpace(ext))
@@ -204,38 +209,7 @@ public sealed class IconGlyphConverter : IValueConverter
             }
         }
 
-        if (LinuxFreeDesktopIconProvider.Instance.ForceEnable || OperatingSystem.IsLinux())
-        {
-            try
-            {
-                var linuxIcon = LinuxFreeDesktopIconProvider.Instance.ResolveExtensionIcon(ext);
-                if (linuxIcon is not null)
-                {
-                    return linuxIcon;
-                }
-            }
-            catch
-            {
-                // Fall back gracefully
-            }
-        }
-        else if (OperatingSystem.IsWindows())
-        {
-            try
-            {
-                var shellIcon = WindowsShellIconProvider.Instance.ResolveExtensionIcon(ext);
-                if (shellIcon is not null)
-                {
-                    return shellIcon;
-                }
-            }
-            catch
-            {
-                // Fall back gracefully
-            }
-        }
-
-        return PortableExtensionIconProvider.Instance.ResolveExtensionIcon(ext) ?? GetDefaultFileIcon();
+        return FileIconResolver.ResolveExtension(ext, pixelSize) ?? GetDefaultFileIcon();
     }
 
     private static Bitmap? TryLoadFromBase64(string data)
@@ -283,20 +257,16 @@ public sealed class IconGlyphConverter : IValueConverter
 
     private static Bitmap? GetDefaultFileIcon()
     {
-        if (Cache.TryGetValue("file", out var cached) && cached is not null)
+        lock (DefaultIconCacheLock)
         {
-            return cached;
-        }
-
-        try
-        {
-            var bitmap = LoadBitmap("avares://SkyCD.App/Assets/add-from-media.png");
-            Cache["file"] = bitmap;
-            return bitmap;
-        }
-        catch
-        {
-            return null;
+            try
+            {
+                return defaultFileIcon ??= LoadBitmap("avares://SkyCD.App/Assets/add-from-media.png");
+            }
+            catch
+            {
+                return null;
+            }
         }
     }
 
@@ -309,7 +279,7 @@ public sealed class IconGlyphConverter : IValueConverter
 
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        return Resolve(value?.ToString());
+        return Resolve(value?.ToString(), parameter is int pixelSize ? pixelSize : DefaultIconSize);
     }
 
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)

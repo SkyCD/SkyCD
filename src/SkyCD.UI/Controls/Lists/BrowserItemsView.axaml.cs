@@ -1355,7 +1355,7 @@ public partial class BrowserItemsView : UserControl
         };
 
         var icon = new Image { Width = iconWidth, Height = iconHeight, HorizontalAlignment = horizontalAlignment };
-        icon.Bind(Image.SourceProperty, new Binding("IconGlyph") { Converter = IconConverter });
+        icon.Bind(Image.SourceProperty, new Binding("IconGlyph") { Converter = IconConverter, ConverterParameter = (int)Math.Min(iconWidth, iconHeight) });
         iconContainer.Children.Add(icon);
 
         // Added only when a thumbnail source exists, so icon-only rendering keeps its exact former shape.
