@@ -2,6 +2,7 @@
         xmlns:converters="using:Avalonia.Data.Converters"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
+        xmlns:sg="clr-namespace:SkyCD.UI.Controls.Grids;assembly=SkyCD.UI"
         xmlns:loans="clr-namespace:SkyCD.Plugin.Feature.Loans.Models"
         xmlns:vm="clr-namespace:SkyCD.Plugin.Feature.Loans.Views"
         x:Class="SkyCD.Plugin.Feature.Loans.Views.ContactsView"
@@ -106,29 +107,56 @@
                                 </StackPanel>
                                 <StackPanel Spacing="{DynamicResource SkySpaceSm}">
                                     <TextBlock Classes="h2" Text="{i18n:Translate {x:Static loans:LoansKeys.ContactChannels}}" />
-                                    <ItemsControl ItemsSource="{Binding ContactMethods}">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <StackPanel Spacing="{DynamicResource SkySpaceSm}" />
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
+                                    <sg:SkyGrid x:Name="ContactMethodsGrid"
+                                                ItemsSource="{Binding ContactMethods}"
+                                                ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                                AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.ContactChannels}}">
+                                        <sg:SkyGrid.Header>
+                                            <Grid UseLayoutRounding="False">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
+                                                </Grid.ColumnDefinitions>
+                                                <Border Classes="grid-cell heading">
+                                                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Type}}" />
+                                                </Border>
+                                                <Border Grid.Column="1" Classes="grid-cell heading">
+                                                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Value}}" />
+                                                </Border>
+                                                <Border Grid.Column="2" Classes="grid-cell last heading" />
+                                            </Grid>
+                                        </sg:SkyGrid.Header>
+                                        <sg:SkyGrid.ItemTemplate>
                                             <DataTemplate x:DataType="vm:ContactMethodRowViewModel">
-                                                <Grid ColumnDefinitions="2*,3*,Auto" ColumnSpacing="{DynamicResource SkySpaceXs}">
-                                                    <ComboBox IsEditable="True" ItemsSource="{Binding TypeOptions}"
-                                                              Text="{Binding Type, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                              HorizontalAlignment="Stretch"
-                                                              AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.ContactMethodType}}" />
-                                                    <TextBox Grid.Column="1"
-                                                             Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                             AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.ContactMethodValue}}" />
-                                                    <Button Grid.Column="2" Content="×" Command="{Binding RemoveCommand}"
-                                                            AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.RemoveContactMethod}}"
-                                                            ToolTip.Tip="{i18n:Translate {x:Static loans:LoansKeys.RemoveContactMethod}}" />
+                                                <Grid UseLayoutRounding="False">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border Classes="grid-cell editor">
+                                                        <ComboBox Classes="grid-editor" IsEditable="True" ItemsSource="{Binding TypeOptions}"
+                                                                  Text="{Binding Type, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                                  HorizontalAlignment="Stretch"
+                                                                  AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.ContactMethodType}}" />
+                                                    </Border>
+                                                    <Border Grid.Column="1" Classes="grid-cell editor">
+                                                        <TextBox Classes="grid-editor"
+                                                                 Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                                 AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.ContactMethodValue}}" />
+                                                    </Border>
+                                                    <Border Grid.Column="2" Classes="grid-cell last editor">
+                                                        <Button Classes="grid-editor" Content="×" Command="{Binding RemoveCommand}"
+                                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                                                VerticalAlignment="Stretch"
+                                                                AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.RemoveContactMethod}}"
+                                                                ToolTip.Tip="{i18n:Translate {x:Static loans:LoansKeys.RemoveContactMethod}}" />
+                                                    </Border>
                                                 </Grid>
                                             </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
+                                        </sg:SkyGrid.ItemTemplate>
+                                    </sg:SkyGrid>
                                     <Button Content="{i18n:Translate {x:Static loans:LoansKeys.AddContactMethod}}"
                                             Command="{Binding AddContactMethodCommand}" />
                                     <StackPanel Spacing="{DynamicResource SkySpaceXxs}">

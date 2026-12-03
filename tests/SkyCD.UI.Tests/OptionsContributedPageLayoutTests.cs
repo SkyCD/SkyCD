@@ -20,6 +20,7 @@ using SkyCD.Presentation.Catalog;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.TestSupport;
+using SkyCD.UI.Controls.Grids;
 using SkyCD.UI.Localization;
 using Xunit;
 
@@ -181,7 +182,8 @@ public sealed class OptionsContributedPageLayoutTests
             contacts.AddContactMethodCommand.Execute(null);
             contacts.AddContactMethodCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();
-            var methodSelectors = view.GetVisualDescendants().OfType<ComboBox>().ToArray();
+            var methodsGrid = Assert.IsType<SkyGrid>(view.FindControl<SkyGrid>("ContactMethodsGrid"));
+            var methodSelectors = methodsGrid.GetVisualDescendants().OfType<ComboBox>().ToArray();
             Assert.Equal(2, methodSelectors.Length);
             Assert.All(methodSelectors, selector => Assert.True(selector.IsEditable));
             methodSelectors[0].SelectedItem = "Signal";
