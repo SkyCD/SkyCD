@@ -579,8 +579,6 @@ public partial class MainWindow
                 RootType: rootType,
                 IncludeMediaInfo: dialogVm.IncludeMediaInfo,
                 IncludeExtendedInfo: scanErrorOptions.IncludeExtendedInfo,
-                IncludeSubfolders: dialogVm.IncludeSubfolders,
-                IncludeFiles: dialogVm.IncludeFiles,
                 Traversal: scanTraversal,
                 LocationId: dialogVm.SelectedLocationId);
 
@@ -671,8 +669,6 @@ public partial class MainWindow
                 MediaName: string.IsNullOrWhiteSpace(dialogVm.MediaName) ? null : dialogVm.MediaName,
                 TargetParentId: targetParentId,
                 RootType: rootType,
-                IncludeSubfolders: dialogVm.IncludeSubfolders,
-                IncludeFiles: dialogVm.IncludeFiles,
                 IncludeExtendedInfo: scanErrorOptions.IncludeExtendedInfo,
                 Traversal: scanTraversal);
 

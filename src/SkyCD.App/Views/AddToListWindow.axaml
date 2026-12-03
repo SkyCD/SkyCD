@@ -264,13 +264,6 @@
                                        Text="{Binding DriveValidationMessage}" />
                             <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.IncludeMediaInfo}}"
                                       IsChecked="{Binding IncludeMediaInfo}" />
-                            <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.AddFolders}}"
-                                      IsChecked="{Binding IncludeSubfolders}" />
-                            <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.AddFiles}}"
-                                      IsChecked="{Binding IncludeFiles}" />
-                            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.SelectedRootAlwaysAdded}}"
-                                       Foreground="{DynamicResource ThemeForegroundLowBrush}"
-                                       TextWrapping="Wrap" />
                         </StackPanel>
 
                         <StackPanel Grid.Row="1" IsVisible="{Binding IsSourceFolder}" Spacing="{DynamicResource SkySpaceXs}" VerticalAlignment="Top">
@@ -292,15 +285,6 @@
                                 </Grid>
                                 <TextBlock Classes="validation-message" x:Name="FolderPathValidationText"
                                            Text="{Binding FolderPathValidationMessage}" />
-                            </StackPanel>
-                            <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                                <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.AddFolders}}"
-                                          IsChecked="{Binding IncludeSubfolders}" />
-                                <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.AddFiles}}"
-                                          IsChecked="{Binding IncludeFiles}" />
-                                <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.SelectedRootAlwaysAdded}}"
-                                           Foreground="{DynamicResource ThemeForegroundLowBrush}"
-                                           TextWrapping="Wrap" />
                             </StackPanel>
                         </StackPanel>
 
