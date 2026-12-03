@@ -44,6 +44,7 @@ public partial class GenDescTemplatesView : UserControl
     private ThemeName? highlightingTheme;
     private bool syncingText;
     private CompletionWindow? completion;
+    private DispatcherOperation? pendingHighlighting;
 
     public GenDescTemplatesView()
     {
@@ -77,10 +78,15 @@ public partial class GenDescTemplatesView : UserControl
         AttachedToVisualTree += (_, _) =>
         {
             observed?.RefreshMimeChoices();
-            Dispatcher.UIThread.Post(ApplyHighlighting, DispatcherPriority.Background);
+            pendingHighlighting = Dispatcher.UIThread.InvokeAsync(ApplyHighlighting, DispatcherPriority.Background);
             FitNfoPreview();
         };
-        DetachedFromVisualTree += (_, _) => completion?.Close();
+        DetachedFromVisualTree += (_, _) =>
+        {
+            pendingHighlighting?.Abort();
+            pendingHighlighting = null;
+            completion?.Close();
+        };
         DataContextChanged += (_, _) => ObserveViewModel();
     }
 

@@ -3,7 +3,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using SkyCD.Presentation.ViewModels;
 
-namespace SkyCD.App.Views;
+namespace SkyCD.Presentation.Views;
 
 public partial class RemoteCredentialsForm : UserControl
 {

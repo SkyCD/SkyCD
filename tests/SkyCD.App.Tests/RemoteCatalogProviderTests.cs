@@ -16,6 +16,7 @@ using SkyCD.Plugin.InternetSource.WebDav.Sources;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -33,6 +34,8 @@ public sealed class RemoteCatalogProviderTests
             connector => Assert.Equal("ftp", connector.Scheme),
             connector => Assert.Equal("ftps", connector.Scheme),
             connector => Assert.Equal("sftp", connector.Scheme));
+        var connectionUi = Assert.Single(plugin.Capabilities.OfType<IRemoteConnectionUiCapability>());
+        Assert.Equal(["ftp", "ftps", "sftp"], connectionUi.Schemes);
     }
 
     [Fact]

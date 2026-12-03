@@ -1,0 +1,18 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
+             xmlns:sdk="clr-namespace:SkyCD.SDK.Capabilities.Sources;assembly=SkyCD.SDK"
+             x:Class="SkyCD.Plugin.InternetSource.Ftp.Views.FtpConnectionFields"
+             x:DataType="sdk:IRemoteConnectionTlsSettings"
+             x:CompileBindings="True">
+    <Grid ColumnSpacing="{DynamicResource SkySpaceSm}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="{DynamicResource SkyRemoteCredentialsLabelWidth}" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.TlsMode}}" VerticalAlignment="Center" />
+        <ComboBox Grid.Column="1" Classes="source-field"
+                  AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.TlsMode}}"
+                  ItemsSource="{Binding TlsModeNames}" SelectedIndex="{Binding TlsModeIndex}" />
+    </Grid>
+</UserControl>
