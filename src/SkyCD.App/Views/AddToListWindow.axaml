@@ -15,7 +15,7 @@
         x:DataType="vm:AddToListDialogViewModel"
         Classes="compact"
         Width="445"
-        Height="480"
+        Height="492"
         CanResize="False"
         WindowStartupLocation="CenterOwner"
         CanMinimize="False"
@@ -658,12 +658,6 @@
                             </StackPanel>
 
                         </StackPanel>
-
-                        <TextBlock Grid.Row="1"
-                                   IsVisible="{Binding IsSourceTitleOnly}"
-                                   VerticalAlignment="Top"
-                                   Text="{i18n:Translate {x:Static i18n:UiKeys.TitleOnlyMediaHint}}"
-                                   TextWrapping="Wrap" />
                     </Grid>
 
                     <StackPanel x:Name="TargetPlacementGroup"
@@ -671,6 +665,10 @@
                                 IsVisible="{Binding IsDestinationSectionVisible}"
                                 Spacing="{DynamicResource SkySpaceSm}"
                                 Margin="{DynamicResource SkyGapTopXs}">
+                        <Separator />
+                        <TextBlock IsVisible="{Binding IsSourceTitleOnly}"
+                                   Text="{i18n:Translate {x:Static i18n:UiKeys.TitleOnlyMediaHint}}"
+                                   TextWrapping="Wrap" />
                         <RadioButton Content="{i18n:Translate {x:Static i18n:UiKeys.AsNewMedia}}"
                                      IsChecked="{Binding IsTargetNewMedia, Mode=OneWay}"
                                      Command="{Binding SelectTargetCommand}"
