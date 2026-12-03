@@ -14,10 +14,11 @@
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="Avalonia" Version="12.1.6"/>
+        <PackageReference Include="Mapsui.Avalonia12" Version="5.2.0"/>
         <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2"/>
     </ItemGroup>
     <ItemGroup>
-        <AvaloniaResource Include="Assets/world-land.png"/>
+        <AvaloniaResource Include="Assets/world-land-mercator.png"/>
         <InternalsVisibleTo Include="SkyCD.Plugin.Feature.Locations.Tests"/>
         <InternalsVisibleTo Include="SkyCD.UI.Tests"/>
     </ItemGroup>

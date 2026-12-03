@@ -1,4 +1,5 @@
 <Window xmlns="https://github.com/avaloniaui"
+        xmlns:mapsui="clr-namespace:Mapsui.UI.Avalonia;assembly=Mapsui.UI.Avalonia"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
         xmlns:converters="using:Avalonia.Data.Converters"
@@ -71,23 +72,18 @@
                                 BorderBrush="{DynamicResource ThemeBorderMidBrush}" BorderThickness="1"
                                 Background="{DynamicResource ThemeBackgroundBrush}">
                             <Grid>
-                                <Viewbox Stretch="Fill">
-                                    <Canvas x:Name="MapCanvas" Width="320" Height="240"
-                                            Background="Transparent" Cursor="Cross"
-                                            PointerPressed="OnMapPressed" PointerMoved="OnMapMoved"
-                                            PointerReleased="OnMapReleased" PointerCaptureLost="OnMapCaptureLost">
-                                        <Image x:Name="MapImage" Width="320" Height="240" Stretch="Fill" Opacity="0.80" />
-                                        <Canvas x:Name="MapMarker" Width="34" Height="44" IsHitTestVisible="False">
-                                            <Path Data="M 17,42 C 14,37 2,26 2,17 A 15,15 0 0 1 32,17 C 32,26 20,37 17,42 Z"
-                                                  Stroke="{DynamicResource ThemeBackgroundBrush}" StrokeThickness="4"
-                                                  Fill="{DynamicResource ThemeAccentBrush}" />
-                                            <Path Data="M 17,42 C 14,37 2,26 2,17 A 15,15 0 0 1 32,17 C 32,26 20,37 17,42 Z"
-                                                  Stroke="{DynamicResource ThemeForegroundBrush}" StrokeThickness="1.5" />
-                                            <Ellipse Canvas.Left="11" Canvas.Top="11" Width="12" Height="12"
-                                                     Fill="{DynamicResource ThemeForegroundBrush}" />
-                                        </Canvas>
+                                <mapsui:MapControl x:Name="LocationMap" Cursor="Cross" />
+                                <Canvas x:Name="MapCanvas" IsHitTestVisible="False">
+                                    <Canvas x:Name="MapMarker" Width="34" Height="44" IsHitTestVisible="False">
+                                        <Path Data="M 17,42 C 14,37 2,26 2,17 A 15,15 0 0 1 32,17 C 32,26 20,37 17,42 Z"
+                                              Stroke="{DynamicResource ThemeBackgroundBrush}" StrokeThickness="4"
+                                              Fill="{DynamicResource ThemeAccentBrush}" />
+                                        <Path Data="M 17,42 C 14,37 2,26 2,17 A 15,15 0 0 1 32,17 C 32,26 20,37 17,42 Z"
+                                              Stroke="{DynamicResource ThemeForegroundBrush}" StrokeThickness="1.5" />
+                                        <Ellipse Canvas.Left="11" Canvas.Top="11" Width="12" Height="12"
+                                                 Fill="{DynamicResource ThemeForegroundBrush}" />
                                     </Canvas>
-                                </Viewbox>
+                                </Canvas>
                                 <Border x:Name="OsmAttributionBadge" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                                         Background="{DynamicResource ThemeBackgroundBrush}"
                                         Padding="{DynamicResource SkyGapXXs}" IsVisible="False">
