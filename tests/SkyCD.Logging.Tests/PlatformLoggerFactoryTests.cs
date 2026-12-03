@@ -33,6 +33,32 @@ public sealed class PlatformLoggerFactoryTests
         Assert.Equal("hello", message);
     }
 
+    [Theory]
+    [InlineData(LogLevel.Information, false)]
+    [InlineData(LogLevel.Debug, true)]
+    public void DebugEvents_FollowTheConfiguredMinimum(LogLevel setting, bool expected)
+    {
+        var previousSetting = PlatformLoggerFactory.DefaultMinimumLevel;
+        try
+        {
+            PlatformLoggerFactory.DefaultMinimumLevel = setting;
+            using var factory = new PlatformLoggerFactory("tests.subsystem");
+            using var provider = new CapturingLoggerProvider();
+            factory.AddProvider(provider);
+
+            var logger = factory.CreateLogger("tests.category");
+            logger.LogDebug("detailed progress");
+            logger.LogInformation("operation completed");
+
+            Assert.Equal(expected, provider.Messages.Contains("detailed progress"));
+            Assert.Contains("operation completed", provider.Messages);
+        }
+        finally
+        {
+            PlatformLoggerFactory.DefaultMinimumLevel = previousSetting;
+        }
+    }
+
     [Fact]
     public void PlatformDriver_ResolvesExpectedDriverForCurrentPlatform()
     {

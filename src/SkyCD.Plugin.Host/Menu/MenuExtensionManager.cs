@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.SDK.Plugins;
 
@@ -11,7 +12,8 @@ namespace SkyCD.Plugin.Host.Menu;
 /// <summary>
 /// Host facade for menu contribution discovery and guarded command execution.
 /// </summary>
-public sealed class MenuExtensionManager(IEnumerable<IMenuPluginCapability> menuCapabilities)
+public sealed class MenuExtensionManager(IEnumerable<IMenuPluginCapability> menuCapabilities,
+    ILogger<MenuExtensionManager>? logger = null)
 {
     private readonly IReadOnlyList<(IMenuPluginCapability Capability, MenuContribution Contribution)> _bindings =
         BuildBindings(menuCapabilities);
@@ -78,6 +80,8 @@ public sealed class MenuExtensionManager(IEnumerable<IMenuPluginCapability> menu
 
         try
         {
+            logger?.LogInformation("Executing plugin menu command {CommandId} from {PluginType}.",
+                contribution.CommandId, matchingCapability.GetType().FullName);
             var execution = matchingCapability.ExecuteMenuCommandAsync(contribution.CommandId, context, linkedCts.Token);
             // The plugin task may fault after the host stops waiting.
             _ = execution.ContinueWith(static task => _ = task.Exception, CancellationToken.None,
@@ -85,10 +89,13 @@ public sealed class MenuExtensionManager(IEnumerable<IMenuPluginCapability> menu
                 TaskScheduler.Default);
             linkedCts.Token.ThrowIfCancellationRequested();
             await execution.WaitAsync(linkedCts.Token);
+            logger?.LogInformation("Plugin menu command {CommandId} completed.", contribution.CommandId);
             return new MenuCommandExecutionResult { Success = true };
         }
         catch (OperationCanceledException exception) when (timeoutCts.IsCancellationRequested)
         {
+            logger?.LogWarning("Plugin menu command {CommandId} did not complete (timeout: {TimedOut}).",
+                contribution.CommandId, timeoutCts.IsCancellationRequested);
             PluginFailure.Publish(matchingCapability.GetType(), "menu", exception);
             return new MenuCommandExecutionResult
             {
@@ -99,10 +106,13 @@ public sealed class MenuExtensionManager(IEnumerable<IMenuPluginCapability> menu
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            logger?.LogInformation("Plugin menu command {CommandId} was canceled.", contribution.CommandId);
             throw;
         }
         catch (Exception exception)
         {
+            logger?.LogWarning("Plugin menu command {CommandId} did not complete (timeout: {TimedOut}).",
+                contribution.CommandId, timeoutCts.IsCancellationRequested);
             PluginFailure.Publish(matchingCapability.GetType(), "menu", exception);
             return new MenuCommandExecutionResult
             {

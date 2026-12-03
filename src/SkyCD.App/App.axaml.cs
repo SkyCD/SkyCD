@@ -127,6 +127,7 @@ public partial class App : Avalonia.Application
             catch (Exception exception) when (DatabaseRecoveryWindow.IsDatabaseFailure(
                                                    exception, databaseInitializationIsActive))
             {
+                Program.LogDesktopFailure(LogLevel.Error, "database startup", exception);
                 try { appServiceProvider?.Resolve<DatabaseManager>().GetDatabase().Dispose(); }
                 catch (Exception) { /* The database may never have opened. */ }
                 desktop.ShutdownMode = ShutdownMode.OnLastWindowClose;
@@ -134,6 +135,7 @@ public partial class App : Avalonia.Application
             }
             catch (Exception exception)
             {
+                Program.LogDesktopFailure(LogLevel.Error, "desktop startup", exception);
                 try { appServiceProvider?.Dispose(); }
                 catch (Exception) { /* Startup failed; cleanup must not hide the visible error. */ }
                 desktop.ShutdownMode = ShutdownMode.OnLastWindowClose;

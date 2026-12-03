@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Configuration;
@@ -25,14 +26,17 @@ public sealed class MediaExtensionManager
     private readonly MediaExecutionLimits limits;
     private readonly Func<string, IReadOnlyDictionary<string, string?>>? settingsSource;
     private readonly SemaphoreSlim slots;
+    private readonly ILogger<MediaExtensionManager>? logger;
 
     public MediaExtensionManager(IEnumerable<MediaProvider> providers, MediaExecutionLimits? limits = null,
-        Func<string, IReadOnlyDictionary<string, string?>>? settingsSource = null)
+        Func<string, IReadOnlyDictionary<string, string?>>? settingsSource = null,
+        ILogger<MediaExtensionManager>? logger = null)
     {
         this.providers = providers.Where(p => p.Capability is IMediaMetadataCapability
             or ILocalMediaMetadataCapability or IMediaPreviewCapability or ILocalMediaPreviewCapability).ToArray();
         this.limits = limits ?? new MediaExecutionLimits();
         this.settingsSource = settingsSource;
+        this.logger = logger;
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(this.limits.SourceBytes);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(this.limits.ArtifactBytes);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(this.limits.Concurrency);
@@ -103,22 +107,41 @@ public sealed class MediaExtensionManager
 
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(effective.TimeoutMilliseconds);
+            var schemaId = descriptor.Schema.Id;
+            if (logger?.IsEnabled(LogLevel.Debug) == true)
+            {
+                logger.LogDebug("Running media provider {PluginId} schema {SchemaId} for {Selection}.",
+                    provider.PluginId, schemaId, selection);
+            }
+
             var operation = RunAsync(provider, descriptor, item, openSource, progress, timeout.Token, effective, selection,
                 sourcePath);
 
             try
             {
                 var result = await operation.WaitAsync(timeout.Token);
-                if (result.HasValue) results.Add(result.Value);
+                if (result is { } providerResult)
+                {
+                    results.Add(providerResult);
+                }
+
+                if (logger?.IsEnabled(LogLevel.Debug) == true)
+                {
+                    logger.LogDebug("Media provider {PluginId} schema {SchemaId} finished (returned result: {HasResult}).",
+                        provider.PluginId, schemaId, result.HasValue);
+                }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 Observe(operation);
+                logger?.LogDebug("Media provider {PluginId} schema {SchemaId} was canceled.", provider.PluginId, schemaId);
                 throw;
             }
             catch (Exception exception)
             {
                 Observe(operation);
+                logger?.LogWarning("Media provider {PluginId} schema {SchemaId} failed (timeout: {TimedOut}, exception: {ExceptionType}).",
+                    provider.PluginId, schemaId, timeout.IsCancellationRequested, exception.GetType().Name);
                 var itemName = sourcePath is null ? null : Path.GetFileName(sourcePath);
                 PluginFailure.Publish(provider.Capability.GetType(), "media", exception, provider.PluginId,
                     FirstLine(exception.Message), itemName);

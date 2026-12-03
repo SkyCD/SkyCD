@@ -9,12 +9,15 @@ public sealed class PlatformLoggerFactory : ILoggerFactory
 {
     private readonly ILoggerFactory inner;
 
+    public static LogLevel DefaultMinimumLevel { get; set; } = LogLevel.Information;
+
     public PlatformLoggerFactory(string? subsystem = null)
     {
         var resolvedSubsystem = ResolveSubsystemName(subsystem);
 
         inner = LoggerFactory.Create(builder =>
         {
+            builder.SetMinimumLevel(DefaultMinimumLevel);
             PlatformDriver.Configure(builder, resolvedSubsystem);
 
             builder.AddDebug();

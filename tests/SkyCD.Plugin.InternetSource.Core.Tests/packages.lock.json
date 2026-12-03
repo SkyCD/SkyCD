@@ -839,6 +839,7 @@
       "skycd.plugin.host": {
         "type": "Project",
         "dependencies": {
+          "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.7, 3.0.0-alpha.7]"
         }
       },
@@ -852,14 +853,12 @@
       "skycd.plugin.internetsource.jetbrains": {
         "type": "Project",
         "dependencies": {
-          "CommandDotNet": "[8.1.1, )",
           "SkyCD.SDK": "[3.0.0-alpha.7, 3.0.0-alpha.7]"
         }
       },
       "skycd.plugin.internetsource.microsoft365": {
         "type": "Project",
         "dependencies": {
-          "CommandDotNet": "[8.1.1, )",
           "SkyCD.SDK": "[3.0.0-alpha.7, 3.0.0-alpha.7]"
         }
       },

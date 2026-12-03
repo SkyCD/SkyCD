@@ -140,14 +140,17 @@ public sealed class PluginServiceRegistrator
         discoveredPlugins.AddRange(plugins.Where(static plugin => plugin is not null));
         discoveredPlugins.RegisterPluginServices(registrator);
 
-        var mediaManager = new MediaExtensionManager(plugins.SelectMany(plugin =>
-            plugin.Capabilities.Select(capability => new MediaProvider(plugin.Id, plugin.Version.ToString(), capability))),
-            settingsSource: configurationStore is null ? null : configurationStore.GetSettings);
-        registrator.RegisterInstance(mediaManager, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+        registrator.RegisterDelegate<MediaExtensionManager>(resolver => new MediaExtensionManager(
+                plugins.SelectMany(plugin => plugin.Capabilities
+                    .Select(capability => new MediaProvider(plugin.Id, plugin.Version.ToString(), capability))),
+                settingsSource: configurationStore is null ? null : configurationStore.GetSettings,
+                logger: resolver.Resolve<ILogger<MediaExtensionManager>>(IfUnresolved.ReturnDefault)),
+            Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
-        registrator.RegisterInstance(new IndexWorkItemSequence(mediaManager, plugins.SelectMany(plugin =>
-                plugin.Capabilities.OfType<IIndexWorkItemProvider>())),
-            ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+        registrator.RegisterDelegate<IndexWorkItemSequence>(resolver => new IndexWorkItemSequence(
+                resolver.Resolve<MediaExtensionManager>(),
+                plugins.SelectMany(plugin => plugin.Capabilities.OfType<IIndexWorkItemProvider>())),
+            Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         registrator.RegisterInstance(new DescriptionExtensionManager(plugins.SelectMany(plugin =>
             plugin.Capabilities.OfType<IDescriptionGeneratorCapability>())),
@@ -155,10 +158,11 @@ public sealed class PluginServiceRegistrator
 
         // Online metadata sources are aggregated host-side so a description generator consumes facts without
         // owning site parsing; only enabled plugins reach this list, which is what makes each source disable-able.
-        registrator.RegisterInstance(new OnlineMetadataExtensionManager(plugins.SelectMany(plugin =>
-                plugin.Capabilities.OfType<IOnlineMetadataSourceCapability>()
-                    .Select(capability => new OnlineMetadataProvider(plugin.Id, plugin.Version.ToString(), capability)))),
-            ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+        registrator.RegisterDelegate<OnlineMetadataExtensionManager>(resolver => new OnlineMetadataExtensionManager(
+                plugins.SelectMany(plugin => plugin.Capabilities.OfType<IOnlineMetadataSourceCapability>()
+                    .Select(capability => new OnlineMetadataProvider(plugin.Id, plugin.Version.ToString(), capability))),
+                resolver.Resolve<ILogger<OnlineMetadataExtensionManager>>(IfUnresolved.ReturnDefault)),
+            Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         // Catalog feature contributions (decorations, columns, search fields, entry commands) and post-import
         // hooks aggregate over enabled plugins. The managers are domain-neutral: no specific feature is referenced.

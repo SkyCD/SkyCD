@@ -14,6 +14,14 @@ skycd --help
 skycd --version
 ```
 
+## Logging
+
+Use `skycd --log-level Debug` to launch the desktop app with detailed logging,
+or add the option to a command such as `skycd --log-level Warning plugins list --json`.
+Supported levels are `Trace`, `Debug`, `Information` (the default), `Warning`,
+`Error`, `Critical`, and `None`. Names are case-insensitive. The option controls
+the app's platform logger and leaves CLI output on its normal streams.
+
 ## Output Conventions
 
 - Human-readable output is written to stdout by default.
