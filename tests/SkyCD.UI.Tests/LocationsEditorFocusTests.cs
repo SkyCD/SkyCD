@@ -9,7 +9,6 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
-using Avalonia.Layout;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.Couchbase;
@@ -142,6 +141,11 @@ public sealed class LocationsEditorFocusTests
             var fields = dialog.FindControl<Grid>("GeographicFields")!;
             var canvas = dialog.FindControl<Canvas>("MapCanvas")!;
             var mapBounds = canvas.Bounds;
+            var mapFrame = dialog.FindControl<Border>("MapFrame")!;
+            var latitudeInput = dialog.FindControl<TextBox>("LatitudeInput")!;
+            var mapBottom = mapFrame.TranslatePoint(new Point(0, mapFrame.Bounds.Height), dialog)!.Value.Y;
+            var inputBottom = latitudeInput.TranslatePoint(new Point(0, latitudeInput.Bounds.Height), dialog)!.Value.Y;
+            Assert.Equal(inputBottom, mapBottom, 1);
             var address = dialog.FindControl<TextBox>("AddressInput")!;
             checkbox.IsChecked = false;
             Dispatcher.UIThread.RunJobs();
@@ -227,8 +231,12 @@ public sealed class LocationsEditorFocusTests
             if (hasMatch)
             {
                 Assert.True(marker.Bounds.Height >= 40);
-                Assert.Equal(HorizontalAlignment.Right,
-                    dialog.FindControl<Control>("OsmAttribution")!.HorizontalAlignment);
+                var attribution = dialog.FindControl<Border>("OsmAttributionBadge")!;
+                var frame = dialog.FindControl<Border>("MapFrame")!;
+                var attributionBottomRight = attribution.TranslatePoint(
+                    new Point(attribution.Bounds.Width, attribution.Bounds.Height), frame)!.Value;
+                Assert.Equal(frame.Bounds.Width - 1, attributionBottomRight.X, 1);
+                Assert.Equal(frame.Bounds.Height - 1, attributionBottomRight.Y, 1);
             }
             else
             {

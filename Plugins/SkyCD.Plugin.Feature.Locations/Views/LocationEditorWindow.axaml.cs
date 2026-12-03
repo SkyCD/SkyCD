@@ -126,8 +126,7 @@ public partial class LocationEditorWindow : Window
         var showStreetMap = draggingMap ? MapImage.Source == streetMap && streetMap is not null
             : valid && streetTile is not null && streetTile == LocationMapTile.At(latitude, longitude);
         MapImage.Source = showStreetMap ? streetMap : worldMap;
-        WorldAttribution.IsVisible = !showStreetMap && worldMap is not null;
-        OsmAttribution.IsVisible = showStreetMap || matchedAddress;
+        OsmAttributionBadge.IsVisible = showStreetMap || matchedAddress;
         MapStatus.Text = MapImage.Source is null ? Translate(LocationsKeys.MapUnavailable) : null;
 
         var (x, y) = showStreetMap && streetTile is { } tile
