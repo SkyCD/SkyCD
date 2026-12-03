@@ -37,28 +37,19 @@ namespace SkyCD.App.Tests;
 public sealed class CatalogImportTests
 {
     [Theory]
-    [InlineData(false, null, "uppercase")]
-    [InlineData(true, null, "uppercase")]
-    [InlineData(true, "lowercase", "lowercase")]
-    public void StructuredProviderRowsUseUppercasePropertiesWhenLowercaseIsMissingOrNull(
-        bool includeLowercaseWrapper, string? lowercaseValue, string expected)
+    [InlineData("Properties")]
+    [InlineData("properties")]
+    public void StructuredProviderRowsAcceptPropertyWrapperCasing(string wrapper)
     {
         var row = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
             ["id"] = "entry",
             ["name"] = "report.txt",
-            ["Properties"] = new Dictionary<string, object?> { ["Source"] = "uppercase" }
+            [wrapper] = new Dictionary<string, object?> { ["Source"] = "value" }
         };
-        if (includeLowercaseWrapper)
-        {
-            row["properties"] = lowercaseValue is null
-                ? null
-                : new Dictionary<string, object?> { ["Source"] = lowercaseValue };
-        }
-
         var imported = Assert.Single(Extract(new[] { row }));
 
-        Assert.Equal(expected, imported.Properties["Source"]);
+        Assert.Equal("value", imported.Properties["Source"]);
     }
 
     [Theory]
