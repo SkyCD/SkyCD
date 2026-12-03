@@ -377,6 +377,7 @@ public sealed class AddToListWindowLayoutTests
         Assert.True(initialHostBounds.Right < portBounds.Left);
 
         Assert.True(message.IsVisible);
+        Assert.DoesNotContain("invalid", host.Classes);
         Assert.True(string.IsNullOrEmpty(message.Text));
         var emptyBounds = BoundsRelativeTo(message, fixture.Root);
         Assert.True(emptyBounds.Height > 0);
@@ -386,6 +387,9 @@ public sealed class AddToListWindowLayoutTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal(LocalizationService.Current.Get(TextKeys.AddressIsRequiredForInternetSource), message.Text);
+        Assert.Contains("invalid", host.Classes);
+        Assert.Equal(Assert.IsAssignableFrom<ISolidColorBrush>(message.Foreground).Color,
+            Assert.IsAssignableFrom<ISolidColorBrush>(host.BorderBrush).Color);
         Assert.Equal(emptyBounds, BoundsRelativeTo(message, fixture.Root));
         Assert.Equal(portBounds, BoundsRelativeTo(port, fixture.Root));
 
@@ -406,6 +410,7 @@ public sealed class AddToListWindowLayoutTests
         Assert.True(ok.Focus());
         Dispatcher.UIThread.RunJobs();
         Assert.True(string.IsNullOrEmpty(message.Text));
+        Assert.DoesNotContain("invalid", host.Classes);
         Assert.Equal(emptyBounds, BoundsRelativeTo(message, fixture.Root));
         Assert.Equal(portBounds, BoundsRelativeTo(port, fixture.Root));
     }

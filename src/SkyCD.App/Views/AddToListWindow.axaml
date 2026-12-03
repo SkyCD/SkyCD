@@ -64,6 +64,18 @@
         <Style Selector="TextBox.source-field, ComboBox.source-field, Button.source-field, AutoCompleteBox.source-field">
             <Setter Property="Height" Value="26" />
         </Style>
+        <Style Selector="Grid#ContentColumn TextBox, Grid#ContentColumn ComboBox">
+            <Setter Property="CornerRadius" Value="{DynamicResource SkyCornerRadius}" />
+        </Style>
+        <Style Selector="Grid#ContentColumn TextBox:focus, Grid#ContentColumn ComboBox:focus">
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}" />
+        </Style>
+        <Style Selector="Grid#ContentColumn TextBox.invalid, Grid#ContentColumn ComboBox.invalid">
+            <Setter Property="BorderBrush" Value="{DynamicResource SkyErrorForeground}" />
+        </Style>
+        <Style Selector="Grid#ContentColumn TextBox.invalid:focus, Grid#ContentColumn ComboBox.invalid:focus">
+            <Setter Property="BorderBrush" Value="{DynamicResource SkyErrorForeground}" />
+        </Style>
         <Style Selector="ComboBox">
             <Setter Property="Padding" Value="{DynamicResource SkyComboBoxContentPadding}" />
             <Setter Property="ItemContainerTheme" Value="{StaticResource SourceComboBoxItemTheme}" />
@@ -172,6 +184,7 @@
                             <TextBox Name="MediaNameTextBox" Classes="source-field" Text="{Binding MediaName}"
                                      AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SelectMediaName}}"
                                      Tag="MediaName" LostFocus="OnValidationFieldLostFocus"
+                                     Classes.invalid="{Binding MediaNameValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                      AutomationProperties.HelpText="{Binding MediaNameValidationMessage}" />
                             <TextBlock Classes="validation-message" x:Name="MediaNameValidationText"
                                        Text="{Binding MediaNameValidationMessage}" />
@@ -235,6 +248,7 @@
                                       ItemsSource="{Binding AvailableDrives}"
                                       SelectedItem="{Binding SelectedDrive}"
                                       Tag="Drive" LostFocus="OnValidationFieldLostFocus"
+                                      Classes.invalid="{Binding DriveValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                       AutomationProperties.HelpText="{Binding DriveValidationMessage}"
                                       HorizontalAlignment="Stretch">
                                 <ComboBox.ItemTemplate>
@@ -263,6 +277,7 @@
                                     <TextBox Name="FolderPathTextBox" Classes="source-field" Text="{Binding SourceValue}"
                                              AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SelectFolder}}"
                                              Tag="FolderPath" LostFocus="OnValidationFieldLostFocus"
+                                             Classes.invalid="{Binding FolderPathValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                              AutomationProperties.HelpText="{Binding FolderPathValidationMessage}" />
                                     <Button Grid.Column="1"
                                             Name="BrowseFolderButton"
@@ -334,6 +349,7 @@
                                         <TextBox Classes="source-field" Text="{Binding InternetHost}"
                                                  AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.InternetHost}}"
                                                  Tag="InternetAddress" LostFocus="OnValidationFieldLostFocus"
+                                                 Classes.invalid="{Binding InternetAddressValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                                  AutomationProperties.HelpText="{Binding InternetAddressValidationMessage}" />
                                         <TextBlock Classes="validation-message" x:Name="InternetAddressValidationText" Text="{Binding InternetAddressValidationMessage}" />
                                     </StackPanel>
@@ -343,6 +359,7 @@
                                                  Text="{Binding InternetPort}" PlaceholderText="{Binding SuggestedInternetPort}" MaxLength="5"
                                                  AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Port}}"
                                                  Tag="InternetPort" LostFocus="OnValidationFieldLostFocus"
+                                                 Classes.invalid="{Binding InternetPortValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                                  AutomationProperties.HelpText="{Binding InternetPortValidationMessage}" />
                                         <TextBlock Classes="validation-message" Text="{Binding InternetPortValidationMessage}" />
                                     </StackPanel>
@@ -354,6 +371,7 @@
                                 <TextBox Classes="source-field" Text="{Binding InternetPath}"
                                          AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.InternetPath}}"
                                          Tag="InternetPath" LostFocus="OnValidationFieldLostFocus"
+                                         Classes.invalid="{Binding InternetPathValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                          AutomationProperties.HelpText="{Binding InternetPathValidationMessage}" />
                                 <TextBlock Classes="validation-message"
                                            Text="{Binding InternetPathValidationMessage}" />
@@ -443,6 +461,7 @@
                                               SelectedItem="{Binding SelectedAccount}"
                                               AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Accounts}}"
                                               Tag="Account" LostFocus="OnValidationFieldLostFocus"
+                                              Classes.invalid="{Binding AccountValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                               AutomationProperties.HelpText="{Binding AccountValidationMessage}"
                                               HorizontalAlignment="Stretch">
                                         <ComboBox.ItemTemplate>
@@ -491,6 +510,7 @@
                                 <TextBox Classes="source-field"
                                          Text="{Binding CaptureLabel}"
                                          Tag="CaptureName" LostFocus="OnValidationFieldLostFocus"
+                                         Classes.invalid="{Binding CaptureNameValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                          AutomationProperties.HelpText="{Binding CaptureNameValidationMessage}"
                                          AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.CaptureLabel}}" />
                                 <TextBlock Classes="validation-message"
@@ -519,6 +539,7 @@
                                           SelectedItem="{Binding SelectedCaptureKind}"
                                           AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.CaptureSourceType}}"
                                           Tag="CaptureType" LostFocus="OnValidationFieldLostFocus"
+                                          Classes.invalid="{Binding CaptureTypeValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                           AutomationProperties.HelpText="{Binding CaptureTypeValidationMessage}"
                                           HorizontalAlignment="Stretch">
                                     <ComboBox.ItemTemplate>
@@ -545,6 +566,7 @@
                                           SelectedItem="{Binding SelectedCaptureDevice}"
                                           AutomationProperties.Name="{Binding CaptureLocationLabel}"
                                           Tag="CaptureLocation" LostFocus="OnValidationFieldLostFocus"
+                                          Classes.invalid="{Binding CaptureLocationValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                           AutomationProperties.HelpText="{Binding CaptureLocationValidationMessage}"
                                           HorizontalAlignment="Stretch">
                                     <ComboBox.ItemTemplate>
@@ -564,6 +586,7 @@
                                              Text="{Binding CaptureLocation}"
                                              AutomationProperties.Name="{Binding CaptureLocationLabel}"
                                              Tag="CaptureLocation" LostFocus="OnValidationFieldLostFocus"
+                                             Classes.invalid="{Binding CaptureLocationValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                              AutomationProperties.HelpText="{Binding CaptureLocationValidationMessage}" />
                                     <Button Grid.Column="1"
                                             Classes="source-field"
@@ -624,6 +647,7 @@
                                              Text="{Binding CaptureDestination}"
                                              AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.CaptureDestination}}"
                                              Tag="CaptureDestination" LostFocus="OnValidationFieldLostFocus"
+                                             Classes.invalid="{Binding CaptureDestinationValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                              AutomationProperties.HelpText="{Binding CaptureDestinationValidationMessage}" />
                                     <Button Grid.Column="1"
                                             Classes="source-field"
