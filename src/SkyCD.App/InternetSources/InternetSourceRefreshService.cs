@@ -138,6 +138,7 @@ public sealed class InternetSourceRefreshService(
                     continue;
                 }
 
+                logger.LogInformation("Refreshing internet source {SourceId}.", id);
                 var attempt = DateTimeOffset.UtcNow;
                 IReadOnlyList<CatalogDocument>? result = null;
                 string? error;
@@ -147,23 +148,40 @@ public sealed class InternetSourceRefreshService(
                         ? await ReadRefreshedAccountAsync(folder, cancellationToken)
                         : await ReadRefreshedRemoteAsync(folder, cancellationToken);
                     error = result is null ? LocalizationService.Current.Get(UiKeys.InternetSourceSignInRequired) : null;
+                    if (result is null)
+                    {
+                        logger.LogWarning("Internet source {SourceId} requires sign-in before it can refresh.", id);
+                    }
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
+                    logger.LogInformation("Refresh of internet source {SourceId} was canceled.", id);
                     break;
                 }
-                catch
+                catch (Exception exception)
                 {
+                    logger.LogWarning("Refresh of internet source {SourceId} failed: {Error}.",
+                        id, SecretSanitizer.Sanitize(exception.ToString()));
                     error = LocalizationService.Current.Get(UiKeys.InternetSourceRefreshFailed);
                 }
 
                 if (IsSameCatalog())
                 {
                     vm.CompleteInternetSourceRefresh(folder, attempt, result, error);
+                    if (error is null)
+                    {
+                        logger.LogInformation("Refreshed internet source {SourceId} with {DocumentCount} documents.",
+                            id, result?.Count ?? 0);
+                    }
+
                     if (requestedId is not null && error is not null)
                     {
                         vm.StatusText = error;
                     }
+                }
+                else
+                {
+                    logger.LogInformation("Refresh results for internet source {SourceId} were discarded because the active catalog changed or the refresh was canceled.", id);
                 }
             }
         }
@@ -199,8 +217,10 @@ public sealed class InternetSourceRefreshService(
             {
                 status = await session.GetStatusAsync(cancellationToken);
             }
-            catch (Exception) when (!cancellationToken.IsCancellationRequested)
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
+                logger.LogDebug("Could not read the status of account provider {Provider}: {Error}.",
+                    session.GetType().FullName, SecretSanitizer.Sanitize(exception.ToString()));
                 continue;
             }
             if (!MatchesAccount(status))
