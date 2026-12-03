@@ -35,6 +35,7 @@ public sealed class FolderCatalogScannerTests : IDisposable
 
         var episode = Assert.Single(documents, doc => doc.Name == "episode");
         Assert.Equal("video/x-msvideo", episode.Properties["ContentType"]);
+        Assert.Equal("video/x-msvideo", episode.Properties["skycd.mime_type"]);
         Assert.Equal("0000000066919f93", episode.Properties["OpenSubtitlesHash"]);
         Assert.Equal("665202", episode.Properties["ScannedImdbId"]);
         var document = Assert.Single(documents, doc => doc.Name == "document.mkv");

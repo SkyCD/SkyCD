@@ -37,14 +37,20 @@ public sealed class RequiredFieldRules
         new() { FileType = "application/epub+zip", Fields = ["Title", "Author", "Description"] }
     ];
 
-    public IReadOnlyList<string> ForFile(CatalogDocument entry)
+    public IReadOnlyList<string> ForFile(CatalogDocument entry) => ForMimeType(ResolveFileType(entry));
+
+    internal string? ResolveFileType(CatalogDocument entry)
     {
         entry.Properties.TryGetValue("ContentType", out var storedType);
         var extension = Path.GetExtension(entry.Name);
-        var type = MimeTypeRegistry.NormalizeMimeType(storedType?.ToString()) ??
+        return MimeTypeRegistry.NormalizeMimeType(storedType?.ToString()) ??
             mimeTypes?.ResolveConfiguredExtension(extension) ??
             FileMimeTypeResolver.FromExtension(extension) ??
             mimeTypes?.ResolveExtension(extension);
+    }
+
+    internal IReadOnlyList<string> ForMimeType(string? type)
+    {
         if (type is not null)
         {
             if (rules.TryGetValue(type, out var fields))
