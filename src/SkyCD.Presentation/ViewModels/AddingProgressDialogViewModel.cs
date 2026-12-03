@@ -246,6 +246,15 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
         }
     }
 
+    /// <summary>Discards structured issues from an abandoned attempt while retaining its progress log.</summary>
+    public void ClearScanIssues()
+    {
+        lock (gate)
+        {
+            scanIssues.Clear();
+        }
+    }
+
     public AddingProgressDialogViewModel() : this(TimeProvider.System)
     {
     }

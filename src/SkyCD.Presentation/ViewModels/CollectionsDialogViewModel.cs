@@ -481,10 +481,18 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
         }
     }
 
+    private bool CanDeleteCollection(CollectionListItemViewModel? row) =>
+        CanManageCollections() && (row ?? SelectedCollection) is not null;
+
     /// <summary>Shows the inline delete confirmation bar for the selected collection.</summary>
-    [RelayCommand(CanExecute = nameof(CanManageSelectedCollection))]
-    private void DeleteCollection()
+    [RelayCommand(CanExecute = nameof(CanDeleteCollection))]
+    private void DeleteCollection(CollectionListItemViewModel? row)
     {
+        if (row is not null)
+        {
+            SelectedCollection = row;
+        }
+
         OnPropertyChanged(nameof(DeleteCollectionConfirmationPrompt));
         IsDeleteCollectionConfirmationVisible = true;
     }
@@ -664,14 +672,22 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
         navigate(folder ?? document);
     }
 
-    private bool CanRemoveSelectedMember() =>
+    private bool CanRemoveSelectedMember(CollectionMemberViewModel? row) =>
         service is not null
         && collectionRepository is not null
         && SelectedCollection is { IsDynamic: false }
-        && SelectedMember is not null;
+        && (row ?? SelectedMember) is not null;
 
     [RelayCommand(CanExecute = nameof(CanRemoveSelectedMember))]
-    private void RequestRemoveSelectedMember() => IsRemoveMemberConfirmationVisible = true;
+    private void RequestRemoveSelectedMember(CollectionMemberViewModel? row)
+    {
+        if (row is not null)
+        {
+            SelectedMember = row;
+        }
+
+        IsRemoveMemberConfirmationVisible = true;
+    }
 
     [RelayCommand]
     private void ConfirmRemoveSelectedMember()

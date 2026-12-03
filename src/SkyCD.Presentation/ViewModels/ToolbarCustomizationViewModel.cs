@@ -97,12 +97,12 @@ public sealed partial class ToolbarCustomizationViewModel : ObservableObject
         SelectedItem = entry;
     }
 
-    private bool CanRemove() => SelectedItem is not null;
+    private bool CanRemove(ToolbarEntryViewModel? row) => (row ?? SelectedItem) is not null;
 
     [RelayCommand(CanExecute = nameof(CanRemove))]
-    private void Remove()
+    private void Remove(ToolbarEntryViewModel? row)
     {
-        if (SelectedItem is { } entry)
+        if ((row ?? SelectedItem) is { } entry)
         {
             RemoveEntry(entry);
         }

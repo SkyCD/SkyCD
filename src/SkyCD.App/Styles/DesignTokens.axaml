@@ -160,6 +160,10 @@
     <GridLength x:Key="SkySettingsLabelWidth">140</GridLength>
     <GridLength x:Key="SkyAcpAgentIconColumnWidth">34</GridLength>
     <GridLength x:Key="SkyGridCheckboxColumnWidth">40</GridLength>
+    <GridLength x:Key="SkyGridActionColumnWidth">40</GridLength>
+    <GridLength x:Key="SkyGridReorderColumnWidth">80</GridLength>
+    <GridLength x:Key="SkyCollectionRenameColumnWidth">52</GridLength>
+    <GridLength x:Key="SkyPluginRepositoryStatusColumnWidth">180</GridLength>
     <GridLength x:Key="SkyMainSidebarWidth">121</GridLength>
     <GridLength x:Key="SkyMainSplitterWidth">3</GridLength>
     <GridLength x:Key="SkyOptionsSidebarWidth">250</GridLength>

@@ -168,22 +168,26 @@ public sealed class CollectionsDialogViewModelTests : IDisposable
     }
 
     [Fact]
-    public void DeleteCollection_RemovesSelectionAndNotifies()
+    public void DeleteCollection_RemovesTheRequestedRowAndNotifies()
     {
         using var stack = new Stack();
+        stack.CreateCollection("Keep");
         stack.CreateCollection("Temporary");
         var changes = 0;
         var viewModel = stack.CreateViewModel(onChanged: () => changes++);
 
-        viewModel.DeleteCollectionCommand.Execute(null);
+        viewModel.SelectedCollection = viewModel.Collections.Single(row => row.Name == "Keep");
+        var target = viewModel.Collections.Single(row => row.Name == "Temporary");
+        Assert.True(viewModel.DeleteCollectionCommand.CanExecute(target));
+        viewModel.DeleteCollectionCommand.Execute(target);
         Assert.True(viewModel.IsDeleteCollectionConfirmationVisible);
         Assert.Contains("Temporary", viewModel.DeleteCollectionConfirmationPrompt, StringComparison.Ordinal);
 
         viewModel.ConfirmDeleteCollectionCommand.Execute(null);
 
         Assert.False(viewModel.IsDeleteCollectionConfirmationVisible);
-        Assert.Empty(viewModel.Collections);
-        Assert.Empty(stack.Collections.GetOrdered());
+        Assert.Equal("Keep", Assert.Single(viewModel.Collections).Name);
+        Assert.Equal("Keep", Assert.Single(stack.Collections.GetOrdered()).Name);
         Assert.Equal(1, changes);
         Assert.True(stack.Undo.CanUndo);
     }

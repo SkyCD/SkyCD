@@ -28,18 +28,11 @@ public sealed class OptionsPluginsSettingsLayoutTests
         Assert.Equal("Right", (string?)actions.Attribute("HorizontalAlignment"));
         Assert.Equal(hint.Parent, actions.Parent);
 
-        foreach (var (command, tooltip, content) in new[]
-                 {
-                     ("AddPluginRepositoryCommand", "AddPluginRepositoryTooltip", "+"),
-                     ("RemovePluginRepositoryCommand", "RemovePluginRepositoryTooltip", "-")
-                 })
-        {
-            var button = Assert.Single(actions.Elements(),
-                element => (string?)element.Attribute("Command") == $"{{Binding {command}}}");
-            Assert.Equal(content, (string?)button.Attribute("Content"));
-            Assert.Equal("{DynamicResource SkyFontSubtitle}", (string?)button.Attribute("FontSize"));
-            Assert.Contains($"UiKeys.{tooltip}", (string?)button.Attribute("ToolTip.Tip"));
-        }
+        var button = Assert.Single(actions.Elements());
+        Assert.Equal("{Binding AddPluginRepositoryCommand}", (string?)button.Attribute("Command"));
+        Assert.Equal("+", (string?)button.Attribute("Content"));
+        Assert.Equal("{DynamicResource SkyFontSubtitle}", (string?)button.Attribute("FontSize"));
+        Assert.Contains("UiKeys.AddPluginRepositoryTooltip", (string?)button.Attribute("ToolTip.Tip"));
     }
 
     [Fact]
@@ -69,6 +62,11 @@ public sealed class OptionsPluginsSettingsLayoutTests
             element => element.Name.LocalName == "Border" && (string?)element.Attribute("IsVisible") == "{Binding IsBuiltIn}");
         Assert.Contains("UiKeys.PluginRepositoryBuiltIn", (string?)badge.Descendants()
             .First(child => child.Name.LocalName == "TextBlock").Attribute("Text"));
+
+        var remove = Assert.Single(rows.Descendants(),
+            element => element.Name.LocalName == "Button");
+        Assert.Contains(".RemovePluginRepositoryCommand", (string?)remove.Attribute("Command"));
+        Assert.Equal("{Binding}", (string?)remove.Attribute("CommandParameter"));
 
         var error = Assert.Single(rows.Descendants(),
             element => (string?)element.Attribute("Text") == "{Binding Error}");

@@ -47,6 +47,7 @@ public partial class OptionsWindow
         if (e.Pointer.Type != PointerType.Mouse ||
             e.GetCurrentPoint(this).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed ||
             e.Source is not Visual source ||
+            source.FindAncestorOfType<Button>(includeSelf: true) is not null ||
             DataContext is not OptionsDialogViewModel { Toolbar: { } toolbar })
         {
             return;

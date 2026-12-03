@@ -60,20 +60,20 @@ public partial class OptionsDialogViewModel
     }
 
     [RelayCommand(CanExecute = nameof(CanMoveDetailsColumnUp))]
-    private void MoveDetailsColumnUp()
+    private void MoveDetailsColumnUp(DetailsColumnOptionItemViewModel? row)
     {
-        MoveSelectedDetailsColumn(-1);
+        MoveDetailsColumnByOffset(row, -1);
     }
 
     [RelayCommand(CanExecute = nameof(CanMoveDetailsColumnDown))]
-    private void MoveDetailsColumnDown()
+    private void MoveDetailsColumnDown(DetailsColumnOptionItemViewModel? row)
     {
-        MoveSelectedDetailsColumn(1);
+        MoveDetailsColumnByOffset(row, 1);
     }
 
-    private void MoveSelectedDetailsColumn(int offset)
+    private void MoveDetailsColumnByOffset(DetailsColumnOptionItemViewModel? row, int offset)
     {
-        if (SelectedDetailsColumn is not { } moved)
+        if ((row ?? SelectedDetailsColumn) is not { } moved)
         {
             return;
         }
@@ -94,15 +94,15 @@ public partial class OptionsDialogViewModel
         NotifyDetailsColumnMoveCommands();
     }
 
-    private bool CanMoveDetailsColumnUp()
+    private bool CanMoveDetailsColumnUp(DetailsColumnOptionItemViewModel? row)
     {
-        return SelectedDetailsColumn is not null && DetailsColumns.IndexOf(SelectedDetailsColumn) > 0;
+        return (row ?? SelectedDetailsColumn) is { } item && DetailsColumns.IndexOf(item) > 0;
     }
 
-    private bool CanMoveDetailsColumnDown()
+    private bool CanMoveDetailsColumnDown(DetailsColumnOptionItemViewModel? row)
     {
-        return SelectedDetailsColumn is not null &&
-               DetailsColumns.IndexOf(SelectedDetailsColumn) is var index &&
+        return (row ?? SelectedDetailsColumn) is { } item &&
+               DetailsColumns.IndexOf(item) is var index &&
                index >= 0 &&
                index < DetailsColumns.Count - 1;
     }

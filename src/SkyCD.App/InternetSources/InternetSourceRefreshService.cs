@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
+using SkyCD.App.Connectivity;
 using Microsoft.Extensions.Logging;
 using SkyCD.Core.BackgroundServices;
 using SkyCD.Core.DependencyInjection;
@@ -64,6 +65,11 @@ public sealed class InternetSourceRefreshService(
         {
             while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
             {
+                if (!NetworkAvailability.Current.IsOnline)
+                {
+                    continue;
+                }
+
                 try
                 {
                     await Dispatcher.UIThread.InvokeAsync<Task>(() => RefreshAsync(),
@@ -84,13 +90,24 @@ public sealed class InternetSourceRefreshService(
     public async Task RefreshAsync(string? requestedId = null)
     {
         Dispatcher.UIThread.VerifyAccess();
+        var connectionLost = NetworkAvailability.Current.ConnectionLost;
+        if (connectionLost.IsCancellationRequested)
+        {
+            if (requestedId is not null && activeCatalog() is { } catalog)
+            {
+                catalog.StatusText = LocalizationService.Current.Get(TextKeys.NetworkOffline);
+            }
+            return;
+        }
+
         if (schedule is null || lifetime.IsCancellationRequested ||
             activeCatalog() is not { IsCatalogLoading: false } vm || !refreshGate.Wait(0))
         {
             return;
         }
 
-        var cancellationToken = lifetime.Token;
+        using var refreshCancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, connectionLost);
+        var cancellationToken = refreshCancellation.Token;
         var catalogPath = vm.CurrentCatalogPath;
         bool IsSameCatalog() => !cancellationToken.IsCancellationRequested && ReferenceEquals(activeCatalog(), vm) &&
             !vm.IsCatalogLoading && vm.CurrentCatalogPath == catalogPath;

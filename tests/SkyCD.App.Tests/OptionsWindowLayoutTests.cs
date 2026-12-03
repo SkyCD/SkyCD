@@ -75,7 +75,7 @@ public class OptionsWindowLayoutTests
             panel => (string?)panel.Attribute("HorizontalAlignment") == "Right");
         var buttons = toolbar.Elements(Avalonia + "Button").ToArray();
 
-        Assert.Equal(2, buttons.Length);
+        Assert.Single(buttons);
         Assert.All(buttons, button =>
         {
             Assert.Equal("34", (string?)button.Attribute("Width"));
@@ -83,7 +83,7 @@ public class OptionsWindowLayoutTests
             Assert.Equal("{DynamicResource SkyFontSubtitle}", (string?)button.Attribute("FontSize"));
         });
         Assert.Contains("AddCustomPropertyCommand", buttons[0].ToString(), StringComparison.Ordinal);
-        Assert.Contains("RemoveCustomPropertyCommand", buttons[1].ToString(), StringComparison.Ordinal);
+        AssertRowAction(section, "RemoveCustomPropertyCommand");
         Assert.DoesNotContain(section.Elements(Avalonia + "Border"),
             border => (string?)border.Attribute("Height") == "1" && (string?)border.Attribute("Background") == "{DynamicResource ThemeBorderLowBrush}");
     }
@@ -153,10 +153,10 @@ public class OptionsWindowLayoutTests
         [
             "{Binding Toolbar.AddCommand}",
             "{Binding Toolbar.AddSeparatorCommand}",
-            "{Binding Toolbar.RemoveCommand}",
             "{Binding Toolbar.MoveUpCommand}",
             "{Binding Toolbar.MoveDownCommand}",
-            "{Binding Toolbar.ResetCommand}"
+            "{Binding Toolbar.ResetCommand}",
+            "{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).Toolbar.RemoveCommand}"
         ], commands);
         Assert.Contains("Toolbar.AvailableCommands", section.ToString(), StringComparison.Ordinal);
         Assert.Contains("Toolbar.SelectedItems", section.ToString(), StringComparison.Ordinal);
@@ -168,15 +168,24 @@ public class OptionsWindowLayoutTests
     public void DetailsColumnsAndToolbar_UseTheSameLocalizedReorderLabels(
         string labelKey, string detailsCommand, string toolbarCommand)
     {
-        var detailsButton = Assert.Single(GetSection("ShowDetailsColumnsSection").Descendants(Avalonia + "Button"),
-            button => (string?)button.Attribute("Command") == "{Binding " + detailsCommand + "}");
+        var detailsButton = AssertRowAction(GetSection("ShowDetailsColumnsSection"), detailsCommand);
         var toolbarButton = Assert.Single(GetToolbarSection().Descendants(Avalonia + "Button"),
             button => (string?)button.Attribute("Command") == "{Binding " + toolbarCommand + "}");
 
         var expected = "{i18n:Translate {x:Static i18n:UiKeys." + labelKey + "}}";
-        Assert.Equal(expected, (string?)detailsButton.Attribute("Content"));
+        Assert.Equal(expected, (string?)detailsButton.Attribute("ToolTip.Tip"));
+        Assert.Equal(expected, (string?)detailsButton.Attribute("AutomationProperties.Name"));
         Assert.Equal(expected, (string?)toolbarButton.Attribute("ToolTip.Tip"));
         Assert.Equal(expected, (string?)toolbarButton.Attribute("AutomationProperties.Name"));
+    }
+
+    private static XElement AssertRowAction(XElement section, string command)
+    {
+        var button = Assert.Single(section.Descendants(Avalonia + "Button"),
+            candidate => ((string?)candidate.Attribute("Command"))?.EndsWith($".{command}}}", StringComparison.Ordinal) == true);
+        Assert.Contains(button.Ancestors(), element => element.Name == Avalonia + "DataTemplate");
+        Assert.Equal("{Binding}", (string?)button.Attribute("CommandParameter"));
+        return button;
     }
 
     [Fact]
@@ -199,7 +208,8 @@ public class OptionsWindowLayoutTests
             // The icon owns the first column; the label (or the separator line) sits beside it in the second.
             var row = Assert.IsType<XElement>(icon.Parent);
             Assert.Equal("Grid", row.Name.LocalName);
-            Assert.Equal("Auto,*", (string?)row.Attribute("ColumnDefinitions"));
+            Assert.Equal(ReferenceEquals(list, lists[0]) ? "Auto,*" : "Auto,*,Auto",
+                (string?)row.Attribute("ColumnDefinitions"));
             Assert.Null(icon.Attribute("Grid.Column"));
             string ColumnOf(XElement element) => element.AncestorsAndSelf()
                 .Select(node => (string?)node.Attribute("Grid.Column"))
@@ -210,7 +220,7 @@ public class OptionsWindowLayoutTests
                 .ToArray();
             Assert.Equal("1", ColumnOf(label));
 
-            // The separator spans the whole row so the line, not the icon slot, is the plain boundary.
+            // The separator line spans the icon and label columns.
             Assert.All(separatorLine, element =>
             {
                 Assert.Equal("0", ColumnOf(element));
@@ -255,19 +265,16 @@ public class OptionsWindowLayoutTests
         Assert.Equal("Auto,Auto,*,Auto", (string?)section.Attribute("RowDefinitions"));
         Assert.Null(section.Attribute("Height"));
 
-        var listBorder = Assert.Single(section.Descendants(Avalonia + "Border"),
-            border => (string?)border.Attribute(Xaml2006 + "Name") == "AiScanExclusionsListBorder");
-        Assert.Null(listBorder.Attribute("Height"));
+        var list = Assert.Single(section.Descendants(Grids + "SkyGrid"),
+            grid => (string?)grid.Attribute("ItemsSource") == "{Binding AiScanExclusions}");
+        Assert.Null(list.Attribute("Height"));
 
-        var listHost = listBorder.Parent!;
+        var listHost = list.Parent!;
         Assert.Equal("Grid", listHost.Name.LocalName);
         Assert.Equal("Auto,*", (string?)listHost.Attribute("RowDefinitions"));
         Assert.Equal("2", (string?)listHost.Attribute("Grid.Row"));
-        Assert.Equal("1", (string?)listBorder.Attribute("Grid.Row"));
-
-        var list = Assert.Single(listBorder.Descendants(Avalonia + "ListBox"));
-        Assert.Null(list.Attribute("Height"));
-        Assert.Equal("Auto", (string?)list.Attribute("ScrollViewer.VerticalScrollBarVisibility"));
+        Assert.Equal("1", (string?)list.Attribute("Grid.Row"));
+        AssertRowAction(section, "RemoveAiScanExclusionCommand");
 
         // The divider stays above the MIME group.
         var divider = Assert.Single(section.Elements(Avalonia + "Border"),
@@ -319,7 +326,8 @@ public class OptionsWindowLayoutTests
         Assert.Contains("UiKeys.ExclusionRules", toolbarMarkup, StringComparison.Ordinal);
         Assert.Contains("ResetScanExclusionRulesCommand", toolbarMarkup, StringComparison.Ordinal);
         Assert.Contains("AddScanExclusionRuleCommand", toolbarMarkup, StringComparison.Ordinal);
-        Assert.Contains("RemoveScanExclusionRuleCommand", toolbarMarkup, StringComparison.Ordinal);
+        Assert.DoesNotContain("RemoveScanExclusionRuleCommand", toolbarMarkup, StringComparison.Ordinal);
+        AssertRowAction(section, "RemoveScanExclusionRuleCommand");
         Assert.DoesNotContain("UiKeys.SkipSymbolicLinks", section.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("UiKeys.ScanCompletionHeader", section.ToString(), StringComparison.Ordinal);
 
@@ -377,15 +385,15 @@ public class OptionsWindowLayoutTests
         Assert.Equal(
         [
             "{Binding CollectionsPage.AddCollectionCommand}",
-            "{Binding CollectionsPage.DeleteCollectionCommand}",
             "{Binding CollectionsPage.ConfirmDeleteCollectionCommand}",
             "{Binding CollectionsPage.CancelDeleteCollectionCommand}",
             "{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).CollectionsPage.BeginRenameCollectionCommand}",
             "{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).CollectionsPage.CommitRenameCollectionCommand}",
             "{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).CollectionsPage.CancelRenameCollectionCommand}",
+            "{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).CollectionsPage.DeleteCollectionCommand}",
             "",
             "{Binding CollectionsPage.AddSelectedEntriesCommand}",
-            "{Binding CollectionsPage.RequestRemoveSelectedMemberCommand}",
+            "{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).CollectionsPage.RequestRemoveSelectedMemberCommand}",
             "{Binding CollectionsPage.ConfirmRemoveSelectedMemberCommand}",
             "{Binding CollectionsPage.CancelRemoveMemberCommand}"
         ], commands);
@@ -393,7 +401,7 @@ public class OptionsWindowLayoutTests
         var glyphs = section.Descendants(Avalonia + "Button")
             .Where(button => (string?)button.Attribute("Content") is "+" or "-")
             .ToArray();
-        Assert.Equal(4, glyphs.Length);
+        Assert.Equal(2, glyphs.Length);
         Assert.All(glyphs, glyph =>
         {
             Assert.Equal("34", (string?)glyph.Attribute("Width"));

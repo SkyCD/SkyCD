@@ -113,7 +113,7 @@ public sealed class AiDescriptionUiContractTests
         Assert.Contains("ItemsSource=\"{Binding AiScanExclusions}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("Command=\"{Binding ResetAiScanExclusionsCommand}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("Command=\"{Binding AddAiScanExclusionCommand}\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("Command=\"{Binding RemoveAiScanExclusionCommand}\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("Command=\"{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).RemoveAiScanExclusionCommand}\"", xaml, StringComparison.Ordinal);
 
         foreach (var language in new[] { "en", "lt" })
         {

@@ -9,6 +9,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
+using SkyCD.App.Connectivity;
 using SkyCD.App.InternetSources;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Documents;
@@ -429,7 +430,15 @@ public partial class MainWindow
             var scanCompleted = false;
             try
             {
-                var scanResult = await Task.Run(() => scanner.ScanDetailed(scanOptions, progressVm, progressVm.CancellationToken));
+                var scanResult = await NetworkAvailability.Current.RunWhenOnlineAsync(
+                    token => Task.Run(() => scanner.ScanDetailed(scanOptions, progressVm, token), token),
+                    () => progressVm.ReportWarning(LocalizationService.Current.Get(TextKeys.NetworkScanWaiting)),
+                    () =>
+                    {
+                        progressVm.ClearScanIssues();
+                        progressVm.ReportInfo(LocalizationService.Current.Get(TextKeys.NetworkScanResumed));
+                    },
+                    progressVm.CancellationToken);
                 progressVm.CancellationToken.ThrowIfCancellationRequested();
                 progressVm.ReportScanStatistics(scanResult.Statistics);
                 scanIssues = progressVm.GetScanIssues();
@@ -464,8 +473,13 @@ public partial class MainWindow
                 progressVm.ReportInfo(LocalizationService.Current.Get(TextKeys.UpdatingIndexes));
                 await Task.Delay(50);
 
-                vm.StatusText = LocalizationService.Current.Get(TextKeys.Done);
-                scanCompleted = true;
+                scanCompleted = scanResult.Statistics.Failed == 0;
+                vm.StatusText = LocalizationService.Current.Get(
+                    scanCompleted ? TextKeys.Done : TextKeys.NetworkScanPartial);
+                if (!scanCompleted)
+                {
+                    progressVm.ReportWarning(vm.StatusText);
+                }
             }
             catch (OperationCanceledException)
             {

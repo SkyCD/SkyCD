@@ -28,6 +28,24 @@ public partial class StatusBar : UserControl
     public static readonly StyledProperty<double> ProgressMaxProperty =
         AvaloniaProperty.Register<StatusBar, double>(nameof(ProgressMax), 100);
 
+    public static readonly StyledProperty<bool> IsNetworkOnlineProperty =
+        AvaloniaProperty.Register<StatusBar, bool>(nameof(IsNetworkOnline));
+
+    public static readonly StyledProperty<string?> NetworkStatusDescriptionProperty =
+        AvaloniaProperty.Register<StatusBar, string?>(nameof(NetworkStatusDescription));
+
+    public bool IsNetworkOnline
+    {
+        get => GetValue(IsNetworkOnlineProperty);
+        set => SetValue(IsNetworkOnlineProperty, value);
+    }
+
+    public string? NetworkStatusDescription
+    {
+        get => GetValue(NetworkStatusDescriptionProperty);
+        set => SetValue(NetworkStatusDescriptionProperty, value);
+    }
+
     public static readonly StyledProperty<string?> McpStatusGlyphProperty =
         AvaloniaProperty.Register<StatusBar, string?>(nameof(McpStatusGlyph), "○");
 

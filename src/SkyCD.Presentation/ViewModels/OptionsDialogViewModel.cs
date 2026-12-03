@@ -105,11 +105,11 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void RemoveCustomProperty()
+    private void RemoveCustomProperty(CustomPropertyItemViewModel? row)
     {
-        if (SelectedCustomProperty is not null)
+        if ((row ?? SelectedCustomProperty) is { } candidate)
         {
-            CustomProperties.Remove(SelectedCustomProperty);
+            CustomProperties.Remove(candidate);
             SelectedCustomProperty = CustomProperties.FirstOrDefault();
         }
     }
@@ -359,14 +359,14 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(CanRemoveStatusVariant))]
-    private void RemoveStatusVariant()
+    private void RemoveStatusVariant(StatusVariantItemViewModel? row)
     {
-        if (SelectedStatusVariant is null)
+        if ((row ?? SelectedStatusVariant) is not { } candidate)
         {
             return;
         }
 
-        StatusVariants.Remove(SelectedStatusVariant);
+        StatusVariants.Remove(candidate);
         SelectedStatusVariant = StatusVariants.FirstOrDefault();
     }
 
@@ -1071,8 +1071,8 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ShowNoSearchResults));
     }
 
-    private bool CanRemoveStatusVariant()
+    private bool CanRemoveStatusVariant(StatusVariantItemViewModel? row)
     {
-        return SelectedStatusVariant is not null;
+        return (row ?? SelectedStatusVariant) is not null;
     }
 }

@@ -124,7 +124,6 @@ public sealed class OptionsListAccessibilityTests
             {
                 (toolbar.AddCommand, UiKeys.AddToolbarButton, PackIconLucideKind.Plus),
                 (toolbar.AddSeparatorCommand, UiKeys.AddSeparator, PackIconLucideKind.SeparatorVertical),
-                (toolbar.RemoveCommand, UiKeys.RemoveToolbarButton, PackIconLucideKind.Minus),
                 (toolbar.MoveUpCommand, UiKeys.MoveUp, PackIconLucideKind.ArrowUp),
                 (toolbar.MoveDownCommand, UiKeys.MoveDown, PackIconLucideKind.ArrowDown),
                 (toolbar.ResetCommand, UiKeys.ResetToolbar, PackIconLucideKind.RotateCcw)
@@ -149,6 +148,19 @@ public sealed class OptionsListAccessibilityTests
             window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
             window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
             Assert.Equal("Find", Assert.Single(toolbar.SelectedItems).Label);
+            Dispatcher.UIThread.RunJobs();
+
+            var row = FindRow(window, "ToolbarLayoutList", 0);
+            var remove = Assert.Single(row.GetVisualDescendants().OfType<Button>(),
+                button => button.Command == toolbar.RemoveCommand);
+            var removeLabel = LocalizationService.Current.Get(UiKeys.RemoveToolbarButton);
+            Assert.Equal(PackIconLucideKind.Trash2, Assert.IsType<PackIconControl>(remove.Content).Kind);
+            Assert.Equal(removeLabel, ReadName(remove));
+            Assert.Equal(removeLabel, ToolTip.GetTip(remove));
+            Assert.True(remove.Focus());
+            window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+            window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+            Assert.Empty(toolbar.SelectedItems);
         }
         finally
         {
