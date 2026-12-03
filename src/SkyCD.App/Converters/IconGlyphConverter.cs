@@ -8,6 +8,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using SkyCD.App.Icons;
 using SkyCD.Documents;
+using SkyCD.Icons;
 
 namespace SkyCD.App.Converters;
 
@@ -148,7 +149,7 @@ public sealed class IconGlyphConverter : IValueConverter
                     (key.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
                      key.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)))
                 {
-                    var shellIcon = WindowsShellIconProvider.Instance.ResolvePathIcon(key, pixelSize);
+                    var shellIcon = FileIconResolver.ResolveWindowsPath(key, pixelSize);
                     if (shellIcon is not null)
                     {
                         return shellIcon;
@@ -208,33 +209,7 @@ public sealed class IconGlyphConverter : IValueConverter
             }
         }
 
-        IFileExtensionIconProvider? desktopProvider = null;
-        if (LinuxFreeDesktopIconProvider.Instance.IsEnabled)
-        {
-            desktopProvider = LinuxFreeDesktopIconProvider.Instance;
-        }
-        else if (OperatingSystem.IsWindows())
-        {
-            desktopProvider = WindowsShellIconProvider.Instance;
-        }
-        else if (OperatingSystem.IsMacOS())
-        {
-            desktopProvider = MacDesktopIconProvider.Instance;
-        }
-
-        try
-        {
-            if (desktopProvider?.ResolveExtensionIcon(ext, pixelSize) is { } desktopIcon)
-            {
-                return desktopIcon;
-            }
-        }
-        catch
-        {
-            // Fall back gracefully if desktop icon lookup fails.
-        }
-
-        return PortableExtensionIconProvider.Instance.ResolveExtensionIcon(ext, pixelSize) ?? GetDefaultFileIcon();
+        return FileIconResolver.ResolveExtension(ext, pixelSize) ?? GetDefaultFileIcon();
     }
 
     private static Bitmap? TryLoadFromBase64(string data)

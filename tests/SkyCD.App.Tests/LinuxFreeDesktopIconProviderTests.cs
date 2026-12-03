@@ -4,7 +4,7 @@ using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using SkyCD.App.Converters;
-using SkyCD.App.Icons;
+using SkyCD.Icons;
 using SkyCD.TestSupport;
 using Xunit;
 

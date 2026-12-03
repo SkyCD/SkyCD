@@ -1505,8 +1505,6 @@
           "Avalonia.Themes.Simple": "[12.1.6, )",
           "AvaloniaUI.DiagnosticsSupport": "[2.2.3, )",
           "Couchbase.Lite": "[4.1.3, )",
-          "GirCore.GdkPixbuf-2.0": "[0.8.1, )",
-          "GirCore.Gio-2.0": "[0.8.1, )",
           "IconPacks.Avalonia": "[2.0.0, )",
           "IconifyBundle.Twemoji": "[0.3.1, )",
           "Microsoft.Extensions.Localization.Abstractions": "[11.0.0, )",
@@ -1516,6 +1514,7 @@
           "SkyCD.Couchbase": "[1.0.0, )",
           "SkyCD.Documents": "[1.0.0, )",
           "SkyCD.Formatting": "[1.0.0, )",
+          "SkyCD.Icons": "[1.0.0, )",
           "SkyCD.Plugin.Feature.Loans": "[1.0.0, )",
           "SkyCD.Plugin.Feature.Locations": "[1.0.0, )",
           "SkyCD.Plugin.Host": "[1.0.0, )",
@@ -1524,8 +1523,7 @@
           "SkyCD.Plugin.InternetSource.WebDav": "[1.0.0, )",
           "SkyCD.Presentation": "[1.0.0, )",
           "SkyCD.Resource.Icons.LlmBackends": "[0.2.0, )",
-          "SkyCD.UI": "[1.0.0, )",
-          "Vanara.PInvoke.Shell32": "[5.0.8, )"
+          "SkyCD.UI": "[1.0.0, )"
         }
       },
       "skycd.cli": {
@@ -1579,6 +1577,15 @@
         "type": "Project",
         "dependencies": {
           "Humanizer.Core": "[3.0.10, )"
+        }
+      },
+      "skycd.icons": {
+        "type": "Project",
+        "dependencies": {
+          "Avalonia": "[12.1.6, )",
+          "GirCore.GdkPixbuf-2.0": "[0.8.1, )",
+          "GirCore.Gio-2.0": "[0.8.1, )",
+          "Vanara.PInvoke.Shell32": "[5.0.8, )"
         }
       },
       "skycd.logging": {

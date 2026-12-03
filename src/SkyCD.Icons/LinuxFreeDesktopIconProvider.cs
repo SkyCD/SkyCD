@@ -6,13 +6,13 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Avalonia.Media.Imaging;
 
-namespace SkyCD.App.Icons;
+namespace SkyCD.Icons;
 
 /// <summary>
 /// Resolves file-type icons on Linux desktop environments (GNOME, KDE Plasma, XFCE, MATE, Cinnamon)
 /// in accordance with the FreeDesktop.org (XDG) Icon Theme and Shared MIME-Info specifications.
 /// </summary>
-public sealed class LinuxFreeDesktopIconProvider : IFileExtensionIconProvider
+internal sealed class LinuxFreeDesktopIconProvider : IFileExtensionIconProvider
 {
     private static readonly string[] ImageExtensions = [".png", ".ico", ".bmp", ".jpg", ".jpeg", ".svg"];
 

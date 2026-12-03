@@ -12,6 +12,7 @@ using SkyCD.App.Icons;
 using SkyCD.App.Views;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
+using SkyCD.Icons;
 using SkyCD.Presentation.ViewModels;
 using Xunit;
 
@@ -171,9 +172,8 @@ public sealed class IconResolutionIntegrationTests : IDisposable
                 openCommand.SetValue(string.Empty, $"\"{application}\" \"%1\"");
             }
 
-            var provider = WindowsShellIconProvider.Instance;
-            using var expected = provider.ResolvePathIcon(application, 32);
-            using var actual = provider.ResolveExtensionIcon(extension, 32);
+            using var expected = FileIconResolver.ResolveWindowsPath(application, 32);
+            using var actual = FileIconResolver.ResolveExtension(extension, 32);
             Assert.NotNull(expected);
             Assert.NotNull(actual);
             using var expectedPng = new MemoryStream();

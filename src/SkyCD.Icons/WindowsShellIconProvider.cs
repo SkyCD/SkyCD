@@ -12,9 +12,9 @@ using static Vanara.PInvoke.Shell32;
 using static Vanara.PInvoke.ShlwApi;
 using static Vanara.PInvoke.User32;
 
-namespace SkyCD.App.Icons;
+namespace SkyCD.Icons;
 
-public sealed class WindowsShellIconProvider : IFileExtensionIconProvider
+internal sealed class WindowsShellIconProvider : IFileExtensionIconProvider
 {
     private static readonly Lazy<(int? Unassociated, int? Associated)> GenericIconIndices =
         new(() => OperatingSystem.IsWindows()

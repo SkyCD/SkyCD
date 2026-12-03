@@ -1,8 +1,8 @@
 using Avalonia.Media.Imaging;
 
-namespace SkyCD.App.Icons;
+namespace SkyCD.Icons;
 
-public interface IFileExtensionIconProvider
+internal interface IFileExtensionIconProvider
 {
     Bitmap? ResolveExtensionIcon(string extension, int pixelSize = 16);
 }

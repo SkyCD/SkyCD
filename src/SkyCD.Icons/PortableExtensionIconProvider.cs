@@ -5,9 +5,9 @@ using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 
-namespace SkyCD.App.Icons;
+namespace SkyCD.Icons;
 
-public sealed class PortableExtensionIconProvider : IFileExtensionIconProvider
+internal sealed class PortableExtensionIconProvider : IFileExtensionIconProvider
 {
     private const int TemplateSize = 16;
     private static readonly ConcurrentDictionary<(string Extension, int PixelSize), Bitmap?> IconCache = new();

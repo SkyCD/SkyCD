@@ -38,9 +38,6 @@
         <AvaloniaResource Include="..\..\legacy\SkyCD\Resources\shared_folder.ICO" Link="Assets\legacy\icon-network-folder.ico" />
     </ItemGroup>
     <ItemGroup>
-        <PackageReference Include="GirCore.Gio-2.0" Version="0.8.1" />
-        <PackageReference Include="GirCore.GdkPixbuf-2.0" Version="0.8.1" />
-        <PackageReference Include="Vanara.PInvoke.Shell32" Version="5.0.8" />
         <PackageReference Include="Avalonia" Version="12.1.6" />
         <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
         <PackageReference Include="Avalonia.Controls.WebView" Version="12.1.2" />
@@ -61,6 +58,7 @@
         <ProjectReference Include="..\SkyCD.Presentation\SkyCD.Presentation.csproj" />
         <ProjectReference Include="..\SkyCD.Documents\SkyCD.Documents.csproj" />
         <ProjectReference Include="..\SkyCD.UI\SkyCD.UI.csproj" />
+        <ProjectReference Include="..\SkyCD.Icons\SkyCD.Icons.csproj" />
         <ProjectReference Include="..\SkyCD.Cli\SkyCD.Cli.csproj" />
         <ProjectReference Include="..\SkyCD.Core\SkyCD.Core.csproj" />
         <ProjectReference Include="..\SkyCD.Plugin.Host\SkyCD.Plugin.Host.csproj" />

@@ -3,7 +3,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using Avalonia.Media.Imaging;
 
-namespace SkyCD.App.Icons;
+namespace SkyCD.Icons;
 
 internal sealed class MacDesktopIconProvider : IFileExtensionIconProvider
 {

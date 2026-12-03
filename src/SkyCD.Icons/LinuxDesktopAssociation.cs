@@ -5,7 +5,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using Avalonia.Media.Imaging;
 
-namespace SkyCD.App.Icons;
+namespace SkyCD.Icons;
 
 internal static class LinuxDesktopAssociation
 {
