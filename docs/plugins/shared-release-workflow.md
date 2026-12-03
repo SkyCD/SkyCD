@@ -81,11 +81,19 @@ dependencies and publish to the SkyCD GitHub Packages feed.
   verification job. Use a reviewed immutable SHA for reproducible host-dependent plugins.
 - `test-script` names a repository-relative `.ps1` invoked from the plugin root on all
   three operating systems with `-Configuration Release` after the standard tests.
+- `native-package-check` selects a validator from the pinned shared .NET helper.
+  `windows-x64-dependencies` preserves Image/Pdf checks: require one plugin `.deps.json`,
+  read its active runtime target, require Windows x64 native DLL declarations, and require
+  every declared DLL at the manifest-relative package path. `video-windows-x64` requires
+  exactly one `OpenCvSharpExtern.dll` and `opencv_videoio_ffmpeg4130_64.dll`, each at
+  `lib/net10.0/runtimes/win-x64/native/`. Unknown modes fail. These structural checks run
+  on the selected immutable artifact on every OS, including historical release assets.
 - `package-check-script` names a repository-relative `.ps1` invoked on all three operating
   systems with `-PackagePath <absolute-selected-nupkg>` after the final artifact is selected.
 
-For example, preserve Pdf/Image's Windows-native dependency checks and Video's decoder
-path checks in a `package-check-script`. A script may return early on operating systems
+For Image/Pdf use `native-package-check: windows-x64-dependencies`; for Video use
+`native-package-check: video-windows-x64`. Additional installed-payload checks can use a
+`package-check-script`. A script may return early on operating systems
 where an installed-payload smoke test does not apply. Installed-payload tests should extract
 the supplied package, remove development runtime fallbacks, and exercise the real decoder
 or encoder; checking files in the build output is insufficient. Hooks can build their test
@@ -96,7 +104,8 @@ build references but does not replace the host's integration suites. Keep intent
 Debug configurations and plugin-specific main-push tests until equivalent coverage exists.
 Feed generation remains separate; preserve per-plugin host version bounds and platform metadata.
 
-Old tags used for manual mirroring must contain any configured hook scripts. A missing hook
+Trusted native modes do not require scripts in historical tags. Old tags used for manual
+mirroring must still contain any configured repository-local hook scripts. A missing hook
 fails validation rather than silently dropping the check. Adding this foundation does not
 make historical tags or bespoke native aggregation pipelines immediately migration-ready.
 

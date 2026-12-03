@@ -27,6 +27,10 @@ on:
         description: Optional repository-local ps1 extension, invoked on each OS with -Configuration Release
         type: string
         default: ''
+      native-package-check:
+        description: Trusted selected-package validation; empty, windows-x64-dependencies, or video-windows-x64
+        type: string
+        default: ''
       package-check-script:
         description: Optional repository-local ps1 validator, invoked with -PackagePath for the selected artifact
         type: string
@@ -42,6 +46,7 @@ env:
   PLUGIN_PACKAGE_ID: ${{ inputs.package-id }}
   PLUGIN_PROJECT: ${{ inputs.project }}
   PLUGIN_TEST_SCRIPT: ${{ inputs.test-script }}
+  PLUGIN_NATIVE_PACKAGE_CHECK: ${{ inputs.native-package-check }}
   PLUGIN_PACKAGE_CHECK_SCRIPT: ${{ inputs.package-check-script }}
   NuGetPackageSourceCredentials_skycd: Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic
 

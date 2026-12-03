@@ -122,6 +122,7 @@ public sealed class ReleaseWorkflow(ReleaseOptions options, ICommandRunner comma
         PackageInspector.Inspect(package, options.PackageId, manifest.Version);
         if (PackageInspector.Digest(package) != manifest.Sha256)
             throw new InvalidDataException("The selected package does not match its verification manifest.");
+        NativePackageInspector.Inspect(package, options.PackageId, options.Get("PLUGIN_NATIVE_PACKAGE_CHECK"));
         Extension("PLUGIN_PACKAGE_CHECK_SCRIPT", "-PackagePath", package);
         return Task.CompletedTask;
     }

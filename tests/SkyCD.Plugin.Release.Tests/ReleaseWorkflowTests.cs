@@ -127,6 +127,31 @@ public sealed class ReleaseWorkflowTests : IDisposable
     }
 
     [Fact]
+    public async Task TrustedNativeValidationChecksSelectedArtifactBeforeLocalHook()
+    {
+        var package = Package();
+        Manifest(package);
+        environment["PLUGIN_ARTIFACT_DIRECTORY"] = root;
+        environment["PLUGIN_NATIVE_PACKAGE_CHECK"] = "video-windows-x64";
+        environment["PLUGIN_PACKAGE_CHECK_SCRIPT"] = "absent-from-historical-tag.ps1";
+        var commands = new Commands();
+        var workflow = new ReleaseWorkflow(Options, commands, new GitHub(), new Registry());
+        var error = await Assert.ThrowsAsync<InvalidDataException>(workflow.VerifyAsync);
+        Assert.Contains("decoder", error.Message);
+        Assert.Empty(commands.Calls);
+        // Historical tags need no local script when using only the trusted validator.
+        environment["PLUGIN_PACKAGE_CHECK_SCRIPT"] = "";
+        using (var archive = ZipFile.Open(package, ZipArchiveMode.Update))
+        {
+            archive.CreateEntry("lib/net10.0/runtimes/win-x64/native/OpenCvSharpExtern.dll");
+            archive.CreateEntry("lib/net10.0/runtimes/win-x64/native/opencv_videoio_ffmpeg4130_64.dll");
+        }
+        Manifest(package);
+        await workflow.VerifyAsync();
+        Assert.Empty(commands.Calls);
+    }
+
+    [Fact]
     public async Task PluginBuildRunsWithAuxiliaryTests()
     {
         File.WriteAllText(Path.Combine(root, "Example.Plugin.csproj"), "");
