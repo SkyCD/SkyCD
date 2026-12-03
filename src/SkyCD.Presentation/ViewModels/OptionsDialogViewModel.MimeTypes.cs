@@ -20,7 +20,30 @@ public partial class OptionsDialogViewModel
     [ObservableProperty] private bool isAddingMimeType;
     [ObservableProperty] private string newMimeType = string.Empty;
     [ObservableProperty] private string newMimeExtensions = string.Empty;
-    [ObservableProperty] private string mimeEditError = string.Empty;
+    [ObservableProperty] private string? mimeTypeValidationMessage;
+    [ObservableProperty] private string? mimeExtensionsValidationMessage;
+
+    public void ValidateMimeType() => SetMimeTypeValidation(MimeTypeRegistry.NormalizeMimeType(NewMimeType));
+
+    public void ValidateMimeExtensions() => SetMimeExtensionsValidation(ReadMimeExtensions());
+
+    private void SetMimeTypeValidation(string? type) =>
+        MimeTypeValidationMessage = type is null ? LocalizationService.Current.Get(UiKeys.InvalidMimeType) : null;
+
+    private void SetMimeExtensionsValidation(string?[] extensions) =>
+        MimeExtensionsValidationMessage = extensions.Length == 0 || extensions.Any(extension => extension is null)
+            ? LocalizationService.Current.Get(UiKeys.InvalidMimeExtensions)
+            : null;
+
+    private string?[] ReadMimeExtensions() =>
+        NewMimeExtensions.Split([',', ';', ' ', '\t'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(MimeTypeRegistry.NormalizeExtension).ToArray();
+
+    private void ClearMimeValidation()
+    {
+        MimeTypeValidationMessage = null;
+        MimeExtensionsValidationMessage = null;
+    }
 
     public bool ShowMimeTypesSection => CurrentCategory.Id == MimeTypesCategoryId && IsCurrentCategoryVisibleInSearch;
 
@@ -66,7 +89,7 @@ public partial class OptionsDialogViewModel
     {
         NewMimeType = string.Empty;
         NewMimeExtensions = string.Empty;
-        MimeEditError = string.Empty;
+        ClearMimeValidation();
         IsAddingMimeType = true;
     }
 
@@ -74,11 +97,11 @@ public partial class OptionsDialogViewModel
     private void ApplyMimeMapping()
     {
         var name = MimeTypeRegistry.NormalizeMimeType(NewMimeType);
-        var extensions = NewMimeExtensions.Split([',', ';', ' ', '\t'], StringSplitOptions.RemoveEmptyEntries)
-            .Select(MimeTypeRegistry.NormalizeExtension).ToArray();
-        if (name is null || extensions.Length == 0 || extensions.Any(extension => extension is null))
+        var extensions = ReadMimeExtensions();
+        SetMimeTypeValidation(name);
+        SetMimeExtensionsValidation(extensions);
+        if (name is null || MimeExtensionsValidationMessage is not null)
         {
-            MimeEditError = LocalizationService.Current.Get(UiKeys.InvalidMimeMapping);
             return;
         }
 
@@ -92,7 +115,7 @@ public partial class OptionsDialogViewModel
     private void CancelMimeMapping()
     {
         IsAddingMimeType = false;
-        MimeEditError = string.Empty;
+        ClearMimeValidation();
     }
 
     private bool CanRemoveMimeMapping() => SelectedMimeType is not null;

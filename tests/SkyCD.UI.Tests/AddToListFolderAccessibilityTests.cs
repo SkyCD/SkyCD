@@ -81,8 +81,8 @@ public sealed class AddToListFolderAccessibilityTests
             Assert.Equal(folderPath, folderPathPeer.GetName());
             Assert.Equal(browseFolder, browsePeer.GetName());
 
-            viewModel.SourceValue = @"C:\Music";
-            viewModel.SourceValue = string.Empty;
+            Assert.True(folderPathField.Focus());
+            window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
             Dispatcher.UIThread.RunJobs();
 
             Assert.Equal(folderError, folderPathPeer.GetHelpText());

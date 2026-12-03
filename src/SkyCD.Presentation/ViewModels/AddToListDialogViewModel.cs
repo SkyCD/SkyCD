@@ -75,6 +75,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         localizationSubscription = LocalizationObserver.Observe(this, static vm =>
         {
             vm.RecomputeValidation();
+            vm.RefreshValidationMessages(vm.FindValidationFailures(), vm.validationMessages.Keys.ToArray());
             vm.RefreshLocationChoiceLabels();
             vm.OnPropertyChanged(nameof(vm.InternetSourceGroups));
             vm.OnPropertyChanged(nameof(vm.SelectedInternetSource));
@@ -131,8 +132,12 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     [ObservableProperty] private MediaDriveInfo? selectedDrive;
 
     public bool CanConfirm =>
-        (!IsSourceMedia || !IsLoadingDrives) &&
+        CanAttemptConfirm &&
         string.IsNullOrWhiteSpace(ValidationMessage) && (!IsSourceFromAccount || SelectedAccount is { Status.IsConnected: true });
+
+    private bool CanAttemptConfirm => !IsSourceMedia || !IsLoadingDrives;
+
+    partial void OnIsLoadingDrivesChanged(bool value) => ConfirmCommand.NotifyCanExecuteChanged();
 
     /// <summary>Every discovered connector shown inline so accounts are managed without leaving the dialog.</summary>
     public ObservableCollection<AccountConnectorItemViewModel> AvailableAccountConnectors { get; } = [];
@@ -744,10 +749,19 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         return true;
     }
 
-    [RelayCommand(CanExecute = nameof(CanConfirm))]
+    [RelayCommand(CanExecute = nameof(CanAttemptConfirm))]
     private void Confirm()
     {
-        DialogAccepted = true;
+        if (!CanAttemptConfirm)
+        {
+            return;
+        }
+
+        RefreshValidationMessages(FindValidationFailures());
+        if (CanConfirm)
+        {
+            DialogAccepted = true;
+        }
     }
 
     [RelayCommand]
@@ -819,6 +833,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     partial void OnSelectedCaptureKindChanged(SourceKind? value)
     {
+        SetValidationMessage(ValidationTarget.CaptureLocation, null);
         CaptureDevices.Clear();
         CaptureLocation = string.Empty;
         CaptureMessage = null;
@@ -961,9 +976,9 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     /// <summary>Persists the configured source through the selected plugin, which owns its capture loop.</summary>
     public Task<SourceConfiguration> AddCaptureSourceAsync(CancellationToken cancellationToken = default)
     {
-        if (GetCaptureValidationFailure() is { } failure)
+        if (GetCaptureValidationFailures().FirstOrDefault().Message is { } message)
         {
-            throw new InvalidOperationException(failure.Message);
+            throw new InvalidOperationException(message);
         }
 
         var draft = CreateCaptureDraft();
@@ -974,6 +989,9 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     partial void OnSourceModeChanged(AddToListSourceMode value)
     {
+        ClearValidationMessages();
+        CheckInternetConnectionCommand.NotifyCanExecuteChanged();
+
         if (value == AddToListSourceMode.FromAccount)
         {
             // The account folder always lands under the chosen destination.
@@ -1017,6 +1035,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     partial void OnTargetPlacementChanged(AddToListTargetPlacement value)
     {
+        SetValidationMessage(ValidationTarget.MediaName, null);
         RecomputeValidation();
         OnPropertyChanged(nameof(IsTargetSelectedFolder));
         OnPropertyChanged(nameof(IsTargetNewMedia));
@@ -1029,22 +1048,15 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         RecomputeValidation();
     }
 
-    partial void OnSourceValueChanged(string value)
-    {
-        if (!string.IsNullOrWhiteSpace(value))
-        {
-            folderPathWasEntered = true;
-        }
+    partial void OnSourceValueChanged(string value) => RecomputeValidation();
 
-        RecomputeValidation();
-    }
-
-    private enum ValidationTarget
+    public enum ValidationTarget
     {
         MediaName,
         Drive,
         FolderPath,
         InternetAddress,
+        InternetPort,
         InternetPath,
         InternetCredentials,
         Account,
@@ -1054,8 +1066,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         CaptureDestination,
     }
 
-    private bool folderPathWasEntered;
-    private (ValidationTarget Target, string Message)? validationFailure;
+    private readonly Dictionary<ValidationTarget, string> validationMessages = [];
 
     /// <summary>Inline error under the media-name box (media, title only and "as new media").</summary>
     public string? MediaNameValidationMessage => MessageFor(ValidationTarget.MediaName);
@@ -1063,15 +1074,11 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     /// <summary>Inline error under the drive picker.</summary>
     public string? DriveValidationMessage => MessageFor(ValidationTarget.Drive);
 
-    /// <summary>
-    /// Inline error under the folder path. An empty path the user never filled stays silent because
-    /// the disabled OK button already communicates it; once anything was entered, clearing shows it.
-    /// </summary>
-    public string? FolderPathValidationMessage =>
-        folderPathWasEntered ? MessageFor(ValidationTarget.FolderPath) : null;
+    public string? FolderPathValidationMessage => MessageFor(ValidationTarget.FolderPath);
 
-    /// <summary>Inline error under the host/port row.</summary>
     public string? InternetAddressValidationMessage => MessageFor(ValidationTarget.InternetAddress);
+
+    public string? InternetPortValidationMessage => MessageFor(ValidationTarget.InternetPort);
 
     /// <summary>Inline error under the share and folder path.</summary>
     public string? InternetPathValidationMessage => MessageFor(ValidationTarget.InternetPath);
@@ -1093,120 +1100,144 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     /// <summary>Inline error under the capture destination input.</summary>
     public string? CaptureDestinationValidationMessage => MessageFor(ValidationTarget.CaptureDestination);
 
-    private string? MessageFor(ValidationTarget target) =>
-        validationFailure is { } failure && failure.Target == target ? failure.Message : null;
+    private string? MessageFor(ValidationTarget target) => validationMessages.GetValueOrDefault(target);
 
-    private void RecomputeValidation()
+    public void ValidateField(ValidationTarget target) =>
+        SetValidationMessage(target, FindValidationFailures().FirstOrDefault(failure => failure.Target == target).Message);
+
+    private void SetValidationMessage(ValidationTarget target, string? message)
     {
-        var failure = FindFirstValidationFailure();
-        ValidationMessage = failure?.Message;
-        if (failure?.Target != validationFailure?.Target || failure?.Message != validationFailure?.Message)
+        if (MessageFor(target) == message)
         {
-            validationFailure = failure;
-            OnPropertyChanged(nameof(MediaNameValidationMessage));
-            OnPropertyChanged(nameof(DriveValidationMessage));
-            OnPropertyChanged(nameof(FolderPathValidationMessage));
-            OnPropertyChanged(nameof(InternetAddressValidationMessage));
-            OnPropertyChanged(nameof(InternetPathValidationMessage));
-            OnPropertyChanged(nameof(InternetCredentialsValidationMessage));
-            OnPropertyChanged(nameof(AccountValidationMessage));
-            OnPropertyChanged(nameof(CaptureTypeValidationMessage));
-            OnPropertyChanged(nameof(CaptureNameValidationMessage));
-            OnPropertyChanged(nameof(CaptureLocationValidationMessage));
-            OnPropertyChanged(nameof(CaptureDestinationValidationMessage));
+            return;
         }
 
-        ConfirmCommand.NotifyCanExecuteChanged();
+        if (message is null)
+        {
+            validationMessages.Remove(target);
+        }
+        else
+        {
+            validationMessages[target] = message;
+        }
+
+        OnPropertyChanged(target + "ValidationMessage");
     }
 
-    /// <summary>
-    /// The first failing field of the current mode owns the single visible message, so a form with
-    /// several problems never stacks errors; <see cref="ValidationMessage"/> still gates confirm.
-    /// </summary>
-    private (ValidationTarget Target, string Message)? FindFirstValidationFailure()
+    private void ClearValidationMessages()
+    {
+        foreach (var target in validationMessages.Keys.ToArray())
+        {
+            SetValidationMessage(target, null);
+        }
+    }
+
+    private void RefreshValidationMessages(IEnumerable<(ValidationTarget Target, string Message)> failures,
+        IEnumerable<ValidationTarget>? fields = null)
+    {
+        var messages = failures.ToDictionary(failure => failure.Target, failure => failure.Message);
+        foreach (var target in fields ?? Enum.GetValues<ValidationTarget>())
+        {
+            SetValidationMessage(target, messages.GetValueOrDefault(target));
+        }
+    }
+
+    private void RecomputeValidation() =>
+        ValidationMessage = FindValidationFailures().FirstOrDefault().Message;
+
+    private IEnumerable<(ValidationTarget Target, string Message)> FindValidationFailures()
     {
         if (!IsSourceCapture && TargetPlacement == AddToListTargetPlacement.NewMedia &&
             string.IsNullOrWhiteSpace(MediaName))
         {
-            return (ValidationTarget.MediaName,
+            yield return (ValidationTarget.MediaName,
                 LocalizationService.Current.Get(TextKeys.MediaNameIsRequiredWhenAddingAsNewMedia));
         }
-
-        return SourceMode switch
+        else if (IsSourceMedia && string.IsNullOrWhiteSpace(MediaName))
         {
-            AddToListSourceMode.Media => string.IsNullOrWhiteSpace(MediaName)
-                ? (ValidationTarget.MediaName,
-                    LocalizationService.Current.Get(TextKeys.MediaNameIsRequiredForMediaSource))
-                : SelectedDrive is null && AvailableDrives.Count > 0
-                    ? (ValidationTarget.Drive,
-                        LocalizationService.Current.Get(TextKeys.DriveMustBeSelected))
-                    : null,
-            AddToListSourceMode.Folder => string.IsNullOrWhiteSpace(SourceValue)
-                ? (ValidationTarget.FolderPath,
-                    LocalizationService.Current.Get(TextKeys.FolderPathIsRequiredForFolderSource))
-                : null,
-            AddToListSourceMode.Internet => GetInternetValidationFailure(),
-            AddToListSourceMode.TitleOnly => string.IsNullOrWhiteSpace(MediaName)
-                ? (ValidationTarget.MediaName,
-                    LocalizationService.Current.Get(TextKeys.MediaNameIsRequiredForTitleOnly))
-                : null,
-            AddToListSourceMode.FromAccount => SelectedAccount switch
-            {
-                null when HasConnectedAccounts =>
-                    (ValidationTarget.Account, LocalizationService.Current.Get(UiKeys.AccountSelectPrompt)),
-                { Status.IsConnected: false } =>
-                    (ValidationTarget.Account, LocalizationService.Current.Get(UiKeys.AccountNotSignedIn)),
-                _ => null,
-            },
-            AddToListSourceMode.CaptureSource => GetCaptureValidationFailure(),
-            _ => null,
-        };
+            yield return (ValidationTarget.MediaName,
+                LocalizationService.Current.Get(TextKeys.MediaNameIsRequiredForMediaSource));
+        }
+        else if (IsSourceTitleOnly && string.IsNullOrWhiteSpace(MediaName))
+        {
+            yield return (ValidationTarget.MediaName,
+                LocalizationService.Current.Get(TextKeys.MediaNameIsRequiredForTitleOnly));
+        }
+
+        switch (SourceMode)
+        {
+            case AddToListSourceMode.Media when SelectedDrive is null && AvailableDrives.Count > 0:
+                yield return (ValidationTarget.Drive, LocalizationService.Current.Get(TextKeys.DriveMustBeSelected));
+                break;
+            case AddToListSourceMode.Folder when string.IsNullOrWhiteSpace(SourceValue):
+                yield return (ValidationTarget.FolderPath,
+                    LocalizationService.Current.Get(TextKeys.FolderPathIsRequiredForFolderSource));
+                break;
+            case AddToListSourceMode.Internet:
+                foreach (var failure in GetInternetValidationFailures())
+                {
+                    yield return failure;
+                }
+                break;
+            case AddToListSourceMode.FromAccount when SelectedAccount is null && HasConnectedAccounts:
+                yield return (ValidationTarget.Account, LocalizationService.Current.Get(UiKeys.AccountSelectPrompt));
+                break;
+            case AddToListSourceMode.FromAccount when SelectedAccount is { Status.IsConnected: false }:
+                yield return (ValidationTarget.Account, LocalizationService.Current.Get(UiKeys.AccountNotSignedIn));
+                break;
+            case AddToListSourceMode.CaptureSource:
+                foreach (var failure in GetCaptureValidationFailures())
+                {
+                    yield return failure;
+                }
+                break;
+        }
     }
 
-    private (ValidationTarget Target, string Message)? GetCaptureValidationFailure()
+    private IEnumerable<(ValidationTarget Target, string Message)> GetCaptureValidationFailures()
     {
         if (string.IsNullOrWhiteSpace(CaptureLabel))
         {
-            return (ValidationTarget.CaptureName, LocalizationService.Current.Get(UiKeys.CaptureNameRequired));
+            yield return (ValidationTarget.CaptureName, LocalizationService.Current.Get(UiKeys.CaptureNameRequired));
         }
 
         if (SelectedCaptureProvider is null)
         {
-            return (ValidationTarget.CaptureType, LocalizationService.Current.Get(UiKeys.CaptureUnavailable));
+            yield return (ValidationTarget.CaptureType, LocalizationService.Current.Get(UiKeys.CaptureUnavailable));
         }
-
-        if (SelectedCaptureKind is null)
+        else if (SelectedCaptureKind is null)
         {
-            return (ValidationTarget.CaptureType, LocalizationService.Current.Get(TextKeys.CaptureSourceTypeRequired));
+            yield return (ValidationTarget.CaptureType, LocalizationService.Current.Get(TextKeys.CaptureSourceTypeRequired));
         }
 
         var destination = CaptureDestination.Trim();
         if (string.IsNullOrWhiteSpace(destination))
         {
-            return (ValidationTarget.CaptureDestination,
+            yield return (ValidationTarget.CaptureDestination,
                 LocalizationService.Current.Get(TextKeys.CaptureDestinationIsRequired));
         }
-
-        if (!Path.IsPathFullyQualified(destination))
+        else if (!Path.IsPathFullyQualified(destination))
         {
-            return (ValidationTarget.CaptureDestination,
+            yield return (ValidationTarget.CaptureDestination,
                 LocalizationService.Current.Get(TextKeys.CaptureDestinationNotAbsolute));
+        }
+
+        if (SelectedCaptureKind is not { } kind)
+        {
+            yield break;
         }
 
         var location = ResolveCaptureLocation();
         if (string.IsNullOrWhiteSpace(location))
         {
-            return (ValidationTarget.CaptureLocation,
+            yield return (ValidationTarget.CaptureLocation,
                 LocalizationService.Current.Get(TextKeys.CaptureSourceLocationRequired));
         }
-
-        if (SelectedCaptureKind is { UseDevicePicker: false, UseFilePicker: false } &&
+        else if (!kind.UseDevicePicker && !kind.UseFilePicker &&
             !Uri.TryCreate(location, UriKind.Absolute, out _))
         {
-            return (ValidationTarget.CaptureLocation,
+            yield return (ValidationTarget.CaptureLocation,
                 LocalizationService.Current.Get(TextKeys.CaptureSourceUrlInvalid));
         }
-
-        return null;
     }
 }

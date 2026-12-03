@@ -65,27 +65,46 @@ public partial class OptionsDialogViewModel
     [RelayCommand]
     private void ResetRequiredFieldRules() => SetRequiredFieldRules(null);
 
-    private bool ValidateRequiredFieldRules()
+    public void ValidateRequiredFieldType(RequiredFieldRuleRow row)
     {
-        var types = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var type = RequiredFieldRules.NormalizeFileType(row.FileType);
+        row.FileTypeValidationMessage = type is null || RequiredFieldRows.Any(other =>
+            other != row && string.Equals(type, RequiredFieldRules.NormalizeFileType(other.FileType),
+                StringComparison.OrdinalIgnoreCase))
+            ? LocalizationService.Current.Get(UiKeys.InvalidRequiredFieldType)
+            : null;
+    }
+
+    public void ValidateRequiredFieldNames(RequiredFieldRuleRow row) =>
+        row.FieldNamesValidationMessage =
+            SplitRequiredFieldNames(row.FieldNames).Any(field => !RequiredFieldRules.IsEditableField(field))
+                ? LocalizationService.Current.Get(UiKeys.InvalidRequiredFieldNames)
+                : null;
+
+    private void ClearRequiredFieldValidation()
+    {
+        RequiredFieldError = string.Empty;
+        foreach (var row in RequiredFieldRows)
+        {
+            row.FileTypeValidationMessage = null;
+            row.FieldNamesValidationMessage = null;
+        }
+    }
+
+    private RequiredFieldRuleRow? ValidateRequiredFieldRules()
+    {
+        foreach (var row in RequiredFieldRows)
+        {
+            ValidateRequiredFieldType(row);
+            ValidateRequiredFieldNames(row);
+        }
+
         var invalid = RequiredFieldRows.FirstOrDefault(row =>
-            RequiredFieldRules.NormalizeFileType(row.FileType) is not { } type || !types.Add(type) ||
-            SplitRequiredFieldNames(row.FieldNames).Any(field => !RequiredFieldRules.IsEditableField(field)));
-        if (invalid is null)
-        {
-            RequiredFieldError = string.Empty;
-            return true;
-        }
-
-        if (!FilteredSettingCategories.Any(category => category.Id == RequiredFieldsCategoryId))
-        {
-            SettingsSearchText = string.Empty;
-        }
-
-        SelectedSettingCategory = SettingCategories.First(category => category.Id == RequiredFieldsCategoryId);
-        SelectedRequiredFieldRow = invalid;
-        RequiredFieldError = LocalizationService.Current.Get(UiKeys.InvalidRequiredFields);
-        return false;
+            row.FileTypeValidationMessage is not null || row.FieldNamesValidationMessage is not null);
+        RequiredFieldError = invalid is null
+            ? string.Empty
+            : LocalizationService.Current.Get(UiKeys.InvalidRequiredFields);
+        return invalid;
     }
 
     private static IEnumerable<string> SplitRequiredFieldNames(string value) =>

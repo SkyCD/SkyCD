@@ -116,13 +116,18 @@ public class OptionsWindowLayoutTests
     }
 
     [Fact]
-    public void CustomPropertiesSection_AlertOnlyAppearsWhenValidationFails()
+    public void CustomPropertiesSection_ReservesRowForNameValidation()
     {
         var section = GetCustomPropertiesSection();
-        var alert = Assert.Single(section.Descendants(Avalonia + "Border"),
-            border => (string?)border.Attribute("IsVisible") == "{Binding ShowCustomPropertyAlert}");
+        AssertValidationRow(section, "NameValidationMessage");
+    }
 
-        Assert.Contains("CustomPropertyAlertMessage", alert.ToString(), StringComparison.Ordinal);
+    private static void AssertValidationRow(XElement host, string binding)
+    {
+        var message = Assert.Single(host.Descendants(Avalonia + "TextBlock"),
+            text => (string?)text.Attribute("Text") == $"{{Binding {binding}}}");
+        Assert.Equal("validation-message", (string?)message.Attribute("Classes"));
+        Assert.Null(message.Attribute("IsVisible"));
     }
 
     private static XElement GetCustomPropertiesSection()
@@ -264,13 +269,11 @@ public class OptionsWindowLayoutTests
         Assert.Null(list.Attribute("Height"));
         Assert.Equal("Auto", (string?)list.Attribute("ScrollViewer.VerticalScrollBarVisibility"));
 
-        // The divider above the MIME group and the alert below it keep their place.
+        // The divider stays above the MIME group.
         var divider = Assert.Single(section.Elements(Avalonia + "Border"),
             border => (string?)border.Attribute("Grid.Row") == "1");
         Assert.Equal("1", (string?)divider.Attribute("Height"));
-        var alert = Assert.Single(section.Elements(Avalonia + "Border"),
-            border => (string?)border.Attribute("IsVisible") == "{Binding ShowAiDescriptionAlert}");
-        Assert.Equal("3", (string?)alert.Attribute("Grid.Row"));
+        AssertValidationRow(list, "MimeTypeValidationMessage");
     }
 
     [Fact]
@@ -325,9 +328,7 @@ public class OptionsWindowLayoutTests
         Assert.Equal("ScanExclusionRulesList", (string?)rules.Attribute(Xaml2006 + "Name"));
         Assert.Equal("{Binding ScanExclusionRules}", (string?)rules.Attribute("ItemsSource"));
 
-        var alert = Assert.Single(section.Elements(Avalonia + "Border"),
-            border => (string?)border.Attribute("IsVisible") == "{Binding ShowScanAlert}");
-        Assert.Equal("2", (string?)alert.Attribute("Grid.Row"));
+        AssertValidationRow(rules, "PatternValidationMessage");
     }
 
     [Fact]

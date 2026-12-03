@@ -9,6 +9,8 @@ namespace SkyCD.Presentation.ViewModels;
 
 public partial class ScanExclusionRuleItemViewModel : ObservableObject
 {
+    [ObservableProperty] private string? patternValidationMessage;
+
     [ObservableProperty] private string pattern = string.Empty;
 
     [ObservableProperty] private int entryTypeIndex = (int)ScanEntryType.Both;

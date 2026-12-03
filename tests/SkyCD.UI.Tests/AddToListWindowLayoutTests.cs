@@ -1,3 +1,5 @@
+using Avalonia.Input.Raw;
+using Avalonia.Input;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -59,7 +61,6 @@ public sealed class AddToListWindowLayoutTests
     private const double WindowHeight = 492.0;
 
     // Width available to the right-hand column after the 8 px margin, the 89 px source column and the 8 px gap.
-    private const double ContentWidth = WindowWidth - 16 - 89 - 8;
 
     private sealed class FakeDriveProvider : IMediaDriveProvider
     {
@@ -149,27 +150,6 @@ public sealed class AddToListWindowLayoutTests
         Assert.Equal(WindowHeight, window.Height);
         Assert.Equal(WindowWidth, window.Bounds.Width);
         Assert.Equal(WindowHeight, window.Bounds.Height);
-    }
-
-    [AvaloniaFact]
-    public void FixedHeight_FitsEverySourceLayoutWithSlack()
-    {
-        var naturalHeights = new Dictionary<AddToListSourceMode, double>();
-        foreach (var mode in SourceModes)
-        {
-            naturalHeights[mode] = MeasureNaturalHeight(mode);
-        }
-
-        foreach (var (mode, height) in naturalHeights)
-        {
-            Assert.True(height <= WindowHeight,
-                $"{mode}: natural content height {height} does not fit the fixed {WindowHeight} px window.");
-        }
-
-        var tallest = SourceModes.OrderByDescending(mode => naturalHeights[mode]).First();
-        var measured = string.Join(", ", naturalHeights.Select(pair => $"{pair.Key}={pair.Value}"));
-        Assert.True(naturalHeights.Values.Max() <= WindowHeight - 18,
-            $"{tallest} leaves only {WindowHeight - naturalHeights.Values.Max()} px of slack ({measured}).");
     }
 
     [AvaloniaFact]
@@ -391,7 +371,16 @@ public sealed class AddToListWindowLayoutTests
         var ok = FindButton(fixture.Root, UiKeys.Ok);
 
         Assert.True(message.IsVisible);
+        Assert.True(string.IsNullOrEmpty(message.Text));
+        var emptyBounds = BoundsRelativeTo(message, fixture.Root);
+        Assert.True(emptyBounds.Height > 0);
+
+        Assert.True(host.Focus());
+        Assert.True(ok.Focus());
+        Dispatcher.UIThread.RunJobs();
+
         Assert.Equal(LocalizationService.Current.Get(TextKeys.AddressIsRequiredForInternetSource), message.Text);
+        Assert.Equal(emptyBounds, BoundsRelativeTo(message, fixture.Root));
 
         var hostBounds = BoundsRelativeTo(host, fixture.Root);
         var messageBounds = BoundsRelativeTo(message, fixture.Root);
@@ -403,30 +392,66 @@ public sealed class AddToListWindowLayoutTests
         Assert.True(messageBounds.Bottom <= okBounds.Top + 0.5,
             "the inline message must stay above the actions.");
 
+        Assert.True(host.Focus());
         fixture.ViewModel.InternetHost = "example.com";
         Dispatcher.UIThread.RunJobs();
-        Assert.False(message.IsVisible);
+        Assert.False(string.IsNullOrEmpty(message.Text));
+        Assert.True(ok.Focus());
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(string.IsNullOrEmpty(message.Text));
+        Assert.Equal(emptyBounds, BoundsRelativeTo(message, fixture.Root));
+    }
+
+    [AvaloniaFact]
+    public void SwitchingSourcesClearsErrorsAndEnterValidatesEveryFieldOnTheCurrentPage()
+    {
+        using var fixture = ShowWindow(AddToListSourceMode.Folder);
+        var vm = fixture.ViewModel;
+        var ok = FindButton(fixture.Root, UiKeys.Ok);
+
+        Assert.True(ok.Focus());
+        fixture.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotNull(vm.FolderPathValidationMessage);
+        Assert.False(vm.DialogAccepted);
+
+        vm.SelectSourceCommand.Execute(nameof(AddToListSourceMode.TitleOnly));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(vm.FolderPathValidationMessage);
+        Assert.Null(vm.MediaNameValidationMessage);
+
+        vm.SelectSourceCommand.Execute(nameof(AddToListSourceMode.Internet));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(vm.InternetAddressValidationMessage);
+        Assert.Null(vm.InternetCredentialsValidationMessage);
+        Assert.True(ok.Focus());
+        fixture.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.NotNull(vm.InternetAddressValidationMessage);
+        Assert.NotNull(vm.InternetCredentialsValidationMessage);
+        Assert.False(vm.DialogAccepted);
     }
 
     [AvaloniaTheory]
     [InlineData("en")]
     [InlineData("lt")]
-    public void TallestContent_LeavesRoomForLongLocalizedText(string cultureName)
+    public void InternetFormScrollsWhileTheActionsStayVisible(string cultureName)
     {
         var previousCulture = LocalizationService.Current.CurrentCulture;
         try
         {
             LocalizationService.Current.SetCulture(CultureInfo.GetCultureInfo(cultureName));
-            var tallestNatural = SourceModes.Max(MeasureNaturalHeight);
-            var slack = WindowHeight - tallestNatural;
+            using var fixture = ShowWindow(AddToListSourceMode.Internet);
+            var viewer = fixture.Window.FindControl<ScrollViewer>("SourceFieldsScrollViewer")!;
+            var ok = FindButton(fixture.Root, UiKeys.Ok);
+            var actionsBefore = BoundsRelativeTo(ok, fixture.Root);
+            Assert.True(viewer.Extent.Height > viewer.Viewport.Height);
 
-            // Six source types fill the fixed height, and the source fields scroll, so the guard is that the
-            // tallest layout still leaves room for one hint line that wraps one line longer.
-            var longestHint = LongestOf(UiKeys.TitleOnlyMediaHint, TextKeys.MediaNameIsRequiredForMediaSource, cultureName);
-            var oneExtraLine = MeasureWrappedText(longestHint) > 24 ? 14 : 0;
-
-            Assert.True(slack >= oneExtraLine,
-                $"{cultureName}: {slack} px of slack cannot host a wrapped hint line ({oneExtraLine} px).");
+            viewer.Offset = new Vector(0, viewer.Extent.Height - viewer.Viewport.Height);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(viewer.Offset.Y > 0);
+            Assert.Equal(actionsBefore, BoundsRelativeTo(ok, fixture.Root));
         }
         finally
         {
@@ -684,29 +709,6 @@ public sealed class AddToListWindowLayoutTests
         }
     }
 
-    private static double MeasureNaturalHeight(AddToListSourceMode mode)
-    {
-        var viewModel = new AddToListDialogViewModel(new FakeDriveProvider(), mode,
-            captureProviders: [new FakeCaptureProvider()]);
-        var window = new AddToListWindow
-        {
-            DataContext = viewModel,
-            Height = double.NaN,
-            SizeToContent = SizeToContent.Height,
-        };
-        try
-        {
-            window.Show();
-            Dispatcher.UIThread.RunJobs();
-            return window.Bounds.Height;
-        }
-        finally
-        {
-            window.Close();
-            viewModel.Dispose();
-        }
-    }
-
     [AvaloniaFact]
     public async Task SelectingACameraStartsPreviewWithoutAClick()
     {
@@ -780,17 +782,6 @@ public sealed class AddToListWindowLayoutTests
         var origin = visual.TranslatePoint(default, ancestor)!.Value;
         return new Rect(origin, visual.Bounds.Size);
     }
-
-    private static string LongestOf(string firstKey, string secondKey, string cultureName)
-    {
-        var culture = CultureInfo.GetCultureInfo(cultureName);
-        var first = LocalizationService.Current.Get(firstKey, culture);
-        var second = LocalizationService.Current.Get(secondKey, culture);
-        return first.Length >= second.Length ? first : second;
-    }
-
-    private static double MeasureWrappedText(string text)
-        => MeasureWrappedText(text, ContentWidth);
 
     private static double MeasureWrappedText(string text, double maxWidth)
     {

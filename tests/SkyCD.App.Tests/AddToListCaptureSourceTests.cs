@@ -112,6 +112,7 @@ public class AddToListCaptureSourceTests
 
         Assert.False(vm.CanConfirm);
         Assert.Equal(LocalizationService.Current.Get(TextKeys.CaptureDestinationNotAbsolute), vm.ValidationMessage);
+        vm.ValidateField(AddToListDialogViewModel.ValidationTarget.CaptureDestination);
         Assert.Equal(vm.ValidationMessage, vm.CaptureDestinationValidationMessage);
         Assert.Null(vm.CaptureLocationValidationMessage);
     }
@@ -123,6 +124,7 @@ public class AddToListCaptureSourceTests
 
         Assert.False(vm.CanConfirm);
         Assert.Equal(LocalizationService.Current.Get(TextKeys.CaptureSourceLocationRequired), vm.ValidationMessage);
+        vm.ValidateField(AddToListDialogViewModel.ValidationTarget.CaptureLocation);
         Assert.Equal(vm.ValidationMessage, vm.CaptureLocationValidationMessage);
         Assert.Null(vm.CaptureDestinationValidationMessage);
     }
@@ -134,6 +136,7 @@ public class AddToListCaptureSourceTests
 
         Assert.False(vm.CanConfirm);
         Assert.Equal(LocalizationService.Current.Get(TextKeys.CaptureSourceUrlInvalid), vm.ValidationMessage);
+        vm.ValidateField(AddToListDialogViewModel.ValidationTarget.CaptureLocation);
         Assert.Equal(vm.ValidationMessage, vm.CaptureLocationValidationMessage);
     }
 
@@ -209,6 +212,7 @@ public class AddToListCaptureSourceTests
         vm.CaptureLabel = "  ";
 
         Assert.False(vm.CanConfirm);
+        vm.ValidateField(AddToListDialogViewModel.ValidationTarget.CaptureName);
         Assert.Equal(LocalizationService.Current.Get(UiKeys.CaptureNameRequired), vm.CaptureNameValidationMessage);
     }
 

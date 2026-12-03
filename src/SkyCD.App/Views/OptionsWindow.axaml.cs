@@ -29,6 +29,75 @@ public partial class OptionsWindow : Window
     private readonly Dictionary<string, Control> settingPages = new(StringComparer.Ordinal);
     private readonly HashSet<Control> outlinedSettings = [];
 
+    private void OnMimeTypeLostFocus(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is OptionsDialogViewModel { IsAddingMimeType: true, ShowMimeTypesSection: true } vm)
+        {
+            vm.ValidateMimeType();
+        }
+    }
+
+    private void OnMimeExtensionsLostFocus(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is OptionsDialogViewModel { IsAddingMimeType: true, ShowMimeTypesSection: true } vm)
+        {
+            vm.ValidateMimeExtensions();
+        }
+    }
+
+    private void OnRequiredFieldTypeLostFocus(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is OptionsDialogViewModel { ShowRequiredFieldsSection: true } vm &&
+            sender is TextBox { DataContext: RequiredFieldRuleRow row })
+        {
+            vm.ValidateRequiredFieldType(row);
+        }
+    }
+
+    private void OnRequiredFieldNamesLostFocus(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is OptionsDialogViewModel { ShowRequiredFieldsSection: true } vm &&
+            sender is TextBox { DataContext: RequiredFieldRuleRow row })
+        {
+            vm.ValidateRequiredFieldNames(row);
+        }
+    }
+
+    private void OnOptionFieldLostFocus(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not OptionsDialogViewModel vm || sender is not Control control)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (DataContext != vm || !control.IsEffectivelyVisible || control.IsKeyboardFocusWithin)
+            {
+                return;
+            }
+
+            switch (control.DataContext)
+            {
+                case CustomPropertyItemViewModel row when vm.ShowCustomPropertiesSection:
+                    vm.ValidateCustomProperty(row);
+                    break;
+                case StatusVariantItemViewModel row when vm.ShowStatusesSection:
+                    vm.ValidateStatus(row);
+                    break;
+                case ScanExclusionRuleItemViewModel row when vm.ShowScanRulesSection:
+                    vm.ValidateScanRule(row);
+                    break;
+                case AiScanExclusionItemViewModel row when vm.ShowAiDescriptionSection:
+                    vm.ValidateAiScanExclusion(row);
+                    break;
+                case PluginRepositoryItemViewModel row when vm.IsPluginsSettingsCategorySelected:
+                    vm.ValidatePluginRepository(row);
+                    break;
+            }
+        });
+    }
+
     public OptionsWindow()
     {
         InitializeComponent();
@@ -165,7 +234,7 @@ public partial class OptionsWindow : Window
 
     private void OnPluginPathFieldLostFocus(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is OptionsDialogViewModel vm)
+        if (DataContext is OptionsDialogViewModel { IsPluginsSettingsCategorySelected: true } vm)
         {
             // Leaving the field commits the typed folder; typing itself never scans.
             vm.RescanPluginPathCommand.Execute(null);

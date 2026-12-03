@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:automation="using:Avalonia.Automation">
     <Style Selector="Window">
         <Setter Property="FontFamily" Value="{DynamicResource SkyFontFamily}" />
         <Setter Property="FontSize" Value="{DynamicResource SkyFontSecondary}" />
@@ -8,6 +9,13 @@
     <Style Selector="TextBlock">
         <Setter Property="FontFamily" Value="{DynamicResource SkyFontFamily}" />
         <Setter Property="FontSize" Value="{DynamicResource SkyFontSecondary}" />
+    </Style>
+    <Style Selector="TextBlock.validation-message">
+        <Setter Property="Height" Value="{DynamicResource SkyValidationMessageHeight}" />
+        <Setter Property="Foreground" Value="{DynamicResource SkyErrorForeground}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="AutomationProperties.LiveSetting" Value="{x:Static automation:AutomationLiveSetting.Polite}" />
     </Style>
     <Style Selector="Button">
         <Setter Property="FontFamily" Value="{DynamicResource SkyFontFamily}" />

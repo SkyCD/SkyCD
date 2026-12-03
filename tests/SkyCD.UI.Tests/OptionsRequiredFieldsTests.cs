@@ -1,5 +1,6 @@
 using System.Linq;
 using Avalonia.Controls;
+using Avalonia.Threading;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using SkyCD.App.Views;
@@ -28,6 +29,46 @@ public sealed class OptionsRequiredFieldsTests
 
             var rules = model.GetRequiredFieldRules();
             Assert.Equal(new[] { "Owner", "Notes" }, rules.Single(rule => rule.FileType == "*/*").Fields);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void RequiredFieldErrorFollowsFocusAndClearsWhenLeavingThePage()
+    {
+        using var model = new OptionsDialogViewModel(["English"]);
+        model.SetRequiredFieldRules(null);
+        model.RestoreSettingCategory("required-fields", 0);
+        var window = new OptionsWindow { DataContext = model };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var field = Assert.Single(window.GetVisualDescendants().OfType<TextBox>(),
+                box => box.IsEffectivelyVisible && box.Text == "Description");
+            var editor = Assert.IsType<StackPanel>(field.Parent);
+            var message = Assert.Single(editor.Children.OfType<TextBlock>());
+            var blankBounds = message.Bounds;
+            Assert.True(blankBounds.Height > 0);
+            Assert.True(field.Focus());
+            field.Text = "FullName";
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(string.IsNullOrEmpty(message.Text));
+
+            var nextField = Assert.Single(window.GetVisualDescendants().OfType<TextBox>(),
+                box => box.IsEffectivelyVisible && box.Text == "*/*");
+            Assert.True(nextField.Focus());
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(string.IsNullOrEmpty(message.Text));
+            Assert.Equal(blankBounds, message.Bounds);
+
+            model.RestoreSettingCategory("custom-properties", 0);
+            model.RestoreSettingCategory("required-fields", 0);
+            Dispatcher.UIThread.RunJobs();
+            Assert.All(model.RequiredFieldRows, row => Assert.Null(row.FieldNamesValidationMessage));
         }
         finally
         {
