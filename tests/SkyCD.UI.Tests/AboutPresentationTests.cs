@@ -81,7 +81,7 @@ public sealed class AboutPresentationTests
             Dispatcher.UIThread.RunJobs();
             var scroll = window.FindControl<ScrollViewer>("ThanksScroll")!;
             var cards = window.GetVisualDescendants().OfType<Border>().Where(card => card.Classes.Contains("ThanksCard")).ToArray();
-            Assert.Equal(4, cards.Length);
+            Assert.Equal(5, cards.Length);
             Assert.All(cards, card => Assert.True(card.Bounds.Width > 0 && card.Bounds.Height > 0));
             Assert.True(scroll.Extent.Height > scroll.Viewport.Height);
             scroll.Offset = new Vector(0, scroll.Extent.Height);
