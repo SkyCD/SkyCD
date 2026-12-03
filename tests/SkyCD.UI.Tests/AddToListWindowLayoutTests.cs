@@ -660,12 +660,12 @@ public sealed class AddToListWindowLayoutTests
     [AvaloniaFact]
     public void SelectingProtocolAddsTheFieldsFromItsConnector()
     {
-        var customConnector = new CustomFormConnector();
+        var customUi = new CustomConnectionUi();
         var registry = new RemoteCatalogProviderRegistry([
             RemoteCatalogProviderRegistry.Default.Get("ftp"),
             RemoteCatalogProviderRegistry.Default.Get("sftp"),
-            customConnector,
-        ]);
+            RemoteCatalogProviderRegistry.Default.Get("webdav"),
+        ], [new SkyCD.Plugin.InternetSource.Ftp.FtpInternetSource(), customUi]);
         using var fixture = ShowWindow(AddToListSourceMode.Internet, internetProviders: registry);
         var form = fixture.Root.GetVisualDescendants().OfType<RemoteConnectionForm>().Single();
         var host = form.FindControl<ContentControl>("ProtocolFields")!;
@@ -678,44 +678,32 @@ public sealed class AddToListWindowLayoutTests
         tls.SelectedIndex = (int)RemoteTlsMode.Implicit;
         Assert.Equal(RemoteTlsMode.Implicit, fixture.ViewModel.InternetCredentials.TlsMode);
 
-        fixture.ViewModel.InternetProtocol = customConnector.Scheme;
-        Assert.Same(customConnector.Form, host.Content);
-        Assert.Same(customConnector.Actions, actions.Content);
-        Assert.Same(fixture.ViewModel.InternetCredentials, customConnector.Form.DataContext);
+        fixture.ViewModel.InternetProtocol = "webdav";
+        Assert.Same(customUi.Form, host.Content);
+        Assert.Same(customUi.Actions, actions.Content);
+        Assert.Equal("webdav", customUi.Form.DataContext);
         Assert.Same(form, fixture.Root.GetVisualDescendants().OfType<RemoteConnectionForm>().Single());
 
         fixture.ViewModel.InternetProtocol = "ftp";
         Assert.IsType<SkyCD.Plugin.InternetSource.Ftp.Views.FtpConnectionFields>(host.Content);
-        Assert.NotSame(customConnector.Form, host.Content);
+        Assert.NotSame(customUi.Form, host.Content);
         Assert.IsType<RemoteConnectionCheck>(actions.Content);
 
         fixture.ViewModel.InternetProtocol = "sftp";
         Assert.Null(actions.Content);
     }
 
-    private sealed class CustomFormConnector : IRemoteCatalogConnector, IRemoteCatalogConnectionFieldsProvider, IRemoteCatalogConnectionActionsProvider
+    private sealed class CustomConnectionUi : IRemoteConnectionUiCapability
     {
-        private readonly IRemoteCatalogConnector transport = RemoteCatalogProviderRegistry.Default.Get("webdav");
-
+        public IReadOnlyCollection<string> Schemes { get; } = ["WEBDAV"];
         public TextBlock Form { get; } = new() { Text = "Custom connection settings" };
         public Button Actions { get; } = new() { Content = "Connector action" };
-        public Control CreateConnectionActions(AddToListDialogViewModel connection) => Actions;
-        public string Scheme => transport.Scheme;
-        public int DefaultPort => transport.DefaultPort;
-        public RemoteTlsMode DefaultTlsMode => transport.DefaultTlsMode;
-        public StringComparer PathComparer => transport.PathComparer;
-        public string NormalizePath(string? path) => transport.NormalizePath(path);
-        public bool CanConfirmCredentials(RemoteCredentials credentials) => transport.CanConfirmCredentials(credentials);
-        public (string Username, string Password) ResolveCredentials(RemoteCredentials credentials) =>
-            transport.ResolveCredentials(credentials);
-        public RemoteConnectionException ConnectionFailed(RemoteLocation location, Exception? cause = null, string? detail = null) =>
-            transport.ConnectionFailed(location, cause, detail);
-        public IRemoteCatalogSession Connect(RemoteLocation location, RemoteCredentials credentials, CancellationToken cancellationToken) =>
-            transport.Connect(location, credentials, cancellationToken);
 
-        public Control CreateConnectionFields(LoginDialogViewModel context)
+        public object CreateConnectionActions(RemoteConnectionUiContext context) => Actions;
+
+        public object CreateConnectionFields(RemoteConnectionUiContext context)
         {
-            Form.DataContext = context;
+            Form.DataContext = context.Scheme;
             return Form;
         }
     }

@@ -9,6 +9,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.Views;
+using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;
@@ -115,20 +116,19 @@ public partial class AddToListDialogViewModel
 
     public LoginDialogViewModel InternetCredentials { get; }
 
-    public Control? CreateInternetConnectionFields() =>
-        (InternetProviders.Find(InternetProtocol) as IRemoteCatalogConnectionFieldsProvider)
-            ?.CreateConnectionFields(InternetCredentials);
-
-    public Control? CreateInternetConnectionActions() =>
-        InternetProviders.Find(InternetProtocol) switch
-        {
-            IRemoteCatalogConnectionActionsProvider provider => provider.CreateConnectionActions(this),
-            ISftpHostKeyProvider or null => null,
-            _ => new RemoteConnectionCheck { DataContext = this },
-        };
+    public (Control? Fields, Control? Actions) CreateInternetConnectionUi()
+    {
+        var connector = InternetProviders.Find(InternetProtocol);
+        var context = new RemoteConnectionUiContext(InternetProtocol, InternetCredentials,
+            () => connector is ISftpHostKeyProvider or null ? null : new RemoteConnectionCheck { DataContext = this });
+        var plugin = InternetProviders.FindUi(InternetProtocol);
+        return plugin is null
+            ? (null, context.CreateStandardAction() as Control)
+            : (plugin.CreateConnectionFields(context) as Control, plugin.CreateConnectionActions(context) as Control);
+    }
 
     public bool UsesBuiltInTlsFields => InternetCredentials.IsFtp &&
-        InternetProviders.Find(InternetProtocol) is not IRemoteCatalogConnectionFieldsProvider;
+        InternetProviders.FindUi(InternetProtocol) is null;
 
     [ObservableProperty] private string internetProtocol;
 

@@ -16,6 +16,7 @@
 13. Prefer custom exception types over generic exceptions where practical. Custom exceptions must keep predefined message templates, allow only parameter differences, and be defined one class per file.
 14. When the user asks for a fix, look for an existing GitHub issue. If none covers the fix, create one before implementing the fix.
 15. Upload screenshots and other reference files directly as attachments to the GitHub issue or an issue comment. Do not create a branch, commit the files, or open a PR just to attach them.
+16. Route contracts and data shared between the SkyCD app and plugins through the published `SkyCD.SDK`. Define plugin-facing interfaces, callbacks, and data types in the SDK. Keep host implementation details, including discovery, in the app. Apply this rule to bundled plugins as well because they may move to separate repositories. A plugin-facing contract must be usable without referencing `SkyCD.Presentation` or another host implementation assembly. Keep code that only the app uses in the app, and code that only a plugin uses in that plugin.
 
 ## Project Structure (SkyCD)
 - `src/`: active v3 application code.

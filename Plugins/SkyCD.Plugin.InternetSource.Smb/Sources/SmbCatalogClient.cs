@@ -8,10 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Presentation.Operations;
 
-using Avalonia.Controls;
 using SkyCD.Presentation.Scanning;
-using SkyCD.Presentation.ViewModels;
-using SkyCD.Presentation.Views;
 
 namespace SkyCD.Plugin.InternetSource.Smb.Sources;
 
@@ -25,7 +22,7 @@ namespace SkyCD.Plugin.InternetSource.Smb.Sources;
 /// <see cref="RemotePlatformNotSupportedException"/>. Read-only: uploads, moves and deletes
 /// are out of scope.
 /// </summary>
-public sealed class SmbCatalogConnector : IRemoteCatalogConnector, IRemoteCatalogConnectionActionsProvider
+public sealed class SmbCatalogConnector : IRemoteCatalogConnector
 {
     private readonly IScanFileSystem fileSystem;
     private readonly Func<bool> isPlatformSupported;
@@ -55,9 +52,6 @@ public sealed class SmbCatalogConnector : IRemoteCatalogConnector, IRemoteCatalo
         this.isPlatformSupported = isPlatformSupported ?? throw new ArgumentNullException(nameof(isPlatformSupported));
         this.networkShares = networkShares ?? new WindowsSmbNetworkShare();
     }
-
-    public Control CreateConnectionActions(AddToListDialogViewModel connection) =>
-        new RemoteConnectionCheck { DataContext = connection };
 
     public string Scheme => "smb";
 

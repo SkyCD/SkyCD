@@ -1,9 +1,9 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
-             xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
+             xmlns:sdk="clr-namespace:SkyCD.SDK.Capabilities.Sources;assembly=SkyCD.SDK"
              x:Class="SkyCD.Plugin.InternetSource.Ftp.Views.FtpConnectionFields"
-             x:DataType="vm:LoginDialogViewModel"
+             x:DataType="sdk:IRemoteConnectionTlsSettings"
              x:CompileBindings="True">
     <Grid ColumnSpacing="{DynamicResource SkySpaceSm}">
         <Grid.ColumnDefinitions>

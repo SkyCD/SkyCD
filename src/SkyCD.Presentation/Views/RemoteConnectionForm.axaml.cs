@@ -59,8 +59,9 @@ public partial class RemoteConnectionForm : UserControl
 
     private void RefreshProtocolControls()
     {
-        ProtocolFields.Content = viewModel?.CreateInternetConnectionFields();
-        ProtocolActions.Content = viewModel?.CreateInternetConnectionActions();
+        var (fields, actions) = viewModel?.CreateInternetConnectionUi() ?? (null, null);
+        ProtocolFields.Content = fields;
+        ProtocolActions.Content = actions;
     }
 
     private void OnValidationFieldLostFocus(object? sender, RoutedEventArgs e)
