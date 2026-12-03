@@ -140,14 +140,17 @@ public sealed class PluginServiceRegistrator
         discoveredPlugins.AddRange(plugins.Where(static plugin => plugin is not null));
         discoveredPlugins.RegisterPluginServices(registrator);
 
-        var mediaManager = new MediaExtensionManager(plugins.SelectMany(plugin =>
-            plugin.Capabilities.Select(capability => new MediaProvider(plugin.Id, plugin.Version.ToString(), capability))),
-            settingsSource: configurationStore is null ? null : configurationStore.GetSettings);
-        registrator.RegisterInstance(mediaManager, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+        registrator.RegisterDelegate<MediaExtensionManager>(resolver => new MediaExtensionManager(
+                plugins.SelectMany(plugin => plugin.Capabilities
+                    .Select(capability => new MediaProvider(plugin.Id, plugin.Version.ToString(), capability))),
+                settingsSource: configurationStore is null ? null : configurationStore.GetSettings,
+                logger: resolver.Resolve<ILogger<MediaExtensionManager>>(IfUnresolved.ReturnDefault)),
+            Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
-        registrator.RegisterInstance(new IndexWorkItemSequence(mediaManager, plugins.SelectMany(plugin =>
-                plugin.Capabilities.OfType<IIndexWorkItemProvider>())),
-            ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+        registrator.RegisterDelegate<IndexWorkItemSequence>(resolver => new IndexWorkItemSequence(
+                resolver.Resolve<MediaExtensionManager>(),
+                plugins.SelectMany(plugin => plugin.Capabilities.OfType<IIndexWorkItemProvider>())),
+            Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         registrator.RegisterInstance(new DescriptionExtensionManager(plugins.SelectMany(plugin =>
             plugin.Capabilities.OfType<IDescriptionGeneratorCapability>())),

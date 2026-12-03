@@ -919,6 +919,7 @@
       "skycd.plugin.host": {
         "type": "Project",
         "dependencies": {
+          "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.7, 3.0.0-alpha.7]"
         }
       },
