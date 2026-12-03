@@ -57,6 +57,23 @@ public sealed class TagDefinitionUndoTests : IDisposable
     private static IReadOnlyList<string> Assigned(CatalogTagService service, string entryId) =>
         service.GetEntryTagIds(entryId);
 
+    private static void AddProperty(CatalogDocumentRepository catalog, string id, string key, object? value)
+    {
+        var entry = catalog.Get(id)!;
+        catalog.Save(id, new CatalogDocument
+        {
+            Id = entry.Id,
+            Name = entry.Name,
+            ParentId = entry.ParentId,
+            Type = entry.Type,
+            Size = entry.Size,
+            ChildrenCount = entry.ChildrenCount,
+            ContentsState = entry.ContentsState,
+            Status = entry.Status,
+            Properties = new PropertiesCollection(entry.Properties) { [key] = value }
+        });
+    }
+
     [Fact]
     public async System.Threading.Tasks.Task CreateTag_UndoRemovesAndRedoRestores()
     {
@@ -151,6 +168,78 @@ public sealed class TagDefinitionUndoTests : IDisposable
         Assert.Null(stack.Tags.Get(source.Id));
         Assert.Equal([target.Id], Assigned(stack.Service, "e1"));
         Assert.Equal([target.Id], Assigned(stack.Service, "e2"));
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task CreateTag_UndoStripsLegacyJsonAssignmentsAndKeepsOtherProperties()
+    {
+        using var stack = new Stack();
+        var tag = stack.Service.CreateTag("Blue");
+        SeedEntry(stack.Catalog, "e1");
+        AddProperty(stack.Catalog, "e1", "Tags", $"[{System.Text.Json.JsonSerializer.Serialize(tag.Id)}]");
+        AddProperty(stack.Catalog, "e1", "Comment", "keep");
+
+        stack.Undo.RecordTagCreated(stack.Tags, stack.Catalog, tag.Id, tag.Name);
+
+        await stack.Undo.UndoAsync();
+        Assert.Empty(Assigned(stack.Service, "e1"));
+        Assert.Equal("keep", stack.Catalog.Get("e1")!.Properties["Comment"]);
+
+        await stack.Undo.RedoAsync();
+        Assert.Equal("Blue", stack.Tags.Get(tag.Id)?.Name);
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task DeleteTag_UndoRestoresExactAssignmentsAndKeepsOtherProperties()
+    {
+        using var stack = new Stack();
+        SeedEntry(stack.Catalog, "e1");
+        var kept = stack.Service.CreateTag("Kept");
+        var doomed = stack.Service.CreateTag("Doomed");
+        stack.Service.AssignTags(["e1"], [kept.Id, doomed.Id]);
+        AddProperty(stack.Catalog, "e1", "Comment", "keep");
+        var affected = new Dictionary<string, IReadOnlyList<string>>
+        {
+            ["e1"] = Assigned(stack.Service, "e1")
+        };
+
+        stack.Service.DeleteTag(doomed.Id);
+        stack.Undo.RecordTagDeleted(stack.Catalog, stack.Tags, doomed.Id, doomed.Name, affected);
+
+        await stack.Undo.UndoAsync();
+        Assert.Equal(affected["e1"], Assigned(stack.Service, "e1"));
+        Assert.Equal("keep", stack.Catalog.Get("e1")!.Properties["Comment"]);
+
+        await stack.Undo.RedoAsync();
+        Assert.Equal([kept.Id], Assigned(stack.Service, "e1"));
+        Assert.Equal("keep", stack.Catalog.Get("e1")!.Properties["Comment"]);
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task MergeTags_UndoRestoresExactAssignmentsAndKeepsOtherProperties()
+    {
+        using var stack = new Stack();
+        SeedEntry(stack.Catalog, "e1");
+        var source = stack.Service.CreateTag("Source");
+        var target = stack.Service.CreateTag("Target");
+        var other = stack.Service.CreateTag("Other");
+        stack.Service.AssignTags(["e1"], [source.Id, target.Id, other.Id]);
+        AddProperty(stack.Catalog, "e1", "Comment", "keep");
+        var affected = new Dictionary<string, IReadOnlyList<string>>
+        {
+            ["e1"] = Assigned(stack.Service, "e1")
+        };
+
+        stack.Service.MergeTags(source.Id, target.Id);
+        stack.Undo.RecordTagsMerged(stack.Catalog, stack.Tags, source.Id, source.Name, target.Id, affected);
+
+        await stack.Undo.UndoAsync();
+        Assert.Equal(affected["e1"], Assigned(stack.Service, "e1"));
+        Assert.Equal("keep", stack.Catalog.Get("e1")!.Properties["Comment"]);
+
+        await stack.Undo.RedoAsync();
+        Assert.Equal([other.Id, target.Id], Assigned(stack.Service, "e1"));
+        Assert.Equal("keep", stack.Catalog.Get("e1")!.Properties["Comment"]);
     }
 }
 
