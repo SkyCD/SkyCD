@@ -663,33 +663,43 @@ public sealed class AddToListWindowLayoutTests
         var customConnector = new CustomFormConnector();
         var registry = new RemoteCatalogProviderRegistry([
             RemoteCatalogProviderRegistry.Default.Get("ftp"),
+            RemoteCatalogProviderRegistry.Default.Get("sftp"),
             customConnector,
         ]);
         using var fixture = ShowWindow(AddToListSourceMode.Internet, internetProviders: registry);
         var form = fixture.Root.GetVisualDescendants().OfType<RemoteConnectionForm>().Single();
         var host = form.FindControl<ContentControl>("ProtocolFields")!;
+        var actions = form.FindControl<ContentControl>("ProtocolActions")!;
 
         fixture.ViewModel.InternetProtocol = "ftp";
         var ftpFields = Assert.IsType<SkyCD.Plugin.InternetSource.Ftp.Views.FtpConnectionFields>(host.Content);
+        Assert.IsType<RemoteConnectionCheck>(actions.Content);
         var tls = ftpFields.GetLogicalDescendants().OfType<ComboBox>().Single();
         tls.SelectedIndex = (int)RemoteTlsMode.Implicit;
         Assert.Equal(RemoteTlsMode.Implicit, fixture.ViewModel.InternetCredentials.TlsMode);
 
         fixture.ViewModel.InternetProtocol = customConnector.Scheme;
         Assert.Same(customConnector.Form, host.Content);
+        Assert.Same(customConnector.Actions, actions.Content);
         Assert.Same(fixture.ViewModel.InternetCredentials, customConnector.Form.DataContext);
         Assert.Same(form, fixture.Root.GetVisualDescendants().OfType<RemoteConnectionForm>().Single());
 
         fixture.ViewModel.InternetProtocol = "ftp";
         Assert.IsType<SkyCD.Plugin.InternetSource.Ftp.Views.FtpConnectionFields>(host.Content);
         Assert.NotSame(customConnector.Form, host.Content);
+        Assert.IsType<RemoteConnectionCheck>(actions.Content);
+
+        fixture.ViewModel.InternetProtocol = "sftp";
+        Assert.Null(actions.Content);
     }
 
-    private sealed class CustomFormConnector : IRemoteCatalogConnector, IRemoteCatalogConnectionFieldsProvider
+    private sealed class CustomFormConnector : IRemoteCatalogConnector, IRemoteCatalogConnectionFieldsProvider, IRemoteCatalogConnectionActionsProvider
     {
         private readonly IRemoteCatalogConnector transport = RemoteCatalogProviderRegistry.Default.Get("webdav");
 
         public TextBlock Form { get; } = new() { Text = "Custom connection settings" };
+        public Button Actions { get; } = new() { Content = "Connector action" };
+        public Control CreateConnectionActions(AddToListDialogViewModel connection) => Actions;
         public string Scheme => transport.Scheme;
         public int DefaultPort => transport.DefaultPort;
         public RemoteTlsMode DefaultTlsMode => transport.DefaultTlsMode;

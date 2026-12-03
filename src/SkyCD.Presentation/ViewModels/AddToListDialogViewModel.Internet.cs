@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Presentation.Scanning;
+using SkyCD.Presentation.Views;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;
@@ -117,6 +118,14 @@ public partial class AddToListDialogViewModel
     public Control? CreateInternetConnectionFields() =>
         (InternetProviders.Find(InternetProtocol) as IRemoteCatalogConnectionFieldsProvider)
             ?.CreateConnectionFields(InternetCredentials);
+
+    public Control? CreateInternetConnectionActions() =>
+        InternetProviders.Find(InternetProtocol) switch
+        {
+            IRemoteCatalogConnectionActionsProvider provider => provider.CreateConnectionActions(this),
+            ISftpHostKeyProvider or null => null,
+            _ => new RemoteConnectionCheck { DataContext = this },
+        };
 
     public bool UsesBuiltInTlsFields => InternetCredentials.IsFtp &&
         InternetProviders.Find(InternetProtocol) is not IRemoteCatalogConnectionFieldsProvider;
@@ -295,7 +304,7 @@ public partial class AddToListDialogViewModel
     }
 
     private bool CanCheckInternetConnection() =>
-        IsSourceInternet && InternetProtocol != "sftp";
+        IsSourceInternet;
 
     [RelayCommand(CanExecute = nameof(CanCheckInternetConnection))]
     private async Task CheckInternetConnectionAsync(CancellationToken cancellationToken)

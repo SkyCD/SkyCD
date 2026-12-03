@@ -46,15 +46,21 @@ public partial class RemoteConnectionForm : UserControl
             viewModel.PropertyChanged += OnViewModelPropertyChanged;
         }
 
-        ProtocolFields.Content = viewModel?.CreateInternetConnectionFields();
+        RefreshProtocolControls();
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(AddToListDialogViewModel.InternetProtocol))
         {
-            ProtocolFields.Content = viewModel?.CreateInternetConnectionFields();
+            RefreshProtocolControls();
         }
+    }
+
+    private void RefreshProtocolControls()
+    {
+        ProtocolFields.Content = viewModel?.CreateInternetConnectionFields();
+        ProtocolActions.Content = viewModel?.CreateInternetConnectionActions();
     }
 
     private void OnValidationFieldLostFocus(object? sender, RoutedEventArgs e)
