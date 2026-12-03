@@ -410,6 +410,37 @@ public sealed class SplitLegacyPathCaseCollisionTests
     [InlineData("legacy-scd", ".scd")]
     [InlineData("legacy-cscd", ".cscd")]
     [InlineData("legacy-scd-binary", ".scd")]
+    public async Task SplitOmitsFileFolderConflictWhenUnknownSizeFileReopensAsFolder(
+        string formatId, string extension)
+    {
+        using var workspace = new TestWorkspace();
+        using var catalog = await CreateCatalog(workspace, [
+            new CatalogDocument { Id = "item", Name = "branch", Size = -1 },
+            new CatalogDocument { Id = "child", Name = "child", ParentId = "directory", Size = 48 },
+            new CatalogDocument { Id = "directory", Name = "branch", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "other", Name = "other", Size = 96 }
+        ]);
+
+        var planner = new SplitPlanner(catalog.SaveHost);
+        var result = await planner.SplitAsync(catalog.Entries,
+            Request(workspace.GetPath("together"), formatId, extension, 2), preview =>
+            {
+                Assert.DoesNotContain(preview.FormatLosses, item => item.Name == FileFolderLoss);
+                return Task.FromResult(true);
+            });
+        Assert.Equal(2, result.Parts.Count);
+        var opened = await new CatalogLoadService(catalog.Formats).LoadAsync(result.Parts[0].Path,
+            (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>(_ => { }));
+        var child = Assert.Single(opened, entry => entry.Name == "child");
+        var parent = Assert.Single(opened, entry => entry.Id == child.ParentId);
+        Assert.Equal("branch", parent.Name);
+        Assert.Equal(CatalogDocumentType.Folder, parent.Type);
+    }
+
+    [Theory]
+    [InlineData("legacy-scd", ".scd")]
+    [InlineData("legacy-cscd", ".cscd")]
+    [InlineData("legacy-scd-binary", ".scd")]
     public async Task HttpsPathsAndCollisionWarningsFollowTheActualSplitParts(string formatId, string extension)
     {
         const string firstParent = "https://example.test/branch//?mode=a#first";
