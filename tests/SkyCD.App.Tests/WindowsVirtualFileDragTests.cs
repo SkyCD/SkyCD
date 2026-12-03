@@ -65,9 +65,11 @@ public sealed class WindowsVirtualFileDragTests
         var pointer = drag.DownloadFile();
         try
         {
-            var stream = Assert.IsAssignableFrom<IStream>(Marshal.GetObjectForIUnknown(pointer));
+            var wrapper = Marshal.GetObjectForIUnknown(pointer);
             try
             {
+                // A native COM wrapper queries interfaces on a cast. Its managed runtime type is __ComObject.
+                var stream = (IStream)wrapper;
                 stream.Stat(out var stat, 1);
                 Assert.Equal(expected.Length, stat.cbSize);
                 var actual = new byte[expected.Length];
@@ -76,7 +78,7 @@ public sealed class WindowsVirtualFileDragTests
             }
             finally
             {
-                Marshal.FinalReleaseComObject(stream);
+                Marshal.FinalReleaseComObject(wrapper);
             }
         }
         finally
