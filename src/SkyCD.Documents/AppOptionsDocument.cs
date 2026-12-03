@@ -57,6 +57,12 @@ public sealed class AppOptionsDocument
     /// <summary>Stable key of the About window tab selected last; <c>null</c> means the default tab.</summary>
     public string? AboutTabKey { get; set; }
 
+    public string? AddToListPage { get; set; }
+    public string? AddToListInternetProtocol { get; set; }
+    public string? AddToListInternetAccount { get; set; }
+    public string? AddToListCaptureProvider { get; set; }
+    public string? AddToListCaptureKind { get; set; }
+
     public int AppStartCount { get; set; }
 
     public string LastOpenedCatalogPath { get; set; } = string.Empty;
