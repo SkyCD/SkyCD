@@ -98,6 +98,9 @@ public sealed class CatalogEntryMerger
                         ? effectiveState
                         : existing.ContentsState,
                     Status = preserveUserMetadata ? (existing.Status ?? staged.Status) : staged.Status,
+                    UnresolvedAscdStatus = preserveUserMetadata
+                        ? existing.UnresolvedAscdStatus ?? staged.UnresolvedAscdStatus
+                        : staged.UnresolvedAscdStatus,
                     Properties = props
                 };
 
@@ -127,6 +130,7 @@ public sealed class CatalogEntryMerger
                     ChildrenCount = staged.ChildrenCount,
                     ContentsState = effectiveState,
                     Status = staged.Status,
+                    UnresolvedAscdStatus = staged.UnresolvedAscdStatus,
                     Properties = props
                 };
 

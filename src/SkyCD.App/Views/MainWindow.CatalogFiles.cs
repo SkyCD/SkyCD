@@ -500,7 +500,10 @@ public partial class MainWindow
                     () => new CatalogLoadService(window.fileFormatManager).LoadWithFormatAsync(localPath, (payload, formatId, importProgress) =>
                     {
                         var entries = ExtractCatalogEntriesForFormat(payload, formatId,
-                            () => nativeJsonPropertyFallbackCount++);
+                            () => nativeJsonPropertyFallbackCount++,
+                            formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase)
+                                ? window.statusVariantRepository.GetOrdered()
+                                : null);
                         var tagDefinitions = ExtractTagDefinitions(payload);
                         var locationDefinitions = CatalogLocationDefinitionRestoreService.Extract(payload);
                         DatabaseGate.InBatch(window.catalogRepository.Collection.Database, () =>

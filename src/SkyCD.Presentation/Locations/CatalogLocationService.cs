@@ -459,6 +459,7 @@ public sealed class CatalogLocationService(
             ChildrenCount = entry.ChildrenCount,
             ContentsState = entry.ContentsState,
             Status = entry.Status,
+            UnresolvedAscdStatus = entry.UnresolvedAscdStatus,
             Properties = properties
         });
     }

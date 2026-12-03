@@ -98,3 +98,6 @@ AI-generated commits should not include the 'Co-Authored-By' line unless explici
 ## Plugin Discovery Rule
 - Do not add or rely on `plugin.json` for plugin discovery.
 - Plugin identity, metadata, and capabilities must be resolved from assembly data and implemented capability types.
+
+## Internal File Format Properties
+- Name new SkyCD-owned internal file format properties with the `skycd.` prefix followed by lower snake case, for example `skycd.status_name`. Keep them separate from user-defined properties and retain read compatibility with existing files.

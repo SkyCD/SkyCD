@@ -104,6 +104,7 @@ namespace SkyCD.Presentation.UndoRedo.Actions
                 ChildrenCount = entry.ChildrenCount,
                 ContentsState = entry.ContentsState,
                 Status = entry.Status,
+                UnresolvedAscdStatus = entry.UnresolvedAscdStatus,
                 Properties = new PropertiesCollection(entry.Properties)
                 {
                     ["Tags"] = tagIds.ToList()

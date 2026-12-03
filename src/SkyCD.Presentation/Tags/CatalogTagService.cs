@@ -377,6 +377,7 @@ public sealed class CatalogTagService(
             ChildrenCount = entry.ChildrenCount,
             ContentsState = entry.ContentsState,
             Status = entry.Status,
+            UnresolvedAscdStatus = entry.UnresolvedAscdStatus,
             Properties = properties
         });
     }
