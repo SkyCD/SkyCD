@@ -286,7 +286,10 @@ public sealed class InternetSourceRefreshService(
         var traversal = NetworkTraversal();
         var options = new RemoteScanOptions(address, credentials.Username, credentials.Password, anonymous,
             folder.Name, folder.ParentId, folder.Properties.ContainsKey("URL"), traversal,
-            credentials.AuthMethod, credentials.KeyFilePath, credentials.KeyFilePassphrase, credentials.Domain);
+            credentials.AuthMethod, credentials.KeyFilePath, credentials.KeyFilePassphrase, credentials.Domain)
+        {
+            PreserveFileTransferPaths = true,
+        };
         var scanner = new RemoteCatalogScanner(ServiceProvider.Resolve<IMediaTargetMetadataProvider>());
         var result = await Task.Run(() => scanner.ScanDetailed(options, cancellationToken: cancellationToken), cancellationToken);
         if (result.Statistics.Failed > 0)
