@@ -148,7 +148,12 @@ public sealed class OptionsContributedPageLayoutTests
         var window = new Window { Width = 430, Height = 440, Content = view };
         try
         {
+            contacts.ContactName = string.Empty;
+            contacts.SaveContactCommand.Execute(null);
+            Assert.Equal(LocalizationService.Current.Get(LoansKeys.ContactNameRequired),
+                contacts.ContactNameValidationMessage);
             contacts.ContactName = contactName;
+            Assert.Null(contacts.ContactNameValidationMessage);
             contacts.SaveContactCommand.Execute(null);
             Assert.Empty(contacts.Error);
             window.Show();

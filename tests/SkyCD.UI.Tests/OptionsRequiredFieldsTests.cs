@@ -46,13 +46,13 @@ public sealed class OptionsRequiredFieldsTests
         window.Show();
         try
         {
-            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
             var field = Assert.Single(window.GetVisualDescendants().OfType<TextBox>(),
                 box => box.IsEffectivelyVisible && box.Text == "Description");
             var editor = Assert.IsType<StackPanel>(field.Parent);
-            var message = Assert.Single(editor.Children.OfType<TextBlock>());
-            var blankBounds = message.Bounds;
-            Assert.True(blankBounds.Height > 0);
+            var callout = Assert.Single(editor.Children.OfType<Border>());
+            var message = Assert.IsType<TextBlock>(callout.Child);
+            Assert.False(callout.IsVisible);
             Assert.True(field.Focus());
             field.Text = "FullName";
             Dispatcher.UIThread.RunJobs();
@@ -63,7 +63,8 @@ public sealed class OptionsRequiredFieldsTests
             Assert.True(nextField.Focus());
             Dispatcher.UIThread.RunJobs();
             Assert.False(string.IsNullOrEmpty(message.Text));
-            Assert.Equal(blankBounds, message.Bounds);
+            Assert.True(callout.IsVisible);
+            Assert.Contains("invalid", field.Classes);
 
             model.RestoreSettingCategory("custom-properties", 0);
             model.RestoreSettingCategory("required-fields", 0);

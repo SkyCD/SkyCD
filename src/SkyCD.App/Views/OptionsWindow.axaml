@@ -1,4 +1,5 @@
 <Window xmlns="https://github.com/avaloniaui"
+        xmlns:avaloniaConverters="using:Avalonia.Data.Converters"
         xmlns:sg="clr-namespace:SkyCD.UI.Controls.Grids;assembly=SkyCD.UI"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
@@ -777,12 +778,15 @@
                                    TextWrapping="Wrap" />
                     </StackPanel>
 
-                    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="{DynamicResource SkySpaceSm}"
+                    <Grid RowDefinitions="Auto,Auto,*"
                           IsVisible="{Binding ShowPluginSettingsSection}">
                         <ProgressBar IsIndeterminate="True" Height="3"
+                                     Margin="{DynamicResource SkyGapBottomSm}"
                                      IsVisible="{Binding SelectedPluginPage.IsLoading}" />
-                        <TextBlock Grid.Row="1" Text="{Binding SelectedPluginPage.Error}"
-                                   IsVisible="{Binding SelectedPluginPage.HasError}" TextWrapping="Wrap" />
+                        <Border Grid.Row="1" Classes="validation-callout" HorizontalAlignment="Stretch"
+                                Margin="{DynamicResource SkyGapBottomSm}" IsVisible="{Binding SelectedPluginPage.HasError}">
+                            <TextBlock Classes="validation-message" Text="{Binding SelectedPluginPage.Error}" />
+                        </Border>
                         <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled"
                                       VerticalScrollBarVisibility="{Binding SelectedPluginPage.HostVerticalScrollBarVisibility, FallbackValue=Auto}">
                             <ContentControl Content="{Binding SelectedPluginPage.Content}"
@@ -907,6 +911,7 @@
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceXs}">
                                 <TextBox Text="{Binding PluginPath, UpdateSourceTrigger=PropertyChanged}"
                                          LostFocus="OnPluginPathFieldLostFocus"
+                                         Classes.invalid="{Binding HasPluginPathHint}"
                                          AutomationProperties.HelpText="{Binding PluginPathHint}"
                                          AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PluginPath}}">
                                     <TextBox.KeyBindings>
@@ -917,7 +922,9 @@
                                         Content="{i18n:Translate {x:Static i18n:UiKeys.Browse}}"
                                         Command="{Binding BrowsePluginPathCommand}" />
                             </Grid>
-                            <TextBlock Classes="validation-message" Text="{Binding PluginPathHint}" />
+                            <Border Classes="validation-callout" IsVisible="{Binding HasPluginPathHint}">
+                                <TextBlock Classes="validation-message" Text="{Binding PluginPathHint}" />
+                            </Border>
                             <TextBlock Classes="caption"
                                        IsVisible="{Binding ShowPluginScanCount}"
                                        Text="{Binding InfoMessage}"
@@ -1135,7 +1142,9 @@
                                                         </DataTemplate>
                                                     </multiSelect:MultiSelectDropdown.ItemTileTemplate>
                                                 </multiSelect:MultiSelectDropdown>
-                                                <TextBlock Classes="validation-message" Text="{Binding IconGlyphValidationMessage}" />
+                                                <Border Classes="validation-callout" IsVisible="{Binding IconGlyphValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
+                                                    <TextBlock Classes="validation-message" Text="{Binding IconGlyphValidationMessage}" />
+                                                </Border>
                                             </StackPanel>
                                         </Border>
                                         <Border Grid.Column="2" Classes="grid-cell editor">
@@ -1181,22 +1190,28 @@
                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AddMimeType}}" />
                             </StackPanel>
                         </Grid>
-                        <StackPanel Grid.Row="1" IsVisible="{Binding IsAddingMimeType}" Spacing="{DynamicResource SkySpaceXs}">
+                        <StackPanel Grid.Row="1" IsVisible="{Binding IsAddingMimeType}" Spacing="{DynamicResource SkySpaceSm}">
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                                 <StackPanel>
                                     <TextBox Text="{Binding NewMimeType}" PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.MimeType}}"
                                              AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.MimeType}}"
+                                             Classes.invalid="{Binding MimeTypeValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                              AutomationProperties.HelpText="{Binding MimeTypeValidationMessage}"
                                              LostFocus="OnMimeTypeLostFocus" />
-                                    <TextBlock Classes="validation-message" Text="{Binding MimeTypeValidationMessage}" />
+                                    <Border Classes="validation-callout" IsVisible="{Binding MimeTypeValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
+                                        <TextBlock Classes="validation-message" Text="{Binding MimeTypeValidationMessage}" />
+                                    </Border>
                                 </StackPanel>
                                 <StackPanel Grid.Column="1">
                                     <TextBox Text="{Binding NewMimeExtensions}"
                                              PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.FileExtensions}}"
                                              AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.FileExtensions}}"
+                                             Classes.invalid="{Binding MimeExtensionsValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                              AutomationProperties.HelpText="{Binding MimeExtensionsValidationMessage}"
                                              LostFocus="OnMimeExtensionsLostFocus" />
-                                    <TextBlock Classes="validation-message" Text="{Binding MimeExtensionsValidationMessage}" />
+                                    <Border Classes="validation-callout" IsVisible="{Binding MimeExtensionsValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
+                                        <TextBlock Classes="validation-message" Text="{Binding MimeExtensionsValidationMessage}" />
+                                    </Border>
                                 </StackPanel>
                             </Grid>
                             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceXs}">
@@ -1290,9 +1305,12 @@
                                             <StackPanel>
                                                 <TextBox Classes="grid-editor" Text="{Binding FileType, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                          AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.MimeType}}"
+                                                         Classes.invalid="{Binding FileTypeValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                                          AutomationProperties.HelpText="{Binding FileTypeValidationMessage}"
                                                          LostFocus="OnRequiredFieldTypeLostFocus" />
-                                                <TextBlock Classes="validation-message" Text="{Binding FileTypeValidationMessage}" />
+                                                <Border Classes="validation-callout" IsVisible="{Binding FileTypeValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
+                                                    <TextBlock Classes="validation-message" Text="{Binding FileTypeValidationMessage}" />
+                                                </Border>
                                             </StackPanel>
                                         </Border>
                                         <Border Grid.Column="1" Classes="grid-cell editor">
@@ -1300,9 +1318,12 @@
                                                 <TextBox Classes="grid-editor" AcceptsReturn="True" TextWrapping="Wrap"
                                                          Text="{Binding FieldNames, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                          AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.RequiredFields}}"
+                                                         Classes.invalid="{Binding FieldNamesValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                                          AutomationProperties.HelpText="{Binding FieldNamesValidationMessage}"
                                                          LostFocus="OnRequiredFieldNamesLostFocus" />
-                                                <TextBlock Classes="validation-message" Text="{Binding FieldNamesValidationMessage}" />
+                                                <Border Classes="validation-callout" IsVisible="{Binding FieldNamesValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
+                                                    <TextBlock Classes="validation-message" Text="{Binding FieldNamesValidationMessage}" />
+                                                </Border>
                                             </StackPanel>
                                         </Border>
                                         <Border Grid.Column="2" Classes="grid-cell last editor">
@@ -1373,9 +1394,12 @@
                                             <StackPanel>
                                                 <TextBox Classes="grid-editor" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                              AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PropertyName}}"
+                                                             Classes.invalid="{Binding NameValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                                              AutomationProperties.HelpText="{Binding NameValidationMessage}"
                                                              LostFocus="OnOptionFieldLostFocus" />
-                                                <TextBlock Classes="validation-message" Text="{Binding NameValidationMessage}" />
+                                                <Border Classes="validation-callout" IsVisible="{Binding NameValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
+                                                    <TextBlock Classes="validation-message" Text="{Binding NameValidationMessage}" />
+                                                </Border>
                                             </StackPanel>
                                         </Border>
                                         <Border Grid.Column="1" Classes="grid-cell editor">
@@ -1890,9 +1914,12 @@
                                             <StackPanel>
                                                 <TextBox Classes="grid-editor" Text="{Binding Pattern, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                              AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Pattern}}"
+                                                             Classes.invalid="{Binding PatternValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                                              AutomationProperties.HelpText="{Binding PatternValidationMessage}"
                                                              LostFocus="OnOptionFieldLostFocus" />
-                                                <TextBlock Classes="validation-message" Text="{Binding PatternValidationMessage}" />
+                                                <Border Classes="validation-callout" IsVisible="{Binding PatternValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
+                                                    <TextBlock Classes="validation-message" Text="{Binding PatternValidationMessage}" />
+                                                </Border>
                                             </StackPanel>
                                         </Border>
                                         <Border Grid.Column="1" Classes="grid-cell editor">
@@ -2314,9 +2341,12 @@
                                                     <TextBox Classes="grid-editor"
                                                              Text="{Binding MimeType, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                              AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.MimeType}}"
+                                                             Classes.invalid="{Binding MimeTypeValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                                              AutomationProperties.HelpText="{Binding MimeTypeValidationMessage}"
                                                              LostFocus="OnOptionFieldLostFocus" />
-                                                    <TextBlock Classes="validation-message" Text="{Binding MimeTypeValidationMessage}" />
+                                                    <Border Classes="validation-callout" IsVisible="{Binding MimeTypeValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
+                                                        <TextBlock Classes="validation-message" Text="{Binding MimeTypeValidationMessage}" />
+                                                    </Border>
                                                 </StackPanel>
                                             </Border>
                                             <Border Grid.Column="1" Classes="grid-cell last editor">

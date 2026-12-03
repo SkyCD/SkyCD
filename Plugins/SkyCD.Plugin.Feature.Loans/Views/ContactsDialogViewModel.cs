@@ -48,6 +48,27 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
     [ObservableProperty] private string statusText = string.Empty;
     [ObservableProperty] private string error = string.Empty;
     [ObservableProperty] private bool hasLentItems;
+    [ObservableProperty] private string? contactNameValidationMessage;
+
+    partial void OnContactNameChanged(string value) => ContactNameValidationMessage = null;
+
+    internal void ValidateContactName()
+    {
+        if (SelectedContact is not { } selected)
+        {
+            ContactNameValidationMessage = null;
+            return;
+        }
+
+        var name = ContactName.Trim();
+        var localization = LocalizationService.Current;
+        ContactNameValidationMessage = name.Length == 0
+            ? localization.Get(LoansKeys.ContactNameRequired)
+            : service.GetContacts().Any(contact => contact.Id != selected.Id &&
+                string.Equals(contact.Name, name, StringComparison.OrdinalIgnoreCase))
+                ? localization.Get(LoansKeys.ContactNameDuplicate)
+                : null;
+    }
 
     partial void OnSelectedContactChanging(ContactListItem? oldValue, ContactListItem? newValue)
     {
@@ -96,17 +117,9 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
         }
 
         var localization = LocalizationService.Current;
-        var name = ContactName.Trim();
-        if (name.Length == 0)
+        ValidateContactName();
+        if (ContactNameValidationMessage is not null)
         {
-            Error = localization.Get(LoansKeys.ContactNameRequired);
-            return;
-        }
-
-        if (service.GetContacts().Any(contact => contact.Id != selected.Id &&
-            string.Equals(contact.Name, name, StringComparison.OrdinalIgnoreCase)))
-        {
-            Error = localization.Get(LoansKeys.ContactNameDuplicate);
             return;
         }
 
@@ -131,7 +144,7 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
         }
         catch (ContactEditException)
         {
-            Error = localization.Get(LoansKeys.ContactNameDuplicate);
+            ContactNameValidationMessage = localization.Get(LoansKeys.ContactNameDuplicate);
         }
     }
 
@@ -248,6 +261,7 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
 
     private void LoadContact()
     {
+        ContactNameValidationMessage = null;
         Error = string.Empty;
         LentItems.Clear();
         var isDraft = draft is { } && draft.Id == SelectedContact?.Id;

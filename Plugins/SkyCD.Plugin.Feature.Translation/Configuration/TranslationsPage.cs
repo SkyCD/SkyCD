@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
@@ -185,7 +186,7 @@ public sealed class TranslationsPage : IPluginConfigurationCapability, IAiTextGe
             saveFields = SaveFields;
             var panel = new StackPanel
             {
-                Children = { providerLabel, picker, details, keyLabel, key, regionLabel, region, test, usage, status }
+                Children = { Field(providerLabel, picker), details, Field(keyLabel, key), Field(regionLabel, region), test, usage, status }
             };
             panel.DetachedFromVisualTree += (_, _) => activeTest?.Cancel();
             panel.Bind(StackPanel.SpacingProperty, panel.GetResourceObservable("SkySpaceSm"));
@@ -201,6 +202,14 @@ public sealed class TranslationsPage : IPluginConfigurationCapability, IAiTextGe
                 Settings = new Dictionary<string, string?>(settings, StringComparer.OrdinalIgnoreCase)
             });
         }));
+    }
+
+    private static StackPanel Field(TextBlock label, Control editor)
+    {
+        var field = new StackPanel { Children = { label, editor } };
+        field.Bind(StackPanel.SpacingProperty, field.GetResourceObservable("SkySpaceXxs"));
+        field.Bind(Control.IsVisibleProperty, label.GetObservable(Control.IsVisibleProperty));
+        return field;
     }
 
     private static TextBlock LocalizedLabel(string key)

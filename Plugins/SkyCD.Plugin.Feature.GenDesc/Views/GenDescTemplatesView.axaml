@@ -158,10 +158,10 @@
                        IsVisible="{Binding StatusText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
                        Foreground="{DynamicResource ThemeForegroundLowBrush}"
                        TextWrapping="Wrap" />
-            <TextBlock Text="{Binding ErrorText}"
-                       IsVisible="{Binding ErrorText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
-                       FontWeight="SemiBold"
-                       TextWrapping="Wrap" />
+            <Border Classes="validation-callout" HorizontalAlignment="Stretch"
+                    IsVisible="{Binding ErrorText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}">
+                <TextBlock Classes="validation-message" Text="{Binding ErrorText}" />
+            </Border>
         </StackPanel>
     </Grid>
 </UserControl>
