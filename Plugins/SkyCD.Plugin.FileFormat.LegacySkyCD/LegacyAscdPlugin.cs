@@ -18,6 +18,7 @@ namespace SkyCD.Plugin.FileFormat.LegacySkyCD;
 
 public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwareFileFormatCapability
 {
+    private const string StatusNameKey = "skycd.status_name";
     private const string FormatHeaderPrefix = "# format: skycd-nf";
     private static readonly StringComparer KeyComparer = StringComparer.OrdinalIgnoreCase;
 
@@ -38,7 +39,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
         new(FileFormatDataLossAssessmentBuilder.AssessEntries(request,
             FileFormatEntryFieldSupport.Id | FileFormatEntryFieldSupport.ParentId |
             FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Size |
-            FileFormatEntryFieldSupport.Properties));
+            FileFormatEntryFieldSupport.Properties | FileFormatEntryFieldSupport.Status));
 
     private static bool IsLithuanian => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "lt";
 
@@ -126,6 +127,11 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
 
                 if (parsedDocument)
                 {
+                    if (document.Remove(StatusNameKey, out var statusName))
+                    {
+                        document["status"] = statusName;
+                    }
+
                     documents.Add(document);
                     processed++;
                     request.Progress?.Report(Math.Min(99, processed % 100));
@@ -498,6 +504,11 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
     private static string BuildDocumentRecordLine(LegacyAscdEntry entry)
     {
         var document = ToDocument(entry);
+        if (document.Remove("status", out var statusName) && statusName is string name && !string.IsNullOrWhiteSpace(name))
+        {
+            document[StatusNameKey] = name;
+        }
+
         return JsonSerializer.Serialize(document);
     }
 
@@ -548,8 +559,6 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
         var defaultId = string.IsNullOrEmpty(name) && !string.IsNullOrWhiteSpace(fullPath)
             ? string.Empty : Guid.NewGuid().ToString();
         var propertiesXml = SerializeProperties(row.GetValueOrDefault("properties"), GetString(row, "propertiesXml"));
-        // Desktop-generated rows also carry a wrapper status, but historical ASCD writes did
-        // not emit it. Adding it can overwrite a distinct custom StatusName on reopen.
         var preserveWrapper = !string.IsNullOrWhiteSpace(fullPath) ||
             LegacyAscdPropertyValueCodec.IsHistoricalPropertiesMarkup(propertiesXml);
         return new LegacyAscdEntry
@@ -558,7 +567,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             Name = name,
             FullPath = fullPath,
             Kind = preserveWrapper ? row.GetValueOrDefault("kind")?.ToString() : null,
-            Status = preserveWrapper ? GetString(row, "status", GetString(row, "statusName")) : null,
+            Status = GetString(row, "status", GetString(row, "statusName")),
             Icon = preserveWrapper ? row.GetValueOrDefault("icon")?.ToString() : null,
             ParentId = GetString(row, "parentId", defaultValue: "-1"),
             Type = GetString(row, "legacyType", defaultValue: DenormalizeLegacyType(normalizedType)),
@@ -606,7 +615,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             Name = name,
             FullPath = fullPath,
             Kind = preserveWrapper ? ReadJsonString(element, "kind") : null,
-            Status = preserveWrapper ? ReadJsonString(element, "status") ?? ReadJsonString(element, "statusName") : null,
+            Status = ReadJsonString(element, "status") ?? ReadJsonString(element, "statusName"),
             Icon = preserveWrapper ? ReadJsonString(element, "icon") : null,
             ParentId = ReadJsonString(element, "parentId") ?? "-1",
             Type = ReadJsonString(element, "legacyType") ?? DenormalizeLegacyType(normalizedType),

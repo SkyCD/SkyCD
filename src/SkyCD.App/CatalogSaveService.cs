@@ -59,7 +59,8 @@ public sealed class CatalogSaveService(FileFormatManager formats)
             return null;
         }
 
-        var rows = CatalogSaveSnapshot.BuildRows(documents, preserveExactProperties: preserveExactProperties);
+        var rows = CatalogSaveSnapshot.BuildRows(documents, preserveExactProperties: preserveExactProperties,
+            includeUnresolvedAscdStatuses: IsAscd(formatId));
 
         if (confirmLoss is not null)
         {
@@ -163,7 +164,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         CancellationToken cancellationToken = default)
     {
         var formatId = formats.ResolveExportFormatId(path, selectedFormatId);
-        var rows = CatalogSaveSnapshot.BuildRows(documents);
+        var rows = CatalogSaveSnapshot.BuildRows(documents, includeUnresolvedAscdStatuses: IsAscd(formatId));
         foreach (var row in rows)
         {
             if (row["properties"] is Dictionary<string, object?> properties
@@ -181,6 +182,12 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         string formatId, IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
         IReadOnlyList<TagDocument>? tagDefinitions, IReadOnlyList<LocationDocument>? locationDefinitions = null)
     {
+        if (IsAscd(formatId))
+        {
+            return catalogScopeItems.Where(item => item.Category != FileFormatDataLossCategories.Statuses ||
+                item.Name != "statusDefinitions").ToArray();
+        }
+
         if (!IsNativeJson(formatId))
         {
             return catalogScopeItems;
@@ -192,6 +199,8 @@ public sealed class CatalogSaveService(FileFormatManager formats)
             !(locationDefinitions is not null && item.Category == CatalogScopeDataService.LocationDefinitionsCategory &&
                 item.Name == CatalogScopeDataService.LocationDefinitionsName)).ToArray();
     }
+
+    private static bool IsAscd(string formatId) => formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase);
 
     internal static object BuildPayload(string formatId, List<Dictionary<string, object?>> rows,
         IReadOnlyList<TagDocument>? tagDefinitions, IReadOnlyList<LocationDocument>? locationDefinitions = null)

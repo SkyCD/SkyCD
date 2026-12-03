@@ -44,7 +44,7 @@ public sealed class SaveDataLossTests
     [InlineData("skycd-json", ".json", "", false)]
     [InlineData("legacy-scd", ".scd", "id|parentId|status|property:custom-property|property:Path", false)]
     [InlineData("legacy-cscd", ".cscd", "id|parentId|status|property:custom-property|property:Path", false)]
-    [InlineData("legacy-ascd", ".ascd", "status", false)]
+    [InlineData("legacy-ascd", ".ascd", "", false)]
     [InlineData("skycd-csv", ".csv", "status|property:custom-property|property:Path", false)]
     [InlineData("skycd-xml", ".xml", "status|property:custom-property|property:Path", false)]
     [InlineData("skycd-yaml", ".yaml", "status|property:custom-property|property:Path", false)]
