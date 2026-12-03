@@ -806,7 +806,7 @@ public sealed class SplitWindowTests
         var planner = new SplitPlanner(
             new CleanupTestSaveHost(writerStarted, releaseWriter.Task, writerFailure), path =>
             {
-                if (path == firstPart || Path.GetExtension(path) == ".tmp")
+                if (Path.GetFileName(path) == "2.tmp")
                 {
                     throw deletionFailure;
                 }
@@ -849,9 +849,10 @@ public sealed class SplitWindowTests
             try
             {
                 await writerStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
-                stagingPath = Assert.Single(Directory.GetFiles(output, "*.tmp"));
-                Assert.True(File.Exists(firstPart));
-                Assert.True(File.Exists(secondPart));
+                stagingPath = Path.Combine(Assert.Single(Directory.GetDirectories(output)), "2.tmp");
+                Assert.True(File.Exists(stagingPath));
+                Assert.False(File.Exists(firstPart));
+                Assert.False(File.Exists(secondPart));
                 if (cancel)
                 {
                     window.Close();
@@ -877,16 +878,16 @@ public sealed class SplitWindowTests
             }
 
             Assert.Equal(status, viewModel.StatusText);
-            Assert.Equal([stagingPath, firstPart], failure.Failures.Select(item => item.Path));
+            Assert.Equal([stagingPath], failure.Failures.Select(item => item.Path));
             Assert.All(failure.Failures, item => Assert.Same(deletionFailure, item.Error));
             Assert.Contains(warning, viewModel.CleanupWarning);
             Assert.Contains(stagingPath, viewModel.CleanupWarning);
-            Assert.Contains(firstPart, viewModel.CleanupWarning);
+            Assert.DoesNotContain(firstPart, viewModel.CleanupWarning);
             Assert.DoesNotContain(secondPart, viewModel.CleanupWarning);
             Assert.DoesNotContain(unrelated, viewModel.CleanupWarning);
-            Assert.False(File.Exists(secondPart));
-            Assert.Equal([firstPart, stagingPath, unrelated], Directory.GetFiles(output)
-                .OrderBy(path => path == firstPart ? 0 : path == stagingPath ? 1 : 2));
+            Assert.Empty(failure.PublishedPaths);
+            Assert.Equal([unrelated], Directory.GetFiles(output));
+            Assert.Equal([stagingPath], Directory.GetFiles(Path.GetDirectoryName(stagingPath)!));
             Dispatcher.UIThread.RunJobs();
             Assert.Contains(editor.GetVisualDescendants().OfType<TextBlock>(), block =>
                 block.IsEffectivelyVisible && block.Text == viewModel.FeedbackText);
@@ -900,9 +901,9 @@ public sealed class SplitWindowTests
     }
 
     [AvaloniaTheory]
-    [InlineData("en", "Split failed.", "full path is too long", "Split could not remove these files:")]
-    [InlineData("lt", "Skaidymas nepavyko.", "kelias yra per ilgas", "Nepavyko pašalinti šių skaidymo failų:")]
-    public async Task TargetLengthFailureKeepsPatternGuidanceWhenAnEarlierPartCannotBeRemoved(
+    [InlineData("en", "Split failed.", "full path is too long", "Split published these part files before stopping:")]
+    [InlineData("lt", "Skaidymas nepavyko.", "kelias yra per ilgas", "Iki sustabdymo skaidymas paskelbė šiuos dalių failus:")]
+    public async Task TargetLengthFailureReportsPublishedPartsAndKeepsPatternGuidance(
         string cultureName, string status, string targetGuidance, string cleanupWarning)
     {
         const string localizationNamespace = "plugins.SkyCD.Plugin.Feature.Split";
@@ -915,15 +916,7 @@ public sealed class SplitWindowTests
         var retrySecondPart = Path.Combine(output, "renamed-2.json");
         var retryStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var targetFailure = new PathTooLongException("The destination exceeds the volume limit.");
-        var planner = new SplitPlanner(new StagingSaveHost(), path =>
-        {
-            if (path == firstPart || path == retryFirstPart)
-            {
-                throw new IOException("The first part is locked.");
-            }
-
-            File.Delete(path);
-        }, (source, target) =>
+        var planner = new SplitPlanner(new StagingSaveHost(), File.Delete, (source, target) =>
         {
             if (target == secondPart || target == retrySecondPart)
             {
@@ -985,7 +978,8 @@ public sealed class SplitWindowTests
             var cleanup = Assert.IsType<SplitCleanupException>(observed);
             var original = Assert.IsType<SplitTargetPathTooLongException>(cleanup.OriginalFailure);
             Assert.Same(targetFailure, original.InnerException);
-            Assert.Equal(firstPart, Assert.Single(cleanup.Failures).Path);
+            Assert.Empty(cleanup.Failures);
+            Assert.Equal(firstPart, Assert.Single(cleanup.PublishedPaths));
             Assert.Equal(firstPart, Assert.Single(Directory.GetFiles(output)));
             Assert.Equal(status, viewModel.StatusText);
             Assert.Contains(targetGuidance, viewModel.ErrorText);
@@ -1272,7 +1266,7 @@ public sealed class SplitWindowTests
                 Assert.Equal(0, bar.Value);
                 var status = Assert.Single(editor.GetVisualDescendants().OfType<TextBlock>(),
                     block => block.IsEffectivelyVisible && block.Text == writingText);
-                Assert.EndsWith(".tmp", Assert.Single(Directory.GetFiles(output)));
+                Assert.EndsWith(".tmp", Assert.Single(Directory.GetFiles(Assert.Single(Directory.GetDirectories(output)))));
 
                 window.Close();
                 Dispatcher.UIThread.RunJobs();
@@ -1294,7 +1288,7 @@ public sealed class SplitWindowTests
 
             Assert.False(viewModel.IsBusy);
             Assert.StartsWith(cancelledText, viewModel.StatusText);
-            Assert.Empty(Directory.GetFiles(output));
+            Assert.Empty(Directory.GetFileSystemEntries(output));
             Assert.True(window.IsVisible);
             window.Close();
             await showing.WaitAsync(TimeSpan.FromSeconds(5));

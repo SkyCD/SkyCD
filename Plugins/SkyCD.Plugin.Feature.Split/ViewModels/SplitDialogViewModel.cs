@@ -26,6 +26,7 @@ public sealed partial class SplitDialogViewModel : ObservableObject
     private readonly Func<SplitRequest, IProgress<SplitProgress>, CancellationToken, Task<SplitResult>> runSplitAsync;
     private CancellationTokenSource? runCancellation;
     private readonly List<string> cleanupPaths = [];
+    private readonly List<string> publishedPaths = [];
 
     public SplitDialogViewModel(
         string sourceName,
@@ -174,7 +175,7 @@ public sealed partial class SplitDialogViewModel : ObservableObject
         }
 
         SplitCleanupException? cleanup = null;
-        bool HasIncompleteCleanup() => cleanup is not null || cleanupPaths.Count > 0;
+        bool HasIncompleteCleanup() => cleanup is not null || cleanupPaths.Count > 0 || publishedPaths.Count > 0;
         try
         {
             SplitResult result;
@@ -192,7 +193,7 @@ public sealed partial class SplitDialogViewModel : ObservableObject
             ProgressPercent = 100;
             OutcomeMessage = LocalizationService.Current.Format(SplitKeys.Outcome,
                 SourceName, result.TotalEntries, result.Parts.Count, request.OutputFolder);
-            RequiresCleanupAcknowledgment = cleanupPaths.Count > 0;
+            RequiresCleanupAcknowledgment = cleanupPaths.Count > 0 || publishedPaths.Count > 0;
             StatusText = RequiresCleanupAcknowledgment
                 ? LocalizationService.Current.Get(SplitKeys.Completed)
                 : OutcomeMessage;
@@ -253,8 +254,28 @@ public sealed partial class SplitDialogViewModel : ObservableObject
                     }
                 }
 
-                CleanupWarning = LocalizationService.Current.Format(SplitKeys.CleanupIncomplete,
-                    string.Join(Environment.NewLine, cleanupPaths));
+                foreach (var path in cleanup.PublishedPaths)
+                {
+                    if (!publishedPaths.Contains(path))
+                    {
+                        publishedPaths.Add(path);
+                    }
+                }
+
+                var warnings = new List<string>();
+                if (publishedPaths.Count > 0)
+                {
+                    warnings.Add(LocalizationService.Current.Format(SplitKeys.PublishedParts,
+                        string.Join(Environment.NewLine, publishedPaths)));
+                }
+
+                if (cleanupPaths.Count > 0)
+                {
+                    warnings.Add(LocalizationService.Current.Format(SplitKeys.CleanupIncomplete,
+                        string.Join(Environment.NewLine, cleanupPaths)));
+                }
+
+                CleanupWarning = string.Join(Environment.NewLine + Environment.NewLine, warnings);
             }
 
             runCancellation = null;

@@ -56,6 +56,7 @@ public static class SplitKeys
     public const string Completed = Prefix + "Completed";
     public const string Cancelled = Prefix + "Cancelled";
     public const string CancelledIncomplete = Prefix + "CancelledIncomplete";
+    public const string PublishedParts = Prefix + "PublishedParts";
     public const string CleanupIncomplete = Prefix + "CleanupIncomplete";
     public const string FailedIncomplete = Prefix + "FailedIncomplete";
     public const string Failed = Prefix + "Failed";
