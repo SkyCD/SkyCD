@@ -169,7 +169,7 @@ public sealed class InternetSourceRefreshTests
     }
 
     [Fact]
-    public void InternetSourceFileDragFollowsTheOwningSourcesKeepUpdatedSetting()
+    public void InternetSourceFileDropFollowsTheOwningSourcesKeepUpdatedSetting()
     {
         var source = MakeRemoteRoot();
         var folder = new CatalogDocument
@@ -186,17 +186,20 @@ public sealed class InternetSourceRefreshTests
         var file = RemoteFile("file", "file.txt", folder.Id, 24);
         using var catalog = MainWindowViewModel.CreateForInMemoryCatalog([source, folder, file]);
 
-        Assert.Null(catalog.GetInternetSourceFileForDrag(file.Id));
+        Assert.False(ResolveFile().CanDrop);
 
         catalog.ToggleInternetSourceRefreshCommand.Execute(source.Id);
 
-        var download = Assert.IsType<InternetSourceFile>(catalog.GetInternetSourceFileForDrag(file.Id));
+        var download = ResolveFile();
+        Assert.True(download.CanDrop);
         Assert.Equal(source.Id, download.Source.Id);
         Assert.Equal("folder/file.txt", download.Path);
 
         catalog.ToggleInternetSourceRefreshCommand.Execute(source.Id);
 
-        Assert.Null(catalog.GetInternetSourceFileForDrag(file.Id));
+        Assert.False(ResolveFile().CanDrop);
+
+        InternetSourceFile ResolveFile() => Assert.IsType<InternetSourceFile>(catalog.GetInternetSourceFile(file.Id));
     }
 
     [Theory]

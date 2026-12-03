@@ -34,7 +34,7 @@ public partial class MainWindow
             e.GetCurrentPoint(this).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed ||
             e.Source is not Visual source || FindAncestor<TextBox>(source) is not null ||
             FindAncestor<ListBoxItem>(source)?.DataContext is not CatalogDocument document ||
-            subscribedViewModel?.GetInternetSourceFileForDrag(document.Id) is null)
+            subscribedViewModel?.GetInternetSourceFile(document.Id) is null)
         {
             return;
         }
@@ -62,7 +62,7 @@ public partial class MainWindow
         }
 
         pendingInternetFileDrag = null;
-        if (subscribedViewModel?.GetInternetSourceFileForDrag(drag.FileId) is not { } file)
+        if (subscribedViewModel?.GetInternetSourceFile(drag.FileId) is not { } file)
         {
             return;
         }
@@ -73,7 +73,23 @@ public partial class MainWindow
             internetFileDragActive = true;
             try
             {
-                if (OperatingSystem.IsWindows())
+                var canDrop = file.CanDrop;
+                if (OperatingSystem.IsLinux() && TryGetPlatformHandle()?.HandleDescriptor == "XID")
+                {
+                    if (canDrop && !LinuxDirectSaveDrag.IsValidName(file.Name))
+                    {
+                        throw new IOException(LocalizationService.Current.Get(UiKeys.InternetFileInvalidName));
+                    }
+
+                    e.Pointer.Capture(null);
+                    await new LinuxDirectSaveDrag(file.Name, canDrop ? path => SaveDroppedFileAsync(file, path) : null)
+                        .RunAsync(PlatformImpl);
+                }
+                else if (!canDrop)
+                {
+                    await DragDrop.DoDragDropAsync(drag.Press, new DataTransfer(), DragDropEffects.None);
+                }
+                else if (OperatingSystem.IsWindows())
                 {
                     if (!WindowsVirtualFileDrag.IsValidName(file.Name))
                     {
@@ -84,16 +100,6 @@ public partial class MainWindow
                     using var windowsDrag = new WindowsVirtualFileDrag(
                         file.Name, path => DownloadDroppedFileAsync(file, path));
                     windowsDrag.Run();
-                }
-                else if (OperatingSystem.IsLinux() && TryGetPlatformHandle()?.HandleDescriptor == "XID")
-                {
-                    if (!LinuxDirectSaveDrag.IsValidName(file.Name))
-                    {
-                        throw new IOException(LocalizationService.Current.Get(UiKeys.InternetFileInvalidName));
-                    }
-
-                    e.Pointer.Capture(null);
-                    await new LinuxDirectSaveDrag(file.Name, path => SaveDroppedFileAsync(file, path)).RunAsync(PlatformImpl);
                 }
                 else if (OperatingSystem.IsMacOS() &&
                          TryGetPlatformHandle() is { HandleDescriptor: "NSWindow" } window)
