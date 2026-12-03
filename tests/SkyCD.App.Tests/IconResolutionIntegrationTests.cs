@@ -204,19 +204,84 @@ public sealed class IconResolutionIntegrationTests : IDisposable
         Assert.Same(testBitmap, resolved);
     }
 
-    [Fact]
-    public void IconGlyphConverter_ResolvesValidBase64CustomIcon()
+    private const string Base64Png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("base64:")]
+    [InlineData("data:image/png;base64,")]
+    public void EmbeddedIcon_LoadsThroughSharedLoaderAndConverter(string prefix)
     {
-        // 1x1 transparent PNG in base64
-        const string base64Png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+        var input = prefix + Base64Png;
+        using var sharedBitmap = IconBitmapLoader.TryLoadEmbedded(input);
+        using var converterBitmap = IconGlyphConverter.Resolve(input);
 
-        var converter = new IconGlyphConverter();
-        var result = converter.Convert(base64Png, typeof(Bitmap), null, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.NotNull(sharedBitmap);
+        Assert.NotNull(converterBitmap);
+        Assert.Equal(new PixelSize(1, 1), sharedBitmap.PixelSize);
+        Assert.Equal(sharedBitmap.PixelSize, converterBitmap.PixelSize);
+    }
 
-        Assert.NotNull(result);
-        var bitmap = Assert.IsAssignableFrom<Bitmap>(result);
-        Assert.Equal(1, bitmap.PixelSize.Width);
-        Assert.Equal(1, bitmap.PixelSize.Height);
+    [Fact]
+    public void FileIcon_LoadsThroughSharedLoaderAndConverter()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"skycd-icon-{Guid.NewGuid():N}.png");
+
+        try
+        {
+            Assert.Null(IconBitmapLoader.TryLoadFile(path));
+            File.WriteAllBytes(path, System.Convert.FromBase64String(Base64Png));
+
+            using (var sharedBitmap = IconBitmapLoader.TryLoadFile(path))
+            using (var converterBitmap = IconGlyphConverter.Resolve(path))
+            {
+                Assert.NotNull(sharedBitmap);
+                Assert.NotNull(converterBitmap);
+                Assert.Equal(new PixelSize(1, 1), sharedBitmap.PixelSize);
+                Assert.Equal(sharedBitmap.PixelSize, converterBitmap.PixelSize);
+            }
+
+            IconGlyphConverter.ClearCache();
+            File.WriteAllText(path, "corrupt image");
+            Assert.Null(IconBitmapLoader.TryLoadFile(path));
+            using var extensionIcon = new WriteableBitmap(new PixelSize(16, 16), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
+            var resolver = new MockTestIconResolver();
+            resolver.Register("ext:png", extensionIcon);
+            IconGlyphConverter.CustomResolver = resolver;
+            Assert.Same(extensionIcon, IconGlyphConverter.Resolve(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void WindowsExecutableIcon_LoadsThroughSharedLoaderAndConverter()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+        using var sharedBitmap = IconBitmapLoader.TryLoadFile(path, 32);
+        using var converterBitmap = IconGlyphConverter.Resolve(path, 32);
+
+        Assert.IsType<WriteableBitmap>(sharedBitmap);
+        Assert.IsType<WriteableBitmap>(converterBitmap);
+        Assert.Equal(sharedBitmap.PixelSize, converterBitmap.PixelSize);
+    }
+
+    [Theory]
+    [InlineData("data:image/png;base64,invalid!")]
+    [InlineData("base64:bm90IGFuIGltYWdl")]
+    public void InvalidEmbeddedIcon_UsesConverterFallback(string input)
+    {
+        Assert.Null(IconBitmapLoader.TryLoadEmbedded(input));
+        var fallback = IconGlyphConverter.Resolve(null);
+        Assert.NotNull(fallback);
+        Assert.Same(fallback, IconGlyphConverter.Resolve(input));
     }
 
     [Fact]

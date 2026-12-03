@@ -123,10 +123,9 @@ public sealed class IconGlyphConverter : IValueConverter
             return ResolveExtensionIcon(ext, pixelSize);
         }
 
-        if (key.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase) ||
-            key.StartsWith("base64:", StringComparison.OrdinalIgnoreCase))
+        if (IconBitmapLoader.HasEmbeddedDataPrefix(key))
         {
-            return TryLoadFromBase64(key) ?? GetDefaultFileIcon();
+            return IconBitmapLoader.TryLoadEmbedded(key) ?? GetDefaultFileIcon();
         }
 
         if (key.StartsWith("avares://", StringComparison.OrdinalIgnoreCase))
@@ -143,34 +142,12 @@ public sealed class IconGlyphConverter : IValueConverter
 
         if (File.Exists(key))
         {
-            try
-            {
-                if (OperatingSystem.IsWindows() &&
-                    (key.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
-                     key.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)))
-                {
-                    var shellIcon = FileIconResolver.ResolveWindowsPath(key, pixelSize);
-                    if (shellIcon is not null)
-                    {
-                        return shellIcon;
-                    }
-                }
-
-                return new Bitmap(key);
-            }
-            catch
-            {
-                return ResolveExtensionIcon(Path.GetExtension(key), pixelSize);
-            }
+            return IconBitmapLoader.TryLoadFile(key, pixelSize) ?? ResolveExtensionIcon(Path.GetExtension(key), pixelSize);
         }
 
-        if (LooksLikeBase64(key))
+        if (IconBitmapLoader.TryLoadEmbedded(key) is { } embeddedIcon)
         {
-            var base64Bitmap = TryLoadFromBase64(key);
-            if (base64Bitmap is not null)
-            {
-                return base64Bitmap;
-            }
+            return embeddedIcon;
         }
 
         if (key.Contains('.') || key.Contains('\\') || key.Contains('/'))
@@ -210,49 +187,6 @@ public sealed class IconGlyphConverter : IValueConverter
         }
 
         return FileIconResolver.ResolveExtension(ext, pixelSize) ?? GetDefaultFileIcon();
-    }
-
-    private static Bitmap? TryLoadFromBase64(string data)
-    {
-        try
-        {
-            var raw = data;
-            var commaIndex = raw.IndexOf(',');
-            if (commaIndex >= 0 && raw.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
-            {
-                raw = raw[(commaIndex + 1)..];
-            }
-            else if (raw.StartsWith("base64:", StringComparison.OrdinalIgnoreCase))
-            {
-                raw = raw[7..];
-            }
-
-            var bytes = System.Convert.FromBase64String(raw.Trim());
-            using var stream = new MemoryStream(bytes);
-            return new Bitmap(stream);
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    private static bool LooksLikeBase64(string s)
-    {
-        if (s.Length < 32 || s.Length % 4 != 0)
-        {
-            return false;
-        }
-
-        foreach (var c in s)
-        {
-            if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '+' || c == '/' || c == '='))
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     private static Bitmap? GetDefaultFileIcon()
