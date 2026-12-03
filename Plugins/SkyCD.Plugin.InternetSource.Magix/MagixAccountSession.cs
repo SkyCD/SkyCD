@@ -1,3 +1,4 @@
+using SkyCD.Plugin.InternetSource.Magix.Exceptions;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.InternetSource.Magix.Sources;
 using SkyCD.SDK.Capabilities.Accounts;
@@ -7,6 +8,7 @@ namespace SkyCD.Plugin.InternetSource.Magix;
 public sealed class MagixAccountSession : IAccountSession
 {
     private static readonly SemaphoreSlim Gate = new(1);
+    private static readonly Lazy<MagixSnapshotStore> Snapshot = new(static () => new MagixSnapshotStore());
     private const string Provider = "magix";
 
     public async Task<AccountConnectionResult> ConnectAsync(CancellationToken cancellationToken = default)
@@ -14,16 +16,37 @@ public sealed class MagixAccountSession : IAccountSession
         await Gate.WaitAsync(cancellationToken);
         try
         {
-            if (await MagixServiceCenter.ConnectAsync(cancellationToken) is not { } signedIn)
+            (string[] Names, string State, string Fingerprint)? connection;
+            try
             {
-                return new AccountConnectionResult { Success = false, Error = "MAGIX sign-in is required." };
+                connection = await MagixServiceCenter.ConnectAsync(cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return SignInFailure(exception is MagixBrowserPluginException or MagixServiceCenterException
+                    ? exception.Message
+                    : $"SkyCD could not complete the MAGIX browser handoff ({exception.GetType().Name}).");
             }
 
-            var previous = await MagixSnapshotStore.ReadAsync(cancellationToken);
-            var id = previous?.AccountFingerprint == signedIn.Fingerprint ? previous.AccountId : Guid.NewGuid().ToString("N");
-            await MagixSnapshotStore.SaveAsync(new MagixSnapshot(id, signedIn.Fingerprint, signedIn.State,
-                DateTimeOffset.UtcNow, signedIn.Names), cancellationToken);
-            return new AccountConnectionResult { Success = true, AccountId = id };
+            if (connection is not { } signedIn)
+            {
+                return SignInFailure("MAGIX sign-in is required.");
+            }
+
+            try
+            {
+                var previous = await Snapshot.Value.ReadAsync(cancellationToken);
+                var id = previous?.AccountFingerprint == signedIn.Fingerprint ? previous.AccountId : Guid.NewGuid().ToString("N");
+                Snapshot.Value.Save(new MagixSnapshot(id, signedIn.Fingerprint, signedIn.State,
+                    DateTimeOffset.UtcNow, signedIn.Names), cancellationToken);
+                return new AccountConnectionResult { Success = true, AccountId = id };
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return SignInFailure($"SkyCD could not save the encrypted MAGIX session ({exception.GetType().Name}).");
+            }
         }
         finally
         {
@@ -31,13 +54,19 @@ public sealed class MagixAccountSession : IAccountSession
         }
     }
 
+    private static AccountConnectionResult SignInFailure(string message) => new()
+    {
+        Success = false,
+        Error = message
+    };
+
     public async Task<AccountSessionStatus> GetStatusAsync(CancellationToken cancellationToken = default)
     {
         await Gate.WaitAsync(cancellationToken);
         MagixSnapshot? snapshot;
         try
         {
-            snapshot = await MagixSnapshotStore.ReadAsync(cancellationToken);
+            snapshot = await Snapshot.Value.ReadAsync(cancellationToken);
         }
         finally
         {
@@ -67,7 +96,7 @@ public sealed class MagixAccountSession : IAccountSession
         await Gate.WaitAsync(cancellationToken);
         try
         {
-            if (await MagixSnapshotStore.ReadAsync(cancellationToken) is not { BrowserState: { } state } snapshot)
+            if (await Snapshot.Value.ReadAsync(cancellationToken) is not { BrowserState: { } state } snapshot)
             {
                 return;
             }
@@ -76,7 +105,7 @@ public sealed class MagixAccountSession : IAccountSession
             var next = names is null
                 ? snapshot with { BrowserState = null }
                 : snapshot with { BrowserState = renewedState, SyncedAt = DateTimeOffset.UtcNow, ProductNames = names };
-            await MagixSnapshotStore.SaveAsync(next, cancellationToken);
+            Snapshot.Value.Save(next, cancellationToken);
         }
         finally
         {
@@ -89,7 +118,7 @@ public sealed class MagixAccountSession : IAccountSession
         await Gate.WaitAsync(cancellationToken);
         try
         {
-            MagixSnapshotStore.Delete();
+            Snapshot.Value.Delete();
         }
         finally
         {

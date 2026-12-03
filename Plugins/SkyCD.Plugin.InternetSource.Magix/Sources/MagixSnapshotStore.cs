@@ -1,25 +1,50 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.OAuth;
 using SkyCD.Plugin.InternetSource.Magix.Models;
+using SkyCD.Plugin.Runtime.Configuration;
 
 namespace SkyCD.Plugin.InternetSource.Magix.Sources;
 
-internal static class MagixSnapshotStore
+internal sealed class MagixSnapshotStore(PluginConfigurationStore store, Func<IOAuthDataProtector> createProtector,
+    string legacyPath)
 {
+    private const string PluginId = "SkyCD.Plugin.InternetSource.Magix";
+    private const string SnapshotKey = "encryptedSnapshot";
     private static readonly byte[] Purpose = "SkyCD.Magix.ServiceCenter"u8.ToArray();
-    private static readonly string Path = System.IO.Path.Combine(
+    private static readonly string LegacyPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SkyCD", "Magix", "snapshot");
 
-    public static async Task<MagixSnapshot?> ReadAsync(CancellationToken cancellationToken)
+    public MagixSnapshotStore() : this(ServiceProvider.Resolve<PluginConfigurationStore>(),
+        OAuthDataProtectorFactory.Create, LegacyPath)
     {
-        if (!File.Exists(Path))
+    }
+
+    public async Task<MagixSnapshot?> ReadAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        byte[] encrypted;
+        if (store.GetSettings(PluginId).TryGetValue(SnapshotKey, out var snapshot))
         {
-            return null;
+            if (string.IsNullOrEmpty(snapshot))
+            {
+                return null;
+            }
+
+            encrypted = Convert.FromBase64String(snapshot);
+        }
+        else
+        {
+            if (!File.Exists(legacyPath))
+            {
+                return null;
+            }
+
+            encrypted = await File.ReadAllBytesAsync(legacyPath, cancellationToken);
         }
 
-        var encrypted = await File.ReadAllBytesAsync(Path, cancellationToken);
-        var plaintext = OAuthDataProtectorFactory.Create().Unprotect(encrypted, Purpose);
+        var plaintext = createProtector().Unprotect(encrypted, Purpose);
         try
         {
             return JsonSerializer.Deserialize<MagixSnapshot>(plaintext);
@@ -30,23 +55,24 @@ internal static class MagixSnapshotStore
         }
     }
 
-    public static async Task SaveAsync(MagixSnapshot snapshot, CancellationToken cancellationToken)
+    public void Save(MagixSnapshot snapshot, CancellationToken cancellationToken)
     {
-        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
-        var temporary = Path + "." + Guid.NewGuid().ToString("N");
+        cancellationToken.ThrowIfCancellationRequested();
         var plaintext = JsonSerializer.SerializeToUtf8Bytes(snapshot);
         try
         {
-            var encrypted = OAuthDataProtectorFactory.Create().Protect(plaintext, Purpose);
-            await File.WriteAllBytesAsync(temporary, encrypted, cancellationToken);
-            File.Move(temporary, Path, overwrite: true);
+            var encrypted = createProtector().Protect(plaintext, Purpose);
+            cancellationToken.ThrowIfCancellationRequested();
+            SaveEncrypted(Convert.ToBase64String(encrypted));
         }
         finally
         {
             CryptographicOperations.ZeroMemory(plaintext);
-            File.Delete(temporary);
         }
     }
 
-    public static void Delete() => File.Delete(Path);
+    public void Delete() => SaveEncrypted(string.Empty);
+
+    private void SaveEncrypted(string snapshot) =>
+        store.SaveSettings(PluginId, new Dictionary<string, string?> { [SnapshotKey] = snapshot });
 }
