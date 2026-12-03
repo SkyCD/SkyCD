@@ -33,12 +33,28 @@ public sealed class LaunchLogLevelTests
     [Theory]
     [InlineData("--log-level")]
     [InlineData("--log-level=banana")]
-    [InlineData("--log-level=1")]
+    [InlineData("--log-level=-1")]
+    [InlineData("--log-level=7")]
     [InlineData("--log-level=99")]
     [InlineData("--log-level=Debug,Critical")]
     public void InvalidLevelIsRejected(string argument)
     {
         Assert.False(Program.TryParseLogLevel([argument], out _, out _));
+    }
+
+    [Theory]
+    [InlineData("0", LogLevel.Trace)]
+    [InlineData("1", LogLevel.Debug)]
+    [InlineData("2", LogLevel.Information)]
+    [InlineData("3", LogLevel.Warning)]
+    [InlineData("4", LogLevel.Error)]
+    [InlineData("5", LogLevel.Critical)]
+    [InlineData("6", LogLevel.None)]
+    public void NumericAliasesMapToNamedLevels(string value, LogLevel expected)
+    {
+        Assert.True(Program.TryParseLogLevel(["--log-level", value], out var args, out var level));
+        Assert.Empty(args);
+        Assert.Equal(expected, level);
     }
 
     [Fact]
