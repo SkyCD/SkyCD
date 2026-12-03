@@ -14,7 +14,7 @@ using SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 
 namespace SkyCD.FileFormats;
 
-internal readonly record struct LegacyDecodedPath(string Path, int? SourceIndex, int? LineIndex = null,
+internal readonly record struct LegacyDecodedPath(string Path, int? SourceIndex, bool IsDirectory, int? LineIndex = null,
     bool GeneratedSizePrefixRetained = false);
 
 internal static class LegacyDecodedPaths
@@ -56,7 +56,7 @@ internal static class LegacyDecodedPaths
                     : LegacyCatalogLine.ParseWithPrefixOffset(trimmed);
                 var leadingWhitespace = line.Length - line.TrimStart().Length;
                 var prefixRetained = currentLine == generatedLine && consumedOffset != generatedColumn - leadingWhitespace;
-                yield return new LegacyDecodedPath(entry.Path, index, currentLine, prefixRetained);
+                yield return new LegacyDecodedPath(entry.Path, index, entry.IsDirectory, currentLine, prefixRetained);
             }
         }
     }
@@ -112,13 +112,13 @@ internal static class LegacyDecodedPaths
         {
             if (!owners.Contains(key))
             {
-                yield return new LegacyDecodedPath(entry.Path, null);
+                yield return new LegacyDecodedPath(entry.Path, null, entry.IsDirectory);
                 continue;
             }
 
             foreach (var owner in owners[key])
             {
-                yield return new LegacyDecodedPath(entry.Path, owner, GeneratedSizePrefixRetained: prefixRetained);
+                yield return new LegacyDecodedPath(entry.Path, owner, entry.IsDirectory, GeneratedSizePrefixRetained: prefixRetained);
             }
         }
     }

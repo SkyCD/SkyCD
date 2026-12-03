@@ -81,9 +81,10 @@ internal sealed class LegacyPathCaseCollisions
 
             if (parent is not null && row.SourceIndex is { } sourceIndex)
             {
-                var filePath = !projected[sourceIndex].IsDirectory &&
+                var source = projected[sourceIndex];
+                var filePath = !source.IsDirectory && (!row.IsDirectory || source.SizeBytes is >= 0) &&
                     !LegacyImportPathIdentity.TryGetHttpsUri(row.Path.Trim(), out _)
-                    ? projected[sourceIndex].Path : null;
+                    ? source.Path : null;
                 leaves.Add((parent, sourceIndex, filePath));
                 // Filesystem components contain no slash. HTTPS always has one canonical
                 // resource component below its canonical host.
