@@ -383,8 +383,15 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         IReadOnlyList<FileFormatDataLossItem>? catalogScopeItems = null) =>
         WriteFileAsync(formatId, path, payload, overwrite: true, progress, cancellationToken, catalogScopeItems);
 
-    public async Task<FileFormatWriteResult> WriteFileAsync(string formatId, string path, object payload,
+    public Task<FileFormatWriteResult> WriteFileAsync(string formatId, string path, object payload,
         bool overwrite, IProgress<int>? progress = null, CancellationToken cancellationToken = default,
+        IReadOnlyList<FileFormatDataLossItem>? catalogScopeItems = null) =>
+        WriteFileAsync(formatId, path, payload, overwrite, preserveInputOrder: false, progress, cancellationToken,
+            catalogScopeItems);
+
+    public async Task<FileFormatWriteResult> WriteFileAsync(string formatId, string path, object payload,
+        bool overwrite, bool preserveInputOrder, IProgress<int>? progress = null,
+        CancellationToken cancellationToken = default,
         IReadOnlyList<FileFormatDataLossItem>? catalogScopeItems = null)
     {
         var destination = Path.GetFullPath(path);
@@ -411,7 +418,8 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
                     Target = stream,
                     Payload = payload,
                     Progress = progress,
-                    CatalogScopeItems = catalogScopeItems ?? []
+                    CatalogScopeItems = catalogScopeItems ?? [],
+                    PreserveInputOrder = preserveInputOrder
                 }, cancellationToken);
                 await stream.FlushAsync(cancellationToken);
             }
@@ -425,7 +433,7 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
             // advertised writability still holds: serialize fully to memory first, so a format error
             // can never touch the destination, then replace its bytes in place.
             return await WriteInPlaceAsync(formatId, destination, payload, progress, cancellationToken,
-                catalogScopeItems);
+                catalogScopeItems, preserveInputOrder);
         }
         catch (UnauthorizedAccessException exception)
         {
@@ -443,7 +451,8 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         object payload,
         IProgress<int>? progress,
         CancellationToken cancellationToken,
-        IReadOnlyList<FileFormatDataLossItem>? catalogScopeItems)
+        IReadOnlyList<FileFormatDataLossItem>? catalogScopeItems,
+        bool preserveInputOrder)
     {
         using var buffer = new MemoryStream();
         var result = await WriteAsync(new FileFormatWriteRequest
@@ -453,7 +462,8 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
             Target = buffer,
             Payload = payload,
             Progress = progress,
-            CatalogScopeItems = catalogScopeItems ?? []
+            CatalogScopeItems = catalogScopeItems ?? [],
+            PreserveInputOrder = preserveInputOrder
         }, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
 

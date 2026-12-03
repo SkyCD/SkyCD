@@ -158,7 +158,7 @@ public sealed class YamlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
                 throw new InvalidOperationException("YAML payload must be a list of row dictionaries.");
             }
 
-            var orderedRows = rows
+            var serializedRows = rows
                 .Select(row => new SortedDictionary<string, string?>(StringComparer.Ordinal)
                 {
                     ["kind"] = row.TryGetValue("kind", out var kind) ? kind?.ToString() : null,
@@ -167,14 +167,16 @@ public sealed class YamlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
                     ["parentId"] = row.TryGetValue("parentId", out var parentId) ? parentId?.ToString() : null,
                     ["sizeBytes"] = row.TryGetValue("sizeBytes", out var sizeBytes) ? sizeBytes?.ToString() : null,
                     ["contentsState"] = row.TryGetValue("contentsState", out var state) ? state?.ToString() : null
-                })
-                .OrderBy(row => row["nodeId"], StringComparer.Ordinal)
-                .ToList();
+                });
+            if (!request.PreserveInputOrder)
+            {
+                serializedRows = serializedRows.OrderBy(row => row["nodeId"], StringComparer.Ordinal);
+            }
 
             var document = new
             {
                 schemaVersion = SchemaVersion,
-                payload = orderedRows
+                payload = serializedRows.ToList()
             };
 
             var serializer = new SerializerBuilder()
