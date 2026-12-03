@@ -1,5 +1,4 @@
 using Microsoft.Playwright;
-using SkyCD.Plugin.InternetSource.Magix.Exceptions;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.InternetSource.Magix.Sources;
 using SkyCD.SDK.Capabilities.Accounts;
@@ -16,8 +15,9 @@ public sealed class MagixAccountSession : IAccountSession
         await Gate.WaitAsync(cancellationToken);
         try
         {
-            var (names, state, fingerprint) = await MagixServiceCenter.ReadAsync(null, true, cancellationToken);
-            if (names is null || fingerprint is null)
+            var (cookies, fingerprint) = await MagixServiceCenter.ConnectAsync(cancellationToken);
+            var (names, state) = await MagixHttpRefresh.ReadAsync(cookies, cancellationToken);
+            if (names is null)
             {
                 return new AccountConnectionResult { Success = false, Error = "MAGIX sign-in is required." };
             }
@@ -86,16 +86,11 @@ public sealed class MagixAccountSession : IAccountSession
                 return;
             }
 
-            var (names, renewedState, _) = await MagixServiceCenter.ReadAsync(state, false, cancellationToken);
+            var (names, renewedState) = await MagixHttpRefresh.ReadAsync(state, cancellationToken);
             var next = names is null
                 ? snapshot with { BrowserState = null }
                 : snapshot with { BrowserState = renewedState, SyncedAt = DateTimeOffset.UtcNow, ProductNames = names };
             await MagixSnapshotStore.SaveAsync(next, cancellationToken);
-        }
-        catch (PlaywrightException)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            throw new MagixServiceCenterException();
         }
         finally
         {

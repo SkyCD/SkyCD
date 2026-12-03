@@ -9,8 +9,10 @@
         <Description>Imports registered products from the MAGIX Service Center.</Description>
     </PropertyGroup>
     <ItemGroup>
+        <PackageReference Include="AngleSharp" Version="1.10.4" />
         <PackageReference Include="Microsoft.Playwright" Version="1.65.2" />
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]" />
         <ProjectReference Include="../../src/SkyCD.Core/SkyCD.Core.csproj" />
+        <InternalsVisibleTo Include="SkyCD.App.Tests" />
     </ItemGroup>
 </Project>
