@@ -109,6 +109,7 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
                 cancellationToken)
             .ConfigureAwait(false);
 
+        progress?.Report(new SplitProgress(0, plans.Count, 0, entries.Count) { IsPreparing = true });
         var targets = new List<string>(plans.Count);
         foreach (var plan in plans)
         {

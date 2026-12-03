@@ -410,7 +410,10 @@ public sealed class SplitPlannerTests
 
         Assert.Contains(workspace.GetPath(target), conflict.Message);
         Assert.Equal(0, confirmations);
-        Assert.Empty(progress);
+        var planned = Assert.Single(progress);
+        Assert.True(planned.IsPreparing);
+        Assert.Equal(4, planned.TotalParts);
+        Assert.Equal(0, planned.PartsWritten);
         Assert.Equal("taken", File.ReadAllText(sentinel));
         Assert.Equal([workspace.GetPath(target)], Directory.GetFileSystemEntries(output));
     }
@@ -430,9 +433,10 @@ public sealed class SplitPlannerTests
         Assert.True(Directory.Exists(output));
         Assert.Equal(["gamez-1-of-2.json", "gamez-2-of-2.json"],
             result.Parts.Select(part => Path.GetFileName(part.Path)));
-        Assert.Equal([0, 1, 2], progress.Select(value => value.PartsWritten));
-        Assert.Equal(0, progress[0].Percent);
-        Assert.Equal(50, progress[1].Percent);
+        Assert.True(progress[0].IsPreparing);
+        Assert.Equal([0, 1, 2], progress.Skip(1).Select(value => value.PartsWritten));
+        Assert.Equal(0, progress[1].Percent);
+        Assert.Equal(50, progress[2].Percent);
         Assert.Equal(100, progress[^1].Percent);
         Assert.Equal(13, progress[^1].EntriesWritten);
     }

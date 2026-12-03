@@ -166,6 +166,7 @@ public sealed class SplitPickerLifecycleTests
             StorageProviderField.SetValue(Window, provider);
             Window.Show();
             ViewModel.NextCommand.Execute(null);
+            ViewModel.NextCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();
         }
 
