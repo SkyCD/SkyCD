@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
+using SkyCD.FileFormats;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 
@@ -16,12 +17,27 @@ namespace SkyCD.Presentation.Catalog;
 public static class CatalogSaveSnapshot
 {
     public static List<Dictionary<string, object?>> BuildStandaloneRows(
-        string formatId, IReadOnlyList<CatalogDocument> documents, IReadOnlyList<CatalogEntry> entries)
+        string formatId, IReadOnlyList<CatalogDocument> documents, IReadOnlyList<CatalogEntry> entries,
+        IReadOnlyDictionary<string, CatalogDocument>? sourceById = null)
     {
         var rows = BuildRows(documents, entries);
         // Path-only legacy writers use the missing parent ID to recover the full catalog path.
         if (formatId.ToLowerInvariant() is "legacy-scd" or "legacy-scd-binary" or "legacy-cscd")
         {
+            if (sourceById is not null)
+            {
+                var includedIds = documents.Select(document => document.Id).ToHashSet(StringComparer.Ordinal);
+                for (var index = 0; index < documents.Count; index++)
+                {
+                    var document = documents[index];
+                    if (document.ParentId is { } parent && !includedIds.Contains(parent))
+                    {
+                        // Null means the complete ancestry was checked and no URL applies.
+                        rows[index]["legacyHttpsPath"] = ResolveDetachedHttpsPath(document, sourceById);
+                    }
+                }
+            }
+
             return rows;
         }
 
@@ -51,6 +67,38 @@ public static class CatalogSaveSnapshot
         }
 
         return rows;
+    }
+
+    private static string? ResolveDetachedHttpsPath(CatalogDocument document,
+        IReadOnlyDictionary<string, CatalogDocument> sourceById)
+    {
+        var segments = new Stack<string>();
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        var current = document;
+        while (visited.Add(current.Id))
+        {
+            var allowExplicitUrl = current.ParentId is null ||
+                current.Type is CatalogDocumentType.NetworkFolder or CatalogDocumentType.NetworkResource;
+            if (LegacyHttpsPaths.Compose(string.Empty, current.Name, allowExplicitUrl) is { } resolved)
+            {
+                while (segments.TryPop(out var segment))
+                {
+                    resolved = LegacyHttpsPaths.Compose(resolved, segment, allowExplicitUrl: false)!;
+                }
+
+                return resolved;
+            }
+
+            segments.Push(current.Name);
+            if (current.ParentId is not { } parent || !sourceById.TryGetValue(parent, out var ancestor))
+            {
+                break;
+            }
+
+            current = ancestor;
+        }
+
+        return null;
     }
 
     public static List<Dictionary<string, object?>> BuildRows(

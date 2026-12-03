@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <ItemGroup>
+        <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyWriteErrorData.cs" Link="Shared/FileFormatLoss/LegacyWriteErrorData.cs" />
+        <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyHttpsPaths.cs" Link="Shared/FileFormatLoss/LegacyHttpsPaths.cs" />
+        <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyHttpsDotSegmentException.cs" Link="Shared/FileFormatLoss/LegacyHttpsDotSegmentException.cs" />
         <ProjectReference Include="..\SkyCD.Documents\SkyCD.Documents.csproj" />
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]" />
         <ProjectReference Include="..\SkyCD.Plugin.Host\SkyCD.Plugin.Host.csproj" />

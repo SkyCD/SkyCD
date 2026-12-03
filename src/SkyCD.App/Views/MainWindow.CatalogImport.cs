@@ -176,8 +176,7 @@ public partial class MainWindow
     private static PathEntry CreatePathEntry(string path, long size, bool isDirectory, string? icon)
     {
         var normalizedPath = path.Trim();
-        var isHttps = Uri.TryCreate(normalizedPath, UriKind.Absolute, out var uri) &&
-                      uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
+        var isHttps = LegacyImportPathIdentity.TryGetHttpsUri(normalizedPath, out var uri);
         return new PathEntry(normalizedPath, size, isHttps, isHttps ? uri!.Host : null, isDirectory, icon);
     }
 
@@ -643,7 +642,7 @@ public partial class MainWindow
                 continue;
             }
 
-            var parts = SplitLegacyPath(pathEntry.Path);
+            var parts = LegacyImportPathIdentity.SplitFileSystemPath(pathEntry.Path);
             if (parts.Length == 0)
             {
                 if (pathEntry.Properties is not null)
@@ -753,9 +752,6 @@ public partial class MainWindow
         }).ToArray();
     }
 
-    private static string[] SplitLegacyPath(string path) => path.Replace('\\', '/')
-        .Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
     private static string? GetPathAnchorId(string rootId, PathEntry anchor)
     {
         if (anchor.IsHttps && anchor.Domain is { } domain)
@@ -763,7 +759,7 @@ public partial class MainWindow
             return CreateHttpsResourceId(CreateImportedNodeId(rootId, domain), anchor.Path);
         }
 
-        var parts = SplitLegacyPath(anchor.Path);
+        var parts = LegacyImportPathIdentity.SplitFileSystemPath(anchor.Path);
         if (parts.Length == 0)
         {
             return null;
@@ -942,7 +938,7 @@ public partial class MainWindow
     {
         // Catalog paths and URLs can exceed Couchbase's document-ID limit.
         // Hash each parent/name pair so IDs stay bounded at every tree depth.
-        var identity = parentId + "/" + (ignoreCase ? name.ToLowerInvariant() : name);
+        var identity = parentId + "/" + (ignoreCase ? LegacyImportPathIdentity.Fold(name) : name);
         return "import-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
     }
 

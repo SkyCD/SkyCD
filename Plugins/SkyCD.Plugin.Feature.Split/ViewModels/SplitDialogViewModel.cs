@@ -237,7 +237,7 @@ public sealed partial class SplitDialogViewModel : ObservableObject
         }
         catch (Exception exception)
         {
-            ErrorText = exception.Message;
+            ErrorText = CatalogWriteErrorText.Describe(exception);
             StatusText = LocalizationService.Current.Get(HasIncompleteCleanup() ? SplitKeys.FailedIncomplete : SplitKeys.Failed);
             return;
         }
