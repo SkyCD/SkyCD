@@ -7,6 +7,13 @@ public static class SplitKeys
 
     public const string MenuTitle = Prefix + "MenuTitle";
     public const string DialogTitle = Prefix + "DialogTitle";
+    public const string WelcomeStep = Prefix + "WelcomeStep";
+    public const string WelcomeText = Prefix + "WelcomeText";
+    public const string ProgressStep = Prefix + "ProgressStep";
+    public const string SummaryStep = Prefix + "SummaryStep";
+    public const string GeneratedCount = Prefix + "GeneratedCount";
+    public const string MissingCount = Prefix + "MissingCount";
+    public const string UnknownMissingCount = Prefix + "UnknownMissingCount";
     public const string LimitsStep = Prefix + "LimitsStep";
     public const string OutputStep = Prefix + "OutputStep";
     public const string Back = Prefix + "Back";
@@ -36,6 +43,8 @@ public static class SplitKeys
     public const string OutputFolderRequired = Prefix + "OutputFolderRequired";
     public const string SplitFeedback = Prefix + "SplitFeedback";
     public const string OutputFolderInvalid = Prefix + "OutputFolderInvalid";
+    public const string ElevationTitle = Prefix + "ElevationTitle";
+    public const string ElevationPrompt = Prefix + "ElevationPrompt";
     public const string OutputFolderUnavailable = Prefix + "OutputFolderUnavailable";
     public const string FolderPickerUnavailable = Prefix + "FolderPickerUnavailable";
     public const string FolderPickerNotLocal = Prefix + "FolderPickerNotLocal";

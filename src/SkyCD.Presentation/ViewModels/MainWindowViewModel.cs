@@ -4212,7 +4212,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             string.Equals(variant.Name, statusName, StringComparison.OrdinalIgnoreCase));
 
         // Record old statuses for undo
-        var oldStatuses = targets.ToDictionary(t => t, t => t.Status);
+        var oldStatuses = targets.ToDictionary(t => t, t => (t.Status, t.UnresolvedAscdStatus));
         var oldProperties = targets.ToDictionary(t => t.Id, t => new PropertiesCollection(t.Properties));
         RunCatalogEdit(LocalizationService.Current.Get(TextKeys.Status), () =>
         {
@@ -4221,11 +4221,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 foreach (var target in targets)
                 {
-                    target.Status = null;
-                    target.Properties.Remove(ItemStatusNamePropertyKey);
-                    target.Properties.Remove(ItemStatusIconGlyphPropertyKey);
-                    target.Properties.Remove(ItemStatusIconColorPropertyKey);
-                    target.Properties.Remove(ItemStatusIconTextPropertyKey);
+                    ApplyStatusMetadata(target, null);
+                    target.UnresolvedAscdStatus = null;
                 }
 
                 StatusText = targets.Count == 1
@@ -4239,12 +4236,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     .ToArray();
                 foreach (var target in applicableTargets)
                 {
-                    target.Status = status.Name;
-                    target.Properties[ItemStatusNamePropertyKey] = status.Name;
-                    target.Properties[ItemStatusIconGlyphPropertyKey] = status.IconGlyph;
-                    target.Properties[ItemStatusIconColorPropertyKey] =
-                        string.IsNullOrWhiteSpace(status.IconColor) ? "#FFFFFF" : status.IconColor;
-                    target.Properties[ItemStatusIconTextPropertyKey] = ResolveMenuStatusIconText(status.IconGlyph);
+                    ApplyStatusMetadata(target, status);
+                    target.UnresolvedAscdStatus = null;
                 }
 
                 StatusText = applicableTargets.Length == 0
@@ -4258,7 +4251,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 {
                     if (oldStatuses.TryGetValue(target, out var oldStatus))
                     {
-                        undoManager?.RecordStatusChange(target, oldStatus, status.Name);
+                        undoManager?.RecordStatusChange(target, oldStatus.Status, status.Name, oldStatus.UnresolvedAscdStatus);
                     }
                 }
             }
@@ -4268,9 +4261,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 foreach (var target in targets)
                 {
-                    if (oldStatuses.TryGetValue(target, out var oldStatus) && oldStatus != null)
+                    if (oldStatuses.TryGetValue(target, out var oldStatus))
                     {
-                        undoManager?.RecordStatusChange(target, oldStatus, null);
+                        undoManager?.RecordStatusChange(target, oldStatus.Status, null, oldStatus.UnresolvedAscdStatus);
                     }
                 }
             }
@@ -6277,8 +6270,28 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return true;
         }
 
-        return item.Properties.TryGetValue(ItemStatusNamePropertyKey, out var value) &&
+        return item.UnresolvedAscdStatus is null &&
+               item.Properties.TryGetValue(ItemStatusNamePropertyKey, out var value) &&
                !string.IsNullOrWhiteSpace(value?.ToString());
+    }
+
+    public static void ApplyStatusMetadata(CatalogDocument target, StatusVariantDocument? status)
+    {
+        target.Status = status?.Name;
+        if (status is null)
+        {
+            target.Properties.Remove(ItemStatusNamePropertyKey);
+            target.Properties.Remove(ItemStatusIconGlyphPropertyKey);
+            target.Properties.Remove(ItemStatusIconColorPropertyKey);
+            target.Properties.Remove(ItemStatusIconTextPropertyKey);
+            return;
+        }
+
+        target.Properties[ItemStatusNamePropertyKey] = status.Name;
+        target.Properties[ItemStatusIconGlyphPropertyKey] = status.IconGlyph;
+        target.Properties[ItemStatusIconColorPropertyKey] =
+            string.IsNullOrWhiteSpace(status.IconColor) ? "#FFFFFF" : status.IconColor;
+        target.Properties[ItemStatusIconTextPropertyKey] = ResolveMenuStatusIconText(status.IconGlyph);
     }
 
     private static bool IsAssignedStatus(CatalogDocument? item, string? expectedStatusName)
@@ -6290,7 +6303,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         var assignedStatusName = !string.IsNullOrWhiteSpace(item.Status)
             ? item.Status
-            : item.Properties.TryGetValue(ItemStatusNamePropertyKey, out var value)
+            : item.UnresolvedAscdStatus is null && item.Properties.TryGetValue(ItemStatusNamePropertyKey, out var value)
                 ? value?.ToString()
                 : null;
 

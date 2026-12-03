@@ -69,6 +69,7 @@ public sealed class IconGlyphConverter : IValueConverter
     public static void ClearCache()
     {
         IconCaches.Clear();
+        FileIconResolver.ClearCache();
         lock (DefaultIconCacheLock)
         {
             defaultFileIcon = null;
@@ -84,10 +85,13 @@ public sealed class IconGlyphConverter : IValueConverter
 
         pixelSize = Math.Clamp(pixelSize, 1, 256);
         var cache = IconCaches.GetOrAdd(pixelSize, static _ => new(StringComparer.OrdinalIgnoreCase));
-        return cache.GetOrAdd(key.Trim(), normalizedKey => ResolveUncached(normalizedKey, pixelSize));
+        key = key.Trim();
+        // Resolve extension fallbacks through the shared cache on every lookup.
+        return cache.GetOrAdd(key, normalizedKey => ResolveAppIcon(normalizedKey, pixelSize))
+               ?? ResolveFileFallback(key, pixelSize);
     }
 
-    private static Bitmap? ResolveUncached(string key, int pixelSize)
+    private static Bitmap? ResolveAppIcon(string key, int pixelSize)
     {
         if (CustomResolver is not null)
         {
@@ -129,8 +133,7 @@ public sealed class IconGlyphConverter : IValueConverter
 
         if (key.StartsWith("ext:", StringComparison.OrdinalIgnoreCase))
         {
-            var ext = key[4..].TrimStart('.');
-            return ResolveExtensionIcon(ext, pixelSize);
+            return null;
         }
 
         if (IconBitmapLoader.HasEmbeddedDataPrefix(key))
@@ -152,29 +155,25 @@ public sealed class IconGlyphConverter : IValueConverter
 
         if (File.Exists(key))
         {
-            return IconBitmapLoader.TryLoadFile(key, pixelSize) ?? ResolveExtensionIcon(Path.GetExtension(key), pixelSize);
+            return IconBitmapLoader.TryLoadFile(key, pixelSize);
         }
 
-        if (IconBitmapLoader.TryLoadEmbedded(key) is { } embeddedIcon)
+        return IconBitmapLoader.TryLoadEmbedded(key);
+    }
+
+    private static Bitmap? ResolveFileFallback(string key, int pixelSize)
+    {
+        if (key.StartsWith("ext:", StringComparison.OrdinalIgnoreCase))
         {
-            return embeddedIcon;
+            return ResolveExtensionIcon(key[4..], pixelSize);
         }
 
-        if (key.Contains('.') || key.Contains('\\') || key.Contains('/'))
-        {
-            var ext = Path.GetExtension(key);
-            if (!string.IsNullOrWhiteSpace(ext))
-            {
-                return ResolveExtensionIcon(ext, pixelSize);
-            }
-        }
-
-        return GetDefaultFileIcon();
+        return ResolveExtensionIcon(Path.GetExtension(key), pixelSize);
     }
 
     public static Bitmap? ResolveExtensionIcon(string? extension, int pixelSize = DefaultIconSize)
     {
-        var ext = (extension ?? string.Empty).Trim().TrimStart('.').ToLowerInvariant();
+        var ext = FileIconResolver.NormalizeExtension(extension);
         if (string.IsNullOrWhiteSpace(ext))
         {
             return GetDefaultFileIcon();

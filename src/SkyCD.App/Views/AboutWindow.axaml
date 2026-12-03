@@ -249,7 +249,8 @@
                                                  PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.FilterAssemblies}}"
                                                  AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.FilterAssemblies}}" />
                         <Grid Grid.Row="1">
-                            <ListBox ItemsSource="{Binding FilteredAssemblies}"
+                            <ListBox Classes="details-rows"
+                                     ItemsSource="{Binding FilteredAssemblies}"
                                      IsVisible="{Binding !ShowAssembliesEmptyState}"
                                      SelectionMode="Multiple"
                                      ScrollViewer.VerticalScrollBarVisibility="Visible"
@@ -302,6 +303,7 @@
                                                              IsVisible="{Binding HasRepositoryUrl}"
                                                              Click="OnOpenRepositoryUrl">
                                                 <TextBlock Text="{Binding RepositoryUrl}"
+                                                           Foreground="{Binding $parent[ListBoxItem].Foreground}"
                                                            TextDecorations="Underline"
                                                            TextTrimming="CharacterEllipsis"
                                                            TextWrapping="NoWrap" />

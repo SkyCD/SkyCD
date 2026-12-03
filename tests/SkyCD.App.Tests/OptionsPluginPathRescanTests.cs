@@ -185,14 +185,17 @@ public sealed class OptionsPluginPathRescanTests : IDisposable
         using var vm = CreateViewModel(out var scanner);
         vm.InitializePluginPath(storedFolder);
         vm.PluginPath = missingFolder;
+        Assert.False(vm.HasPluginPathHint);
+        await vm.RescanPluginPathCommand.ExecuteAsync(null);
         Assert.True(vm.HasPluginPathHint);
 
         vm.PluginPath = typedFolder;
-        Assert.False(vm.HasPluginPathHint);
+        Assert.True(vm.HasPluginPathHint);
         Assert.Empty(scanner.ScanPaths);
 
         await vm.RescanPluginPathCommand.ExecuteAsync(null);
 
+        Assert.False(vm.HasPluginPathHint);
         Assert.Equal([typedFolder], scanner.ScanPaths);
     }
 
@@ -274,6 +277,99 @@ public sealed class OptionsPluginPathRescanTests : IDisposable
         release.SetResult();
         await scan;
         Assert.False(vm.IsPluginPathScanning);
+    }
+
+    [Fact]
+    public async Task CloseDuringActivation_WaitsBeforeRestoringTheStoredFolder()
+    {
+        using var vm = CreateViewModel(out var scanner);
+        vm.InitializePluginPath(storedFolder);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        scanner.Behavior = async (path, _) =>
+        {
+            if (path == typedFolder)
+            {
+                await release.Task;
+            }
+
+            vm.MarkPluginPathScanned(path);
+        };
+
+        vm.PluginPath = typedFolder;
+        var scan = vm.CommitPluginPathAsync();
+        vm.Dispose();
+        var revert = vm.RevertPluginPathPreviewAsync();
+        Assert.False(revert.IsCompleted);
+
+        release.SetResult();
+        await scan;
+        await revert;
+
+        Assert.Equal([typedFolder, storedFolder], scanner.ScanPaths);
+        Assert.Equal(storedFolder, vm.PluginPath);
+    }
+
+    [Fact]
+    public async Task InitialReload_ShowsProgressThenPublishesTheCount()
+    {
+        using var vm = CreateViewModel(out var scanner);
+        vm.InitializePluginPath(storedFolder);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        scanner.Behavior = async (_, _) =>
+        {
+            await release.Task;
+            vm.SetPlugins([new OptionsPluginItem("Sample", "Author", "sample v1.0")]);
+        };
+
+        var load = vm.ReloadPluginsAsync();
+        Assert.True(vm.IsPluginPathScanning);
+        Assert.False(vm.ShowPluginScanCount);
+
+        release.SetResult();
+        await load;
+
+        Assert.False(vm.IsPluginPathScanning);
+        Assert.True(vm.ShowPluginScanCount);
+        Assert.Single(vm.Plugins);
+    }
+
+    [Fact]
+    public async Task MarketplaceReload_ObservesInstallCancellationAndClearsProgress()
+    {
+        using var vm = CreateViewModel(out var scanner);
+        using var cancellation = new CancellationTokenSource();
+        vm.InitializePluginPath(storedFolder);
+        scanner.Behavior = (_, token) => Task.Delay(Timeout.Infinite, token);
+
+        var reload = vm.ReloadPluginsAsync(storedFolder, scanner.ScanAsync, cancellation.Token);
+        Assert.True(vm.IsPluginPathScanning);
+
+        cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reload);
+
+        Assert.True(Assert.Single(scanner.Tokens).IsCancellationRequested);
+        Assert.False(vm.IsPluginPathScanning);
+        Assert.False(vm.PluginScanFailed);
+    }
+
+    [Fact]
+    public async Task FailedReload_ShowsAnErrorAndCanRetryTheSameFolder()
+    {
+        using var vm = CreateViewModel(out var scanner);
+        vm.InitializePluginPath(storedFolder);
+        scanner.Behavior = (_, _) => Task.FromException(new IOException("Could not read the plugin folder."));
+
+        await vm.ReloadPluginsAsync();
+
+        Assert.True(vm.PluginScanFailed);
+        Assert.False(vm.ShowPluginScanCount);
+
+        scanner.Behavior = null;
+        await vm.CommitPluginPathAsync();
+
+        Assert.Equal([storedFolder, storedFolder], scanner.ScanPaths);
+        Assert.False(vm.PluginScanFailed);
+        Assert.True(vm.ShowPluginScanCount);
     }
 
     private static OptionsDialogViewModel CreateViewModel(out RecordingScanner scanner)

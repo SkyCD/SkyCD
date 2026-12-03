@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Principal;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Feature.Split.Localization;
@@ -21,7 +22,7 @@ namespace SkyCD.Plugin.Feature.Split;
 /// Splits the open catalog into numbered part catalogs. The File-menu command exists only while the plugin is
 /// loaded and needs an open catalog plus a loaded format that can write and read back the parts. Each part is
 /// written through the host save surface, so the parts use the host save formats and warn about changes before
-/// writing. A cancelled or failed run leaves the source catalog and the output folder untouched.
+/// writing. A cancelled or failed run reports any parts already published.
 /// </summary>
 public sealed class SplitPlugin : IMenuPluginCapability, ICatalogApiConsumer, ICatalogSaveHostConsumer,
     IHostDialogConsumer, ILocalizationPluginCapability
@@ -102,6 +103,11 @@ public sealed class SplitPlugin : IMenuPluginCapability, ICatalogApiConsumer, IC
             return;
         }
 
+        var planner = new SplitPlanner(saveHost)
+        {
+            RetryElevated = CanRequestElevation() ? SplitPlanner.FindElevatedPublication(saveHost) : null,
+            ConfirmElevation = ConfirmElevationAsync
+        };
         var viewModel = new SplitDialogViewModel(
             string.IsNullOrWhiteSpace(sourcePath)
                 ? LocalizationService.Current.Get(SplitKeys.UnsavedCatalog)
@@ -112,19 +118,38 @@ public sealed class SplitPlugin : IMenuPluginCapability, ICatalogApiConsumer, IC
                 : Path.GetDirectoryName(Path.GetFullPath(sourcePath)) ?? string.Empty,
             formats,
             saveHost.ResolveRewritableFormatId(sourcePath),
-            (request, progress, token) => new SplitPlanner(saveHost).SplitAsync(
+            (request, progress, token) => planner.SplitAsync(
                 entries, request, preview => ConfirmDataLossAsync(preview), progress, token));
 
         await dialogApi.ShowAsync(new HostWindowRequest(
             LocalizationService.Current.Get(SplitKeys.DialogTitle),
-            480,
-            340,
+            560,
+            400,
             () => new SplitEditor { DataContext = viewModel }));
+    }
 
-        if (viewModel.OutcomeMessage is { Length: > 0 } outcome)
+    private static bool CanRequestElevation()
+    {
+        if (!OperatingSystem.IsWindows() || Environment.ProcessPath is null)
         {
-            await NotifyAsync(context, outcome, cancellationToken);
+            return false;
         }
+
+        using var identity = WindowsIdentity.GetCurrent();
+        return !new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+    }
+
+    private async Task<bool> ConfirmElevationAsync()
+    {
+        if (dialogApi is null)
+        {
+            return false;
+        }
+
+        var localization = LocalizationService.Current;
+        var result = await dialogApi.AskAsync(new QuestionRequest(localization.Get(SplitKeys.ElevationTitle),
+            localization.Get(SplitKeys.ElevationPrompt), QuestionButtons.YesNoCancel)).ConfigureAwait(false);
+        return result == QuestionResult.Yes;
     }
 
     private async Task<bool> ConfirmDataLossAsync(SplitDataLossPreview preview)

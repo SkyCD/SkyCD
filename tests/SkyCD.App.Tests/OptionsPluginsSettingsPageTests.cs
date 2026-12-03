@@ -20,10 +20,10 @@ public sealed class OptionsPluginsSettingsPageTests
     {
         var vm = new OptionsDialogViewModel(["English"]);
 
-        var installed = Assert.Single(vm.SettingCategories, category => category.Id == "plugins");
-        Assert.Equal("Installed", installed.Title);
-        Assert.Equal("Plugins", installed.Group);
-        Assert.Equal(0, installed.BuiltInIndex);
+        var catalog = Assert.Single(vm.SettingCategories, category => category.Id == "plugins");
+        Assert.Equal("Installed & Marketplace", catalog.Title);
+        Assert.Equal("Plugins", catalog.Group);
+        Assert.Equal(0, catalog.BuiltInIndex);
 
         var settings = Assert.Single(vm.SettingCategories, category => category.Id == "plugins-settings");
         Assert.Equal("Settings", settings.Title);
@@ -32,7 +32,7 @@ public sealed class OptionsPluginsSettingsPageTests
     }
 
     [Fact]
-    public void Sidebar_ShowsPluginsGroupWithInstalledAndSettingsChildren()
+    public void Sidebar_ShowsPluginsGroupWithCatalogAndSettingsChildren()
     {
         var vm = new OptionsDialogViewModel(["English"]);
 
@@ -41,12 +41,12 @@ public sealed class OptionsPluginsSettingsPageTests
             .Where(entry => !entry.IsGroupHeader && entry.Category?.Group == "Plugins")
             .ToArray();
 
-        Assert.Equal(["Installed", "Settings"], children.Select(entry => entry.Title));
+        Assert.Equal(["Installed & Marketplace", "Settings"], children.Select(entry => entry.Title));
         Assert.All(children, entry => Assert.Equal(1, entry.Depth));
     }
 
     [Fact]
-    public void SelectingTheGroupHeader_OpensTheInstalledPage()
+    public void SelectingTheGroupHeader_OpensTheCatalogPage()
     {
         var vm = new OptionsDialogViewModel(["English"]);
         var group = Assert.Single(vm.SidebarEntries, entry => entry.IsGroupHeader && entry.Title == "Plugins");
@@ -54,6 +54,7 @@ public sealed class OptionsPluginsSettingsPageTests
         vm.SelectedSidebarEntry = group;
 
         Assert.Equal("plugins", vm.SelectedSettingCategory?.Id);
+        Assert.Equal("Plugins  >  Installed & Marketplace", vm.CurrentCategoryPath);
         Assert.True(vm.ShowPluginListSection);
         Assert.False(vm.ShowPluginsSettingsSection);
     }

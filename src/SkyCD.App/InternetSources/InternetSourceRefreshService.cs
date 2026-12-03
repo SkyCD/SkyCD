@@ -154,7 +154,7 @@ public sealed class InternetSourceRefreshService(
     {
         var account = CatalogAccountReader.ReadAccountFolders([folder]).Single();
         if (account.ProviderId == "magix" &&
-            folder.Properties.TryGetValue(InternetSourceRefreshSettings.EncryptedConnectionKey, out var savedConnection))
+            InternetSourceRefreshSettings.TryReadEncryptedConnection(folder.Properties, out var savedConnection))
         {
             if (savedConnection is not string { Length: > 0 } ciphertext ||
                 !pluginManager.GetCapabilities<IAccountSession>().OfType<MagixAccountSession>().Any())
@@ -289,7 +289,7 @@ public sealed class InternetSourceRefreshService(
         CatalogDocument folder, string owner, string address, bool anonymous, CancellationToken cancellationToken)
     {
         byte[] encrypted;
-        if (folder.Properties.TryGetValue(InternetSourceRefreshSettings.EncryptedConnectionKey, out var saved))
+        if (InternetSourceRefreshSettings.TryReadEncryptedConnection(folder.Properties, out var saved))
         {
             if (saved is not string { Length: > 0 } ciphertext)
             {

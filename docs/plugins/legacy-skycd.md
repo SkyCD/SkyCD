@@ -80,6 +80,10 @@ Nested object keys are case-sensitive and use ordinal comparison regardless of l
 readers still see the XML attribute text, and unmarked values in historical files stay as text. Before saving or splitting, SkyCD warns about entry properties outside this value set,
 including malformed Unicode, colliding object keys and multidimensional arrays.
 
+Entry status names are stored in the internal JSON field `skycd.status_name`. On open, SkyCD
+resolves the name case-insensitively against the app’s status definitions. Unmatched names are
+retained for subsequent ASCD saves and splits. The reader also accepts earlier status fields.
+
 ## Plugin identity and migration
 
 The merged plugin keeps the id `SkyCD.Plugin.Legacy.Scd` so persisted plugin documents, enabled

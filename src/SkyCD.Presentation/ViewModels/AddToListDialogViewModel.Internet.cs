@@ -200,6 +200,8 @@ public partial class AddToListDialogViewModel
 
     partial void OnInternetProtocolChanged(string value)
     {
+        SetValidationMessage(ValidationTarget.InternetPath, null);
+        SetValidationMessage(ValidationTarget.InternetCredentials, null);
         InternetCredentials.SetProtocol(InternetProviders.Find(value));
         OnPropertyChanged(nameof(SelectedInternetSource));
         OnPropertyChanged(nameof(SuggestedInternetPort));
@@ -232,13 +234,42 @@ public partial class AddToListDialogViewModel
         RecomputeValidation();
     }
 
+    [RelayCommand]
+    private async Task CheckInternetHostKeyAsync()
+    {
+        if (!IsSourceInternet || !InternetCredentials.IsSftp)
+        {
+            return;
+        }
+
+        ValidationTarget[] endpointFields = [ValidationTarget.InternetAddress, ValidationTarget.InternetPort];
+        var failures = GetInternetValidationFailures()
+            .Where(failure => endpointFields.Contains(failure.Target)).ToArray();
+        RefreshValidationMessages(failures, endpointFields);
+
+        var check = InternetCredentials.CheckHostKeyCommand;
+        if (failures.Length == 0 && check.CanExecute(null))
+        {
+            await check.ExecuteAsync(null);
+        }
+    }
+
     private bool CanCheckInternetConnection() =>
-        InternetProtocol != "sftp" && GetInternetValidationFailure() is null;
+        IsSourceInternet && InternetProtocol != "sftp";
 
     [RelayCommand(CanExecute = nameof(CanCheckInternetConnection))]
     private async Task CheckInternetConnectionAsync(CancellationToken cancellationToken)
     {
         if (!CanCheckInternetConnection())
+        {
+            return;
+        }
+
+        var failures = GetInternetValidationFailures().ToArray();
+        RefreshValidationMessages(failures,
+            [ValidationTarget.InternetAddress, ValidationTarget.InternetPort, ValidationTarget.InternetPath,
+                ValidationTarget.InternetCredentials]);
+        if (failures.Length > 0)
         {
             return;
         }
@@ -310,23 +341,34 @@ public partial class AddToListDialogViewModel
             port is >= 1 and <= 65535;
     }
 
-    private (ValidationTarget Target, string Message)? GetInternetValidationFailure()
+    private IEnumerable<(ValidationTarget Target, string Message)> GetInternetValidationFailures()
     {
-        if (internetLocation is null)
+        var validPort = TryGetInternetPort(out _);
+        if (string.IsNullOrWhiteSpace(InternetHost))
         {
-            var key = string.IsNullOrWhiteSpace(InternetHost)
-                ? TextKeys.AddressIsRequiredForInternetSource
-                : !TryGetInternetPort(out _) ? UiKeys.InvalidInternetPort : UiKeys.InvalidInternetHost;
-            return (ValidationTarget.InternetAddress, LocalizationService.Current.Get(key));
+            yield return (ValidationTarget.InternetAddress,
+                LocalizationService.Current.Get(TextKeys.AddressIsRequiredForInternetSource));
+        }
+        else if (Uri.CheckHostName(InternetHost.Trim()) == UriHostNameType.Unknown ||
+            (validPort && internetLocation is null))
+        {
+            yield return (ValidationTarget.InternetAddress, LocalizationService.Current.Get(UiKeys.InvalidInternetHost));
         }
 
-        if (IsSmbInternetProtocol && internetLocation.Path == "/")
+        if (!validPort)
         {
-            return (ValidationTarget.InternetPath, LocalizationService.Current.Get(UiKeys.InternetShareRequired));
+            yield return (ValidationTarget.InternetPort, LocalizationService.Current.Get(UiKeys.InvalidInternetPort));
         }
 
-        return InternetCredentials.CanConfirm
-            ? null
-            : (ValidationTarget.InternetCredentials, LocalizationService.Current.Get(UiKeys.InternetCredentialsRequired));
+        if (IsSmbInternetProtocol && (internetLocation?.Path ?? InternetPath.Trim()).Trim('/').Length == 0)
+        {
+            yield return (ValidationTarget.InternetPath, LocalizationService.Current.Get(UiKeys.InternetShareRequired));
+        }
+
+        if (!InternetCredentials.CanConfirm)
+        {
+            yield return (ValidationTarget.InternetCredentials,
+                LocalizationService.Current.Get(UiKeys.InternetCredentialsRequired));
+        }
     }
 }

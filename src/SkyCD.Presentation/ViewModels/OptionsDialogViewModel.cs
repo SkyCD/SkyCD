@@ -191,7 +191,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
             var uiGroup = LocalizationService.Current.Get(UiKeys.UiGroup);
             List<OptionsSettingCategory> categories =
             [
-                new("plugins", LocalizationService.Current.Get(UiKeys.Installed), 0,
+                new("plugins", LocalizationService.Current.Get(UiKeys.PluginCatalogPage), 0,
                     Group: pluginsGroup),
                 new("language", LocalizationService.Current.Get(TextKeys.Language), 1),
                 new("statuses", LocalizationService.Current.Get(TextKeys.Statuses), 3),
@@ -407,53 +407,169 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         ExternalLinkLauncher.TryOpen(SelectedPlugin?.ProjectUrl);
     }
 
+    public void ValidateCustomProperty(CustomPropertyItemViewModel row)
+    {
+        var name = row.Name.Trim();
+        row.NameValidationMessage = string.IsNullOrEmpty(name) || CustomProperties.Any(other =>
+            other != row && string.Equals(name, other.Name.Trim(), StringComparison.OrdinalIgnoreCase))
+            ? LocalizationService.Current.Get(UiKeys.InvalidPropertyNames)
+            : string.Equals(name, StarRating.PropertyKey, StringComparison.OrdinalIgnoreCase)
+                ? LocalizationService.Current.Format(UiKeys.ReservedCustomPropertyName, StarRating.PropertyKey)
+                : null;
+    }
+
+    public void ValidateStatus(StatusVariantItemViewModel row)
+    {
+        row.IconGlyphValidationMessage = string.IsNullOrWhiteSpace(row.IconGlyph) ? LocalizationService.Current.Get(TextKeys.AllStatusItemsMustHaveAnIconSelected) : null;
+    }
+
+    public void ValidateScanRule(ScanExclusionRuleItemViewModel row)
+    {
+        row.PatternValidationMessage = string.IsNullOrWhiteSpace(row.Pattern) ? LocalizationService.Current.Get(TextKeys.AllRulesNeedPattern) : null;
+    }
+
+    public void ValidateAiScanExclusion(AiScanExclusionItemViewModel row)
+    {
+        row.MimeTypeValidationMessage = string.IsNullOrWhiteSpace(row.MimeType) ? LocalizationService.Current.Get(TextKeys.AllMimeTypesNeedValue) : null;
+    }
+
+    private void ClearCategoryValidation(string? categoryId)
+    {
+        switch (categoryId)
+        {
+            case MimeTypesCategoryId:
+                ClearMimeValidation();
+                break;
+            case RequiredFieldsCategoryId:
+                ClearRequiredFieldValidation();
+                break;
+            case "custom-properties":
+                foreach (var row in CustomProperties)
+                {
+                    row.NameValidationMessage = null;
+                }
+                break;
+            case "statuses":
+                foreach (var row in StatusVariants)
+                {
+                    row.IconGlyphValidationMessage = null;
+                }
+                break;
+            case "scan-rules":
+                foreach (var row in ScanExclusionRules)
+                {
+                    row.PatternValidationMessage = null;
+                }
+                break;
+            case "ai-description":
+                foreach (var row in AiScanExclusions)
+                {
+                    row.MimeTypeValidationMessage = null;
+                }
+                break;
+            case PluginsSettingsCategoryId:
+                PluginPathHint = string.Empty;
+                foreach (var row in PluginRepositories)
+                {
+                    row.Error = string.Empty;
+                }
+                break;
+        }
+    }
+
+    private void RevealValidationCategory(string id)
+    {
+        if (SettingCategories.FirstOrDefault(category => category.Id == id) is not { } target)
+        {
+            return;
+        }
+
+        if (!FilteredSettingCategories.Any(category => category.Id == id))
+        {
+            SettingsSearchText = string.Empty;
+        }
+
+        SelectedSettingCategory = target;
+    }
+
     [RelayCommand]
     private async Task ConfirmAsync()
     {
-        if (CustomProperties.Any(property => string.IsNullOrWhiteSpace(property.Name)) ||
-            CustomProperties.Select(property => property.Name.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != CustomProperties.Count)
+        foreach (var row in CustomProperties)
         {
-            CustomPropertyAlertMessage = LocalizationService.Current.Get(UiKeys.InvalidPropertyNames);
+            ValidateCustomProperty(row);
+        }
+
+        CustomPropertyAlertMessage = CustomProperties.Select(row => row.NameValidationMessage)
+            .FirstOrDefault(message => message is not null) ?? string.Empty;
+
+        foreach (var row in StatusVariants)
+        {
+            ValidateStatus(row);
+        }
+
+        StatusAlertMessage = StatusVariants.Select(row => row.IconGlyphValidationMessage)
+            .FirstOrDefault(message => message is not null) ?? string.Empty;
+
+        foreach (var row in ScanExclusionRules)
+        {
+            ValidateScanRule(row);
+        }
+
+        ScanAlertMessage = ScanExclusionRules.Select(row => row.PatternValidationMessage)
+            .FirstOrDefault(message => message is not null) ?? string.Empty;
+
+        foreach (var row in AiScanExclusions)
+        {
+            ValidateAiScanExclusion(row);
+        }
+
+        AiDescriptionAlertMessage = AiScanExclusions.Select(row => row.MimeTypeValidationMessage)
+            .FirstOrDefault(message => message is not null) ?? string.Empty;
+
+        var invalidRequiredField = ValidateRequiredFieldRules();
+        var invalidRepository = ValidatePluginRepositories();
+
+        if (ShowCustomPropertyAlert)
+        {
+            RevealValidationCategory("custom-properties");
             return;
         }
 
-        if (CustomProperties.Any(property =>
-                string.Equals(property.Name.Trim(), StarRating.PropertyKey, StringComparison.OrdinalIgnoreCase)))
+        if (invalidRequiredField is not null)
         {
-            CustomPropertyAlertMessage = LocalizationService.Current.Format(
-                UiKeys.ReservedCustomPropertyName, StarRating.PropertyKey);
+            RevealValidationCategory(RequiredFieldsCategoryId);
+            SelectedRequiredFieldRow = invalidRequiredField;
             return;
         }
 
-        CustomPropertyAlertMessage = string.Empty;
-        if (!ValidateRequiredFieldRules())
+        if (ShowStatusAlert)
         {
+            RevealValidationCategory("statuses");
             return;
         }
 
-        if (StatusVariants.Any(static status => string.IsNullOrWhiteSpace(status.IconGlyph)))
+        if (ShowScanAlert)
         {
-            StatusAlertMessage = LocalizationService.Current.Get(TextKeys.AllStatusItemsMustHaveAnIconSelected);
-            return;
-        }
-
-        StatusAlertMessage = string.Empty;
-        if (ScanExclusionRules.Any(static rule => string.IsNullOrWhiteSpace(rule.Pattern)))
-        {
-            ScanAlertMessage = LocalizationService.Current.Get(TextKeys.AllRulesNeedPattern);
             RevealScanRulesPage();
             return;
         }
 
-        ScanAlertMessage = string.Empty;
-        if (AiScanExclusions.Any(static entry => string.IsNullOrWhiteSpace(entry.MimeType)))
+        if (ShowAiDescriptionAlert)
         {
-            AiDescriptionAlertMessage = LocalizationService.Current.Get(TextKeys.AllMimeTypesNeedValue);
+            RevealValidationCategory("ai-description");
             return;
         }
 
-        AiDescriptionAlertMessage = string.Empty;
-        if (!TryCommitPluginRepositories()) return;
+        if (invalidRepository is not null)
+        {
+            RevealValidationCategory(PluginsSettingsCategoryId);
+            SelectedPluginRepository = invalidRepository;
+            return;
+        }
+
+        NormalizePluginRepositoryUrls();
+
         // OK commits the field like Enter does; the plugin pages below must reflect the typed folder.
         await CommitPluginPathAsync();
         if (disposed) return;
@@ -721,7 +837,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         {
             return MatchesSearch(
                 LocalizationService.Current.Get(TextKeys.Plugins),
-                LocalizationService.Current.Get(UiKeys.Installed),
+                LocalizationService.Current.Get(UiKeys.PluginFilterInstalled),
                 "plugin",
                 "installed");
         }
@@ -754,12 +870,17 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
     private static bool IsScanExclusionsGroup(string group) =>
         string.Equals(group, LocalizationService.Current.Get(UiKeys.ScanExclusions), StringComparison.OrdinalIgnoreCase);
 
-    partial void OnSelectedSettingCategoryChanged(OptionsSettingCategory? value)
+    partial void OnSelectedSettingCategoryChanged(OptionsSettingCategory? oldValue, OptionsSettingCategory? newValue)
     {
-        if (isRefreshingLocalization || value is null) return;
-        var index = SettingCategories.ToList().FindIndex(category => category.Id == value.Id);
+        if (isRefreshingLocalization || newValue is null) return;
+        if (oldValue?.Id != newValue.Id)
+        {
+            ClearCategoryValidation(oldValue?.Id);
+        }
+
+        var index = SettingCategories.ToList().FindIndex(category => category.Id == newValue.Id);
         if (index >= 0) SelectedTabIndex = index;
-        SynchronizeSidebarSelection(value);
+        SynchronizeSidebarSelection(newValue);
         NotifySettingsVisibilityChanged();
         EnsureMarketplaceSnapshot();
     }

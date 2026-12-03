@@ -16,9 +16,29 @@ public static class InternetSourceRefreshSettings
     public const string AnonymousKey = "InternetSourceAnonymous";
     public const string LastAttemptKey = "InternetSourceLastSyncAttempt";
     public const string ErrorKey = "InternetSourceSyncError";
-    public const string EncryptedConnectionKey = "SkyCD.InternetSource.EncryptedConnection";
+    public const string EncryptedConnectionKey = "skycd.internet_source_encrypted_connection";
+    private const string LegacyEncryptedConnectionKey = "SkyCD.InternetSource.EncryptedConnection";
     public const int DefaultIntervalMinutes = 60;
     public const decimal MaximumIntervalMinutes = 10080;
+
+    public static bool IsEncryptedConnectionKey(string key) =>
+        key.Equals(EncryptedConnectionKey, StringComparison.OrdinalIgnoreCase) ||
+        key.Equals(LegacyEncryptedConnectionKey, StringComparison.OrdinalIgnoreCase);
+
+    public static bool TryReadEncryptedConnection(IReadOnlyDictionary<string, object?> properties, out object? value) =>
+        properties.TryGetValue(EncryptedConnectionKey, out value) ||
+        properties.TryGetValue(LegacyEncryptedConnectionKey, out value);
+
+    public static object? ReadEncryptedConnection(IReadOnlyDictionary<string, object?> properties) =>
+        TryReadEncryptedConnection(properties, out var value) ? value : null;
+
+    internal static void NormalizeEncryptedConnection(IDictionary<string, object?> properties)
+    {
+        if (properties.Remove(LegacyEncryptedConnectionKey, out var value))
+        {
+            properties.TryAdd(EncryptedConnectionKey, value);
+        }
+    }
 
     public static bool IsAccount(CatalogDocument document) =>
         document.Type == CatalogDocumentType.Folder &&

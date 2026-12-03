@@ -51,6 +51,21 @@ public class AddToListWindowLayoutTests
     }
 
     [Fact]
+    public void DestinationSection_StartsWithSeparatorBeforeHintAndChoices()
+    {
+        var destinationSection = GetTargetPlacement(GetContentColumn());
+        var children = destinationSection.Elements().ToList();
+
+        Assert.Equal("{Binding IsDestinationSectionVisible}", (string?)destinationSection.Attribute("IsVisible"));
+        Assert.Equal(Avalonia + "Border", children[0].Name);
+        Assert.Equal("DestinationSeparator", (string?)children[0].Attribute(Xaml2006 + "Name"));
+        Assert.Equal(Avalonia + "TextBlock", children[1].Name);
+        Assert.Equal("{Binding IsSourceTitleOnly}", (string?)children[1].Attribute("IsVisible"));
+        Assert.Contains("TitleOnlyMediaHint", (string?)children[1].Attribute("Text"));
+        Assert.All(children.Skip(2), child => Assert.Equal(Avalonia + "RadioButton", child.Name));
+    }
+
+    [Fact]
     public void DestinationDescription_IsPartOfTheSelectedFolderOption()
     {
         // Issue #1314: the destination used to float as a dim line under both radios. It now renders
@@ -65,7 +80,8 @@ public class AddToListWindowLayoutTests
         Assert.Equal("{Binding TargetParentDescription}", (string?)caption.Attribute("Text"));
 
         // No detached description sits between the options and the action row.
-        Assert.DoesNotContain(group.Elements(Avalonia + "TextBlock"), _ => true);
+        Assert.DoesNotContain(group.Elements(Avalonia + "TextBlock"),
+            textBlock => (string?)textBlock.Attribute("Text") == "{Binding TargetParentDescription}");
     }
 
     [Fact]
@@ -89,8 +105,7 @@ public class AddToListWindowLayoutTests
                  {
                      "{Binding IsSourceMedia}",
                      "{Binding IsSourceFolder}",
-                     "{Binding IsInternetSourceSection}",
-                     "{Binding IsSourceTitleOnly}"
+                     "{Binding IsInternetSourceSection}"
                  })
         {
             Assert.Contains(details.Elements(),
@@ -122,6 +137,7 @@ public class AddToListWindowLayoutTests
             (sourceRegion, "DriveValidationMessage"),
             (sourceRegion, "FolderPathValidationMessage"),
             (sourceRegion, "InternetAddressValidationMessage"),
+            (sourceRegion, "InternetPortValidationMessage"),
             (sourceRegion, "InternetPathValidationMessage"),
             (sourceRegion, "InternetCredentialsValidationMessage"),
             (sourceRegion, "AccountValidationMessage"),
@@ -144,9 +160,8 @@ public class AddToListWindowLayoutTests
             "every failing field needs its own inline message block.");
         Assert.All(errorBlocks, textBlock =>
         {
-            Assert.Equal("{DynamicResource SkyErrorForeground}", (string?)textBlock.Attribute("Foreground"));
-            Assert.Equal("Wrap", (string?)textBlock.Attribute("TextWrapping"));
-            Assert.Contains("IsNotNullOrEmpty", (string?)textBlock.Attribute("IsVisible"), StringComparison.Ordinal);
+            Assert.Equal("validation-message", (string?)textBlock.Attribute("Classes"));
+            Assert.Null(textBlock.Attribute("IsVisible"));
         });
 
         // The visible text is announced through the focusable field as well.

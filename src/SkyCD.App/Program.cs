@@ -18,10 +18,13 @@ sealed class Program
             return;
         }
 
-        if (args.Length > 0)
+        if (OperatingSystem.IsWindows() && args.Length == 2 && args[0] == ElevatedSplitPublication.Command)
         {
-            CliStdIo.EnsureConsoleAttached();
+            Environment.ExitCode = ElevatedSplitPublication.Publish(args[1]);
+            return;
         }
+
+        CliStdIo.EnsureConsoleAttached();
 
         var cliResult = args.Length == 0 ? null : CliEntryPoint.TryRun(
             args,

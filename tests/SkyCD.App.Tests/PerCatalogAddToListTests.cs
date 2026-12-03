@@ -43,6 +43,8 @@ public class PerCatalogAddToListTests
         Assert.True(connector.ShowConnect);
         Assert.True(connector.ConnectCommand.CanExecute(null));
         Assert.False(vm.CanConfirm);
+        Assert.False(connector.ShowStatusDetails);
+        Assert.False(vm.ConfirmCommand.CanExecute(null));
 
         vm.SetTargetParent("magix-source", "My software", canAdd: false);
         Assert.False(connector.ShowSignOut);
@@ -57,6 +59,7 @@ public class PerCatalogAddToListTests
         Assert.False(connector.ShowConnect);
         Assert.True(connector.ShowSignOut);
         Assert.True(vm.CanConfirm);
+        Assert.True(vm.ConfirmCommand.CanExecute(null));
     }
 
     [Fact]
@@ -247,6 +250,9 @@ public class PerCatalogAddToListTests
         Assert.True(vm.SelectedAccountNeedsSignIn);
         Assert.False(vm.CanConfirm);
         Assert.Equal(LocalizationService.Current.Get(UiKeys.AccountNotSignedIn), vm.ValidationMessage);
+        Assert.Null(vm.AccountValidationMessage);
+        vm.ConfirmCommand.Execute(null);
+        Assert.False(vm.DialogAccepted);
         Assert.Equal(LocalizationService.Current.Get(UiKeys.AccountNotSignedIn), vm.AccountValidationMessage);
     }
 }

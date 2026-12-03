@@ -35,6 +35,73 @@ public sealed class LegacyAscdTypedPropertiesTests
     private const long LargeNumber = 9_007_199_254_740_993L;
 
     [Fact]
+    public async Task AscdStatusNames_AreAppliedOnlyWhenConfiguredAndSurviveResaving()
+    {
+        using var workspace = new TestWorkspace();
+        using var database = new DatabaseManager();
+        using var connection = database.Connect("default", workspace.GetPath("status-profile"));
+        var repository = Assert.IsType<CatalogDocumentRepository>(new RepositoryManager(database).For<CatalogDocument>());
+        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var save = new CatalogSaveService(formats);
+        var original = workspace.GetPath("original.ascd");
+        var copy = workspace.GetPath("copy.ascd");
+        var definitions = CatalogScopeDataService.Collect([],
+            [new StatusVariantDocument { Id = "custom-status", Name = "Archived" }], [], [], [], []);
+        var entry = new CatalogDocument { Id = "entry", Name = "Entry", Status = "Archived" };
+
+        Assert.True(await save.SaveAsync(original, [entry], definitions, UnexpectedLoss, selectedFormatId: FormatId));
+        await using (var stream = File.OpenRead(original))
+        using (var deflate = new DeflateStream(stream, CompressionMode.Decompress))
+        using (var reader = new StreamReader(deflate))
+        {
+            Assert.Contains("\"skycd.status_name\":\"Archived\"", await reader.ReadToEndAsync());
+        }
+
+        Task<IReadOnlyList<CatalogDocument>> Load(string path, IReadOnlyList<StatusVariantDocument> variants) =>
+            new CatalogLoadService(formats).LoadWithFormatAsync(path, (payload, formatId, _) =>
+                Views.MainWindow.ExtractCatalogEntriesForFormat(payload, formatId, () => { }, variants),
+                new Progress<int>(_ => { }));
+
+        var unresolved = Assert.Single(await Load(original, []));
+        Assert.Null(unresolved.Status);
+        Assert.Equal("Archived", unresolved.UnresolvedAscdStatus);
+        Assert.False(unresolved.Properties.ContainsKey("StatusName"));
+        repository.Save(unresolved.Id, unresolved);
+        var persisted = Assert.Single(repository.GetAll());
+        Assert.Equal("Archived", persisted.UnresolvedAscdStatus);
+
+        Assert.True(await save.SaveAsync(copy, [persisted], [], UnexpectedLoss, selectedFormatId: FormatId));
+        var matched = Assert.Single(await Load(copy,
+            [new StatusVariantDocument { Name = "archived", IconGlyph = "check" }]));
+        Assert.Equal("archived", matched.Status);
+        Assert.Equal("check", matched.Properties["StatusIconGlyph"]);
+        Assert.Null(matched.UnresolvedAscdStatus);
+
+        var repositories = new RepositoryManager(database);
+        var state = new OpenCatalogState();
+        state.Attach(repository);
+        var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
+            repositories.For<PluginDocument>());
+        var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
+        var parts = await new SplitPlanner(host).SplitAsync(await new CatalogApiAdapter(state).GetEntriesAsync(),
+            new SplitRequest
+            {
+                SourceName = "original",
+                OutputFolder = workspace.GetPath("parts"),
+                FormatId = FormatId,
+                FileNamePattern = "part #N.ascd",
+                MaxEntriesPerPart = 1
+            }, _ => throw new InvalidOperationException("The status name is representable."));
+        var fromPart = Assert.Single(await Load(Assert.Single(parts.Parts).Path, []));
+        Assert.Null(fromPart.Status);
+        Assert.Equal("Archived", fromPart.UnresolvedAscdStatus);
+
+        static Task<bool> UnexpectedLoss(CatalogSavePreview _) =>
+            throw new InvalidOperationException("The status name is representable.");
+    }
+
+    [Fact]
     public async Task SaveAs_PreservesWholeJsonNumberSpellingsInFreshCatalog()
     {
         using var workspace = new TestWorkspace();

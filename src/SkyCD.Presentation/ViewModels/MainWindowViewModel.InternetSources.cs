@@ -46,6 +46,7 @@ public partial class MainWindowViewModel
         }
 
         folder.Properties[InternetSourceRefreshSettings.EncryptedConnectionKey] = string.Empty;
+        InternetSourceRefreshSettings.NormalizeEncryptedConnection(folder.Properties);
         folder.Properties[CatalogAccountReader.ConnectedKey] = false;
         PersistAccountDocument(folder);
         MarkCatalogEdited(isUndoRecorded: false);
@@ -103,8 +104,8 @@ public partial class MainWindowViewModel
                 source.Properties.GetValueOrDefault(CatalogAccountReader.ProviderKey)) ||
             !Equals(folder.Properties.GetValueOrDefault(CatalogAccountReader.KeyKey),
                 source.Properties.GetValueOrDefault(CatalogAccountReader.KeyKey)) ||
-            !Equals(folder.Properties.GetValueOrDefault(InternetSourceRefreshSettings.EncryptedConnectionKey),
-                source.Properties.GetValueOrDefault(InternetSourceRefreshSettings.EncryptedConnectionKey)))
+            !Equals(InternetSourceRefreshSettings.ReadEncryptedConnection(folder.Properties),
+                InternetSourceRefreshSettings.ReadEncryptedConnection(source.Properties)))
         {
             return;
         }
@@ -228,6 +229,7 @@ public partial class MainWindowViewModel
         {
             properties[property.Key] = property.Value;
         }
+        InternetSourceRefreshSettings.NormalizeEncryptedConnection(properties);
 
         var name = previous?.Name ?? incoming.Name;
         if (previous is not null && Equals(incoming.Properties.GetValueOrDefault(CatalogAccountReader.ProviderKey), "magix"))

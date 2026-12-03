@@ -69,6 +69,7 @@ namespace SkyCD.Presentation.UndoRedo.Actions
                 ChildrenCount = doc.ChildrenCount,
                 ContentsState = doc.ContentsState,
                 Status = doc.Status,
+                UnresolvedAscdStatus = doc.UnresolvedAscdStatus,
                 Properties = updatedProperties
             };
             _repository.Save(_documentId, updatedDoc);

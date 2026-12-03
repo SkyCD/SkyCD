@@ -5,6 +5,7 @@ using System.Text.Json;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.FileFormats;
+using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 
@@ -20,7 +21,8 @@ public static class CatalogSaveSnapshot
         string formatId, IReadOnlyList<CatalogDocument> documents, IReadOnlyList<CatalogEntry> entries,
         IReadOnlyDictionary<string, CatalogDocument>? sourceById = null, bool preserveExactProperties = false)
     {
-        var rows = BuildRows(documents, entries, preserveExactProperties);
+        var rows = BuildRows(documents, entries, preserveExactProperties,
+            includeUnresolvedAscdStatuses: formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase));
         // Path-only legacy writers use the missing parent ID to recover the full catalog path.
         if (formatId.ToLowerInvariant() is "legacy-scd" or "legacy-scd-binary" or "legacy-cscd")
         {
@@ -103,7 +105,7 @@ public static class CatalogSaveSnapshot
 
     public static List<Dictionary<string, object?>> BuildRows(
         IReadOnlyList<CatalogDocument> documents, IReadOnlyList<CatalogEntry>? entries = null,
-        bool preserveExactProperties = false)
+        bool preserveExactProperties = false, bool includeUnresolvedAscdStatuses = false)
     {
         var rows = new List<Dictionary<string, object?>>(documents.Count);
         var includedIds = entries is null ? null : documents.Select(static document => document.Id)
@@ -118,6 +120,7 @@ public static class CatalogSaveSnapshot
                 // Keep the first original key/value pair if a user confirms a collision warning.
                 properties.TryAdd(key, value);
             }
+            InternetSourceRefreshSettings.NormalizeEncryptedConnection(properties);
 
             var row = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
             {
@@ -131,7 +134,7 @@ public static class CatalogSaveSnapshot
                 ["sizeBytes"] = document.Size,
                 ["childrenCount"] = document.ChildrenCount,
                 ["contentsState"] = document.ContentsState.ToString(),
-                ["status"] = document.Status,
+                ["status"] = document.Status ?? (includeUnresolvedAscdStatuses ? document.UnresolvedAscdStatus : null),
                 ["properties"] = properties
             };
 

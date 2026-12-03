@@ -210,6 +210,7 @@ public static class UiKeys
     public const string PluginPath = "core.ui.PluginPath";
     public const string PluginPathDirectoryMissing = "core.ui.PluginPathDirectoryMissing";
     public const string PluginScanInProgress = "core.ui.PluginScanInProgress";
+    public const string PluginScanFailed = "core.ui.PluginScanFailed";
     public const string Browse = "core.ui.Browse";
     public const string BrowseFolder = "core.ui.BrowseFolder";
     public const string BrowseCatalog = "core.ui.BrowseCatalog";
@@ -257,7 +258,7 @@ public static class UiKeys
     public const string PluginProjectLinkLabel = "core.ui.PluginProjectLinkLabel";
     public const string PluginAuthorLinkLabel = "core.ui.PluginAuthorLinkLabel";
     public const string On = "core.ui.On";
-    public const string Installed = "core.ui.Installed";
+    public const string PluginCatalogPage = "core.ui.PluginCatalogPage";
     public const string Refresh = "core.ui.Refresh";
     public const string Configure = "core.ui.Configure";
     public const string Actions = "core.ui.Actions";
@@ -328,6 +329,7 @@ public static class UiKeys
     public const string DataLossFieldSize = "core.ui.DataLossFieldSize";
     public const string DataLossFieldLegacyFileFolderConflict = "core.ui.DataLossFieldLegacyFileFolderConflict";
     public const string DataLossFieldLegacyNormalizedPathCollision = "core.ui.DataLossFieldLegacyNormalizedPathCollision";
+    public const string DataLossFieldLegacyBlankAncestor = "core.ui.DataLossFieldLegacyBlankAncestor";
     public const string DataLossFieldLegacyPathCaseCollision = "core.ui.DataLossFieldLegacyPathCaseCollision";
     public const string DataLossFieldLegacySizeShapedPath = "core.ui.DataLossFieldLegacySizeShapedPath";
     public const string DataLossFieldWindows1252Names = "core.ui.DataLossFieldWindows1252Names";
@@ -364,6 +366,10 @@ public static class UiKeys
     public const string FileExtensions = "core.ui.FileExtensions";
     public const string SearchMimeTypes = "core.ui.SearchMimeTypes";
     public const string ResetMimeMappings = "core.ui.ResetMimeMappings";
+    public const string InvalidMimeType = "core.ui.InvalidMimeType";
+    public const string InvalidMimeExtensions = "core.ui.InvalidMimeExtensions";
+    public const string InvalidRequiredFieldType = "core.ui.InvalidRequiredFieldType";
+    public const string InvalidRequiredFieldNames = "core.ui.InvalidRequiredFieldNames";
     public const string InvalidMimeMapping = "core.ui.InvalidMimeMapping";
     public const string CustomPropertiesDescription = "core.ui.CustomPropertiesDescription";
     public const string PropertyName = "core.ui.PropertyName";

@@ -38,7 +38,18 @@ internal static class ElevatedCatalogSave
 
     internal static async Task<bool> CommitAsync(string stagedFile, string destination)
     {
-        if (Environment.ProcessPath is not { } executable) return false;
+        if (OperatingSystem.IsLinux() &&
+            await Task.Run(() => GvfsCatalogSave.TryCommit(stagedFile, destination)) is { } gvfsResult)
+        {
+            return gvfsResult;
+        }
+
+        return await RunElevatedAsync(Command, stagedFile, destination) == 0;
+    }
+
+    internal static async Task<int?> RunElevatedAsync(string command, params string[] arguments)
+    {
+        if (Environment.ProcessPath is not { } executable) return null;
 
         var startInfo = new ProcessStartInfo
         {
@@ -70,20 +81,22 @@ internal static class ElevatedCatalogSave
             startInfo.ArgumentList.Add(typeof(ElevatedCatalogSave).Assembly.Location);
         }
 
-        startInfo.ArgumentList.Add(Command);
-        startInfo.ArgumentList.Add(stagedFile);
-        startInfo.ArgumentList.Add(destination);
+        startInfo.ArgumentList.Add(command);
+        foreach (var argument in arguments)
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
 
         try
         {
             using var process = Process.Start(startInfo);
-            if (process is null) return false;
+            if (process is null) return null;
             await process.WaitForExitAsync();
-            return process.ExitCode == 0;
+            return process.ExitCode;
         }
         catch (Win32Exception)
         {
-            return false;
+            return null;
         }
     }
 

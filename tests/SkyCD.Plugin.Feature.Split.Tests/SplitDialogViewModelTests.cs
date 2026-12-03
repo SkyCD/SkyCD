@@ -81,6 +81,7 @@ public class SplitDialogViewModelTests
         Assert.Equal(selected, viewModel.OutputFolder);
 
         viewModel.NextCommand.Execute(null);
+        viewModel.NextCommand.Execute(null);
         await viewModel.SplitCommand.ExecuteAsync(null);
 
         Assert.Empty(viewModel.ErrorText);
@@ -99,6 +100,8 @@ public class SplitDialogViewModelTests
             return Task.FromResult(new SplitResult([], 0));
         });
 
+        viewModel.NextCommand.Execute(null);
+        viewModel.NextCommand.Execute(null);
         await viewModel.SplitCommand.ExecuteAsync(null);
 
         Assert.Contains("output folder", viewModel.ErrorText, StringComparison.Ordinal);
@@ -121,7 +124,9 @@ public class SplitDialogViewModelTests
         Assert.Equal("13 entries", viewModel.EntrySummary);
         Assert.False(viewModel.IsBusy);
         Assert.Null(viewModel.OutcomeMessage);
-        Assert.True(viewModel.SplitCommand.CanExecute(null));
+        Assert.True(viewModel.IsWelcomeStep);
+        Assert.False(viewModel.BackCommand.CanExecute(null));
+        Assert.False(viewModel.SplitCommand.CanExecute(null));
         Assert.False(viewModel.CancelCommand.CanExecute(null));
     }
 
@@ -134,8 +139,9 @@ public class SplitDialogViewModelTests
         };
 
         viewModel.NextCommand.Execute(null);
+        viewModel.NextCommand.Execute(null);
 
-        Assert.False(viewModel.IsOutputStep);
+        Assert.True(viewModel.IsLimitsStep);
         Assert.Contains("positive whole number", viewModel.ErrorText);
 
         viewModel.EntriesPerPart = "5";
@@ -155,7 +161,7 @@ public class SplitDialogViewModelTests
     [Theory]
     [InlineData("0.5", "Bytes")]
     [InlineData("0.0005", "KB")]
-    public async Task ASizeLimitBelowOneByteKeepsTheWizardOnTheLimitsStep(string size, string unit)
+    public void ASizeLimitBelowOneByteKeepsTheWizardOnTheLimitsStep(string size, string unit)
     {
         var viewModel = new SplitDialogViewModel("gamez", 13, "output", [Scd], "legacy-scd", UnusedRunner)
         {
@@ -164,8 +170,9 @@ public class SplitDialogViewModelTests
         };
 
         viewModel.NextCommand.Execute(null);
+        viewModel.NextCommand.Execute(null);
 
-        Assert.False(viewModel.IsOutputStep);
+        Assert.True(viewModel.IsLimitsStep);
         Assert.Contains("at least one byte", viewModel.ErrorText);
 
         viewModel.PartSize = "1";
@@ -176,7 +183,7 @@ public class SplitDialogViewModelTests
     }
 
     [Fact]
-    public async Task AnInvalidEntryLimitIsReportedWithoutRunning()
+    public void AnInvalidEntryLimitIsReportedWithoutRunning()
     {
         using var workspace = new TestWorkspace();
         var output = workspace.CreateDirectory("parts");
@@ -191,7 +198,8 @@ public class SplitDialogViewModelTests
             EntriesPerPart = "many"
         };
 
-        await viewModel.SplitCommand.ExecuteAsync(null);
+        viewModel.NextCommand.Execute(null);
+        viewModel.NextCommand.Execute(null);
 
         Assert.Contains("positive whole number", viewModel.ErrorText);
         Assert.Equal(0, calls);
@@ -200,7 +208,7 @@ public class SplitDialogViewModelTests
     }
 
     [Fact]
-    public async Task AnEmptyEntryLimitIsReportedWithoutRunning()
+    public void AnEmptyEntryLimitIsReportedWithoutRunning()
     {
         var calls = 0;
         var viewModel = new SplitDialogViewModel("gamez", 13, "output", [Scd, Json], "legacy-scd",
@@ -213,7 +221,8 @@ public class SplitDialogViewModelTests
             EntriesPerPart = string.Empty
         };
 
-        await viewModel.SplitCommand.ExecuteAsync(null);
+        viewModel.NextCommand.Execute(null);
+        viewModel.NextCommand.Execute(null);
 
         Assert.Contains("positive whole number", viewModel.ErrorText);
         Assert.Equal(0, calls);
@@ -233,6 +242,8 @@ public class SplitDialogViewModelTests
             FileNamePattern = @"..\escape #N.scd"
         };
 
+        viewModel.NextCommand.Execute(null);
+        viewModel.NextCommand.Execute(null);
         await viewModel.SplitCommand.ExecuteAsync(null);
 
         Assert.Contains("Do not include a folder path", viewModel.ErrorText);
@@ -253,6 +264,8 @@ public class SplitDialogViewModelTests
             FileNamePattern = "part #N.json"
         };
 
+        viewModel.NextCommand.Execute(null);
+        viewModel.NextCommand.Execute(null);
         await viewModel.SplitCommand.ExecuteAsync(null);
 
         Assert.Contains("does not match", viewModel.ErrorText);
@@ -294,7 +307,6 @@ public class SplitDialogViewModelTests
     {
         using var workspace = new TestWorkspace();
         var output = workspace.CreateDirectory("parts");
-        var closed = 0;
         SplitRequest? seen = null;
         var viewModel = new SplitDialogViewModel("gamez", 13, output, [Scd, Json], "legacy-scd",
             (request, progress, _) =>
@@ -310,12 +322,8 @@ public class SplitDialogViewModelTests
             PartSize = "120",
             PartSizeUnit = "Bytes"
         };
-        viewModel.CloseRequested += () =>
-        {
-            Assert.False(viewModel.IsBusy);
-            closed++;
-        };
-
+        viewModel.NextCommand.Execute(null);
+        viewModel.NextCommand.Execute(null);
         await viewModel.SplitCommand.ExecuteAsync(null);
 
         Assert.Equal(120L, seen!.MaxPartSizeBytes);
@@ -323,7 +331,10 @@ public class SplitDialogViewModelTests
         Assert.Equal(string.Empty, viewModel.ErrorText);
         Assert.Contains("into", viewModel.OutcomeMessage);
         Assert.Contains("part file(s)", viewModel.OutcomeMessage);
-        Assert.Equal(1, closed);
+        Assert.True(viewModel.IsSummaryStep);
+        Assert.True(viewModel.Succeeded);
+        Assert.Equal("Files generated: 2", viewModel.GeneratedSummary);
+        Assert.Empty(viewModel.MissingSummary);
         Assert.False(viewModel.IsBusy);
     }
 
@@ -345,6 +356,7 @@ public class SplitDialogViewModelTests
                 })
             { PartSize = value, PartSizeUnit = "KB" };
 
+            viewModel.NextCommand.Execute(null);
             viewModel.NextCommand.Execute(null);
             Assert.True(viewModel.IsOutputStep);
             await viewModel.SplitCommand.ExecuteAsync(null);
@@ -379,6 +391,8 @@ public class SplitDialogViewModelTests
             }
         };
 
+        viewModel.NextCommand.Execute(null);
+        viewModel.NextCommand.Execute(null);
         await Task.Run(() => viewModel.SplitCommand.ExecuteAsync(null));
 
         Assert.Empty(viewModel.ErrorText);
@@ -399,8 +413,12 @@ public class SplitDialogViewModelTests
                 return finish.Task;
             });
 
+        viewModel.NextCommand.Execute(null);
+        viewModel.NextCommand.Execute(null);
         var run = viewModel.SplitCommand.ExecuteAsync(null);
         var progress = await started.Task;
+        Assert.True(viewModel.IsProgressStep);
+        Assert.False(viewModel.BackCommand.CanExecute(null));
         Assert.True(viewModel.IsPlanning);
         Assert.Contains("Preparing", viewModel.StatusText);
         var reported = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -432,6 +450,8 @@ public class SplitDialogViewModelTests
             EntriesPerPart = "5"
         };
 
+        viewModel.NextCommand.Execute(null);
+        viewModel.NextCommand.Execute(null);
         await viewModel.SplitCommand.ExecuteAsync(null);
 
         Assert.Contains("already exists", viewModel.ErrorText);
@@ -446,6 +466,8 @@ public class SplitDialogViewModelTests
         var viewModel = new SplitDialogViewModel("gamez", 13, "output", [Scd, Json], "legacy-scd",
             (_, _, _) => Task.FromException<SplitResult>(new OperationCanceledException()));
 
+        viewModel.NextCommand.Execute(null);
+        viewModel.NextCommand.Execute(null);
         await viewModel.SplitCommand.ExecuteAsync(null);
 
         Assert.Contains("cancelled", viewModel.StatusText);
@@ -457,14 +479,26 @@ public class SplitDialogViewModelTests
     public async Task AFailingRunReportsTheError()
     {
         var viewModel = new SplitDialogViewModel("gamez", 13, "output", [Scd, Json], "legacy-scd",
-            (_, _, _) => Task.FromException<SplitResult>(new InvalidOperationException("boom")));
+            (_, progress, _) =>
+            {
+                progress.Report(new SplitProgress(1, 3, 5, 13));
+                return Task.FromException<SplitResult>(new InvalidOperationException("boom"));
+            });
 
+        viewModel.NextCommand.Execute(null);
+        viewModel.NextCommand.Execute(null);
         await viewModel.SplitCommand.ExecuteAsync(null);
 
+        Assert.True(viewModel.IsSummaryStep);
+        Assert.False(viewModel.Succeeded);
+        Assert.Equal("Files generated: 0", viewModel.GeneratedSummary);
+        Assert.Equal("Planned files not generated: 3", viewModel.MissingSummary);
         Assert.Equal("boom", viewModel.ErrorText);
         Assert.Contains("failed", viewModel.StatusText);
         Assert.Null(viewModel.OutcomeMessage);
         Assert.False(viewModel.IsBusy);
+        viewModel.BackCommand.Execute(null);
+        Assert.True(viewModel.IsOutputStep);
     }
 
     [Fact]
@@ -472,6 +506,8 @@ public class SplitDialogViewModelTests
     {
         var viewModel = new SplitDialogViewModel("gamez", 0, "output", [Scd, Json], "legacy-scd", UnusedRunner);
 
+        viewModel.NextCommand.Execute(null);
+        viewModel.NextCommand.Execute(null);
         Assert.False(viewModel.SplitCommand.CanExecute(null));
     }
 
@@ -486,6 +522,8 @@ public class SplitDialogViewModelTests
                 return Task.FromResult(new SplitResult([], 0));
             });
 
+        viewModel.NextCommand.Execute(null);
+        viewModel.NextCommand.Execute(null);
         await viewModel.SplitCommand.ExecuteAsync(null);
 
         Assert.Contains("written and reopened", viewModel.ErrorText);

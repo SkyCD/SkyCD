@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
-        <OutputType>Exe</OutputType>
+        <OutputType>WinExe</OutputType>
         <TargetFramework>net10.0</TargetFramework>
         <Nullable>enable</Nullable>
         <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -78,6 +78,7 @@
         <ProjectReference Include="..\SkyCD.Presentation\SkyCD.Presentation.csproj" />
         <ProjectReference Include="..\SkyCD.Documents\SkyCD.Documents.csproj" />
         <ProjectReference Include="..\SkyCD.UI\SkyCD.UI.csproj" />
+        <PackageReference Include="GirCore.Gio-2.0" Version="0.8.1" />
         <ProjectReference Include="..\SkyCD.Icons\SkyCD.Icons.csproj" />
         <ProjectReference Include="..\SkyCD.Cli\SkyCD.Cli.csproj" />
         <ProjectReference Include="..\SkyCD.Core\SkyCD.Core.csproj" />

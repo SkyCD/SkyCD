@@ -66,16 +66,25 @@ public sealed partial class ToolbarCustomizationViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanAdd))]
     private void Add()
     {
-        if (SelectedCommand is null || SelectedCommand.IsInToolbar)
+        if (SelectedCommand is { } choice)
+        {
+            InsertCommand(choice, InsertionIndex);
+        }
+    }
+
+    public void InsertCommand(ToolbarCommandChoiceViewModel choice, int index)
+    {
+        if (choice.IsInToolbar || !AvailableCommands.Contains(choice) || index < 0 || index > SelectedItems.Count)
         {
             return;
         }
 
-        var entry = ToolbarEntryViewModel.FromCommand(SelectedCommand.Descriptor);
-        SelectedItems.Insert(InsertionIndex, entry);
-        SelectedCommand.IsInToolbar = true;
+        var entry = ToolbarEntryViewModel.FromCommand(choice.Descriptor);
+        SelectedItems.Insert(index, entry);
+        choice.IsInToolbar = true;
         SelectedItem = entry;
         AddCommand.NotifyCanExecuteChanged();
+        AddSeparatorCommand.NotifyCanExecuteChanged();
     }
 
     private bool CanAddSeparator() => SelectedItems.Count > 0;
@@ -93,15 +102,18 @@ public sealed partial class ToolbarCustomizationViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanRemove))]
     private void Remove()
     {
-        if (SelectedItem is null)
+        if (SelectedItem is { } entry)
+        {
+            RemoveEntry(entry);
+        }
+    }
+
+    public void RemoveEntry(ToolbarEntryViewModel entry)
+    {
+        var index = SelectedItems.IndexOf(entry);
+        if (index < 0)
         {
             return;
-        }
-
-        var index = SelectedItems.IndexOf(SelectedItem);
-        if (SelectedItem.Descriptor is { } descriptor && choicesById.TryGetValue(descriptor.Id, out var choice))
-        {
-            choice.IsInToolbar = false;
         }
 
         SelectedItems.RemoveAt(index);
@@ -133,9 +145,13 @@ public sealed partial class ToolbarCustomizationViewModel : ObservableObject
             return;
         }
 
+        MoveEntry(moved, SelectedItems.IndexOf(moved) + offset);
+    }
+
+    public void MoveEntry(ToolbarEntryViewModel moved, int target)
+    {
         var index = SelectedItems.IndexOf(moved);
-        var target = index + offset;
-        if (index < 0 || target < 0 || target >= SelectedItems.Count)
+        if (index < 0 || target < 0 || target >= SelectedItems.Count || index == target)
         {
             return;
         }

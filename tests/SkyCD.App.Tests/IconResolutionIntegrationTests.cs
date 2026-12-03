@@ -144,7 +144,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     [InlineData("db")]
     public void PortableExtensionIconProvider_ResolvesDistinctIconsForMultipleExtensions(string ext)
     {
-        var icon = PortableExtensionIconProvider.Instance.ResolveExtensionIcon(ext);
+        using var icon = PortableExtensionIconProvider.Instance.ResolveExtensionIcon(ext);
         Assert.NotNull(icon);
         Assert.Equal(16, icon.PixelSize.Width);
         Assert.Equal(16, icon.PixelSize.Height);
@@ -173,7 +173,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
             }
 
             using var expected = FileIconResolver.ResolveWindowsPath(application, 32);
-            using var actual = FileIconResolver.ResolveExtension(extension, 32);
+            var actual = FileIconResolver.ResolveExtension(extension, 32);
             Assert.NotNull(expected);
             Assert.NotNull(actual);
             using var expectedPng = new MemoryStream();
@@ -318,6 +318,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
 
         var afterClear = converter.Convert("ext:pdf", typeof(Bitmap), null, System.Globalization.CultureInfo.InvariantCulture);
         Assert.NotNull(afterClear);
+        Assert.NotSame(first, afterClear);
     }
 
     [Fact]

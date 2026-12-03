@@ -36,6 +36,10 @@ public sealed class OptionsPluginPathFieldLayoutTests
                          "{i18n:Translate {x:Static i18n:UiKeys.PluginScanInProgress}}");
 
         Assert.Equal("{Binding IsPluginPathScanning}", (string?)busy.Attribute("IsVisible"));
+
+        var progress = Assert.Single(GetFieldColumn().Elements(Avalonia + "ProgressBar"));
+        Assert.Equal("True", (string?)progress.Attribute("IsIndeterminate"));
+        Assert.Equal("{Binding IsPluginPathScanning}", (string?)progress.Attribute("IsVisible"));
     }
 
     [Fact]
@@ -44,8 +48,8 @@ public sealed class OptionsPluginPathFieldLayoutTests
         var hint = Assert.Single(GetFieldColumn().Elements(Avalonia + "TextBlock"),
             textBlock => (string?)textBlock.Attribute("Text") == "{Binding PluginPathHint}");
 
-        Assert.Equal("{Binding HasPluginPathHint}", (string?)hint.Attribute("IsVisible"));
-        Assert.Equal("Wrap", (string?)hint.Attribute("TextWrapping"));
+        Assert.Null(hint.Attribute("IsVisible"));
+        Assert.Equal("validation-message", (string?)hint.Attribute("Classes"));
     }
 
     [Fact]

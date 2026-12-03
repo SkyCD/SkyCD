@@ -74,11 +74,13 @@ namespace SkyCD.Presentation.UndoRedo
             _history.PushAction(new Actions.RenameCatalogAction(_catalogRepository, document.Id, oldName, newName));
         }
 
-        public void RecordStatusChange(CatalogDocument document, string? oldStatus, string? newStatus)
+        public void RecordStatusChange(CatalogDocument document, string? oldStatus, string? newStatus,
+            string? oldUnresolvedAscdStatus = null)
         {
             if (document == null) return;
-            if (oldStatus == newStatus) return;
-            _history.PushAction(new Actions.ChangeStatusAction(_catalogRepository, document.Id, oldStatus, newStatus));
+            if (oldStatus == newStatus && oldUnresolvedAscdStatus is null) return;
+            _history.PushAction(new Actions.ChangeStatusAction(_catalogRepository, document.Id, oldStatus, newStatus,
+                oldUnresolvedAscdStatus));
         }
 
         public void RecordCommentChange(CatalogDocument document, string? oldComment, string? newComment)

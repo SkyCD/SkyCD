@@ -51,6 +51,8 @@ public sealed partial class SplitDialogViewModel : ObservableObject
     /// <summary>Gets the source catalog entry count.</summary>
     public int EntryCount { get; }
 
+    public string WelcomeText => LocalizationService.Current.Format(SplitKeys.WelcomeText, SourceName, EntryCount);
+
     /// <summary>Gets the source catalog entry count as dialog text.</summary>
     public string EntrySummary => LocalizationService.Current.Format(SplitKeys.EntrySummary, EntryCount);
 
@@ -63,9 +65,6 @@ public sealed partial class SplitDialogViewModel : ObservableObject
     /// <summary>Gets the summary of a completed split, or null when nothing was produced.</summary>
     public string? OutcomeMessage { get; private set; }
 
-    /// <summary>Raised when the parts are written and the dialog can close.</summary>
-    public event Action? CloseRequested;
-
     internal event Action<string>? ValidationFailed;
 
     [ObservableProperty] private string outputFolder;
@@ -74,7 +73,7 @@ public sealed partial class SplitDialogViewModel : ObservableObject
     [ObservableProperty] private string entriesPerPart = "1000";
     [ObservableProperty] private string partSize = string.Empty;
     [ObservableProperty] private string partSizeUnit = "MB";
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SplitCommand))]
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SplitCommand), nameof(CancelCommand))]
     private bool isBusy;
     [ObservableProperty] private bool isPlanning;
     [ObservableProperty] private int progressPercent;
@@ -89,7 +88,7 @@ public sealed partial class SplitDialogViewModel : ObservableObject
     {
         get
         {
-            if (RequiresCleanupAcknowledgment)
+            if (Succeeded && RequiresCleanupAcknowledgment)
             {
                 return CleanupWarning + Environment.NewLine + Environment.NewLine + OutcomeMessage;
             }
@@ -101,18 +100,52 @@ public sealed partial class SplitDialogViewModel : ObservableObject
     }
     [ObservableProperty] private (string Field, string Message)? fieldValidation;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowOutputActions))]
-    private bool isOutputStep;
+    public enum WizardPage
+    {
+        Welcome,
+        Limits,
+        Output,
+        Progress,
+        Summary
+    }
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowOutputActions), nameof(FeedbackText))]
-    [NotifyCanExecuteChangedFor(nameof(SplitCommand))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsWelcomeStep), nameof(IsLimitsStep), nameof(IsOutputStep),
+        nameof(IsProgressStep), nameof(IsSummaryStep), nameof(ShowNext), nameof(CanGoBack))]
+    [NotifyCanExecuteChangedFor(nameof(BackCommand), nameof(NextCommand), nameof(SplitCommand))]
+    private WizardPage page;
+
+    public bool IsWelcomeStep => Page == WizardPage.Welcome;
+    public bool IsLimitsStep => Page == WizardPage.Limits;
+    public bool IsOutputStep => Page == WizardPage.Output;
+    public bool IsProgressStep => Page == WizardPage.Progress;
+    public bool IsSummaryStep => Page == WizardPage.Summary;
+    public bool ShowNext => IsWelcomeStep || IsLimitsStep;
+    public bool CanGoBack => IsLimitsStep || IsOutputStep ||
+        (IsSummaryStep && !Succeeded);
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(FeedbackText))]
     private bool requiresCleanupAcknowledgment;
 
-    public bool ShowOutputActions => IsOutputStep && !RequiresCleanupAcknowledgment;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(FeedbackText))]
+    private bool succeeded;
+    [ObservableProperty] private string generatedSummary = string.Empty;
+    [ObservableProperty] private string missingSummary = string.Empty;
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(ShowNext))]
     private void Next()
     {
+        if (IsWelcomeStep)
+        {
+            Page = WizardPage.Limits;
+            return;
+        }
+
+        if (!IsLimitsStep)
+        {
+            return;
+        }
+
         if (!TryLimits(out _, out _, out var failure, out var field))
         {
             ReportValidation(failure, field);
@@ -120,18 +153,35 @@ public sealed partial class SplitDialogViewModel : ObservableObject
         }
 
         ErrorText = string.Empty;
-        IsOutputStep = true;
+        Page = WizardPage.Output;
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanGoBack))]
     private void Back()
     {
-        ErrorText = string.Empty;
+        if (!CanGoBack)
+        {
+            return;
+        }
+
+        Page = Page switch
+        {
+            WizardPage.Limits => WizardPage.Welcome,
+            WizardPage.Output => WizardPage.Limits,
+            _ => WizardPage.Output
+        };
+        if (FieldValidation is { } validation && IsOutputStep)
+        {
+            ValidationFailed?.Invoke(validation.Field);
+        }
+        else
+        {
+            ErrorText = string.Empty;
+        }
         StatusText = string.Empty;
-        IsOutputStep = false;
     }
 
-    private bool CanSplit => !IsBusy && !RequiresCleanupAcknowledgment && EntryCount > 0;
+    private bool CanSplit => IsOutputStep && !IsBusy && EntryCount > 0;
 
     [RelayCommand(CanExecute = nameof(CanSplit))]
     private async Task SplitAsync()
@@ -162,13 +212,23 @@ public sealed partial class SplitDialogViewModel : ObservableObject
         IsPlanning = true;
         ProgressPercent = 0;
         StatusText = LocalizationService.Current.Get(SplitKeys.Planning);
-        IProgress<SplitProgress> progress = SynchronizationContext.Current is null
+        Page = WizardPage.Progress;
+        int? plannedCount = null;
+        var generatedCount = 0;
+        IProgress<SplitProgress> uiProgress = SynchronizationContext.Current is null
             ? new InlineProgress(ReportCurrentRun)
             : new Progress<SplitProgress>(ReportCurrentRun);
 
+        // Capture the plan on the worker before queued UI progress can be overtaken by completion.
+        var progress = new InlineProgress(update =>
+        {
+            plannedCount = update.TotalParts;
+            uiProgress.Report(update);
+        });
+
         void ReportCurrentRun(SplitProgress update)
         {
-            if (ReferenceEquals(runCancellation, cancellation) && !cancellation.IsCancellationRequested)
+            if (!update.IsPreparing && ReferenceEquals(runCancellation, cancellation) && !cancellation.IsCancellationRequested)
             {
                 Report(update);
             }
@@ -190,10 +250,13 @@ public sealed partial class SplitDialogViewModel : ObservableObject
                 ExceptionDispatchInfo.Throw(exception.OriginalFailure);
                 throw;
             }
+            generatedCount = result.Parts.Count;
+            plannedCount = generatedCount;
+            RequiresCleanupAcknowledgment = cleanupPaths.Count > 0 || publishedPaths.Count > 0;
             ProgressPercent = 100;
             OutcomeMessage = LocalizationService.Current.Format(SplitKeys.Outcome,
                 SourceName, result.TotalEntries, result.Parts.Count, request.OutputFolder);
-            RequiresCleanupAcknowledgment = cleanupPaths.Count > 0 || publishedPaths.Count > 0;
+            Succeeded = true;
             StatusText = RequiresCleanupAcknowledgment
                 ? LocalizationService.Current.Get(SplitKeys.Completed)
                 : OutcomeMessage;
@@ -246,6 +309,8 @@ public sealed partial class SplitDialogViewModel : ObservableObject
         {
             if (cleanup is not null)
             {
+                generatedCount = cleanup.PublishedPaths.Count;
+                RequiresCleanupAcknowledgment = true;
                 foreach (var (path, _) in cleanup.Failures)
                 {
                     if (!cleanupPaths.Contains(path))
@@ -278,14 +343,19 @@ public sealed partial class SplitDialogViewModel : ObservableObject
                 CleanupWarning = string.Join(Environment.NewLine + Environment.NewLine, warnings);
             }
 
+            var localization = LocalizationService.Current;
+            GeneratedSummary = localization.Format(SplitKeys.GeneratedCount, generatedCount);
+            MissingSummary = plannedCount switch
+            {
+                null => localization.Get(SplitKeys.UnknownMissingCount),
+                var count when count > generatedCount =>
+                    localization.Format(SplitKeys.MissingCount, count - generatedCount),
+                _ => string.Empty
+            };
             runCancellation = null;
             IsPlanning = false;
+            Page = WizardPage.Summary;
             IsBusy = false;
-        }
-
-        if (!RequiresCleanupAcknowledgment)
-        {
-            CloseRequested?.Invoke();
         }
     }
 
@@ -328,7 +398,10 @@ public sealed partial class SplitDialogViewModel : ObservableObject
     {
         ErrorText = message;
         FieldValidation = (field, message);
-        ValidationFailed?.Invoke(field);
+        if (!IsBusy)
+        {
+            ValidationFailed?.Invoke(field);
+        }
     }
 
     internal async Task ChooseOutputFolderAsync(Func<Task<(bool Selected, string? Path)>> chooseFolder)

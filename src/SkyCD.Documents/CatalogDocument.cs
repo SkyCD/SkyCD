@@ -30,6 +30,9 @@ public sealed class CatalogDocument
 
     public string? Status { get; set; }
 
+    /// <summary>A status name read from ASCD that has no matching local definition.</summary>
+    public string? UnresolvedAscdStatus { get; set; }
+
     public PropertiesCollection Properties { get; init; } = new();
 
     /// <summary>
@@ -51,6 +54,7 @@ public sealed class CatalogDocument
         ChildrenCount = ChildrenCount,
         ContentsState = ContentsState,
         Status = Status,
+        UnresolvedAscdStatus = UnresolvedAscdStatus,
         Properties = properties,
         locationName = locationName,
         displayName = displayName,
@@ -163,6 +167,7 @@ public sealed class CatalogDocument
             ChildrenCount = childrenCount,
             ContentsState = ContentsState,
             Status = Status,
+            UnresolvedAscdStatus = UnresolvedAscdStatus,
             Properties = properties,
             locationName = locationName,
             displayName = displayName,

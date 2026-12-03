@@ -29,7 +29,7 @@ internal static class LegacyRowPaths
             }
         }
 
-        var paths = new Dictionary<Dictionary<string, object?>, string>();
+        var paths = new Dictionary<Dictionary<string, object?>, (string Path, bool HasBlankAncestor)>();
         Dictionary<string, object?>? wrapper = null;
         if (omitCatalogLibraryRoot && byId.TryGetValue("library", out var library) &&
             IsCatalogLibraryRoot("library", ReadString(library, "parentId"), ReadString(library, "name"),
@@ -37,10 +37,10 @@ internal static class LegacyRowPaths
         {
             // The desktop importer recreates this root when opening any path-based catalog.
             wrapper = library;
-            paths[wrapper] = string.Empty;
+            paths[wrapper] = (string.Empty, false);
         }
 
-        string Resolve(Dictionary<string, object?> row)
+        (string Path, bool HasBlankAncestor) Resolve(Dictionary<string, object?> row)
         {
             var pending = new Stack<Dictionary<string, object?>>();
             var visited = new HashSet<Dictionary<string, object?>>();
@@ -69,38 +69,44 @@ internal static class LegacyRowPaths
                     allowExplicitUrl: string.IsNullOrWhiteSpace(parentId) || isNetwork);
                 if (explicitHttpsPath is not null || !string.IsNullOrEmpty(detachedHttpsPath))
                 {
-                    paths[current] = explicitHttpsPath ?? detachedHttpsPath!;
+                    paths[current] = (explicitHttpsPath ?? detachedHttpsPath!, false);
                 }
                 else if (string.IsNullOrWhiteSpace(parentId))
                 {
-                    paths[current] = name.TrimEnd();
+                    paths[current] = (name.TrimEnd(), false);
                 }
                 else if (string.IsNullOrWhiteSpace(savedPath))
                 {
-                    paths[current] = FormatLiteralRootName(name);
+                    paths[current] = (FormatLiteralRootName(name), false);
                 }
                 else
                 {
                     // Untagged saved paths can also describe literal filesystem names.
-                    paths[current] = !hasDetachedHttpsPath && textFormat && IsHttpsPath(savedPath)
-                        ? savedPath : savedPath.Replace('/', '\\');
+                    var isHttps = !hasDetachedHttpsPath && textFormat && IsHttpsPath(savedPath);
+                    paths[current] = isHttps
+                        ? (savedPath, false)
+                        : (savedPath.Replace('/', '\\'), savedPath.Split('/')
+                            .SkipLast(1).Any(segment => segment.Length > 0 && string.IsNullOrWhiteSpace(segment)));
                 }
 
                 break;
             }
 
-            var resolved = paths[current];
+            var (resolved, hasBlankAncestor) = paths[current];
             while (pending.TryPop(out var child))
             {
                 var name = ReadString(child, "name");
-                resolved = LegacyHttpsPaths.Compose(resolved, name, allowExplicitUrl: IsNetworkRow(child)) ??
-                    (resolved.Length == 0
-                        ? FormatLiteralRootName(name)
-                        : resolved.EndsWith('\\') ? resolved + name.TrimEnd() : $"{resolved}\\{name.TrimEnd()}");
-                paths[child] = resolved;
+                var httpsPath = LegacyHttpsPaths.Compose(resolved, name, allowExplicitUrl: IsNetworkRow(child));
+                hasBlankAncestor = httpsPath is null && (hasBlankAncestor ||
+                    (!ReferenceEquals(current, wrapper) && string.IsNullOrWhiteSpace(ReadString(current, "name"))));
+                resolved = httpsPath ?? (resolved.Length == 0
+                    ? FormatLiteralRootName(name)
+                    : resolved.EndsWith('\\') ? resolved + name.TrimEnd() : $"{resolved}\\{name.TrimEnd()}");
+                paths[child] = (resolved, hasBlankAncestor);
+                current = child;
             }
 
-            return resolved;
+            return (resolved, hasBlankAncestor);
         }
 
         var result = new List<LegacyRowEntry>(list.Count);
@@ -115,7 +121,7 @@ internal static class LegacyRowPaths
             var kind = ReadKind(row);
 
             var isFolder = IsDirectoryKind(kind);
-            var path = Resolve(row);
+            var (path, hasBlankAncestor) = Resolve(row);
             var networkUrl = kind.Equals("NetworkFolder", System.StringComparison.OrdinalIgnoreCase) && IsHttpsPath(path);
             var writeAsResource = textFormat && networkUrl;
             if (isFolder && !networkUrl && !path.EndsWith('\\'))
@@ -126,7 +132,7 @@ internal static class LegacyRowPaths
             // The desktop imports absolute HTTPS paths as sibling resources beneath their host.
             // Text records can keep their size, but do not encode the URL folder hierarchy.
             long? size = isFolder && !writeAsResource ? null : ReadSize(row);
-            result.Add(new LegacyRowEntry(path, size, isFolder && !writeAsResource) { SourceIndex = index });
+            result.Add(new LegacyRowEntry(path, size, isFolder && !writeAsResource) { SourceIndex = index, HasBlankAncestor = hasBlankAncestor });
         }
 
         return result;
@@ -204,4 +210,5 @@ internal static class LegacyRowPaths
 internal readonly record struct LegacyRowEntry(string Path, long? SizeBytes, bool IsDirectory)
 {
     internal int SourceIndex { get; init; }
+    internal bool HasBlankAncestor { get; init; }
 }

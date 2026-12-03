@@ -518,8 +518,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     }
 
     private static bool IsHiddenInfoProperty(string key, bool hasExactAliases) =>
-        key.Equals(SkyCD.Presentation.Scanning.InternetSourceRefreshSettings.EncryptedConnectionKey,
-            StringComparison.OrdinalIgnoreCase) ||
+        SkyCD.Presentation.Scanning.InternetSourceRefreshSettings.IsEncryptedConnectionKey(key) ||
         (key.Equals(StarRating.PropertyKey, StringComparison.OrdinalIgnoreCase)
             ? key.Equals(StarRating.PropertyKey, StringComparison.Ordinal)
             : hasExactAliases

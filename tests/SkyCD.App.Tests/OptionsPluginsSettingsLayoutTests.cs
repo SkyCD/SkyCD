@@ -72,8 +72,8 @@ public sealed class OptionsPluginsSettingsLayoutTests
 
         var error = Assert.Single(rows.Descendants(),
             element => (string?)element.Attribute("Text") == "{Binding Error}");
-        Assert.Equal("{Binding HasError}", (string?)error.Attribute("IsVisible"));
-        Assert.Equal("Wrap", (string?)error.Attribute("TextWrapping"));
+        Assert.Null(error.Attribute("IsVisible"));
+        Assert.Equal("validation-message", (string?)error.Attribute("Classes"));
         Assert.Equal("2", (string?)error.Attribute("Grid.ColumnSpan"));
     }
 

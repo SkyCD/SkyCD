@@ -9,6 +9,8 @@ namespace SkyCD.Presentation.ViewModels;
 /// </summary>
 public partial class CustomPropertyItemViewModel : ObservableObject
 {
+    [ObservableProperty] private string? nameValidationMessage;
+
     [ObservableProperty] private string name = string.Empty;
     [ObservableProperty] private string defaultValue = string.Empty;
 

@@ -30,14 +30,12 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
 
     public LinuxFreeDesktopIconProviderTests()
     {
-        LinuxFreeDesktopIconProvider.Instance.ClearCache();
         LinuxFreeDesktopIconProvider.Instance.ApplicationIconNames = _ => [];
         IconGlyphConverter.ClearCache();
     }
 
     public void Dispose()
     {
-        LinuxFreeDesktopIconProvider.Instance.ClearCache();
         LinuxFreeDesktopIconProvider.Instance.SearchDirectories = null;
         LinuxFreeDesktopIconProvider.Instance.ExplicitThemeName = null;
         LinuxFreeDesktopIconProvider.Instance.MimeGlobsPaths = null;
@@ -267,13 +265,13 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
         Assert.Equal(2, provider.ResolveExtensionIcon(".RAR")?.PixelSize.Width);
 
         File.Delete(applicationIcon);
-        provider.ClearCache();
+        provider.ClearMimeCache();
 
         Assert.Equal(1, provider.ResolveExtensionIcon(".RAR")?.PixelSize.Width);
     }
 
     [Fact]
-    public void IconGlyphConverter_CachesTheAssociatedIconForEachRequestedViewSize()
+    public void FileIconCache_SharesAssociatedIconsByNormalizedExtensionAndViewSize()
     {
         var iconsDir = Path.Combine(_testTempDir, "icons");
         var provider = LinuxFreeDesktopIconProvider.Instance;
@@ -296,8 +294,23 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
             var icon = Assert.IsType<Bitmap>(converter.Convert(
                 "ext:rar", typeof(Bitmap), size, System.Globalization.CultureInfo.InvariantCulture));
             Assert.Equal(size, icon.PixelSize.Width);
+            Assert.Same(icon, FileIconResolver.ResolveExtension(".RAR", size));
             Assert.Same(icon, IconGlyphConverter.Resolve("ext:RAR", size));
+            Assert.Same(icon, IconGlyphConverter.Resolve("missing.RAR", size));
         }
+
+        var small = FileIconResolver.ResolveExtension("rar", 16);
+        Assert.Same(small, IconGlyphConverter.Resolve("ext:rar", 16));
+
+        File.Delete(Path.Combine(iconsDir, "Papirus", "16x16", "apps", "archive-manager.png"));
+        Assert.Same(small, IconGlyphConverter.Resolve("ext:rar", 16));
+
+        FileIconResolver.ClearCache();
+
+        var refreshed = Assert.IsType<Bitmap>(IconGlyphConverter.Resolve("ext:rar", 16));
+        Assert.Equal(24, refreshed.PixelSize.Width);
+        Assert.Same(refreshed, IconGlyphConverter.Resolve("missing.RAR", 16));
+        Assert.Same(refreshed, FileIconResolver.ResolveExtension(".RAR", 16));
     }
 
     [Fact]
@@ -314,10 +327,10 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
         };
 
         var archive = Assert.IsType<WriteableBitmap>(IconGlyphConverter.Resolve(document.IconGlyph));
-        var generic = Assert.IsType<WriteableBitmap>(
+        using var generic = Assert.IsType<WriteableBitmap>(
             PortableExtensionIconProvider.Instance.ResolveExtensionIcon("file"));
 
-        Assert.Same(PortableExtensionIconProvider.Instance.ResolveExtensionIcon("rar"), archive);
+        Assert.Same(FileIconResolver.ResolveExtension("rar"), archive);
         using var archivePixels = archive.Lock();
         using var genericPixels = generic.Lock();
         // The archive box fills the left edge of this row, where the generic document is transparent.

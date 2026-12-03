@@ -107,8 +107,8 @@ public static class CatalogAccountReader
                 AccountEmail = emailValue as string,
                 DisplayName = displayNameValue as string,
                 IsConnected = connectedValue is bool connected ? connected : true,
-                HasFolderConnection = properties.GetValueOrDefault(InternetSourceRefreshSettings.EncryptedConnectionKey)
-                    is string { Length: > 0 },
+                HasFolderConnection = InternetSourceRefreshSettings.TryReadEncryptedConnection(properties, out var connection) &&
+                                      connection is string { Length: > 0 },
                 LastSyncedUtc = ParseLastSync(lastSyncValue as string),
             };
             result.Add(descriptor);

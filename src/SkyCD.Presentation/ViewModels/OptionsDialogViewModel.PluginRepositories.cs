@@ -141,45 +141,43 @@ public partial class OptionsDialogViewModel
         RemovePluginRepositoryCommand.NotifyCanExecuteChanged();
     }
 
-    /// <summary>Validates non-empty repository rows; an invalid URL blocks the dialog and is reported inline.</summary>
-    private bool TryCommitPluginRepositories()
+    public void ValidatePluginRepository(PluginRepositoryItemViewModel entry)
     {
-        var invalid = false;
-        foreach (var entry in PluginRepositories.Where(static entry => !entry.IsBuiltIn))
+        if (entry.IsBuiltIn || string.IsNullOrWhiteSpace(entry.Url))
         {
-            var url = entry.Url.Trim();
-            if (url.Length == 0)
-            {
-                entry.Error = string.Empty;
-                continue;
-            }
-
-            if (!TryNormalizeRepositoryUrl(url, out var uri))
-            {
-                entry.Error = LocalizationService.Current.Get(UiKeys.PluginRepositoryInvalidUrl);
-                invalid = true;
-                continue;
-            }
-
-            if (PluginCatalogOptions.IsBuiltInCatalogEndpoint(uri))
-            {
-                entry.Error = LocalizationService.Current.Get(UiKeys.PluginRepositoryBuiltInUrl);
-                invalid = true;
-                continue;
-            }
-
-            entry.Url = uri.AbsoluteUri;
             entry.Error = string.Empty;
         }
-
-        if (!invalid)
+        else if (!TryNormalizeRepositoryUrl(entry.Url.Trim(), out var uri))
         {
-            return true;
+            entry.Error = LocalizationService.Current.Get(UiKeys.PluginRepositoryInvalidUrl);
+        }
+        else
+        {
+            entry.Error = PluginCatalogOptions.IsBuiltInCatalogEndpoint(uri)
+                ? LocalizationService.Current.Get(UiKeys.PluginRepositoryBuiltInUrl)
+                : string.Empty;
+        }
+    }
+
+    private PluginRepositoryItemViewModel? ValidatePluginRepositories()
+    {
+        foreach (var entry in PluginRepositories)
+        {
+            ValidatePluginRepository(entry);
         }
 
-        SettingsSearchText = string.Empty;
-        SelectedSettingCategory = SettingCategories.First(category => category.Id == PluginsSettingsCategoryId);
-        return false;
+        return PluginRepositories.FirstOrDefault(entry => entry.HasError);
+    }
+
+    private void NormalizePluginRepositoryUrls()
+    {
+        foreach (var entry in PluginRepositories.Where(entry => !entry.IsBuiltIn))
+        {
+            if (TryNormalizeRepositoryUrl(entry.Url.Trim(), out var uri))
+            {
+                entry.Url = uri.AbsoluteUri;
+            }
+        }
     }
 
     private static bool TryNormalizeRepositoryUrl(string text, out Uri uri)

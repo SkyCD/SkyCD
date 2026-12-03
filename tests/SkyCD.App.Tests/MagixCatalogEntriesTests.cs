@@ -69,7 +69,9 @@ public sealed class MagixCatalogEntriesTests
         Assert.Equal(manual.AbsoluteUri, entries[2].Properties["URL"]);
         Assert.DoesNotContain("Serial number", entries[2].Properties.Keys);
         const string encrypted = "ciphertext-for-test";
-        entries[0].Properties[InternetSourceRefreshSettings.EncryptedConnectionKey] = encrypted;
+        const string legacyConnectionKey = "SkyCD.InternetSource.EncryptedConnection";
+        entries[0].Properties[legacyConnectionKey] = encrypted;
+        Assert.True(Assert.Single(CatalogAccountReader.ReadAccountFolders(entries)).HasFolderConnection);
         using var properties = new PropertiesDialogViewModel(entries[0].Id, entries[0].Name, entries[0].IconGlyph,
             string.Empty, entries[0].Properties);
         Assert.DoesNotContain(encrypted, properties.InfoProperties.Values);
@@ -87,8 +89,9 @@ public sealed class MagixCatalogEntriesTests
         var read = await format.ReadAsync(new FileFormatReadRequest { FormatId = "skycd-json", Source = catalog });
         Assert.True(read.Success, read.Error);
         var reopenedEntries = CatalogImportTests.Extract(read.Payload!);
-        Assert.Equal(encrypted, Assert.Single(reopenedEntries, entry => entry.Name == "MAGIX")
-            .Properties[InternetSourceRefreshSettings.EncryptedConnectionKey]);
+        var reopenedRoot = Assert.Single(reopenedEntries, entry => entry.Name == "MAGIX");
+        Assert.Equal(encrypted, reopenedRoot.Properties[InternetSourceRefreshSettings.EncryptedConnectionKey]);
+        Assert.DoesNotContain(legacyConnectionKey, reopenedRoot.Properties.Keys);
         Assert.Equal("test-serial", Assert.Single(reopenedEntries, entry => entry.Name == "Example.exe")
             .Properties["Serial number"]);
         Assert.DoesNotContain("Serial number", Assert.Single(reopenedEntries, entry => entry.Name == "manual.pdf")

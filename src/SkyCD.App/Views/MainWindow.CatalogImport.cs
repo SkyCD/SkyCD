@@ -16,6 +16,7 @@ using SkyCD.Documents.Repository;
 using SkyCD.FileFormats;
 using SkyCD.UI.Localization;
 using SkyCD.Presentation.Catalog;
+using SkyCD.Presentation.ViewModels;
 
 namespace SkyCD.App.Views;
 
@@ -25,10 +26,46 @@ public partial class MainWindow
         ExtractCatalogEntriesCore(payload, nativeJsonPropertyFallback: null);
 
     internal static IReadOnlyList<CatalogDocument> ExtractCatalogEntriesForFormat(
-        object? payload, string formatId, Action reportPropertyFallback) =>
-        formatId.Equals("skycd-json", StringComparison.OrdinalIgnoreCase)
-            ? ExtractCatalogEntriesCore(payload, reportPropertyFallback)
-            : ExtractCatalogEntries(payload);
+        object? payload, string formatId, Action reportPropertyFallback,
+        IReadOnlyList<StatusVariantDocument>? statusVariants = null)
+    {
+        if (formatId.Equals("skycd-json", StringComparison.OrdinalIgnoreCase))
+        {
+            return ExtractCatalogEntriesCore(payload, reportPropertyFallback);
+        }
+
+        var entries = ExtractCatalogEntries(payload);
+        if (formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase))
+        {
+            var variants = (statusVariants ?? [])
+                .ToLookup(status => status.Name, StringComparer.OrdinalIgnoreCase);
+            foreach (var entry in entries)
+            {
+                var name = entry.Status;
+                entry.Properties.TryGetValue("StatusName", out var propertyName);
+                if (name is null && entry.Properties.ContainsKey("StatusIconGlyph"))
+                {
+                    name = propertyName as string;
+                }
+
+                if (string.IsNullOrWhiteSpace(name))
+                {
+                    continue;
+                }
+
+                var local = variants[name].FirstOrDefault();
+                MainWindowViewModel.ApplyStatusMetadata(entry, local);
+                if (propertyName is not null && !string.Equals(propertyName as string, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    entry.Properties["StatusName"] = propertyName;
+                }
+
+                entry.UnresolvedAscdStatus = local is null ? name : null;
+            }
+        }
+
+        return entries;
+    }
 
     private static IReadOnlyList<CatalogDocument> ExtractCatalogEntriesCore(
         object? payload, Action? nativeJsonPropertyFallback)
@@ -881,6 +918,7 @@ public partial class MainWindow
             ChildrenCount = childrenCount,
             ContentsState = document.ContentsState,
             Status = document.Status,
+            UnresolvedAscdStatus = document.UnresolvedAscdStatus,
             Properties = document.Properties
         };
 

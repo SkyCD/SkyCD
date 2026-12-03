@@ -14,7 +14,9 @@ internal static class CliStdIo
 
     public static void EnsureConsoleAttached()
     {
-        if (HasUsableStdHandle(StandardHandle.Output) || HasUsableStdHandle(StandardHandle.Error))
+        if (!OperatingSystem.IsWindows()
+            || HasUsableStdHandle(StandardHandle.Output)
+            || HasUsableStdHandle(StandardHandle.Error))
         {
             return;
         }
@@ -22,9 +24,13 @@ internal static class CliStdIo
         AttachConsole(AttachParentProcess);
     }
 
-    public static TextWriter CreateOutputWriter() => CreateWriter(StandardHandle.Output, fallbackOut);
+    public static TextWriter CreateOutputWriter() => OperatingSystem.IsWindows()
+        ? CreateWriter(StandardHandle.Output, fallbackOut)
+        : Console.Out;
 
-    public static TextWriter CreateErrorWriter() => CreateWriter(StandardHandle.Error, fallbackError);
+    public static TextWriter CreateErrorWriter() => OperatingSystem.IsWindows()
+        ? CreateWriter(StandardHandle.Error, fallbackError)
+        : Console.Error;
 
     private static TextWriter CreateWriter(StandardHandle handle, TextWriter fallback)
     {

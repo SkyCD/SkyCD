@@ -289,6 +289,142 @@ public sealed class SplitPlannerTests
         Assert.Equal(["part #1.json"], Directory.GetFiles(output).Select(Path.GetFileName));
     }
 
+    [Theory]
+    [InlineData("unavailable")]
+    [InlineData("declined")]
+    [InlineData("failed")]
+    [InlineData("cancelled")]
+    [InlineData("published")]
+    public async Task Split_RetriesDeniedStagingWithTheSelectedFormat(string outcome)
+    {
+        using var workspace = new TestWorkspace();
+        using var cancellation = new CancellationTokenSource();
+        var catalog = SampleCatalog();
+        var output = workspace.CreateDirectory("parts");
+        var denied = new UnauthorizedAccessException();
+        var prompted = false;
+        string? retryFolder = null;
+        var planner = new SplitPlanner(catalog.SaveHost, File.Delete, createStagingFolder: _ => throw denied)
+        {
+            ConfirmElevation = () =>
+            {
+                prompted = true;
+                return Task.FromResult(outcome != "declined");
+            },
+            RetryElevated = outcome == "unavailable" ? null : (staging, destination, names, token) =>
+            {
+                retryFolder = staging;
+                Assert.Equal(output, destination);
+                Assert.Equal(["part 1.scd", "part 2.scd"], names);
+                Assert.Equal(2, Directory.GetFiles(staging).Length);
+                Assert.Empty(Directory.GetFileSystemEntries(output));
+                if (outcome == "cancelled")
+                {
+                    cancellation.Cancel();
+                    token.ThrowIfCancellationRequested();
+                }
+
+                if (outcome == "published")
+                {
+                    for (var index = 0; index < names.Count; index++)
+                    {
+                        var staged = Path.Combine(staging, $"{index}.tmp");
+                        Assert.NotEmpty(File.ReadAllBytes(staged));
+                        File.Copy(staged, Path.Combine(output, names[index]));
+                    }
+                }
+
+                return Task.FromResult((outcome == "published" ? names.Count : 0, false));
+            }
+        };
+
+        Task<SplitResult> Run() => planner.SplitAsync(catalog.Entries(),
+            Request(output, "part {n}.scd", TestCatalog.LegacyFormatId, maxEntries: 7),
+            _ => Task.FromResult(true), cancellationToken: cancellation.Token);
+
+        if (outcome == "published")
+        {
+            var result = await Run();
+            Assert.Equal(2, result.Parts.Count);
+            Assert.Equal(catalog.Documents.Select(entry => entry.Name),
+                (await ReadLegacyBackAsync(catalog, result.Parts)).SelectMany(part => part.Entries)
+                    .Select(entry => entry.Path));
+        }
+        else
+        {
+            if (outcome == "cancelled")
+            {
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(Run);
+            }
+            else
+            {
+                await Assert.ThrowsAsync<SplitOutputFolderException>(Run);
+            }
+
+            Assert.Empty(Directory.GetFileSystemEntries(output));
+        }
+
+        Assert.Equal(outcome != "unavailable", prompted);
+        Assert.Equal(outcome is "cancelled" or "failed" or "published", retryFolder is not null);
+        Assert.False(Directory.Exists(retryFolder));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Split_RetriesOnlyUnpublishedPartsAfterPublicationIsDenied(bool publishRemaining)
+    {
+        using var workspace = new TestWorkspace();
+        var catalog = SampleCatalog();
+        var output = workspace.CreateDirectory("parts");
+        var firstPart = Path.Combine(output, "part 1.scd");
+        var secondPart = Path.Combine(output, "part 2.scd");
+        var planner = new SplitPlanner(catalog.SaveHost, File.Delete, (source, target) =>
+        {
+            if (target == secondPart)
+            {
+                throw new UnauthorizedAccessException();
+            }
+
+            File.Move(source, target);
+        })
+        {
+            ConfirmElevation = () => Task.FromResult(true),
+            RetryElevated = (staging, destination, names, _) =>
+            {
+                Assert.Equal(["part 2.scd"], names);
+                Assert.NotEmpty(File.ReadAllBytes(firstPart));
+                Assert.Equal(["0.tmp"], Directory.GetFiles(staging).Select(Path.GetFileName));
+                if (publishRemaining)
+                {
+                    File.Copy(Path.Combine(staging, "0.tmp"), Path.Combine(destination, names[0]));
+                }
+
+                return Task.FromResult((publishRemaining ? 1 : 0, false));
+            }
+        };
+
+        Task<SplitResult> Run() => planner.SplitAsync(catalog.Entries(),
+            Request(output, "part {n}.scd", TestCatalog.LegacyFormatId, maxEntries: 7),
+            _ => Task.FromResult(true));
+
+        if (publishRemaining)
+        {
+            Assert.Equal(2, (await Run()).Parts.Count);
+            Assert.True(File.Exists(secondPart));
+        }
+        else
+        {
+            var failure = await Assert.ThrowsAsync<SplitCleanupException>(Run);
+            Assert.Equal([firstPart], failure.PublishedPaths);
+            Assert.Empty(failure.Failures);
+            Assert.False(File.Exists(secondPart));
+        }
+
+        Assert.NotEmpty(File.ReadAllBytes(firstPart));
+        Assert.Empty(Directory.GetDirectories(output));
+    }
+
     [Fact]
     public async Task Split_CancellingLeavesNoPartBehind()
     {
@@ -410,7 +546,10 @@ public sealed class SplitPlannerTests
 
         Assert.Contains(workspace.GetPath(target), conflict.Message);
         Assert.Equal(0, confirmations);
-        Assert.Empty(progress);
+        var planned = Assert.Single(progress);
+        Assert.True(planned.IsPreparing);
+        Assert.Equal(4, planned.TotalParts);
+        Assert.Equal(0, planned.PartsWritten);
         Assert.Equal("taken", File.ReadAllText(sentinel));
         Assert.Equal([workspace.GetPath(target)], Directory.GetFileSystemEntries(output));
     }
@@ -430,9 +569,10 @@ public sealed class SplitPlannerTests
         Assert.True(Directory.Exists(output));
         Assert.Equal(["gamez-1-of-2.json", "gamez-2-of-2.json"],
             result.Parts.Select(part => Path.GetFileName(part.Path)));
-        Assert.Equal([0, 1, 2], progress.Select(value => value.PartsWritten));
-        Assert.Equal(0, progress[0].Percent);
-        Assert.Equal(50, progress[1].Percent);
+        Assert.True(progress[0].IsPreparing);
+        Assert.Equal([0, 1, 2], progress.Skip(1).Select(value => value.PartsWritten));
+        Assert.Equal(0, progress[1].Percent);
+        Assert.Equal(50, progress[2].Percent);
         Assert.Equal(100, progress[^1].Percent);
         Assert.Equal(13, progress[^1].EntriesWritten);
     }

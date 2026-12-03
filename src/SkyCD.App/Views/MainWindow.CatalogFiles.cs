@@ -337,7 +337,6 @@ public partial class MainWindow
                     window.virtualCollectionRepository.GetOrdered(),
                     window.statusVariantRepository.GetOrdered(),
                     tags,
-                    window.scanExclusionRuleRepository.GetOrdered(),
                     window.aiScanExclusionRepository.GetOrdered(),
                     locationDefinitions,
                     window.pluginManager.GetCapabilities<ICatalogAuxiliaryDataProvider>());
@@ -431,15 +430,15 @@ public partial class MainWindow
                     window.virtualCollectionRepository.GetOrdered(),
                     window.statusVariantRepository.GetOrdered(),
                     ((TagDocumentRepository)window.repositoryManager.For<TagDocument>()).GetOrdered(),
-                    window.scanExclusionRuleRepository.GetOrdered(),
                     window.aiScanExclusionRepository.GetOrdered(),
                     window.repositoryManager.For<LocationDocument>().GetAll(),
                     window.pluginManager.GetCapabilities<ICatalogAuxiliaryDataProvider>());
-                await new CatalogSaveService(manager).ExportAsync(
+                await new CatalogSaveService(manager).ExportWithElevatedRetryAsync(
                     targetPath,
                     selectedIndex >= 0 ? formats[selectedIndex].FormatId : null,
                     vm.GetAllCatalogEntries(),
-                    scopeItems);
+                    scopeItems,
+                    ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null);
 
                 vm.StatusText = LocalizationService.Current.Format(TextKeys.ExportedCatalogTo,
                     Path.GetFileName(targetPath));
@@ -501,7 +500,10 @@ public partial class MainWindow
                     () => new CatalogLoadService(window.fileFormatManager).LoadWithFormatAsync(localPath, (payload, formatId, importProgress) =>
                     {
                         var entries = ExtractCatalogEntriesForFormat(payload, formatId,
-                            () => nativeJsonPropertyFallbackCount++);
+                            () => nativeJsonPropertyFallbackCount++,
+                            formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase)
+                                ? window.statusVariantRepository.GetOrdered()
+                                : null);
                         var tagDefinitions = ExtractTagDefinitions(payload);
                         var locationDefinitions = CatalogLocationDefinitionRestoreService.Extract(payload);
                         DatabaseGate.InBatch(window.catalogRepository.Collection.Database, () =>

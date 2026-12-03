@@ -47,6 +47,25 @@ public partial class AddToListWindow : Window
         Closed += OnClosed;
     }
 
+    private void OnValidationFieldLostFocus(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Control { Tag: string field } control || subscribedViewModel is not { } vm ||
+            !Enum.TryParse<AddToListDialogViewModel.ValidationTarget>(field, out var target))
+        {
+            return;
+        }
+
+        var mode = vm.SourceMode;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (subscribedViewModel == vm && vm.SourceMode == mode && control.IsEffectivelyVisible &&
+                !control.IsKeyboardFocusWithin)
+            {
+                vm.ValidateField(target);
+            }
+        });
+    }
+
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
         CancelCapturePreview();

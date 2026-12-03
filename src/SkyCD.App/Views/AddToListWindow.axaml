@@ -6,7 +6,6 @@
         xmlns:sources="clr-namespace:SkyCD.SDK.Capabilities.Sources;assembly=SkyCD.SDK"
         xmlns:capture="clr-namespace:SkyCD.UI.Capture;assembly=SkyCD.UI"
         xmlns:avaloniaConverters="using:Avalonia.Data.Converters"
-        xmlns:automation="using:Avalonia.Automation"
         xmlns:converters="using:SkyCD.App.Converters"
         xmlns:iconPacks="https://github.com/MahApps/IconPacks.Avalonia"
         xmlns:icons="using:SkyCD.App.Icons"
@@ -15,7 +14,7 @@
         x:DataType="vm:AddToListDialogViewModel"
         Classes="compact"
         Width="445"
-        Height="480"
+        Height="492"
         CanResize="False"
         WindowStartupLocation="CenterOwner"
         CanMinimize="False"
@@ -167,13 +166,10 @@
                             <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.SelectMediaName}}" />
                             <TextBox Name="MediaNameTextBox" Classes="source-field" Text="{Binding MediaName}"
                                      AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SelectMediaName}}"
+                                     Tag="MediaName" LostFocus="OnValidationFieldLostFocus"
                                      AutomationProperties.HelpText="{Binding MediaNameValidationMessage}" />
-                            <TextBlock x:Name="MediaNameValidationText"
-                                       Foreground="{DynamicResource SkyErrorForeground}"
-                                       Text="{Binding MediaNameValidationMessage}"
-                                       TextWrapping="Wrap"
-                                       AutomationProperties.LiveSetting="{x:Static automation:AutomationLiveSetting.Polite}"
-                                       IsVisible="{Binding MediaNameValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />
+                            <TextBlock Classes="validation-message" x:Name="MediaNameValidationText"
+                                       Text="{Binding MediaNameValidationMessage}" />
                         </StackPanel>
                         <StackPanel IsVisible="{Binding IsLocationPickerVisible}" Spacing="{DynamicResource SkySpaceXs}">
                             <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.PhysicalLocation}}" />
@@ -233,6 +229,7 @@
                                       IsVisible="{Binding !IsLoadingDrives}"
                                       ItemsSource="{Binding AvailableDrives}"
                                       SelectedItem="{Binding SelectedDrive}"
+                                      Tag="Drive" LostFocus="OnValidationFieldLostFocus"
                                       AutomationProperties.HelpText="{Binding DriveValidationMessage}"
                                       HorizontalAlignment="Stretch">
                                 <ComboBox.ItemTemplate>
@@ -241,10 +238,8 @@
                                     </DataTemplate>
                                 </ComboBox.ItemTemplate>
                             </ComboBox>
-                            <TextBlock Foreground="{DynamicResource SkyErrorForeground}"
-                                       Text="{Binding DriveValidationMessage}"
-                                       TextWrapping="Wrap"
-                                       IsVisible="{Binding DriveValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />
+                            <TextBlock Classes="validation-message"
+                                       Text="{Binding DriveValidationMessage}" />
                             <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.IncludeMediaInfo}}"
                                       IsChecked="{Binding IncludeMediaInfo}" />
                             <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.AddFolders}}"
@@ -262,6 +257,7 @@
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
                                     <TextBox Name="FolderPathTextBox" Classes="source-field" Text="{Binding SourceValue}"
                                              AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SelectFolder}}"
+                                             Tag="FolderPath" LostFocus="OnValidationFieldLostFocus"
                                              AutomationProperties.HelpText="{Binding FolderPathValidationMessage}" />
                                     <Button Grid.Column="1"
                                             Name="BrowseFolderButton"
@@ -271,12 +267,8 @@
                                             Width="28"
                                             Click="OnBrowseFolderClicked" />
                                 </Grid>
-                                <TextBlock x:Name="FolderPathValidationText"
-                                           Foreground="{DynamicResource SkyErrorForeground}"
-                                           Text="{Binding FolderPathValidationMessage}"
-                                           TextWrapping="Wrap"
-                                           AutomationProperties.LiveSetting="{x:Static automation:AutomationLiveSetting.Polite}"
-                                           IsVisible="{Binding FolderPathValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />
+                                <TextBlock Classes="validation-message" x:Name="FolderPathValidationText"
+                                           Text="{Binding FolderPathValidationMessage}" />
                             </StackPanel>
                             <StackPanel Spacing="{DynamicResource SkySpaceXs}">
                                 <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.AddFolders}}"
@@ -328,37 +320,36 @@
                                          IsIndeterminate="True"
                                          AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PleaseWait}}" />
                             <StackPanel IsVisible="{Binding IsSourceInternet}" Spacing="{DynamicResource SkySpaceXs}">
-                                <Grid ColumnDefinitions="*,72" RowDefinitions="Auto,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}" RowSpacing="{DynamicResource SkySpaceXs}">
+                                <StackPanel Spacing="{DynamicResource SkySpaceXs}">
                                     <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.InternetHost}}" />
-                                    <TextBlock Grid.Column="1" Text="{i18n:Translate {x:Static i18n:UiKeys.Port}}" />
-                                    <TextBox Grid.Row="1" Classes="source-field" Text="{Binding InternetHost}"
+                                    <TextBox Classes="source-field" Text="{Binding InternetHost}"
                                              AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.InternetHost}}"
+                                             Tag="InternetAddress" LostFocus="OnValidationFieldLostFocus"
                                              AutomationProperties.HelpText="{Binding InternetAddressValidationMessage}" />
-                                    <TextBox Grid.Row="1" Grid.Column="1" Classes="source-field"
+                                    <TextBlock Classes="validation-message" x:Name="InternetAddressValidationText" Text="{Binding InternetAddressValidationMessage}" />
+                                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Port}}" />
+                                    <TextBox Classes="source-field" Width="{DynamicResource SkyInternetPortWidth}" HorizontalAlignment="Left"
                                              Text="{Binding InternetPort}" PlaceholderText="{Binding SuggestedInternetPort}" MaxLength="5"
                                              AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Port}}"
-                                             AutomationProperties.HelpText="{Binding InternetAddressValidationMessage}" />
-                                </Grid>
-                                <TextBlock x:Name="InternetAddressValidationText"
-                                           Foreground="{DynamicResource SkyErrorForeground}"
-                                           Text="{Binding InternetAddressValidationMessage}"
-                                           TextWrapping="Wrap"
-                                           IsVisible="{Binding InternetAddressValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />
+                                             Tag="InternetPort" LostFocus="OnValidationFieldLostFocus"
+                                             AutomationProperties.HelpText="{Binding InternetPortValidationMessage}" />
+                                    <TextBlock Classes="validation-message" Text="{Binding InternetPortValidationMessage}" />
+                                </StackPanel>
                                 <TextBlock IsVisible="{Binding !IsSmbInternetProtocol}"
                                            Text="{i18n:Translate {x:Static i18n:UiKeys.InternetPath}}" />
                                 <TextBlock IsVisible="{Binding IsSmbInternetProtocol}"
                                            Text="{i18n:Translate {x:Static i18n:UiKeys.InternetSharePath}}" />
                                 <TextBox Classes="source-field" Text="{Binding InternetPath}"
+                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.InternetPath}}"
+                                         Tag="InternetPath" LostFocus="OnValidationFieldLostFocus"
                                          AutomationProperties.HelpText="{Binding InternetPathValidationMessage}" />
-                                <TextBlock Foreground="{DynamicResource SkyErrorForeground}"
-                                           Text="{Binding InternetPathValidationMessage}"
-                                           TextWrapping="Wrap"
-                                           IsVisible="{Binding InternetPathValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />
-                                <views:RemoteCredentialsForm DataContext="{Binding InternetCredentials}" />
-                                <TextBlock Foreground="{DynamicResource SkyErrorForeground}"
-                                           Text="{Binding InternetCredentialsValidationMessage}"
-                                           TextWrapping="Wrap"
-                                           IsVisible="{Binding InternetCredentialsValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />
+                                <TextBlock Classes="validation-message"
+                                           Text="{Binding InternetPathValidationMessage}" />
+                                <views:RemoteCredentialsForm DataContext="{Binding InternetCredentials}"
+                                                             Tag="InternetCredentials" LostFocus="OnValidationFieldLostFocus"
+                                                             AutomationProperties.HelpText="{Binding $parent[Window].((vm:AddToListDialogViewModel)DataContext).InternetCredentialsValidationMessage}" />
+                                <TextBlock Classes="validation-message"
+                                           Text="{Binding InternetCredentialsValidationMessage}" />
                                 <StackPanel Spacing="{DynamicResource SkySpaceXs}" IsVisible="{Binding !InternetCredentials.IsSftp}">
                                     <Button Content="{i18n:Translate {x:Static i18n:UiKeys.CheckHostKey}}"
                                             Command="{Binding CheckInternetConnectionCommand}" />
@@ -448,6 +439,7 @@
                                               ItemsSource="{Binding AccountChoices}"
                                               SelectedItem="{Binding SelectedAccount}"
                                               AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Accounts}}"
+                                              Tag="Account" LostFocus="OnValidationFieldLostFocus"
                                               AutomationProperties.HelpText="{Binding AccountValidationMessage}"
                                               HorizontalAlignment="Stretch">
                                         <ComboBox.ItemTemplate>
@@ -456,10 +448,8 @@
                                             </DataTemplate>
                                         </ComboBox.ItemTemplate>
                                     </ComboBox>
-                                    <TextBlock Foreground="{DynamicResource SkyErrorForeground}"
-                                               Text="{Binding AccountValidationMessage}"
-                                               TextWrapping="Wrap"
-                                               IsVisible="{Binding AccountValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />
+                                    <TextBlock Classes="validation-message"
+                                               Text="{Binding AccountValidationMessage}" />
                                     <TextBlock Classes="caption"
                                                Text="{i18n:Translate {x:Static i18n:UiKeys.AccountAddHint}}"
                                                TextWrapping="Wrap" />
@@ -497,12 +487,11 @@
                                 <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.CaptureLabel}}" />
                                 <TextBox Classes="source-field"
                                          Text="{Binding CaptureLabel}"
+                                         Tag="CaptureName" LostFocus="OnValidationFieldLostFocus"
                                          AutomationProperties.HelpText="{Binding CaptureNameValidationMessage}"
                                          AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.CaptureLabel}}" />
-                                <TextBlock Foreground="{DynamicResource SkyErrorForeground}"
-                                           Text="{Binding CaptureNameValidationMessage}"
-                                           TextWrapping="Wrap"
-                                           IsVisible="{Binding CaptureNameValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />
+                                <TextBlock Classes="validation-message"
+                                           Text="{Binding CaptureNameValidationMessage}" />
                             </StackPanel>
 
                             <StackPanel IsVisible="{Binding IsCaptureProviderPickerVisible}" Spacing="{DynamicResource SkySpaceXs}">
@@ -526,6 +515,7 @@
                                           ItemsSource="{Binding CaptureKinds}"
                                           SelectedItem="{Binding SelectedCaptureKind}"
                                           AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.CaptureSourceType}}"
+                                          Tag="CaptureType" LostFocus="OnValidationFieldLostFocus"
                                           AutomationProperties.HelpText="{Binding CaptureTypeValidationMessage}"
                                           HorizontalAlignment="Stretch">
                                     <ComboBox.ItemTemplate>
@@ -541,10 +531,8 @@
                                         </DataTemplate>
                                     </ComboBox.ItemTemplate>
                                 </ComboBox>
-                                <TextBlock Foreground="{DynamicResource SkyErrorForeground}"
-                                           Text="{Binding CaptureTypeValidationMessage}"
-                                           TextWrapping="Wrap"
-                                           IsVisible="{Binding CaptureTypeValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />
+                                <TextBlock Classes="validation-message"
+                                           Text="{Binding CaptureTypeValidationMessage}" />
                             </StackPanel>
 
                             <StackPanel IsVisible="{Binding ShowCaptureDevicePicker}" Spacing="{DynamicResource SkySpaceXs}">
@@ -553,6 +541,7 @@
                                           ItemsSource="{Binding CaptureDevices}"
                                           SelectedItem="{Binding SelectedCaptureDevice}"
                                           AutomationProperties.Name="{Binding CaptureLocationLabel}"
+                                          Tag="CaptureLocation" LostFocus="OnValidationFieldLostFocus"
                                           AutomationProperties.HelpText="{Binding CaptureLocationValidationMessage}"
                                           HorizontalAlignment="Stretch">
                                     <ComboBox.ItemTemplate>
@@ -561,10 +550,8 @@
                                         </DataTemplate>
                                     </ComboBox.ItemTemplate>
                                 </ComboBox>
-                                <TextBlock Foreground="{DynamicResource SkyErrorForeground}"
-                                           Text="{Binding CaptureLocationValidationMessage}"
-                                           TextWrapping="Wrap"
-                                           IsVisible="{Binding CaptureLocationValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />
+                                <TextBlock Classes="validation-message"
+                                           Text="{Binding CaptureLocationValidationMessage}" />
                             </StackPanel>
 
                             <StackPanel IsVisible="{Binding ShowCaptureFilePicker}" Spacing="{DynamicResource SkySpaceXs}">
@@ -573,6 +560,7 @@
                                     <TextBox Classes="source-field"
                                              Text="{Binding CaptureLocation}"
                                              AutomationProperties.Name="{Binding CaptureLocationLabel}"
+                                             Tag="CaptureLocation" LostFocus="OnValidationFieldLostFocus"
                                              AutomationProperties.HelpText="{Binding CaptureLocationValidationMessage}" />
                                     <Button Grid.Column="1"
                                             Classes="source-field"
@@ -580,10 +568,8 @@
                                             Width="28"
                                             Click="OnBrowseCaptureSourceClicked" />
                                 </Grid>
-                                <TextBlock Foreground="{DynamicResource SkyErrorForeground}"
-                                           Text="{Binding CaptureLocationValidationMessage}"
-                                           TextWrapping="Wrap"
-                                           IsVisible="{Binding CaptureLocationValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />
+                                <TextBlock Classes="validation-message"
+                                           Text="{Binding CaptureLocationValidationMessage}" />
                             </StackPanel>
 
                             <StackPanel IsVisible="{Binding ShowCaptureLocationField}" Spacing="{DynamicResource SkySpaceXs}">
@@ -598,6 +584,7 @@
                                                      DropDownOpening="OnCaptureUrlsOpening"
                                                      DropDownClosed="OnCaptureUrlsClosed"
                                                      AutomationProperties.Name="{Binding CaptureLocationLabel}"
+                                                     Tag="CaptureLocation" LostFocus="OnValidationFieldLostFocus"
                                                      AutomationProperties.HelpText="{Binding CaptureLocationValidationMessage}">
                                         <AutoCompleteBox.ItemTemplate>
                                             <DataTemplate x:DataType="capture:CaptureUrlOption">
@@ -622,10 +609,8 @@
                                 <TextBlock Classes="caption"
                                            Text="{Binding CaptureUrlDirectoryAttribution}"
                                            IsVisible="{Binding CaptureUrlDirectoryAttribution, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />
-                                <TextBlock Foreground="{DynamicResource SkyErrorForeground}"
-                                           Text="{Binding CaptureLocationValidationMessage}"
-                                           TextWrapping="Wrap"
-                                           IsVisible="{Binding CaptureLocationValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />
+                                <TextBlock Classes="validation-message"
+                                           Text="{Binding CaptureLocationValidationMessage}" />
                             </StackPanel>
 
 
@@ -635,6 +620,7 @@
                                     <TextBox Classes="source-field"
                                              Text="{Binding CaptureDestination}"
                                              AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.CaptureDestination}}"
+                                             Tag="CaptureDestination" LostFocus="OnValidationFieldLostFocus"
                                              AutomationProperties.HelpText="{Binding CaptureDestinationValidationMessage}" />
                                     <Button Grid.Column="1"
                                             Classes="source-field"
@@ -642,10 +628,8 @@
                                             Width="28"
                                             Click="OnBrowseCaptureDestinationClicked" />
                                 </Grid>
-                                <TextBlock Foreground="{DynamicResource SkyErrorForeground}"
-                                           Text="{Binding CaptureDestinationValidationMessage}"
-                                           TextWrapping="Wrap"
-                                           IsVisible="{Binding CaptureDestinationValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />
+                                <TextBlock Classes="validation-message"
+                                           Text="{Binding CaptureDestinationValidationMessage}" />
                                 <TextBlock Classes="caption"
                                            Text="{i18n:Translate {x:Static i18n:UiKeys.CaptureDestinationHint}}"
                                            TextWrapping="Wrap" />
@@ -666,12 +650,6 @@
                             </StackPanel>
 
                         </StackPanel>
-
-                        <TextBlock Grid.Row="1"
-                                   IsVisible="{Binding IsSourceTitleOnly}"
-                                   VerticalAlignment="Top"
-                                   Text="{i18n:Translate {x:Static i18n:UiKeys.TitleOnlyMediaHint}}"
-                                   TextWrapping="Wrap" />
                     </Grid>
 
                     <StackPanel x:Name="TargetPlacementGroup"
@@ -679,6 +657,12 @@
                                 IsVisible="{Binding IsDestinationSectionVisible}"
                                 Spacing="{DynamicResource SkySpaceSm}"
                                 Margin="{DynamicResource SkyGapTopXs}">
+                        <Border x:Name="DestinationSeparator"
+                                Height="1"
+                                Background="{DynamicResource ThemeBorderLowBrush}" />
+                        <TextBlock IsVisible="{Binding IsSourceTitleOnly}"
+                                   Text="{i18n:Translate {x:Static i18n:UiKeys.TitleOnlyMediaHint}}"
+                                   TextWrapping="Wrap" />
                         <RadioButton IsChecked="{Binding IsTargetNewMedia, Mode=OneWay}"
                                      Command="{Binding SelectTargetCommand}"
                                      CommandParameter="NewMedia">
@@ -722,7 +706,6 @@
                         Width="72"
                         Height="25"
                         IsDefault="True"
-                        IsEnabled="{Binding CanConfirm}"
                         Command="{Binding ConfirmCommand}" />
                 <Button Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
                         Width="72"
