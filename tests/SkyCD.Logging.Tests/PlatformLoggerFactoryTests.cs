@@ -33,6 +33,33 @@ public sealed class PlatformLoggerFactoryTests
         Assert.Equal("hello", message);
     }
 
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("1", true)]
+    public void DebugEvents_RequireOptIn(string? setting, bool expected)
+    {
+        const string variable = "SKYCD_DEBUG_LOGGING";
+        var previousSetting = Environment.GetEnvironmentVariable(variable);
+        try
+        {
+            Environment.SetEnvironmentVariable(variable, setting);
+            using var factory = new PlatformLoggerFactory("tests.subsystem");
+            using var provider = new CapturingLoggerProvider();
+            factory.AddProvider(provider);
+
+            var logger = factory.CreateLogger("tests.category");
+            logger.LogDebug("detailed progress");
+            logger.LogInformation("operation completed");
+
+            Assert.Equal(expected, provider.Messages.Contains("detailed progress"));
+            Assert.Contains("operation completed", provider.Messages);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(variable, previousSetting);
+        }
+    }
+
     [Fact]
     public void PlatformDriver_ResolvesExpectedDriverForCurrentPlatform()
     {

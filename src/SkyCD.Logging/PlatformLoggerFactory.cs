@@ -15,6 +15,11 @@ public sealed class PlatformLoggerFactory : ILoggerFactory
 
         inner = LoggerFactory.Create(builder =>
         {
+            if (Environment.GetEnvironmentVariable("SKYCD_DEBUG_LOGGING") == "1")
+            {
+                builder.SetMinimumLevel(LogLevel.Debug);
+            }
+
             PlatformDriver.Configure(builder, resolvedSubsystem);
 
             builder.AddDebug();
