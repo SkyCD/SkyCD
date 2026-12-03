@@ -6,6 +6,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Microsoft.Extensions.Logging;
 using SkyCD.App.InternetSources;
 using SkyCD.Documents;
 using SkyCD.Presentation.Scanning;
@@ -144,13 +145,33 @@ public partial class MainWindow
     private async Task DownloadDroppedFileAsync(InternetSourceFile file, string path)
     {
         using var cancellation = new CancellationTokenSource();
+        var transferId = Guid.NewGuid();
         var dialog = new InternetFileDownloadWindow(file.Name, cancellation);
         var dialogClosed = dialog.ShowDialog(this);
         try
         {
-            await using var target = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None,
-                bufferSize: 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            await InternetSourceRefreshService.CopyInternetSourceFileAsync(file, target, cancellation.Token);
+            logger.LogInformation("Downloading internet file {TransferId} from source {SourceId} (catalog size: {ExpectedBytes} bytes).",
+                transferId, file.Source.Id, file.Size);
+            long bytes;
+            await using (var target = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                             bufferSize: 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
+            {
+                await InternetSourceRefreshService.CopyInternetSourceFileAsync(file, target, cancellation.Token);
+                bytes = target.Position;
+            }
+
+            logger.LogInformation("Downloaded internet file {TransferId} ({Bytes} bytes).", transferId, bytes);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            logger.LogInformation("Internet file download {TransferId} was canceled.", transferId);
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger.LogError("Internet file download {TransferId} failed ({ExceptionType}).",
+                transferId, exception.GetType().FullName);
+            throw;
         }
         finally
         {

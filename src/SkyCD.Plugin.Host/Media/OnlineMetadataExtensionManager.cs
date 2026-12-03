@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Capabilities.Media;
 
@@ -26,10 +27,13 @@ public sealed record OnlineMetadataProvider(string PluginId, string PluginVersio
 public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
 {
     private readonly OnlineMetadataProvider[] providers;
+    private readonly ILogger<OnlineMetadataExtensionManager>? logger;
 
-    public OnlineMetadataExtensionManager(IEnumerable<OnlineMetadataProvider> providers)
+    public OnlineMetadataExtensionManager(IEnumerable<OnlineMetadataProvider> providers,
+        ILogger<OnlineMetadataExtensionManager>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(providers);
+        this.logger = logger;
         var available = providers
             .Where(static provider => provider.Capability is not null)
             .Where(static provider => !string.IsNullOrWhiteSpace(provider.Capability.SourceId))
@@ -87,6 +91,8 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
             .OrderByDescending(static provider => provider.Priority);
         foreach (var provider in selected)
         {
+            var sourceId = provider.Capability.SourceId;
+            logger?.LogInformation("Looking up online metadata using {SourceId} from {PluginId}.", sourceId, provider.PluginId);
             using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeoutSource.CancelAfter(timeout);
             try
@@ -95,20 +101,32 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
                     .WaitAsync(timeoutSource.Token).ConfigureAwait(false);
                 if (result is null)
                 {
-                    results.Add(OnlineMetadataResult.Failure(provider.Capability.SourceId, null,
-                        "the source returned no result"));
+                    logger?.LogWarning("Online metadata source {SourceId} returned no result.", sourceId);
+                    results.Add(OnlineMetadataResult.Failure(sourceId, null, "the source returned no result"));
                     continue;
                 }
 
                 results.Add(result);
-                if (result.Succeeded) Merge(merged, result.Facts);
+                if (result.Succeeded)
+                {
+                    Merge(merged, result.Facts);
+                    logger?.LogInformation("Online metadata source {SourceId} returned {FactCount} facts.",
+                        sourceId, result.Facts.Count);
+                }
+                else
+                {
+                    logger?.LogWarning("Online metadata source {SourceId} reported a lookup failure.", sourceId);
+                }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
+                logger?.LogInformation("Online metadata lookup using {SourceId} was canceled.", sourceId);
                 throw;
             }
             catch (Exception exception)
             {
+                logger?.LogWarning("Online metadata lookup using {SourceId} failed (timeout: {TimedOut}, exception: {ExceptionType}).",
+                    sourceId, timeoutSource.IsCancellationRequested, exception.GetType().Name);
                 PluginFailure.Publish(provider.Capability.GetType(), "online-metadata", exception);
                 results.Add(OnlineMetadataResult.Failure(provider.Capability.SourceId, null,
                     $"{exception.GetType().Name}: {exception.Message}"));
