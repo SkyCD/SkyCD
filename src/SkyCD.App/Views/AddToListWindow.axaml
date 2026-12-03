@@ -42,6 +42,8 @@
     <Window.Styles>
         <Style Selector="TextBlock.validation-message">
             <Setter Property="Height" Value="{DynamicResource SkyCompactValidationMessageHeight}" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="ToolTip.Tip" Value="{Binding $self.Text}" />
         </Style>
         <Style Selector="Button.source">
             <Setter Property="MinHeight" Value="{DynamicResource SkySourceButtonMinHeight}" />

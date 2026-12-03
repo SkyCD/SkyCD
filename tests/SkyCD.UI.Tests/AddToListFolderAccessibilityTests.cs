@@ -52,9 +52,9 @@ public sealed class AddToListFolderAccessibilityTests
 
     [AvaloniaTheory]
     [InlineData("en", "Select full name for selected media:", "Select Folder:", "Browse for folder",
-        "Folder path is required for folder source.")]
+        "Select a folder.")]
     [InlineData("lt", "Įveskite visą pasirinktos laikmenos pavadinimą:", "Pasirinkite aplanką:",
-        "Naršyti aplanką", "Aplanko šaltiniui būtinas aplanko kelias.")]
+        "Naršyti aplanką", "Pasirinkite aplanką.")]
     public void FolderFieldsExposeLocalizedNamesAndLiveValidation(
         string cultureName, string mediaName, string folderPath, string browseFolder, string folderError)
     {
