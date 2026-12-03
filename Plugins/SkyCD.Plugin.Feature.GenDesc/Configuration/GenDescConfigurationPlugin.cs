@@ -39,13 +39,16 @@ public sealed class GenDescConfigurationPlugin : IPluginConfigurationCapability,
     internal string? TemplateDirectory { get; set; }
 
     /// <inheritdoc />
-    public Task<PluginConfigurationPage> CreatePageAsync(PluginConfigurationRequest request,
+    public async Task<PluginConfigurationPage> CreatePageAsync(PluginConfigurationRequest request,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
-        var viewModel = CreateTemplatesViewModel(request.ConfigurationId);
-        return Task.FromResult(new PluginConfigurationPage(
+        // Prepare the draft off the UI thread. The host still creates the control on the UI thread.
+        var viewModel = await Task.Run(() => CreateTemplatesViewModel(request.ConfigurationId), cancellationToken)
+            .ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        return new PluginConfigurationPage(
             () => viewModel is null
                 ? new TextBlock
                 {
@@ -65,7 +68,7 @@ public sealed class GenDescConfigurationPlugin : IPluginConfigurationCapability,
                         : saved ? null : viewModel.ErrorText,
                     Settings = request.CurrentSettings
                 });
-            }));
+            });
     }
 
     /// <summary>Creates the template editor for the given configuration id, or null for an unknown id.</summary>
