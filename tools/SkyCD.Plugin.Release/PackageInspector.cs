@@ -31,6 +31,7 @@ public static class PackageInspector
                 throw new InvalidDataException("The package contains an unsafe entry path.");
             if (!names.Add(name))
                 throw new InvalidDataException("The package contains duplicate ZIP entries.");
+            RejectDuplicatedNativeDirectories(name, entry.FullName.EndsWith('/') || entry.FullName.EndsWith('\\'));
             if (((entry.ExternalAttributes >> 16) & 0xF000) == 0xA000)
                 throw new InvalidDataException("The package contains a symbolic link.");
             expanded += entry.Length;
@@ -57,6 +58,20 @@ public static class PackageInspector
             actualExpanded += length;
             if (length != entry.Length || checksum != entry.Crc32 || actualExpanded > 640 * ReleaseOptions.MiB)
                 throw new InvalidDataException("The package failed ZIP integrity verification.");
+        }
+    }
+
+    private static void RejectDuplicatedNativeDirectories(string name, bool directory)
+    {
+        var segments = name.Split('/');
+        for (var index = 0; index + 4 < segments.Length; index++)
+        {
+            if (segments[index].Equals("runtimes", StringComparison.OrdinalIgnoreCase)
+                && segments[index + 2].Equals("native", StringComparison.OrdinalIgnoreCase)
+                && segments[index + 3].Equals(segments[index + 1], StringComparison.OrdinalIgnoreCase)
+                && segments[index + 4].Equals("native", StringComparison.OrdinalIgnoreCase)
+                && (index + 5 < segments.Length || directory))
+                throw new InvalidDataException($"The package contains a duplicated RID/native directory: '{name}'.");
         }
     }
 }

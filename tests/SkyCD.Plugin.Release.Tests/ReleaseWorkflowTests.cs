@@ -127,6 +127,26 @@ public sealed class ReleaseWorkflowTests : IDisposable
     }
 
     [Fact]
+    public async Task SelectedPackageWithDuplicatedNativeDirectoriesCannotVerifyOrPublish()
+    {
+        var package = Package("lib/net10.0/runtimes/linux-x64/native/linux-x64/native/libSkiaSharp.so");
+        Manifest(package);
+        environment["PLUGIN_ARTIFACT_DIRECTORY"] = root;
+        environment["PLUGIN_PACKAGE_CHECK_SCRIPT"] = "absent-from-historical-tag.ps1";
+        var commands = new Commands();
+        var github = new GitHub();
+        var workflow = new ReleaseWorkflow(Options, commands, github, new Registry());
+
+        var verification = await Assert.ThrowsAsync<InvalidDataException>(workflow.VerifyAsync);
+        var publication = await Assert.ThrowsAsync<InvalidDataException>(workflow.PublishAsync);
+
+        Assert.Contains("duplicated RID/native directory", verification.Message);
+        Assert.Contains("duplicated RID/native directory", publication.Message);
+        Assert.Empty(commands.Calls);
+        Assert.Empty(github.Writes);
+    }
+
+    [Fact]
     public async Task TrustedNativeValidationChecksSelectedArtifactBeforeLocalHook()
     {
         var package = Package();
