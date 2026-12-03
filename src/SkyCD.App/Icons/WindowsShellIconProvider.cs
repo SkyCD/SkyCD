@@ -152,6 +152,8 @@ public sealed class WindowsShellIconProvider : IFileExtensionIconProvider
 
         using var dc = CreateCompatibleDC(default);
         var pixelInfo = new BITMAPINFO(width, -height, 32);
+        // GetDIBits expects the size of the header alone, without the color table.
+        pixelInfo.bmiHeader.biSize = (uint)Marshal.SizeOf<BITMAPINFOHEADER>();
         var pixels = new byte[width * height * 4];
         if (dc.IsInvalid ||
             GetDIBits(dc, source, 0, (uint)height, pixels, ref pixelInfo, DIBColorMode.DIB_RGB_COLORS) == 0)
