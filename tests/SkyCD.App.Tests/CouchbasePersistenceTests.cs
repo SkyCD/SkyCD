@@ -82,6 +82,22 @@ public sealed class CouchbasePersistenceTests : IDisposable
         Assert.Equal(AboutDialogViewModel.LoadedAssembliesTabKey, restored.AboutTabKey);
     }
 
+    [Fact]
+    public void PluginInstallRetryCount_DefaultsToFiveAndPersistsZero()
+    {
+        using var provider = new Container();
+        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        var repositories = provider.Resolve<RepositoryManager>();
+        var repository = (AppOptionsDocumentRepository)repositories.For<AppOptionsDocument>();
+        var options = repository.GetOrCreateAppOptions();
+        Assert.Equal(5, options.PluginInstallRetryCount);
+
+        options.PluginInstallRetryCount = 0;
+        repository.Save(AppOptionsDocument.DocumentId, options);
+
+        Assert.Equal(0, repository.GetOrCreateAppOptions().PluginInstallRetryCount);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

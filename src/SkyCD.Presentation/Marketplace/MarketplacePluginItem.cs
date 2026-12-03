@@ -109,7 +109,9 @@ public sealed partial class MarketplacePluginItem : ObservableObject
 
     public bool HasStatusMessage => !string.IsNullOrEmpty(StatusMessage);
 
-    public bool ShowActivityStatus => IsBusy || (IsPendingRestart && !HasStatusMessage);
+    public bool HasResultStatusMessage => !IsBusy && HasStatusMessage;
+
+    public bool ShowActivityStatus => (IsBusy || IsPendingRestart) && !HasStatusMessage;
 
     public MarketplacePluginItemState State
     {
@@ -145,7 +147,9 @@ public sealed partial class MarketplacePluginItem : ObservableObject
         MarketplacePluginItemState.Available => LocalizationService.Current.Get(TextKeys.PluginInstallAction),
         MarketplacePluginItemState.UpdateAvailable => LocalizationService.Current.Get(TextKeys.PluginUpdateAction),
         MarketplacePluginItemState.Installed => LocalizationService.Current.Get(TextKeys.PluginInstalledAction),
-        MarketplacePluginItemState.Installing => LocalizationService.Current.Get(TextKeys.PluginDownloading),
+        MarketplacePluginItemState.Installing => HasStatusMessage
+            ? StatusMessage
+            : LocalizationService.Current.Get(TextKeys.PluginDownloading),
         MarketplacePluginItemState.RestartRequired => LocalizationService.Current.Get(TextKeys.PluginRestartRequired),
         MarketplacePluginItemState.Incompatible => LocalizationService.Current.Get(TextKeys.PluginIncompatible),
         MarketplacePluginItemState.Unavailable => LocalizationService.Current.Get(TextKeys.PluginUnavailable),
@@ -271,6 +275,7 @@ public sealed partial class MarketplacePluginItem : ObservableObject
         OnPropertyChanged(nameof(UpdateAvailable));
         OnPropertyChanged(nameof(HasError));
         OnPropertyChanged(nameof(HasStatusMessage));
+        OnPropertyChanged(nameof(HasResultStatusMessage));
         OnPropertyChanged(nameof(ShowActivityStatus));
         OnPropertyChanged(nameof(CanInstallOrUpdate));
         OnPropertyChanged(nameof(ShowPrimaryAction));

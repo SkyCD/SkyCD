@@ -49,6 +49,7 @@ public partial class MainWindow
         var pluginPath = options.PluginPath;
 
         e.Dialog.InitializePluginPath(pluginPath);
+        e.Dialog.PluginInstallRetryCount = Math.Max(0, options.PluginInstallRetryCount);
         e.Dialog.SetPluginRepositories(options.PluginRepositorySources);
         e.Dialog.IsMcpServerEnabled = options.IsMcpServerEnabled;
         e.Dialog.McpPort = options.McpPort;
@@ -85,9 +86,9 @@ public partial class MainWindow
         }
         e.Dialog.SetPluginMarketplace(pluginMarketplaceService);
         e.Dialog.SetPluginUninstaller(pluginUninstaller);
-        e.Dialog.RefreshAfterMarketplaceInstallAsync = () => ScanPluginsAsync(e.Dialog,
+        e.Dialog.RefreshAfterMarketplaceInstallAsync = cancellationToken => ScanPluginsAsync(e.Dialog,
             appOptionsRepository.GetOrCreateAppOptions().PluginPath,
-            CancellationToken.None, refreshRuntimeConsumers: true);
+            cancellationToken, refreshRuntimeConsumers: true);
         e.Dialog.SetPluginPathBrowser(() => RunUiActionAsync(() => e.Dialog.BrowsePluginPathAsync(PickPluginFolderAsync)));
         // Discovery is the dialog's only slow dependency: it runs off the UI thread on commit only.
         e.Dialog.SetPluginPathScanner((pluginPath, cancellationToken) =>
@@ -146,6 +147,7 @@ public partial class MainWindow
                 options.RequiredFieldRules = e.Dialog.GetRequiredFieldRules();
                 options.MimeTypeMappings = e.Dialog.GetMimeTypeOverrides();
                 options.PluginPath = e.Dialog.PluginPath;
+                options.PluginInstallRetryCount = e.Dialog.PluginInstallRetryCount;
                 options.PluginRepositorySources = repositorySources.Count == 0 ? null : repositorySources.ToList();
                 options.IsMcpServerEnabled = e.Dialog.IsMcpServerEnabled;
                 options.McpPort = e.Dialog.McpPort;

@@ -39,6 +39,10 @@ public sealed class AppOptionsDocument
 
     public System.Collections.Generic.List<PluginToolbarLayoutDocument> PluginToolbarLayouts { get; set; } = [];
 
+    public const int DefaultPluginInstallRetryCount = 5;
+
+    public int PluginInstallRetryCount { get; set; } = DefaultPluginInstallRetryCount;
+
     public string PluginPath { get; set; } = string.Empty;
 
     /// <summary>Repository manifests the user added beside the built-in catalog; <c>null</c> means none.</summary>
