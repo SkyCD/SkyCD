@@ -55,20 +55,24 @@ public partial class AccountConnectorItemViewModel : ObservableObject
 
     public string ConnectionStateText => IsConnecting
         ? LocalizationService.Current.Get(UiKeys.AccountFinishInBrowser)
-        : StateText;
+        : RequiresFolderSignIn ? LocalizationService.Current.Get(UiKeys.AccountNotSignedIn) : StateText;
 
     public bool IsManaging => IsBusy && !IsConnecting;
 
-    /// <summary>Connect only makes sense before the account is signed in.</summary>
-    public bool CanConnect => !IsConnected && !IsBusy;
+    private bool RequiresFolderSignIn => ProviderId == "magix" && !AllowSignOut;
+
+    public bool CanConnect => (!IsConnected || RequiresFolderSignIn) && !IsBusy;
 
     /// <summary>Sync and sign-out need a signed-in account.</summary>
     public bool CanManage => IsConnected && !IsBusy;
 
-    public bool ShowConnect => !IsConnected && !IsConnecting;
+    public bool ShowConnect => (!IsConnected || RequiresFolderSignIn) && !IsConnecting;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowConnect))]
     [NotifyPropertyChangedFor(nameof(ShowSignOut))]
+    [NotifyPropertyChangedFor(nameof(ConnectionStateText))]
+    [NotifyCanExecuteChangedFor(nameof(ConnectCommand))]
     [NotifyCanExecuteChangedFor(nameof(SignOutCommand))]
     private bool allowSignOut = true;
 

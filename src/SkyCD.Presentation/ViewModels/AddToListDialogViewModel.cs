@@ -132,7 +132,9 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     public bool CanConfirm =>
         (!IsSourceMedia || !IsLoadingDrives) &&
-        string.IsNullOrWhiteSpace(ValidationMessage) && (!IsSourceFromAccount || SelectedAccount is { Status.IsConnected: true });
+        string.IsNullOrWhiteSpace(ValidationMessage) &&
+        (!IsSourceFromAccount || SelectedAccount is { Status.IsConnected: true }) &&
+        (!IsMagixSource || selectedAccountSource?.Connector is { ShowSignOut: true });
 
     /// <summary>Every discovered connector shown inline so accounts are managed without leaving the dialog.</summary>
     public ObservableCollection<AccountConnectorItemViewModel> AvailableAccountConnectors { get; } = [];
@@ -323,6 +325,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         TargetParentId = string.IsNullOrWhiteSpace(parentId) ? DropDestination.LibraryRootId : parentId;
         TargetParentName = displayName;
         UpdateAccountSignOutVisibility();
+        RecomputeValidation();
     }
 
     partial void OnTargetParentNameChanged(string? value)
@@ -476,6 +479,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         catalogAccountFolders = folders;
         OnPropertyChanged(nameof(HasCatalogAccountFilter));
         UpdateAccountSignOutVisibility();
+        RecomputeValidation();
     }
 
     /// <summary>

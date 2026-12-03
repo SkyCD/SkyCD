@@ -36,9 +36,20 @@ public class PerCatalogAddToListTests
         var connector = Assert.Single(vm.VisibleAccountConnectors);
         Assert.True(vm.IsNameEntryVisible);
         Assert.False(connector.ShowSignOut);
+        Assert.True(connector.ShowConnect);
+        Assert.True(connector.ConnectCommand.CanExecute(null));
+        Assert.False(vm.CanConfirm);
 
         vm.SetTargetParent("magix-source", "My software");
         Assert.True(connector.ShowSignOut);
+        Assert.False(connector.ShowConnect);
+        Assert.True(vm.CanConfirm);
+
+        vm.SetTargetParent("other-folder", "Other folder");
+        await connector.ConnectCommand.ExecuteAsync(null);
+        Assert.False(connector.ShowConnect);
+        Assert.True(connector.ShowSignOut);
+        Assert.True(vm.CanConfirm);
     }
 
     [Fact]
