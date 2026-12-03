@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
@@ -361,12 +362,11 @@ public class AddToListDialogViewModelTests
 
         Assert.False(vm.CanConfirm);
         Assert.Equal("Folder path is required for folder source.", vm.ValidationMessage);
-        // The never-filled empty folder stays quiet; the disabled OK button already communicates it.
         Assert.Null(vm.FolderPathValidationMessage);
     }
 
     [Fact]
-    public void FolderPathValidationMessage_AppearsOnlyAfterTheUserClearedATypedPath()
+    public void FolderPathValidationMessage_RefreshesOnlyWhenValidated()
     {
         var folder = new AddToListDialogViewModel
         {
@@ -381,7 +381,14 @@ public class AddToListDialogViewModelTests
         Assert.Null(folder.FolderPathValidationMessage);
 
         folder.SourceValue = "";
+        Assert.Null(folder.FolderPathValidationMessage);
+        folder.ValidateField(AddToListDialogViewModel.ValidationTarget.FolderPath);
         Assert.Equal("Folder path is required for folder source.", folder.FolderPathValidationMessage);
+
+        folder.SourceValue = @"C:\Music";
+        Assert.NotNull(folder.FolderPathValidationMessage);
+        folder.ValidateField(AddToListDialogViewModel.ValidationTarget.FolderPath);
+        Assert.Null(folder.FolderPathValidationMessage);
     }
 
     [Fact]
@@ -395,7 +402,7 @@ public class AddToListDialogViewModelTests
 
         Assert.False(vm.CanConfirm);
         Assert.Equal("Address is required for internet source.", vm.ValidationMessage);
-        // The message renders under the host/port row and nothing else is shown at the same time.
+        vm.ValidateField(AddToListDialogViewModel.ValidationTarget.InternetAddress);
         Assert.Equal(vm.ValidationMessage, vm.InternetAddressValidationMessage);
         Assert.Null(vm.InternetPathValidationMessage);
         Assert.Null(vm.InternetCredentialsValidationMessage);
@@ -411,6 +418,7 @@ public class AddToListDialogViewModelTests
             MediaName = ""
         };
 
+        vm.ValidateField(AddToListDialogViewModel.ValidationTarget.MediaName);
         Assert.Equal("Media name is required for media source.", vm.MediaNameValidationMessage);
         Assert.Null(vm.DriveValidationMessage);
     }
@@ -420,9 +428,11 @@ public class AddToListDialogViewModelTests
     {
         using var vm = new AddToListDialogViewModel(new FakeDriveProvider([]), AddToListSourceMode.TitleOnly);
 
+        vm.ValidateField(AddToListDialogViewModel.ValidationTarget.MediaName);
         Assert.Equal("A media name is required.", vm.MediaNameValidationMessage);
 
         vm.MediaName = "Office Backup";
+        vm.ValidateField(AddToListDialogViewModel.ValidationTarget.MediaName);
         Assert.Null(vm.MediaNameValidationMessage);
     }
 
@@ -437,12 +447,13 @@ public class AddToListDialogViewModelTests
             MediaName = ""
         };
 
+        vm.ValidateField(AddToListDialogViewModel.ValidationTarget.MediaName);
         Assert.Equal("Media name is required when adding as new media.", vm.MediaNameValidationMessage);
         Assert.Null(vm.FolderPathValidationMessage);
     }
 
     [Fact]
-    public void InternetSource_ShowsTheHostAndPortErrorsUnderTheAddressRow()
+    public void InternetSource_ShowsHostAndPortErrorsUnderTheirFields()
     {
         using var vm = new AddToListDialogViewModel(new FakeDriveProvider([]), AddToListSourceMode.Internet)
         {
@@ -450,12 +461,15 @@ public class AddToListDialogViewModelTests
             InternetPort = "70000",
         };
 
-        Assert.Equal(LocalizationService.Current.Get(UiKeys.InvalidInternetPort), vm.InternetAddressValidationMessage);
+        vm.ValidateField(AddToListDialogViewModel.ValidationTarget.InternetPort);
+        Assert.Equal(LocalizationService.Current.Get(UiKeys.InvalidInternetPort), vm.InternetPortValidationMessage);
+        Assert.Null(vm.InternetAddressValidationMessage);
         Assert.Null(vm.InternetPathValidationMessage);
         Assert.Null(vm.InternetCredentialsValidationMessage);
 
         vm.InternetPort = "21";
         vm.InternetHost = "not a host";
+        vm.ValidateField(AddToListDialogViewModel.ValidationTarget.InternetAddress);
         Assert.Equal(LocalizationService.Current.Get(UiKeys.InvalidInternetHost), vm.InternetAddressValidationMessage);
     }
 
@@ -468,11 +482,13 @@ public class AddToListDialogViewModelTests
             InternetHost = "example.com",
         };
 
+        vm.ValidateField(AddToListDialogViewModel.ValidationTarget.InternetPath);
         Assert.Equal(LocalizationService.Current.Get(UiKeys.InternetShareRequired), vm.InternetPathValidationMessage);
         Assert.Null(vm.InternetAddressValidationMessage);
         Assert.Null(vm.InternetCredentialsValidationMessage);
 
         vm.InternetPath = "/share";
+        vm.ValidateField(AddToListDialogViewModel.ValidationTarget.InternetPath);
         Assert.Null(vm.InternetPathValidationMessage);
     }
 
@@ -484,12 +500,14 @@ public class AddToListDialogViewModelTests
             InternetHost = "example.com",
         };
 
+        vm.ValidateField(AddToListDialogViewModel.ValidationTarget.InternetCredentials);
         Assert.Equal(LocalizationService.Current.Get(UiKeys.InternetCredentialsRequired),
             vm.InternetCredentialsValidationMessage);
         Assert.Null(vm.InternetAddressValidationMessage);
         Assert.Null(vm.InternetPathValidationMessage);
 
         vm.InternetCredentials.AnonymousAuthenticationIndex = 1;
+        vm.ValidateField(AddToListDialogViewModel.ValidationTarget.InternetCredentials);
         Assert.Null(vm.InternetCredentialsValidationMessage);
     }
 
@@ -653,6 +671,22 @@ public class AddToListDialogViewModelTests
         Assert.Null(vm.FillInternetFromUrl("ftp://example.com:21/pub?tls=implicit"));
         Assert.Equal("21", vm.InternetPort);
         Assert.Equal(21, RemoteLocation.Parse(vm.CreateInternetScanOptions(null).Address).Port);
+    }
+
+    [Fact]
+    public async Task InternetSource_HostKeyActionReportsEndpointErrorsWithoutRequiringCredentials()
+    {
+        using var vm = new AddToListDialogViewModel(new FakeDriveProvider([]), AddToListSourceMode.Internet)
+        {
+            InternetProtocol = "sftp",
+            InternetPort = "65536",
+        };
+
+        await vm.CheckInternetHostKeyCommand.ExecuteAsync(null);
+
+        Assert.NotNull(vm.InternetAddressValidationMessage);
+        Assert.NotNull(vm.InternetPortValidationMessage);
+        Assert.Null(vm.InternetCredentialsValidationMessage);
     }
 
     [Fact]

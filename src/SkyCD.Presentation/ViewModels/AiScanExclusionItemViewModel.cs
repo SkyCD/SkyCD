@@ -5,6 +5,8 @@ namespace SkyCD.Presentation.ViewModels;
 
 public partial class AiScanExclusionItemViewModel : ObservableObject
 {
+    [ObservableProperty] private string? mimeTypeValidationMessage;
+
     [ObservableProperty] private string mimeType = string.Empty;
 
     public AiScanExclusionDocument ToDocument()

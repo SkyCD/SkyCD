@@ -44,11 +44,6 @@ public sealed partial class PluginRepositoryItemViewModel : ObservableObject
         OnPropertyChanged(nameof(StateLabel));
     }
 
-    partial void OnUrlChanged(string value)
-    {
-        Error = string.Empty;
-    }
-
     partial void OnErrorChanged(string value)
     {
         OnPropertyChanged(nameof(HasError));

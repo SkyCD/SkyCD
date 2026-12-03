@@ -361,6 +361,10 @@ public static class UiKeys
     public const string FileExtensions = "core.ui.FileExtensions";
     public const string SearchMimeTypes = "core.ui.SearchMimeTypes";
     public const string ResetMimeMappings = "core.ui.ResetMimeMappings";
+    public const string InvalidMimeType = "core.ui.InvalidMimeType";
+    public const string InvalidMimeExtensions = "core.ui.InvalidMimeExtensions";
+    public const string InvalidRequiredFieldType = "core.ui.InvalidRequiredFieldType";
+    public const string InvalidRequiredFieldNames = "core.ui.InvalidRequiredFieldNames";
     public const string InvalidMimeMapping = "core.ui.InvalidMimeMapping";
     public const string CustomPropertiesDescription = "core.ui.CustomPropertiesDescription";
     public const string PropertyName = "core.ui.PropertyName";

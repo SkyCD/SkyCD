@@ -12,6 +12,8 @@ namespace SkyCD.Presentation.ViewModels;
 
 public partial class StatusVariantItemViewModel : ObservableObject
 {
+    [ObservableProperty] private string? iconGlyphValidationMessage;
+
     private readonly Dictionary<MultiSelectOptionItem, CatalogDocumentType> optionTypes = [];
     public static IReadOnlyList<CatalogDocumentType> AvailableItemTypes { get; } =
         Enum.GetValues<CatalogDocumentType>();

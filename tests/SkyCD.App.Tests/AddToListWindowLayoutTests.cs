@@ -137,6 +137,7 @@ public class AddToListWindowLayoutTests
             (sourceRegion, "DriveValidationMessage"),
             (sourceRegion, "FolderPathValidationMessage"),
             (sourceRegion, "InternetAddressValidationMessage"),
+            (sourceRegion, "InternetPortValidationMessage"),
             (sourceRegion, "InternetPathValidationMessage"),
             (sourceRegion, "InternetCredentialsValidationMessage"),
             (sourceRegion, "AccountValidationMessage"),
@@ -159,9 +160,8 @@ public class AddToListWindowLayoutTests
             "every failing field needs its own inline message block.");
         Assert.All(errorBlocks, textBlock =>
         {
-            Assert.Equal("{DynamicResource SkyErrorForeground}", (string?)textBlock.Attribute("Foreground"));
-            Assert.Equal("Wrap", (string?)textBlock.Attribute("TextWrapping"));
-            Assert.Contains("IsNotNullOrEmpty", (string?)textBlock.Attribute("IsVisible"), StringComparison.Ordinal);
+            Assert.Equal("validation-message", (string?)textBlock.Attribute("Classes"));
+            Assert.Null(textBlock.Attribute("IsVisible"));
         });
 
         // The visible text is announced through the focusable field as well.

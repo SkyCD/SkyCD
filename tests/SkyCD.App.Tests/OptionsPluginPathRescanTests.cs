@@ -185,14 +185,17 @@ public sealed class OptionsPluginPathRescanTests : IDisposable
         using var vm = CreateViewModel(out var scanner);
         vm.InitializePluginPath(storedFolder);
         vm.PluginPath = missingFolder;
+        Assert.False(vm.HasPluginPathHint);
+        await vm.RescanPluginPathCommand.ExecuteAsync(null);
         Assert.True(vm.HasPluginPathHint);
 
         vm.PluginPath = typedFolder;
-        Assert.False(vm.HasPluginPathHint);
+        Assert.True(vm.HasPluginPathHint);
         Assert.Empty(scanner.ScanPaths);
 
         await vm.RescanPluginPathCommand.ExecuteAsync(null);
 
+        Assert.False(vm.HasPluginPathHint);
         Assert.Equal([typedFolder], scanner.ScanPaths);
     }
 

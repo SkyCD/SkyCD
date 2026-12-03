@@ -48,8 +48,8 @@ public sealed class OptionsPluginPathFieldLayoutTests
         var hint = Assert.Single(GetFieldColumn().Elements(Avalonia + "TextBlock"),
             textBlock => (string?)textBlock.Attribute("Text") == "{Binding PluginPathHint}");
 
-        Assert.Equal("{Binding HasPluginPathHint}", (string?)hint.Attribute("IsVisible"));
-        Assert.Equal("Wrap", (string?)hint.Attribute("TextWrapping"));
+        Assert.Null(hint.Attribute("IsVisible"));
+        Assert.Equal("validation-message", (string?)hint.Attribute("Classes"));
     }
 
     [Fact]

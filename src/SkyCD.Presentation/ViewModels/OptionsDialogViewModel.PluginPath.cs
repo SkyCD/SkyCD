@@ -59,14 +59,13 @@ public partial class OptionsDialogViewModel
         persistedPluginPath = storedPluginPath ?? string.Empty;
         scannedPluginPath = persistedPluginPath;
         PluginPath = persistedPluginPath;
-        RefreshPluginPathHint();
+        PluginPathHint = string.Empty;
     }
 
     /// <summary>Records the folder the runtime was just rescanned from.</summary>
     public void MarkPluginPathScanned(string? scannedPath)
     {
         scannedPluginPath = scannedPath ?? string.Empty;
-        RefreshPluginPathHint();
     }
 
     /// <summary>Enter and a lost focus commit the typed folder to the runtime.</summary>
@@ -98,6 +97,7 @@ public partial class OptionsDialogViewModel
             return Task.CompletedTask;
         }
 
+        RefreshPluginPathHint();
         if (pluginPathScanCancellation?.IsCancellationRequested == false &&
             string.Equals(scanningPluginPath, PluginPath, StringComparison.Ordinal))
         {
@@ -120,7 +120,7 @@ public partial class OptionsDialogViewModel
 
         var runtimeShowsPreview = !string.Equals(scannedPluginPath, persistedPluginPath, StringComparison.Ordinal);
         PluginPath = persistedPluginPath;
-        RefreshPluginPathHint();
+        PluginPathHint = string.Empty;
         if (runtimeShowsPreview)
         {
             await StartPluginPathScanAsync();
@@ -138,7 +138,6 @@ public partial class OptionsDialogViewModel
 
     partial void OnPluginPathChanged(string value)
     {
-        RefreshPluginPathHint();
         // Typing supersedes the committed folder: the in-flight scan must not keep walking the old tree.
         pluginPathScanCancellation?.Cancel();
     }
