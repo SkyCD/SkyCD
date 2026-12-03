@@ -19,6 +19,7 @@ using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Presentation.Catalog;
+using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Media;
@@ -331,6 +332,7 @@ public partial class MainWindow
                 return false;
             }
 
+            window.logger.LogInformation("Saving catalog ({Extension}).", Path.GetExtension(targetPath));
             try
             {
                 var tags = ((TagDocumentRepository)window.repositoryManager.For<TagDocument>()).GetOrdered();
@@ -355,15 +357,18 @@ public partial class MainWindow
                     locationDefinitions: locationDefinitions);
                 if (savedFormatId is null)
                 {
+                    window.logger.LogInformation("Catalog save was declined.");
                     return false;
                 }
 
                 if (saveAs) vm.CompleteSaveCatalogAs(targetPath, savedFormatId);
                 else vm.CompleteSaveCatalog(targetPath, savedFormatId);
+                window.logger.LogInformation("Saved catalog with format {FormatId}.", savedFormatId);
                 return true;
             }
             catch (CatalogSaveStagingException ex)
             {
+                window.logger.LogError("Catalog save failed: {Details}", SecretSanitizer.Sanitize(ex.ToString()));
                 await ShowSaveErrorAsync(LocalizationService.Current.Format(
                     TextKeys.FailedToSaveCatalogStaging, ex.DirectoryPath));
                 if (!saveAs)
@@ -375,6 +380,7 @@ public partial class MainWindow
             }
             catch (CatalogSaveIOException ex)
             {
+                window.logger.LogError("Catalog save failed: {Details}", SecretSanitizer.Sanitize(ex.ToString()));
                 await ShowSaveErrorAsync(LocalizationService.Current.Format(
                     OperatingSystem.IsWindows()
                         ? TextKeys.FailedToSaveCatalogAccessDenied
@@ -389,6 +395,7 @@ public partial class MainWindow
             }
             catch (Exception ex)
             {
+                window.logger.LogError("Catalog save failed: {Details}", SecretSanitizer.Sanitize(ex.ToString()));
                 await QuestionDialog.AskAsync(window, BuildSaveErrorRequest(ex));
                 return false;
             }
@@ -426,6 +433,7 @@ public partial class MainWindow
                 return;
             }
 
+            window.logger.LogInformation("Exporting catalog ({Extension}).", Path.GetExtension(targetPath));
             try
             {
                 var selectedIndex = result.SelectedFileType is { } fileType ? filters.IndexOf(fileType) : -1;
@@ -443,6 +451,7 @@ public partial class MainWindow
                     scopeItems,
                     ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null);
 
+                window.logger.LogInformation("Exported catalog ({Extension}).", Path.GetExtension(targetPath));
                 vm.StatusText = LocalizationService.Current.Format(TextKeys.ExportedCatalogTo,
                     Path.GetFileName(targetPath));
             }
@@ -531,6 +540,8 @@ public partial class MainWindow
         private async Task LoadCatalogAsync(string localPath)
         {
             if (window.DataContext is not MainWindowViewModel vm) return;
+            var extension = Path.GetExtension(localPath);
+            window.logger.LogInformation("Opening catalog ({Extension}).", extension);
             vm.BeginCatalogLoad();
             var progress = new Progress<int>(vm.ReportCatalogLoadProgress);
             MainWindowViewModel? reloadedViewModel = null;
@@ -605,6 +616,8 @@ public partial class MainWindow
                 window.DataContext = reloadedViewModel;
                 reloadedViewModel = null; // Ownership passes to the window.
                 loaded = true;
+                window.logger.LogInformation("Opened catalog ({Extension}) with {ImportWarningCount} plugin import warnings and {FallbackCount} property fallbacks.",
+                    extension, importWarnings.Count, nativeJsonPropertyFallbackCount);
                 if (nativeJsonPropertyFallbackCount > 0)
                 {
                     var localization = LocalizationService.Current;
@@ -613,6 +626,17 @@ public partial class MainWindow
                         localization.Format(UiKeys.NativeJsonPropertiesImportedAsText, nativeJsonPropertyFallbackCount),
                         QuestionButtons.Ok));
                 }
+            }
+            catch (OperationCanceledException)
+            {
+                window.logger.LogInformation("Catalog open was canceled ({Extension}).", extension);
+                throw;
+            }
+            catch (Exception exception)
+            {
+                window.logger.LogError("Catalog open failed ({Extension}): {Details}",
+                    extension, SecretSanitizer.Sanitize(exception.ToString()));
+                throw;
             }
             finally
             {
