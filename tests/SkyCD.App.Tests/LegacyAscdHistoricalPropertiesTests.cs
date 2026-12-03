@@ -6,6 +6,7 @@ using System.IO.Compression;
 using System.Globalization;
 using System.Text.Json;
 using System.Threading.Tasks;
+using SkyCD.App.Views;
 using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
@@ -14,6 +15,7 @@ using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.TestSupport;
+using SkyCD.UI.Localization;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -360,8 +362,25 @@ public sealed class LegacyAscdHistoricalPropertiesTests
             replacementStarted = true;
             return entries;
         }, new Progress<int>()));
-        Assert.Contains("resolve to the same entry", Assert.IsAssignableFrom<Exception>(error).GetBaseException().Message);
+        var failure = Assert.IsType<DuplicateHistoricalAscdPathException>(
+            Assert.IsAssignableFrom<Exception>(error).GetBaseException());
         Assert.False(replacementStarted);
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        try
+        {
+            var cultureName = metadataLast ? "lt" : "en";
+            localization.SetCulture(CultureInfo.GetCultureInfo(cultureName));
+            var request = MainWindow.BuildCatalogOpenErrorRequest(input, failure);
+            var expected = cultureName == "lt"
+                ? $"Istorinio ASCD keliai nurodo tą patį įrašą: „{failure.EntryPath}“."
+                : $"Historical ASCD paths refer to the same entry: ‘{failure.EntryPath}’.";
+            Assert.Equal([input, expected], request.Details);
+        }
+        finally
+        {
+            localization.SetCulture(previousCulture);
+        }
     }
 
     [Fact]
@@ -698,6 +717,34 @@ public sealed class LegacyAscdHistoricalPropertiesTests
             Assert.IsAssignableFrom<Exception>(error).GetBaseException());
         Assert.Contains(detail, underlying.Message);
         Assert.False(replacementStarted);
+
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        try
+        {
+            localization.SetCulture(CultureInfo.GetCultureInfo("en"));
+            var english = MainWindow.BuildCatalogOpenErrorRequest(input, underlying);
+            var expected = $"Historical ASCD entry ‘{underlying.EntryId}’ cannot use parent ‘{underlying.ParentId}’: {underlying.Reason}.";
+            Assert.Equal([input, expected], english.Details);
+
+            localization.SetCulture(CultureInfo.GetCultureInfo("lt"));
+            var lithuanianReason = underlying.Reason switch
+            {
+                InvalidHistoricalAscdParentException.Missing => "pirminis įrašas nerastas",
+                InvalidHistoricalAscdParentException.NotContainer => "pirminis įrašas yra tinklo išteklius ir negali turėti antrinių įrašų",
+                InvalidHistoricalAscdParentException.PathConflict => "visas kelias nurodo kitą pirminį įrašą",
+                InvalidHistoricalAscdParentException.Cycle => "pirminių įrašų nuorodos sudaro ciklą",
+                _ => throw new InvalidOperationException(underlying.Reason)
+            };
+            var lithuanian = MainWindow.BuildCatalogOpenErrorRequest(input, underlying);
+            Assert.Equal([input,
+                $"Istorinio ASCD įrašui „{underlying.EntryId}“ negalima priskirti pirminio įrašo „{underlying.ParentId}“: {lithuanianReason}."],
+                lithuanian.Details);
+        }
+        finally
+        {
+            localization.SetCulture(previousCulture);
+        }
     }
 
     private static void AssertProperties(IReadOnlyList<CatalogDocument> entries)

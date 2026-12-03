@@ -172,7 +172,8 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             return new FileFormatReadResult
             {
                 Success = false,
-                Error = "ASCD contains invalid text for its Unicode encoding."
+                Error = ReadText("ASCD contains invalid text for its Unicode encoding.",
+                    "ASCD faile yra netinkamas Unikodo koduotės tekstas.")
             };
         }
         catch (Exception exception) when (exception is not OperationCanceledException)

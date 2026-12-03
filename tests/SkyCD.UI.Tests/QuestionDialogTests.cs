@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
@@ -9,6 +10,10 @@ using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
+using SkyCD.App;
+using SkyCD.App.Views;
+using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.UI.Dialogs;
 using SkyCD.UI.Localization;
@@ -18,6 +23,56 @@ namespace SkyCD.UI.Tests;
 
 public sealed class QuestionDialogTests
 {
+    [AvaloniaTheory]
+    [InlineData("en", "Could not open the selected catalog.", false, "Line 3: Invalid JSON record.")]
+    [InlineData("lt", "Nepavyko atverti pasirinkto katalogo.", false, "Eilutė 3: Netinkamas JSON įrašas.")]
+    [InlineData("en", "Could not open the selected catalog.", true, "The catalog contains more than one entry with ID ‘duplicate’.")]
+    [InlineData("lt", "Nepavyko atverti pasirinkto katalogo.", true, "Kataloge yra keli įrašai, kurių identifikatorius „duplicate“.")]
+    public async Task CatalogReadErrorShowsTheFullFileNameAndScrollableDiagnostic(
+        string culture, string summary, bool duplicateEntry, string parserDetail)
+    {
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        var owner = new Window();
+        owner.Show();
+        try
+        {
+            localization.SetCulture(CultureInfo.GetCultureInfo(culture));
+            var path = "/catalogs/" + string.Join('/', Enumerable.Repeat(new string('m', 92), 15)) + "/invalid.ascd";
+            Exception error = duplicateEntry
+                ? new DuplicateCatalogEntryIdException("duplicate")
+                : new FileFormatReadFailedException(parserDetail);
+            var request = MainWindow.BuildCatalogOpenErrorRequest(path, error);
+            var dialog = new QuestionDialog(request);
+            var showing = dialog.ShowDialog<QuestionResult>(owner);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(summary, dialog.FindControl<TextBlock>("QuestionText")!.Text);
+            var details = dialog.FindControl<ItemsControl>("DetailsList")!;
+            Assert.Equal([path, parserDetail], details.Items.Cast<string>());
+            var scroll = details.FindAncestorOfType<ScrollViewer>()!;
+            Assert.True(scroll.Extent.Height > scroll.Viewport.Height);
+            var ok = Assert.Single(dialog.FindControl<UniformGrid>("Actions")!.Children.OfType<Button>());
+            Assert.True(ok.Focus());
+            dialog.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            dialog.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Same(scroll, dialog.FocusManager?.GetFocusedElement());
+            dialog.KeyPressQwerty(PhysicalKey.PageDown, RawInputModifiers.None);
+            dialog.KeyReleaseQwerty(PhysicalKey.PageDown, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(scroll.Offset.Y > 0);
+
+            dialog.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            Assert.Equal(QuestionResult.Cancel, await showing.WaitAsync(TimeSpan.FromSeconds(5)));
+        }
+        finally
+        {
+            owner.Close();
+            localization.SetCulture(previousCulture);
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(QuestionButtons.Ok, 0, -1, QuestionResult.Ok)]
     [InlineData(QuestionButtons.OkCancel, 0, 1, QuestionResult.Ok, QuestionResult.Cancel)]

@@ -11,6 +11,7 @@ using SkyCD.Core.DependencyInjection;
 using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
+using SkyCD.FileFormats;
 using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
@@ -46,6 +47,41 @@ public partial class MainWindow
         return new QuestionRequest(localization.Get(TextKeys.SaveCatalog),
             localization.Format(TextKeys.FailedToSaveCatalog, CatalogWriteErrorText.Describe(failure)),
             QuestionButtons.Ok);
+    }
+
+    internal static QuestionRequest BuildCatalogOpenErrorRequest(string path, Exception failure)
+    {
+        var localization = LocalizationService.Current;
+        return new QuestionRequest(localization.Get(TextKeys.OpenCatalog),
+            localization.Get(TextKeys.FailedToReadSelectedCatalog), QuestionButtons.Ok, [path, DescribeCatalogOpenError(failure)]);
+    }
+
+    private static string DescribeCatalogOpenError(Exception failure)
+    {
+        var localization = LocalizationService.Current;
+        return failure switch
+        {
+            DuplicateCatalogEntryIdException duplicate =>
+                localization.Format(TextKeys.CatalogOpenDuplicateEntry, duplicate.EntryId),
+            InvalidCatalogPayloadException => localization.Get(TextKeys.CatalogOpenUnsupportedPayload),
+            InvalidHistoricalAscdPathException invalid =>
+                localization.Format(TextKeys.CatalogOpenInvalidHistoricalPath, invalid.EntryPath),
+            DuplicateHistoricalAscdPathException duplicate =>
+                localization.Format(TextKeys.CatalogOpenDuplicateHistoricalPath, duplicate.EntryPath),
+            UnsupportedHistoricalAscdPropertyException unsupported =>
+                localization.Format(TextKeys.CatalogOpenUnsupportedHistoricalProperty, unsupported.PropertyName),
+            InvalidHistoricalAscdParentException parent => localization.Format(
+                TextKeys.CatalogOpenInvalidHistoricalParent, parent.EntryId, parent.ParentId,
+                localization.Get(parent.Reason switch
+                {
+                    InvalidHistoricalAscdParentException.Missing => TextKeys.CatalogOpenHistoricalParentMissing,
+                    InvalidHistoricalAscdParentException.NotContainer => TextKeys.CatalogOpenHistoricalParentNotContainer,
+                    InvalidHistoricalAscdParentException.PathConflict => TextKeys.CatalogOpenHistoricalParentPathConflict,
+                    InvalidHistoricalAscdParentException.Cycle => TextKeys.CatalogOpenHistoricalParentCycle,
+                    _ => TextKeys.CatalogOpenHistoricalParentInvalid
+                })),
+            _ => failure.Message
+        };
     }
 
     private void OnNewCatalogRequested(object? sender, EventArgs e) => _ = RunUiActionAsync(catalogFiles.NewAsync);
@@ -142,7 +178,27 @@ public partial class MainWindow
             window.DataContext = newCatalog;
         }
 
+        private bool isOpening;
+
         public async Task OpenAsync()
+        {
+            if (isOpening || LoadTask is { IsCompleted: false })
+            {
+                return;
+            }
+
+            isOpening = true;
+            try
+            {
+                await OpenCoreAsync();
+            }
+            finally
+            {
+                isOpening = false;
+            }
+        }
+
+        private async Task OpenCoreAsync()
         {
             if (window.DataContext is not MainWindowViewModel vm)
             {
@@ -178,14 +234,20 @@ public partial class MainWindow
             });
 
             var localPath = files.FirstOrDefault()?.TryGetLocalPath();
-            if (string.IsNullOrWhiteSpace(localPath))
+            if (string.IsNullOrWhiteSpace(localPath) || LoadTask is { IsCompleted: false })
             {
                 return;
             }
 
+            var previousStatus = vm.StatusText;
             try
             {
                 await LoadAsync(localPath);
+            }
+            catch (OperationCanceledException)
+            {
+                vm.StatusText = previousStatus;
+                return;
             }
             catch (UnsupportedFileFormatException)
             {
@@ -214,6 +276,14 @@ public partial class MainWindow
             catch (FileFormatReadFailedException ex)
             {
                 vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalogPluginReadError, ex.Message);
+                await QuestionDialog.AskAsync(window, BuildCatalogOpenErrorRequest(localPath, ex));
+            }
+            catch (Exception ex) when (ex is DuplicateCatalogEntryIdException or InvalidCatalogPayloadException
+                or InvalidHistoricalAscdPathException or DuplicateHistoricalAscdPathException
+                or UnsupportedHistoricalAscdPropertyException or InvalidHistoricalAscdParentException)
+            {
+                vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalog, DescribeCatalogOpenError(ex));
+                await QuestionDialog.AskAsync(window, BuildCatalogOpenErrorRequest(localPath, ex));
             }
             catch (Exception ex) when (ex is DuplicateNativeJsonPropertyException or DuplicateNativeJsonPathException
                 or UnrepresentableNativeJsonPathException)
