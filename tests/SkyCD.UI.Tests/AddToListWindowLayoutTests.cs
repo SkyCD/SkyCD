@@ -637,6 +637,38 @@ public sealed class AddToListWindowLayoutTests
             BoundsRelativeTo(combo, fixture.Root).Bottom, 1);
     }
 
+    [AvaloniaFact]
+    public void FtpFieldsAndCheckUseEqualHeightsAndVerticalGaps()
+    {
+        using var fixture = ShowWindow(AddToListSourceMode.Internet);
+        fixture.ViewModel.InternetProtocol = "ftp";
+        fixture.ViewModel.InternetCredentials.UseAnonymous = false;
+        fixture.Window.UpdateLayout();
+
+        var path = fixture.Root.GetVisualDescendants().OfType<TextBox>().Single(textBox =>
+            AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.InternetPath));
+        var credentials = fixture.Root.GetVisualDescendants().OfType<RemoteCredentialsForm>().Single();
+        var credentialFields = credentials.GetVisualDescendants().OfType<Control>()
+            .Where(control => control is TextBox or ComboBox && control.IsEffectivelyVisible)
+            .Select(control => BoundsRelativeTo(control, fixture.Root))
+            .OrderBy(bounds => bounds.Top)
+            .ToArray();
+        Assert.Equal(4, credentialFields.Length);
+
+        var check = fixture.Root.GetVisualDescendants().OfType<Button>().Single(button =>
+            button.IsEffectivelyVisible && Equals(button.Content, LocalizationService.Current.Get(UiKeys.CheckHostKey)));
+        var rows = new[] { BoundsRelativeTo(path, fixture.Root) }
+            .Concat(credentialFields)
+            .Append(BoundsRelativeTo(check, fixture.Root))
+            .ToArray();
+
+        Assert.All(rows, row => Assert.Equal(26, row.Height, 1));
+        foreach (var (previous, next) in rows.Zip(rows.Skip(1)))
+        {
+            Assert.Equal(8, next.Top - previous.Bottom, 1);
+        }
+    }
+
     private static double IconInset(PackIconControl icon, Control container) =>
         icon.TranslatePoint(default, container)!.Value.X;
 

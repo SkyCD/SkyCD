@@ -73,7 +73,7 @@
             <Setter Property="Opacity" Value="0.4" />
         </Style>
         <Style Selector="TextBox.source-field, ComboBox.source-field, Button.source-field, AutoCompleteBox.source-field">
-            <Setter Property="Height" Value="26" />
+            <Setter Property="Height" Value="{DynamicResource SkySourceFieldHeight}" />
         </Style>
         <Style Selector="Grid#ContentColumn TextBox, Grid#ContentColumn ComboBox">
             <Setter Property="CornerRadius" Value="{DynamicResource SkyCornerRadius}" />
@@ -191,8 +191,8 @@
                       VerticalAlignment="Top">
                     <StackPanel x:Name="NameLocationBlock"
                                 IsVisible="{Binding IsNameEntryVisible}"
-                                Margin="{DynamicResource SkyGapBottomXs}"
-                                Spacing="{DynamicResource SkySpaceXs}">
+                                Margin="{DynamicResource SkyGapBottomSm}"
+                                Spacing="{DynamicResource SkySpaceSm}">
                         <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
                             <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.SelectMediaName}}" />
                             <Grid>
@@ -367,7 +367,7 @@
                             <ProgressBar IsVisible="{Binding IsLoadingAccounts}"
                                          IsIndeterminate="True"
                                          AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PleaseWait}}" />
-                            <StackPanel IsVisible="{Binding IsSourceInternet}" Spacing="{DynamicResource SkySpaceXxs}">
+                            <StackPanel IsVisible="{Binding IsSourceInternet}" Spacing="{DynamicResource SkySpaceSm}">
                                 <Grid ColumnSpacing="{DynamicResource SkySpaceSm}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -405,22 +405,24 @@
                                         </Grid>
                                     </StackPanel>
                                 </Grid>
-                                <TextBlock IsVisible="{Binding !IsSmbInternetProtocol}"
-                                           Text="{i18n:Translate {x:Static i18n:UiKeys.InternetPath}}" />
-                                <TextBlock IsVisible="{Binding IsSmbInternetProtocol}"
-                                           Text="{i18n:Translate {x:Static i18n:UiKeys.InternetSharePath}}" />
-                                <Grid>
-                                    <TextBox Classes="source-field" Text="{Binding InternetPath}"
-                                             AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.InternetPath}}"
-                                             Tag="InternetPath" LostFocus="OnValidationFieldLostFocus"
-                                             Classes.invalid="{Binding InternetPathValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
-                                             AutomationProperties.HelpText="{Binding InternetPathValidationMessage}" />
-                                    <Border Classes="validation-callout"
-                                            IsVisible="{Binding InternetPathValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
-                                        <TextBlock Classes="validation-message"
-                                                   Text="{Binding InternetPathValidationMessage}" />
-                                    </Border>
-                                </Grid>
+                                <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
+                                    <TextBlock IsVisible="{Binding !IsSmbInternetProtocol}"
+                                               Text="{i18n:Translate {x:Static i18n:UiKeys.InternetPath}}" />
+                                    <TextBlock IsVisible="{Binding IsSmbInternetProtocol}"
+                                               Text="{i18n:Translate {x:Static i18n:UiKeys.InternetSharePath}}" />
+                                    <Grid>
+                                        <TextBox Classes="source-field" Text="{Binding InternetPath}"
+                                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.InternetPath}}"
+                                                 Tag="InternetPath" LostFocus="OnValidationFieldLostFocus"
+                                                 Classes.invalid="{Binding InternetPathValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
+                                                 AutomationProperties.HelpText="{Binding InternetPathValidationMessage}" />
+                                        <Border Classes="validation-callout"
+                                                IsVisible="{Binding InternetPathValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
+                                            <TextBlock Classes="validation-message"
+                                                       Text="{Binding InternetPathValidationMessage}" />
+                                        </Border>
+                                    </Grid>
+                                </StackPanel>
                                 <Grid>
                                     <views:RemoteCredentialsForm DataContext="{Binding InternetCredentials}"
                                                                  Tag="InternetCredentials" LostFocus="OnValidationFieldLostFocus"
@@ -432,7 +434,8 @@
                                     </Border>
                                 </Grid>
                                 <StackPanel Spacing="{DynamicResource SkySpaceXxs}" IsVisible="{Binding !InternetCredentials.IsSftp}">
-                                    <Button Content="{i18n:Translate {x:Static i18n:UiKeys.CheckHostKey}}"
+                                    <Button Classes="source-field"
+                                            Content="{i18n:Translate {x:Static i18n:UiKeys.CheckHostKey}}"
                                             Command="{Binding CheckInternetConnectionCommand}" />
                                     <TextBlock Text="{Binding InternetCheckStatus}" TextWrapping="Wrap"
                                                IsVisible="{Binding InternetCheckStatus, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />
@@ -769,7 +772,7 @@
                                 Grid.Row="2"
                                 IsVisible="{Binding IsDestinationSectionVisible}"
                                 Spacing="{DynamicResource SkySpaceSm}"
-                                Margin="{DynamicResource SkyGapTopXs}">
+                                Margin="{DynamicResource SkyGapTopSm}">
                         <Border x:Name="DestinationSeparator"
                                 Height="1"
                                 Background="{DynamicResource ThemeBorderLowBrush}" />
