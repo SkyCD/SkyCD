@@ -33,6 +33,7 @@ public partial class OptionsWindow : Window
     {
         InitializeComponent();
         InitializeDetailsColumnDrag();
+        InitializeToolbarDrag();
         foreach (var page in this.GetLogicalDescendants().OfType<Control>())
         {
             if (page.Tag is string tag && tag.StartsWith("options:", StringComparison.Ordinal))
