@@ -1304,6 +1304,14 @@
           "Vanara.Core": "5.0.8"
         }
       },
+      "Vanara.PInvoke.Mpr": {
+        "type": "Transitive",
+        "resolved": "5.0.8",
+        "contentHash": "raseePquy+/9/tcWJXNoBVkZOhbjyN77S+h+eov2LTasA0JoHmYqV0BbO5IIoZtOuBfcNNr0QqIupA51xZ5yIw==",
+        "dependencies": {
+          "Vanara.Core": "5.0.8"
+        }
+      },
       "Vanara.PInvoke.Ole": {
         "type": "Transitive",
         "resolved": "5.0.8",
@@ -1505,7 +1513,8 @@
         "type": "Project",
         "dependencies": {
           "SkyCD.Presentation": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.7, 3.0.0-alpha.7]"
+          "SkyCD.SDK": "[3.0.0-alpha.7, 3.0.0-alpha.7]",
+          "Vanara.PInvoke.Mpr": "[5.0.8, )"
         }
       },
       "skycd.plugin.internetsource.webdav": {
