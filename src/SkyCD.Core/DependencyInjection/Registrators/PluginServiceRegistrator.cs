@@ -155,10 +155,11 @@ public sealed class PluginServiceRegistrator
 
         // Online metadata sources are aggregated host-side so a description generator consumes facts without
         // owning site parsing; only enabled plugins reach this list, which is what makes each source disable-able.
-        registrator.RegisterInstance(new OnlineMetadataExtensionManager(plugins.SelectMany(plugin =>
-                plugin.Capabilities.OfType<IOnlineMetadataSourceCapability>()
-                    .Select(capability => new OnlineMetadataProvider(plugin.Id, plugin.Version.ToString(), capability)))),
-            ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+        registrator.RegisterDelegate<OnlineMetadataExtensionManager>(resolver => new OnlineMetadataExtensionManager(
+                plugins.SelectMany(plugin => plugin.Capabilities.OfType<IOnlineMetadataSourceCapability>()
+                    .Select(capability => new OnlineMetadataProvider(plugin.Id, plugin.Version.ToString(), capability))),
+                resolver.Resolve<ILogger<OnlineMetadataExtensionManager>>(IfUnresolved.ReturnDefault)),
+            Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         // Catalog feature contributions (decorations, columns, search fields, entry commands) and post-import
         // hooks aggregate over enabled plugins. The managers are domain-neutral: no specific feature is referenced.
