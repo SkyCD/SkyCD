@@ -47,7 +47,7 @@ public sealed class WindowsVirtualFileDragTests
     }
 
     [WindowsFact]
-    public void ShellStreamContainsDownloadedBytesAndRemovesItsStagingFileWhenReleased()
+    public void ShellStreamsReuseTheDownloadAndDisposingTheDragRemovesItsStagingFile()
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -56,8 +56,10 @@ public sealed class WindowsVirtualFileDragTests
 
         byte[] expected = [0x00, 0x7f, 0xff];
         string? stagedPath = null;
-        var drag = new WindowsVirtualFileDrag("internet-file.txt", path =>
+        var downloads = 0;
+        using var drag = new WindowsVirtualFileDrag("internet-file.txt", path =>
         {
+            downloads++;
             stagedPath = path;
             File.WriteAllBytes(path, expected);
             return Task.CompletedTask;
@@ -86,7 +88,11 @@ public sealed class WindowsVirtualFileDragTests
             Marshal.Release(pointer);
         }
 
+        var anotherStream = drag.DownloadFile();
+        Marshal.Release(anotherStream);
+        Assert.Equal(1, downloads);
         Assert.NotNull(stagedPath);
+        drag.Dispose();
         Assert.False(File.Exists(stagedPath));
     }
 

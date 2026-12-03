@@ -10,7 +10,7 @@ namespace SkyCD.App.InternetSources;
 
 /// <summary>Offers an Explorer virtual file with contents supplied only during the drop.</summary>
 [SupportedOSPlatform("windows")]
-internal sealed class WindowsVirtualFileDrag(string fileName, Func<string, Task> download)
+internal sealed class WindowsVirtualFileDrag(string fileName, Func<string, Task> download) : IDisposable
 {
     internal const int FormatUnavailable = unchecked((int)0x80040064);
     private const int DragDropSDoDrop = 0x00040100;
@@ -19,6 +19,7 @@ internal sealed class WindowsVirtualFileDrag(string fileName, Func<string, Task>
     private const int LeftButton = 1;
     private const int Copy = 1;
     private const uint ShareDenyNone = 0x40;
+    private string? stagedPath;
 
     internal static bool IsValidName(string name) =>
         name.Length is > 0 and < 260 && name is not "." and not ".." &&
@@ -47,10 +48,10 @@ internal sealed class WindowsVirtualFileDrag(string fileName, Func<string, Task>
 
     internal IntPtr DownloadFile()
     {
-        var path = Path.Combine(Path.GetTempPath(), $"skycd-drop-{Guid.NewGuid():N}");
-        try
+        if (stagedPath is null)
         {
-            var task = download(path);
+            stagedPath = Path.Combine(Path.GetTempPath(), $"skycd-drop-{Guid.NewGuid():N}");
+            var task = download(stagedPath);
             if (!task.IsCompleted)
             {
                 var frame = new DispatcherFrame();
@@ -59,17 +60,22 @@ internal sealed class WindowsVirtualFileDrag(string fileName, Func<string, Task>
             }
 
             task.GetAwaiter().GetResult();
-
-            // Delete-on-release delegates lifetime to the receiver if it retains the stream.
-            const uint deleteOnRelease = 0x04000000;
-            Marshal.ThrowExceptionForHR(
-                SHCreateStreamOnFileEx(path, ShareDenyNone | deleteOnRelease, 0, false, IntPtr.Zero, out var stream));
-            return stream;
         }
-        catch
+
+        // Explorer can request another independent stream for the same virtual file.
+        Marshal.ThrowExceptionForHR(
+            SHCreateStreamOnFileEx(stagedPath, ShareDenyNone, 0, false, IntPtr.Zero, out var stream));
+        return stream;
+    }
+
+    public void Dispose()
+    {
+        if (stagedPath is { } path)
         {
+            // This drag source is synchronous. The target finishes reading the stream
+            // before DoDragDrop returns and the caller disposes the source.
             File.Delete(path);
-            throw;
+            stagedPath = null;
         }
     }
 

@@ -76,7 +76,9 @@ public partial class MainWindow
                     }
 
                     e.Pointer.Capture(null);
-                    new WindowsVirtualFileDrag(drag.File.Name, path => DownloadDroppedFileAsync(drag.File, path)).Run();
+                    using var windowsDrag = new WindowsVirtualFileDrag(
+                        drag.File.Name, path => DownloadDroppedFileAsync(drag.File, path));
+                    windowsDrag.Run();
                 }
                 else if (OperatingSystem.IsLinux() && TryGetPlatformHandle()?.HandleDescriptor == "XID")
                 {
