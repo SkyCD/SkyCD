@@ -169,6 +169,9 @@ public static class TextKeys
     public const string ExportedCatalogTo = "core.text.ExportedCatalogTo";
     public const string FailedToExportCatalog = "core.text.FailedToExportCatalog";
     public const string FailedToExportCatalogAccessDenied = "core.text.FailedToExportCatalogAccessDenied";
+    public const string FailedToExportCatalogWriteDetails = "core.text.FailedToExportCatalogWriteDetails";
+    public const string FailedToExportCatalogStagingDetails = "core.text.FailedToExportCatalogStagingDetails";
+    public const string FailedToExportCatalogLowIntegrity = "core.text.FailedToExportCatalogLowIntegrity";
     public const string FailedToExportCatalogNoExportFormatCheckPluginSettings = "core.text.FailedToExportCatalogNoExportFormatCheckPluginSettings";
     public const string ReadingDirectoryFromRemoteServer = "core.text.ReadingDirectoryFromRemoteServer";
     public const string ReadingSourceFolder = "core.text.ReadingSourceFolder";
