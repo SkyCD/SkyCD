@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.Loader;
 using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using SkyCD.Couchbase.Repository;
 using SkyCD.Translation.Contracts;
@@ -87,14 +88,34 @@ public sealed class PluginManager(
     {
         ArgumentNullException.ThrowIfNull(discovery);
 
-        RotateLoadContexts(discovery.LoadedContexts);
-        availablePlugins = discovery.Discovered;
+        ActivateDiscovery(discovery, PersistDiscovery(discovery));
+    }
+
+    /// <summary>Persists discovery off-thread and activates it on the caller's context.</summary>
+    public async Task<IReadOnlyList<PluginDocument>> ApplyDiscoveryAsync(PluginDiscovery discovery, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(discovery);
+
+        // Once persistence starts, finish activating the same snapshot to keep the runtime and repository aligned.
+        var descriptors = await Task.Run(() => PersistDiscovery(discovery), cancellationToken);
+        ActivateDiscovery(discovery, descriptors);
+        return descriptors;
+    }
+
+    private IReadOnlyList<PluginDocument> PersistDiscovery(PluginDiscovery discovery)
+    {
         var descriptorsById = discovery.Discovered.Select(plugin => plugin.ToDocument())
             .Concat(discovery.IncompatiblePlugins)
             .DistinctBy(plugin => plugin.Id, StringComparer.OrdinalIgnoreCase)
             .ToArray();
         PluginRepository.UpsertPluginDocuments(pluginRepository, descriptorsById);
-        var descriptors = GetPluginDescriptors();
+        return GetPluginDescriptors();
+    }
+
+    private void ActivateDiscovery(PluginDiscovery discovery, IReadOnlyList<PluginDocument> descriptors)
+    {
+        RotateLoadContexts(discovery.LoadedContexts);
+        availablePlugins = discovery.Discovered;
         plugins.Import(discovery.Discovered, descriptors);
         aiTextPlugins = plugins.ToArray();
         var aiText = new PluginAiTextGenerationApi(() => aiTextPlugins, logger);

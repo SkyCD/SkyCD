@@ -904,11 +904,19 @@
                                         Command="{Binding BrowsePluginPathCommand}" />
                             </Grid>
                             <TextBlock Classes="caption"
+                                       IsVisible="{Binding ShowPluginScanCount}"
                                        Text="{Binding InfoMessage}"
                                        TextWrapping="Wrap" />
                             <TextBlock Classes="caption"
                                        IsVisible="{Binding IsPluginPathScanning}"
                                        Text="{i18n:Translate {x:Static i18n:UiKeys.PluginScanInProgress}}"
+                                       TextWrapping="Wrap" />
+                            <ProgressBar IsIndeterminate="True"
+                                         Height="{DynamicResource SkySpaceXxs}"
+                                         IsVisible="{Binding IsPluginPathScanning}" />
+                            <TextBlock Foreground="{DynamicResource SkyErrorForeground}"
+                                       IsVisible="{Binding PluginScanFailed}"
+                                       Text="{i18n:Translate {x:Static i18n:UiKeys.PluginScanFailed}}"
                                        TextWrapping="Wrap" />
                             <TextBlock Foreground="{DynamicResource SkyErrorForeground}"
                                        IsVisible="{Binding HasPluginPathHint}"
