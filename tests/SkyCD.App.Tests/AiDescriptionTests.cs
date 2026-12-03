@@ -794,6 +794,38 @@ public sealed class AiDescriptionTests : IDisposable
         Assert.Equal("https://anidb.net/anime/123", online.LastRequest!.Url);
     }
 
+    [Theory]
+    [InlineData("entry.pdf", null, "application/pdf")]
+    [InlineData("entry.pdf", "image/png", "image/png")]
+    [InlineData("entry.unknown-extension", null, null)]
+    public async Task DescriptionFacts_SaveResolvedMimeTypeAsFileProperty(string name, string? contentType,
+        string? expected)
+    {
+        using var stack = new Stack();
+        var entry = Entry("entry", name);
+        entry.Properties["Title"] = "Existing title";
+        if (contentType is not null)
+        {
+            entry.Properties["ContentType"] = contentType;
+        }
+
+        stack.Catalog.Save(entry.Id, entry);
+        var state = new OpenCatalogState();
+        state.Attach(stack.Catalog);
+
+        var facts = await new DescriptionEntryFactsApi(state).GetEntryFactsAsync(entry.Id);
+
+        Assert.Equal(expected ?? string.Empty, facts!.MimeType);
+        var saved = stack.Catalog.Get(entry.Id)!;
+        Assert.Equal(expected is not null, saved.Properties.TryGetValue("mimetype", out var mimeType));
+        Assert.Equal(expected, mimeType);
+        Assert.Equal("Existing title", saved.Properties["Title"]);
+        if (contentType is not null)
+        {
+            Assert.Equal(contentType, saved.Properties["ContentType"]);
+        }
+    }
+
     [Fact]
     public async Task CapturedOnlineFacts_AreVisibleToDescriptionEntryFacts()
     {

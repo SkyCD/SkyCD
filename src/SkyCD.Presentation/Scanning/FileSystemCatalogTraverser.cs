@@ -310,6 +310,11 @@ internal sealed class FileSystemCatalogTraverser
                     Properties = fileProperties
                 };
 
+                if (FileMimeTypeResolver.Resolve(fileDoc) is { } mimeType)
+                {
+                    fileProperties[FileMimeTypeResolver.PropertyKey] = mimeType;
+                }
+
                 store.Add(entry.FullPath, fileDoc);
                 totalSize += entry.Length;
                 fileCount++;

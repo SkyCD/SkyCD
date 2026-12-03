@@ -141,9 +141,14 @@ public sealed class AiDescriptionService
         }
 
         var entry = repository.Get(entryId);
-        if (entry is not null && !(scanPolicyFactory?.Invoke() ?? AiScanPolicy.Unrestricted).ShouldScan(entry))
+        if (entry is not null)
         {
-            return new AiDescriptionGenerationOutcome(Read(entryId), Skipped: true);
+            var contentType = FileMimeTypeResolver.Resolve(entry);
+            FileMimeTypeResolver.SaveResolvedType(repository, entry, contentType);
+            if (!(scanPolicyFactory?.Invoke() ?? AiScanPolicy.Unrestricted).ShouldScan(entry.Size, contentType))
+            {
+                return new AiDescriptionGenerationOutcome(Read(entryId), Skipped: true);
+            }
         }
 
         var descriptions = new CatalogDescriptionService(repository, store);
@@ -191,6 +196,7 @@ public sealed class AiDescriptionService
 
         var title = Path.GetFileNameWithoutExtension(entry.Name);
         var contentType = FileMimeTypeResolver.Resolve(entry);
+        FileMimeTypeResolver.SaveResolvedType(repository, entry, contentType);
         var isVideo = entry.Type == CatalogDocumentType.File &&
             contentType?.StartsWith("video/", StringComparison.OrdinalIgnoreCase) == true;
         var taggedLookup = sources.SourceIds.Any(source =>

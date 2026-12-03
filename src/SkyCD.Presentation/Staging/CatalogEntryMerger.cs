@@ -158,6 +158,8 @@ public sealed class CatalogEntryMerger
                 if (string.Equals(key, CatalogDocument.SizeKnownPropertyKey, StringComparison.OrdinalIgnoreCase) ||
                     string.Equals(key, SkyCD.Presentation.MediaCache.VideoScanEvidence.HashProperty,
                         StringComparison.OrdinalIgnoreCase) ||
+                    key.Equals(SkyCD.Presentation.MediaCache.FileMimeTypeResolver.PropertyKey,
+                        StringComparison.OrdinalIgnoreCase) ||
                     key.Equals("ScannedImdbId", StringComparison.OrdinalIgnoreCase) ||
                     key.Equals("ScannedAniDbId", StringComparison.OrdinalIgnoreCase) ||
                     key.Equals("ScannedAnimeNewsNetworkId", StringComparison.OrdinalIgnoreCase))

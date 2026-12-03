@@ -46,6 +46,7 @@ public sealed class DescriptionEntryFactsApi(OpenCatalogState catalogState, Mime
         var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var extension = Path.GetExtension(entry.Name);
         var mimeType = FileMimeTypeResolver.Resolve(entry) ?? mimeTypes?.ResolveExtension(extension);
+        FileMimeTypeResolver.SaveResolvedType(repository, entry, mimeType);
         AddBaseFacts(entry, facts, extension, mimeType);
         foreach (var property in entry.Properties)
         {

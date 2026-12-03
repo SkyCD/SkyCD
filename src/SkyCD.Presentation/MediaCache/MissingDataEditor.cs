@@ -35,21 +35,17 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMed
             populated.Add("Description");
         }
 
-        return requiredFields.ForFile(entry).Where(field => !populated.Contains(field)).ToArray();
+        var type = requiredFields.ResolveFileType(entry);
+        FileMimeTypeResolver.SaveResolvedType(repository, entry, type);
+        return requiredFields.ForMimeType(type).Where(field => !populated.Contains(field)).ToArray();
     }
 
     public void Save(string entryId, IReadOnlyDictionary<string, string?> values)
     {
-        var entry = repository.Get(entryId);
-        if (entry is null)
-        {
-            return;
-        }
-
         var edits = GetMissingFields(entryId)
             .Where(key => values.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value))
             .ToArray();
-        if (edits.Length == 0)
+        if (edits.Length == 0 || repository.Get(entryId) is not { } entry)
         {
             return;
         }
