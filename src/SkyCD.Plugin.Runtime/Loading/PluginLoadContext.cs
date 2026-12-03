@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
 
 namespace SkyCD.Plugin.Runtime.Loading;
@@ -19,6 +20,9 @@ namespace SkyCD.Plugin.Runtime.Loading;
 /// </remarks>
 public sealed class PluginLoadContext : AssemblyLoadContext
 {
+    // The CLR can finalize a collectible context while its entry assembly is still in use.
+    // Keep the resolver alive for that assembly's lifetime so lazy dependency loads still work.
+    private static readonly ConditionalWeakTable<Assembly, PluginLoadContext> EntryContexts = new();
     private static readonly HashSet<string> SharedHostAssemblies = new(StringComparer.OrdinalIgnoreCase)
     {
         "SkyCD.SDK",
@@ -62,7 +66,9 @@ public sealed class PluginLoadContext : AssemblyLoadContext
         var fullPath = Path.GetFullPath(entryAssemblyPath);
         // The resolver reads the entry's .deps.json. A directory path never matches one.
         resolver ??= new AssemblyDependencyResolver(fullPath);
-        return LoadFromAssemblyPath(fullPath);
+        var entry = LoadFromAssemblyPath(fullPath);
+        EntryContexts.GetValue(entry, _ => this);
+        return entry;
     }
 
     protected override Assembly? Load(AssemblyName assemblyName)

@@ -50,6 +50,9 @@ public partial class PropertiesList : UserControl
     public static readonly StyledProperty<string?> DescriptionRowHeaderProperty =
         AvaloniaProperty.Register<PropertiesList, string?>(nameof(DescriptionRowHeader));
 
+    public static readonly StyledProperty<string?> IconRowHeaderProperty =
+        AvaloniaProperty.Register<PropertiesList, string?>(nameof(IconRowHeader));
+
     private const string ValueCellClass = "value-cell";
 
     public PropertiesList()
@@ -137,6 +140,12 @@ public partial class PropertiesList : UserControl
     {
         get => GetValue(DescriptionRowHeaderProperty);
         set => SetValue(DescriptionRowHeaderProperty, value);
+    }
+
+    public string? IconRowHeader
+    {
+        get => GetValue(IconRowHeaderProperty);
+        set => SetValue(IconRowHeaderProperty, value);
     }
 
     public AvaloniaList<PropertiesRow> PropertiesRows { get; }
@@ -262,7 +271,8 @@ public partial class PropertiesList : UserControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == PropertiesDataProperty || change.Property == DescriptionRowHeaderProperty)
+        if (change.Property == PropertiesDataProperty || change.Property == DescriptionRowHeaderProperty ||
+            change.Property == IconRowHeaderProperty)
         {
             RebuildRows(PropertiesData);
         }
@@ -280,7 +290,8 @@ public partial class PropertiesList : UserControl
         foreach (var (key, value) in properties)
         {
             var isDescriptionRow = descriptionHeader is not null && string.Equals(key, descriptionHeader, StringComparison.Ordinal);
-            PropertiesRows.Add(new PropertiesRow(key, value?.ToString() ?? string.Empty, isDescriptionRow));
+            var isIconRow = string.Equals(key, IconRowHeader, StringComparison.Ordinal);
+            PropertiesRows.Add(new PropertiesRow(key, value?.ToString() ?? string.Empty, isDescriptionRow, isIconRow));
         }
     }
 }
@@ -289,4 +300,7 @@ public partial class PropertiesList : UserControl
 /// One rendered key/value row. <paramref name="IsDescriptionRow"/> marks the entry's description so its value
 /// cell can host the richer description surface while keeping the plain key/value text.
 /// </summary>
-public sealed record PropertiesRow(string Key, string Value, bool IsDescriptionRow = false);
+public sealed record PropertiesRow(string Key, string Value, bool IsDescriptionRow = false, bool IsIconRow = false)
+{
+    public bool IsTextRow => !IsDescriptionRow && !IsIconRow;
+}

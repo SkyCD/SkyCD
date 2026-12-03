@@ -113,6 +113,7 @@
                 <cp:PropertiesList x:Name="InfoPropertiesList"
                                    PropertiesData="{Binding InfoProperties}"
                                    DescriptionRowHeader="{Binding DescriptionHeader}"
+                                   IconRowHeader="{Binding IconHeader}"
                                    PropertyHeader="{i18n:Translate {x:Static i18n:UiKeys.Property}}"
                                    ValueHeader="{i18n:Translate {x:Static i18n:UiKeys.Value}}">
                     <!-- The description row shows the unified value with its source annotation and AI actions. -->
@@ -120,8 +121,14 @@
                         <DataTemplate x:DataType="cp:PropertiesRow">
                             <Panel>
                                 <TextBlock Text="{Binding Value}"
-                                           IsVisible="{Binding !IsDescriptionRow}"
+                                           IsVisible="{Binding IsTextRow}"
                                            TextWrapping="Wrap" />
+                                <Image IsVisible="{Binding IsIconRow}"
+                                       Source="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).IconGlyph, Converter={StaticResource IconConverter}}"
+                                       Width="{DynamicResource SkyIconSize}"
+                                       Height="{DynamicResource SkyIconSize}"
+                                       HorizontalAlignment="Left"
+                                       AutomationProperties.Name="{Binding Key}" />
                                 <StackPanel Spacing="{DynamicResource SkySpaceXxs}"
                                             IsVisible="{Binding IsDescriptionRow}">
                                     <TextBlock Text="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).Description.DescriptionText}"

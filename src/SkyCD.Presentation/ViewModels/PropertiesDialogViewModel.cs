@@ -144,6 +144,8 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     /// <summary>Localized label of the single Description row in the Properties list.</summary>
     public string DescriptionHeader => MediaMetadataValueFormatter.ResolveLabel(DescriptionPropertyKey);
 
+    public string IconHeader => MediaMetadataValueFormatter.ResolveLabel("Icon");
+
     /// <summary>Raised with text the view should place on the clipboard.</summary>
     public event Action<string>? CopyTextRequested;
 

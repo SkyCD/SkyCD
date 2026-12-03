@@ -20,6 +20,25 @@ namespace SkyCD.UI.Tests;
 /// </summary>
 public class PropertiesWindowDescriptionRowTests
 {
+    [AvaloniaFact]
+    public void PropertiesList_RendersTheIconInsteadOfItsStoredText()
+    {
+        const string storedIcon = "data:image/png;base64,stored-icon";
+        var (window, viewModel, list) = ShowProperties(new PropertiesCollection { ["Icon"] = storedIcon });
+        try
+        {
+            var iconRow = Assert.Single(list.PropertiesRows, row => row.IsIconRow);
+            Assert.Equal(viewModel.IconHeader, iconRow.Key);
+            Assert.DoesNotContain(storedIcon, RowTexts(list, viewModel.IconHeader));
+            Assert.Contains(list.GetVisualDescendants().OfType<Image>(),
+                image => image.IsEffectivelyVisible && image.Source is not null);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(1.0)]
     [InlineData(1.5)]
