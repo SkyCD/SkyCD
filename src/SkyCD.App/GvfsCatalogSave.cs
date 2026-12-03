@@ -1,7 +1,4 @@
 using System;
-using System.ComponentModel;
-using System.Diagnostics;
-using System.IO;
 using System.Linq;
 
 namespace SkyCD.App;
@@ -22,29 +19,9 @@ internal static class GvfsCatalogSave
             const string rootUri = "admin:///";
             var root = Gio.FileHelper.NewForUri(rootUri);
             using var rootLifetime = root as IDisposable;
-            if (!IsMounted(root))
+            if (!Mount(root))
             {
-                if (!File.Exists("/usr/bin/gio"))
-                {
-                    return null;
-                }
-
-                // GVfs requires an explicit mount for admin URLs. Its desktop daemon
-                // handles authentication independently of the SkyCD process.
-                var startInfo = new ProcessStartInfo("/usr/bin/gio");
-                startInfo.ArgumentList.Add("mount");
-                startInfo.ArgumentList.Add(rootUri);
-                using var process = Process.Start(startInfo);
-                if (process is null)
-                {
-                    return false;
-                }
-
-                process.WaitForExit();
-                if (process.ExitCode != 0 && !IsMounted(root))
-                {
-                    return false;
-                }
+                return false;
             }
 
             return Commit(stagedFile, GetAdminUri(destination));
@@ -56,23 +33,44 @@ internal static class GvfsCatalogSave
             return false;
         }
         catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException
-                                          or TypeInitializationException or Win32Exception)
+                                          or TypeInitializationException)
         {
             return null;
         }
     }
 
-    private static bool IsMounted(Gio.File root)
+    private static bool Mount(Gio.File root)
     {
+        using var context = GLib.MainContext.New();
+        context.PushThreadDefault();
         try
         {
-            using var mount = root.FindEnclosingMount(null) as IDisposable;
-            return mount is not null;
+            // The admin mount is private to this GIO client. GirCore 0.8.1 exposes
+            // the start of this async operation only through its native bindings.
+            bool? mounted = null;
+            Gio.Internal.AsyncReadyCallback callback = (source, result, _) =>
+            {
+                var succeeded = Gio.Internal.File.MountEnclosingVolumeFinish(source, result, out var error);
+                using (error)
+                {
+                    mounted = succeeded || (error is { IsInvalid: false }
+                        && new GLib.Quark(error.GetDomain()).Equals(Gio.Functions.IoErrorQuark())
+                        && error.GetCode() == (int)Gio.IOErrorEnum.AlreadyMounted);
+                }
+            };
+            Gio.Internal.File.MountEnclosingVolume(root.Handle.DangerousGetHandle(), Gio.MountMountFlags.None,
+                IntPtr.Zero, IntPtr.Zero, callback, IntPtr.Zero);
+            while (!mounted.HasValue)
+            {
+                context.Iteration(mayBlock: true);
+            }
+
+            GC.KeepAlive(callback);
+            return mounted.Value;
         }
-        catch (GLib.GException exception)
+        finally
         {
-            exception.Dispose();
-            return false;
+            context.PopThreadDefault();
         }
     }
 
