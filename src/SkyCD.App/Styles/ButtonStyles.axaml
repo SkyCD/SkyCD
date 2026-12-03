@@ -1,6 +1,15 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ct="clr-namespace:SkyCD.UI.Controls.Toolbars;assembly=SkyCD.UI">
+    <Style Selector="Button.text-action">
+        <Setter Property="MinWidth" Value="{DynamicResource SkyTextActionMinWidth}" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.icon-action">
+        <Setter Property="Width" Value="{DynamicResource SkyIconTileSize}" />
+        <Setter Property="Padding" Value="{DynamicResource SkyInsetXs}" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
     <Style Selector="ct|ClassicToolbarButton">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="Transparent" />

@@ -133,6 +133,7 @@ public sealed class OptionsListAccessibilityTests
             {
                 var button = Assert.Single(buttons, candidate => candidate.Command == command);
                 var label = LocalizationService.Current.Get(key);
+                Assert.Equal(32, button.Bounds.Width);
                 Assert.Equal(icon, Assert.IsType<PackIconControl>(button.Content).Kind);
                 Assert.Equal(label, ReadName(button));
                 Assert.Equal(label, ToolTip.GetTip(button));

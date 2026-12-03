@@ -316,8 +316,8 @@ public sealed class TagManagementViewTests : IDisposable
             var deleteOrigin = delete.TranslatePoint(default, window)!.Value;
 
             Assert.True(resultsOrigin.X + results.Bounds.Width < deleteOrigin.X);
-            Assert.Equal(resultsOrigin.X, openOrigin.X);
-            Assert.Equal(show.TranslatePoint(default, window)!.Value.X, openOrigin.X);
+            Assert.Equal(resultsOrigin.X + results.Bounds.Width, openOrigin.X + open.Bounds.Width);
+            Assert.Equal(show.TranslatePoint(default, window)!.Value.X + show.Bounds.Width, openOrigin.X + open.Bounds.Width);
             Assert.True(openOrigin.Y >= resultsOrigin.Y + results.Bounds.Height);
             Assert.True(delete.Bounds.Height > 0);
             Assert.True(deleteOrigin.Y + delete.Bounds.Height < close.TranslatePoint(default, window)!.Value.Y);
