@@ -2,25 +2,11 @@
   "version": 1,
   "dependencies": {
     "net10.0": {
-      "CommandDotNet": {
-        "type": "Direct",
-        "requested": "[8.1.1, )",
-        "resolved": "8.1.1",
-        "contentHash": "9zdaVX7yKK6yFCP/9/hLBPv0KYuI4wy2wcFLtSAmBJNnqae8Pg5qWSm1XXtHp8Y/2+omC7OqDlZc26Jnntam4g==",
-        "dependencies": {
-          "JetBrains.Annotations": "2024.3.0"
-        }
-      },
       "SkyCD.SDK": {
         "type": "Direct",
         "requested": "[3.0.0-alpha.7, 3.0.0-alpha.7]",
         "resolved": "3.0.0-alpha.7",
         "contentHash": "1U6GegqVvMiSeFYNuVkc9AuNas342l3KvxQZl81oKeiteAu4NZDZHilQFfBuCvhRiQ0gwX/nd3hwiZkj2hqsNQ=="
-      },
-      "JetBrains.Annotations": {
-        "type": "Transitive",
-        "resolved": "2024.3.0",
-        "contentHash": "ox5pkeLQXjvJdyAB4b2sBYAlqZGLh3PjSnP1bQNVx72ONuTJ9+34/+Rq91Fc0dG29XG9RgZur9+NcP4riihTug=="
       }
     }
   }

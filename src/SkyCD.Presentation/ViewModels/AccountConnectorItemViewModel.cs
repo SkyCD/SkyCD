@@ -47,13 +47,25 @@ public partial class AccountConnectorItemViewModel : ObservableObject
 
     public bool HasProductCount => !string.IsNullOrWhiteSpace(ProductCountText);
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowConnect))]
+    [NotifyPropertyChangedFor(nameof(ConnectionStateText))]
+    [NotifyPropertyChangedFor(nameof(IsManaging))]
+    private bool isConnecting;
+
+    public string ConnectionStateText => IsConnecting
+        ? LocalizationService.Current.Get(UiKeys.AccountFinishInBrowser)
+        : StateText;
+
+    public bool IsManaging => IsBusy && !IsConnecting;
+
     /// <summary>Connect only makes sense before the account is signed in.</summary>
     public bool CanConnect => !IsConnected && !IsBusy;
 
     /// <summary>Sync and sign-out need a signed-in account.</summary>
     public bool CanManage => IsConnected && !IsBusy;
 
-    public bool ShowConnect => !IsConnected;
+    public bool ShowConnect => !IsConnected && !IsConnecting;
 
     public bool ShowManage => IsConnected;
 
@@ -81,19 +93,30 @@ public partial class AccountConnectorItemViewModel : ObservableObject
         }
     }
 
-    [RelayCommand(CanExecute = nameof(CanConnect))]
-    private Task ConnectAsync() => RunAsync(async cancellationToken =>
+    [RelayCommand(CanExecute = nameof(CanConnect), IncludeCancelCommand = true)]
+    private async Task ConnectAsync(CancellationToken cancellationToken)
     {
-        var result = await session.ConnectAsync(cancellationToken);
-        if (!result.Success)
+        IsConnecting = true;
+        try
         {
-            ErrorMessage = result.Error ?? LocalizationService.Current.Get(UiKeys.AccountSignInFailed);
-            return false;
-        }
+            await RunAsync(async token =>
+            {
+                var result = await session.ConnectAsync(token);
+                if (!result.Success)
+                {
+                    ErrorMessage = result.Error ?? LocalizationService.Current.Get(UiKeys.AccountSignInFailed);
+                    return false;
+                }
 
-        ApplyStatus(await session.GetStatusAsync(cancellationToken));
-        return true;
-    }, UiKeys.AccountSignInFailed);
+                ApplyStatus(await session.GetStatusAsync(token));
+                return true;
+            }, UiKeys.AccountSignInFailed, cancellationToken);
+        }
+        finally
+        {
+            IsConnecting = false;
+        }
+    }
 
     [RelayCommand(CanExecute = nameof(CanManage))]
     private Task SyncAsync() => RunAsync(async cancellationToken =>
@@ -111,7 +134,8 @@ public partial class AccountConnectorItemViewModel : ObservableObject
         return true;
     }, UiKeys.AccountSignOutFailed);
 
-    private async Task RunAsync(Func<CancellationToken, Task<bool>> action, string failureKey)
+    private async Task RunAsync(Func<CancellationToken, Task<bool>> action, string failureKey,
+        CancellationToken cancellationToken = default)
     {
         if (IsBusy)
         {
@@ -123,10 +147,14 @@ public partial class AccountConnectorItemViewModel : ObservableObject
         var statusChanged = false;
         try
         {
-            statusChanged = await action(CancellationToken.None);
+            statusChanged = await action(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
         }
         catch (OperationCanceledException)
         {
+            ErrorMessage = LocalizationService.Current.Get(UiKeys.AccountOperationTimedOut);
         }
         catch (Exception exception)
         {
@@ -171,10 +199,13 @@ public partial class AccountConnectorItemViewModel : ObservableObject
 
     partial void OnIsBusyChanged(bool value)
     {
+        OnPropertyChanged(nameof(IsManaging));
         ConnectCommand.NotifyCanExecuteChanged();
         SyncCommand.NotifyCanExecuteChanged();
         SignOutCommand.NotifyCanExecuteChanged();
     }
+
+    partial void OnStateTextChanged(string value) => OnPropertyChanged(nameof(ConnectionStateText));
 
     partial void OnIsConnectedChanged(bool value)
     {

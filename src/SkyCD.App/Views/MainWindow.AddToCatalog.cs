@@ -211,7 +211,9 @@ public partial class MainWindow
             accountSessions: accounts,
             captureProviders: pluginManager.GetCapabilities<ISourceFactoryPluginCapability>(),
             deferDriveEnumeration: true,
-            initialDrives: initialDrives)
+            initialDrives: initialDrives,
+            accountIconResolver: session => pluginManager.Plugins.FirstOrDefault(plugin =>
+                plugin.Capabilities.Any(capability => ReferenceEquals(capability, session)))?.GetIconNearest(16))
         {
             IsLoadingAccounts = accounts.Count > 0,
             IsLoadingLocations = true,

@@ -8,7 +8,7 @@ namespace SkyCD.Plugin.InternetSource.Microsoft365;
 
 public sealed class Microsoft365SyncProvider : IAccountSyncProvider
 {
-    public string ProviderId => Microsoft365Settings.ProviderId;
+    public string ProviderId => "microsoft365";
     public string DisplayName => "Microsoft 365";
 
     public IReadOnlyList<LicenseRecord> NormalizeLicenses(IEnumerable<ImportedAccountRow> rows)

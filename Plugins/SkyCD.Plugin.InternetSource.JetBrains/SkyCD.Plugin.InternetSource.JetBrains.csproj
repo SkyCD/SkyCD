@@ -6,12 +6,9 @@
         <Company>SkyCD</Company>
         <Authors>SkyCD</Authors>
         <AssemblyTitle>JetBrains Internet Source</AssemblyTitle>
-        <Description>Connects to a JetBrains Account to sync license records into the accounts catalog.</Description>
+        <Description>Imports JetBrains license records from files into the accounts catalog.</Description>
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
-    </ItemGroup>
-    <ItemGroup>
-        <PackageReference Include="CommandDotNet" Version="8.1.1"/>
     </ItemGroup>
 </Project>

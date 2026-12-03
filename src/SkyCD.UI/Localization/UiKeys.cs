@@ -464,6 +464,8 @@ public static class UiKeys
     public const string AccountStatusError = "core.ui.AccountStatusError";
     public const string AccountUnknownProvider = "core.ui.AccountUnknownProvider";
     public const string AccountWorking = "core.ui.AccountWorking";
+    public const string AccountFinishInBrowser = "core.ui.AccountFinishInBrowser";
+    public const string AccountOperationTimedOut = "core.ui.AccountOperationTimedOut";
     public const string AccountNoConnected = "core.ui.AccountNoConnected";
     public const string AccountAddHint = "core.ui.AccountAddHint";
     public const string AccountProductsHeader = "core.ui.AccountProductsHeader";
