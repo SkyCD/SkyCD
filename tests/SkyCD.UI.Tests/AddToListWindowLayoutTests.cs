@@ -368,17 +368,23 @@ public sealed class AddToListWindowLayoutTests
         var host = fixture.Window.GetVisualDescendants().OfType<TextBox>().Single(textBox =>
             AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.InternetHost));
         var message = fixture.Window.FindControl<TextBlock>("InternetAddressValidationText")!;
+        var port = fixture.Window.GetVisualDescendants().OfType<TextBox>().Single(textBox =>
+            AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.Port));
         var ok = FindButton(fixture.Root, UiKeys.Ok);
+        var portBounds = BoundsRelativeTo(port, fixture.Root);
 
-        Assert.False(message.IsVisible);
+        Assert.True(message.IsVisible);
         Assert.True(string.IsNullOrEmpty(message.Text));
+        var emptyBounds = BoundsRelativeTo(message, fixture.Root);
+        Assert.True(emptyBounds.Height > 0);
 
         Assert.True(host.Focus());
         Assert.True(ok.Focus());
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal(LocalizationService.Current.Get(TextKeys.AddressIsRequiredForInternetSource), message.Text);
-        Assert.True(message.IsEffectivelyVisible);
+        Assert.Equal(emptyBounds, BoundsRelativeTo(message, fixture.Root));
+        Assert.Equal(portBounds, BoundsRelativeTo(port, fixture.Root));
 
         var hostBounds = BoundsRelativeTo(host, fixture.Root);
         var messageBounds = BoundsRelativeTo(message, fixture.Root);
@@ -397,7 +403,8 @@ public sealed class AddToListWindowLayoutTests
         Assert.True(ok.Focus());
         Dispatcher.UIThread.RunJobs();
         Assert.True(string.IsNullOrEmpty(message.Text));
-        Assert.False(message.IsVisible);
+        Assert.Equal(emptyBounds, BoundsRelativeTo(message, fixture.Root));
+        Assert.Equal(portBounds, BoundsRelativeTo(port, fixture.Root));
     }
 
     [AvaloniaFact]
@@ -443,8 +450,6 @@ public sealed class AddToListWindowLayoutTests
             using var fixture = ShowWindow(AddToListSourceMode.Internet);
             var viewer = fixture.Window.FindControl<ScrollViewer>("SourceFieldsScrollViewer")!;
             var ok = FindButton(fixture.Root, UiKeys.Ok);
-            viewer.Height = 120;
-            fixture.Window.UpdateLayout();
             var actionsBefore = BoundsRelativeTo(ok, fixture.Root);
             Assert.True(viewer.Extent.Height > viewer.Viewport.Height);
 

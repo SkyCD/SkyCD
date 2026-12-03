@@ -41,8 +41,7 @@
 
     <Window.Styles>
         <Style Selector="TextBlock.validation-message">
-            <Setter Property="IsVisible"
-                    Value="{Binding $self.Text, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />
+            <Setter Property="Height" Value="{DynamicResource SkyCompactValidationMessageHeight}" />
         </Style>
         <Style Selector="Button.source">
             <Setter Property="MinHeight" Value="{DynamicResource SkySourceButtonMinHeight}" />
