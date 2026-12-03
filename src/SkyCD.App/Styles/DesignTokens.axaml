@@ -11,6 +11,8 @@
     <x:Double x:Key="SkyQuestionDialogWidth">480</x:Double>
     <x:Double x:Key="SkyWizardErrorMaxHeight">68</x:Double>
     <x:Double x:Key="SkyQuestionDetailsHeight">240</x:Double>
+    <x:Double x:Key="SkyAddingThumbnailWidth">104</x:Double>
+    <x:Double x:Key="SkyAddingThumbnailHeight">96</x:Double>
     <x:Double x:Key="SkyCapturePreviewHeight">120</x:Double>
     <x:Double x:Key="SkyCapturePreviewWidth">180</x:Double>
     <Thickness x:Key="SkyCaptureUrlPadding">8,4,24,4</Thickness>
