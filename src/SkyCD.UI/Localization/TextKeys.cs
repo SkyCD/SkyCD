@@ -321,6 +321,13 @@ public static class TextKeys
     public const string PluginSource = "core.text.PluginSource";
     public const string PluginVersionSummary = "core.text.PluginVersionSummary";
     public const string PluginRunsCodeNotice = "core.text.PluginRunsCodeNotice";
+    public const string NetworkOnline = "core.text.NetworkOnline";
+    public const string NetworkOffline = "core.text.NetworkOffline";
+    public const string NetworkScanWaiting = "core.text.NetworkScanWaiting";
+    public const string NetworkScanPartial = "core.text.NetworkScanPartial";
+    public const string NetworkScanResumed = "core.text.NetworkScanResumed";
+    public const string MarketplaceNetworkOffline = "core.text.MarketplaceNetworkOffline";
+    public const string MarketplaceNetworkRequired = "core.text.MarketplaceNetworkRequired";
     public const string PluginCatalogOffline = "core.text.PluginCatalogOffline";
     public const string PluginCatalogFailure = "core.text.PluginCatalogFailure";
     public const string PluginCatalogPartialFailure = "core.text.PluginCatalogPartialFailure";

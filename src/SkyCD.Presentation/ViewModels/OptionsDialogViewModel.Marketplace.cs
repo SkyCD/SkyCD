@@ -28,6 +28,50 @@ public partial class OptionsDialogViewModel
     private IReadOnlyList<MarketplacePluginItem> allMarketplaceItems = [];
     private bool marketplaceLoaded;
     private bool marketplaceCatalogIsEmpty;
+    private bool marketplaceNeedsRefresh;
+    private bool marketplaceReloadPending;
+    private CancellationToken marketplaceConnectionLost;
+
+    public bool IsMarketplaceOffline { get; private set; }
+
+    public async Task SetMarketplaceConnectionAsync(CancellationToken connectionLost)
+    {
+        if (marketplaceLifetime is null || marketplaceConnectionLost == connectionLost)
+        {
+            return;
+        }
+
+        var wasMonitoring = marketplaceConnectionLost.CanBeCanceled;
+        marketplaceConnectionLost = connectionLost;
+        if (!wasMonitoring && !connectionLost.IsCancellationRequested)
+        {
+            return;
+        }
+
+        IsMarketplaceOffline = connectionLost.IsCancellationRequested;
+        marketplaceLoaded = false;
+        marketplaceNeedsRefresh = true;
+        OnPropertyChanged(nameof(IsMarketplaceOffline));
+        OnPropertyChanged(nameof(ShowMarketplaceStatusMessage));
+        OnPropertyChanged(nameof(ShowMarketplaceEmptyState));
+        NotifyMarketplacePaneStateChanged();
+        RefreshMarketplaceCommand.NotifyCanExecuteChanged();
+        RequestMarketplaceInstallCommand.NotifyCanExecuteChanged();
+        OpenSelectedMarketplaceProjectUrlCommand.NotifyCanExecuteChanged();
+        UpdateAllPluginsCommand.NotifyCanExecuteChanged();
+
+        if (!IsMarketplaceOffline && (ShowPluginsSettingsSection || ShowPluginListSection))
+        {
+            if (IsMarketplaceLoading)
+            {
+                marketplaceReloadPending = true;
+            }
+            else
+            {
+                await LoadMarketplaceAsync(forceRefresh: true);
+            }
+        }
+    }
 
     public ObservableCollection<MarketplacePluginItem> FilteredMarketplacePlugins { get; } = [];
 
@@ -73,9 +117,9 @@ public partial class OptionsDialogViewModel
         IsPluginsCategorySelected && IsCurrentCategoryVisibleInSearch && IsMarketplaceBrowseSelected;
 
     public bool ShowMarketplaceEmptyState =>
-        ShowMarketplaceSection && !IsMarketplaceLoading && FilteredMarketplacePlugins.Count == 0;
+        ShowMarketplaceSection && !IsMarketplaceOffline && !IsMarketplaceLoading && FilteredMarketplacePlugins.Count == 0;
 
-    public bool ShowMarketplaceStatusMessage => !string.IsNullOrWhiteSpace(MarketplaceStatusMessage);
+    public bool ShowMarketplaceStatusMessage => !IsMarketplaceOffline && !string.IsNullOrWhiteSpace(MarketplaceStatusMessage);
 
     /// <summary>Attaches the catalog, installer and install-state services used by the Browse view.</summary>
     public void SetPluginMarketplace(IPluginMarketplaceService service)
@@ -101,7 +145,7 @@ public partial class OptionsDialogViewModel
     }
 
     private bool CanOpenSelectedMarketplaceProjectUrl() =>
-        ExternalLinkLauncher.IsLaunchable(SelectedMarketplacePlugin?.ProjectUrl);
+        CanUseMarketplaceNetwork() && ExternalLinkLauncher.IsLaunchable(SelectedMarketplacePlugin?.ProjectUrl);
 
     [RelayCommand]
     private async Task ShowMarketplacePluginsAsync()
@@ -113,7 +157,9 @@ public partial class OptionsDialogViewModel
         }
     }
 
-    [RelayCommand]
+    private bool CanUseMarketplaceNetwork() => !marketplaceConnectionLost.IsCancellationRequested;
+
+    [RelayCommand(CanExecute = nameof(CanUseMarketplaceNetwork))]
     private async Task RefreshMarketplaceAsync()
     {
         if (marketplaceService is null)
@@ -124,10 +170,13 @@ public partial class OptionsDialogViewModel
         await LoadMarketplaceAsync(forceRefresh: true);
     }
 
-    [RelayCommand(AllowConcurrentExecutions = true)]
+    private bool CanRequestMarketplaceInstall(MarketplacePluginItem? item) =>
+        item is not null && CanUseMarketplaceNetwork();
+
+    [RelayCommand(AllowConcurrentExecutions = true, CanExecute = nameof(CanRequestMarketplaceInstall))]
     private async Task RequestMarketplaceInstallAsync(MarketplacePluginItem? item)
     {
-        if (marketplaceService is not { } service || marketplaceLifetime is null ||
+        if (!CanUseMarketplaceNetwork() || marketplaceService is not { } service || marketplaceLifetime is null ||
             ConfirmMarketplaceInstallAsync is not { } confirm || item is null || !item.CanInstallOrUpdate)
         {
             return;
@@ -137,7 +186,10 @@ public partial class OptionsDialogViewModel
         {
             SelectedMarketplacePlugin = item;
         }
-        var cancellationToken = marketplaceLifetime.Token;
+        var lifetimeToken = marketplaceLifetime.Token;
+        var connectionLost = marketplaceConnectionLost;
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetimeToken, connectionLost);
+        var cancellationToken = cancellation.Token;
         if (!await confirm(item) || cancellationToken.IsCancellationRequested || !item.CanInstallOrUpdate)
         {
             return;
@@ -157,10 +209,10 @@ public partial class OptionsDialogViewModel
                 {
                     try
                     {
-                        await refresh(cancellationToken);
+                        await refresh(lifetimeToken);
                     }
                     catch (Exception exception) when (exception is not OperationCanceledException ||
-                                                      !cancellationToken.IsCancellationRequested)
+                                                      !lifetimeToken.IsCancellationRequested)
                     {
                         PluginFailure.Publish(GetType(), "refresh after install", exception);
                     }
@@ -175,8 +227,15 @@ public partial class OptionsDialogViewModel
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            item.StatusMessage = string.Empty;
-            item.IsBusy = false;
+            if (connectionLost.IsCancellationRequested && !lifetimeToken.IsCancellationRequested)
+            {
+                item.ApplyFailure(LocalizationService.Current.Get(TextKeys.MarketplaceNetworkRequired));
+            }
+            else
+            {
+                item.StatusMessage = string.Empty;
+                item.IsBusy = false;
+            }
         }
         catch (Exception exception)
         {
@@ -202,7 +261,13 @@ public partial class OptionsDialogViewModel
             try
             {
                 var result = await service.StageInstallAsync(item.Release!, cancellationToken);
-                if (result.IsSuccess || retry == retryCount)
+                if (result.IsSuccess)
+                {
+                    return result;
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+                if (retry == retryCount)
                 {
                     return result;
                 }
@@ -222,18 +287,19 @@ public partial class OptionsDialogViewModel
     /// <summary>Loads the catalog once, or force-refreshes it; a failure keeps the installed list untouched.</summary>
     public async Task LoadMarketplaceAsync(bool forceRefresh, CancellationToken cancellationToken = default)
     {
-        if (marketplaceService is null || IsMarketplaceLoading)
+        if (marketplaceService is null || !CanUseMarketplaceNetwork() || IsMarketplaceLoading)
         {
             return;
         }
 
+        forceRefresh |= marketplaceNeedsRefresh;
+        marketplaceNeedsRefresh = false;
         IsMarketplaceLoading = true;
         MarketplaceStatusMessage = string.Empty;
         marketplaceCatalogIsEmpty = false;
-        using var linkedCancellation = marketplaceLifetime is { } lifetime
-            ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lifetime.Token)
-            : null;
-        var token = linkedCancellation?.Token ?? cancellationToken;
+        using var linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken, marketplaceLifetime?.Token ?? default, marketplaceConnectionLost);
+        var token = linkedCancellation.Token;
         try
         {
             var snapshot = await marketplaceService.LoadAsync(forceRefresh, token);
@@ -255,12 +321,23 @@ public partial class OptionsDialogViewModel
             OnPropertyChanged(nameof(ShowMarketplaceEmptyState));
             OnPropertyChanged(nameof(ShowMarketplacePaneEmptyState));
         }
+
+        if (marketplaceReloadPending)
+        {
+            marketplaceReloadPending = false;
+            if (marketplaceLifetime is { IsCancellationRequested: false } &&
+                (ShowPluginsSettingsSection || ShowPluginListSection))
+            {
+                await LoadMarketplaceAsync(forceRefresh: true);
+            }
+        }
     }
 
     /// <summary>Loads the published snapshot once so the settings page can show repository states.</summary>
     private void EnsureMarketplaceSnapshot()
     {
-        if (!ShowPluginsSettingsSection || marketplaceLoaded || IsMarketplaceLoading || marketplaceService is null)
+        if ((!ShowPluginsSettingsSection && !(marketplaceNeedsRefresh && ShowPluginListSection)) ||
+            marketplaceLoaded || IsMarketplaceLoading || marketplaceService is null)
         {
             return;
         }

@@ -1,5 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:iconPacks="https://github.com/MahApps/IconPacks.Avalonia"
+             xmlns:lucide="clr-namespace:IconPacks.Avalonia.Lucide;assembly=IconPacks.Avalonia.Lucide"
              xmlns:converters="using:Avalonia.Data.Converters"
              x:Class="SkyCD.UI.Controls.StatusBar.StatusBar"
              x:Name="Root"
@@ -9,7 +11,7 @@
             BorderThickness="0,1,0,0"
             Padding="{DynamicResource SkyGapXXs}"
             Height="22">
-        <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
+        <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto">
             <TextBlock Text="{Binding StatusText, ElementName=Root}"
                        VerticalAlignment="Center"
                        TextTrimming="CharacterEllipsis" />
@@ -55,6 +57,21 @@
                        FontSize="{DynamicResource SkyFontCaption}"
                        ToolTip.Tip="{Binding McpStatusTooltip, ElementName=Root}"
                        IsVisible="{Binding IsMcpStatusVisible, ElementName=Root}" />
+            <Panel Grid.Column="5"
+                   Margin="{DynamicResource SkyGapXXs}"
+                   VerticalAlignment="Center"
+                   ToolTip.Tip="{Binding NetworkStatusDescription, ElementName=Root}">
+                <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Globe}"
+                                           Width="{DynamicResource SkyFontCaption}"
+                                           Height="{DynamicResource SkyFontCaption}"
+                                           AutomationProperties.Name="{Binding NetworkStatusDescription, ElementName=Root}"
+                                           IsVisible="{Binding IsNetworkOnline, ElementName=Root}" />
+                <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.GlobeLock}"
+                                           Width="{DynamicResource SkyFontCaption}"
+                                           Height="{DynamicResource SkyFontCaption}"
+                                           AutomationProperties.Name="{Binding NetworkStatusDescription, ElementName=Root}"
+                                           IsVisible="{Binding !IsNetworkOnline, ElementName=Root}" />
+            </Panel>
         </Grid>
     </Border>
 </UserControl>

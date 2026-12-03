@@ -54,15 +54,15 @@ public partial class OptionsDialogViewModel
     public bool ShowMarketplaceSectionContent => IsMarketplaceSectionExpanded;
 
     public bool ShowMarketplacePaneEmptyState =>
-        IsMarketplaceSectionExpanded && !IsMarketplaceLoading &&
+        IsMarketplaceSectionExpanded && !IsMarketplaceOffline && !IsMarketplaceLoading &&
         (marketplaceCatalogIsEmpty || allMarketplaceItems.Count > 0 && !marketplaceHasBrowseItems);
 
     public bool ShowMarketplacePaneFilterEmptyState =>
-        IsMarketplaceSectionExpanded && !IsMarketplaceLoading &&
+        IsMarketplaceSectionExpanded && !IsMarketplaceOffline && !IsMarketplaceLoading &&
         marketplaceHasBrowseItems && FilteredMarketplacePlugins.Count == 0;
 
     public bool ShowMarketplacePaneList =>
-        IsMarketplaceSectionExpanded && FilteredMarketplacePlugins.Count > 0;
+        IsMarketplaceSectionExpanded && !IsMarketplaceOffline && FilteredMarketplacePlugins.Count > 0;
 
     public bool HasAvailableMarketplaceUpdates =>
         allMarketplaceItems.Any(static item => item.UpdateAvailable);
@@ -133,6 +133,11 @@ public partial class OptionsDialogViewModel
     [RelayCommand(CanExecute = nameof(CanUpdateAllPlugins))]
     private async Task UpdateAllPluginsAsync()
     {
+        if (!CanUseMarketplaceNetwork())
+        {
+            return;
+        }
+
         RefreshPlugins();
         if (marketplaceService is null)
         {
@@ -142,7 +147,7 @@ public partial class OptionsDialogViewModel
         await LoadMarketplaceAsync(forceRefresh: true);
     }
 
-    private bool CanUpdateAllPlugins() => HasAvailableMarketplaceUpdates;
+    private bool CanUpdateAllPlugins() => CanUseMarketplaceNetwork() && HasAvailableMarketplaceUpdates;
 
     partial void OnPluginSearchTextChanged(string value)
     {

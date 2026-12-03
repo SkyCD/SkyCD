@@ -46,7 +46,7 @@ public sealed class LegacyAscdTypedPropertiesTests
         var original = workspace.GetPath("original.ascd");
         var copy = workspace.GetPath("copy.ascd");
         var definitions = CatalogScopeDataService.Collect([],
-            [new StatusVariantDocument { Id = "custom-status", Name = "Archived" }], [], [], [], [], []);
+            [new StatusVariantDocument { Id = "custom-status", Name = "Archived" }], [], [], [], []);
         var entry = new CatalogDocument { Id = "entry", Name = "Entry", Status = "Archived" };
 
         Assert.True(await save.SaveAsync(original, [entry], definitions, UnexpectedLoss, selectedFormatId: FormatId));
