@@ -29,6 +29,9 @@ public sealed class GitTagTests
         }
         finally
         {
+            // Git marks object files read-only on Windows; clear that flag within this fixture only.
+            foreach (var file in root.EnumerateFiles("*", SearchOption.AllDirectories))
+                file.Attributes &= ~FileAttributes.ReadOnly;
             root.Delete(true);
         }
     }
