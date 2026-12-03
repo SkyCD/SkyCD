@@ -1,6 +1,10 @@
 using System;
+using System.Diagnostics;
 using Avalonia;
+using Microsoft.Extensions.Logging;
 using SkyCD.Cli;
+using SkyCD.Logging;
+using SkyCD.Presentation.Operations;
 using SkyCD.Plugin.InternetSource.Ftp;
 using SkyCD.Plugin.InternetSource.Smb;
 using SkyCD.Plugin.InternetSource.WebDav;
@@ -42,7 +46,30 @@ sealed class Program
             return;
         }
 
-        BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        try
+        {
+            BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        }
+        catch (Exception exception)
+        {
+            LogDesktopFailure(LogLevel.Critical, "desktop lifetime", exception);
+            throw;
+        }
+    }
+
+    internal static void LogDesktopFailure(LogLevel level, string phase, Exception exception)
+    {
+        var details = SecretSanitizer.Sanitize(exception.ToString());
+        try
+        {
+            using var factory = new PlatformLoggerFactory();
+            factory.CreateLogger<App>().Log(level, "SkyCD failed during {Phase}: {Details}", phase, details);
+        }
+        catch (Exception)
+        {
+            // Preserve the original recovery or crash path if the platform logger is unavailable.
+            Trace.TraceError("SkyCD failed during {0}: {1}", phase, details);
+        }
     }
 
     public static AppBuilder BuildAvaloniaApp()
