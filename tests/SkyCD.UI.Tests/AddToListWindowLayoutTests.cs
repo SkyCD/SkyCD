@@ -10,6 +10,8 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
@@ -164,6 +166,8 @@ public sealed class AddToListWindowLayoutTests
         var contentColumn = fixture.Window.FindControl<Grid>("ContentColumn")!;
         var ok = FindButton(fixture.Root, UiKeys.Ok);
         var cancel = FindButton(fixture.Root, UiKeys.Cancel);
+        var initialOkBounds = BoundsRelativeTo(ok, fixture.Root);
+        var initialCancelBounds = BoundsRelativeTo(cancel, fixture.Root);
         foreach (var mode in SourceModes.Concat(SourceModes))
         {
             fixture.ViewModel.SelectSourceCommand.Execute(mode.ToString());
@@ -174,6 +178,10 @@ public sealed class AddToListWindowLayoutTests
             var cancelBounds = BoundsRelativeTo(cancel, fixture.Root);
             var sourceBounds = BoundsRelativeTo(sourceViewer, fixture.Root);
             var columnBounds = BoundsRelativeTo(contentColumn, fixture.Root);
+
+            Assert.Equal(initialOkBounds, okBounds);
+            Assert.Equal(initialCancelBounds, cancelBounds);
+            Assert.True(okBounds.Top - sourceBounds.Bottom >= 8);
 
             // Switching only swaps content: the window neither moves nor resizes, and the content fits.
             Assert.Equal(initialBounds, window.Bounds);
@@ -368,9 +376,16 @@ public sealed class AddToListWindowLayoutTests
         var host = fixture.Window.GetVisualDescendants().OfType<TextBox>().Single(textBox =>
             AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.InternetHost));
         var message = fixture.Window.FindControl<TextBlock>("InternetAddressValidationText")!;
+        var port = fixture.Window.GetVisualDescendants().OfType<TextBox>().Single(textBox =>
+            AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.Port));
         var ok = FindButton(fixture.Root, UiKeys.Ok);
+        var portBounds = BoundsRelativeTo(port, fixture.Root);
+        var initialHostBounds = BoundsRelativeTo(host, fixture.Root);
+        Assert.Equal(initialHostBounds.Top, portBounds.Top, 1);
+        Assert.True(initialHostBounds.Right < portBounds.Left);
 
         Assert.True(message.IsVisible);
+        Assert.DoesNotContain("invalid", host.Classes);
         Assert.True(string.IsNullOrEmpty(message.Text));
         var emptyBounds = BoundsRelativeTo(message, fixture.Root);
         Assert.True(emptyBounds.Height > 0);
@@ -380,7 +395,11 @@ public sealed class AddToListWindowLayoutTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal(LocalizationService.Current.Get(TextKeys.AddressIsRequiredForInternetSource), message.Text);
+        Assert.Contains("invalid", host.Classes);
+        Assert.Equal(Assert.IsAssignableFrom<ISolidColorBrush>(message.Foreground).Color,
+            Assert.IsAssignableFrom<ISolidColorBrush>(host.BorderBrush).Color);
         Assert.Equal(emptyBounds, BoundsRelativeTo(message, fixture.Root));
+        Assert.Equal(portBounds, BoundsRelativeTo(port, fixture.Root));
 
         var hostBounds = BoundsRelativeTo(host, fixture.Root);
         var messageBounds = BoundsRelativeTo(message, fixture.Root);
@@ -399,7 +418,9 @@ public sealed class AddToListWindowLayoutTests
         Assert.True(ok.Focus());
         Dispatcher.UIThread.RunJobs();
         Assert.True(string.IsNullOrEmpty(message.Text));
+        Assert.DoesNotContain("invalid", host.Classes);
         Assert.Equal(emptyBounds, BoundsRelativeTo(message, fixture.Root));
+        Assert.Equal(portBounds, BoundsRelativeTo(port, fixture.Root));
     }
 
     [AvaloniaFact]
@@ -446,7 +467,15 @@ public sealed class AddToListWindowLayoutTests
             var viewer = fixture.Window.FindControl<ScrollViewer>("SourceFieldsScrollViewer")!;
             var ok = FindButton(fixture.Root, UiKeys.Ok);
             var actionsBefore = BoundsRelativeTo(ok, fixture.Root);
+            viewer.Height = 160;
+            fixture.Window.UpdateLayout();
             Assert.True(viewer.Extent.Height > viewer.Viewport.Height);
+
+            var scrollBar = Assert.Single(viewer.GetVisualDescendants().OfType<ScrollBar>(),
+                bar => bar.Orientation == Orientation.Vertical && bar.IsEffectivelyVisible);
+            var mediaName = fixture.Window.FindControl<TextBox>("MediaNameTextBox")!;
+            Assert.True(BoundsRelativeTo(scrollBar, fixture.Root).Left -
+                BoundsRelativeTo(mediaName, fixture.Root).Right >= 8);
 
             viewer.Offset = new Vector(0, viewer.Extent.Height - viewer.Viewport.Height);
             Dispatcher.UIThread.RunJobs();
@@ -604,6 +633,11 @@ public sealed class AddToListWindowLayoutTests
         var group = (StackPanel)((Grid)combo.Parent!).Parent!;
         var label = Assert.IsType<TextBlock>(group.Children[0]);
         Assert.Equal(LocalizationService.Current.Get(UiKeys.InternetProtocol), label.Text);
+
+        var hostLabel = fixture.Root.GetVisualDescendants().OfType<TextBlock>().Single(text =>
+            text.IsEffectivelyVisible && text.Text == LocalizationService.Current.Get(UiKeys.InternetHost));
+        Assert.Equal(8, BoundsRelativeTo(hostLabel, fixture.Root).Top -
+            BoundsRelativeTo(combo, fixture.Root).Bottom, 1);
     }
 
     private static double IconInset(PackIconControl icon, Control container) =>
