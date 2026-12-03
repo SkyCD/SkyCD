@@ -132,7 +132,8 @@ public sealed class CatalogSaveHostApi(
             FileName = fileName,
             Target = target,
             Payload = BuildPayload(manager, formatId, fileName, documents, entries, catalogScopeItems, sourceIndex),
-            CatalogScopeItems = catalogScopeItems
+            CatalogScopeItems = catalogScopeItems,
+            PreserveInputOrder = true
         }, cancellationToken).ConfigureAwait(false);
     }
 
@@ -153,6 +154,8 @@ public sealed class CatalogSaveHostApi(
                 formatId,
                 path,
                 BuildPayload(manager, formatId, path, documents, entries, catalogScopeItems, sourceIndex),
+                overwrite: true,
+                preserveInputOrder: true,
                 cancellationToken: cancellationToken,
                 catalogScopeItems: catalogScopeItems)
             .ConfigureAwait(false);
