@@ -10,6 +10,7 @@ using SkyCD.Couchbase;
 using SkyCD.Couchbase.Repository;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.SDK.Capabilities.Logging;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
@@ -113,6 +114,51 @@ public class PluginManagerTests : IDisposable
         Assert.Equal("test", descriptor.PrimaryExtension);
     }
 
+    [Fact]
+    public void Discover_InitializesPluginLoggerBeforePublishingCapabilities()
+    {
+        using var provider = new RecordingProvider();
+        using var factory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Warning).AddProvider(provider));
+        var manager = new PluginManager(
+            NullLogger<PluginManager>.Instance,
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance),
+            new DiscoveredPluginFactory(),
+            CreatePluginRepository(),
+            factory);
+        manager.RegisterBundledAssembly(Assembly.GetExecutingAssembly());
+
+        PluginLogLevel? publishedLevel = null;
+        manager.PluginsChanged += (_, _) =>
+        {
+            var capability = Assert.IsType<PluginDiscoveryCapabilityPlugin>(
+                Assert.Single(manager.GetCapabilities<IPluginLoggerConsumer>()));
+            publishedLevel = capability.Logger?.MinimumLevel;
+        };
+        manager.Discover(null, new Version(3, 0, 0));
+
+        Assert.Equal(PluginLogLevel.Warning, publishedLevel);
+        Assert.Equal("SkyCD.Plugins.tests.runtime.assembly-plugin.PluginDiscoveryCapabilityPlugin", provider.Category);
+        Assert.Equal(new TestLogger<PluginManager>.LogEntry(LogLevel.Warning, "plugin warning"),
+            Assert.Single(provider.Logger.Entries));
+    }
+
+    private sealed class RecordingProvider : ILoggerProvider
+    {
+        public string? Category { get; private set; }
+
+        public TestLogger<PluginManager> Logger { get; } = new();
+
+        public ILogger CreateLogger(string categoryName)
+        {
+            Category = categoryName;
+            return Logger;
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+
     private IRepository<PluginDocument> CreatePluginRepository()
     {
         var databaseManager = new DatabaseManager();
@@ -123,8 +169,17 @@ public class PluginManagerTests : IDisposable
     }
 }
 
-public sealed class PluginDiscoveryCapabilityPlugin : IMenuPluginCapability, IFileFormatPluginCapability
+public sealed class PluginDiscoveryCapabilityPlugin : IMenuPluginCapability, IFileFormatPluginCapability, IPluginLoggerConsumer
 {
+    internal IPluginLogger? Logger { get; private set; }
+
+    public void InitializeLogger(IPluginLogger logger)
+    {
+        Logger = logger;
+        logger.Log(PluginLogLevel.Debug, "plugin debug");
+        logger.Log(PluginLogLevel.Warning, "plugin warning");
+    }
+
     public FileFormatDescriptor SupportedFormat =>
         new("test", "Test", [".test"], ["application/x-test"], true, false);
 

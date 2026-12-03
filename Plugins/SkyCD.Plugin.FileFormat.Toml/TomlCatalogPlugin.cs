@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Plugin.CatalogExport;
 using SkyCD.SDK.Capabilities.FileFormats;
 using Tomlyn;
 using Tomlyn.Model;
@@ -14,7 +15,6 @@ namespace SkyCD.Plugin.FileFormat.Toml;
 
 public sealed class TomlCatalogPlugin : IFileFormatPluginCapability, IDataLossAwareFileFormatCapability
 {
-    private const string SchemaVersion = "skycd.catalog.v1";
     private const string HierarchyStrategy = "adjacency-list";
 
     public FileFormatDescriptor SupportedFormat =>
@@ -51,7 +51,7 @@ public sealed class TomlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
                 schemaObj is not TomlTable schema ||
                 !schema.TryGetValue("version", out var versionObj) ||
                 versionObj?.ToString() is not { } version ||
-                !SchemaVersion.Equals(version, StringComparison.Ordinal))
+                !CatalogExportSchema.Version.Equals(version, StringComparison.Ordinal))
             {
                 return new FileFormatReadResult
                 {
@@ -94,12 +94,24 @@ public sealed class TomlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
             var rows = nodes
                 .Select(node => new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
                 {
-                    ["nodeId"] = node.TryGetValue("nodeId", out var nodeId) ? nodeId?.ToString() : null,
-                    ["parentId"] = node.TryGetValue("parentId", out var parentId) ? parentId?.ToString() : null,
-                    ["kind"] = node.TryGetValue("kind", out var kind) ? kind?.ToString() : null,
-                    ["name"] = node.TryGetValue("name", out var name) ? name?.ToString() : null,
-                    ["sizeBytes"] = node.TryGetValue("sizeBytes", out var sizeBytes) ? sizeBytes?.ToString() : null,
-                    ["contentsState"] = node.TryGetValue("contentsState", out var state) ? state?.ToString() : null
+                    [CatalogExportSchema.NodeIdField] =
+                        node.TryGetValue(CatalogExportSchema.NodeIdField, out var nodeId) ? nodeId?.ToString() : null,
+                    [CatalogExportSchema.ParentIdField] =
+                        node.TryGetValue(CatalogExportSchema.ParentIdField, out var parentId)
+                            ? parentId?.ToString()
+                            : null,
+                    [CatalogExportSchema.KindField] =
+                        node.TryGetValue(CatalogExportSchema.KindField, out var kind) ? kind?.ToString() : null,
+                    [CatalogExportSchema.NameField] =
+                        node.TryGetValue(CatalogExportSchema.NameField, out var name) ? name?.ToString() : null,
+                    [CatalogExportSchema.SizeBytesField] =
+                        node.TryGetValue(CatalogExportSchema.SizeBytesField, out var sizeBytes)
+                            ? sizeBytes?.ToString()
+                            : null,
+                    [CatalogExportSchema.ContentsStateField] =
+                        node.TryGetValue(CatalogExportSchema.ContentsStateField, out var state)
+                            ? state?.ToString()
+                            : null
                 })
                 .ToList();
 
@@ -137,34 +149,23 @@ public sealed class TomlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
             {
                 ["schema"] = new TomlTable
                 {
-                    ["version"] = SchemaVersion,
+                    ["version"] = CatalogExportSchema.Version,
                     ["hierarchy"] = HierarchyStrategy
                 }
             };
 
-            IEnumerable<Dictionary<string, object?>> orderedRows = rows;
-            if (!request.PreserveInputOrder)
-            {
-                orderedRows = rows.OrderBy(
-                    row => row.TryGetValue("nodeId", out var id) ? id?.ToString() : null, StringComparer.Ordinal);
-            }
-
             var array = new TomlTableArray();
-            foreach (var row in orderedRows)
+            foreach (var row in CatalogExportRows.Prepare(rows, request.PreserveInputOrder))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var nodeTable = new TomlTable();
-
-                if (row.TryGetValue("nodeId", out var nodeId) && nodeId is not null)
-                    nodeTable["nodeId"] = nodeId.ToString()!;
-                if (row.TryGetValue("parentId", out var parentId) && parentId is not null)
-                    nodeTable["parentId"] = parentId.ToString()!;
-                if (row.TryGetValue("kind", out var kind) && kind is not null) nodeTable["kind"] = kind.ToString()!;
-                if (row.TryGetValue("name", out var name) && name is not null) nodeTable["name"] = name.ToString()!;
-                if (row.TryGetValue("sizeBytes", out var sizeBytes) && sizeBytes is not null)
-                    nodeTable["sizeBytes"] = sizeBytes.ToString()!;
-                if (row.TryGetValue("contentsState", out var state) && state is not null)
-                    nodeTable["contentsState"] = state.ToString()!;
+                foreach (var (fieldName, value) in row.Fields())
+                {
+                    if (value is not null)
+                    {
+                        nodeTable[fieldName] = value;
+                    }
+                }
 
                 array.Add(nodeTable);
             }
