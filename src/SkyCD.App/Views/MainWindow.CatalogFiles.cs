@@ -440,7 +440,7 @@ public partial class MainWindow
                     selectedIndex >= 0 ? formats[selectedIndex].FormatId : null,
                     vm.GetAllCatalogEntries(),
                     scopeItems,
-                    OperatingSystem.IsWindows() ? ElevatedCatalogSave.CommitAsync : null);
+                    ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null);
 
                 vm.StatusText = LocalizationService.Current.Format(TextKeys.ExportedCatalogTo,
                     Path.GetFileName(targetPath));
