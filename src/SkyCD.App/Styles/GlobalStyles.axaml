@@ -17,6 +17,28 @@
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         <Setter Property="AutomationProperties.LiveSetting" Value="{x:Static automation:AutomationLiveSetting.Polite}" />
     </Style>
+    <Style Selector="Border.validation-callout">
+        <Setter Property="Background" Value="{DynamicResource SkyValidationCalloutBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SkyErrorForeground}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{DynamicResource SkyCornerRadius}" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+        <Setter Property="Padding" Value="{DynamicResource SkyGapXXs}" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <Style Selector="Border.validation-callout.overlay">
+        <Setter Property="RenderTransform" Value="{StaticResource SkyValidationCalloutOffset}" />
+    </Style>
+    <Style Selector="Border.validation-callout TextBlock.validation-message">
+        <Setter Property="Height" Value="NaN" />
+        <Setter Property="ToolTip.Tip" Value="{Binding $self.Text}" />
+    </Style>
+    <Style Selector="Border.validation-callout.overlay TextBlock.validation-message">
+        <Setter Property="Height" Value="{DynamicResource SkyCompactValidationMessageHeight}" />
+        <Setter Property="TextWrapping" Value="NoWrap" />
+        <Setter Property="ToolTip.Tip" Value="{Binding $self.Text}" />
+    </Style>
     <Style Selector="Button">
         <Setter Property="FontFamily" Value="{DynamicResource SkyFontFamily}" />
         <Setter Property="FontSize" Value="{DynamicResource SkyFontSecondary}" />
@@ -26,6 +48,9 @@
         <Setter Property="FontSize" Value="{DynamicResource SkyFontSecondary}" />
         <!-- Issue #1184: every text input shares one inner inset with the search fields. -->
         <Setter Property="Padding" Value="{DynamicResource SkyInputPadding}" />
+    </Style>
+    <Style Selector="TextBox.invalid, TextBox.invalid:focus">
+        <Setter Property="BorderBrush" Value="{DynamicResource SkyErrorForeground}" />
     </Style>
     <!-- The Simple theme halves placeholder opacity, making search hints unreadable in dark mode. -->
     <Style Selector="TextBox.search /template/ TextBlock#placeholder">

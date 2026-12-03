@@ -45,10 +45,12 @@ public sealed class OptionsPluginPathFieldLayoutTests
     [Fact]
     public void FolderField_ShowsTheMissingFolderHintBeneathIt()
     {
-        var hint = Assert.Single(GetFieldColumn().Elements(Avalonia + "TextBlock"),
+        var hint = Assert.Single(GetFieldColumn().Descendants(Avalonia + "TextBlock"),
             textBlock => (string?)textBlock.Attribute("Text") == "{Binding PluginPathHint}");
 
-        Assert.Null(hint.Attribute("IsVisible"));
+        Assert.Equal("validation-callout", (string?)hint.Parent!.Attribute("Classes"));
+        Assert.Equal("{Binding HasPluginPathHint}", (string?)hint.Parent.Attribute("IsVisible"));
+        Assert.Equal("{Binding HasPluginPathHint}", (string?)GetFolderField().Attribute("Classes.invalid"));
         Assert.Equal("validation-message", (string?)hint.Attribute("Classes"));
     }
 

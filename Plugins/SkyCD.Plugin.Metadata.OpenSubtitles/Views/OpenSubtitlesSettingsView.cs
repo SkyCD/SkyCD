@@ -26,8 +26,9 @@ internal sealed class OpenSubtitlesSettingsView : StackPanel, IDeferredPluginSet
         var label = new TextBlock();
         label.Bind(TextBlock.TextProperty, TranslateExtension.CreateBinding(OpenSubtitlesSettingsText.ApiKey));
         AutomationProperties.SetLabeledBy(apiKey, label);
-        Children.Add(label);
-        Children.Add(apiKey);
+        var field = new StackPanel { Children = { label, apiKey } };
+        field.Bind(SpacingProperty, field.GetResourceObservable("SkySpaceXxs"));
+        Children.Add(field);
         var instructions = new TextBlock { TextWrapping = TextWrapping.Wrap };
         instructions.Bind(TextBlock.TextProperty, TranslateExtension.CreateBinding(OpenSubtitlesSettingsText.Instructions));
         Children.Add(instructions);

@@ -116,18 +116,25 @@ public class OptionsWindowLayoutTests
     }
 
     [Fact]
-    public void CustomPropertiesSection_ReservesRowForNameValidation()
+    public void CustomPropertiesSection_ShowsCalloutOnlyForNameErrors()
     {
         var section = GetCustomPropertiesSection();
-        AssertValidationRow(section, "NameValidationMessage");
+        AssertValidationCallout(section, "NameValidationMessage");
     }
 
-    private static void AssertValidationRow(XElement host, string binding)
+    private static void AssertValidationCallout(XElement host, string binding)
     {
         var message = Assert.Single(host.Descendants(Avalonia + "TextBlock"),
             text => (string?)text.Attribute("Text") == $"{{Binding {binding}}}");
         Assert.Equal("validation-message", (string?)message.Attribute("Classes"));
-        Assert.Null(message.Attribute("IsVisible"));
+        var callout = Assert.IsType<XElement>(message.Parent);
+        Assert.Equal(Avalonia + "Border", callout.Name);
+        Assert.Equal("validation-callout", (string?)callout.Attribute("Classes"));
+        Assert.Contains($"Binding {binding},", (string?)callout.Attribute("IsVisible"));
+
+        var input = Assert.Single(callout.Parent!.Elements(Avalonia + "TextBox"));
+        Assert.Equal($"{{Binding {binding}}}", (string?)input.Attribute("AutomationProperties.HelpText"));
+        Assert.Equal((string?)callout.Attribute("IsVisible"), (string?)input.Attribute("Classes.invalid"));
     }
 
     private static XElement GetCustomPropertiesSection()
@@ -280,7 +287,7 @@ public class OptionsWindowLayoutTests
         var divider = Assert.Single(section.Elements(Avalonia + "Border"),
             border => (string?)border.Attribute("Grid.Row") == "1");
         Assert.Equal("1", (string?)divider.Attribute("Height"));
-        AssertValidationRow(list, "MimeTypeValidationMessage");
+        AssertValidationCallout(list, "MimeTypeValidationMessage");
     }
 
     [Fact]
@@ -336,7 +343,7 @@ public class OptionsWindowLayoutTests
         Assert.Equal("ScanExclusionRulesList", (string?)rules.Attribute(Xaml2006 + "Name"));
         Assert.Equal("{Binding ScanExclusionRules}", (string?)rules.Attribute("ItemsSource"));
 
-        AssertValidationRow(rules, "PatternValidationMessage");
+        AssertValidationCallout(rules, "PatternValidationMessage");
     }
 
     [Fact]

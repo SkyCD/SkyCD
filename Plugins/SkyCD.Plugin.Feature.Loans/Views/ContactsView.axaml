@@ -1,4 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui"
+        xmlns:converters="using:Avalonia.Data.Converters"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
         xmlns:loans="clr-namespace:SkyCD.Plugin.Feature.Loans.Models"
@@ -7,8 +8,8 @@
         x:DataType="vm:ContactsDialogViewModel">
     <DockPanel>
         <StackPanel DockPanel.Dock="Bottom" Spacing="{DynamicResource SkySpaceSm}" Margin="{DynamicResource SkyGapTopMd}">
-            <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" />
-            <TextBlock Text="{Binding Error}" Foreground="{DynamicResource SkyErrorForeground}" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding StatusText}" IsVisible="{Binding StatusText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" Foreground="{DynamicResource SkyErrorForeground}" TextWrapping="Wrap" />
             <WrapPanel ItemSpacing="{DynamicResource SkySpaceSm}" LineSpacing="{DynamicResource SkySpaceSm}">
                 <Button Content="{i18n:Translate {x:Static loans:LoansKeys.NewContact}}"
                         Command="{Binding AddContactCommand}" />
@@ -56,7 +57,14 @@
                             <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
                                 <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.NameLabel}}" />
                                 <TextBox Text="{Binding ContactName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.NameLabel}}" />
+                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.NameLabel}}"
+                                         AutomationProperties.HelpText="{Binding ContactNameValidationMessage}"
+                                         Classes.invalid="{Binding ContactNameValidationMessage, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
+                                         LostFocus="OnContactNameLostFocus" />
+                                <Border Classes="validation-callout"
+                                        IsVisible="{Binding ContactNameValidationMessage, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}">
+                                    <TextBlock Classes="validation-message" Text="{Binding ContactNameValidationMessage}" />
+                                </Border>
                             </StackPanel>
                             <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
                                 <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.ContactDisplayName}}" />

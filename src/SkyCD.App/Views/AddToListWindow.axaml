@@ -40,22 +40,6 @@
     </Window.Resources>
 
     <Window.Styles>
-        <Style Selector="Border.validation-callout">
-            <Setter Property="Background" Value="{DynamicResource SkyValidationCalloutBackground}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource SkyErrorForeground}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="{DynamicResource SkyCornerRadius}" />
-            <Setter Property="HorizontalAlignment" Value="Right" />
-            <Setter Property="VerticalAlignment" Value="Top" />
-            <Setter Property="RenderTransform" Value="{StaticResource SkyValidationCalloutOffset}" />
-            <Setter Property="Padding" Value="{DynamicResource SkyGapXXs}" />
-            <Setter Property="IsHitTestVisible" Value="False" />
-        </Style>
-        <Style Selector="TextBlock.validation-message">
-            <Setter Property="Height" Value="{DynamicResource SkyCompactValidationMessageHeight}" />
-            <Setter Property="TextWrapping" Value="NoWrap" />
-            <Setter Property="ToolTip.Tip" Value="{Binding $self.Text}" />
-        </Style>
         <Style Selector="Button.source">
             <Setter Property="MinHeight" Value="{DynamicResource SkySourceButtonMinHeight}" />
             <Setter Property="Padding" Value="{DynamicResource SkyInsetXxs}" />
@@ -201,7 +185,7 @@
                                          Tag="MediaName" LostFocus="OnValidationFieldLostFocus"
                                          Classes.invalid="{Binding MediaNameValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                          AutomationProperties.HelpText="{Binding MediaNameValidationMessage}" />
-                                <Border Classes="validation-callout"
+                                <Border Classes="validation-callout overlay"
                                         IsVisible="{Binding MediaNameValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
                                     <TextBlock Classes="validation-message" x:Name="MediaNameValidationText"
                                                Text="{Binding MediaNameValidationMessage}" />
@@ -279,7 +263,7 @@
                                             </DataTemplate>
                                         </ComboBox.ItemTemplate>
                                     </ComboBox>
-                                    <Border Classes="validation-callout"
+                                    <Border Classes="validation-callout overlay"
                                             IsVisible="{Binding DriveValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
                                         <TextBlock Classes="validation-message"
                                                    Text="{Binding DriveValidationMessage}" />
@@ -317,7 +301,7 @@
                                                 Width="28"
                                                 Click="OnBrowseFolderClicked" />
                                     </Grid>
-                                    <Border Classes="validation-callout"
+                                    <Border Classes="validation-callout overlay"
                                             IsVisible="{Binding FolderPathValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
                                         <TextBlock Classes="validation-message" x:Name="FolderPathValidationText"
                                                    Text="{Binding FolderPathValidationMessage}" />
@@ -387,7 +371,7 @@
                                                      Tag="InternetAddress" LostFocus="OnValidationFieldLostFocus"
                                                      Classes.invalid="{Binding InternetAddressValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                                      AutomationProperties.HelpText="{Binding InternetAddressValidationMessage}" />
-                                            <Border Classes="validation-callout"
+                                            <Border Classes="validation-callout overlay"
                                                     IsVisible="{Binding InternetAddressValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
                                                 <TextBlock Classes="validation-message" x:Name="InternetAddressValidationText"
                                                            Text="{Binding InternetAddressValidationMessage}" />
@@ -403,7 +387,7 @@
                                                      Tag="InternetPort" LostFocus="OnValidationFieldLostFocus"
                                                      Classes.invalid="{Binding InternetPortValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                                      AutomationProperties.HelpText="{Binding InternetPortValidationMessage}" />
-                                            <Border Classes="validation-callout"
+                                            <Border Classes="validation-callout overlay"
                                                     IsVisible="{Binding InternetPortValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
                                                 <TextBlock Classes="validation-message"
                                                            Text="{Binding InternetPortValidationMessage}" />
@@ -422,7 +406,7 @@
                                                  Tag="InternetPath" LostFocus="OnValidationFieldLostFocus"
                                                  Classes.invalid="{Binding InternetPathValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                                  AutomationProperties.HelpText="{Binding InternetPathValidationMessage}" />
-                                        <Border Classes="validation-callout"
+                                        <Border Classes="validation-callout overlay"
                                                 IsVisible="{Binding InternetPathValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
                                             <TextBlock Classes="validation-message"
                                                        Text="{Binding InternetPathValidationMessage}" />
@@ -433,7 +417,7 @@
                                     <views:RemoteCredentialsForm DataContext="{Binding InternetCredentials}"
                                                                  Tag="InternetCredentials" LostFocus="OnValidationFieldLostFocus"
                                                                  AutomationProperties.HelpText="{Binding $parent[Window].((vm:AddToListDialogViewModel)DataContext).InternetCredentialsValidationMessage}" />
-                                    <Border Classes="validation-callout"
+                                    <Border Classes="validation-callout overlay"
                                             IsVisible="{Binding InternetCredentialsValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
                                         <TextBlock Classes="validation-message"
                                                    Text="{Binding InternetCredentialsValidationMessage}" />
@@ -539,7 +523,7 @@
                                                     </DataTemplate>
                                                 </ComboBox.ItemTemplate>
                                             </ComboBox>
-                                            <Border Classes="validation-callout"
+                                            <Border Classes="validation-callout overlay"
                                                     IsVisible="{Binding AccountValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
                                                 <TextBlock Classes="validation-message"
                                                            Text="{Binding AccountValidationMessage}" />
@@ -590,7 +574,7 @@
                                              Classes.invalid="{Binding CaptureNameValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                              AutomationProperties.HelpText="{Binding CaptureNameValidationMessage}"
                                              AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.CaptureLabel}}" />
-                                    <Border Classes="validation-callout"
+                                    <Border Classes="validation-callout overlay"
                                             IsVisible="{Binding CaptureNameValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
                                         <TextBlock Classes="validation-message"
                                                    Text="{Binding CaptureNameValidationMessage}" />
@@ -637,7 +621,7 @@
                                             </DataTemplate>
                                         </ComboBox.ItemTemplate>
                                     </ComboBox>
-                                    <Border Classes="validation-callout"
+                                    <Border Classes="validation-callout overlay"
                                             IsVisible="{Binding CaptureTypeValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
                                         <TextBlock Classes="validation-message"
                                                    Text="{Binding CaptureTypeValidationMessage}" />
@@ -662,7 +646,7 @@
                                             </DataTemplate>
                                         </ComboBox.ItemTemplate>
                                     </ComboBox>
-                                    <Border Classes="validation-callout"
+                                    <Border Classes="validation-callout overlay"
                                             IsVisible="{Binding CaptureLocationValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
                                         <TextBlock Classes="validation-message"
                                                    Text="{Binding CaptureLocationValidationMessage}" />
@@ -686,7 +670,7 @@
                                                 Width="28"
                                                 Click="OnBrowseCaptureSourceClicked" />
                                     </Grid>
-                                    <Border Classes="validation-callout"
+                                    <Border Classes="validation-callout overlay"
                                             IsVisible="{Binding CaptureLocationValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
                                         <TextBlock Classes="validation-message"
                                                    Text="{Binding CaptureLocationValidationMessage}" />
@@ -729,7 +713,7 @@
                                                       Width="{DynamicResource SkySpaceSm}" Height="{DynamicResource SkySpaceXs}" />
                                         </Button>
                                     </Grid>
-                                    <Border Classes="validation-callout"
+                                    <Border Classes="validation-callout overlay"
                                             IsVisible="{Binding CaptureLocationValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
                                         <TextBlock Classes="validation-message"
                                                    Text="{Binding CaptureLocationValidationMessage}" />
@@ -757,7 +741,7 @@
                                                 Width="28"
                                                 Click="OnBrowseCaptureDestinationClicked" />
                                     </Grid>
-                                    <Border Classes="validation-callout"
+                                    <Border Classes="validation-callout overlay"
                                             IsVisible="{Binding CaptureDestinationValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
                                         <TextBlock Classes="validation-message"
                                                    Text="{Binding CaptureDestinationValidationMessage}" />

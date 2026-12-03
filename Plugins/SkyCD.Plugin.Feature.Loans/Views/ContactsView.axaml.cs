@@ -17,6 +17,12 @@ public partial class ContactsView : UserControl
         MimeTypes = ["text/vcard", "text/x-vcard"]
     };
 
+    private void OnContactNameLostFocus(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is ContactsDialogViewModel viewModel)
+            viewModel.ValidateContactName();
+    }
+
     public ContactsView() => InitializeComponent();
 
     private async void ImportClicked(object? sender, RoutedEventArgs args)

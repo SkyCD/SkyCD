@@ -78,13 +78,8 @@
         <StackPanel Grid.Row="2"
                     Spacing="{DynamicResource SkySpaceSm}">
             <Border IsVisible="{Binding HasError}"
-                    Background="{DynamicResource ThemeControlLowBrush}"
-                    BorderBrush="{DynamicResource ThemeBorderLowBrush}"
-                    BorderThickness="1"
-                    CornerRadius="{DynamicResource SkyCornerRadius}"
-                    Padding="{DynamicResource SkyControlPadding}">
-                <TextBlock Text="{Binding ErrorText}"
-                           Foreground="{DynamicResource ThemeForegroundBrush}"
+                    Classes="validation-callout" HorizontalAlignment="Stretch">
+                <TextBlock Classes="validation-message" Text="{Binding ErrorText}"
                            TextWrapping="Wrap" />
             </Border>
             <TextBlock Classes="caption"
