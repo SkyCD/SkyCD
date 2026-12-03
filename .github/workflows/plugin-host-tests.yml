@@ -3,6 +3,10 @@ name: Standalone plugin host tests
 on:
   workflow_call:
     inputs:
+      plugin-ref:
+        description: Optional plugin revision to test; defaults to the caller event revision
+        type: string
+        default: ''
       skycd-ref:
         description: SkyCD revision providing the test projects and runner
         type: string
@@ -19,6 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.plugin-ref }}
           path: plugin
           persist-credentials: false
       - uses: actions/checkout@v7
