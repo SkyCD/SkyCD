@@ -399,7 +399,8 @@ public sealed class AddToListWindowLayoutTests
         Assert.Equal(Assert.IsAssignableFrom<ISolidColorBrush>(message.Foreground).Color,
             Assert.IsAssignableFrom<ISolidColorBrush>(host.BorderBrush).Color);
         var messageBounds = BoundsRelativeTo(message, fixture.Root);
-        Assert.True(messageBounds.Bottom <= hostBounds.Top + 1);
+        var calloutBounds = BoundsRelativeTo(Assert.IsType<Border>(message.Parent), fixture.Root);
+        Assert.Equal(4, hostBounds.Top - calloutBounds.Bottom, 1);
         Assert.True(messageBounds.Left >= hostBounds.Left);
         Assert.True(messageBounds.Right <= hostBounds.Right);
         Assert.Equal(hostBounds, BoundsRelativeTo(host, fixture.Root));

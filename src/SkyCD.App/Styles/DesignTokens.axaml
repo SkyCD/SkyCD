@@ -241,7 +241,7 @@
     <!-- Type scale: caption/small, secondary, body, subtitle, title, window title. -->
     <x:Double x:Key="SkyValidationMessageHeight">34</x:Double>
     <x:Double x:Key="SkyCompactValidationMessageHeight">16</x:Double>
-    <TranslateTransform x:Key="SkyValidationCalloutOffset" Y="-18" />
+    <TranslateTransform x:Key="SkyValidationCalloutOffset" Y="-22" />
     <x:Double x:Key="SkyFontCaption">11</x:Double>
     <x:Double x:Key="SkyFontSecondary">12</x:Double>
     <x:Double x:Key="SkyFontBody">14</x:Double>
