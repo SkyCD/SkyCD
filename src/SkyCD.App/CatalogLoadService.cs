@@ -10,6 +10,11 @@ namespace SkyCD.App;
 public sealed class CatalogLoadService(FileFormatManager formats)
 {
     public Task<T> LoadAsync<T>(string path, Func<object?, IProgress<int>, T> import,
+        IProgress<int> progress, CancellationToken cancellationToken = default) =>
+        LoadWithFormatAsync(path, (payload, _, stageProgress) => import(payload, stageProgress),
+            progress, cancellationToken);
+
+    internal Task<T> LoadWithFormatAsync<T>(string path, Func<object?, string, IProgress<int>, T> import,
         IProgress<int> progress, CancellationToken cancellationToken = default)
     {
         // Some legacy readers and database/tree operations are synchronous. Keep
@@ -45,7 +50,7 @@ public sealed class CatalogLoadService(FileFormatManager formats)
                 readProgress.Report(100);
                 cancellationToken.ThrowIfCancellationRequested();
                 var importProgress = new StageProgress(progress, 50, 100);
-                var catalog = import(result.Payload, importProgress);
+                var catalog = import(result.Payload, format.FormatId, importProgress);
                 importProgress.Report(100);
                 return catalog;
             }

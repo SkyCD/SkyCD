@@ -12,6 +12,7 @@ using SkyCD.Documents.Enum;
 using SkyCD.Formatting;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.UI.Localization;
 
@@ -232,7 +233,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
             CustomProperties.Add(new CustomPropertyItemViewModel
             {
                 Name = name,
-                DefaultValue = key is null ? property.DefaultValue : Convert.ToString(sourceProperties[key], CultureInfo.CurrentCulture) ?? string.Empty
+                DefaultValue = key is null ? property.DefaultValue : CatalogPropertyText.Format(sourceProperties[key], CultureInfo.CurrentCulture)
             });
         }
         OnPropertyChanged(nameof(HasCustomProperties));
@@ -250,7 +251,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
             }
 
             if (!sourceProperties.TryGetValue(property.Name, out var original) ||
-                property.DefaultValue != (Convert.ToString(original, CultureInfo.CurrentCulture) ?? string.Empty))
+                property.DefaultValue != CatalogPropertyText.Format(original, CultureInfo.CurrentCulture))
             {
                 result[property.Name] = property.DefaultValue;
             }
@@ -510,7 +511,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
             return (dateValue.Kind == DateTimeKind.Utc ? dateValue.ToLocalTime() : dateValue).ToString("G", culture);
         }
 
-        var text = value.ToString();
+        var text = CatalogPropertyText.Format(value);
         if (string.IsNullOrWhiteSpace(text))
         {
             return unknownText;

@@ -1,5 +1,7 @@
 ui.QuestionDetails: "Details"
 ui.PluginImportWarnings: "Some plugin import warnings: {0}"
+ui.NativeJsonPropertiesImportedAsText: "JSON property values imported as text to preserve their original contents: {0}."
+ui.DuplicateNativeJsonProperty: "The JSON catalog contains more than one property named '{0}' in the same entry."
 ui.Close: "Close"
 ui.Adding: "Adding"
 ui.ServerLogin: "Server login"

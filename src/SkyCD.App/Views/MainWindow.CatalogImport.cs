@@ -20,11 +20,21 @@ namespace SkyCD.App.Views;
 
 public partial class MainWindow
 {
-    private static IReadOnlyList<CatalogDocument> ExtractCatalogEntries(object? payload)
+    private static IReadOnlyList<CatalogDocument> ExtractCatalogEntries(object? payload) =>
+        ExtractCatalogEntriesCore(payload, nativeJsonPropertyFallback: null);
+
+    internal static IReadOnlyList<CatalogDocument> ExtractCatalogEntriesForFormat(
+        object? payload, string formatId, Action reportPropertyFallback) =>
+        formatId.Equals("skycd-json", StringComparison.OrdinalIgnoreCase)
+            ? ExtractCatalogEntriesCore(payload, reportPropertyFallback)
+            : ExtractCatalogEntries(payload);
+
+    private static IReadOnlyList<CatalogDocument> ExtractCatalogEntriesCore(
+        object? payload, Action? nativeJsonPropertyFallback)
     {
         if (TryExtractRows(payload, out var rows))
         {
-            return BuildEntriesFromRows(rows);
+            return BuildEntriesFromRows(rows, nativeJsonPropertyFallback);
         }
 
         if (TryExtractPathEntries(payload, out var pathEntries))
@@ -180,7 +190,8 @@ public partial class MainWindow
         return new PathEntry(normalizedPath, size, isHttps, isHttps ? uri!.Host : null, isDirectory, icon);
     }
 
-    private static IReadOnlyList<CatalogDocument> BuildEntriesFromRows(IReadOnlyList<Dictionary<string, object?>> rows)
+    private static IReadOnlyList<CatalogDocument> BuildEntriesFromRows(
+        IReadOnlyList<Dictionary<string, object?>> rows, Action? nativeJsonPropertyFallback)
     {
         if (rows.Any(IsHistoricalAscdRow))
         {
@@ -195,7 +206,7 @@ public partial class MainWindow
                 ReadString(row, "icon", "Icon"))).ToArray());
         }
 
-        return BuildStructuredEntries(rows);
+        return BuildStructuredEntries(rows, nativeJsonPropertyFallback);
     }
 
     private static bool IsHistoricalAscdRow(Dictionary<string, object?> row) =>
@@ -432,7 +443,8 @@ public partial class MainWindow
             kind.Equals("networkfolder", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static IReadOnlyList<CatalogDocument> BuildStructuredEntries(IReadOnlyList<Dictionary<string, object?>> rows)
+    private static IReadOnlyList<CatalogDocument> BuildStructuredEntries(
+        IReadOnlyList<Dictionary<string, object?>> rows, Action? nativeJsonPropertyFallback = null)
     {
         var accepted = new List<(Dictionary<string, object?> Row, string Id, string Name, string? ParentId)>(rows.Count);
         var ids = new HashSet<string>(StringComparer.Ordinal);
@@ -505,11 +517,11 @@ public partial class MainWindow
             var hasHistoricalProperties = false;
             if (row.TryGetValue("properties", out var rawProps) && rawProps is not null)
             {
-                hasHistoricalProperties = CopyProperties(properties, rawProps);
+                hasHistoricalProperties = CopyProperties(properties, rawProps, nativeJsonPropertyFallback);
             }
             else if (row.TryGetValue("Properties", out rawProps) && rawProps is not null)
             {
-                hasHistoricalProperties = CopyProperties(properties, rawProps);
+                hasHistoricalProperties = CopyProperties(properties, rawProps, nativeJsonPropertyFallback);
             }
 
             if (!string.IsNullOrWhiteSpace(status) &&
@@ -542,11 +554,39 @@ public partial class MainWindow
         return results;
     }
 
-    private static bool CopyProperties(SkyCD.Documents.Collections.PropertiesCollection target, object rawProps)
+    private static bool CopyProperties(
+        SkyCD.Documents.Collections.PropertiesCollection target, object rawProps, Action? nativeJsonPropertyFallback = null)
     {
         if (rawProps is JsonElement { ValueKind: JsonValueKind.String } text)
         {
             rawProps = text.GetString() ?? string.Empty;
+        }
+
+        if (rawProps is JsonElement { ValueKind: JsonValueKind.Object } nativeJson &&
+            nativeJsonPropertyFallback is not null)
+        {
+            // The PropertiesCollection uses the current culture. Save snapshots also compare names
+            // with OrdinalIgnoreCase, so reject collisions in either representation.
+            var savePropertyNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var prop in nativeJson.EnumerateObject())
+            {
+                if (target.ContainsKey(prop.Name) || !savePropertyNames.Add(prop.Name))
+                {
+                    throw new DuplicateNativeJsonPropertyException(prop.Name);
+                }
+
+                if (NativeJsonPropertyValue.TryRead(prop.Value, out var value))
+                {
+                    target[prop.Name] = value;
+                }
+                else
+                {
+                    target[prop.Name] = prop.Value.GetRawText();
+                    nativeJsonPropertyFallback();
+                }
+            }
+
+            return false;
         }
 
         if (rawProps is JsonElement json && json.ValueKind == JsonValueKind.Object)
