@@ -19,7 +19,9 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using SkyCD.App;
 using SkyCD.App.PluginHost;
+using SkyCD.App.Views;
 using SkyCD.Plugin.Feature.Split;
 using SkyCD.Plugin.Feature.Split.Exceptions;
 using SkyCD.Plugin.Feature.Split.Localization;
@@ -90,6 +92,64 @@ public sealed class SplitWindowTests
         finally
         {
             window.Close();
+            localization.SetCulture(previousCulture);
+            localization.Unregister(localizationNamespace);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en", false)]
+    [InlineData("lt", false)]
+    [InlineData("en", true)]
+    [InlineData("lt", true)]
+    public void SaveAsAndSplitPresentOlderReaderAdvisoriesWithoutClaimingTheWriterDropsData(
+        string cultureName, bool includeActualLoss)
+    {
+        const string localizationNamespace = "plugins.SkyCD.Plugin.Feature.Split";
+        const string format = "Example format";
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        localization.Register(localizationNamespace, new SplitPlugin());
+        try
+        {
+            localization.SetCulture(CultureInfo.GetCultureInfo(cultureName));
+            var items = new List<FileFormatDataLossItem>
+            {
+                new(FileFormatDataLossCategories.Entries, "propertyNameOlderReaderCompatibility", 2),
+                new(FileFormatDataLossCategories.Entries, "propertyNameOlderReaderCompatibilityUnchecked", 3)
+            };
+            if (includeActualLoss)
+            {
+                items.Add(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.Status, 4));
+            }
+
+            var save = MainWindow.BuildSaveDataLossQuestion(new CatalogSavePreview(format, items));
+            var split = SplitPlugin.BuildDataLossQuestion(new SplitDataLossPreview(format, items, 1));
+            var intro = cultureName == "lt"
+                ? "Prieš tęsdami peržiūrėkite formato „Example format“ įspėjimus."
+                : "Review the warnings for Example format before continuing.";
+            Assert.Equal(cultureName == "lt" ? "Peržiūrėkite įrašymo įspėjimus" : "Review Save As warnings", save.Title);
+            Assert.Equal(intro, save.Question);
+            Assert.EndsWith(intro, split.Question);
+            Assert.Contains(cultureName == "lt" ? "Atidarius dalį atskirai" : "opened independently", split.Question);
+
+            foreach (var request in new[] { save, split })
+            {
+                var dialog = new QuestionDialog(request);
+                Assert.Equal(request.Question, dialog.FindControl<TextBlock>("QuestionText")!.Text);
+                Assert.Equal(QuestionButtons.SaveAnywayCancel, request.Buttons);
+                var details = dialog.FindControl<ItemsControl>("DetailsList")!.Items.Cast<string>().ToArray();
+                Assert.Equal(includeActualLoss ? 3 : 2, details.Length);
+                Assert.Contains(cultureName == "lt" ? "gali sujungti" : "may merge", details[0]);
+                Assert.Contains(cultureName == "lt" ? "Nepavyko iki galo įvertinti" : "could not be fully assessed", details[1]);
+                if (includeActualLoss)
+                {
+                    Assert.Contains(cultureName == "lt" ? "Elementų būsenos" : "Item statuses", details[2]);
+                }
+            }
+        }
+        finally
+        {
             localization.SetCulture(previousCulture);
             localization.Unregister(localizationNamespace);
         }

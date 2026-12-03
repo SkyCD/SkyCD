@@ -28,6 +28,18 @@ namespace SkyCD.App.Views;
 
 public partial class MainWindow
 {
+    internal static QuestionRequest BuildSaveDataLossQuestion(CatalogSavePreview preview)
+    {
+        var localization = LocalizationService.Current;
+        var hasCompatibilityAdvisory = CatalogDataLossText.HasCompatibilityAdvisory(preview.Items);
+        return new QuestionRequest(
+            localization.Get(hasCompatibilityAdvisory ? UiKeys.SaveWarningTitle : UiKeys.SaveDataLoss),
+            localization.Format(hasCompatibilityAdvisory ? UiKeys.FormatWarningIntro : UiKeys.SaveDataLossIntro,
+                preview.FormatDisplayName),
+            QuestionButtons.SaveAnywayCancel,
+            CatalogDataLossText.BuildLines(preview.Items));
+    }
+
     internal static QuestionRequest BuildSaveErrorRequest(Exception failure)
     {
         var localization = LocalizationService.Current;
@@ -203,7 +215,8 @@ public partial class MainWindow
             {
                 vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalogPluginReadError, ex.Message);
             }
-            catch (DuplicateNativeJsonPropertyException ex)
+            catch (Exception ex) when (ex is DuplicateNativeJsonPropertyException or DuplicateNativeJsonPathException
+                or UnrepresentableNativeJsonPathException)
             {
                 await QuestionDialog.AskAsync(window, new QuestionRequest(
                     LocalizationService.Current.Get(TextKeys.OpenCatalog), ex.Message, QuestionButtons.Ok));
@@ -263,8 +276,7 @@ public partial class MainWindow
                     vm.GetAllCatalogEntries(),
                     scopeItems,
                     saveAs
-                        ? preview => ConfirmSaveDataLossAsync(window, preview.FormatDisplayName,
-                            CatalogDataLossText.BuildLines(preview.Items))
+                        ? preview => ConfirmSaveDataLossAsync(window, preview)
                         : null,
                     retryElevatedOnAccessDenied: true,
                     selectedFormatId: selectedFormatId,
@@ -373,15 +385,9 @@ public partial class MainWindow
             }
         }
 
-        private static async Task<bool> ConfirmSaveDataLossAsync(
-            Window owner, string formatDisplayName, IReadOnlyList<string> details)
+        private static async Task<bool> ConfirmSaveDataLossAsync(Window owner, CatalogSavePreview preview)
         {
-            var localization = LocalizationService.Current;
-            var result = await QuestionDialog.AskAsync(owner, new QuestionRequest(
-                localization.Get(UiKeys.SaveDataLoss),
-                localization.Format(UiKeys.SaveDataLossIntro, formatDisplayName),
-                QuestionButtons.SaveAnywayCancel,
-                details));
+            var result = await QuestionDialog.AskAsync(owner, BuildSaveDataLossQuestion(preview));
             return result == QuestionResult.Save;
         }
 

@@ -24,6 +24,8 @@ public sealed class JsonCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
             CanRead: true,
             CanWrite: true);
 
+    public int ExactPropertyNamesVersion => 1;
+
     public bool PreservesCatalogScope => false;
 
     public FileFormatDataLossAssessment AssessDataLoss(FileFormatDataLossRequest request) =>

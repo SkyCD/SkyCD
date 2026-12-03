@@ -14,6 +14,7 @@ using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.FileFormats;
+using SkyCD.UI.Localization;
 using SkyCD.Presentation.Catalog;
 
 namespace SkyCD.App.Views;
@@ -193,9 +194,30 @@ public partial class MainWindow
     private static IReadOnlyList<CatalogDocument> BuildEntriesFromRows(
         IReadOnlyList<Dictionary<string, object?>> rows, Action? nativeJsonPropertyFallback)
     {
+        if (nativeJsonPropertyFallback is not null &&
+            rows.Any(row => !string.IsNullOrWhiteSpace(ReadString(row, "fullPath"))))
+        {
+            try
+            {
+                return BuildPathBearingEntries(rows, nativeJsonPropertyFallback);
+            }
+            catch (DuplicateHistoricalAscdPathException exception)
+            {
+                throw new DuplicateNativeJsonPathException(exception.EntryPath);
+            }
+            catch (InvalidHistoricalAscdPathException exception)
+            {
+                throw new UnrepresentableNativeJsonPathException(exception.EntryPath, UiKeys.NativeJsonInvalidPath);
+            }
+            catch (InvalidHistoricalAscdParentException exception)
+            {
+                throw new UnrepresentableNativeJsonPathException(exception.EntryId, UiKeys.NativeJsonInvalidParent);
+            }
+        }
+
         if (rows.Any(IsHistoricalAscdRow))
         {
-            return BuildHistoricalAscdEntries(rows);
+            return BuildPathBearingEntries(rows, nativeJsonPropertyFallback: null);
         }
 
         if (rows.Count > 0 && rows.All(row => !string.IsNullOrWhiteSpace(ReadString(row, "fullPath"))))
@@ -212,12 +234,16 @@ public partial class MainWindow
     private static bool IsHistoricalAscdRow(Dictionary<string, object?> row) =>
         LegacyAscdPropertyValueCodec.IsHistoricalPropertiesMarkup(ReadString(row, "properties"));
 
-    private static IReadOnlyList<CatalogDocument> BuildHistoricalAscdEntries(
-        IReadOnlyList<Dictionary<string, object?>> rows)
+    private static IReadOnlyList<CatalogDocument> BuildPathBearingEntries(
+        IReadOnlyList<Dictionary<string, object?>> rows, Action? nativeJsonPropertyFallback)
     {
         var structured = new List<Dictionary<string, object?>>();
         var paths = new List<PathEntry>();
         var anchors = new List<PathEntry>();
+        var nativeJson = nativeJsonPropertyFallback is not null;
+        PathEntry ProjectPath(string path, long size, bool directory, string? icon) =>
+            nativeJson ? new PathEntry(path, size, false, null, directory, icon) : CreatePathEntry(path, size, directory, icon);
+
         var allHavePaths = rows.All(row => !string.IsNullOrWhiteSpace(ReadString(row, "fullPath")));
         foreach (var row in rows)
         {
@@ -244,7 +270,7 @@ public partial class MainWindow
                     structured.Add(row);
                 }
 
-                anchors.Add(CreatePathEntry(path, 0L, IsHistoricalAscdDirectory(row), icon: null) with
+                anchors.Add(ProjectPath(path, 0L, IsPathDirectory(row), icon: null) with
                 {
                     SourceId = sourceId,
                     Properties = new PropertiesCollection()
@@ -255,12 +281,6 @@ public partial class MainWindow
             if (string.IsNullOrWhiteSpace(path))
             {
                 throw new InvalidHistoricalAscdPathException(path);
-            }
-
-            var properties = new PropertiesCollection();
-            if (row.TryGetValue("properties", out var raw) && raw is not null)
-            {
-                CopyProperties(properties, raw);
             }
 
             var size = ReadLong(row, "size", "sizeBytes");
@@ -274,14 +294,11 @@ public partial class MainWindow
             }
             else
             {
-                entry = CreatePathEntry(path, size, IsHistoricalAscdDirectory(row), icon);
+                entry = ProjectPath(path, size, IsPathDirectory(row), icon);
             }
 
             var status = ReadString(row, "status", "statusName");
-            if (!string.IsNullOrEmpty(status) && !properties.ContainsKey("StatusName"))
-            {
-                properties["StatusName"] = status;
-            }
+            var properties = ReadRowProperties(row, status, icon, nativeJsonPropertyFallback);
 
             var sourceParentId = ReadString(row, "parentId");
             paths.Add(entry with
@@ -294,14 +311,14 @@ public partial class MainWindow
             });
         }
 
-        var entries = BuildStructuredEntries(structured).ToDictionary(document => document.Id, StringComparer.Ordinal);
+        var entries = BuildStructuredEntries(structured, nativeJsonPropertyFallback).ToDictionary(document => document.Id, StringComparer.Ordinal);
         var retainedIds = entries.Keys.ToHashSet(StringComparer.Ordinal);
         if (paths.Count > 0)
         {
             var matchedAnchorIds = new HashSet<string>(StringComparer.Ordinal);
             var pathTerminalParents = new Dictionary<string, string?>(StringComparer.Ordinal);
             var projectedIds = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var document in BuildEntriesFromPaths(paths, pathTerminalParents, anchors, matchedAnchorIds))
+            foreach (var document in BuildEntriesFromPaths(paths, pathTerminalParents, anchors, matchedAnchorIds, nativeJson))
             {
                 if (!projectedIds.Add(document.Id))
                 {
@@ -435,7 +452,7 @@ public partial class MainWindow
         }
     }
 
-    private static bool IsHistoricalAscdDirectory(Dictionary<string, object?> row)
+    private static bool IsPathDirectory(Dictionary<string, object?> row)
     {
         var kind = ReadString(row, "kind", "type");
         return kind.Equals("folder", StringComparison.OrdinalIgnoreCase) ||
@@ -444,7 +461,7 @@ public partial class MainWindow
     }
 
     private static IReadOnlyList<CatalogDocument> BuildStructuredEntries(
-        IReadOnlyList<Dictionary<string, object?>> rows, Action? nativeJsonPropertyFallback = null)
+        IReadOnlyList<Dictionary<string, object?>> rows, Action? nativeJsonPropertyFallback)
     {
         var accepted = new List<(Dictionary<string, object?> Row, string Id, string Name, string? ParentId)>(rows.Count);
         var ids = new HashSet<string>(StringComparer.Ordinal);
@@ -513,27 +530,7 @@ public partial class MainWindow
                 icon = ReadString(row, "Icon");
             }
 
-            var properties = new SkyCD.Documents.Collections.PropertiesCollection();
-            var hasHistoricalProperties = false;
-            if (row.TryGetValue("properties", out var rawProps) && rawProps is not null)
-            {
-                hasHistoricalProperties = CopyProperties(properties, rawProps, nativeJsonPropertyFallback);
-            }
-            else if (row.TryGetValue("Properties", out rawProps) && rawProps is not null)
-            {
-                hasHistoricalProperties = CopyProperties(properties, rawProps, nativeJsonPropertyFallback);
-            }
-
-            if (!string.IsNullOrWhiteSpace(status) &&
-                (!hasHistoricalProperties || !properties.ContainsKey("StatusName")))
-            {
-                properties["StatusName"] = status;
-            }
-
-            if (!string.IsNullOrWhiteSpace(icon) && !properties.ContainsKey("Icon"))
-            {
-                properties["Icon"] = icon;
-            }
+            var properties = ReadRowProperties(row, status, icon, nativeJsonPropertyFallback);
 
             results.Add(new CatalogDocument
             {
@@ -554,8 +551,57 @@ public partial class MainWindow
         return results;
     }
 
-    private static bool CopyProperties(
-        SkyCD.Documents.Collections.PropertiesCollection target, object rawProps, Action? nativeJsonPropertyFallback = null)
+    private static PropertiesCollection ReadRowProperties(
+        IReadOnlyDictionary<string, object?> row, string status, string icon, Action? nativeJsonPropertyFallback)
+    {
+        if (!row.TryGetValue("properties", out var rawProps) || rawProps is null)
+        {
+            row.TryGetValue("Properties", out rawProps);
+        }
+
+        var properties = rawProps is not null
+            ? ReadPropertyBag(new PropertiesCollection(), rawProps, nativeJsonPropertyFallback)
+            : new PropertiesCollection();
+        var xml = rawProps is JsonElement { ValueKind: JsonValueKind.String } text ? text.GetString() : rawProps as string;
+        if (nativeJsonPropertyFallback is not null ||
+            xml?.TrimStart().StartsWith("<properties", StringComparison.Ordinal) == true)
+        {
+            if (string.IsNullOrWhiteSpace(status) && string.IsNullOrWhiteSpace(icon))
+            {
+                return properties;
+            }
+
+            // Wrapper metadata supplies defaults. Stage it ordinally so any distinct custom
+            // aliases survive and an explicit canonical property keeps its own value.
+            var exact = new Dictionary<string, object?>(properties, StringComparer.Ordinal);
+            if (!string.IsNullOrWhiteSpace(status))
+            {
+                exact.TryAdd("StatusName", status);
+            }
+
+            if (!string.IsNullOrWhiteSpace(icon))
+            {
+                exact.TryAdd("Icon", icon);
+            }
+
+            return new PropertiesCollection(exact);
+        }
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            properties["StatusName"] = status;
+        }
+
+        if (!string.IsNullOrWhiteSpace(icon) && !properties.ContainsKey("Icon"))
+        {
+            properties["Icon"] = icon;
+        }
+
+        return properties;
+    }
+
+    private static SkyCD.Documents.Collections.PropertiesCollection ReadPropertyBag(
+        SkyCD.Documents.Collections.PropertiesCollection target, object rawProps, Action? nativeJsonPropertyFallback)
     {
         if (rawProps is JsonElement { ValueKind: JsonValueKind.String } text)
         {
@@ -565,28 +611,26 @@ public partial class MainWindow
         if (rawProps is JsonElement { ValueKind: JsonValueKind.Object } nativeJson &&
             nativeJsonPropertyFallback is not null)
         {
-            // The PropertiesCollection uses the current culture. Save snapshots also compare names
-            // with OrdinalIgnoreCase, so reject collisions in either representation.
-            var savePropertyNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var exact = new Dictionary<string, object?>(StringComparer.Ordinal);
             foreach (var prop in nativeJson.EnumerateObject())
             {
-                if (target.ContainsKey(prop.Name) || !savePropertyNames.Add(prop.Name))
+                if (exact.ContainsKey(prop.Name))
                 {
                     throw new DuplicateNativeJsonPropertyException(prop.Name);
                 }
 
                 if (NativeJsonPropertyValue.TryRead(prop.Value, out var value))
                 {
-                    target[prop.Name] = value;
+                    exact.Add(prop.Name, value);
                 }
                 else
                 {
-                    target[prop.Name] = prop.Value.GetRawText();
+                    exact.Add(prop.Name, prop.Value.GetRawText());
                     nativeJsonPropertyFallback();
                 }
             }
 
-            return false;
+            return new SkyCD.Documents.Collections.PropertiesCollection(exact);
         }
 
         if (rawProps is JsonElement json && json.ValueKind == JsonValueKind.Object)
@@ -625,38 +669,40 @@ public partial class MainWindow
                 var root = XElement.Load(reader);
                 if (root.Name != "properties")
                 {
-                    return false;
+                    return target;
                 }
 
-                var historicalNames = (string?)root.Attribute(LegacyAscdPropertyValueCodec.HistoricalJsonObjectAttribute) == "1"
-                    ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-                    : null;
+                var exact = new Dictionary<string, object?>(StringComparer.Ordinal);
+                var historical = (string?)root.Attribute(LegacyAscdPropertyValueCodec.HistoricalJsonObjectAttribute) == "1";
+                var saveNames = historical ? new HashSet<string>(StringComparer.OrdinalIgnoreCase) : null;
+                var storedNames = historical ? new HashSet<string>(StringComparer.CurrentCultureIgnoreCase) : null;
                 foreach (var property in root.Elements("property"))
                 {
                     if ((string?)property.Attribute("name") is { Length: > 0 } name &&
                         (string?)property.Attribute("value") is { } value)
                     {
-                        if (historicalNames is not null && (target.ContainsKey(name) || !historicalNames.Add(name)))
+                        if (historical && (!saveNames!.Add(name) || !storedNames!.Add(name)))
                         {
                             throw new UnsupportedHistoricalAscdPropertyException(name);
                         }
 
-                        target[name] = LegacyAscdPropertyValueCodec.ReadProperty(property, value);
+                        exact[name] = LegacyAscdPropertyValueCodec.ReadProperty(property, value);
                     }
                 }
-                return historicalNames is not null;
+
+                return new SkyCD.Documents.Collections.PropertiesCollection(exact);
             }
             catch (XmlException)
             {
                 // Older catalogs may contain opaque or malformed optional property data.
             }
         }
-
-        return false;
+        return target;
     }
 
     private static IReadOnlyList<CatalogDocument> BuildEntriesFromPaths(IReadOnlyList<PathEntry> pathEntries,
-        IDictionary<string, string?>? ownedParents = null, IReadOnlyList<PathEntry>? anchors = null, ISet<string>? matchedAnchorIds = null)
+        IDictionary<string, string?>? ownedParents = null, IReadOnlyList<PathEntry>? anchors = null,
+        ISet<string>? matchedAnchorIds = null, bool nativeJson = false)
     {
         var entries = new Dictionary<string, CatalogDocument>(StringComparer.Ordinal);
         var rootId = "library";
@@ -718,6 +764,13 @@ public partial class MainWindow
                     {
                         isOwnedTerminal = RegisterHistoricalPathTerminal(ownedTerminals, id, pathEntry);
                     }
+                }
+
+                if (nativeJson && entries.TryGetValue(id, out var existingNode) &&
+                    ((i < parts.Length - 1 && existingNode.Type == CatalogDocumentType.File) ||
+                     (isOwnedTerminal && isFile && existingNode.Type != CatalogDocumentType.File)))
+                {
+                    throw new UnrepresentableNativeJsonPathException(pathEntry.Path, UiKeys.NativeJsonFilePathConflict);
                 }
 
                 if (!isOwnedTerminal && entries.ContainsKey(id))

@@ -37,6 +37,31 @@ namespace SkyCD.App.Tests;
 public sealed class CatalogImportTests
 {
     [Theory]
+    [InlineData(false, null, "uppercase")]
+    [InlineData(true, null, "uppercase")]
+    [InlineData(true, "lowercase", "lowercase")]
+    public void StructuredProviderRowsUseUppercasePropertiesWhenLowercaseIsMissingOrNull(
+        bool includeLowercaseWrapper, string? lowercaseValue, string expected)
+    {
+        var row = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["id"] = "entry",
+            ["name"] = "report.txt",
+            ["Properties"] = new Dictionary<string, object?> { ["Source"] = "uppercase" }
+        };
+        if (includeLowercaseWrapper)
+        {
+            row["properties"] = lowercaseValue is null
+                ? null
+                : new Dictionary<string, object?> { ["Source"] = lowercaseValue };
+        }
+
+        var imported = Assert.Single(Extract(new[] { row }));
+
+        Assert.Equal(expected, imported.Properties["Source"]);
+    }
+
+    [Theory]
     [InlineData("skycd-json", ".json")]
     [InlineData("legacy-ascd", ".ascd")]
     public async Task StructuredSplitReopensWhitespaceOnlyFolderAndFileIntoFreshCatalog(

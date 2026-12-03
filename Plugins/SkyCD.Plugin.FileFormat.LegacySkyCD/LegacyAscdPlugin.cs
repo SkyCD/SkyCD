@@ -30,6 +30,8 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             CanRead: true,
             CanWrite: true);
 
+    public int ExactPropertyNamesVersion => 1;
+
     public bool PreservesCatalogScope => false;
 
     public FileFormatDataLossAssessment AssessDataLoss(FileFormatDataLossRequest request) =>

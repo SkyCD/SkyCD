@@ -538,8 +538,12 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         return result;
     }
 
-    /// <summary>Returns the capability selected by the same format-ID lookup used for writes.</summary>
+    /// <summary>Returns the provider selected by format identifier.</summary>
     public IFileFormatPluginCapability GetWriterForFormat(string formatId) => ResolveHandler(formatId, fileName: null);
+
+    /// <summary>Returns the provider selected by the same format and filename lookup as a write.</summary>
+    public IFileFormatPluginCapability GetWriterForFormat(string formatId, string? fileName) =>
+        ResolveHandler(formatId, fileName);
 
     private IFileFormatPluginCapability ResolveHandler(string? formatId, string? fileName, Stream? contentStream = null)
     {
