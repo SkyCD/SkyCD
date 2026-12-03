@@ -75,6 +75,7 @@ Spacing, typography and control metrics come from
 - Dense legacy-parity dialogs use `Classes="compact"` instead of per-window font blocks.
 - Colors use theme brushes, not hex values.
 - Run `tools/scripts/ci/check-design-tokens.ps1` before committing UI changes.
+- After a UI redesign, capture a screenshot of the running interface and include it in the final chat response.
 
 ## Build, Test, and PR Validation
 - Restore: `dotnet restore SkyCD.slnx`
