@@ -8,6 +8,15 @@
         "resolved": "3.0.0-alpha.7",
         "contentHash": "1U6GegqVvMiSeFYNuVkc9AuNas342l3KvxQZl81oKeiteAu4NZDZHilQFfBuCvhRiQ0gwX/nd3hwiZkj2hqsNQ=="
       },
+      "Vanara.PInvoke.Mpr": {
+        "type": "Direct",
+        "requested": "[5.0.8, )",
+        "resolved": "5.0.8",
+        "contentHash": "raseePquy+/9/tcWJXNoBVkZOhbjyN77S+h+eov2LTasA0JoHmYqV0BbO5IIoZtOuBfcNNr0QqIupA51xZ5yIw==",
+        "dependencies": {
+          "Vanara.Core": "5.0.8"
+        }
+      },
       "Ace4896.DBus.Services.Secrets": {
         "type": "Transitive",
         "resolved": "1.6.0",
@@ -768,6 +777,11 @@
         "type": "Transitive",
         "resolved": "0.95.2",
         "contentHash": "4zlJSYYZGCKnF5xE1L5VEm5YsfjLTz5jlWBgvBxHA7yk8Lnys/6WWpeD+CWmNm4QmawR+x0xIbGGZNcMxcy8nQ=="
+      },
+      "Vanara.Core": {
+        "type": "Transitive",
+        "resolved": "5.0.8",
+        "contentHash": "o7BEq3KuLK1J4TVRuaoX7wv0SMoFFwSKglZCpWSYtxPiIYUeQ0JLNyG1/2E4e0J1T5CbzZy56y03S0zO33/9wQ=="
       },
       "YamlDotNet": {
         "type": "Transitive",

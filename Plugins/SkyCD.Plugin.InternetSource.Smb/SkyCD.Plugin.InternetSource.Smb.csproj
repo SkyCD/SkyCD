@@ -10,6 +10,7 @@
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]" />
+        <PackageReference Include="Vanara.PInvoke.Mpr" Version="5.0.8" />
         <ProjectReference Include="../../src/SkyCD.Presentation/SkyCD.Presentation.csproj" />
         <InternalsVisibleTo Include="SkyCD.App.Tests" />
     </ItemGroup>
