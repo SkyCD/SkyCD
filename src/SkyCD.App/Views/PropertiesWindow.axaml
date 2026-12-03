@@ -112,22 +112,18 @@
             <TabItem Header="{i18n:Translate {x:Static i18n:UiKeys.Properties}}" IsVisible="{Binding HasInfoTab}">
                 <cp:PropertiesList x:Name="InfoPropertiesList"
                                    Rows="{Binding InfoRows}"
+                                   KeyDown="OnInfoPropertiesKeyDown"
                                    PropertyHeader="{i18n:Translate {x:Static i18n:UiKeys.Property}}"
                                    ValueHeader="{i18n:Translate {x:Static i18n:UiKeys.Value}}">
                     <!-- The description row shows the unified value with its source annotation and AI actions. -->
                     <cp:PropertiesList.ValueCellTemplate>
                         <DataTemplate x:DataType="cp:PropertiesRow">
                             <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                                <Grid IsVisible="{Binding !IsDescriptionRow}"
-                                      ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                                    <SelectableTextBlock Text="{Binding Value}" TextWrapping="Wrap" />
-                                    <Button Grid.Column="1"
-                                            IsVisible="{Binding IsCopyable}"
-                                            Tag="{Binding Value}"
-                                            Click="OnCopyPropertyClick"
-                                            Content="{i18n:Translate {x:Static i18n:PreviewKeys.CopyValue}}"
-                                            Padding="{DynamicResource SkyControlPaddingTight}" />
-                                </Grid>
+                                <Border IsVisible="{Binding !IsDescriptionRow}"
+                                        Background="Transparent"
+                                        DoubleTapped="OnPropertyValueDoubleTapped">
+                                    <TextBlock Text="{Binding Value}" TextWrapping="Wrap" />
+                                </Border>
                                 <StackPanel Spacing="{DynamicResource SkySpaceXxs}"
                                             IsVisible="{Binding IsDescriptionRow}">
                                     <TextBlock Text="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).Description.DescriptionText}"

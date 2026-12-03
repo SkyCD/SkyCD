@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
@@ -12,6 +13,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Controls.Properties;
+using SkyCD.UI.Localization;
 
 namespace SkyCD.App.Views;
 
@@ -108,27 +110,63 @@ public partial class PropertiesWindow : Window
         }
     }
 
-    private void OnCopyPropertyClick(object? sender, RoutedEventArgs e)
+    private async void OnPropertyValueDoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (sender is Control { Tag: string value })
+        if (sender is not Control { DataContext: PropertiesRow { IsCopyable: true } row } cell)
         {
-            OnCopyTextRequested(value);
+            return;
+        }
+
+        e.Handled = true;
+        if (!await TryCopyTextAsync(row.Value) || !ReferenceEquals(cell.DataContext, row) ||
+            TopLevel.GetTopLevel(cell) is null)
+        {
+            return;
+        }
+
+        // A distinct tooltip per copy prevents an earlier timer from closing newer feedback.
+        var tip = new ToolTip { Content = LocalizationService.Current.Get(TextKeys.Copied2) };
+        ToolTip.SetTip(cell, tip);
+        ToolTip.SetIsOpen(cell, true);
+        DispatcherTimer.RunOnce(() =>
+        {
+            if (ReferenceEquals(ToolTip.GetTip(cell), tip))
+            {
+                ToolTip.SetIsOpen(cell, false);
+                ToolTip.SetTip(cell, null);
+            }
+        }, TimeSpan.FromSeconds(1.5));
+    }
+
+    private async void OnInfoPropertiesKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.C && e.KeyModifiers == (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control) &&
+            InfoPropertiesList.SelectedItem is PropertiesRow { IsCopyable: true, IsDescriptionRow: false } row)
+        {
+            e.Handled = true;
+            await TryCopyTextAsync(row.Value);
         }
     }
 
-    private async void OnCopyTextRequested(string text)
+    private async void OnCopyTextRequested(string text) => await TryCopyTextAsync(text);
+
+    private async Task<bool> TryCopyTextAsync(string text)
     {
-        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
-        if (clipboard is not null && !string.IsNullOrEmpty(text))
+        var clipboard = Clipboard;
+        if (clipboard is null || string.IsNullOrEmpty(text))
         {
-            try
-            {
-                await clipboard.SetTextAsync(text);
-            }
-            catch (Exception)
-            {
-                // The clipboard may be owned by another application.
-            }
+            return false;
+        }
+
+        try
+        {
+            await clipboard.SetTextAsync(text);
+            return true;
+        }
+        catch (Exception)
+        {
+            // The clipboard may be owned by another application.
+            return false;
         }
     }
 

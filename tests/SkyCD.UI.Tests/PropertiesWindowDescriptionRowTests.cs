@@ -1,9 +1,12 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.App.Views;
@@ -113,6 +116,50 @@ public class PropertiesWindowDescriptionRowTests
             Assert.Equal("Stored text from a later read", descriptionRow.Value);
             Assert.Contains("Stored text from a later read",
                 RowTexts(list, viewModel.DescriptionHeader));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task CapturedValue_DoubleClickCopiesAndShowsConfirmation()
+    {
+        const string hash = "0123456789abcdef";
+        var (window, _, list) = ShowProperties(new PropertiesCollection { ["SHA-256"] = hash });
+        try
+        {
+            list.Rows = new[] { new PropertiesRow("SHA-256", hash, IsCopyable: true) };
+            Dispatcher.UIThread.RunJobs();
+
+            var value = Assert.Single(list.GetVisualDescendants().OfType<TextBlock>(),
+                text => text.IsEffectivelyVisible && text.Text == hash);
+            var cell = Assert.IsType<Border>(value.GetVisualParent());
+            var point = value.TranslatePoint(new Point(4, value.Bounds.Height / 2), window)!.Value;
+            var clipboard = Assert.IsAssignableFrom<IClipboard>(window.Clipboard);
+            var previous = await clipboard.TryGetTextAsync();
+            try
+            {
+                await clipboard.SetTextAsync(string.Empty);
+
+                window.MouseDown(point, MouseButton.Left);
+                window.MouseUp(point, MouseButton.Left);
+                Assert.NotEqual(hash, await clipboard.TryGetTextAsync());
+
+                window.MouseDown(point, MouseButton.Left);
+                window.MouseUp(point, MouseButton.Left);
+                Dispatcher.UIThread.RunJobs();
+
+                Assert.Equal(hash, await clipboard.TryGetTextAsync());
+                var tip = Assert.IsType<ToolTip>(ToolTip.GetTip(cell));
+                Assert.Equal(LocalizationService.Current.Get(TextKeys.Copied2), tip.Content);
+                Assert.True(ToolTip.GetIsOpen(cell));
+            }
+            finally
+            {
+                await clipboard.SetTextAsync(previous ?? string.Empty);
+            }
         }
         finally
         {
