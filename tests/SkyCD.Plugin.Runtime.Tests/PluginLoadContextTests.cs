@@ -308,6 +308,13 @@ public sealed class PluginLoadContextTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData("IconPacks.Avalonia")]
+    [InlineData("IconPacks.Avalonia.Core")]
+    [InlineData("IconPacks.Avalonia.Lucide")]
+    public void IconPackAssemblies_AreSharedWithTheHost(string assemblyName) =>
+        Assert.True(PluginLoadContext.IsSharedHostAssembly(assemblyName));
+
     private IRepository<PluginDocument> CreatePluginRepository()
     {
         var databaseManager = new DatabaseManager();

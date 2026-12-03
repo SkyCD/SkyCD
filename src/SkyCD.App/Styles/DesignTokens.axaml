@@ -183,7 +183,6 @@
     <x:Double x:Key="SkyWizardCompactWidth">400</x:Double>
     <x:Double x:Key="SkyWizardBrandIconSize">48</x:Double>
     <x:Double x:Key="SkyWizardButtonMinWidth">90</x:Double>
-    <Thickness x:Key="SkyGenDescLanguageIndentAdjustment">-8,0,0,0</Thickness>
 
     <!--
         Fixed alert, status and chrome colors (issue #1206). These stay invariant across
