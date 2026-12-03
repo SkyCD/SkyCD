@@ -465,6 +465,8 @@ public sealed class SplitLegacyPathCaseCollisionTests
                     PartSize = size,
                     FileNamePattern = "part {n}" + extension
                 };
+                viewModel.NextCommand.Execute(null);
+                viewModel.NextCommand.Execute(null);
                 await viewModel.SplitCommand.ExecuteAsync(null);
 
                 Assert.Equal(expected, viewModel.ErrorText);

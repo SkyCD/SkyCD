@@ -19,7 +19,12 @@ keeps the entry disabled, exactly as it does for Save As. After a plugin refresh
 disabling or removing the plugin in Options — the entry disappears; re-enabling it brings the entry
 back.
 
-## What the dialog asks
+## What the wizard asks
+
+The welcome page shows the current catalog and its entry count. Set the limits on the next page,
+then choose the destination and select **Split**. The progress page shows preparation and writing
+activity. The results page reports generated files, missing planned files when the total is known,
+and any errors. Select **Back** from a failed or cancelled run to adjust the output and retry.
 
 The dialog collects the output folder (the source folder by default), the part file name pattern,
 the maximum entries per part and an optional maximum part size as a secondary cap. It also asks for
@@ -44,10 +49,9 @@ them as the same name. An accepted write keeps the first original name and value
 stores properties. The collision warning is listed separately from any losses reported by the format. An
 existing file with a target part name stops the split before anything is written. Parts are staged
 beside their target name and published with a rename, and progress is reported per part in the
-host-owned window. Cancelling, declining the data-loss confirmation, or a failure halfway through
-deletes every part written by that run, so the output folder never keeps a part that looks like a
-finished split. The source catalog is only read: the entry list, the entry order and the source
-files stay untouched.
+host-owned window. Cancelling, declining the data-loss confirmation, or a write failure removes
+staged files. If publication stops after a part was moved to its final path, the wizard lists that
+part and any temporary files it could not remove. The source catalog is opened for reading only.
 
 ## Layout
 

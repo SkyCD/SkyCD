@@ -117,14 +117,9 @@ public sealed class SplitPlugin : IMenuPluginCapability, ICatalogApiConsumer, IC
 
         await dialogApi.ShowAsync(new HostWindowRequest(
             LocalizationService.Current.Get(SplitKeys.DialogTitle),
-            480,
-            340,
+            560,
+            400,
             () => new SplitEditor { DataContext = viewModel }));
-
-        if (viewModel.OutcomeMessage is { Length: > 0 } outcome)
-        {
-            await NotifyAsync(context, outcome, cancellationToken);
-        }
     }
 
     private async Task<bool> ConfirmDataLossAsync(SplitDataLossPreview preview)

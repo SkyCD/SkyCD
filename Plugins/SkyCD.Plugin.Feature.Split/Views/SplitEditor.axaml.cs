@@ -103,6 +103,7 @@ public partial class SplitEditor : UserControl
         hostWindow = TopLevel.GetTopLevel(this) as Window;
         if (hostWindow is not null)
         {
+            hostWindow.CanResize = false;
             hostWindow.Closing += OnHostWindowClosing;
         }
     }
@@ -131,7 +132,6 @@ public partial class SplitEditor : UserControl
 
         if (boundViewModel is not null)
         {
-            boundViewModel.CloseRequested -= CloseHostWindow;
             boundViewModel.ValidationFailed -= FocusInvalidInput;
             boundViewModel.PropertyChanged -= OnStepChanged;
         }
@@ -139,7 +139,6 @@ public partial class SplitEditor : UserControl
         boundViewModel = DataContext as SplitDialogViewModel;
         if (boundViewModel is not null)
         {
-            boundViewModel.CloseRequested += CloseHostWindow;
             boundViewModel.ValidationFailed += FocusInvalidInput;
             boundViewModel.PropertyChanged += OnStepChanged;
         }
@@ -153,29 +152,22 @@ public partial class SplitEditor : UserControl
             pickerGeneration++;
         }
 
-        if (e.PropertyName == nameof(SplitDialogViewModel.RequiresCleanupAcknowledgment)
-            && boundViewModel is { RequiresCleanupAcknowledgment: true })
-        {
-            Dispatcher.UIThread.Post(() =>
-            {
-                FeedbackScroll.Offset = default;
-                FeedbackMessage.Focus();
-            }, DispatcherPriority.Loaded);
-        }
-
-        if (e.PropertyName == nameof(SplitDialogViewModel.IsOutputStep))
+        if (e.PropertyName == nameof(SplitDialogViewModel.Page))
         {
             PageScroll.Offset = default;
+            FeedbackScroll.Offset = default;
             Dispatcher.UIThread.Post(() =>
             {
-                if (boundViewModel is { IsOutputStep: true })
+                Control target = boundViewModel switch
                 {
-                    FormatPicker.Focus();
-                }
-                else
-                {
-                    EntriesInput.Focus();
-                }
+                    { IsWelcomeStep: true } => WelcomeHeading,
+                    { IsLimitsStep: true } => EntriesInput,
+                    { IsOutputStep: true } => FormatPicker,
+                    { IsProgressStep: true } => ProgressHeading,
+                    { RequiresCleanupAcknowledgment: true } => FeedbackMessage,
+                    _ => SummaryHeading
+                };
+                target.Focus();
             }, DispatcherPriority.Loaded);
         }
     }

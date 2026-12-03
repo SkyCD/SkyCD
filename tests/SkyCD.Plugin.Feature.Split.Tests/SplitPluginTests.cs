@@ -124,8 +124,8 @@ public sealed class SplitPluginTests
 
         var request = Assert.Single(dialogs.Requests);
         Assert.Equal(LocalizationService.Current.Get(SplitKeys.DialogTitle), request.Title);
-        Assert.Equal(480, request.Width);
-        Assert.Equal(340, request.Height);
+        Assert.Equal(560, request.Width);
+        Assert.Equal(400, request.Height);
         Assert.Empty(host.Messages);
     }
 
