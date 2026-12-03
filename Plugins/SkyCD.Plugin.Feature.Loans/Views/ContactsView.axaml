@@ -90,44 +90,6 @@
                                     </Grid>
                                 </StackPanel>
                                 <StackPanel Spacing="{DynamicResource SkySpaceSm}">
-                                    <TextBlock Classes="h2" Text="{i18n:Translate {x:Static loans:LoansKeys.ContactChannels}}" />
-                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                                        <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                                            <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.ContactPhone}}" />
-                                            <TextBox Text="{Binding ContactPhone, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                     AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.ContactPhone}}" />
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="1" Spacing="{DynamicResource SkySpaceXxs}">
-                                            <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.ContactFax}}" />
-                                            <TextBox Text="{Binding ContactFax, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                     AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.ContactFax}}" />
-                                        </StackPanel>
-                                    </Grid>
-                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceMd}">
-                                        <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                                            <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.ContactEmail}}" />
-                                            <TextBox Text="{Binding ContactEmail, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                     AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.ContactEmail}}" />
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="1" Spacing="{DynamicResource SkySpaceXxs}">
-                                            <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.ContactWebPage}}" />
-                                            <TextBox Text="{Binding ContactWebPage, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                     AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.ContactWebPage}}" />
-                                        </StackPanel>
-                                    </Grid>
-                                    <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                                        <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.ContactMessenger}}" />
-                                        <TextBox Text="{Binding ContactMessenger, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                 AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.ContactMessenger}}" />
-                                    </StackPanel>
-                                    <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                                        <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.ContactAddress}}" />
-                                        <TextBox Text="{Binding ContactAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                 AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.ContactAddress}}"
-                                                 AcceptsReturn="True" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </StackPanel>
-                                <StackPanel Spacing="{DynamicResource SkySpaceSm}">
                                     <TextBlock Classes="h2" Text="{i18n:Translate {x:Static loans:LoansKeys.ContactWork}}" />
                                     <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                                         <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
@@ -141,6 +103,40 @@
                                                      AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.ContactPosition}}" />
                                         </StackPanel>
                                     </Grid>
+                                </StackPanel>
+                                <StackPanel Spacing="{DynamicResource SkySpaceSm}">
+                                    <TextBlock Classes="h2" Text="{i18n:Translate {x:Static loans:LoansKeys.ContactChannels}}" />
+                                    <ItemsControl ItemsSource="{Binding ContactMethods}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Spacing="{DynamicResource SkySpaceSm}" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:ContactMethodRowViewModel">
+                                                <Grid ColumnDefinitions="2*,3*,Auto" ColumnSpacing="{DynamicResource SkySpaceXs}">
+                                                    <ComboBox IsEditable="True" ItemsSource="{Binding TypeOptions}"
+                                                              Text="{Binding Type, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                              HorizontalAlignment="Stretch"
+                                                              AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.ContactMethodType}}" />
+                                                    <TextBox Grid.Column="1"
+                                                             Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                             AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.ContactMethodValue}}" />
+                                                    <Button Grid.Column="2" Content="×" Command="{Binding RemoveCommand}"
+                                                            AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.RemoveContactMethod}}"
+                                                            ToolTip.Tip="{i18n:Translate {x:Static loans:LoansKeys.RemoveContactMethod}}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Button Content="{i18n:Translate {x:Static loans:LoansKeys.AddContactMethod}}"
+                                            Command="{Binding AddContactMethodCommand}" />
+                                    <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
+                                        <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.ContactAddress}}" />
+                                        <TextBox Text="{Binding ContactAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                 AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.ContactAddress}}"
+                                                 AcceptsReturn="True" TextWrapping="Wrap" />
+                                    </StackPanel>
                                 </StackPanel>
                                 <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
                                     <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.CommentsLabel}}" />

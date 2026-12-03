@@ -171,12 +171,25 @@ public sealed class OptionsContributedPageLayoutTests
             var row = Assert.IsType<ListBoxItem>(list.ContainerFromIndex(0));
             Assert.Equal(contactName, ControlAutomationPeer.CreatePeerForElement(row).GetName());
             var fields = view.GetVisualDescendants().OfType<TextBox>().ToArray();
-            Assert.Equal(11, fields.Length);
+            Assert.Equal(6, fields.Length);
             Assert.All(fields, field =>
                 Assert.False(string.IsNullOrWhiteSpace(ControlAutomationPeer.CreatePeerForElement(field).GetName())));
             var nameField = Assert.Single(fields, field => field.Text == contactName);
             Assert.Equal(LocalizationService.Current.Get(UiKeys.NameLabel),
                 ControlAutomationPeer.CreatePeerForElement(nameField).GetName());
+
+            contacts.AddContactMethodCommand.Execute(null);
+            contacts.AddContactMethodCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            var methodSelectors = view.GetVisualDescendants().OfType<ComboBox>().ToArray();
+            Assert.Equal(2, methodSelectors.Length);
+            Assert.All(methodSelectors, selector => Assert.True(selector.IsEditable));
+            methodSelectors[0].SelectedItem = "Signal";
+            Assert.Equal("Signal", contacts.ContactMethods[0].Type);
+            methodSelectors[1].Text = "Custom chat";
+            Assert.Equal("Custom chat", contacts.ContactMethods[1].Type);
+            contacts.ContactMethods[0].RemoveCommand.Execute(null);
+            Assert.Single(contacts.ContactMethods);
 
             var tabs = Assert.Single(view.GetVisualDescendants().OfType<TabControl>());
             tabs.SelectedIndex = 1;

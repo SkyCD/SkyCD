@@ -41,6 +41,10 @@ public static class LoansKeys
     public const string ChooseContactHint = Prefix + "ChooseContactHint";
     public const string ContactIdentity = Prefix + "ContactIdentity";
     public const string ContactChannels = Prefix + "ContactChannels";
+    public const string ContactMethodType = Prefix + "ContactMethodType";
+    public const string ContactMethodValue = Prefix + "ContactMethodValue";
+    public const string AddContactMethod = Prefix + "AddContactMethod";
+    public const string RemoveContactMethod = Prefix + "RemoveContactMethod";
     public const string ContactWork = Prefix + "ContactWork";
     public const string ContactDetails = Prefix + "ContactDetails";
     public const string ContactDisplayName = Prefix + "ContactDisplayName";
