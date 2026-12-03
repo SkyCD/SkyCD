@@ -105,10 +105,12 @@ public sealed class XmlCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
         cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            var rows = ResolveRows(request.Payload)
-                .OrderBy(row => ParseSortKey(row, "NodeId"))
-                .ThenBy(row => GetValue(row, "Name"), StringComparer.Ordinal)
-                .ToList();
+            IEnumerable<Dictionary<string, object?>> rows = ResolveRows(request.Payload);
+            if (!request.PreserveInputOrder)
+            {
+                rows = rows.OrderBy(row => ParseSortKey(row, "NodeId"))
+                    .ThenBy(row => GetValue(row, "Name"), StringComparer.Ordinal);
+            }
 
             var settings = new XmlWriterSettings
             {

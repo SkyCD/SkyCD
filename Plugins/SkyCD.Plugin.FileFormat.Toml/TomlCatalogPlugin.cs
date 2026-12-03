@@ -142,9 +142,15 @@ public sealed class TomlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
                 }
             };
 
+            IEnumerable<Dictionary<string, object?>> orderedRows = rows;
+            if (!request.PreserveInputOrder)
+            {
+                orderedRows = rows.OrderBy(
+                    row => row.TryGetValue("nodeId", out var id) ? id?.ToString() : null, StringComparer.Ordinal);
+            }
+
             var array = new TomlTableArray();
-            foreach (var row in rows.OrderBy(row => row.TryGetValue("nodeId", out var id) ? id?.ToString() : null,
-                         StringComparer.Ordinal))
+            foreach (var row in orderedRows)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var nodeTable = new TomlTable();

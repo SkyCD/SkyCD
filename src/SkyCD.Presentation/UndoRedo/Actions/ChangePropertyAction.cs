@@ -1,5 +1,6 @@
 using System.Threading.Tasks;
 using System;
+using System.Linq;
 using SkyCD.Core.UndoRedo;
 using SkyCD.Documents.Repository;
 using SkyCD.Documents;
@@ -14,6 +15,9 @@ namespace SkyCD.Presentation.UndoRedo.Actions
         private readonly string _propertyName;
         private readonly object? _oldValue;
         private readonly object? _newValue;
+        private readonly bool _useExactName;
+        private readonly bool _oldKeyExists;
+        private readonly bool _newKeyExists;
 
         public ChangePropertyAction(
             CatalogDocumentRepository repository,
@@ -30,23 +34,30 @@ namespace SkyCD.Presentation.UndoRedo.Actions
             _newValue = newValue;
         }
 
+        internal ChangePropertyAction(CatalogDocumentRepository repository, string documentId, string propertyName,
+            bool oldKeyExists, object? oldValue, bool newKeyExists, object? newValue)
+            : this(repository, documentId, propertyName, oldValue, newValue)
+        {
+            _useExactName = true;
+            _oldKeyExists = oldKeyExists;
+            _newKeyExists = newKeyExists;
+        }
+
         public override bool CanUndo => true;
         public override bool CanRedo => true;
 
-        public override Task UndoAsync() => ChangePropertyAsync(_newValue, _oldValue);
-        public override Task RedoAsync() => ChangePropertyAsync(_oldValue, _newValue);
+        public override Task UndoAsync() => ChangePropertyAsync(_oldKeyExists, _oldValue);
+        public override Task RedoAsync() => ChangePropertyAsync(_newKeyExists, _newValue);
 
-        private Task ChangePropertyAsync(object? fromValue, object? toValue)
+        private Task ChangePropertyAsync(bool keyExists, object? toValue)
         {
             var doc = _repository.Get(_documentId);
             if (doc is null)
                 return Task.CompletedTask;
 
-            var updatedProperties = new PropertiesCollection(doc.Properties);
-            if (toValue is not null)
-                updatedProperties[_propertyName] = toValue;
-            else
-                updatedProperties.Remove(_propertyName);
+            var updatedProperties = _useExactName
+                ? RestoreExactProperty(doc.Properties, keyExists, toValue)
+                : RestoreProperty(doc.Properties, toValue);
 
             var updatedDoc = new CatalogDocument
             {
@@ -62,6 +73,26 @@ namespace SkyCD.Presentation.UndoRedo.Actions
             };
             _repository.Save(_documentId, updatedDoc);
             return Task.CompletedTask;
+        }
+
+        private PropertiesCollection RestoreExactProperty(PropertiesCollection properties, bool keyExists, object? value)
+        {
+            var exact = properties.ToDictionary(property => property.Key, property => property.Value, StringComparer.Ordinal);
+            if (keyExists)
+                exact[_propertyName] = value;
+            else
+                exact.Remove(_propertyName);
+            return new PropertiesCollection(exact);
+        }
+
+        private PropertiesCollection RestoreProperty(PropertiesCollection properties, object? value)
+        {
+            var copy = new PropertiesCollection(properties);
+            if (value is not null)
+                copy[_propertyName] = value;
+            else
+                copy.Remove(_propertyName);
+            return copy;
         }
     }
 }

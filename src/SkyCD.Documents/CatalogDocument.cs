@@ -34,7 +34,12 @@ public sealed class CatalogDocument
     /// Returns a copy with a different name. The document is immutable, and the resolved location and
     /// feature decoration projections are carried over so a rename does not drop them in the same session.
     /// </summary>
-    public CatalogDocument WithName(string name) => new()
+    public CatalogDocument WithName(string name) => CopyWith(name, new PropertiesCollection(Properties));
+
+    /// <summary>Returns a copy carrying the replacement properties and the current presentation projections.</summary>
+    public CatalogDocument WithProperties(PropertiesCollection properties) => CopyWith(Name, properties);
+
+    private CatalogDocument CopyWith(string name, PropertiesCollection properties) => new()
     {
         Id = Id,
         Name = name,
@@ -44,7 +49,7 @@ public sealed class CatalogDocument
         ChildrenCount = ChildrenCount,
         ContentsState = ContentsState,
         Status = Status,
-        Properties = new PropertiesCollection(Properties),
+        Properties = properties,
         locationName = locationName,
         displayName = displayName,
         badgeText = badgeText,

@@ -300,6 +300,8 @@ public static class UiKeys
     public const string SaveCatalogConfirmation = "core.ui.SaveCatalogConfirmation";
     public const string SaveCollectionConfirmation = "core.ui.SaveCollectionConfirmation";
     public const string SaveDataLoss = "core.ui.SaveDataLoss";
+    public const string SaveWarningTitle = "core.ui.SaveWarningTitle";
+    public const string FormatWarningIntro = "core.ui.FormatWarningIntro";
     public const string SaveDataLossIntro = "core.ui.SaveDataLossIntro";
     public const string SaveDataLossSaveAnyway = "core.ui.SaveDataLossSaveAnyway";
     public const string SaveDataLossDoNotSave = "core.ui.SaveDataLossDoNotSave";
@@ -327,8 +329,11 @@ public static class UiKeys
     public const string DataLossFieldLegacyDirectorySizes = "core.ui.DataLossFieldLegacyDirectorySizes";
     public const string DataLossFieldLegacyPathNames = "core.ui.DataLossFieldLegacyPathNames";
     public const string DataLossFieldStatus = "core.ui.DataLossFieldStatus";
+    public const string DataLossFieldContentsState = "core.ui.DataLossFieldContentsState";
     public const string DataLossFieldProperties = "core.ui.DataLossFieldProperties";
     public const string DataLossFieldPropertyNameCollisions = "core.ui.DataLossFieldPropertyNameCollisions";
+    public const string DataLossFieldPropertyNameOlderReaderCompatibility = "core.ui.DataLossFieldPropertyNameOlderReaderCompatibility";
+    public const string DataLossFieldPropertyNameOlderReaderCompatibilityUnchecked = "core.ui.DataLossFieldPropertyNameOlderReaderCompatibilityUnchecked";
     public const string DataLossFieldProperty = "core.ui.DataLossFieldProperty";
     public const string DataLossVirtualCollections = "core.ui.DataLossVirtualCollections";
     public const string DataLossStatusDefinitions = "core.ui.DataLossStatusDefinitions";
@@ -342,6 +347,11 @@ public static class UiKeys
     public const string PluginImportWarnings = "core.ui.PluginImportWarnings";
     public const string NativeJsonPropertiesImportedAsText = "core.ui.NativeJsonPropertiesImportedAsText";
     public const string DuplicateNativeJsonProperty = "core.ui.DuplicateNativeJsonProperty";
+    public const string DuplicateNativeJsonPath = "core.ui.DuplicateNativeJsonPath";
+    public const string UnrepresentableNativeJsonPath = "core.ui.UnrepresentableNativeJsonPath";
+    public const string NativeJsonInvalidPath = "core.ui.NativeJsonInvalidPath";
+    public const string NativeJsonInvalidParent = "core.ui.NativeJsonInvalidParent";
+    public const string NativeJsonFilePathConflict = "core.ui.NativeJsonFilePathConflict";
 
     public const string CustomProperties = "core.ui.CustomProperties";
     public const string MimeTypes = "core.ui.MimeTypes";

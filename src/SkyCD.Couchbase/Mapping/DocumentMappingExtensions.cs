@@ -141,8 +141,9 @@ public static class DocumentMappingExtensions
         if (raw is IDictionaryObject dictionaryObject &&
             typeof(IDictionary<string, object?>).IsAssignableFrom(effectiveTarget))
         {
-            var mapped = CreateDictionaryInstance(effectiveTarget);
-            foreach (var key in dictionaryObject.Keys)
+            var keys = dictionaryObject.Keys;
+            var mapped = CreateDictionaryInstance(effectiveTarget, keys);
+            foreach (var key in keys)
             {
                 var value = dictionaryObject.GetValue(key);
                 mapped[key] = value switch
@@ -158,14 +159,12 @@ public static class DocumentMappingExtensions
         if (raw is ArrayObject dictionaryKeysArray &&
             typeof(IDictionary<string, object?>).IsAssignableFrom(effectiveTarget))
         {
-            var mapped = CreateDictionaryInstance(effectiveTarget);
-            for (var i = 0; i < dictionaryKeysArray.Count; i++)
+            var keys = Enumerable.Range(0, dictionaryKeysArray.Count)
+                .Select(dictionaryKeysArray.GetValue).OfType<string>().ToArray();
+            var mapped = CreateDictionaryInstance(effectiveTarget, keys);
+            foreach (var key in keys)
             {
-                var keyValue = dictionaryKeysArray.GetValue(i);
-                if (keyValue is string key && !mapped.ContainsKey(key))
-                {
-                    mapped[key] = null;
-                }
+                mapped.TryAdd(key, null);
             }
 
             return mapped;
@@ -210,7 +209,8 @@ public static class DocumentMappingExtensions
         return result;
     }
 
-    private static IDictionary<string, object?> CreateDictionaryInstance(Type dictionaryType)
+    private static IDictionary<string, object?> CreateDictionaryInstance(
+        Type dictionaryType, IEnumerable<string> storedKeys)
     {
         if (dictionaryType == typeof(Dictionary<string, object?>))
         {
@@ -219,7 +219,9 @@ public static class DocumentMappingExtensions
 
         if (Activator.CreateInstance(dictionaryType) is IDictionary<string, object?> typedDictionary)
         {
-            return typedDictionary;
+            return typedDictionary is ICouchbaseDictionaryFactory factory
+                ? factory.CreateForStoredKeys(storedKeys)
+                : typedDictionary;
         }
 
         return new Dictionary<string, object?>(StringComparer.CurrentCultureIgnoreCase);

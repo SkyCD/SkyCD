@@ -52,13 +52,14 @@ public sealed class CatalogSaveService(FileFormatManager formats)
     {
         var formatId = formats.ResolveCatalogSaveFormatId(path, selectedFormatId);
         // Assess the original property keys before building the collapsed write rows.
-        var collisionLoss = CatalogPropertyCollisionLoss.Assess(documents);
+        var preserveExactProperties = SupportsExactProperties(formats, formatId, path);
+        var collisionLoss = CatalogPropertyCollisionLoss.Assess(documents, preserveExactProperties);
         if (confirmLoss is null && collisionLoss.Count > 0)
         {
             return null;
         }
 
-        var rows = CatalogSaveSnapshot.BuildRows(documents);
+        var rows = CatalogSaveSnapshot.BuildRows(documents, preserveExactProperties: preserveExactProperties);
 
         if (confirmLoss is not null)
         {
@@ -201,6 +202,26 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         }
 
         return payload;
+    }
+
+    internal static bool SupportsExactProperties(FileFormatManager manager, string formatId, string? fileName)
+    {
+        var expectedType = formatId.ToLowerInvariant() switch
+        {
+            "skycd-json" => "SkyCD.Plugin.FileFormat.Json.JsonCatalogPlugin",
+            "legacy-ascd" => "SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyAscdPlugin",
+            _ => null
+        };
+        if (expectedType is null)
+        {
+            return false;
+        }
+
+        var writer = manager.GetWriterForFormat(formatId, fileName);
+        var writerType = writer.GetType();
+        var expectedAssembly = expectedType[..expectedType.LastIndexOf('.')];
+        return writerType.FullName == expectedType && writerType.Assembly.GetName().Name == expectedAssembly &&
+            writerType.GetProperty("ExactPropertyNamesVersion")?.GetValue(writer) is 1;
     }
 
     private static bool IsNativeJson(string formatId) =>
