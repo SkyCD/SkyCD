@@ -20,6 +20,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using IconPacks.Avalonia;
 using SkyCD.App.Views;
+using SkyCD.Presentation.Views;
 using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.Presentation.ViewModels;
@@ -395,7 +396,8 @@ public sealed class AddToListWindowLayoutTests
             AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.Port));
         var path = fixture.Window.GetVisualDescendants().OfType<TextBox>().Single(textBox =>
             AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.InternetPath));
-        var message = fixture.Window.FindControl<TextBlock>("InternetAddressValidationText")!;
+        var message = fixture.Root.GetVisualDescendants().OfType<RemoteConnectionForm>().Single()
+            .FindControl<TextBlock>("InternetAddressValidationText")!;
         var ok = FindButton(fixture.Root, UiKeys.Ok);
         var hostBounds = BoundsRelativeTo(host, fixture.Root);
         var portBounds = BoundsRelativeTo(port, fixture.Root);
@@ -655,6 +657,53 @@ public sealed class AddToListWindowLayoutTests
     }
 
     [AvaloniaFact]
+    public void SelectingProtocolDisplaysTheFormFromItsConnector()
+    {
+        var customConnector = new CustomFormConnector();
+        var registry = new RemoteCatalogProviderRegistry([
+            RemoteCatalogProviderRegistry.Default.Get("ftp"),
+            customConnector,
+        ]);
+        using var fixture = ShowWindow(AddToListSourceMode.Internet, internetProviders: registry);
+        var host = fixture.Window.FindControl<ContentControl>("InternetConnectionForm")!;
+
+        fixture.ViewModel.InternetProtocol = "ftp";
+        Assert.IsType<RemoteConnectionForm>(host.Content);
+
+        fixture.ViewModel.InternetProtocol = customConnector.Scheme;
+        Assert.Same(customConnector.Form, host.Content);
+        Assert.Same(fixture.ViewModel, customConnector.Form.DataContext);
+
+        fixture.ViewModel.InternetProtocol = "ftp";
+        Assert.IsType<RemoteConnectionForm>(host.Content);
+    }
+
+    private sealed class CustomFormConnector : IRemoteCatalogConnector, IRemoteCatalogConnectionFormProvider
+    {
+        private readonly IRemoteCatalogConnector transport = RemoteCatalogProviderRegistry.Default.Get("webdav");
+
+        public TextBlock Form { get; } = new() { Text = "Custom connection settings" };
+        public string Scheme => transport.Scheme;
+        public int DefaultPort => transport.DefaultPort;
+        public RemoteTlsMode DefaultTlsMode => transport.DefaultTlsMode;
+        public StringComparer PathComparer => transport.PathComparer;
+        public string NormalizePath(string? path) => transport.NormalizePath(path);
+        public bool CanConfirmCredentials(RemoteCredentials credentials) => transport.CanConfirmCredentials(credentials);
+        public (string Username, string Password) ResolveCredentials(RemoteCredentials credentials) =>
+            transport.ResolveCredentials(credentials);
+        public RemoteConnectionException ConnectionFailed(RemoteLocation location, Exception? cause = null, string? detail = null) =>
+            transport.ConnectionFailed(location, cause, detail);
+        public IRemoteCatalogSession Connect(RemoteLocation location, RemoteCredentials credentials, CancellationToken cancellationToken) =>
+            transport.Connect(location, credentials, cancellationToken);
+
+        public Control CreateConnectionForm(AddToListDialogViewModel context)
+        {
+            Form.DataContext = context;
+            return Form;
+        }
+    }
+
+    [AvaloniaFact]
     public void FtpFieldsAndCheckUseEqualHeightsAndVerticalGaps()
     {
         using var fixture = ShowWindow(AddToListSourceMode.Internet);
@@ -841,10 +890,13 @@ public sealed class AddToListWindowLayoutTests
         Assert.Equal(camera.Url, requested.Location);
     }
 
-    private static AddToListFixture ShowWindow(AddToListSourceMode initialMode, FakeCaptureProvider? provider = null)
+    private static AddToListFixture ShowWindow(
+        AddToListSourceMode initialMode,
+        FakeCaptureProvider? provider = null,
+        RemoteCatalogProviderRegistry? internetProviders = null)
     {
         var viewModel = new AddToListDialogViewModel(new FakeDriveProvider(), initialMode,
-            captureProviders: [provider ?? new FakeCaptureProvider()]);
+            captureProviders: [provider ?? new FakeCaptureProvider()], internetProviders: internetProviders);
         var window = new AddToListWindow { DataContext = viewModel };
         window.Show();
         Dispatcher.UIThread.RunJobs();

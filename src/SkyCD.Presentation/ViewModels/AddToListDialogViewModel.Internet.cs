@@ -4,9 +4,11 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Presentation.Scanning;
+using SkyCD.Presentation.Views;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;
@@ -112,6 +114,14 @@ public partial class AddToListDialogViewModel
         string.Equals(selectedAccountSource?.Connector?.ProviderId, "magix", StringComparison.OrdinalIgnoreCase);
 
     public LoginDialogViewModel InternetCredentials { get; }
+
+    public Control? CreateInternetConnectionForm() =>
+        InternetProviders.Find(InternetProtocol) switch
+        {
+            IRemoteCatalogConnectionFormProvider provider => provider.CreateConnectionForm(this),
+            not null => new RemoteConnectionForm { DataContext = this },
+            _ => null,
+        };
 
     [ObservableProperty] private string internetProtocol;
 

@@ -1,0 +1,84 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
+             xmlns:vm="using:SkyCD.Presentation.ViewModels"
+             xmlns:views="using:SkyCD.Presentation.Views"
+             xmlns:avaloniaConverters="using:Avalonia.Data.Converters"
+             x:Class="SkyCD.Presentation.Views.RemoteConnectionForm"
+             x:DataType="vm:AddToListDialogViewModel"
+             x:CompileBindings="True">
+    <StackPanel Spacing="{DynamicResource SkySpaceSm}">
+        <Grid ColumnSpacing="{DynamicResource SkySpaceSm}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="{DynamicResource SkyInternetPortWidth}" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
+                <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.InternetHost}}" />
+                <Grid>
+                    <TextBox Classes="source-field" Text="{Binding InternetHost}"
+                             AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.InternetHost}}"
+                             Tag="InternetAddress" LostFocus="OnValidationFieldLostFocus"
+                             Classes.invalid="{Binding InternetAddressValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
+                             AutomationProperties.HelpText="{Binding InternetAddressValidationMessage}" />
+                    <Border Classes="validation-callout overlay"
+                            IsVisible="{Binding InternetAddressValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
+                        <TextBlock Classes="validation-message" x:Name="InternetAddressValidationText"
+                                   Text="{Binding InternetAddressValidationMessage}" />
+                    </Border>
+                </Grid>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="{DynamicResource SkySpaceXxs}">
+                <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Port}}" />
+                <Grid>
+                    <TextBox Classes="source-field"
+                             Text="{Binding InternetPort}" PlaceholderText="{Binding SuggestedInternetPort}" MaxLength="5"
+                             AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Port}}"
+                             Tag="InternetPort" LostFocus="OnValidationFieldLostFocus"
+                             Classes.invalid="{Binding InternetPortValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
+                             AutomationProperties.HelpText="{Binding InternetPortValidationMessage}" />
+                    <Border Classes="validation-callout overlay"
+                            IsVisible="{Binding InternetPortValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
+                        <TextBlock Classes="validation-message"
+                                   Text="{Binding InternetPortValidationMessage}" />
+                    </Border>
+                </Grid>
+            </StackPanel>
+        </Grid>
+        <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
+            <TextBlock IsVisible="{Binding !IsSmbInternetProtocol}"
+                       Text="{i18n:Translate {x:Static i18n:UiKeys.InternetPath}}" />
+            <TextBlock IsVisible="{Binding IsSmbInternetProtocol}"
+                       Text="{i18n:Translate {x:Static i18n:UiKeys.InternetSharePath}}" />
+            <Grid>
+                <TextBox Classes="source-field" Text="{Binding InternetPath}"
+                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.InternetPath}}"
+                         Tag="InternetPath" LostFocus="OnValidationFieldLostFocus"
+                         Classes.invalid="{Binding InternetPathValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
+                         AutomationProperties.HelpText="{Binding InternetPathValidationMessage}" />
+                <Border Classes="validation-callout overlay"
+                        IsVisible="{Binding InternetPathValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
+                    <TextBlock Classes="validation-message"
+                               Text="{Binding InternetPathValidationMessage}" />
+                </Border>
+            </Grid>
+        </StackPanel>
+        <Grid>
+            <views:RemoteCredentialsForm DataContext="{Binding InternetCredentials}"
+                                         Tag="InternetCredentials" LostFocus="OnValidationFieldLostFocus"
+                                         AutomationProperties.HelpText="{Binding $parent[views:RemoteConnectionForm].((vm:AddToListDialogViewModel)DataContext).InternetCredentialsValidationMessage}" />
+            <Border Classes="validation-callout overlay"
+                    IsVisible="{Binding InternetCredentialsValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
+                <TextBlock Classes="validation-message"
+                           Text="{Binding InternetCredentialsValidationMessage}" />
+            </Border>
+        </Grid>
+        <StackPanel Spacing="{DynamicResource SkySpaceXxs}" IsVisible="{Binding !InternetCredentials.IsSftp}">
+            <Button HorizontalAlignment="Right" Classes="text-action source-field"
+                    Content="{i18n:Translate {x:Static i18n:UiKeys.CheckHostKey}}"
+                    Command="{Binding CheckInternetConnectionCommand}" />
+            <TextBlock Text="{Binding InternetCheckStatus}" TextWrapping="Wrap"
+                       IsVisible="{Binding InternetCheckStatus, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

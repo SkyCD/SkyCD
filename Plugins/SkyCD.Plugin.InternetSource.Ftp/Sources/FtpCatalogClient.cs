@@ -8,7 +8,10 @@ using FluentFTP;
 using FluentFTP.Exceptions;
 using SkyCD.Presentation.Operations;
 
+using Avalonia.Controls;
 using SkyCD.Presentation.Scanning;
+using SkyCD.Presentation.ViewModels;
+using SkyCD.Presentation.Views;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 
@@ -19,7 +22,7 @@ namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 /// contract and onto the SkyCD exception semantics. One instance serves one scheme: plain
 /// <c>ftp://</c> or <c>ftps://</c> with implicit TLS (#623).
 /// </summary>
-public sealed class FtpCatalogConnector : IRemoteCatalogConnector
+public sealed class FtpCatalogConnector : IRemoteCatalogConnector, IRemoteCatalogConnectionFormProvider
 {
     private readonly string scheme;
     private readonly int defaultPort;
@@ -46,6 +49,9 @@ public sealed class FtpCatalogConnector : IRemoteCatalogConnector
         this.defaultTlsMode = defaultTlsMode;
         this.certificateValidation = certificateValidation;
     }
+
+    public Control CreateConnectionForm(AddToListDialogViewModel context) =>
+        new RemoteConnectionForm { DataContext = context };
 
     public string Scheme => scheme;
 

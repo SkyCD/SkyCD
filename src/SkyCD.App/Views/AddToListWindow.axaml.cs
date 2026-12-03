@@ -69,6 +69,7 @@ public partial class AddToListWindow : Window
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
         CancelCapturePreview();
+        InternetConnectionForm.Content = null;
         if (subscribedViewModel is not null)
         {
             subscribedViewModel.PropertyChanged -= OnViewModelPropertyChanged;
@@ -78,6 +79,7 @@ public partial class AddToListWindow : Window
         {
             subscribedViewModel = vm;
             vm.PropertyChanged += OnViewModelPropertyChanged;
+            InternetConnectionForm.Content = vm.CreateInternetConnectionForm();
             ScheduleCapturePreview();
         }
         else
@@ -207,6 +209,11 @@ public partial class AddToListWindow : Window
         if (sender is not AddToListDialogViewModel vm)
         {
             return;
+        }
+
+        if (e.PropertyName == nameof(vm.InternetProtocol))
+        {
+            InternetConnectionForm.Content = vm.CreateInternetConnectionForm();
         }
 
         if (e.PropertyName is nameof(vm.SelectedCaptureProvider) or nameof(vm.SelectedCaptureKind) or
