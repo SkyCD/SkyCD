@@ -181,48 +181,61 @@ public sealed class LocationsEditorFocusTests
         }
     }
 
-    [AvaloniaFact]
-    public void SelectingAnAddressResultUpdatesTheAddressAndShowsItsStreetTile()
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CompleteAddressAutomaticallyShowsAnExactMatchOrWarnsUnderTheAddress(bool hasMatch)
     {
-        var match = new LocationSearchResult("Gedimino pr. 9, Vilnius", "LT", "Vilnius", "Gedimino pr. 9",
-            54.6873532, 25.2817067);
+        var match = new LocationSearchResult("LT", "Vilnius", "Gedimino pr. 9", 54.6873532, 25.2817067);
+        var wrongHouse = match with { Address = "Gedimino pr. 99" };
         LocationMapTile? loadedTile = null;
-        var dialog = new LocationEditorWindow("Office", new LocationGeography("Gedimino", null, null), null,
-            LoadWorldMap,
+        var query = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var dialog = new LocationEditorWindow("Office", new LocationGeography(null, null, null)
+        {
+            CountryCode = "LT",
+            City = "Vilnius"
+        }, null, LoadWorldMap,
             (tile, _) =>
             {
                 loadedTile = tile;
                 return Task.FromResult(LoadWorldMap());
             },
-            (address, _, _, _) =>
+            (address, city, country, _) =>
             {
-                Assert.Equal("Gedimino", address);
-                return Task.FromResult<LocationSearchResult[]>([match]);
+                Assert.Equal("9 Gedimino pr.", address);
+                Assert.Equal("Vilnius", city);
+                Assert.Equal("LT", country);
+                query.SetResult();
+                return Task.FromResult<LocationSearchResult[]>(hasMatch ? [wrongHouse, match] : [wrongHouse]);
             });
         dialog.Show();
         try
         {
             Dispatcher.UIThread.RunJobs();
-            var find = dialog.FindControl<Button>("SearchButton")!;
-            ControlAutomationPeer.CreatePeerForElement(find).GetProvider<IInvokeProvider>()!.Invoke();
-            Dispatcher.UIThread.RunJobs();
-            var results = dialog.FindControl<ComboBox>("SearchResults")!;
-            Assert.True(results.IsEnabled);
-            results.IsDropDownOpen = false;
-            results.SelectedIndex = 0;
+            var address = dialog.FindControl<TextBox>("AddressInput")!;
+            address.Text = "9 Gedimino pr.";
+            await query.Task.WaitAsync(TimeSpan.FromSeconds(5));
             Dispatcher.UIThread.RunJobs();
 
-            Assert.Equal(match.Address, dialog.FindControl<TextBox>("AddressInput")!.Text);
-            Assert.Equal(match.City, dialog.FindControl<AutoCompleteBox>("CityInput")!.Text);
-            Assert.Equal(match.CountryCode,
-                Assert.IsType<RegionInfo>(dialog.FindControl<ComboBox>("CountryInput")!.SelectedItem).TwoLetterISORegionName);
-            Assert.Equal(LocationMapTile.At(match.Latitude, match.Longitude), loadedTile);
-            Assert.True(dialog.FindControl<Control>("OsmAttribution")!.IsVisible);
+            Assert.Equal("9 Gedimino pr.", address.Text);
             var marker = dialog.FindControl<Control>("MapMarker")!;
-            Assert.True(marker.IsVisible);
-            Assert.True(marker.Bounds.Height >= 40);
-            Assert.Equal(HorizontalAlignment.Right,
-                dialog.FindControl<Control>("OsmAttribution")!.HorizontalAlignment);
+            var warning = dialog.FindControl<TextBlock>("AddressWarning")!;
+            Assert.Equal(hasMatch, marker.IsVisible);
+            Assert.Equal(!hasMatch, warning.IsVisible);
+            Assert.Equal(!hasMatch, address.Classes.Contains("address-warning"));
+            Assert.Equal(hasMatch ? LocationMapTile.At(match.Latitude, match.Longitude) : null, loadedTile);
+            if (hasMatch)
+            {
+                Assert.True(marker.Bounds.Height >= 40);
+                Assert.Equal(HorizontalAlignment.Right,
+                    dialog.FindControl<Control>("OsmAttribution")!.HorizontalAlignment);
+            }
+            else
+            {
+                address.Text = null;
+                Dispatcher.UIThread.RunJobs();
+                Assert.False(warning.IsVisible);
+            }
         }
         finally
         {

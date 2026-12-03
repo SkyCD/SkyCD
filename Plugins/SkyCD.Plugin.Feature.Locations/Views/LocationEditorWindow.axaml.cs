@@ -24,11 +24,14 @@ public partial class LocationEditorWindow : Window
     private readonly Bitmap? worldMap;
     private readonly bool useStreetMap;
     private readonly Func<LocationMapTile, CancellationToken, Task<Bitmap>> loadTile;
-    private readonly Func<string?, string?, string?, CancellationToken, Task<LocationSearchResult[]>> findAddress;
+    private readonly Func<string, string, string, CancellationToken, Task<LocationSearchResult[]>> findAddress;
     private readonly CancellationTokenSource lifetime = new();
     private Bitmap? streetMap;
     private LocationMapTile? streetTile;
     private CancellationTokenSource? tileRequest;
+    private CancellationTokenSource? addressRequest;
+    private (string? Address, string? City, string? Country) lastAddressInput;
+    private bool matchedAddress;
     private bool closed;
     private bool draggingMap;
 
@@ -39,7 +42,7 @@ public partial class LocationEditorWindow : Window
     internal LocationEditorWindow(string? name, LocationGeography? geography,
         Func<string, LocationGeography?, string?>? save, Func<Bitmap?>? loadMap = null,
         Func<LocationMapTile, CancellationToken, Task<Bitmap>>? loadTile = null,
-        Func<string?, string?, string?, CancellationToken, Task<LocationSearchResult[]>>? findAddress = null)
+        Func<string, string, string, CancellationToken, Task<LocationSearchResult[]>>? findAddress = null)
     {
         this.save = save;
         useStreetMap = loadMap is null || loadTile is not null;
@@ -63,16 +66,22 @@ public partial class LocationEditorWindow : Window
         UnitInput.Text = geography?.Unit;
         LatitudeInput.Text = geography?.Latitude?.ToString("R", CultureInfo.CurrentCulture);
         LongitudeInput.Text = geography?.Longitude?.ToString("R", CultureInfo.CurrentCulture);
+        lastAddressInput = ReadAddressInput();
+        CountryInput.SelectionChanged += OnAddressInputChanged;
+        CityInput.TextChanged += OnAddressInputChanged;
+        AddressInput.TextChanged += OnAddressInputChanged;
         GeographicInput.IsCheckedChanged += async (_, _) =>
         {
             RefreshMap();
             if (GeographicFields.IsEnabled)
             {
-                await ShowStreetMapAsync();
+                await PreviewInitialLocationAsync();
             }
             else
             {
                 tileRequest?.Cancel();
+                addressRequest?.Cancel();
+                ShowAddressWarning(null);
             }
         };
         LatitudeInput.TextChanged += (_, _) => RefreshMap();
@@ -81,7 +90,7 @@ public partial class LocationEditorWindow : Window
         Opened += async (_, _) =>
         {
             NameInput.Focus();
-            await ShowStreetMapAsync();
+            await PreviewInitialLocationAsync();
         };
         Closed += (_, _) =>
         {
@@ -108,7 +117,7 @@ public partial class LocationEditorWindow : Window
             : valid && streetTile is not null && streetTile == LocationMapTile.At(latitude, longitude);
         MapImage.Source = showStreetMap ? streetMap : worldMap;
         WorldAttribution.IsVisible = !showStreetMap && worldMap is not null;
-        OsmAttribution.IsVisible = showStreetMap || SearchResults.ItemCount > 0;
+        OsmAttribution.IsVisible = showStreetMap || matchedAddress;
         MapStatus.Text = MapImage.Source is null ? Translate(LocationsKeys.MapUnavailable)
             : !valid && !CoordinatesEmpty ? Translate(LocationsKeys.CoordinatesInvalid) : null;
 
@@ -133,6 +142,7 @@ public partial class LocationEditorWindow : Window
             return;
         }
 
+        addressRequest?.Cancel();
         draggingMap = true;
         e.Pointer.Capture(MapCanvas);
         PlacePin(e.GetPosition(MapCanvas));
@@ -233,64 +243,88 @@ public partial class LocationEditorWindow : Window
 
     private string? CountryCode => (CountryInput.SelectedItem as RegionInfo)?.TwoLetterISORegionName;
 
-    private async void OnSearchClicked(object? sender, RoutedEventArgs e)
+    private (string? Address, string? City, string? Country) ReadAddressInput() =>
+        (Clean(AddressInput.Text), Clean(CityInput.Text), CountryCode);
+
+    private Task PreviewInitialLocationAsync() =>
+        TryReadCoordinates(out _, out _) ? ShowStreetMapAsync() : MatchAddressAsync();
+
+    private async void OnAddressInputChanged(object? sender, RoutedEventArgs e)
     {
-        var query = (Address: Clean(AddressInput.Text), City: Clean(CityInput.Text), Country: CountryCode);
-        if (query.Address is null && query.City is null)
+        var input = ReadAddressInput();
+        if (input != lastAddressInput)
         {
-            SearchStatus.Text = Translate(LocationsKeys.SearchEmpty);
+            lastAddressInput = input;
+            await MatchAddressAsync();
+        }
+    }
+
+    private async Task MatchAddressAsync()
+    {
+        if (closed)
+        {
             return;
         }
 
-        SearchButton.IsEnabled = false;
-        SearchResults.ItemsSource = null;
-        SearchResults.IsEnabled = false;
-        SearchStatus.Text = null;
+        addressRequest?.Cancel();
+        ShowAddressWarning(null);
+        var (address, city, country) = lastAddressInput;
+        if (!GeographicFields.IsEnabled || address is null || city is null || country is null)
+        {
+            return;
+        }
+
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        addressRequest = request;
+        var originalLatitude = LatitudeInput.Text;
+        var originalLongitude = LongitudeInput.Text;
         try
         {
-            var results = await findAddress(query.Address, query.City, query.Country, lifetime.Token);
-            if (closed || query != (Clean(AddressInput.Text), Clean(CityInput.Text), CountryCode))
+            await Task.Delay(TimeSpan.FromMilliseconds(500), request.Token);
+            var results = await findAddress(address, city, country, request.Token);
+            if (request.IsCancellationRequested || (address, city, country) != ReadAddressInput())
             {
                 return;
             }
 
-            CityInput.ItemsSource = results.Select(result => result.City).OfType<string>().Distinct().ToArray();
-            SearchResults.ItemsSource = results;
-            SearchResults.IsEnabled = results.Length > 0;
-            SearchStatus.Text = results.Length == 0 ? Translate(LocationsKeys.SearchNoMatches) : null;
-            SearchResults.IsDropDownOpen = results.Length > 0 && GeographicFields.IsEnabled;
-            RefreshMap();
+            var match = results.FirstOrDefault(candidate => candidate.Matches(country, city, address));
+            if (match is null)
+            {
+                ShowAddressWarning(LocationsKeys.SearchNoMatches);
+            }
+            else if (originalLatitude == LatitudeInput.Text && originalLongitude == LongitudeInput.Text)
+            {
+                matchedAddress = true;
+                SetCoordinates(match.Latitude, match.Longitude);
+                await ShowStreetMapAsync();
+            }
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+            // A newer address, a manual pin placement or closing the dialog canceled this lookup.
         }
         catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException
             or JsonException or InvalidOperationException or System.Collections.Generic.KeyNotFoundException or FormatException)
         {
-            if (!closed)
+            if (!request.IsCancellationRequested && (address, city, country) == ReadAddressInput())
             {
-                SearchStatus.Text = Translate(LocationsKeys.SearchUnavailable);
+                ShowAddressWarning(LocationsKeys.SearchUnavailable);
             }
         }
         finally
         {
-            if (!closed)
+            if (ReferenceEquals(addressRequest, request))
             {
-                SearchButton.IsEnabled = true;
+                addressRequest = null;
             }
         }
     }
 
-    private async void OnSearchResultSelected(object? sender, SelectionChangedEventArgs e)
+    private void ShowAddressWarning(string? key)
     {
-        if (SearchResults.SelectedItem is not LocationSearchResult result)
-        {
-            return;
-        }
-
-        CountryInput.SelectedItem = CountryInput.Items.OfType<RegionInfo>()
-            .FirstOrDefault(region => region.TwoLetterISORegionName == result.CountryCode) ?? CountryInput.SelectedItem;
-        CityInput.Text = result.City ?? CityInput.Text;
-        AddressInput.Text = result.Address ?? AddressInput.Text;
-        SetCoordinates(result.Latitude, result.Longitude);
-        await ShowStreetMapAsync();
+        AddressWarning.Text = key is null ? null : Translate(key);
+        AddressWarning.IsVisible = key is not null;
+        AddressInput.Classes.Set("address-warning", key is not null);
     }
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

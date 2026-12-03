@@ -44,9 +44,6 @@ public static class LocationsKeys
     public const string City = Prefix + "City";
     public const string Floor = Prefix + "Floor";
     public const string Unit = Prefix + "Unit";
-    public const string FindAddress = Prefix + "FindAddress";
-    public const string AddressMatches = Prefix + "AddressMatches";
-    public const string SearchEmpty = Prefix + "SearchEmpty";
     public const string SearchNoMatches = Prefix + "SearchNoMatches";
     public const string SearchUnavailable = Prefix + "SearchUnavailable";
     public const string PinHelp = Prefix + "PinHelp";

@@ -3,8 +3,13 @@
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
         xmlns:models="clr-namespace:SkyCD.Plugin.Feature.Locations.Models"
         x:Class="SkyCD.Plugin.Feature.Locations.Views.LocationEditorWindow"
-        Width="800" Height="640" CanResize="False" Classes="compact"
+        Width="800" Height="505" CanResize="False" Classes="compact"
         ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <Window.Styles>
+        <Style Selector="TextBox.address-warning">
+            <Setter Property="BorderBrush" Value="{DynamicResource SkyWarningForeground}" />
+        </Style>
+    </Window.Styles>
     <Grid RowDefinitions="*,Auto" Margin="{DynamicResource SkyInsetLg}" RowSpacing="{DynamicResource SkySpaceSm}">
         <ScrollViewer>
             <StackPanel Spacing="{DynamicResource SkySpaceSm}">
@@ -16,9 +21,12 @@
                         <Label Target="{Binding #CountryInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Country}}" />
                         <ComboBox x:Name="CountryInput" HorizontalAlignment="Stretch" />
                         <Label Target="{Binding #CityInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.City}}" />
-                        <AutoCompleteBox x:Name="CityInput" />
+                        <TextBox x:Name="CityInput" />
                         <Label Target="{Binding #AddressInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Address}}" />
-                        <TextBox x:Name="AddressInput" />
+                        <TextBox x:Name="AddressInput" ToolTip.Tip="{i18n:Translate {x:Static models:LocationsKeys.LookupHelp}}" />
+                        <TextBlock x:Name="AddressWarning" IsVisible="False" Classes="caption" TextWrapping="Wrap"
+                                   AutomationProperties.LiveSetting="Polite"
+                                   Foreground="{DynamicResource SkyWarningForeground}" />
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                             <StackPanel>
                                 <Label Target="{Binding #FloorInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Floor}}" />
@@ -29,12 +37,6 @@
                                 <TextBox x:Name="UnitInput" />
                             </StackPanel>
                         </Grid>
-                        <Button x:Name="SearchButton" Click="OnSearchClicked"
-                                Content="{i18n:Translate {x:Static models:LocationsKeys.FindAddress}}" ToolTip.Tip="{i18n:Translate {x:Static models:LocationsKeys.LookupHelp}}" />
-                        <Label Target="{Binding #SearchResults}" Content="{i18n:Translate {x:Static models:LocationsKeys.AddressMatches}}" />
-                        <ComboBox x:Name="SearchResults" HorizontalAlignment="Stretch" IsEnabled="False"
-                                  SelectionChanged="OnSearchResultSelected" />
-                        <TextBlock x:Name="SearchStatus" Classes="caption" TextWrapping="Wrap" />
                         <Separator Margin="{DynamicResource SkyGapYSm}" />
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                             <StackPanel>

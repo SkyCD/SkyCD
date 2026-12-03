@@ -21,15 +21,10 @@ internal static class LocationMapSource
         Client.DefaultRequestHeaders.UserAgent.ParseAdd("SkyCD/3 (+https://github.com/SkyCD/SkyCD)");
 
     public static async Task<LocationSearchResult[]> FindAsync(
-        string? address, string? city, string? countryCode, CancellationToken cancellationToken)
+        string address, string city, string countryCode, CancellationToken cancellationToken)
     {
-        var query = string.Join(", ", new[] { address, city }.Where(value => !string.IsNullOrWhiteSpace(value)));
-        var url = $"https://photon.komoot.io/api/?limit=8&q={Uri.EscapeDataString(query)}";
-        if (!string.IsNullOrEmpty(countryCode))
-        {
-            url += "&countrycode=" + Uri.EscapeDataString(countryCode);
-        }
-
+        var query = Uri.EscapeDataString($"{address}, {city}");
+        var url = $"https://photon.komoot.io/api/?limit=8&q={query}&countrycode={Uri.EscapeDataString(countryCode)}";
         using var stream = await Client.GetStreamAsync(url, cancellationToken);
         using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
         return document.RootElement.GetProperty("features").EnumerateArray()
@@ -54,10 +49,7 @@ internal static class LocationMapSource
         var city = Read("city") ?? (type is "city" or "town" or "village" or "municipality" ? name : null);
         var address = street is null ? (type is "street" or "house" ? name : null)
             : string.Join(" ", new[] { street, Read("housenumber") }.OfType<string>());
-        var label = string.Join(", ", new[] { address ?? name, Read("district"), city, Read("state"), Read("country") }
-            .Where(value => !string.IsNullOrWhiteSpace(value)).Distinct());
-        return label.Length == 0 ? null
-            : new LocationSearchResult(label, Read("countrycode"), city, address, latitude, longitude);
+        return address is null ? null : new LocationSearchResult(Read("countrycode"), city, address, latitude, longitude);
     }
 
     public static async Task<Bitmap> LoadTileAsync(LocationMapTile tile, CancellationToken cancellationToken)
