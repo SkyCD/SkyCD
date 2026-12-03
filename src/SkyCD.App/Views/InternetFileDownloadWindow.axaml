@@ -1,0 +1,15 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:i18n="using:SkyCD.UI.Localization"
+        x:Class="SkyCD.App.Views.InternetFileDownloadWindow"
+        Title="{i18n:Translate {x:Static i18n:UiKeys.InternetFileDownloading}}"
+        Width="400" SizeToContent="Height" CanResize="False" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="{DynamicResource SkyInsetLg}" Spacing="{DynamicResource SkySpaceMd}">
+        <TextBlock x:Name="FileNameText" Classes="body" TextWrapping="Wrap" />
+        <ProgressBar IsIndeterminate="True"
+                     AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.InternetFileDownloading}}" />
+        <Button x:Name="CancelDownloadButton" HorizontalAlignment="Right" IsCancel="True"
+                Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}" />
+    </StackPanel>
+</Window>

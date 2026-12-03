@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using Renci.SshNet;
 using Renci.SshNet.Common;
 using Renci.SshNet.Sftp;
@@ -289,7 +291,7 @@ public sealed class SftpCatalogConnector : IRemoteCatalogConnector, ISftpHostKey
 /// Symlinked entries are resolved to their target path so the scanner's shared visited-identity
 /// logic treats symlinked directories as cycle candidates.
 /// </summary>
-internal sealed class SftpRemoteSession : IRemoteCatalogSession
+internal sealed class SftpRemoteSession : IRemoteCatalogFileSession
 {
     private readonly SftpClient client;
     private readonly RemoteLocation location;
@@ -339,6 +341,13 @@ internal sealed class SftpRemoteSession : IRemoteCatalogSession
         }
 
         return entries;
+    }
+
+    public async Task CopyFileToAsync(string path, Stream destination, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await using var source = client.OpenRead(FtpPath.Normalize(path));
+        await source.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
     }
 
     public void Dispose()

@@ -46,6 +46,9 @@ public sealed class RemoteScanOptions
 
     public bool IncludeExtendedInfo { get; }
 
+    /// <summary>Keeps source file paths for catalogs that persist a reusable connection.</summary>
+    public bool PreserveFileTransferPaths { get; init; }
+
     /// <summary>
     /// Bounded traversal policy (retries, timeout, exclusion patterns) used by the resilient
     /// remote traversal. Null falls back to <see cref="ScanTraversalOptions.Default"/>.

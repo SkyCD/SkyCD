@@ -106,7 +106,7 @@ public sealed class RemoteCatalogScanner
             var rootName = ResolveRootName(options, location);
             var rootId = $"{location.Scheme}-{Guid.NewGuid():N}";
             var documents = new List<CatalogDocument>();
-            var (totalSize, rootEmittedChildren) = AddChildren(context, tree, rootId, options.IncludeExtendedInfo, documents);
+            var (totalSize, rootEmittedChildren) = AddChildren(context, tree, rootId, options, documents);
             var rootProperties = new PropertiesCollection();
             if (options.IncludeExtendedInfo)
             {
@@ -311,7 +311,7 @@ public sealed class RemoteCatalogScanner
         ScanOperationContext context,
         RemoteDirectory directory,
         string parentId,
-        bool includeExtendedInfo,
+        RemoteScanOptions options,
         List<CatalogDocument> documents)
     {
         long total = 0;
@@ -319,7 +319,12 @@ public sealed class RemoteCatalogScanner
         foreach (var file in directory.Files)
         {
             var properties = new PropertiesCollection();
-            if (includeExtendedInfo)
+            if (options.PreserveFileTransferPaths)
+            {
+                properties[InternetSourceRefreshSettings.FilePathKey] = file.FullName;
+            }
+
+            if (options.IncludeExtendedInfo)
             {
                 properties["RealPath"] = file.DirectoryPath;
                 properties["FullName"] = file.FullName;
@@ -358,7 +363,7 @@ public sealed class RemoteCatalogScanner
         foreach (var child in directory.Directories)
         {
             var childId = $"folder-{Guid.NewGuid():N}";
-            var (childSize, childEmittedChildren) = AddChildren(context, child, childId, includeExtendedInfo, documents);
+            var (childSize, childEmittedChildren) = AddChildren(context, child, childId, options, documents);
 
             if (context.Traversal.SkipEmptyFolders && childEmittedChildren == 0)
             {
@@ -367,7 +372,7 @@ public sealed class RemoteCatalogScanner
             }
 
             var properties = new PropertiesCollection();
-            if (includeExtendedInfo)
+            if (options.IncludeExtendedInfo)
             {
                 properties["RealPath"] = child.FullName;
                 properties["FullName"] = child.FullName;

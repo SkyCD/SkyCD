@@ -21,6 +21,11 @@ public partial class MainWindowViewModel
         !isDisposed && !IsCatalogLoading && FindCatalogDocument(id) is { } document &&
         InternetSourceRefreshSettings.SupportsRefresh(document) ? document : null;
 
+    public InternetSourceFile? GetInternetSourceFile(string id) =>
+        !isDisposed && !IsCatalogLoading && FindCatalogDocument(id) is { } file
+            ? InternetSourceFile.Resolve(file, FindCatalogDocument)
+            : null;
+
     public bool CanAddToCatalogParent(string? id)
     {
         var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

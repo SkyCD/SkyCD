@@ -118,6 +118,17 @@ public sealed class FtpCatalogIntegrationTests : IDisposable
         Assert.Null(withoutMetadata[0].ParentId);
         Assert.Contains(withoutMetadata, document => document.Name == "note.txt" && document.ParentId != null);
 
+        var forSavedSource = new RemoteCatalogScanner().Scan(new RemoteScanOptions(
+            address, Username, Password, anonymous: false, mediaName: "Saved source", targetParentId: null,
+            includeExtendedInfo: false)
+        {
+            PreserveFileTransferPaths = true,
+        });
+        var savedFile = Assert.Single(forSavedSource, document => document.Name == "note.txt");
+        var sourcePath = Assert.Single(savedFile.Properties);
+        Assert.Equal(InternetSourceRefreshSettings.FilePathKey, sourcePath.Key);
+        Assert.Equal("/docs/deep/note.txt", sourcePath.Value);
+
         await viewModel.AddImportedDocumentsAsync(scanned);
         viewModel.CompleteSaveCatalog(Path.Combine(sandbox.Root, "remote.scd"));
         Assert.False(viewModel.IsDirtyDocument);
