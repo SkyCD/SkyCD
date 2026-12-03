@@ -24,7 +24,6 @@ public static class CatalogScopeDataService
         IReadOnlyList<VirtualCollectionDocument> collections,
         IReadOnlyList<StatusVariantDocument> statuses,
         IReadOnlyList<TagDocument> tags,
-        IReadOnlyList<ScanExclusionRuleDocument> scanRules,
         IReadOnlyList<AiScanExclusionDocument> aiExclusions,
         IReadOnlyList<LocationDocument> locations,
         IEnumerable<ICatalogAuxiliaryDataProvider> auxiliaryProviders)
@@ -70,19 +69,6 @@ public static class CatalogScopeDataService
                 Sample(customStatuses.Select(static status => status.Name))));
         }
 
-        var defaultRules = new HashSet<string>(
-            WellKnownScanExclusions.GetDefaultExclusionRules().Select(DescribeRule),
-            StringComparer.OrdinalIgnoreCase);
-        var customRules = scanRules.Where(rule => !defaultRules.Contains(DescribeRule(rule))).ToList();
-        if (customRules.Count > 0)
-        {
-            items.Add(new FileFormatDataLossItem(
-                FileFormatDataLossCategories.ScanExclusions,
-                "customRules",
-                customRules.Count,
-                Sample(customRules.Select(static rule => rule.Pattern))));
-        }
-
         var defaultMimeTypes = new HashSet<string>(
             WellKnownAiScanExclusions.GetDefaultExcludedMimeTypes(),
             StringComparer.OrdinalIgnoreCase);
@@ -121,9 +107,6 @@ public static class CatalogScopeDataService
 
         return items;
     }
-
-    private static string DescribeRule(ScanExclusionRuleDocument rule) =>
-        $"{rule.Pattern}\u001f{rule.EntryType}\u001f{rule.IsInclude}";
 
     private static string? Sample(IEnumerable<string?> names)
     {

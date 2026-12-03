@@ -337,7 +337,6 @@ public partial class MainWindow
                     window.virtualCollectionRepository.GetOrdered(),
                     window.statusVariantRepository.GetOrdered(),
                     tags,
-                    window.scanExclusionRuleRepository.GetOrdered(),
                     window.aiScanExclusionRepository.GetOrdered(),
                     locationDefinitions,
                     window.pluginManager.GetCapabilities<ICatalogAuxiliaryDataProvider>());
@@ -431,7 +430,6 @@ public partial class MainWindow
                     window.virtualCollectionRepository.GetOrdered(),
                     window.statusVariantRepository.GetOrdered(),
                     ((TagDocumentRepository)window.repositoryManager.For<TagDocument>()).GetOrdered(),
-                    window.scanExclusionRuleRepository.GetOrdered(),
                     window.aiScanExclusionRepository.GetOrdered(),
                     window.repositoryManager.For<LocationDocument>().GetAll(),
                     window.pluginManager.GetCapabilities<ICatalogAuxiliaryDataProvider>());

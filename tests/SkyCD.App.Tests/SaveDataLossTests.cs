@@ -121,7 +121,7 @@ public sealed class SaveDataLossTests
         var target = workspace.GetPath("catalog.json");
         var service = new CatalogSaveService(new FileFormatManager([new JsonCatalogPlugin()]));
         var locations = new[] { new LocationDocument { Id = "shelf", Name = "Shelf A" } };
-        var scope = CatalogScopeDataService.Collect([], [], [], [], [], locations, []);
+        var scope = CatalogScopeDataService.Collect([], [], [], [], locations, []);
         var entry = new CatalogDocument
         {
             Id = "disc",
@@ -171,7 +171,7 @@ public sealed class SaveDataLossTests
             },
             new() { Id = "folder", Name = "Folder", ParentId = "disc", Type = CatalogDocumentType.Folder }
         ];
-        var scope = CatalogScopeDataService.Collect([], [], [], [], [], locations, []);
+        var scope = CatalogScopeDataService.Collect([], [], [], [], locations, []);
 
         Assert.True(await service.SaveAsync(target, entries, scope, _ => Task.FromResult(false),
             locationDefinitions: locations));
