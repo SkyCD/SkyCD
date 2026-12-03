@@ -49,7 +49,10 @@ public static class ImagePackageProbe
                     || values.Single(value => value.Key == "Width").Integer != 320
                     || values.Single(value => value.Key == "Height").Integer != 180)
                     throw new InvalidDataException("Installed vector metadata does not match the probe fixture.");
-                var artifact = (await preview.GeneratePreviewAsync(item, new MemorySource(input), null, CancellationToken.None)).Artifacts.Single();
+                var artifacts = (await preview.GeneratePreviewAsync(item, new MemorySource(input), null, CancellationToken.None)).Artifacts;
+                if (artifacts.Count != 1)
+                    throw new InvalidDataException($"Installed {extension} preview returned {artifacts.Count} artifacts. {context.DependencyFailure}");
+                var artifact = artifacts[0];
                 if (artifact.ContentType != "image/jpeg" || JpegDimensions(artifact.Data.Span) != (320, 180))
                     throw new InvalidDataException("Installed vector preview is not the expected JPEG.");
                 return artifact.Data.ToArray();
@@ -107,6 +110,7 @@ public static class ImagePackageProbe
     {
         private readonly AssemblyDependencyResolver resolver = new(entry);
         private readonly string root = Path.GetDirectoryName(Path.GetFullPath(entry))!;
+        public string? DependencyFailure { get; private set; }
 
         public string RequireInstalledPath(string? path)
         {
@@ -125,10 +129,20 @@ public static class ImagePackageProbe
                 return LoadFromAssemblyPath(RequireInstalledPath(path));
             if (name.Name is "System" or "netstandard" || name.Name?.StartsWith("System.", StringComparison.Ordinal) == true)
                 return null;
-            throw new FileNotFoundException("A managed Image dependency is missing from the selected package.", name.Name);
+            DependencyFailure = $"Managed dependency {name.Name} is missing from the selected package.";
+            throw new FileNotFoundException(DependencyFailure, name.Name);
         }
 
-        public string ResolveNativePath(string name) => RequireInstalledPath(resolver.ResolveUnmanagedDllToPath(name));
+        public string ResolveNativePath(string name)
+        {
+            var path = resolver.ResolveUnmanagedDllToPath(name);
+            if (path is null)
+            {
+                DependencyFailure = $"Native dependency {name} is missing at its manifest-declared path in the selected package.";
+                throw new DllNotFoundException(DependencyFailure);
+            }
+            return RequireInstalledPath(path);
+        }
 
         protected override IntPtr LoadUnmanagedDll(string name) => LoadUnmanagedDllFromPath(ResolveNativePath(name));
     }

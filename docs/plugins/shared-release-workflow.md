@@ -131,3 +131,10 @@ capabilities fail verification and block publication. The harness references onl
 `SkyCD.SDK` 3.0.0-alpha.7 (BSD-2-Clause, no transitive packages), restored with the read-only
 GitHub Packages credentials; it carries no renderer or native decoder dependencies.
 Extraction files are removed by the Windows job after the probe process exits.
+
+The historical Image v0.1.0 asset has doubled RID/native path segments, so its
+manifest-declared Skia native DLL is absent and the installed probe rejects it. CI pins
+that asset by SHA-256 and requires this failure; a separate synthetic package correcting
+only those duplicated paths is the positive Windows control. The original release asset
+is neither modified nor published by this test. Dependency failures are included in empty
+preview diagnostics because the plugin itself catches native load failures.

@@ -28,6 +28,8 @@ public sealed class ImagePackageProbeTests : IDisposable
         // A real managed entry lets AssemblyDependencyResolver initialize on every OS.
         var context = new ImagePackageProbe.InstalledContext(typeof(ImagePackageProbe).Assembly.Location);
         Assert.Throws<DllNotFoundException>(() => context.ResolveNativePath("libSkiaSharp"));
+        Assert.Contains("Native dependency libSkiaSharp", context.DependencyFailure);
+        Assert.Contains("manifest-declared path", context.DependencyFailure);
         Assert.Throws<FileNotFoundException>(() => context.LoadFromAssemblyName(new System.Reflection.AssemblyName("Missing.Image.Managed.Dependency")));
         Assert.Throws<DllNotFoundException>(() => context.RequireInstalledPath(null));
         Assert.Throws<DllNotFoundException>(() => context.RequireInstalledPath(Path.Combine(root, "libSkiaSharp.dll")));
@@ -78,7 +80,11 @@ public sealed class ImagePackageProbeTests : IDisposable
             if (defect.Length == 0)
                 await ImagePackageProbe.RunAsync(package);
             else
-                await Assert.ThrowsAnyAsync<Exception>(() => ImagePackageProbe.RunAsync(package));
+            {
+                var error = await Assert.ThrowsAnyAsync<Exception>(() => ImagePackageProbe.RunAsync(package));
+                if (defect == "empty")
+                    Assert.Contains("Installed .svg preview returned 0 artifacts", error.Message);
+            }
         }
         finally
         {

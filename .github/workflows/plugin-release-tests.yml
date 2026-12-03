@@ -41,7 +41,7 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet test tests/SkyCD.Plugin.Release.Tests --configuration Release -p:RestoreLockedMode=true
-      - name: Probe historical Image release on Windows
+      - name: Reject malformed historical Image and probe corrected fixture on Windows
         if: runner.os == 'Windows'
         shell: pwsh
         env:
@@ -53,8 +53,41 @@ jobs:
           gh release download v0.1.0 --repo SkyCD/SkyCD.Plugin.Metadata.Image --pattern 'SkyCD.Plugin.Metadata.Image.0.1.0.nupkg' --dir $download
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $package = Join-Path $download 'SkyCD.Plugin.Metadata.Image.0.1.0.nupkg'
+          $expected = 'b1395f7901fc8b668450c5edad7fe7604fcb10308c82a281c1bb0ef33b8ecda7'
+          if ((Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) {
+            throw 'The immutable historical Image fixture changed.'
+          }
           try {
-            dotnet run --project tools/SkyCD.Image.PackageProbe --configuration Release --no-build -- $package
+            # This published package predates the native-path fix: its RID/native segments are doubled.
+            $PSNativeCommandUseErrorActionPreference = $false
+            $diagnostic = & dotnet run --project tools/SkyCD.Image.PackageProbe --configuration Release --no-build -- $package 2>&1
+            $rejected = $LASTEXITCODE
+            $diagnostic | Write-Output
+            if ($rejected -eq 0 -or ($diagnostic -join [Environment]::NewLine) -notmatch 'Native dependency libSkiaSharp.*manifest-declared path') {
+              throw 'The malformed historical package must fail for its missing manifest-declared Skia native asset.'
+            }
+            Remove-Item -LiteralPath $env:SKYCD_IMAGE_PROBE_DIRECTORY -Recurse -Force
+
+            # Positive control only: create a separate synthetic package; never alter or publish the release asset.
+            $correctedDirectory = New-Item -ItemType Directory (Join-Path $download 'corrected-fixture')
+            $corrected = Join-Path $correctedDirectory.FullName (Split-Path -Leaf $package)
+            $source = [IO.Compression.ZipFile]::OpenRead($package)
+            $target = [IO.Compression.ZipFile]::Open($corrected, [IO.Compression.ZipArchiveMode]::Create)
+            $repairs = 0
+            try {
+              foreach ($entry in $source.Entries) {
+                $path = [regex]::Replace($entry.FullName, '(runtimes/)([^/]+/native/)\2', '$1$2')
+                if ($path -ne $entry.FullName) { $repairs++ }
+                $inputStream = $entry.Open()
+                $outputStream = $target.CreateEntry($path).Open()
+                try { $inputStream.CopyTo($outputStream) } finally { $inputStream.Dispose(); $outputStream.Dispose() }
+              }
+            } finally { $source.Dispose(); $target.Dispose() }
+            if ($repairs -eq 0) { throw 'The positive fixture did not correct any malformed native paths.' }
+            if ((Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) {
+              throw 'The historical release asset was modified.'
+            }
+            dotnet run --project tools/SkyCD.Image.PackageProbe --configuration Release --no-build -- $corrected
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           } finally {
             if (Test-Path -LiteralPath $env:SKYCD_IMAGE_PROBE_DIRECTORY) {
