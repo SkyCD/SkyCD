@@ -87,14 +87,13 @@ public class AddToListAccountSourceTests
     public async Task NoConnectedAccounts_ShowsEmptyStateAndBlocksConfirm()
     {
         var session = new FakeAccountSession(ConnectedStatus() with { IsConnected = false });
-        using var vm = new AddToListDialogViewModel(accountSessions: [session])
-        {
-            SourceMode = AddToListSourceMode.FromAccount
-        };
+        using var vm = new AddToListDialogViewModel(accountSessions: [session]);
 
         await vm.RefreshAccountsAsync();
+        vm.SelectedInternetSource = Assert.Single(vm.InternetSources, source => source.Connector is not null);
 
         Assert.Empty(vm.AccountChoices);
+        Assert.True(vm.IsNameEntryVisible);
         Assert.True(vm.ShowAccountEmptyState);
         Assert.False(vm.ShowAccountPicker);
         Assert.False(vm.CanConfirm);
@@ -210,14 +209,14 @@ public class AddToListAccountSourceTests
     }
 
     [Fact]
-    public void FromAccount_HidesNameAndDestinationSections()
+    public void FromAccount_ShowsNameAndHidesDestinationSection()
     {
         using var vm = new AddToListDialogViewModel
         {
             SourceMode = AddToListSourceMode.FromAccount
         };
 
-        Assert.False(vm.IsNameEntryVisible);
+        Assert.True(vm.IsNameEntryVisible);
         Assert.False(vm.IsDestinationSectionVisible);
         Assert.True(vm.IsSourceFromAccount);
         Assert.Equal(AddToListTargetPlacement.SelectedFolder, vm.TargetPlacement);
