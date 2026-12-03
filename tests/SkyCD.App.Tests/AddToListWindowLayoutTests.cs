@@ -57,7 +57,8 @@ public class AddToListWindowLayoutTests
         var children = destinationSection.Elements().ToList();
 
         Assert.Equal("{Binding IsDestinationSectionVisible}", (string?)destinationSection.Attribute("IsVisible"));
-        Assert.Equal(Avalonia + "Separator", children[0].Name);
+        Assert.Equal(Avalonia + "Border", children[0].Name);
+        Assert.Equal("DestinationSeparator", (string?)children[0].Attribute(Xaml2006 + "Name"));
         Assert.Equal(Avalonia + "TextBlock", children[1].Name);
         Assert.Equal("{Binding IsSourceTitleOnly}", (string?)children[1].Attribute("IsVisible"));
         Assert.Contains("TitleOnlyMediaHint", (string?)children[1].Attribute("Text"));

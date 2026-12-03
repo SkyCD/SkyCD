@@ -665,7 +665,9 @@
                                 IsVisible="{Binding IsDestinationSectionVisible}"
                                 Spacing="{DynamicResource SkySpaceSm}"
                                 Margin="{DynamicResource SkyGapTopXs}">
-                        <Separator />
+                        <Border x:Name="DestinationSeparator"
+                                Height="1"
+                                Background="{DynamicResource ThemeBorderLowBrush}" />
                         <TextBlock IsVisible="{Binding IsSourceTitleOnly}"
                                    Text="{i18n:Translate {x:Static i18n:UiKeys.TitleOnlyMediaHint}}"
                                    TextWrapping="Wrap" />
