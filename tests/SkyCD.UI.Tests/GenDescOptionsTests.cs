@@ -73,6 +73,7 @@ public sealed class GenDescOptionsTests
         finally
         {
             context.Unload();
+            Dispatcher.UIThread.RunJobs();
         }
     }
 
