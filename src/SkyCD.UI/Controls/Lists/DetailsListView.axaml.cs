@@ -15,7 +15,7 @@ namespace SkyCD.UI.Controls.Lists;
 
 public partial class DetailsListView : UserControl
 {
-    private bool isUpdatingSelection;
+    private readonly SelectionSyncGuard selectionSync = new();
     private ScrollViewer? listScrollViewer;
     private string typeToSelectBuffer = string.Empty;
     private DateTime lastTypeToSelectTime = DateTime.MinValue;
@@ -54,24 +54,7 @@ public partial class DetailsListView : UserControl
             listBox.DoubleTapped += (s, e) => DoubleTapped?.Invoke(this, e);
             listBox.KeyDown += OnListBoxKeyDown;
             listBox.TextInput += OnListBoxTextInput;
-            listBox.SelectionChanged += (_, _) =>
-            {
-                if (isUpdatingSelection)
-                {
-                    return;
-                }
-
-                isUpdatingSelection = true;
-                try
-                {
-                    SelectedItem = listBox.SelectedItem;
-                    SelectedItems = listBox.SelectedItems?.Cast<object>().ToList();
-                }
-                finally
-                {
-                    isUpdatingSelection = false;
-                }
-            };
+            listBox.SelectionChanged += (_, _) => selectionSync.TryRun(() => PublishSelection(listBox));
         }
         Loaded += (_, _) => AttachScrollViewer();
     }
@@ -268,21 +251,23 @@ public partial class DetailsListView : UserControl
         if (matchIdx >= 0)
         {
             var matchedItem = items[matchIdx];
-            isUpdatingSelection = true;
-            try
+            selectionSync.TryRun(() =>
             {
                 listBox.SelectedIndex = matchIdx;
                 SelectedItem = matchedItem;
                 SelectedItems = new List<object> { matchedItem };
-            }
-            finally
-            {
-                isUpdatingSelection = false;
-            }
+            });
 
             listBox.ScrollIntoView(matchedItem);
             e.Handled = true;
         }
+    }
+
+    private void PublishSelection(ListBox listBox)
+    {
+        var (selectedItem, selectedItems) = ListBoxSelectionSynchronization.Read(listBox);
+        SelectedItem = selectedItem;
+        SelectedItems = selectedItems;
     }
 
     private static string GetItemName(object? item)
@@ -321,56 +306,11 @@ public partial class DetailsListView : UserControl
         base.OnPropertyChanged(change);
         if (change.Property == SelectedItemProperty || change.Property == SelectedItemsProperty)
         {
-            if (!isUpdatingSelection)
+            var listBox = this.FindControl<ListBox>("InnerListBox");
+            if (listBox is not null)
             {
-                var listBox = this.FindControl<ListBox>("InnerListBox");
-                if (listBox is not null)
-                {
-                    isUpdatingSelection = true;
-                    try
-                    {
-                        if (SelectedItems is { Count: > 0 } && listBox.Selection is not null)
-                        {
-                            var currentSelection = listBox.SelectedItems?.Cast<object>().ToHashSet();
-                            var newSelection = SelectedItems.Cast<object>().Where(static x => x != null).ToHashSet();
-                            if (currentSelection == null || !currentSelection.SetEquals(newSelection))
-                            {
-                                listBox.Selection.Clear();
-                                var items = listBox.ItemsSource?.Cast<object>().ToList();
-                                if (items is not null)
-                                {
-                                    foreach (var sel in SelectedItems)
-                                    {
-                                        if (sel is not null)
-                                        {
-                                            var idx = items.IndexOf(sel);
-                                            if (idx >= 0)
-                                            {
-                                                listBox.Selection.Select(idx);
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        else if (SelectedItems is { Count: 0 })
-                        {
-                            listBox.Selection?.Clear();
-                            listBox.SelectedItem = null;
-                        }
-                        else
-                        {
-                            if (!Equals(listBox.SelectedItem, SelectedItem))
-                            {
-                                listBox.SelectedItem = SelectedItem;
-                            }
-                        }
-                    }
-                    finally
-                    {
-                        isUpdatingSelection = false;
-                    }
-                }
+                selectionSync.TryRun(
+                    () => ListBoxSelectionSynchronization.Apply(listBox, SelectedItem, SelectedItems));
             }
         }
     }
