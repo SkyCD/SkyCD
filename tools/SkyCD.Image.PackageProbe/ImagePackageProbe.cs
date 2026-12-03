@@ -133,8 +133,15 @@ public static class ImagePackageProbe
             throw new FileNotFoundException(DependencyFailure, name.Name);
         }
 
+        public static bool IsWindowsSystemLibrary(string name) =>
+            name.Equals("kernel32", StringComparison.OrdinalIgnoreCase) || name.Equals("kernel32.dll", StringComparison.OrdinalIgnoreCase);
+
         public string ResolveNativePath(string name)
         {
+            // SkiaSharp uses Kernel32 to load its own packaged native DLL on Windows.
+            // Load this single OS dependency by absolute system path, never from a plugin or search path.
+            if (OperatingSystem.IsWindows() && IsWindowsSystemLibrary(name))
+                return Path.Combine(Environment.SystemDirectory, "kernel32.dll");
             var path = resolver.ResolveUnmanagedDllToPath(name);
             if (path is null)
             {

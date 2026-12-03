@@ -138,3 +138,8 @@ that asset by SHA-256 and requires this failure; a separate synthetic package co
 only those duplicated paths is the positive Windows control. The original release asset
 is neither modified nor published by this test. Dependency failures are included in empty
 preview diagnostics because the plugin itself catches native load failures.
+
+The probe permits SkiaSharp’s Kernel32 bootstrap calls only through the absolute Windows
+system directory. Every other native name, including libSkiaSharp, still requires a
+manifest-resolved path inside the extracted selected package; no general system/search-path
+fallback is enabled.
