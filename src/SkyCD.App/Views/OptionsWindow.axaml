@@ -1891,8 +1891,8 @@
                                         IsVisible="{Binding ShowToolbarSelector}">
                                 <TextBlock x:Name="ToolbarSelectorLabel" VerticalAlignment="Center"
                                            Text="{i18n:Translate {x:Static i18n:UiKeys.Toolbar}}" />
-                                <ComboBox ItemsSource="{Binding ToolbarTargets}"
-                                          SelectedItem="{Binding SelectedToolbarTarget}"
+                                <ComboBox x:Name="ToolbarSelector" ItemsSource="{Binding ToolbarTargets}"
+                                          SelectedItem="{Binding SelectedToolbarTarget, Mode=TwoWay}"
                                           AutomationProperties.LabeledBy="{Binding #ToolbarSelectorLabel}">
                                     <ComboBox.ItemTemplate>
                                         <DataTemplate x:DataType="vm:ToolbarCustomizationTarget">

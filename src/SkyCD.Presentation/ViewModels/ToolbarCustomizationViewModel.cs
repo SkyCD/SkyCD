@@ -76,6 +76,7 @@ public sealed partial class ToolbarCustomizationViewModel : ObservableObject
         SelectedCommand.IsInToolbar = true;
         SelectedItem = entry;
         AddCommand.NotifyCanExecuteChanged();
+        AddSeparatorCommand.NotifyCanExecuteChanged();
     }
 
     private bool CanAddSeparator() => SelectedItems.Count > 0;

@@ -12,7 +12,7 @@ public partial class OptionsDialogViewModel
     private const int ToolbarCategoryIndex = 9;
 
     public IReadOnlyList<ToolbarCustomizationTarget> ToolbarTargets { get; private set; } = [];
-    public bool ShowToolbarSelector => ToolbarTargets.Count > 1;
+    public bool ShowToolbarSelector => ToolbarTargets.Count > 0;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Toolbar))]
