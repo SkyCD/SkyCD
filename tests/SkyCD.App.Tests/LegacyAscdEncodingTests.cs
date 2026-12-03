@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -22,6 +23,31 @@ public sealed class LegacyAscdEncodingTests
     private const string FormatId = "legacy-ascd";
     private const string Header = "# format: skycd-nf 1.0\n";
     private const string Error = "ASCD contains invalid text for its Unicode encoding.";
+
+    [Fact]
+    public async Task MalformedTextUsesTheSelectedUiLanguage()
+    {
+        var previousCulture = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("lt-LT");
+            await using var target = new MemoryStream();
+            await WriteCompressedAsync(target, InvalidUtf8("json"));
+            target.Position = 0;
+            var result = await new LegacyAscdPlugin().ReadAsync(new FileFormatReadRequest
+            {
+                FormatId = FormatId,
+                FileName = "invalid.ascd",
+                Source = target
+            });
+            Assert.False(result.Success);
+            Assert.Equal("ASCD faile yra netinkamas Unikodo koduotės tekstas.", result.Error);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previousCulture;
+        }
+    }
     private const string JsonRow = """{"id":"json","name":"Žąsis 😀"}""";
     private const string XmlRow = """{"id":"xml","name":"XML","properties":"<properties><property name=\"Note\" value=\"Žąsis 😀\" /></properties>"}""";
 
