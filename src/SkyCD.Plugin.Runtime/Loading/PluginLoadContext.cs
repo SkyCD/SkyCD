@@ -14,10 +14,8 @@ namespace SkyCD.Plugin.Runtime.Loading;
 /// falls back to the default context (framework and already-loaded host assemblies).
 /// </summary>
 /// <remarks>
-/// Contexts are collectible, but memory is reclaimed only once the host drops every instance the
-/// context created. <see cref="Plugin.Runtime.Managers.PluginManager"/> unloads superseded contexts
-/// on every discovery; installs, updates and removals still activate on the next host restart,
-/// which the installer already stages and enforces.
+/// Superseded contexts remain usable while any caller retains their assemblies or capabilities.
+/// They are collectible once the host releases those references.
 /// </remarks>
 public sealed class PluginLoadContext : AssemblyLoadContext
 {

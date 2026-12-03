@@ -694,6 +694,7 @@
                             attached to the choice that owns it (#1314), and vanishes with the choice.
                         -->
                         <RadioButton IsChecked="{Binding IsTargetSelectedFolder, Mode=OneWay}"
+                                     IsEnabled="{Binding CanTargetSelectedFolder}"
                                      Command="{Binding SelectTargetCommand}"
                                      CommandParameter="SelectedFolder">
                             <StackPanel>

@@ -63,7 +63,7 @@ public partial class AddToListDialogViewModel
             else
             {
                 SourceMode = AddToListSourceMode.FromAccount;
-                if (!IsMagixSource)
+                if (!IsMagixSource && CanTargetSelectedFolder)
                 {
                     TargetPlacement = AddToListTargetPlacement.SelectedFolder;
                 }

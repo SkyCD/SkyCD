@@ -17,7 +17,7 @@ namespace SkyCD.App.Tests;
 public class PerCatalogAddToListTests
 {
     [Fact]
-    public async Task MagixKeepsTheNameFieldAndOnlyShowsSignOutForTheLinkedFolder()
+    public async Task MagixRequiresSignInForEachAddDialogEvenForALinkedFolder()
     {
         var session = new FakeAccountSession(ConnectedStatus() with { ProviderId = "magix", DisplayName = "MAGIX" });
         using var vm = new AddToListDialogViewModel(accountSessions: [session]);
@@ -44,12 +44,15 @@ public class PerCatalogAddToListTests
         Assert.True(connector.ConnectCommand.CanExecute(null));
         Assert.False(vm.CanConfirm);
 
-        vm.SetTargetParent("magix-source", "My software");
-        Assert.True(connector.ShowSignOut);
-        Assert.False(connector.ShowConnect);
-        Assert.True(vm.CanConfirm);
+        vm.SetTargetParent("magix-source", "My software", canAdd: false);
+        Assert.False(connector.ShowSignOut);
+        Assert.True(connector.ShowConnect);
+        Assert.False(vm.CanConfirm);
+        Assert.False(vm.CanTargetSelectedFolder);
+        Assert.True(vm.IsTargetNewMedia);
+        vm.SelectTargetCommand.Execute("SelectedFolder");
+        Assert.True(vm.IsTargetNewMedia);
 
-        vm.SetTargetParent("other-folder", "Other folder");
         await connector.ConnectCommand.ExecuteAsync(null);
         Assert.False(connector.ShowConnect);
         Assert.True(connector.ShowSignOut);

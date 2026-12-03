@@ -79,6 +79,8 @@ public partial class MainWindow
                 {
                     progress.ReportInfo(LocalizationService.Current.Format(TextKeys.Added, document.Name));
                 }
+
+                await session.EndImportSessionAsync(updatedPlan.AccountKey);
             }
 
             vm.StatusText = LocalizationService.Current.Format(TextKeys.Added, updatedPlan.FolderName);
@@ -279,7 +281,8 @@ public partial class MainWindow
             IsLoadingLocations = true,
             DisconnectAccountFolder = vm.DisconnectInternetSourceAccount,
         };
-        dialogVm.SetTargetParent(targetParent.ParentId, targetParent.DisplayName);
+        dialogVm.SetTargetParent(targetParent.ParentId, targetParent.DisplayName,
+            vm.CanAddToCatalogParent(targetParent.ParentId));
         if (droppedSources is { Count: > 0 })
         {
             dialogVm.ApplyDroppedSources(droppedSources);
@@ -344,6 +347,10 @@ public partial class MainWindow
         }
 
         var targetParentId = vm.ResolveAddToListParentId(dialogVm.TargetPlacement, dialogVm.TargetParentId);
+        if (!vm.CanAddToCatalogParent(targetParentId))
+        {
+            return;
+        }
 
         if (dialogVm.SourceMode == AddToListSourceMode.CaptureSource)
         {
@@ -352,7 +359,7 @@ public partial class MainWindow
             {
                 var source = await dialogVm.AddCaptureSourceAsync();
                 var captureParentId = dialogVm.SelectedCaptureProvider is SkyCD.UI.Capture.ICaptureCatalogPlacement
-                    ? dialogVm.TargetParentId
+                    && dialogVm.CanTargetSelectedFolder ? dialogVm.TargetParentId
                     : null;
                 if (vm.CurrentCatalogPath == catalogPath && !string.IsNullOrWhiteSpace(source.CatalogFolder))
                 {

@@ -24,6 +24,11 @@ internal sealed class PortableExtensionIconProvider : IFileExtensionIconProvider
 
         return IconCache.GetOrAdd((normalized, pixelSize), static key =>
         {
+            if (key.Extension == "installer")
+            {
+                return RenderArchiveIcon(key.PixelSize);
+            }
+
             if (key.PixelSize == TemplateSize)
             {
                 return CreateExtensionBitmap(key.Extension);
@@ -40,7 +45,6 @@ internal sealed class PortableExtensionIconProvider : IFileExtensionIconProvider
         {
             return ext switch
             {
-                "installer" => RenderArchiveIcon(installer: true),
                 "zip" or "7z" or "rar" or "tar" or "gz" or "bz2" or "xz" or "cab" or "tgz" => RenderArchiveIcon(),
                 _ => RenderFileIcon(GetCategoryColor(ext))
             };
@@ -158,7 +162,7 @@ internal sealed class PortableExtensionIconProvider : IFileExtensionIconProvider
         return CreateBitmap(pixels, width, height);
     }
 
-    private static Bitmap RenderArchiveIcon(bool installer = false)
+    private static Bitmap RenderArchiveIcon(int? installerSize = null)
     {
         const int size = 16;
         const uint outline = 0xFF795335;
@@ -176,7 +180,7 @@ internal sealed class PortableExtensionIconProvider : IFileExtensionIconProvider
             }
         }
 
-        if (installer)
+        if (installerSize is { } pixelSize)
         {
             // Down arrow centred on the package.
             Array.Fill(pixels, label, 4 * size + 7, 2);
@@ -186,6 +190,16 @@ internal sealed class PortableExtensionIconProvider : IFileExtensionIconProvider
             Array.Fill(pixels, label, 8 * size + 5, 6);
             Array.Fill(pixels, label, 9 * size + 6, 4);
             Array.Fill(pixels, label, 10 * size + 7, 2);
+            var scaled = new uint[pixelSize * pixelSize];
+            for (var y = 0; y < pixelSize; y++)
+            {
+                for (var x = 0; x < pixelSize; x++)
+                {
+                    scaled[y * pixelSize + x] = pixels[y * size / pixelSize * size + x * size / pixelSize];
+                }
+            }
+
+            return CreateBitmap(scaled, pixelSize, pixelSize);
         }
         else
         {

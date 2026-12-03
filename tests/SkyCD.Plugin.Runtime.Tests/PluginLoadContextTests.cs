@@ -172,6 +172,24 @@ public sealed class PluginLoadContextTests : IDisposable
     }
 
     [Fact]
+    public void RediscoveryDoesNotUnloadContextsStillUsedByAnOperation()
+    {
+        var pluginDir = workspace.CreateDirectory("retained");
+        var entryPath = Path.Combine(pluginDir, "SkyCD.Plugin.SlipSlice.dll");
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Slice.dll"), entryPath);
+        var factory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance);
+        var manager = new PluginManager(NullLogger<PluginManager>.Instance, factory,
+            new DiscoveredPluginFactory(), CreatePluginRepository());
+        var discovery = manager.BuildDiscovery(pluginDir, new Version(3, 0, 0));
+        manager.ApplyDiscovery(discovery);
+        var context = Assert.Single(discovery.LoadedContexts);
+
+        manager.Discover(workspace.CreateDirectory("empty"), new Version(3, 0, 0));
+        Assert.Empty(manager.AvailablePlugins);
+        Assert.NotNull(context.LoadEntry(entryPath));
+    }
+
+    [Fact]
     public void UnloadedContext_RejectsFurtherLoads()
     {
         var pluginDir = Path.Combine(root, "unload");

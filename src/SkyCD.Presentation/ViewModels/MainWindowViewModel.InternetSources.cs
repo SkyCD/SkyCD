@@ -21,6 +21,23 @@ public partial class MainWindowViewModel
         !isDisposed && !IsCatalogLoading && FindCatalogDocument(id) is { } document &&
         InternetSourceRefreshSettings.SupportsRefresh(document) ? document : null;
 
+    public bool CanAddToCatalogParent(string? id)
+    {
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        while (id is not null && visited.Add(id) && FindCatalogDocument(id) is { } document)
+        {
+            if (InternetSourceRefreshSettings.SupportsRefresh(document) ||
+                document.Properties.ContainsKey(InternetSourceRefreshSettings.OwnerKey))
+            {
+                return false;
+            }
+
+            id = document.ParentId;
+        }
+
+        return true;
+    }
+
     public void DisconnectInternetSourceAccount(string id)
     {
         if (GetInternetSource(id) is not { } folder || !InternetSourceRefreshSettings.IsAccount(folder))

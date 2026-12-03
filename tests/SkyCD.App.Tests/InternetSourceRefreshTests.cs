@@ -120,6 +120,22 @@ public sealed class InternetSourceRefreshTests
     }
 
     [Fact]
+    public void AddDestinationRejectsSourceRootsAndTheirNestedFolders()
+    {
+        var source = MakeRemoteRoot();
+        var child = new CatalogDocument { Id = "child", Name = "Child", ParentId = source.Id, Type = CatalogDocumentType.Folder };
+        var nested = new CatalogDocument { Id = "nested", Name = "Nested", ParentId = child.Id, Type = CatalogDocumentType.Folder };
+        var local = new CatalogDocument { Id = "local", Name = "Local", Type = CatalogDocumentType.Folder };
+        using var catalog = MainWindowViewModel.CreateForInMemoryCatalog([source, child, nested, local]);
+
+        Assert.False(catalog.CanAddToCatalogParent(source.Id));
+        Assert.False(catalog.CanAddToCatalogParent(child.Id));
+        Assert.False(catalog.CanAddToCatalogParent(nested.Id));
+        Assert.True(catalog.CanAddToCatalogParent(local.Id));
+        Assert.True(catalog.CanAddToCatalogParent(null));
+    }
+
+    [Fact]
     public void RefreshPreservesTheRootAndReconcilesOnlySourceOwnedEntries()
     {
         var source = MakeRemoteRoot();

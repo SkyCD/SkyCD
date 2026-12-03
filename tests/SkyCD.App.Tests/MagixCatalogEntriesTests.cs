@@ -65,7 +65,7 @@ public sealed class MagixCatalogEntriesTests
         Assert.Equal("test-serial", entries[1].Properties["Serial number"]);
         Assert.Equal(installer.AbsoluteUri, entries[1].Properties["URL"]);
         Assert.Equal("manual.pdf", entries[2].Name);
-        Assert.Equal("ext:pdf", entries[2].IconGlyph);
+        Assert.Equal(CatalogDocument.PdfDocumentIconGlyph, entries[2].IconGlyph);
         Assert.Equal(manual.AbsoluteUri, entries[2].Properties["URL"]);
         Assert.DoesNotContain("Serial number", entries[2].Properties.Keys);
         const string encrypted = "ciphertext-for-test";

@@ -213,6 +213,23 @@ public sealed class MagixAccountSession : IAccountSession
         }
     }
 
+    public async Task EndImportSessionAsync(string accountId)
+    {
+        await Gate.WaitAsync();
+        try
+        {
+            if (await Snapshot.Value.ReadAsync(CancellationToken.None) is { BrowserState: not null } snapshot &&
+                string.Equals(snapshot.AccountId, accountId, StringComparison.Ordinal))
+            {
+                Snapshot.Value.Save(snapshot with { BrowserState = null }, CancellationToken.None);
+            }
+        }
+        finally
+        {
+            Gate.Release();
+        }
+    }
+
     public async Task SignOutAsync(CancellationToken cancellationToken = default)
     {
         await Gate.WaitAsync(cancellationToken);

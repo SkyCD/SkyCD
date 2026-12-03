@@ -132,6 +132,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     public bool CanConfirm =>
         (!IsSourceMedia || !IsLoadingDrives) &&
+        (!IsTargetSelectedFolder || CanTargetSelectedFolder) &&
         string.IsNullOrWhiteSpace(ValidationMessage) &&
         (!IsSourceFromAccount || SelectedAccount is { Status.IsConnected: true }) &&
         (!IsMagixSource || selectedAccountSource?.Connector is { ShowSignOut: true });
@@ -305,6 +306,8 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     public bool IsTargetNewMedia => TargetPlacement == AddToListTargetPlacement.NewMedia;
 
+    public bool CanTargetSelectedFolder { get; private set; } = true;
+
     /// <summary>
     /// Catalog container chosen before the dialog opened (a drop target or the tree selection).
     /// Captured up front so the destination cannot drift while the dialog is open.
@@ -320,10 +323,17 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     public bool HasTargetParentDescription =>
         IsTargetSelectedFolder && !string.IsNullOrWhiteSpace(TargetParentDescription);
 
-    public void SetTargetParent(string? parentId, string? displayName)
+    public void SetTargetParent(string? parentId, string? displayName, bool canAdd = true)
     {
         TargetParentId = string.IsNullOrWhiteSpace(parentId) ? DropDestination.LibraryRootId : parentId;
         TargetParentName = displayName;
+        CanTargetSelectedFolder = canAdd;
+        OnPropertyChanged(nameof(CanTargetSelectedFolder));
+        if (!canAdd)
+        {
+            TargetPlacement = AddToListTargetPlacement.NewMedia;
+        }
+
         UpdateAccountSignOutVisibility();
         RecomputeValidation();
     }
@@ -631,8 +641,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
                 folder.FolderId == TargetParentId && folder.IsConnected && folder.HasFolderConnection &&
                 string.Equals(folder.AccountKey, accountId, StringComparison.OrdinalIgnoreCase));
             connector.AllowSignOut = accountId is { Length: > 0 } &&
-                (string.Equals(connector.AccountConnectedHere, accountId, StringComparison.OrdinalIgnoreCase) ||
-                 linked is not null);
+                string.Equals(connector.AccountConnectedHere, accountId, StringComparison.OrdinalIgnoreCase);
             connector.DisconnectFolder = linked is null ? null : () =>
             {
                 DisconnectAccountFolder?.Invoke(linked.FolderId);
@@ -817,7 +826,8 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void SelectTarget(string targetKey)
     {
-        if (Enum.TryParse<AddToListTargetPlacement>(targetKey, true, out var target))
+        if (Enum.TryParse<AddToListTargetPlacement>(targetKey, true, out var target) &&
+            (target != AddToListTargetPlacement.SelectedFolder || CanTargetSelectedFolder))
         {
             TargetPlacement = target;
         }
@@ -1004,7 +1014,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     partial void OnSourceModeChanged(AddToListSourceMode value)
     {
-        if (value == AddToListSourceMode.FromAccount)
+        if (value == AddToListSourceMode.FromAccount && CanTargetSelectedFolder)
         {
             // The account folder always lands under the chosen destination.
             TargetPlacement = AddToListTargetPlacement.SelectedFolder;
@@ -1156,7 +1166,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     /// </summary>
     private (ValidationTarget Target, string Message)? FindFirstValidationFailure()
     {
-        if (!IsSourceCapture && TargetPlacement == AddToListTargetPlacement.NewMedia &&
+        if (!IsSourceCapture && !IsMagixSource && TargetPlacement == AddToListTargetPlacement.NewMedia &&
             string.IsNullOrWhiteSpace(MediaName))
         {
             return (ValidationTarget.MediaName,
