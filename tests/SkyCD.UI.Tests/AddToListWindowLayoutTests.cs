@@ -56,7 +56,7 @@ public sealed class AddToListWindowLayoutTests
     ];
 
     private const double WindowWidth = 445.0;
-    private const double WindowHeight = 480.0;
+    private const double WindowHeight = 492.0;
 
     // Width available to the right-hand column after the 8 px margin, the 89 px source column and the 8 px gap.
     private const double ContentWidth = WindowWidth - 16 - 89 - 8;
@@ -197,7 +197,14 @@ public sealed class AddToListWindowLayoutTests
 
             // Switching only swaps content: the window neither moves nor resizes, and the content fits.
             Assert.Equal(initialBounds, window.Bounds);
-            Assert.NotEmpty(visibleContent);
+            if (mode == AddToListSourceMode.TitleOnly)
+            {
+                Assert.True(window.FindControl<StackPanel>("TargetPlacementGroup")!.IsVisible);
+            }
+            else
+            {
+                Assert.NotEmpty(visibleContent);
+            }
 
             // Everything remains inside the window content area.
             Assert.True(okBounds.Bottom <= fixture.Root.Bounds.Height + 1,
@@ -594,7 +601,9 @@ public sealed class AddToListWindowLayoutTests
         var sourceHost = fixture.Window.FindControl<Grid>("SourceDetailsPanel")!;
         var nameBlock = fixture.Window.FindControl<StackPanel>("NameLocationBlock")!;
         var viewer = fixture.Window.FindControl<ScrollViewer>("SourceFieldsScrollViewer")!;
-        var visibleContent = sourceHost.Children.OfType<Control>().Single(control => control.IsVisible);
+        var visibleContent = mode == AddToListSourceMode.TitleOnly
+            ? fixture.Window.FindControl<StackPanel>("TargetPlacementGroup")!
+            : sourceHost.Children.OfType<Control>().Single(control => control.IsVisible);
         var ok = FindButton(fixture.Root, UiKeys.Ok);
 
         var contentBounds = BoundsRelativeTo(visibleContent, fixture.Root);
