@@ -6,11 +6,13 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using Avalonia.Threading;
 using SkyCD.Plugin.Feature.Locations.Models;
 using SkyCD.Plugin.Feature.Locations.Sources;
 using SkyCD.UI.Configuration;
@@ -82,10 +84,18 @@ public partial class LocationEditorWindow : Window
                 tileRequest?.Cancel();
                 addressRequest?.Cancel();
                 ShowAddressWarning(null);
+                ValidateCoordinateFields();
             }
         };
-        LatitudeInput.TextChanged += (_, _) => RefreshMap();
-        LongitudeInput.TextChanged += (_, _) => RefreshMap();
+        NameInput.TextChanged += (_, _) =>
+        {
+            if (NameErrorCallout.IsVisible)
+            {
+                ValidateName();
+            }
+        };
+        LatitudeInput.TextChanged += OnCoordinatesChanged;
+        LongitudeInput.TextChanged += OnCoordinatesChanged;
         worldMap = (loadMap ?? LoadMap)();
         Opened += async (_, _) =>
         {
@@ -118,8 +128,7 @@ public partial class LocationEditorWindow : Window
         MapImage.Source = showStreetMap ? streetMap : worldMap;
         WorldAttribution.IsVisible = !showStreetMap && worldMap is not null;
         OsmAttribution.IsVisible = showStreetMap || matchedAddress;
-        MapStatus.Text = MapImage.Source is null ? Translate(LocationsKeys.MapUnavailable)
-            : !valid && !CoordinatesEmpty ? Translate(LocationsKeys.CoordinatesInvalid) : null;
+        MapStatus.Text = MapImage.Source is null ? Translate(LocationsKeys.MapUnavailable) : null;
 
         var (x, y) = showStreetMap && streetTile is { } tile
             ? tile.Position(latitude, longitude)
@@ -189,7 +198,53 @@ public partial class LocationEditorWindow : Window
         RefreshMap();
     }
 
-    private async void OnCoordinateLostFocus(object? sender, RoutedEventArgs e) => await ShowStreetMapAsync();
+    private void OnNameLostFocus(object? sender, RoutedEventArgs e) =>
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!closed && !NameInput.IsKeyboardFocusWithin)
+            {
+                ValidateName();
+            }
+        });
+
+    private void OnCoordinateLostFocus(object? sender, RoutedEventArgs e) =>
+        Dispatcher.UIThread.Post(async () =>
+        {
+            if (!closed && !LatitudeInput.IsKeyboardFocusWithin && !LongitudeInput.IsKeyboardFocusWithin)
+            {
+                ValidateCoordinateFields();
+                await ShowStreetMapAsync();
+            }
+        });
+
+    private void OnCoordinatesChanged(object? sender, TextChangedEventArgs e)
+    {
+        RefreshMap();
+        if (!closed && (LatitudeErrorCallout.IsVisible || LongitudeErrorCallout.IsVisible))
+        {
+            ValidateCoordinateFields();
+        }
+    }
+
+    private bool ValidateName()
+    {
+        var valid = Clean(NameInput.Text) is not null;
+        SetFieldFeedback(NameInput, NameErrorCallout, NameError, "invalid",
+            valid ? null : Translate(LocationsKeys.LocationNameRequired));
+        return valid;
+    }
+
+    private bool ValidateCoordinateFields()
+    {
+        var optional = GeographicInput.IsChecked != true || CoordinatesEmpty;
+        var latitudeValid = optional || (TryReadCoordinate(LatitudeInput.Text, out var latitude) && latitude is >= -90 and <= 90);
+        var longitudeValid = optional || (TryReadCoordinate(LongitudeInput.Text, out var longitude) && longitude is >= -180 and <= 180);
+        SetFieldFeedback(LatitudeInput, LatitudeErrorCallout, LatitudeError, "invalid",
+            latitudeValid ? null : Translate(LocationsKeys.LatitudeInvalid));
+        SetFieldFeedback(LongitudeInput, LongitudeErrorCallout, LongitudeError, "invalid",
+            longitudeValid ? null : Translate(LocationsKeys.LongitudeInvalid));
+        return latitudeValid && longitudeValid;
+    }
 
     private async Task ShowStreetMapAsync()
     {
@@ -320,11 +375,16 @@ public partial class LocationEditorWindow : Window
         }
     }
 
-    private void ShowAddressWarning(string? key)
+    private void ShowAddressWarning(string? key) =>
+        SetFieldFeedback(AddressInput, AddressWarningCallout, AddressWarning, "warning",
+            key is null ? null : Translate(key));
+
+    private static void SetFieldFeedback(TextBox field, Border callout, TextBlock text, string fieldClass, string? message)
     {
-        AddressWarning.Text = key is null ? null : Translate(key);
-        AddressWarning.IsVisible = key is not null;
-        AddressInput.Classes.Set("address-warning", key is not null);
+        text.Text = message;
+        callout.IsVisible = message is not null;
+        field.Classes.Set(fieldClass, message is not null);
+        AutomationProperties.SetHelpText(field, message);
     }
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
@@ -359,13 +419,15 @@ public partial class LocationEditorWindow : Window
 
     private void OnSaveClicked(object? sender, RoutedEventArgs e)
     {
-        var name = NameInput.Text?.Trim() ?? string.Empty;
-        if (name.Length == 0)
+        EditorError.Text = null;
+        var validName = ValidateName();
+        var validCoordinates = ValidateCoordinateFields();
+        if (!validName || !validCoordinates)
         {
-            ShowError(LocalizationService.Current.Get(LocationsKeys.LocationNameRequired));
             return;
         }
 
+        var name = NameInput.Text!.Trim();
         LocationGeography? geography = null;
         if (GeographicInput.IsChecked == true)
         {
@@ -374,14 +436,9 @@ public partial class LocationEditorWindow : Window
             {
                 geography = new LocationGeography(address, latitude, longitude);
             }
-            else if (CoordinatesEmpty)
-            {
-                geography = new LocationGeography(address, null, null);
-            }
             else
             {
-                ShowError(LocalizationService.Current.Get(LocationsKeys.CoordinatesInvalid));
-                return;
+                geography = new LocationGeography(address, null, null);
             }
             geography = geography with
             {
@@ -394,16 +451,11 @@ public partial class LocationEditorWindow : Window
 
         if (save?.Invoke(name, geography) is { } error)
         {
-            ShowError(error);
+            EditorError.Text = error;
             return;
         }
 
         Close();
-    }
-
-    private void ShowError(string error)
-    {
-        EditorError.Text = error;
     }
 
     private void OnCancelClicked(object? sender, RoutedEventArgs e) => Close();

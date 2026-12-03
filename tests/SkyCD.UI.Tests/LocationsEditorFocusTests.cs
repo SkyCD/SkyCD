@@ -219,10 +219,10 @@ public sealed class LocationsEditorFocusTests
 
             Assert.Equal("9 Gedimino pr.", address.Text);
             var marker = dialog.FindControl<Control>("MapMarker")!;
-            var warning = dialog.FindControl<TextBlock>("AddressWarning")!;
+            var warning = dialog.FindControl<Border>("AddressWarningCallout")!;
             Assert.Equal(hasMatch, marker.IsVisible);
             Assert.Equal(!hasMatch, warning.IsVisible);
-            Assert.Equal(!hasMatch, address.Classes.Contains("address-warning"));
+            Assert.Equal(!hasMatch, address.Classes.Contains("warning"));
             Assert.Equal(hasMatch ? LocationMapTile.At(match.Latitude, match.Longitude) : null, loadedTile);
             if (hasMatch)
             {
@@ -236,6 +236,43 @@ public sealed class LocationsEditorFocusTests
                 Dispatcher.UIThread.RunJobs();
                 Assert.False(warning.IsVisible);
             }
+        }
+        finally
+        {
+            dialog.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void InvalidNameAndCoordinatesShowFieldCalloutsUntilCorrected()
+    {
+        var dialog = new LocationEditorWindow(null, new LocationGeography(null, null, null), null, LoadWorldMap);
+        dialog.Show();
+        try
+        {
+            var name = dialog.FindControl<TextBox>("NameInput")!;
+            var latitude = dialog.FindControl<TextBox>("LatitudeInput")!;
+            var longitude = dialog.FindControl<TextBox>("LongitudeInput")!;
+            latitude.Text = "91";
+            longitude.Text = "25";
+            Dispatcher.UIThread.RunJobs();
+            dialog.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+
+            var nameCallout = dialog.FindControl<Border>("NameErrorCallout")!;
+            var latitudeCallout = dialog.FindControl<Border>("LatitudeErrorCallout")!;
+            Assert.True(nameCallout.IsVisible);
+            Assert.True(latitudeCallout.IsVisible);
+            Assert.False(dialog.FindControl<Border>("LongitudeErrorCallout")!.IsVisible);
+            Assert.Contains("invalid", latitude.Classes);
+            Assert.False(string.IsNullOrEmpty(Avalonia.Automation.AutomationProperties.GetHelpText(latitude)));
+
+            name.Text = "Archive";
+            latitude.Text = "54";
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(nameCallout.IsVisible);
+            Assert.False(latitudeCallout.IsVisible);
+            Assert.DoesNotContain("invalid", latitude.Classes);
         }
         finally
         {

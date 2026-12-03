@@ -5,16 +5,16 @@
         x:Class="SkyCD.Plugin.Feature.Locations.Views.LocationEditorWindow"
         Width="800" Height="505" CanResize="False" Classes="compact"
         ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
-    <Window.Styles>
-        <Style Selector="TextBox.address-warning">
-            <Setter Property="BorderBrush" Value="{DynamicResource SkyWarningForeground}" />
-        </Style>
-    </Window.Styles>
     <Grid RowDefinitions="*,Auto" Margin="{DynamicResource SkyInsetLg}" RowSpacing="{DynamicResource SkySpaceSm}">
         <ScrollViewer>
             <StackPanel Spacing="{DynamicResource SkySpaceSm}">
                 <Label Target="{Binding #NameInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.LocationName}}" />
-                <TextBox x:Name="NameInput" />
+                <Grid>
+                    <TextBox x:Name="NameInput" LostFocus="OnNameLostFocus" />
+                    <Border x:Name="NameErrorCallout" Classes="validation-callout overlay" IsVisible="False">
+                        <TextBlock x:Name="NameError" Classes="validation-message" />
+                    </Border>
+                </Grid>
                 <CheckBox x:Name="GeographicInput" Content="{i18n:Translate {x:Static models:LocationsKeys.Geographic}}" />
                 <Grid x:Name="GeographicFields" ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceLg}">
                     <StackPanel Spacing="{DynamicResource SkySpaceXs}">
@@ -23,10 +23,12 @@
                         <Label Target="{Binding #CityInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.City}}" />
                         <TextBox x:Name="CityInput" />
                         <Label Target="{Binding #AddressInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Address}}" />
-                        <TextBox x:Name="AddressInput" ToolTip.Tip="{i18n:Translate {x:Static models:LocationsKeys.LookupHelp}}" />
-                        <TextBlock x:Name="AddressWarning" IsVisible="False" Classes="caption" TextWrapping="Wrap"
-                                   AutomationProperties.LiveSetting="Polite"
-                                   Foreground="{DynamicResource SkyWarningForeground}" />
+                        <Grid>
+                            <TextBox x:Name="AddressInput" ToolTip.Tip="{i18n:Translate {x:Static models:LocationsKeys.LookupHelp}}" />
+                            <Border x:Name="AddressWarningCallout" Classes="validation-callout overlay warning" IsVisible="False">
+                                <TextBlock x:Name="AddressWarning" Classes="validation-message" />
+                            </Border>
+                        </Grid>
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                             <StackPanel>
                                 <Label Target="{Binding #FloorInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Floor}}" />
@@ -41,11 +43,21 @@
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                             <StackPanel>
                                 <Label Target="{Binding #LatitudeInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Latitude}}" />
-                                <TextBox x:Name="LatitudeInput" LostFocus="OnCoordinateLostFocus" />
+                                <Grid>
+                                    <TextBox x:Name="LatitudeInput" LostFocus="OnCoordinateLostFocus" />
+                                    <Border x:Name="LatitudeErrorCallout" Classes="validation-callout overlay" IsVisible="False">
+                                        <TextBlock x:Name="LatitudeError" Classes="validation-message" />
+                                    </Border>
+                                </Grid>
                             </StackPanel>
                             <StackPanel Grid.Column="1">
                                 <Label Target="{Binding #LongitudeInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Longitude}}" />
-                                <TextBox x:Name="LongitudeInput" LostFocus="OnCoordinateLostFocus" />
+                                <Grid>
+                                    <TextBox x:Name="LongitudeInput" LostFocus="OnCoordinateLostFocus" />
+                                    <Border x:Name="LongitudeErrorCallout" Classes="validation-callout overlay" IsVisible="False">
+                                        <TextBlock x:Name="LongitudeError" Classes="validation-message" />
+                                    </Border>
+                                </Grid>
                             </StackPanel>
                         </Grid>
                     </StackPanel>

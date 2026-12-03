@@ -36,7 +36,8 @@ public static class LocationsKeys
     public const string Address = Prefix + "Address";
     public const string Latitude = Prefix + "Latitude";
     public const string Longitude = Prefix + "Longitude";
-    public const string CoordinatesInvalid = Prefix + "CoordinatesInvalid";
+    public const string LatitudeInvalid = Prefix + "LatitudeInvalid";
+    public const string LongitudeInvalid = Prefix + "LongitudeInvalid";
     public const string MapUnavailable = Prefix + "MapUnavailable";
     public const string MapAttribution = Prefix + "MapAttribution";
     public const string LocationUpdated = Prefix + "LocationUpdated";
