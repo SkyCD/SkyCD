@@ -138,16 +138,24 @@ public sealed class OptionsContributedPageLayoutTests
         });
         var view = Assert.IsType<ContactsView>(page.Content);
         var contacts = Assert.IsType<ContactsDialogViewModel>(view.DataContext);
-        contacts.AddContactCommand.Execute(null);
-        Assert.Empty(contacts.Error);
-        Assert.Single(contacts.Contacts);
-
         const string localizationNamespace = "plugins.skycd.loans";
         const string contactName = "Živilė Example — a deliberately long contact name for the catalog fixture";
         LocalizationService.Current.Register(localizationNamespace, plugin);
         var window = new Window { Width = 430, Height = 440, Content = view };
         try
         {
+            window.Show();
+            window.SetRenderScaling(scaling);
+            Dispatcher.UIThread.RunJobs();
+            var emptyHint = Assert.Single(view.GetVisualDescendants().OfType<TextBlock>(), label =>
+                label.Text == LocalizationService.Current.Get(LoansKeys.ChooseContactHint));
+            Assert.True(emptyHint.IsEffectivelyVisible);
+
+            contacts.AddContactCommand.Execute(null);
+            Assert.Empty(contacts.Error);
+            Assert.Single(contacts.Contacts);
+            Assert.False(emptyHint.IsEffectivelyVisible);
+
             contacts.ContactName = string.Empty;
             contacts.SaveContactCommand.Execute(null);
             Assert.Equal(LocalizationService.Current.Get(LoansKeys.ContactNameRequired),
@@ -156,8 +164,6 @@ public sealed class OptionsContributedPageLayoutTests
             Assert.Null(contacts.ContactNameValidationMessage);
             contacts.SaveContactCommand.Execute(null);
             Assert.Empty(contacts.Error);
-            window.Show();
-            window.SetRenderScaling(scaling);
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(scaling, window.RenderScaling);
 
