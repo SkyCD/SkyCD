@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Plugin.CatalogExport;
 using SkyCD.SDK.Capabilities.FileFormats;
 using YamlDotNet.Core;
 using YamlDotNet.Core.Events;
@@ -17,7 +18,6 @@ namespace SkyCD.Plugin.FileFormat.Yaml;
 
 public sealed class YamlCatalogPlugin : IFileFormatPluginCapability, IDataLossAwareFileFormatCapability
 {
-    private const string SchemaVersion = "skycd.catalog.v1";
     private static readonly Encoding StrictUtf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true,
         throwOnInvalidBytes: true);
 
@@ -61,7 +61,8 @@ public sealed class YamlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
             }
 
             var document = Deserializer.Deserialize<YamlCatalogDocument>(yaml);
-            if (document is null || !SchemaVersion.Equals(document.SchemaVersion, StringComparison.Ordinal))
+            if (document is null ||
+                !CatalogExportSchema.Version.Equals(document.SchemaVersion, StringComparison.Ordinal))
             {
                 return new FileFormatReadResult
                 {
@@ -158,25 +159,23 @@ public sealed class YamlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
                 throw new InvalidOperationException("YAML payload must be a list of row dictionaries.");
             }
 
-            var serializedRows = rows
-                .Select(row => new SortedDictionary<string, string?>(StringComparer.Ordinal)
+            var serializedRows = CatalogExportRows.Prepare(rows, request.PreserveInputOrder)
+                .Select(static row =>
                 {
-                    ["kind"] = row.TryGetValue("kind", out var kind) ? kind?.ToString() : null,
-                    ["name"] = row.TryGetValue("name", out var name) ? name?.ToString() : null,
-                    ["nodeId"] = row.TryGetValue("nodeId", out var nodeId) ? nodeId?.ToString() : null,
-                    ["parentId"] = row.TryGetValue("parentId", out var parentId) ? parentId?.ToString() : null,
-                    ["sizeBytes"] = row.TryGetValue("sizeBytes", out var sizeBytes) ? sizeBytes?.ToString() : null,
-                    ["contentsState"] = row.TryGetValue("contentsState", out var state) ? state?.ToString() : null
-                });
-            if (!request.PreserveInputOrder)
-            {
-                serializedRows = serializedRows.OrderBy(row => row["nodeId"], StringComparer.Ordinal);
-            }
+                    var fields = new SortedDictionary<string, string?>(StringComparer.Ordinal);
+                    foreach (var (fieldName, value) in row.Fields())
+                    {
+                        fields[fieldName] = value;
+                    }
+
+                    return fields;
+                })
+                .ToList();
 
             var document = new
             {
-                schemaVersion = SchemaVersion,
-                payload = serializedRows.ToList()
+                schemaVersion = CatalogExportSchema.Version,
+                payload = serializedRows
             };
 
             var serializer = new SerializerBuilder()

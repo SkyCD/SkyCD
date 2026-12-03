@@ -249,6 +249,37 @@ sizeBytes = 123
         });
     }
 
+    [Theory]
+    [InlineData(false, "alpha", "beta")]
+    [InlineData(true, "beta", "alpha")]
+    public async Task WriteAsync_OrdersRowsByNodeIdUnlessInputOrderIsPreserved(
+        bool preserveInputOrder, string firstNodeId, string secondNodeId)
+    {
+        var rows = new List<Dictionary<string, object?>>
+        {
+            new() { ["nodeId"] = "beta", ["kind"] = "file", ["name"] = "B.txt" },
+            new() { ["nodeId"] = "alpha", ["kind"] = "file", ["name"] = "A.txt" }
+        };
+        var plugin = new TomlCatalogPlugin();
+        await using var target = new MemoryStream();
+
+        var write = await plugin.WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "skycd-toml",
+            Target = target,
+            Payload = rows,
+            PreserveInputOrder = preserveInputOrder
+        });
+        Assert.True(write.Success, write.Error);
+
+        target.Position = 0;
+        var read = await plugin.ReadAsync(new FileFormatReadRequest { FormatId = "skycd-toml", Source = target });
+
+        Assert.True(read.Success, read.Error);
+        var written = Assert.IsType<List<Dictionary<string, object?>>>(read.Payload);
+        Assert.Equal(new[] { firstNodeId, secondNodeId }, written.Select(row => row["nodeId"]).ToArray());
+    }
+
     private static FileFormatManager CreateService()
     {
         return new FileFormatManager([new TomlCatalogPlugin()]);
