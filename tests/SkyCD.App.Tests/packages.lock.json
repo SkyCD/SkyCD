@@ -873,6 +873,11 @@
         "resolved": "0.11.6",
         "contentHash": "NdNWGDiZ6eS/Mf/9+QHR91cj1K7Hy+PX9yrHI/zM7xFYuj9IWT2uxtB6sCHjrnxAeLV9fut1R6zHDUGKX6f9lQ=="
       },
+      "Microsoft.Bcl.AsyncInterfaces": {
+        "type": "Transitive",
+        "resolved": "6.0.0",
+        "contentHash": "UcSjPsst+DfAdJGVDsu346FX0ci0ah+lw3WRtn18NUwEqRt70HaOQ7lI72vy3+1LxtqI3T5GWwV39rQSrCzAeg=="
+      },
       "Microsoft.CodeCoverage": {
         "type": "Transitive",
         "resolved": "18.11.0",
@@ -1083,6 +1088,15 @@
         "resolved": "3.0.1",
         "contentHash": "s/s20YTVY9r9TPfTrN5g8zPF1YhwxyqO6PxUkrYTGI2B+OGPe9AdajWZrLhFqXIvqIW23fnUE4+ztrUWNU1+9g=="
       },
+      "Microsoft.Playwright": {
+        "type": "Transitive",
+        "resolved": "1.65.2",
+        "contentHash": "kbjxVCf6p+ZBILrCq/mW4crhEQ+fNA0FCg9C6YF2RhqZ3l2CsX3eVSx2xd5WFP3FSXUHRMzlrhGEIYd6hkWyLg==",
+        "dependencies": {
+          "Microsoft.Bcl.AsyncInterfaces": "6.0.0",
+          "System.ComponentModel.Annotations": "5.0.0"
+        }
+      },
       "Microsoft.TestPlatform.ObjectModel": {
         "type": "Transitive",
         "resolved": "18.11.0",
@@ -1269,6 +1283,11 @@
           "BouncyCastle.Cryptography": "2.7.0",
           "Microsoft.Extensions.Logging.Abstractions": "8.0.3"
         }
+      },
+      "System.ComponentModel.Annotations": {
+        "type": "Transitive",
+        "resolved": "5.0.0",
+        "contentHash": "dMkqfy2el8A8/I76n2Hi1oBFEbG1SfxD2l5nhwXV3XjlnOmwxJlQbYpJH4W51odnU9sARCSAgv7S3CyAFMkpYg=="
       },
       "System.Diagnostics.DiagnosticSource": {
         "type": "Transitive",
@@ -1519,6 +1538,7 @@
           "SkyCD.Plugin.Feature.Locations": "[1.0.0, )",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.Plugin.InternetSource.Ftp": "[1.0.0, )",
+          "SkyCD.Plugin.InternetSource.Magix": "[1.0.0, )",
           "SkyCD.Plugin.InternetSource.Smb": "[1.0.0, )",
           "SkyCD.Plugin.InternetSource.WebDav": "[1.0.0, )",
           "SkyCD.Presentation": "[1.0.0, )",
@@ -1681,6 +1701,14 @@
           "FluentFTP": "[55.1.0, )",
           "SSH.NET": "[2026.0.1, )",
           "SkyCD.Presentation": "[1.0.0, )",
+          "SkyCD.SDK": "[3.0.0-alpha.7, 3.0.0-alpha.7]"
+        }
+      },
+      "skycd.plugin.internetsource.magix": {
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.Playwright": "[1.65.2, )",
+          "SkyCD.Core": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.7, 3.0.0-alpha.7]"
         }
       },
