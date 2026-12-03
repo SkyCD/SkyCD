@@ -1,4 +1,8 @@
+using System;
+using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
@@ -10,6 +14,7 @@ using Avalonia.VisualTree;
 using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
+using SkyCD.Plugin.Feature.Locations.Models;
 using SkyCD.Plugin.Feature.Locations.Views;
 using SkyCD.Presentation.Catalog;
 using SkyCD.TestSupport;
@@ -89,16 +94,16 @@ public sealed class LocationsEditorFocusTests
         {
             saved = details;
             return null;
-        }, mapAvailable ? null : () => null);
+        }, () => mapAvailable ? LoadWorldMap() : null);
 
         try
         {
             _ = dialog.ShowDialog(owner);
             Dispatcher.UIThread.RunJobs();
 
-            Assert.Equal(mapAvailable, dialog.FindControl<Control>("MapPanel")!.IsVisible);
-            Assert.Equal(!mapAvailable, dialog.FindControl<TextBlock>("MapStatus")!.IsVisible);
-            Assert.Equal(hasCoordinates, dialog.FindControl<Button>("OpenMapButton")!.IsVisible);
+            Assert.Equal(mapAvailable, dialog.FindControl<Image>("MapImage")!.Source is not null);
+            Assert.Equal(!mapAvailable, dialog.FindControl<TextBlock>("MapStatus")!.Text is not null);
+            Assert.Equal(hasCoordinates && mapAvailable, dialog.FindControl<Control>("MapMarker")!.IsVisible);
             dialog.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             Dispatcher.UIThread.RunJobs();
 
@@ -109,5 +114,184 @@ public sealed class LocationsEditorFocusTests
         {
             owner.Close();
         }
+    }
+
+    [AvaloniaFact]
+    public void TogglingGeographyKeepsTheLayoutAndDraggingTheMapSavesTheNewPin()
+    {
+        var original = new LocationGeography("High Street 1", null, null)
+        {
+            CountryCode = "GB",
+            City = "Oxford",
+            Floor = "-1",
+            Unit = "B2"
+        };
+        LocationGeography? saved = null;
+        var dialog = new LocationEditorWindow("Archive", original, (_, details) =>
+        {
+            saved = details;
+            return null;
+        }, LoadWorldMap);
+        dialog.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var size = dialog.ClientSize;
+            var checkbox = dialog.FindControl<CheckBox>("GeographicInput")!;
+            var fields = dialog.FindControl<Grid>("GeographicFields")!;
+            var canvas = dialog.FindControl<Canvas>("MapCanvas")!;
+            var mapBounds = canvas.Bounds;
+            var mapFrame = dialog.FindControl<Border>("MapFrame")!;
+            var latitudeInput = dialog.FindControl<TextBox>("LatitudeInput")!;
+            var mapBottom = mapFrame.TranslatePoint(new Point(0, mapFrame.Bounds.Height), dialog)!.Value.Y;
+            var inputBottom = latitudeInput.TranslatePoint(new Point(0, latitudeInput.Bounds.Height), dialog)!.Value.Y;
+            Assert.Equal(inputBottom, mapBottom, 1);
+            var address = dialog.FindControl<TextBox>("AddressInput")!;
+            checkbox.IsChecked = false;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(size, dialog.ClientSize);
+            Assert.Equal(mapBounds, canvas.Bounds);
+            Assert.True(canvas.IsVisible);
+            Assert.False(fields.IsEnabled);
+            Assert.False(address.IsEffectivelyEnabled);
+            checkbox.IsChecked = true;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(size, dialog.ClientSize);
+            Assert.True(address.IsEffectivelyEnabled);
+            Assert.Equal(original.Address, address.Text);
+
+            var start = canvas.TranslatePoint(new Point(canvas.Width / 2, canvas.Height / 2), dialog)!.Value;
+            var end = canvas.TranslatePoint(new Point(canvas.Width / 2 + 20, canvas.Height / 2 - 20), dialog)!.Value;
+            dialog.MouseDown(start, MouseButton.Left);
+            dialog.MouseMove(end, RawInputModifiers.LeftMouseButton);
+            dialog.MouseUp(end, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            var latitude = dialog.FindControl<TextBox>("LatitudeInput")!;
+            var longitude = dialog.FindControl<TextBox>("LongitudeInput")!;
+            Assert.Equal(15, double.Parse(latitude.Text!, CultureInfo.CurrentCulture), 3);
+            Assert.Equal(22.5, double.Parse(longitude.Text!, CultureInfo.CurrentCulture), 3);
+
+            dialog.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(original with
+            {
+                Latitude = double.Parse(latitude.Text!, CultureInfo.CurrentCulture),
+                Longitude = double.Parse(longitude.Text!, CultureInfo.CurrentCulture)
+            }, saved);
+        }
+        finally
+        {
+            dialog.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CompleteAddressAutomaticallyShowsAnExactMatchOrWarnsUnderTheAddress(bool hasMatch)
+    {
+        var match = new LocationSearchResult("LT", "Vilnius", "Gedimino pr. 9", 54.6873532, 25.2817067);
+        var wrongHouse = match with { Address = "Gedimino pr. 99" };
+        LocationMapTile? loadedTile = null;
+        var query = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var dialog = new LocationEditorWindow("Office", new LocationGeography(null, null, null)
+        {
+            CountryCode = "LT",
+            City = "Vilnius"
+        }, null, LoadWorldMap,
+            (tile, _) =>
+            {
+                loadedTile = tile;
+                return Task.FromResult(LoadWorldMap());
+            },
+            (address, city, country, _) =>
+            {
+                Assert.Equal("9 Gedimino pr.", address);
+                Assert.Equal("Vilnius", city);
+                Assert.Equal("LT", country);
+                query.SetResult();
+                return Task.FromResult<LocationSearchResult[]>(hasMatch ? [wrongHouse, match] : [wrongHouse]);
+            });
+        dialog.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var address = dialog.FindControl<TextBox>("AddressInput")!;
+            address.Text = "9 Gedimino pr.";
+            await query.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal("9 Gedimino pr.", address.Text);
+            var marker = dialog.FindControl<Control>("MapMarker")!;
+            var warning = dialog.FindControl<Border>("AddressWarningCallout")!;
+            Assert.Equal(hasMatch, marker.IsVisible);
+            Assert.Equal(!hasMatch, warning.IsVisible);
+            Assert.Equal(!hasMatch, address.Classes.Contains("warning"));
+            Assert.Equal(hasMatch ? LocationMapTile.At(match.Latitude, match.Longitude) : null, loadedTile);
+            if (hasMatch)
+            {
+                Assert.True(marker.Bounds.Height >= 40);
+                var attribution = dialog.FindControl<Border>("OsmAttributionBadge")!;
+                var frame = dialog.FindControl<Border>("MapFrame")!;
+                var attributionBottomRight = attribution.TranslatePoint(
+                    new Point(attribution.Bounds.Width, attribution.Bounds.Height), frame)!.Value;
+                Assert.Equal(frame.Bounds.Width - 1, attributionBottomRight.X, 1);
+                Assert.Equal(frame.Bounds.Height - 1, attributionBottomRight.Y, 1);
+            }
+            else
+            {
+                address.Text = null;
+                Dispatcher.UIThread.RunJobs();
+                Assert.False(warning.IsVisible);
+            }
+        }
+        finally
+        {
+            dialog.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void InvalidNameAndCoordinatesShowFieldCalloutsUntilCorrected()
+    {
+        var dialog = new LocationEditorWindow(null, new LocationGeography(null, null, null), null, LoadWorldMap);
+        dialog.Show();
+        try
+        {
+            var name = dialog.FindControl<TextBox>("NameInput")!;
+            var latitude = dialog.FindControl<TextBox>("LatitudeInput")!;
+            var longitude = dialog.FindControl<TextBox>("LongitudeInput")!;
+            latitude.Text = "91";
+            longitude.Text = "25";
+            Dispatcher.UIThread.RunJobs();
+            dialog.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+
+            var nameCallout = dialog.FindControl<Border>("NameErrorCallout")!;
+            var latitudeCallout = dialog.FindControl<Border>("LatitudeErrorCallout")!;
+            Assert.True(nameCallout.IsVisible);
+            Assert.True(latitudeCallout.IsVisible);
+            Assert.False(dialog.FindControl<Border>("LongitudeErrorCallout")!.IsVisible);
+            Assert.Contains("invalid", latitude.Classes);
+            Assert.False(string.IsNullOrEmpty(Avalonia.Automation.AutomationProperties.GetHelpText(latitude)));
+
+            name.Text = "Archive";
+            latitude.Text = "54";
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(nameCallout.IsVisible);
+            Assert.False(latitudeCallout.IsVisible);
+            Assert.DoesNotContain("invalid", latitude.Classes);
+        }
+        finally
+        {
+            dialog.Close();
+        }
+    }
+
+    private static Avalonia.Media.Imaging.Bitmap LoadWorldMap()
+    {
+        using var stream = Avalonia.Platform.AssetLoader.Open(
+            new Uri("avares://SkyCD.Plugin.Feature.Locations/Assets/world-land.png"));
+        return new Avalonia.Media.Imaging.Bitmap(stream);
     }
 }

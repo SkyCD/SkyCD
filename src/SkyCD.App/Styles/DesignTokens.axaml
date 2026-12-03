@@ -214,6 +214,8 @@
             <Color x:Key="SkyWizardBrandHighlight">#C9DAF4</Color>
             <Color x:Key="SkyWizardBrandShadow">#E8EFFA</Color>
             <SolidColorBrush x:Key="SkyErrorForeground" Color="#B91C1C" />
+            <SolidColorBrush x:Key="SkyWarningForeground" Color="#854D0E" />
+            <SolidColorBrush x:Key="SkyValidationWarningBackground" Color="#FFFBEB" />
             <SolidColorBrush x:Key="SkyValidationCalloutBackground" Color="#FFF1F2" />
             <SolidColorBrush x:Key="SkyDetailsRowHoverBackground" Color="#EDF2FA" />
             <SolidColorBrush x:Key="SkyTextSelectionBackground" Color="#D4E2FF" />
@@ -223,6 +225,8 @@
             <Color x:Key="SkyWizardBrandHighlight">#345079</Color>
             <Color x:Key="SkyWizardBrandShadow">#1D293B</Color>
             <SolidColorBrush x:Key="SkyErrorForeground" Color="#FCA5A5" />
+            <SolidColorBrush x:Key="SkyWarningForeground" Color="#FCD34D" />
+            <SolidColorBrush x:Key="SkyValidationWarningBackground" Color="#3D321C" />
             <SolidColorBrush x:Key="SkyValidationCalloutBackground" Color="#48272D" />
             <SolidColorBrush x:Key="SkyDetailsRowHoverBackground" Color="#393F48" />
             <SolidColorBrush x:Key="SkyTextSelectionBackground" Color="#2A4371" />
@@ -232,6 +236,8 @@
             <Color x:Key="SkyWizardBrandHighlight">#345079</Color>
             <Color x:Key="SkyWizardBrandShadow">#1D293B</Color>
             <SolidColorBrush x:Key="SkyErrorForeground" Color="#FCA5A5" />
+            <SolidColorBrush x:Key="SkyWarningForeground" Color="#FCD34D" />
+            <SolidColorBrush x:Key="SkyValidationWarningBackground" Color="#3D321C" />
             <SolidColorBrush x:Key="SkyValidationCalloutBackground" Color="#48272D" />
             <SolidColorBrush x:Key="SkyDetailsRowHoverBackground" Color="#393F48" />
             <SolidColorBrush x:Key="SkyTextSelectionBackground" Color="#2A4371" />
