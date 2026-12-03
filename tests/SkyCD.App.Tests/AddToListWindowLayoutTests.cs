@@ -141,15 +141,18 @@ public class AddToListWindowLayoutTests
         Assert.DoesNotContain(root.Descendants(Avalonia + "TextBlock"),
             textBlock => (string?)textBlock.Attribute(Xaml2006 + "Name") == "ValidationMessageText");
 
+        var connectionForm = XDocument.Parse(ReadRepoFile(
+            "src", "SkyCD.Presentation", "Views", "RemoteConnectionForm.axaml")).Root!;
+
         var fieldHosts = new (XElement Host, string Binding)[]
         {
             (nameBlock, "MediaNameValidationMessage"),
             (sourceRegion, "DriveValidationMessage"),
             (sourceRegion, "FolderPathValidationMessage"),
-            (sourceRegion, "InternetAddressValidationMessage"),
-            (sourceRegion, "InternetPortValidationMessage"),
-            (sourceRegion, "InternetPathValidationMessage"),
-            (sourceRegion, "InternetCredentialsValidationMessage"),
+            (connectionForm, "InternetAddressValidationMessage"),
+            (connectionForm, "InternetPortValidationMessage"),
+            (connectionForm, "InternetPathValidationMessage"),
+            (connectionForm, "InternetCredentialsValidationMessage"),
             (sourceRegion, "AccountValidationMessage"),
             (sourceRegion, "CaptureTypeValidationMessage"),
             (sourceRegion, "CaptureLocationValidationMessage"),
@@ -163,6 +166,7 @@ public class AddToListWindowLayoutTests
         }
 
         var errorBlocks = root.Descendants(Avalonia + "TextBlock")
+            .Concat(connectionForm.Descendants(Avalonia + "TextBlock"))
             .Where(textBlock => ((string?)textBlock.Attribute("Text"))
                 ?.EndsWith("ValidationMessage}", StringComparison.Ordinal) == true)
             .ToList();
@@ -178,7 +182,7 @@ public class AddToListWindowLayoutTests
         Assert.Contains(nameBlock.Descendants(Avalonia + "TextBox"),
             textBox => (string?)textBox.Attribute("AutomationProperties.HelpText")
                 == "{Binding MediaNameValidationMessage}");
-        Assert.Contains(sourceRegion.Descendants(Avalonia + "TextBox"),
+        Assert.Contains(connectionForm.Descendants(Avalonia + "TextBox"),
             textBox => (string?)textBox.Attribute("AutomationProperties.HelpText")
                 == "{Binding InternetAddressValidationMessage}");
     }

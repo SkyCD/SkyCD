@@ -218,7 +218,8 @@ public partial class App : Avalonia.Application
         pluginManager.RegisterBundledAssembly(typeof(WebDavInternetSource).Assembly);
         pluginManager.RegisterBundledAssembly(typeof(MagixAccountSession).Assembly);
         pluginManager.PluginsChanged += (_, _) => RemoteCatalogProviderRegistry.SetEnabledProviders(
-            pluginManager.GetCapabilities<IRemoteCatalogConnectorProvider>());
+            pluginManager.GetCapabilities<IRemoteCatalogConnectorProvider>(),
+            pluginManager.GetCapabilities<IRemoteConnectionUiCapability>());
         var translations = appServiceProvider!.Resolve<PluginTranslationRegistry>();
         // Options can show a plugin as soon as it is enabled in the draft, before the runtime activates it.
         pluginManager.PluginsChanged += (_, _) => translations.Refresh(pluginManager.AvailablePlugins);

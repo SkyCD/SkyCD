@@ -4,9 +4,12 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Presentation.Scanning;
+using SkyCD.Presentation.Views;
+using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;
@@ -112,6 +115,20 @@ public partial class AddToListDialogViewModel
         string.Equals(selectedAccountSource?.Connector?.ProviderId, "magix", StringComparison.OrdinalIgnoreCase);
 
     public LoginDialogViewModel InternetCredentials { get; }
+
+    public (Control? Fields, Control? Actions) CreateInternetConnectionUi()
+    {
+        var connector = InternetProviders.Find(InternetProtocol);
+        var context = new RemoteConnectionUiContext(InternetProtocol, InternetCredentials,
+            () => connector is ISftpHostKeyProvider or null ? null : new RemoteConnectionCheck { DataContext = this });
+        var plugin = InternetProviders.FindUi(InternetProtocol);
+        return plugin is null
+            ? (null, context.CreateStandardAction() as Control)
+            : (plugin.CreateConnectionFields(context) as Control, plugin.CreateConnectionActions(context) as Control);
+    }
+
+    public bool UsesBuiltInTlsFields => InternetCredentials.IsFtp &&
+        InternetProviders.FindUi(InternetProtocol) is null;
 
     [ObservableProperty] private string internetProtocol;
 
@@ -237,6 +254,7 @@ public partial class AddToListDialogViewModel
         OnPropertyChanged(nameof(SelectedInternetSource));
         OnPropertyChanged(nameof(SuggestedInternetPort));
         OnPropertyChanged(nameof(IsSmbInternetProtocol));
+        OnPropertyChanged(nameof(UsesBuiltInTlsFields));
         UpdateInternetLocation();
     }
 
@@ -286,7 +304,7 @@ public partial class AddToListDialogViewModel
     }
 
     private bool CanCheckInternetConnection() =>
-        IsSourceInternet && InternetProtocol != "sftp";
+        IsSourceInternet;
 
     [RelayCommand(CanExecute = nameof(CanCheckInternetConnection))]
     private async Task CheckInternetConnectionAsync(CancellationToken cancellationToken)

@@ -6,11 +6,12 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Scanning;
+using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;
 
-public partial class LoginDialogViewModel : ObservableObject
+public partial class LoginDialogViewModel : ObservableObject, IRemoteConnectionTlsSettings
 {
     private readonly SftpHostKeyService? hostKeyOverride;
     private IRemoteCatalogConnector? provider;
