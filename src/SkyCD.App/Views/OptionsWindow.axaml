@@ -1916,24 +1916,48 @@
                             <StackPanel Grid.Column="1"
                                         Spacing="{DynamicResource SkySpaceSm}"
                                         VerticalAlignment="Center">
-                                <Button Content="{i18n:Translate {x:Static i18n:UiKeys.AddToolbarButton}}"
-                                        Command="{Binding Toolbar.AddCommand}"
-                                        MinWidth="110" />
-                                <Button Content="{i18n:Translate {x:Static i18n:UiKeys.AddSeparator}}"
-                                        Command="{Binding Toolbar.AddSeparatorCommand}"
-                                        MinWidth="110" />
-                                <Button Content="{i18n:Translate {x:Static i18n:UiKeys.RemoveToolbarButton}}"
-                                        Command="{Binding Toolbar.RemoveCommand}"
-                                        MinWidth="110" />
-                                <Button Content="{i18n:Translate {x:Static i18n:UiKeys.MoveUp}}"
-                                        Command="{Binding Toolbar.MoveUpCommand}"
-                                        MinWidth="110" />
-                                <Button Content="{i18n:Translate {x:Static i18n:UiKeys.MoveDown}}"
-                                        Command="{Binding Toolbar.MoveDownCommand}"
-                                        MinWidth="110" />
-                                <Button Content="{i18n:Translate {x:Static i18n:UiKeys.ResetToolbar}}"
-                                        Command="{Binding Toolbar.ResetCommand}"
-                                        MinWidth="110" />
+                                <StackPanel.Styles>
+                                    <Style Selector="Button">
+                                        <Setter Property="Width" Value="{DynamicResource SkyIconTileSize}" />
+                                        <Setter Property="Padding" Value="{DynamicResource SkyInsetXs}" />
+                                        <Setter Property="HorizontalContentAlignment" Value="Center" />
+                                        <Setter Property="ToolTip.ShowOnDisabled" Value="True" />
+                                    </Style>
+                                    <Style Selector="iconPacks|PackIconControl">
+                                        <Setter Property="Width" Value="{DynamicResource SkyIconSize}" />
+                                        <Setter Property="Height" Value="{DynamicResource SkyIconSize}" />
+                                    </Style>
+                                </StackPanel.Styles>
+                                <Button Command="{Binding Toolbar.AddCommand}"
+                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddToolbarButton}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AddToolbarButton}}">
+                                    <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Plus}" />
+                                </Button>
+                                <Button Command="{Binding Toolbar.AddSeparatorCommand}"
+                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddSeparator}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AddSeparator}}">
+                                    <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.SeparatorVertical}" />
+                                </Button>
+                                <Button Command="{Binding Toolbar.RemoveCommand}"
+                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.RemoveToolbarButton}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.RemoveToolbarButton}}">
+                                    <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Minus}" />
+                                </Button>
+                                <Button Command="{Binding Toolbar.MoveUpCommand}"
+                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.MoveUp}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.MoveUp}}">
+                                    <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.ArrowUp}" />
+                                </Button>
+                                <Button Command="{Binding Toolbar.MoveDownCommand}"
+                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.MoveDown}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.MoveDown}}">
+                                    <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.ArrowDown}" />
+                                </Button>
+                                <Button Command="{Binding Toolbar.ResetCommand}"
+                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.ResetToolbar}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.ResetToolbar}}">
+                                    <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.RotateCcw}" />
+                                </Button>
                             </StackPanel>
 
                             <DockPanel Grid.Column="2">

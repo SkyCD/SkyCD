@@ -160,7 +160,7 @@ public class OptionsWindowLayoutTests
     [Theory]
     [InlineData("MoveUp", "MoveDetailsColumnUpCommand", "Toolbar.MoveUpCommand")]
     [InlineData("MoveDown", "MoveDetailsColumnDownCommand", "Toolbar.MoveDownCommand")]
-    public void DetailsColumnsAndToolbar_UseTheSameVisibleReorderLabels(
+    public void DetailsColumnsAndToolbar_UseTheSameLocalizedReorderLabels(
         string labelKey, string detailsCommand, string toolbarCommand)
     {
         var detailsButton = Assert.Single(GetSection("ShowDetailsColumnsSection").Descendants(Avalonia + "Button"),
@@ -170,7 +170,8 @@ public class OptionsWindowLayoutTests
 
         var expected = "{i18n:Translate {x:Static i18n:UiKeys." + labelKey + "}}";
         Assert.Equal(expected, (string?)detailsButton.Attribute("Content"));
-        Assert.Equal(expected, (string?)toolbarButton.Attribute("Content"));
+        Assert.Equal(expected, (string?)toolbarButton.Attribute("ToolTip.Tip"));
+        Assert.Equal(expected, (string?)toolbarButton.Attribute("AutomationProperties.Name"));
     }
 
     [Fact]
