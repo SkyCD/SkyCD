@@ -35,42 +35,50 @@
                         <ComboBox x:Name="SearchResults" HorizontalAlignment="Stretch" IsEnabled="False"
                                   SelectionChanged="OnSearchResultSelected" />
                         <TextBlock x:Name="SearchStatus" Classes="caption" TextWrapping="Wrap" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="1" Spacing="{DynamicResource SkySpaceXs}">
-                        <TextBlock Classes="caption" Text="{i18n:Translate {x:Static models:LocationsKeys.PinHelp}}" />
-                        <Viewbox Stretch="Uniform" HorizontalAlignment="Left">
-                            <Canvas x:Name="MapCanvas" Width="320" Height="240" ClipToBounds="True"
-                                    Background="Transparent" Cursor="Cross"
-                                    PointerPressed="OnMapPressed" PointerMoved="OnMapMoved"
-                                    PointerReleased="OnMapReleased">
-                                <Image x:Name="MapImage" Width="320" Height="240" Stretch="Fill" />
-                                <Ellipse x:Name="MapMarker" Width="12" Height="12" IsHitTestVisible="False"
-                                         Fill="{DynamicResource ThemeAccentBrush}"
-                                         Stroke="{DynamicResource ThemeForegroundBrush}" StrokeThickness="2" />
-                            </Canvas>
-                        </Viewbox>
-                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceXs}">
-                            <Button x:Name="WorldMapButton" Click="OnWorldMapClicked" Content="{i18n:Translate {x:Static models:LocationsKeys.WorldMap}}" />
-                            <Button x:Name="StreetMapButton" Click="OnStreetMapClicked" Content="{i18n:Translate {x:Static models:LocationsKeys.StreetMap}}" />
-                        </StackPanel>
-                        <WrapPanel ItemSpacing="{DynamicResource SkySpaceSm}">
-                            <TextBlock x:Name="WorldAttribution" VerticalAlignment="Center" Classes="caption" Text="{i18n:Translate {x:Static models:LocationsKeys.MapAttribution}}" />
-                            <HyperlinkButton x:Name="OsmAttribution" Padding="0" NavigateUri="https://www.openstreetmap.org/copyright"
-                                             Content="{i18n:Translate {x:Static models:LocationsKeys.OsmAttribution}}" />
-                        </WrapPanel>
-                        <TextBlock x:Name="MapStatus" Classes="caption" TextWrapping="Wrap" />
+                        <Separator Margin="{DynamicResource SkyGapYSm}" />
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                             <StackPanel>
                                 <Label Target="{Binding #LatitudeInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Latitude}}" />
-                                <TextBox x:Name="LatitudeInput" />
+                                <TextBox x:Name="LatitudeInput" LostFocus="OnCoordinateLostFocus" />
                             </StackPanel>
                             <StackPanel Grid.Column="1">
                                 <Label Target="{Binding #LongitudeInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Longitude}}" />
-                                <TextBox x:Name="LongitudeInput" />
+                                <TextBox x:Name="LongitudeInput" LostFocus="OnCoordinateLostFocus" />
                             </StackPanel>
                         </Grid>
-                        <Button x:Name="OpenMapButton" Click="OnOpenMapClicked"
-                                Content="{i18n:Translate {x:Static models:LocationsKeys.OpenStreetMap}}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="{DynamicResource SkySpaceXs}">
+                        <TextBlock Classes="caption" Text="{i18n:Translate {x:Static models:LocationsKeys.PinHelp}}" />
+                        <Border ClipToBounds="True"
+                                CornerRadius="{DynamicResource SkyCornerRadiusSmall}"
+                                BorderBrush="{DynamicResource ThemeBorderMidBrush}" BorderThickness="1"
+                                Background="{DynamicResource ThemeBackgroundBrush}">
+                            <Viewbox Stretch="Uniform">
+                                <Canvas x:Name="MapCanvas" Width="320" Height="240"
+                                        Background="Transparent" Cursor="Cross"
+                                        PointerPressed="OnMapPressed" PointerMoved="OnMapMoved"
+                                        PointerReleased="OnMapReleased" PointerCaptureLost="OnMapCaptureLost">
+                                    <Image x:Name="MapImage" Width="320" Height="240" Stretch="Fill" Opacity="0.80" />
+                                    <Canvas x:Name="MapMarker" Width="34" Height="44" IsHitTestVisible="False">
+                                        <Path Data="M 17,42 C 14,37 2,26 2,17 A 15,15 0 0 1 32,17 C 32,26 20,37 17,42 Z"
+                                              Stroke="{DynamicResource ThemeBackgroundBrush}" StrokeThickness="4"
+                                              Fill="{DynamicResource ThemeAccentBrush}" />
+                                        <Path Data="M 17,42 C 14,37 2,26 2,17 A 15,15 0 0 1 32,17 C 32,26 20,37 17,42 Z"
+                                              Stroke="{DynamicResource ThemeForegroundBrush}" StrokeThickness="1.5" />
+                                        <Ellipse Canvas.Left="11" Canvas.Top="11" Width="12" Height="12"
+                                                 Fill="{DynamicResource ThemeForegroundBrush}" />
+                                    </Canvas>
+                                </Canvas>
+                            </Viewbox>
+                        </Border>
+                        <StackPanel HorizontalAlignment="Right" Spacing="{DynamicResource SkySpaceXs}">
+                            <TextBlock x:Name="WorldAttribution" HorizontalAlignment="Right" Classes="caption"
+                                       Text="{i18n:Translate {x:Static models:LocationsKeys.MapAttribution}}" />
+                            <HyperlinkButton x:Name="OsmAttribution" HorizontalAlignment="Right" Padding="0"
+                                             NavigateUri="https://www.openstreetmap.org/copyright"
+                                             Content="{i18n:Translate {x:Static models:LocationsKeys.OsmAttribution}}" />
+                        </StackPanel>
+                        <TextBlock x:Name="MapStatus" Classes="caption" TextWrapping="Wrap" />
                     </StackPanel>
                 </Grid>
             </StackPanel>

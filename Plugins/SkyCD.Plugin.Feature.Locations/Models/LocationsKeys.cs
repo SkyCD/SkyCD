@@ -39,8 +39,6 @@ public static class LocationsKeys
     public const string CoordinatesInvalid = Prefix + "CoordinatesInvalid";
     public const string MapUnavailable = Prefix + "MapUnavailable";
     public const string MapAttribution = Prefix + "MapAttribution";
-    public const string OpenStreetMap = Prefix + "OpenStreetMap";
-    public const string BrowserUnavailable = Prefix + "BrowserUnavailable";
     public const string LocationUpdated = Prefix + "LocationUpdated";
     public const string Country = Prefix + "Country";
     public const string City = Prefix + "City";
@@ -51,8 +49,6 @@ public static class LocationsKeys
     public const string SearchEmpty = Prefix + "SearchEmpty";
     public const string SearchNoMatches = Prefix + "SearchNoMatches";
     public const string SearchUnavailable = Prefix + "SearchUnavailable";
-    public const string WorldMap = Prefix + "WorldMap";
-    public const string StreetMap = Prefix + "StreetMap";
     public const string PinHelp = Prefix + "PinHelp";
     public const string OsmAttribution = Prefix + "OsmAttribution";
     public const string StreetMapUnavailable = Prefix + "StreetMapUnavailable";

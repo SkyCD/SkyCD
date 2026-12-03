@@ -9,6 +9,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.Couchbase;
@@ -103,7 +104,7 @@ public sealed class LocationsEditorFocusTests
 
             Assert.Equal(mapAvailable, dialog.FindControl<Image>("MapImage")!.Source is not null);
             Assert.Equal(!mapAvailable, dialog.FindControl<TextBlock>("MapStatus")!.Text is not null);
-            Assert.Equal(hasCoordinates, dialog.FindControl<Button>("OpenMapButton")!.IsEnabled);
+            Assert.Equal(hasCoordinates && mapAvailable, dialog.FindControl<Control>("MapMarker")!.IsVisible);
             dialog.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             Dispatcher.UIThread.RunJobs();
 
@@ -131,7 +132,7 @@ public sealed class LocationsEditorFocusTests
         {
             saved = details;
             return null;
-        });
+        }, LoadWorldMap);
         dialog.Show();
         try
         {
@@ -217,7 +218,11 @@ public sealed class LocationsEditorFocusTests
                 Assert.IsType<RegionInfo>(dialog.FindControl<ComboBox>("CountryInput")!.SelectedItem).TwoLetterISORegionName);
             Assert.Equal(LocationMapTile.At(match.Latitude, match.Longitude), loadedTile);
             Assert.True(dialog.FindControl<Control>("OsmAttribution")!.IsVisible);
-            Assert.True(dialog.FindControl<Control>("MapMarker")!.IsVisible);
+            var marker = dialog.FindControl<Control>("MapMarker")!;
+            Assert.True(marker.IsVisible);
+            Assert.True(marker.Bounds.Height >= 40);
+            Assert.Equal(HorizontalAlignment.Right,
+                dialog.FindControl<Control>("OsmAttribution")!.HorizontalAlignment);
         }
         finally
         {
