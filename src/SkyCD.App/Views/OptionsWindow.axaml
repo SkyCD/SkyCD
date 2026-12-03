@@ -169,7 +169,7 @@
                       RowSpacing="{DynamicResource SkySpaceSm}">
                 <Grid
                       Tag="options:plugins" IsVisible="{Binding ShowPluginListSection}"
-                      RowDefinitions="Auto,*"
+                      RowDefinitions="Auto,Auto,*"
                       RowSpacing="{DynamicResource SkySpaceSm}">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
                         <search:SearchTextBox Text="{Binding PluginSearchText, UpdateSourceTrigger=PropertyChanged}"
@@ -206,7 +206,13 @@
                         </StackPanel>
                     </Grid>
 
-                    <Grid Grid.Row="1" ColumnDefinitions="2*,3*" ColumnSpacing="{DynamicResource SkySpaceSm}">
+                    <TextBlock Grid.Row="1"
+                               Classes="caption"
+                               TextWrapping="Wrap"
+                               Text="{i18n:Translate {x:Static i18n:TextKeys.MarketplaceNetworkRequired}}"
+                               IsVisible="{Binding IsMarketplaceOffline}" />
+
+                    <Grid Grid.Row="2" ColumnDefinitions="2*,3*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                         <Border BorderBrush="{DynamicResource ThemeBorderLowBrush}" BorderThickness="1">
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel Spacing="{DynamicResource SkySpaceSm}">
@@ -305,6 +311,13 @@
                                             <ProgressBar Height="3"
                                                          IsIndeterminate="True"
                                                          IsVisible="{Binding IsMarketplaceLoading}" />
+                                            <TextBlock Text="{i18n:Translate {x:Static i18n:TextKeys.MarketplaceNetworkOffline}}"
+                                                       Classes="caption"
+                                                       Foreground="{DynamicResource ThemeForegroundLowBrush}"
+                                                       Padding="{DynamicResource SkyInsetSm}"
+                                                       TextWrapping="Wrap"
+                                                       IsHitTestVisible="False"
+                                                       IsVisible="{Binding IsMarketplaceOffline}" />
                                             <TextBlock Text="{i18n:Translate {x:Static i18n:TextKeys.PluginCatalogEmpty}}"
                                                        Classes="caption"
                                                        Foreground="{DynamicResource ThemeForegroundLowBrush}"

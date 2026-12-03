@@ -17,6 +17,49 @@ namespace SkyCD.App.Tests;
 public sealed class OptionsPluginsPageTests
 {
     [Fact]
+    public async Task MarketplaceOfflineStateStopsLoadingAndRestoresTheListOnReconnect()
+    {
+        var service = new FakeMarketplaceService { Snapshot = SnapshotAt(Package("acme.xml", "1.0.0")) };
+        using var vm = CreateViewModel(service);
+        vm.RestoreSettingCategory("plugins", 0);
+        vm.SetPlugins([new OptionsPluginItem("Installed", "Test", "Test", true, "local")]);
+        await vm.ToggleMarketplaceSectionCommand.ExecuteAsync(null);
+        var item = Assert.Single(vm.FilteredMarketplacePlugins);
+        Assert.True(vm.RequestMarketplaceInstallCommand.CanExecute(item));
+
+        using var connection = new CancellationTokenSource();
+        await vm.SetMarketplaceConnectionAsync(connection.Token);
+        service.Load = async token =>
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            return service.Snapshot;
+        };
+        var interrupted = vm.LoadMarketplaceAsync(forceRefresh: true);
+        Assert.True(vm.IsMarketplaceLoading);
+
+        connection.Cancel();
+        await interrupted.WaitAsync(TimeSpan.FromSeconds(10));
+        await vm.SetMarketplaceConnectionAsync(new CancellationToken(canceled: true));
+        await vm.LoadMarketplaceAsync(forceRefresh: true);
+        Assert.True(vm.IsMarketplaceOffline);
+        Assert.False(vm.IsMarketplaceLoading);
+        Assert.False(vm.ShowMarketplacePaneList);
+        Assert.False(vm.RefreshMarketplaceCommand.CanExecute(null));
+        Assert.False(vm.RequestMarketplaceInstallCommand.CanExecute(item));
+        Assert.Single(vm.FilteredPlugins);
+        Assert.Single(service.Loads);
+
+        service.Load = null;
+        using var recoveredConnection = new CancellationTokenSource();
+        await vm.SetMarketplaceConnectionAsync(recoveredConnection.Token);
+        Assert.False(vm.IsMarketplaceOffline);
+        Assert.True(vm.ShowMarketplacePaneList);
+        Assert.True(vm.RequestMarketplaceInstallCommand.CanExecute(item));
+        Assert.Equal(2, service.Loads.Count);
+        Assert.True(service.Loads[^1].ForceRefresh);
+    }
+
+    [Fact]
     public async Task PluginSearchText_FiltersInstalledAndMarketplaceLists()
     {
         var service = new FakeMarketplaceService

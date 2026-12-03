@@ -6,6 +6,8 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using SkyCD.App.Connectivity;
 using DryIoc;
 using Microsoft.Extensions.Logging;
 using SkyCD.App.Icons;
@@ -110,6 +112,16 @@ public partial class MainWindow
         void OnResetAiScanExclusionsRequested(object? sender, EventArgs args) =>
             _ = RunUiActionAsync(() => ResetAiScanExclusionsRequestedAsync(sender, dialog));
 
+        var optionsOpen = true;
+        void OnMarketplaceConnectionChanged() => Dispatcher.UIThread.Post(() =>
+        {
+            if (optionsOpen)
+            {
+                _ = RunUiActionAsync(() => e.Dialog.SetMarketplaceConnectionAsync(NetworkAvailability.Current.ConnectionLost));
+            }
+        });
+
+        NetworkAvailability.Current.Changed += OnMarketplaceConnectionChanged;
         e.Dialog.RefreshPluginsRequested += OnRefreshPluginsRequested;
         e.Dialog.ResetStatusVariantsRequested += OnResetStatusVariantsRequested;
         e.Dialog.ResetScanExclusionRulesRequested += OnResetScanExclusionRulesRequested;
@@ -117,6 +129,7 @@ public partial class MainWindow
         e.Dialog.ToolbarLayoutApplied += OnOptionsToolbarLayoutApplied;
         try
         {
+            await e.Dialog.SetMarketplaceConnectionAsync(NetworkAvailability.Current.ConnectionLost);
             var requestedCategory = string.IsNullOrWhiteSpace(e.PreselectCategoryId)
                 ? options.OptionsCategoryId
                 : e.PreselectCategoryId;
@@ -208,6 +221,7 @@ public partial class MainWindow
                     await app.ApplyMcpSettingsAsync();
                 }
                 RefreshMcpStatusIndicator();
+                RefreshNetworkStatusIndicator();
                 if (DataContext is MainWindowViewModel vm)
                 {
                     vm.SetStatusVariants(statusVariantRepository.GetOrdered());
@@ -228,6 +242,8 @@ public partial class MainWindow
         }
         finally
         {
+            optionsOpen = false;
+            NetworkAvailability.Current.Changed -= OnMarketplaceConnectionChanged;
             e.Dialog.SetPluginPathBrowser(null);
             e.Dialog.SetPluginPathScanner(null);
             e.Dialog.RefreshAfterMarketplaceInstallAsync = null;

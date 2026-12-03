@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.App.Connectivity;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.InternetSource.Ftp;
 using SkyCD.Plugin.InternetSource.Ftp.Sources;
@@ -14,6 +16,7 @@ using SkyCD.Plugin.InternetSource.WebDav.Sources;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.TestSupport;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -175,6 +178,55 @@ public sealed class RemoteCatalogProviderTests
     }
 
     [Fact]
+    public async Task RemoteScanWaitsAfterDisconnectWhileLocalScanningRemainsAvailable()
+    {
+        var network = new NetworkAvailability(isOnline: true);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var events = new List<string>();
+        var provider = new TestProvider
+        {
+            BeforeFirstListing = token =>
+            {
+                started.SetResult();
+                Task.Delay(Timeout.InfiniteTimeSpan, token).GetAwaiter().GetResult();
+            }
+        };
+        var scanner = new RemoteCatalogScanner(provider);
+        var options = new RemoteScanOptions("test://example.com/root", "alice", "secret", false, null, null, false);
+        var operation = network.RunWhenOnlineAsync(
+            token => Task.Run(() => scanner.ScanDetailed(options, cancellationToken: token), token),
+            () =>
+            {
+                events.Add("waiting");
+                waiting.TrySetResult();
+            },
+            () => events.Add("restored"),
+            timeout.Token);
+
+        await started.Task.WaitAsync(timeout.Token);
+        network.SetOnline(false);
+        await waiting.Task.WaitAsync(timeout.Token);
+        network.SetOnline(false);
+        Assert.Equal(1, provider.Connections);
+        Assert.False(operation.IsCompleted);
+
+        using var workspace = new TestWorkspace();
+        File.WriteAllText(workspace.GetPath("local.txt"), "offline");
+        var local = new FolderCatalogScanner().Scan(new FolderScanOptions(workspace.Root));
+        Assert.Contains(local, document => document.Name == "local.txt");
+        Assert.Equal(1, provider.Connections);
+
+        network.SetOnline(true);
+        var result = await operation.WaitAsync(timeout.Token);
+        Assert.Contains(result.Documents, document => document.Name == "file.txt");
+        Assert.Equal(0, result.Statistics.Failed);
+        Assert.Equal(2, provider.Connections);
+        Assert.Equal(["waiting", "restored"], events);
+    }
+
+    [Fact]
     public void UnsupportedScheme_IsLocalizedTypedAndNeverConnects()
     {
         var provider = new TestProvider();
@@ -232,6 +284,8 @@ public sealed class RemoteCatalogProviderTests
         public string? Username { get; private set; }
         public string? Password { get; private set; }
         public bool DropFirstListing { get; init; }
+        public Action<CancellationToken>? BeforeFirstListing { get; init; }
+        private CancellationToken connectionCancellation;
         public int Connections { get; private set; }
         public List<string> Listed { get; } = [];
 
@@ -250,6 +304,7 @@ public sealed class RemoteCatalogProviderTests
         public IRemoteCatalogSession Connect(RemoteLocation location, RemoteCredentials credentials, CancellationToken cancellationToken)
         {
             Connections++;
+            connectionCancellation = cancellationToken;
             Username = credentials.Username;
             Password = credentials.Password;
             return this;
@@ -258,9 +313,13 @@ public sealed class RemoteCatalogProviderTests
         public IReadOnlyList<RemoteEntry> ListDirectory(string path)
         {
             Listed.Add(path);
-            if (DropFirstListing && Listed.Count == 1)
+            if (Listed.Count == 1)
             {
-                throw new RemoteConnectionException("test", "Connection lost");
+                BeforeFirstListing?.Invoke(connectionCancellation);
+                if (DropFirstListing)
+                {
+                    throw new RemoteConnectionException("test", "Connection lost");
+                }
             }
 
             return path == "/ROOT"

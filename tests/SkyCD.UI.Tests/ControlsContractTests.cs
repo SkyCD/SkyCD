@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Data;
@@ -568,12 +569,13 @@ public class ControlsContractTests
             Assert.Equal(22, border.Height);
 
             var grid = Assert.IsType<Grid>(border.Child);
-            Assert.Equal(5, grid.ColumnDefinitions.Count);
+            Assert.Equal(6, grid.ColumnDefinitions.Count);
             Assert.Equal(GridUnitType.Star, grid.ColumnDefinitions[0].Width.GridUnitType);
             Assert.Equal(GridUnitType.Auto, grid.ColumnDefinitions[1].Width.GridUnitType);
             Assert.Equal(GridUnitType.Auto, grid.ColumnDefinitions[2].Width.GridUnitType);
             Assert.Equal(GridUnitType.Auto, grid.ColumnDefinitions[3].Width.GridUnitType);
             Assert.Equal(GridUnitType.Auto, grid.ColumnDefinitions[4].Width.GridUnitType);
+            Assert.Equal(GridUnitType.Auto, grid.ColumnDefinitions[5].Width.GridUnitType);
 
             var progressBar = Assert.IsType<ProgressBar>(grid.Children[3]);
             Assert.Equal(100, progressBar.Width);
@@ -585,6 +587,32 @@ public class ControlsContractTests
         {
             window.Close();
         }
+    }
+
+    [AvaloniaFact]
+    public void StatusBar_NetworkIconAndAccessibleNameFollowConnectivity()
+    {
+        var statusBar = new StatusBar
+        {
+            IsNetworkOnline = true,
+            NetworkStatusDescription = "Network available"
+        };
+        var grid = Assert.IsType<Grid>(Assert.IsType<Border>(statusBar.Content).Child);
+        var indicators = Assert.IsType<Panel>(grid.Children[5]);
+        var online = Assert.IsType<PackIconControl>(indicators.Children[0]);
+        var offline = Assert.IsType<PackIconControl>(indicators.Children[1]);
+
+        Assert.NotEqual(online.Kind, offline.Kind);
+        Assert.True(online.IsVisible);
+        Assert.False(offline.IsVisible);
+        Assert.Equal("Network available", AutomationProperties.GetName(online));
+
+        statusBar.IsNetworkOnline = false;
+        statusBar.NetworkStatusDescription = "Offline";
+
+        Assert.False(online.IsVisible);
+        Assert.True(offline.IsVisible);
+        Assert.Equal("Offline", AutomationProperties.GetName(offline));
     }
 
     [AvaloniaFact]

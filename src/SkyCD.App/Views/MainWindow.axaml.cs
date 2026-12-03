@@ -15,6 +15,7 @@ using Avalonia.Threading;
 using Microsoft.Extensions.Logging;
 using SkyCD.App.InternetSources;
 using SkyCD.App.Marketplace;
+using SkyCD.App.Connectivity;
 using SkyCD.App.Plugins;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.Versioning;
@@ -118,6 +119,8 @@ public partial class MainWindow : Window
         catalogFiles = new CatalogFileActions(this);
         sessionState = new MainWindowSessionState(appOptionsRepository);
         InitializeComponent();
+        NetworkAvailability.Current.Changed += OnNetworkAvailabilityChanged;
+        RefreshNetworkStatusIndicator();
         ApplyWindowBounds(LoadAppOptions());
         AttachPaneFocusHandlers();
         AddHandler(InputElement.KeyDownEvent, OnMainWindowKeyDown, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
@@ -128,6 +131,7 @@ public partial class MainWindow : Window
         PluginFailure.Reported += OnPluginFailure;
         Closed += (_, _) =>
         {
+            NetworkAvailability.Current.Changed -= OnNetworkAvailabilityChanged;
             PluginFailure.Reported -= OnPluginFailure;
             subscribedViewModel?.Dispose();
         };
@@ -412,6 +416,15 @@ public partial class MainWindow : Window
     private static void ApplyLanguage(string? languageName)
     {
         LocalizationService.Current.SetLanguage(languageName);
+    }
+
+    private void OnNetworkAvailabilityChanged() => Dispatcher.UIThread.Post(RefreshNetworkStatusIndicator);
+
+    private void RefreshNetworkStatusIndicator()
+    {
+        MainStatusBar.IsNetworkOnline = NetworkAvailability.Current.IsOnline;
+        MainStatusBar.NetworkStatusDescription = LocalizationService.Current.Get(
+            MainStatusBar.IsNetworkOnline ? TextKeys.NetworkOnline : TextKeys.NetworkOffline);
     }
 
     private void RefreshMcpStatusIndicator()
