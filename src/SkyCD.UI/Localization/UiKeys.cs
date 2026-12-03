@@ -116,6 +116,7 @@ public static class UiKeys
     public const string AboutThanksIntro = "core.ui.AboutThanksIntro";
     public const string AboutStoryThanksFreewareBase = "core.ui.AboutStoryThanksFreewareBase";
     public const string AboutStoryThanksSourceForge = "core.ui.AboutStoryThanksSourceForge";
+    public const string AboutStoryThanksSoftpedia = "core.ui.AboutStoryThanksSoftpedia";
     public const string AboutStoryThanksGbit = "core.ui.AboutStoryThanksGbit";
     public const string AboutStoryThanksSlivickas = "core.ui.AboutStoryThanksSlivickas";
     public const string SystemInfo = "core.ui.SystemInfo";

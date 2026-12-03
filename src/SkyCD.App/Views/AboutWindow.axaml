@@ -130,7 +130,7 @@
                                 <TextBlock Classes="body" TextWrapping="Wrap"
                                            Text="{i18n:Translate {x:Static i18n:UiKeys.AboutThanksIntro}}" />
                             </StackPanel>
-                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"
+                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto"
                                   ColumnSpacing="{DynamicResource SkySpaceSm}" RowSpacing="{DynamicResource SkySpaceSm}">
                                 <Border Classes="ThanksCard" Grid.Row="0" Grid.Column="0">
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
@@ -158,6 +158,18 @@
                                 </Border>
                                 <Border Classes="ThanksCard" Grid.Row="1" Grid.Column="0">
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
+                                        <TextBlock Classes="h1" Text="▣" AutomationProperties.AccessibilityView="Raw" Foreground="{DynamicResource ThemeAccentBrush}" />
+                                        <StackPanel Grid.Column="1" Spacing="{DynamicResource SkySpaceXs}">
+                                            <HyperlinkButton Classes="ThanksLink" Content="Softpedia"
+                                                             Tag="https://www.softpedia.com/get/Others/File-CD-DVD-Catalog/SkyCD.shtml"
+                                                             Click="OnOpenRepositoryUrl" />
+                                            <TextBlock Classes="body" TextWrapping="Wrap"
+                                                       Text="{i18n:Translate {x:Static i18n:UiKeys.AboutStoryThanksSoftpedia}}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                                <Border Classes="ThanksCard" Grid.Row="1" Grid.Column="1">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                                         <TextBlock Classes="h1" Text="✦" AutomationProperties.AccessibilityView="Raw" Foreground="{DynamicResource ThemeAccentBrush}" />
                                         <StackPanel Grid.Column="1" Spacing="{DynamicResource SkySpaceXs}">
                                             <TextBlock Classes="h2" Text="GBiT" TextWrapping="Wrap" />
@@ -166,7 +178,7 @@
                                         </StackPanel>
                                     </Grid>
                                 </Border>
-                                <Border x:Name="ThanksLastCard" Classes="ThanksCard" Grid.Row="1" Grid.Column="1">
+                                <Border x:Name="ThanksLastCard" Classes="ThanksCard" Grid.Row="2" Grid.Column="0">
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                                         <TextBlock Classes="h1" Text="♥" AutomationProperties.AccessibilityView="Raw" Foreground="{DynamicResource ThemeAccentBrush}" />
                                         <StackPanel Grid.Column="1" Spacing="{DynamicResource SkySpaceXs}">

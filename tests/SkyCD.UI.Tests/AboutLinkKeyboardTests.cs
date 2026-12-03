@@ -32,7 +32,15 @@ public sealed class AboutLinkKeyboardTests
             Assert.True(selected.Focus());
             var links = window.GetVisualDescendants().OfType<HyperlinkButton>()
                 .Where(link => link.IsEffectivelyVisible && (link.Classes.Contains("RepositoryLink") || link.Classes.Contains("ThanksLink"))).ToArray();
-            Assert.Equal(tabIndex == 0 ? 1 : 2, links.Length);
+            var expected = tabIndex == 0
+                ? new[] { "mailto:skycd@mekdrop.name" }
+                : new[]
+                {
+                    "https://www.freeware-base.de/heim-und-hobby/verwaltung/skycd",
+                    "https://sourceforge.net/projects/skycd/",
+                    "https://www.softpedia.com/get/Others/File-CD-DVD-Catalog/SkyCD.shtml"
+                };
+            Assert.Equal(expected.Length, links.Length);
             foreach (var link in links)
             {
                 window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, "\t");
@@ -42,9 +50,6 @@ public sealed class AboutLinkKeyboardTests
                 window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
             }
 
-            var expected = tabIndex == 0
-                ? new[] { "mailto:skycd@mekdrop.name" }
-                : new[] { "https://www.freeware-base.de/heim-und-hobby/verwaltung/skycd", "https://sourceforge.net/projects/skycd/" };
             Assert.Equal(expected, opened);
             Assert.True(window.IsVisible);
         }
