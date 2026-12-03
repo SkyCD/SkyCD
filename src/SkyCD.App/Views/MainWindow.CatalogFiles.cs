@@ -403,8 +403,8 @@ public partial class MainWindow
             var filters = manager.GetExportFilters(out var formats);
             if (filters.Count == 0)
             {
-                vm.StatusText = LocalizationService.Current.Get(
-                    TextKeys.FailedToExportCatalogNoExportFormatCheckPluginSettings);
+                await ShowExportErrorAsync(LocalizationService.Current.Get(
+                    TextKeys.FailedToExportCatalogNoExportFormatCheckPluginSettings));
                 return;
             }
 
@@ -445,14 +445,19 @@ public partial class MainWindow
             }
             catch (CatalogSaveIOException ex)
             {
-                vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToExportCatalogAccessDenied,
-                    ex.DirectoryPath);
+                await ShowExportErrorAsync(LocalizationService.Current.Format(
+                    TextKeys.FailedToExportCatalogAccessDenied, ex.DirectoryPath));
             }
             catch (Exception ex)
             {
-                vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToExportCatalog, ex.Message);
+                await ShowExportErrorAsync(LocalizationService.Current.Format(TextKeys.FailedToExportCatalog,
+                    ex.Message));
             }
         }
+
+        private Task ShowExportErrorAsync(string message) =>
+            QuestionDialog.AskAsync(window, new QuestionRequest(
+                LocalizationService.Current.Get(TextKeys.ExportCatalog), message, QuestionButtons.Ok));
 
         private static async Task<bool> ConfirmSaveDataLossAsync(Window owner, CatalogSavePreview preview)
         {
