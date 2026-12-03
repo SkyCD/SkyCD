@@ -16,6 +16,7 @@ using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Host.Media;
+using SkyCD.Plugin.InternetSource.Magix;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Accounts;
 using SkyCD.Presentation.Operations;
@@ -170,9 +171,23 @@ public sealed class InternetSourceRefreshService(
 
             await session.SyncAsync(cancellationToken);
             status = await session.GetStatusAsync(cancellationToken);
-            return MatchesAccount(status)
-                ? AccountCatalogBuilder.BuildDocuments(AccountCatalogBuilder.BuildPlan(status), folder.ParentId)
-                : null;
+            if (!MatchesAccount(status))
+            {
+                return null;
+            }
+
+            var plan = AccountCatalogBuilder.BuildPlan(status);
+            if (session is not MagixAccountSession magix)
+            {
+                return AccountCatalogBuilder.BuildDocuments(plan, folder.ParentId);
+            }
+
+            var settings = (AppOptionsDocumentRepository)repositories.For<AppOptionsDocument>();
+            var exclusions = (ScanExclusionRuleDocumentRepository)repositories.For<ScanExclusionRuleDocument>();
+            var traversal = ScanSettingsApplicator.BuildTraversalOptions(settings.GetOrCreateAppOptions(),
+                exclusions.GetOrdered(), ScanSourceProfile.Network);
+            return await MagixCatalogEntries.BuildAsync(plan, folder.ParentId, magix, pluginManager, traversal,
+                cancellationToken);
         }
 
         return null;

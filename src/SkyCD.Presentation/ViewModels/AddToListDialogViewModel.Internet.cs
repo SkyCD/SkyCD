@@ -67,12 +67,17 @@ public partial class AddToListDialogViewModel
 
             OnPropertyChanged();
             OnPropertyChanged(nameof(VisibleAccountConnectors));
+            OnPropertyChanged(nameof(IsMagixSource));
+            OnPropertyChanged(nameof(IsNameEntryVisible));
             ApplyAccountChoices(accountChoices);
         }
     }
 
     public IEnumerable<AccountConnectorItemViewModel> VisibleAccountConnectors =>
         selectedAccountSource?.Connector is { } connector ? [connector] : AvailableAccountConnectors;
+
+    public bool IsMagixSource => IsSourceFromAccount &&
+        string.Equals(selectedAccountSource?.Connector?.ProviderId, "magix", StringComparison.OrdinalIgnoreCase);
 
     public LoginDialogViewModel InternetCredentials { get; }
 

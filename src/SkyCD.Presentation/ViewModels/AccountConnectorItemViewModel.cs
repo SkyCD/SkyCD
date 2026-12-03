@@ -69,6 +69,10 @@ public partial class AccountConnectorItemViewModel : ObservableObject
 
     public bool ShowManage => IsConnected;
 
+    public bool ShowSync => IsConnected && ProviderId != "magix";
+
+    public bool ShowStatusDetails => !IsConnected || ProviderId != "magix";
+
     public async Task RefreshAsync(CancellationToken cancellationToken = default)
     {
         try
@@ -181,7 +185,7 @@ public partial class AccountConnectorItemViewModel : ObservableObject
         var accountName = string.IsNullOrWhiteSpace(status.AccountEmail) ? status.AccountId : status.AccountEmail;
         IsConnected = status.IsConnected;
         StateText = status.IsConnected
-            ? LocalizationService.Current.Format(UiKeys.AccountSignedInAs, accountName)
+            ? status.ProviderId == "magix" ? accountName : LocalizationService.Current.Format(UiKeys.AccountSignedInAs, accountName)
             : LocalizationService.Current.Get(UiKeys.AccountNotSignedIn);
         LastSyncedText = status.LastSyncedUtc is { } synced
             ? LocalizationService.Current.Format(UiKeys.AccountLastSynced, synced.ToLocalTime().ToString("g"))
@@ -211,6 +215,8 @@ public partial class AccountConnectorItemViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(ShowConnect));
         OnPropertyChanged(nameof(ShowManage));
+        OnPropertyChanged(nameof(ShowSync));
+        OnPropertyChanged(nameof(ShowStatusDetails));
         ConnectCommand.NotifyCanExecuteChanged();
         SyncCommand.NotifyCanExecuteChanged();
         SignOutCommand.NotifyCanExecuteChanged();

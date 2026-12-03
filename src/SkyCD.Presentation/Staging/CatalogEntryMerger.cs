@@ -64,7 +64,9 @@ public sealed class CatalogEntryMerger
                 : staged.ContentsState;
 
             var matchKey = (effectiveParentId, staged.Name);
-            if (existingByParentAndName.TryGetValue(matchKey, out var existing))
+            var magix = Equals(staged.Properties.GetValueOrDefault("AccountProvider"), "magix");
+            var existing = magix ? existingById.GetValueOrDefault(staged.Id) : existingByParentAndName.GetValueOrDefault(matchKey);
+            if (existing is not null)
             {
                 idRemap[staged.Id] = existing.Id;
 
@@ -88,7 +90,8 @@ public sealed class CatalogEntryMerger
                 var merged = new CatalogDocument
                 {
                     Id = existing.Id,
-                    Name = staged.Name,
+                    Name = magix && staged.Type == CatalogDocumentType.Folder &&
+                        existing.Name != "MAGIX — MAGIX Service Center" ? existing.Name : staged.Name,
                     ParentId = effectiveParentId,
                     Type = staged.Type,
                     Size = staged.Size,

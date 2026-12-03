@@ -102,7 +102,8 @@ The MAGIX source uses the existing Internet source refresh settings. After
 sign-in, SkyCD fetches My Products over HTTPS using the MAGIX cookies. SkyCD
 encrypts those cookies and the most recent product list using OS-backed
 protection before saving them in SkyCD's internal database. The catalog
-contains product names and ownership status. If the
+stores MAGIX installer links and serial numbers as installer properties.
+Manuals and other downloads have separate file entries. If the
 session expires, SkyCD keeps the last successful catalog contents and reports
 that sign-in is required. Reconnect to the same MAGIX account to resume
 refresh. A different account receives a separate source identity.

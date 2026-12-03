@@ -16,7 +16,7 @@ public sealed class MagixAccountSession : IAccountSession
         await Gate.WaitAsync(cancellationToken);
         try
         {
-            (string[] Names, string State, string Fingerprint)? connection;
+            MagixServiceCenter.ConnectedAccount? connection;
             try
             {
                 connection = await MagixServiceCenter.ConnectAsync(cancellationToken);
@@ -39,7 +39,7 @@ public sealed class MagixAccountSession : IAccountSession
                 var previous = await Snapshot.Value.ReadAsync(cancellationToken);
                 var id = previous?.AccountFingerprint == signedIn.Fingerprint ? previous.AccountId : Guid.NewGuid().ToString("N");
                 Snapshot.Value.Save(new MagixSnapshot(id, signedIn.Fingerprint, signedIn.State,
-                    DateTimeOffset.UtcNow, signedIn.Names), cancellationToken);
+                    DateTimeOffset.UtcNow, signedIn.Names, signedIn.Products, signedIn.Email), cancellationToken);
                 return new AccountConnectionResult { Success = true, AccountId = id };
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
@@ -78,13 +78,13 @@ public sealed class MagixAccountSession : IAccountSession
             ProviderId = Provider,
             DisplayName = "MAGIX",
             AccountId = snapshot?.AccountId ?? string.Empty,
-            AccountEmail = snapshot is null ? null : "MAGIX Service Center",
+            AccountEmail = snapshot is null ? null : snapshot.AccountEmail ?? "MAGIX Service Center",
             IsConnected = snapshot?.BrowserState is not null,
             LastSyncedUtc = snapshot?.SyncedAt,
             Products = snapshot?.ProductNames.Distinct(StringComparer.OrdinalIgnoreCase)
                 .Select(name => new AccountOwnedProduct
                 {
-                    Id = AccountNormalization.BuildId(Provider, "license", name),
+                    Id = RecordId(name),
                     Product = name,
                     Status = "active"
                 }).ToArray() ?? []
@@ -101,11 +101,45 @@ public sealed class MagixAccountSession : IAccountSession
                 return;
             }
 
-            var (names, renewedState) = await MagixHttpRefresh.ReadAsync(state, cancellationToken);
+            var (names, renewedState, products) = await MagixHttpRefresh.ReadAsync(state, cancellationToken);
             var next = names is null
                 ? snapshot with { BrowserState = null }
-                : snapshot with { BrowserState = renewedState, SyncedAt = DateTimeOffset.UtcNow, ProductNames = names };
+                : snapshot with
+                {
+                    BrowserState = renewedState,
+                    SyncedAt = DateTimeOffset.UtcNow,
+                    ProductNames = names,
+                    ProductDetails = products
+                };
             Snapshot.Value.Save(next, cancellationToken);
+        }
+        finally
+        {
+            Gate.Release();
+        }
+    }
+
+    public async Task<IReadOnlyDictionary<string, MagixCatalogProduct>> GetCatalogProductsAsync(string accountId,
+        CancellationToken cancellationToken = default)
+    {
+        var products = await ReadProductDetailsAsync(accountId, cancellationToken);
+        return products.GroupBy(product => RecordId(product.Name), StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => new MagixCatalogProduct(
+                group.Select(product => product.SerialNumber).FirstOrDefault(serial => serial is not null),
+                group.SelectMany(product => product.Downloads).DistinctBy(download => download.Url).ToArray()),
+                StringComparer.Ordinal);
+    }
+
+    private static string RecordId(string product) => AccountNormalization.BuildId(Provider, "license", product);
+
+    private static async Task<MagixProductDetails[]> ReadProductDetailsAsync(string accountId,
+        CancellationToken cancellationToken)
+    {
+        await Gate.WaitAsync(cancellationToken);
+        try
+        {
+            var snapshot = await Snapshot.Value.ReadAsync(cancellationToken);
+            return snapshot?.AccountId == accountId ? snapshot.ProductDetails ?? [] : [];
         }
         finally
         {

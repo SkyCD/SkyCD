@@ -1,6 +1,7 @@
 using System.Net;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Plugin.InternetSource.Magix.Exceptions;
+using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.Runtime.Managers;
 
 namespace SkyCD.Plugin.InternetSource.Magix.Sources;
@@ -13,7 +14,7 @@ internal static class MagixServiceCenter
     internal delegate Task<IReadOnlyList<Cookie>?> OpenSignIn(Uri url,
         Func<IReadOnlyList<Cookie>, CancellationToken, Task<bool>> validate, CancellationToken cancellationToken);
 
-    public static async Task<(string[] Names, string State, string Fingerprint)?> ConnectAsync(
+    public static async Task<ConnectedAccount?> ConnectAsync(
         CancellationToken cancellationToken)
     {
         var browserPlugin = ServiceProvider.Resolve<PluginManager>().Plugins
@@ -23,27 +24,30 @@ internal static class MagixServiceCenter
         return await ConnectAsync(openSignIn, cancellationToken);
     }
 
-    internal static async Task<(string[] Names, string State, string Fingerprint)?> ConnectAsync(
+    internal static async Task<ConnectedAccount?> ConnectAsync(
         OpenSignIn openSignIn, CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromMinutes(5));
-        (string[] Names, string State, string Fingerprint)? result = null;
+        ConnectedAccount? result = null;
         var cookies = await openSignIn(new Uri(Portal + "quickregister"), async (captured, cancel) =>
         {
-            var (names, state) = await MagixHttpRefresh.ReadAsync(MagixHttpRefresh.SaveCookies(captured), cancel);
-            if (names is null || state is null)
+            var (names, state, products) = await MagixHttpRefresh.ReadAsync(MagixHttpRefresh.SaveCookies(captured), cancel);
+            if (names is null || state is null || products is null)
             {
                 return false;
             }
 
-            var fingerprint = await MagixHttpRefresh.ReadFingerprintAsync(state, cancel);
-            result = (names, state, fingerprint);
+            var (fingerprint, email) = await MagixHttpRefresh.ReadIdentityAsync(state, cancel);
+            result = new ConnectedAccount(names, state, fingerprint, email, products);
             return true;
         }, timeout.Token);
 
         return cookies is null ? null : result;
     }
+
+    internal sealed record ConnectedAccount(string[] Names, string State, string Fingerprint, string Email,
+        MagixProductDetails[] Products);
 
     internal static OpenSignIn? FindBrowserApi(System.Reflection.Assembly? assembly) =>
         assembly?.GetType("SkyCD.Plugin.Feature.WebBrowser.WebBrowserCookieSession")?

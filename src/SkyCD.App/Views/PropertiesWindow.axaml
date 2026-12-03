@@ -206,7 +206,7 @@
                     </cp:PropertiesList.ValueCellTemplate>
                 </cp:PropertiesList>
             </TabItem>
-            <TabItem Header="{i18n:Translate {x:Static i18n:UiKeys.FromInternet}}" IsVisible="{Binding HasInternetSourceSettings}">
+            <TabItem Header="{i18n:Translate {x:Static i18n:UiKeys.SourceRefresh}}" IsVisible="{Binding HasInternetSourceSettings}">
                 <StackPanel Spacing="{DynamicResource SkySpaceXs}">
                     <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.InternetSourceSyncEvery}}" />
                     <NumericUpDown Value="{Binding InternetSourceSyncMinutes}"

@@ -18,6 +18,7 @@ using SkyCD.Presentation.Accounts;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Plugin.Host.Media;
+using SkyCD.Plugin.InternetSource.Magix;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Accounts;
 using SkyCD.SDK.Capabilities.Sources;
@@ -28,6 +29,37 @@ namespace SkyCD.App.Views;
 public partial class MainWindow
 {
     private void TrackAddingDialog(AddingProgressDialogViewModel progressVm) => openAddingDialogs.Add(progressVm);
+
+    private async Task AddMagixCatalogAsync(MainWindowViewModel vm, AccountFolderPlan plan, string? parentId,
+        MagixAccountSession session)
+    {
+        var traversal = BuildScanTraversalOptions(ScanSourceProfile.Network);
+        var progress = new AddingProgressDialogViewModel { CanCancel = true, SourceKind = AddingProgressSourceKind.Internet };
+        var window = new AddingProgressWindow { DataContext = progress };
+        window.Show(this);
+        TrackAddingDialog(progress);
+        try
+        {
+            progress.ReportStage(LocalizationService.Current.Get(UiKeys.SourceRefresh));
+            await session.SyncAsync(progress.CancellationToken);
+            var status = await session.GetStatusAsync(progress.CancellationToken);
+            if (!status.IsConnected || status.AccountId != plan.AccountKey)
+            {
+                vm.StatusText = LocalizationService.Current.Get(UiKeys.InternetSourceSignInRequired);
+                return;
+            }
+
+            var documents = await MagixCatalogEntries.BuildAsync(AccountCatalogBuilder.BuildPlan(status), parentId,
+                session, pluginManager, traversal,
+                progress.CancellationToken);
+            await vm.AddImportedDocumentsAsync(documents, progress.CancellationToken, progress, traversal);
+            vm.StatusText = LocalizationService.Current.Format(TextKeys.Added, plan.FolderName);
+        }
+        finally
+        {
+            FinishAddingDialog(progress, window);
+        }
+    }
 
     private void UntrackAddingDialog(AddingProgressDialogViewModel progressVm) => openAddingDialogs.Remove(progressVm);
 
@@ -308,16 +340,23 @@ public partial class MainWindow
 
         if (dialogVm.SourceMode == AddToListSourceMode.FromAccount)
         {
-            if (dialogVm.SelectedAccount is not { } account)
+            if (dialogVm.SelectedAccount is not { Status.IsConnected: true } account)
             {
                 return;
             }
 
             try
             {
-                var documents = AccountCatalogBuilder.BuildDocuments(account.Plan, targetParentId);
-                await vm.AddImportedDocumentsAsync(documents, CancellationToken.None);
-                vm.StatusText = LocalizationService.Current.Format(TextKeys.Added, account.Plan.FolderName);
+                if (account.Session is MagixAccountSession magix)
+                {
+                    await AddMagixCatalogAsync(vm, account.Plan, targetParentId, magix);
+                }
+                else
+                {
+                    var documents = AccountCatalogBuilder.BuildDocuments(account.Plan, targetParentId);
+                    await vm.AddImportedDocumentsAsync(documents, CancellationToken.None);
+                    vm.StatusText = LocalizationService.Current.Format(TextKeys.Added, account.Plan.FolderName);
+                }
             }
             catch (Exception ex)
             {

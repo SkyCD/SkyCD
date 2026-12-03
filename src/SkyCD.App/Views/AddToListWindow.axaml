@@ -317,6 +317,7 @@
                                     </ComboBox>
                                     <Button Grid.Column="1"
                                             x:Name="PasteInternetUrlButton"
+                                            IsVisible="{Binding !IsMagixSource}"
                                             Classes="source-field"
                                             IsEnabled="False"
                                             Content="{i18n:Translate {x:Static i18n:UiKeys.PasteInternetUrl}}"
@@ -381,6 +382,7 @@
                                                       ColumnSpacing="{DynamicResource SkySpaceSm}"
                                                       RowSpacing="{DynamicResource SkySpaceXxs}">
                                                     <TextBlock Text="{Binding ProviderName}"
+                                                               IsVisible="{Binding ShowStatusDetails}"
                                                                FontWeight="SemiBold"
                                                                TextTrimming="CharacterEllipsis" />
                                                     <StackPanel Grid.Column="1"
@@ -395,7 +397,7 @@
                                                                 IsVisible="{Binding IsConnecting}"
                                                                 Command="{Binding ConnectCancelCommand}" />
                                                         <Button Content="{i18n:Translate {x:Static i18n:UiKeys.AccountSync}}"
-                                                                IsVisible="{Binding ShowManage}"
+                                                                IsVisible="{Binding ShowSync}"
                                                                 Command="{Binding SyncCommand}"
                                                                 ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AccountSync}}" />
                                                         <Button Content="{i18n:Translate {x:Static i18n:UiKeys.AccountSignOut}}"
@@ -409,6 +411,7 @@
                                                                TextWrapping="Wrap" />
                                                     <StackPanel Grid.Row="2"
                                                                 Grid.ColumnSpan="2"
+                                                                IsVisible="{Binding ShowStatusDetails}"
                                                                 Orientation="Horizontal"
                                                                 Spacing="{DynamicResource SkySpaceSm}">
                                                         <TextBlock Classes="caption"
@@ -707,6 +710,7 @@
                         Width="72"
                         Height="25"
                         IsDefault="True"
+                        IsEnabled="{Binding CanConfirm}"
                         Command="{Binding ConfirmCommand}" />
                 <Button Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
                         Width="72"

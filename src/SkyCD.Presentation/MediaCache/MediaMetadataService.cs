@@ -50,6 +50,14 @@ public sealed class MediaMetadataService
         ArgumentNullException.ThrowIfNull(catalog);
 
         var path = ReadString(entry.Properties, SourcePathPropertyKey);
+        using var download = string.IsNullOrWhiteSpace(path) && MagixRemoteMetadataSource.CanRead(entry)
+            ? await MagixRemoteMetadataSource.DownloadAsync(entry, cancellationToken).ConfigureAwait(false)
+            : null;
+        if (download is not null)
+        {
+            path = download.Path;
+        }
+
         if (string.IsNullOrWhiteSpace(path))
         {
             return MediaMetadataOutcome.Skipped(entry.Id, MediaMetadataSkipReason.NoSourcePath);
@@ -70,7 +78,11 @@ public sealed class MediaMetadataService
             return MediaMetadataOutcome.Skipped(entry.Id, MediaMetadataSkipReason.SourceUnavailable);
         }
 
-        if (file.Length != entry.Size || !MatchesRecordedTimestamp(entry, file))
+        if (download is not null)
+        {
+            entry.Properties["ContentType"] = download.ContentType;
+        }
+        else if (file.Length != entry.Size || !MatchesRecordedTimestamp(entry, file))
         {
             return MediaMetadataOutcome.Skipped(entry.Id, MediaMetadataSkipReason.SourceChanged);
         }

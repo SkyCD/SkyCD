@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using AngleSharp.Html.Parser;
 using SkyCD.Plugin.InternetSource.Magix.Exceptions;
+using SkyCD.Plugin.InternetSource.Magix.Models;
 
 namespace SkyCD.Plugin.InternetSource.Magix.Sources;
 
@@ -71,12 +72,13 @@ internal static class MagixHttpRefresh
             MaxResponseContentBufferSize = 4 * 1024 * 1024
         };
 
-    public static async Task<(string[]? Names, string? State)> ReadAsync(string state, CancellationToken cancellationToken)
+    public static async Task<(string[]? Names, string? State, MagixProductDetails[]? Products)> ReadAsync(
+        string state, CancellationToken cancellationToken)
     {
         var cookies = RestoreCookies(state);
         if (cookies.GetCookies(ProductsUri).Count == 0)
         {
-            return (null, null);
+            return (null, null, null);
         }
 
         using var client = CreateClient(cookies);
@@ -85,7 +87,7 @@ internal static class MagixHttpRefresh
             using var response = await client.GetAsync(ProductsUri, cancellationToken);
             if (response.StatusCode == HttpStatusCode.Unauthorized || IsSignInRedirect(response))
             {
-                return (null, null);
+                return (null, null, null);
             }
 
             if (!response.IsSuccessStatusCode)
@@ -94,13 +96,13 @@ internal static class MagixHttpRefresh
             }
 
             using var html = await response.Content.ReadAsStreamAsync(cancellationToken);
-            var names = await ReadProductNamesAsync(html, cancellationToken);
-            if (names is null)
+            var products = await ReadProductsAsync(html, cancellationToken);
+            if (products is null)
             {
-                return (null, null);
+                return (null, null, null);
             }
 
-            return (names, SaveCookies(cookies.GetCookies(ProductsUri)));
+            return (products.Select(product => product.Name).ToArray(), SaveCookies(cookies.GetCookies(ProductsUri)), products);
         }
         catch (HttpRequestException)
         {
@@ -112,7 +114,8 @@ internal static class MagixHttpRefresh
         }
     }
 
-    public static async Task<string> ReadFingerprintAsync(string state, CancellationToken cancellationToken)
+    public static async Task<(string Fingerprint, string Email)> ReadIdentityAsync(string state,
+        CancellationToken cancellationToken)
     {
         using var client = CreateClient(RestoreCookies(state));
         using var response = await client.GetAsync(new Uri(MagixServiceCenter.Portal + "userdata"), cancellationToken);
@@ -131,10 +134,11 @@ internal static class MagixHttpRefresh
             throw new MagixServiceCenterException();
         }
 
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(account.Address.ToUpperInvariant())));
+        return (Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(account.Address.ToUpperInvariant()))),
+            account.Address);
     }
 
-    internal static async Task<string[]?> ReadProductNamesAsync(Stream html, CancellationToken cancellationToken)
+    internal static async Task<MagixProductDetails[]?> ReadProductsAsync(Stream html, CancellationToken cancellationToken)
     {
         using var document = await new HtmlParser().ParseDocumentAsync(html, cancellationToken);
         if (document.QuerySelector("input[type=password]") is not null)
@@ -143,17 +147,39 @@ internal static class MagixHttpRefresh
         }
 
         var frame = document.QuerySelector("table.FrameTable");
-        var names = frame?.QuerySelectorAll("table.myProductsDetailTable")
-            .Select(table => table.QuerySelector("tr:first-child > td.tableColumnTypeHeadline > b")?.TextContent.Trim() ?? "")
-            .ToArray();
-        if (names is null || names.Any(string.IsNullOrWhiteSpace) ||
-            (names.Length == 0 && !frame!.QuerySelectorAll("div").Any(element =>
+        var products = frame?.QuerySelectorAll("table.myProductsDetailTable").Select(table =>
+        {
+            var name = table.QuerySelector("tr:first-child > td.tableColumnTypeHeadline > b")?.TextContent.Trim() ?? "";
+            var serial = table.QuerySelectorAll("td.myproducts_left_col > b")
+                .FirstOrDefault(label => label.TextContent.Trim().TrimEnd(':').Equals("Serial number", StringComparison.OrdinalIgnoreCase))?
+                .ParentElement?.NextElementSibling?.TextContent.Trim();
+            var downloads = new List<MagixDownload>();
+            foreach (var link in table.QuerySelectorAll("a.download[href]"))
+            {
+                if (!Uri.TryCreate(ProductsUri, link.GetAttribute("href"), out var uri) ||
+                    uri.Scheme != Uri.UriSchemeHttps || !uri.Host.EndsWith(".magix.com", StringComparison.OrdinalIgnoreCase) ||
+                    uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0 ||
+                    Path.GetExtension(uri.AbsolutePath).Length == 0)
+                {
+                    continue;
+                }
+
+                var label = link.TextContent.Trim();
+                var installer = Path.GetExtension(uri.AbsolutePath).Equals(".exe", StringComparison.OrdinalIgnoreCase);
+                downloads.Add(new MagixDownload(label, uri, installer));
+            }
+
+            return new MagixProductDetails(name, string.IsNullOrWhiteSpace(serial) ? null : serial,
+                downloads.DistinctBy(download => download.Url).ToArray());
+        }).ToArray();
+        if (products is null || products.Any(product => string.IsNullOrWhiteSpace(product.Name)) ||
+            (products.Length == 0 && !frame!.QuerySelectorAll("div").Any(element =>
                 element.Children.Length == 0 && element.TextContent.Trim() == "My products")))
         {
             throw new MagixServiceCenterException();
         }
 
-        return names;
+        return products;
     }
 
     private static bool IsMagixCookie(SessionCookie cookie) =>

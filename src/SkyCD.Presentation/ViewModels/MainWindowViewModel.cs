@@ -2816,13 +2816,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         ScanTraversalOptions? traversal,
         ConcurrentDictionary<string, IReadOnlyList<IndexedCatalogMember>> workItems)
     {
-        var service = mediaMetadataService is { CanCollect: true } ? mediaMetadataService : null;
+        var service = mediaMetadataService;
         var audioCdService = audioCdMetadataService is { CanCollect: true } ? audioCdMetadataService : null;
 
         var byId = catalog.ToDictionary(entry => entry.Id, StringComparer.Ordinal);
         IReadOnlyList<CatalogDocument> files = service is null
             ? []
-            : documents.Where(entry => HasLocalSource(entry, byId)).ToArray();
+            : documents.Where(entry => (service.CanCollect && HasLocalSource(entry, byId)) ||
+                MagixRemoteMetadataSource.CanRead(entry)).ToArray();
         IReadOnlyList<AudioCdDiscRoot> discs = audioCdService is null
             ? []
             : AudioCdMetadataService.FindDiscRoots(documents);

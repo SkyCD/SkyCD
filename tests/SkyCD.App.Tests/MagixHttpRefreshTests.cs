@@ -4,6 +4,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.InternetSource.Magix.Exceptions;
+using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.InternetSource.Magix.Sources;
 using Xunit;
 
@@ -12,18 +13,30 @@ namespace SkyCD.App.Tests;
 public sealed class MagixHttpRefreshTests
 {
     [Fact]
-    public async Task RawHtmlImportsNamesWithoutSerialNumbers()
+    public async Task RawHtmlReadsSerialAndSeparatesInstallerFromManual()
     {
         var names = await ReadAsync("""
             <table class="FrameTable"><tr><td>
                 <table class="myProductsDetailTable">
                     <tr><td class="tableColumnTypeHeadline"><b>Movie &amp; Audio</b></td></tr>
-                    <tr><td>Serial number</td><td>secret</td></tr>
+                    <tr><td class="myproducts_left_col"><b>Serial number:</b></td><td>test-serial</td></tr>
+                    <tr><td>Downloads:</td><td>
+                        <a class="download" href="https://dl03-cdn-1.magix.com/setup.exe">Installation program</a>
+                        <a class="download" href="https://dl03-cdn-1.magix.com/manual.pdf">Instructions</a>
+                        <a class="download" href="https://dl03-cdn-1.magix.com/unsafe.exe?session=private">Private link</a>
+                    </td></tr>
                 </table>
             </td></tr></table>
             """);
 
-        Assert.Equal(["Movie & Audio"], names);
+        var product = Assert.Single(names!);
+        Assert.Equal("Movie & Audio", product.Name);
+        Assert.Equal("test-serial", product.SerialNumber);
+        Assert.Collection(product.Downloads, installer => Assert.True(installer.IsInstaller), manual =>
+        {
+            Assert.False(manual.IsInstaller);
+            Assert.EndsWith(".pdf", manual.Url.AbsolutePath);
+        });
     }
 
     [Fact]
@@ -46,9 +59,9 @@ public sealed class MagixHttpRefreshTests
         Assert.Null(result.State);
     }
 
-    private static async Task<string[]?> ReadAsync(string html)
+    private static async Task<MagixProductDetails[]?> ReadAsync(string html)
     {
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(html));
-        return await MagixHttpRefresh.ReadProductNamesAsync(stream, CancellationToken.None);
+        return await MagixHttpRefresh.ReadProductsAsync(stream, CancellationToken.None);
     }
 }

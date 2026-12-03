@@ -254,12 +254,12 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     /// <summary>"From account" with no account folders explains itself and hosts the inline add form.</summary>
     public bool ShowAccountEmptyState => IsSourceFromAccount && AccountChoices.Count == 0;
 
-    public bool ShowAccountPicker => IsSourceFromAccount && AccountChoices.Count > 0;
+    public bool ShowAccountPicker => IsSourceFromAccount && !IsMagixSource && AccountChoices.Count > 0;
 
     public bool ShowAccountNoProducts => ShowAccountPicker && SelectedAccount is { Products.Count: 0 };
 
     /// <summary>Capture sources use their own name field.</summary>
-    public bool IsNameEntryVisible => !IsSourceCapture;
+    public bool IsNameEntryVisible => !IsSourceCapture && !IsMagixSource;
 
     /// <summary>An account folder always lands under the chosen destination.</summary>
     public bool IsDestinationSectionVisible => !IsSourceFromAccount && !IsSourceCapture;
@@ -1116,6 +1116,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(CaptureDestinationValidationMessage));
         }
 
+        OnPropertyChanged(nameof(CanConfirm));
         ConfirmCommand.NotifyCanExecuteChanged();
     }
 

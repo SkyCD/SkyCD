@@ -196,10 +196,28 @@ public partial class MainWindowViewModel
             properties[property.Key] = property.Value;
         }
 
+        var name = previous?.Name ?? incoming.Name;
+        if (previous is not null && Equals(incoming.Properties.GetValueOrDefault(CatalogAccountReader.ProviderKey), "magix"))
+        {
+            if (previous.Name == "MAGIX — MAGIX Service Center" ||
+                string.Equals(previous.Name + ".exe", incoming.Name, StringComparison.Ordinal))
+            {
+                name = incoming.Name;
+            }
+
+            foreach (var key in new[] { "URL", "Serial number" })
+            {
+                if (!incoming.Properties.ContainsKey(key))
+                {
+                    properties.Remove(key);
+                }
+            }
+        }
+
         return new CatalogDocument
         {
             Id = id,
-            Name = previous?.Name ?? incoming.Name,
+            Name = name,
             ParentId = parentId,
             Type = incoming.Type,
             Size = incoming.Size,
