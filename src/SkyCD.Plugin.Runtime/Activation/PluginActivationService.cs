@@ -91,7 +91,11 @@ public sealed class PluginActivationService
 
                 try
                 {
+                    logger?.LogInformation("Activating plugin {PluginId} capability {Capability}.",
+                        entry.PluginId, entry.Capability.GetType().FullName);
                     await entry.Capability.ActivateAsync(cancellationToken).ConfigureAwait(false);
+                    logger?.LogInformation("Activated plugin {PluginId} capability {Capability}.",
+                        entry.PluginId, entry.Capability.GetType().FullName);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
@@ -141,6 +145,8 @@ public sealed class PluginActivationService
         cancellationToken.ThrowIfCancellationRequested();
         try
         {
+            logger?.LogInformation("Deactivating plugin {PluginId} capability {Capability}.",
+                entry.PluginId, entry.Capability.GetType().FullName);
             await entry.Capability.DeactivateAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -156,6 +162,8 @@ public sealed class PluginActivationService
         }
 
         RemoveFromActive(entry);
+        logger?.LogInformation("Deactivated plugin {PluginId} capability {Capability}.",
+            entry.PluginId, entry.Capability.GetType().FullName);
         return true;
     }
 

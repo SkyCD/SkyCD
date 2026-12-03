@@ -78,9 +78,13 @@ public sealed class PluginManager(
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
+        logger.LogInformation("Discovering plugins for host {HostVersion} across {DirectoryCount} configured directories.",
+            hostVersion, normalizedDirectories.Length);
         var incompatible = new List<PluginDocument>();
         var discovered = DiscoverByAssemblyScan(normalizedDirectories, hostVersion, incompatible, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
+        logger.LogInformation("Plugin discovery found {CompatibleCount} compatible and {IncompatibleCount} incompatible plugins.",
+            discovered.Count, incompatible.Count);
         return new PluginDiscovery(discovered, assembliesListFactory.LoadedContexts) { IncompatiblePlugins = incompatible };
     }
 
@@ -117,6 +121,8 @@ public sealed class PluginManager(
     {
         // Existing consumers can still be using capabilities from the previous discovery.
         // Let their collectible contexts unload once those consumers release them.
+        logger.LogInformation("Applying plugin discovery results for {PluginCount} compatible plugins.",
+            discovery.Discovered.Count);
         availablePlugins = discovery.Discovered;
         plugins.Import(discovery.Discovered, descriptors);
         foreach (var plugin in plugins)
@@ -162,6 +168,7 @@ public sealed class PluginManager(
             }
         }
         PluginsChanged?.Invoke(this, EventArgs.Empty);
+        logger.LogInformation("Applied plugin discovery results with {EnabledCount} enabled plugins.", aiTextPlugins.Length);
     }
 
     /// <summary>Rebuilds the plugin set from the given folders in one pass.</summary>

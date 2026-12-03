@@ -6,6 +6,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Microsoft.Extensions.Logging;
 using SkyCD.App.InternetSources;
 using SkyCD.Documents;
 using SkyCD.Presentation.Scanning;
@@ -16,7 +17,7 @@ namespace SkyCD.App.Views;
 public partial class MainWindow
 {
     private const double InternetFileDragThreshold = 6;
-    private (PointerPressedEventArgs Press, Point Origin, InternetSourceFile File)? pendingInternetFileDrag;
+    private (PointerPressedEventArgs Press, Point Origin, string FileId)? pendingInternetFileDrag;
     private bool internetFileDragActive;
 
     private void InitializeInternetFileDrag()
@@ -34,12 +35,12 @@ public partial class MainWindow
             e.GetCurrentPoint(this).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed ||
             e.Source is not Visual source || FindAncestor<TextBox>(source) is not null ||
             FindAncestor<ListBoxItem>(source)?.DataContext is not CatalogDocument document ||
-            subscribedViewModel?.GetInternetSourceFile(document.Id) is not { } file)
+            subscribedViewModel?.GetInternetSourceFile(document.Id) is null)
         {
             return;
         }
 
-        pendingInternetFileDrag = (e, e.GetPosition(this), file);
+        pendingInternetFileDrag = (e, e.GetPosition(this), document.Id);
     }
 
     private async void OnInternetFilePointerMoved(object? sender, PointerEventArgs e)
@@ -62,44 +63,55 @@ public partial class MainWindow
         }
 
         pendingInternetFileDrag = null;
+        if (subscribedViewModel?.GetInternetSourceFile(drag.FileId) is not { } file)
+        {
+            return;
+        }
+
         e.Handled = true;
         await RunUiActionAsync(async () =>
         {
             internetFileDragActive = true;
             try
             {
-                if (OperatingSystem.IsWindows())
+                var canDrop = file.CanDrop;
+                if (OperatingSystem.IsLinux() && TryGetPlatformHandle()?.HandleDescriptor == "XID")
                 {
-                    if (!WindowsVirtualFileDrag.IsValidName(drag.File.Name))
+                    if (canDrop && !LinuxDirectSaveDrag.IsValidName(file.Name))
+                    {
+                        throw new IOException(LocalizationService.Current.Get(UiKeys.InternetFileInvalidName));
+                    }
+
+                    e.Pointer.Capture(null);
+                    await new LinuxDirectSaveDrag(file.Name, canDrop ? path => SaveDroppedFileAsync(file, path) : null)
+                        .RunAsync(PlatformImpl);
+                }
+                else if (!canDrop)
+                {
+                    await DragDrop.DoDragDropAsync(drag.Press, new DataTransfer(), DragDropEffects.None);
+                }
+                else if (OperatingSystem.IsWindows())
+                {
+                    if (!WindowsVirtualFileDrag.IsValidName(file.Name))
                     {
                         throw new IOException(LocalizationService.Current.Get(UiKeys.InternetFileInvalidName));
                     }
 
                     e.Pointer.Capture(null);
                     using var windowsDrag = new WindowsVirtualFileDrag(
-                        drag.File.Name, path => DownloadDroppedFileAsync(drag.File, path));
+                        file.Name, path => DownloadDroppedFileAsync(file, path));
                     windowsDrag.Run();
-                }
-                else if (OperatingSystem.IsLinux() && TryGetPlatformHandle()?.HandleDescriptor == "XID")
-                {
-                    if (!LinuxDirectSaveDrag.IsValidName(drag.File.Name))
-                    {
-                        throw new IOException(LocalizationService.Current.Get(UiKeys.InternetFileInvalidName));
-                    }
-
-                    e.Pointer.Capture(null);
-                    await new LinuxDirectSaveDrag(drag.File.Name, path => SaveDroppedFileAsync(drag.File, path)).RunAsync(PlatformImpl);
                 }
                 else if (OperatingSystem.IsMacOS() &&
                          TryGetPlatformHandle() is { HandleDescriptor: "NSWindow" } window)
                 {
-                    if (!MacFilePromiseDrag.IsValidName(drag.File.Name))
+                    if (!MacFilePromiseDrag.IsValidName(file.Name))
                     {
                         throw new IOException(LocalizationService.Current.Get(UiKeys.InternetFileInvalidName));
                     }
 
                     e.Pointer.Capture(null);
-                    await new MacFilePromiseDrag(drag.File.Name, path => SaveDroppedFileAsync(drag.File, path),
+                    await new MacFilePromiseDrag(file.Name, path => SaveDroppedFileAsync(file, path),
                         error => _ = RunUiActionAsync(() => Task.FromException(error))).RunAsync(window.Handle);
                 }
                 else
@@ -133,13 +145,33 @@ public partial class MainWindow
     private async Task DownloadDroppedFileAsync(InternetSourceFile file, string path)
     {
         using var cancellation = new CancellationTokenSource();
+        var transferId = Guid.NewGuid();
         var dialog = new InternetFileDownloadWindow(file.Name, cancellation);
         var dialogClosed = dialog.ShowDialog(this);
         try
         {
-            await using var target = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None,
-                bufferSize: 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            await InternetSourceRefreshService.CopyInternetSourceFileAsync(file, target, cancellation.Token);
+            logger.LogInformation("Downloading internet file {TransferId} from source {SourceId} (catalog size: {ExpectedBytes} bytes).",
+                transferId, file.Source.Id, file.Size);
+            long bytes;
+            await using (var target = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                             bufferSize: 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
+            {
+                await InternetSourceRefreshService.CopyInternetSourceFileAsync(file, target, cancellation.Token);
+                bytes = target.Position;
+            }
+
+            logger.LogInformation("Downloaded internet file {TransferId} ({Bytes} bytes).", transferId, bytes);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            logger.LogInformation("Internet file download {TransferId} was canceled.", transferId);
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger.LogError("Internet file download {TransferId} failed ({ExceptionType}).",
+                transferId, exception.GetType().FullName);
+            throw;
         }
         finally
         {
