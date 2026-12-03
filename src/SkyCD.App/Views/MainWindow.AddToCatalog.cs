@@ -35,7 +35,7 @@ public partial class MainWindow
         string mediaName, MagixAccountSession session)
     {
         var traversal = BuildScanTraversalOptions(ScanSourceProfile.Network);
-        var progress = new AddingProgressDialogViewModel { CanCancel = true, SourceKind = AddingProgressSourceKind.Internet };
+        var progress = new AddingProgressDialogViewModel(TimeProvider.System, logger: logger) { CanCancel = true, SourceKind = AddingProgressSourceKind.Internet };
         var window = new AddingProgressWindow { DataContext = progress };
         window.Show(this);
         TrackAddingDialog(progress);
@@ -454,7 +454,7 @@ public partial class MainWindow
             dialogVm.ClearInternetSecrets();
 
             var scanner = new RemoteCatalogScanner(ServiceProvider.Resolve<IMediaTargetMetadataProvider>());
-            var progressVm = new AddingProgressDialogViewModel
+            var progressVm = new AddingProgressDialogViewModel(TimeProvider.System, logger: logger)
             {
                 CanCancel = true,
                 SourceKind = AddingProgressSourceKind.Internet
@@ -584,7 +584,7 @@ public partial class MainWindow
 
             var scanner = new MediaCatalogScanner(mediaDriveProvider,
                 mediaTargets: ServiceProvider.Resolve<IMediaTargetMetadataProvider>());
-            var progressVm = new AddingProgressDialogViewModel
+            var progressVm = new AddingProgressDialogViewModel(TimeProvider.System, logger: logger)
             {
                 CanCancel = true,
                 SourceKind = AddingProgressSourceKind.Media
@@ -673,7 +673,7 @@ public partial class MainWindow
                 Traversal: scanTraversal);
 
             var scanner = new FolderCatalogScanner(mediaTargets: ServiceProvider.Resolve<IMediaTargetMetadataProvider>());
-            var progressVm = new AddingProgressDialogViewModel
+            var progressVm = new AddingProgressDialogViewModel(TimeProvider.System, logger: logger)
             {
                 CanCancel = true,
                 SourceKind = AddingProgressSourceKind.Folder
@@ -752,7 +752,7 @@ public partial class MainWindow
 
     private async Task ShowAddProgressAsync(AddToListDialogViewModel addDialog)
     {
-        var progressVm = new AddingProgressDialogViewModel
+        var progressVm = new AddingProgressDialogViewModel(TimeProvider.System, logger: logger)
         {
             SourceKind = addDialog.SourceMode switch
             {

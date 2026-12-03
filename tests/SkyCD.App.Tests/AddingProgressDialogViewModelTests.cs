@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using Microsoft.Extensions.Logging;
 using SkyCD.Documents.Enum;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Scanning;
@@ -12,6 +14,38 @@ namespace SkyCD.App.Tests;
 
 public class AddingProgressDialogViewModelTests
 {
+    [Fact]
+    public void ApplicationLogger_ReceivesSanitizedProgressDespiteZeroDialogRetention()
+    {
+        var logger = new RecordingLogger();
+        var vm = new AddingProgressDialogViewModel(TimeProvider.System, logger: logger) { MaxLogEntries = 0 };
+
+        vm.ReportStage("Reading files", stagePercentage: 10);
+        vm.ReportStage("Reading files", stagePercentage: 20);
+        vm.ReportLog(OperationLogLevel.ItemProcessed, "Parsed entry");
+        vm.ReportFailed("https://admin:secret@storage.server.local/catalog", "Read failed");
+        vm.FinishCancellation();
+
+        Assert.Single(logger.Events, item => item.Level == LogLevel.Information && item.Message.Contains("entered stage"));
+        Assert.Contains(logger.Events, item => item.Level == LogLevel.Debug && item.Message.Contains("Parsed entry"));
+        Assert.Contains(logger.Events, item => item.Level == LogLevel.Error && item.Message.Contains("admin:***@"));
+        Assert.DoesNotContain(logger.Events, item => item.Message.Contains("secret"));
+        Assert.Contains(logger.Events, item => item.Level == LogLevel.Information && item.Message.Contains("errors: 1"));
+        Assert.Empty(vm.LogEntries);
+    }
+
+    private sealed class RecordingLogger : ILogger
+    {
+        public List<(LogLevel Level, string Message)> Events { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter) => Events.Add((logLevel, formatter(state, exception)));
+    }
+
     [Fact]
     public void CancelAction_CancelsFolderTraversalAndDisablesFurtherRequests()
     {

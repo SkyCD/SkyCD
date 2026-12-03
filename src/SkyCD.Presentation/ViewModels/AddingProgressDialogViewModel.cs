@@ -10,6 +10,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Scanning;
@@ -63,7 +64,14 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
     {
         CanCancel = false;
         cancellationFinished = true;
-        isCompleted = true;
+        lock (gate)
+        {
+            isCompleted = true;
+            logger?.LogInformation(
+                "Catalog add {OperationId} ended (canceled: {Canceled}, processed: {Processed}, skipped: {Skipped}, warnings: {Warnings}, errors: {Errors}).",
+                operationId, cancellationSource.IsCancellationRequested, processedTotal, skippedTotal, warningTotal, errorTotal);
+        }
+
         FlushPending();
         PublishSeverityAnnouncement();
         severityAnnouncementTimer?.Stop();
@@ -72,6 +80,10 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
         CancelThumbnailDecode();
         cancellationSource.Dispose();
     }
+
+    private readonly ILogger? logger;
+    private readonly Guid operationId = Guid.NewGuid();
+    private string? loggedStage;
 
     private readonly object gate = new();
     private string? currentStage;
@@ -259,8 +271,10 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
     {
     }
 
-    public AddingProgressDialogViewModel(TimeProvider timeProvider, IPreviewImageDecoder? thumbnailDecoder = null)
+    public AddingProgressDialogViewModel(TimeProvider timeProvider, IPreviewImageDecoder? thumbnailDecoder = null,
+        ILogger? logger = null)
     {
+        this.logger = logger;
         this.timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         this.thumbnailDecoder = thumbnailDecoder ?? new AvaloniaPreviewImageDecoder();
     }
@@ -506,6 +520,13 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
             if (isCompleted)
             {
                 return;
+            }
+
+            if (logger is not null && !string.IsNullOrWhiteSpace(report.StageName) && report.StageName != loggedStage)
+            {
+                loggedStage = report.StageName;
+                logger.LogInformation("Catalog add {OperationId} entered stage {Stage}.",
+                    operationId, SecretSanitizer.Sanitize(report.StageName));
             }
 
             pendingReport = MergePendingReport(pendingReport, report);
@@ -966,6 +987,19 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
 
     private void EnqueueEntryLocked(OperationLogEntry entry)
     {
+        if (logger is not null)
+        {
+            var level = entry.Level switch
+            {
+                OperationLogLevel.Debug or OperationLogLevel.ItemProcessed => LogLevel.Debug,
+                OperationLogLevel.ItemSkipped or OperationLogLevel.Warning => LogLevel.Warning,
+                OperationLogLevel.ItemFailed or OperationLogLevel.Error => LogLevel.Error,
+                _ => LogLevel.Information
+            };
+            logger.Log(level, "Catalog add {OperationId} {OperationEvent}: {Message}; stage {Stage}; item {ItemPath}; details {Details}",
+                operationId, entry.Level, entry.Message, entry.Stage, entry.ItemPath, entry.Details);
+        }
+
         entry = StampScanRootLocked(entry);
         loggedTotal++;
 
