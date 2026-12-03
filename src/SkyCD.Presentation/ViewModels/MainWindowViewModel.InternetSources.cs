@@ -21,9 +21,11 @@ public partial class MainWindowViewModel
         !isDisposed && !IsCatalogLoading && FindCatalogDocument(id) is { } document &&
         InternetSourceRefreshSettings.SupportsRefresh(document) ? document : null;
 
-    public InternetSourceFile? GetInternetSourceFile(string id) =>
-        !isDisposed && !IsCatalogLoading && FindCatalogDocument(id) is { } file
-            ? InternetSourceFile.Resolve(file, FindCatalogDocument)
+    public InternetSourceFile? GetInternetSourceFileForDrag(string id) =>
+        !isDisposed && !IsCatalogLoading && FindCatalogDocument(id) is { } file &&
+        InternetSourceFile.Resolve(file, FindCatalogDocument) is { } resolved &&
+        InternetSourceRefreshSettings.IsEnabled(resolved.Source)
+            ? resolved
             : null;
 
     public bool CanAddToCatalogParent(string? id)

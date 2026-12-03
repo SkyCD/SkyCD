@@ -168,6 +168,37 @@ public sealed class InternetSourceRefreshTests
         Assert.DoesNotContain(removed.Id, saved.Keys);
     }
 
+    [Fact]
+    public void InternetSourceFileDragFollowsTheOwningSourcesKeepUpdatedSetting()
+    {
+        var source = MakeRemoteRoot();
+        var folder = new CatalogDocument
+        {
+            Id = "folder",
+            Name = "folder",
+            ParentId = source.Id,
+            Type = CatalogDocumentType.Folder,
+            Properties = new PropertiesCollection
+            {
+                [InternetSourceRefreshSettings.OwnerKey] = "source-owner"
+            }
+        };
+        var file = RemoteFile("file", "file.txt", folder.Id, 24);
+        using var catalog = MainWindowViewModel.CreateForInMemoryCatalog([source, folder, file]);
+
+        Assert.Null(catalog.GetInternetSourceFileForDrag(file.Id));
+
+        catalog.ToggleInternetSourceRefreshCommand.Execute(source.Id);
+
+        var download = Assert.IsType<InternetSourceFile>(catalog.GetInternetSourceFileForDrag(file.Id));
+        Assert.Equal(source.Id, download.Source.Id);
+        Assert.Equal("folder/file.txt", download.Path);
+
+        catalog.ToggleInternetSourceRefreshCommand.Execute(source.Id);
+
+        Assert.Null(catalog.GetInternetSourceFileForDrag(file.Id));
+    }
+
     [Theory]
     [InlineData(null, null, "original folder/original.txt")]
     [InlineData(null, "/files/old-path.txt", "/files/old-path.txt")]
