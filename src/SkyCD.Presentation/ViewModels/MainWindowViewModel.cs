@@ -2268,8 +2268,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         if (PropertiesRequested is not null && selectedId is not null &&
             FindCatalogDocument(selectedId) is { Type: CatalogDocumentType.File } file)
         {
-            dialog.Preview = new EntryPreviewViewModel(mediaPreviewResolver, mediaPreviewImages, propertyValueLocalizer);
-            dialog.Preview.Show(file);
+            dialog.InitializePreview(new EntryPreviewViewModel(mediaPreviewResolver, mediaPreviewImages, propertyValueLocalizer), file);
         }
 
         var originalName = dialog.Name;

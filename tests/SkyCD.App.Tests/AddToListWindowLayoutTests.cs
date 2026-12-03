@@ -66,6 +66,16 @@ public class AddToListWindowLayoutTests
     }
 
     [Fact]
+    public void AccountConnectorRow_LeavesTheSharedDestinationDividerAsTheOnlyBottomLine()
+    {
+        var connectors = Assert.Single(GetContentColumn().Descendants(Avalonia + "ItemsControl"),
+            control => (string?)control.Attribute("ItemsSource") == "{Binding VisibleAccountConnectors}");
+        var row = Assert.Single(connectors.Descendants(Avalonia + "Border"));
+
+        Assert.Null(row.Attribute("BorderThickness"));
+    }
+
+    [Fact]
     public void DestinationDescription_IsPartOfTheSelectedFolderOption()
     {
         // Issue #1314: the destination used to float as a dim line under both radios. It now renders

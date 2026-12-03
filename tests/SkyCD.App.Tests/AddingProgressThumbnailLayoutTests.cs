@@ -7,8 +7,7 @@ using Xunit;
 namespace SkyCD.App.Tests;
 
 /// <summary>
-/// Issue #944: the adding progress window shows the newest thumbnail above the error log, hidden until
-/// one has been produced, and keeps the localized caption and design tokens.
+/// The adding progress window shows the newest thumbnail beside the statistics once one has been produced.
 /// </summary>
 public sealed class AddingProgressThumbnailLayoutTests
 {
@@ -16,33 +15,41 @@ public sealed class AddingProgressThumbnailLayoutTests
     private static readonly XNamespace Xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
 
     [Fact]
-    public void ThumbnailSection_SitsAboveTheErrorLogAndCollapsesUntilAThumbnailArrives()
+    public void ThumbnailSection_SitsRightOfEqualWidthStatisticsAndCollapsesUntilAThumbnailArrives()
     {
-        var grid = RootGrid();
+        var row = StatisticsRow();
+        var section = ThumbnailSection(row);
+        var statistics = Assert.Single(row.Elements(Avalonia + "Grid"));
+        var volume = Assert.Single(statistics.Elements(Avalonia + "StackPanel"),
+            element => ContainsText(element, "UiKeys.VolumeStatistics}"));
+        var scan = Assert.Single(statistics.Elements(Avalonia + "StackPanel"),
+            element => ContainsText(element, "UiKeys.ScanStatistics}"));
 
-        var section = Assert.Single(grid.Elements(Avalonia + "StackPanel"),
-            element => ContainsText(element, "UiKeys.LatestThumbnail}"));
-        var errorLog = Assert.Single(grid.Elements(Avalonia + "Grid"),
-            element => ContainsText(element, "UiKeys.ErrorLog}"));
+        Assert.Equal("*,Auto", (string?)row.Attribute("ColumnDefinitions"));
+        Assert.Null(row.Attribute("Grid.Row"));
+        Assert.Null(statistics.Attribute("Grid.Column"));
+        Assert.Equal("*,*", (string?)statistics.Attribute("ColumnDefinitions"));
+        Assert.Equal("0", (string?)volume.Attribute("Grid.Column"));
+        Assert.Equal("1", (string?)scan.Attribute("Grid.Column"));
 
         Assert.Equal("IsVisible=\"{Binding HasLatestThumbnail}\"", section.Attribute("IsVisible")?.ToString());
-        Assert.Equal("3", (string?)section.Attribute("Grid.Row"));
-        Assert.Equal("4", (string?)errorLog.Attribute("Grid.Row"));
+        Assert.Equal("1", (string?)section.Attribute("Grid.Column"));
 
         var image = Assert.Single(section.Descendants(Avalonia + "Image"));
         Assert.Equal("Source=\"{Binding LatestThumbnail}\"", image.Attribute("Source")?.ToString());
         Assert.Equal("Uniform", (string?)image.Attribute("Stretch"));
+        Assert.Null(image.Attribute("Margin"));
 
         var border = Assert.Single(section.Elements(Avalonia + "Border"));
-        Assert.Equal("96", (string?)border.Attribute("Height"));
+        Assert.Equal("{DynamicResource SkyAddingThumbnailHeight}", (string?)border.Attribute("Height"));
         Assert.NotNull(border.Attribute("BorderBrush"));
+        Assert.Null(border.Attribute("CornerRadius"));
     }
 
     [Fact]
     public void ThumbnailSection_UsesLocalizedCaptionAndDesignTokens()
     {
-        var section = Assert.Single(RootGrid().Elements(Avalonia + "StackPanel"),
-            element => ContainsText(element, "UiKeys.LatestThumbnail}"));
+        var section = ThumbnailSection(StatisticsRow());
 
         var caption = Assert.Single(section.Elements(Avalonia + "TextBlock"));
         Assert.Equal("Text=\"{i18n:Translate {x:Static i18n:UiKeys.LatestThumbnail}}\"",
@@ -54,9 +61,8 @@ public sealed class AddingProgressThumbnailLayoutTests
         Assert.DoesNotMatch("(Spacing|RowSpacing|ColumnSpacing)=\"[-0-9.]", xaml);
         Assert.DoesNotContain("#", xaml, StringComparison.Ordinal);
         Assert.Contains("{DynamicResource SkySpaceXs}", xaml, StringComparison.Ordinal);
-        Assert.Contains("{DynamicResource SkyInsetXs}", xaml, StringComparison.Ordinal);
         Assert.Contains("{DynamicResource ThemeBorderLowBrush}", xaml, StringComparison.Ordinal);
-        Assert.Contains("{DynamicResource ThemeBackgroundBrush}", xaml, StringComparison.Ordinal);
+        Assert.Contains("{DynamicResource SkyCapturePreviewBackground}", xaml, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -64,7 +70,10 @@ public sealed class AddingProgressThumbnailLayoutTests
     {
         var grid = RootGrid();
 
-        Assert.Equal("Auto,Auto,Auto,Auto,*", (string?)grid.Attribute("RowDefinitions"));
+        Assert.Equal("Auto,Auto,*", (string?)grid.Attribute("RowDefinitions"));
+        var errorLog = Assert.Single(grid.Elements(Avalonia + "Grid"),
+            element => ContainsText(element, "UiKeys.ErrorLog}"));
+        Assert.Equal("2", (string?)errorLog.Attribute("Grid.Row"));
 
         var parent = grid.Parent!;
         Assert.Equal("Grid", parent.Name.LocalName);
@@ -111,8 +120,16 @@ public sealed class AddingProgressThumbnailLayoutTests
     {
         var window = WindowDocument();
         return window.Descendants(Avalonia + "Grid")
-            .Single(grid => ((string?)grid.Attribute("RowDefinitions")) == "Auto,Auto,Auto,Auto,*");
+            .Single(grid => ((string?)grid.Attribute("RowDefinitions")) == "Auto,Auto,*");
     }
+
+    private static XElement StatisticsRow() =>
+        Assert.Single(RootGrid().Elements(Avalonia + "Grid"),
+            element => ContainsText(element, "UiKeys.VolumeStatistics}"));
+
+    private static XElement ThumbnailSection(XElement statisticsRow) =>
+        Assert.Single(statisticsRow.Elements(Avalonia + "StackPanel"),
+            element => ContainsText(element, "UiKeys.LatestThumbnail}"));
 
     private static bool ContainsText(XElement element, string text) =>
         element.DescendantsAndSelf()

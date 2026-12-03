@@ -77,6 +77,34 @@ public partial class AddToListDialogViewModel
         }
     }
 
+    public string? SelectedInternetAccountId => SelectedInternetSource?.Connector?.ProviderId;
+
+    public void RestoreInternetProtocol(string? protocol)
+    {
+        if (protocol is not null && InternetProtocols.Contains(protocol))
+        {
+            InternetProtocol = protocol;
+        }
+    }
+
+    public void RestoreInternetAccount(string? providerId)
+    {
+        if (providerId is null || InternetSources.FirstOrDefault(source =>
+                source.Connector?.ProviderId == providerId) is not { } account)
+        {
+            return;
+        }
+
+        if (IsInternetSourceSection)
+        {
+            SelectedInternetSource = account;
+        }
+        else
+        {
+            selectedAccountSource = account;
+        }
+    }
+
     public IEnumerable<AccountConnectorItemViewModel> VisibleAccountConnectors =>
         selectedAccountSource?.Connector is { } connector ? [connector] : AvailableAccountConnectors;
 

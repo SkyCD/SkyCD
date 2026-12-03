@@ -45,6 +45,35 @@ public class AddToListDialogViewModelTests
         }
     }
 
+    [Theory]
+    [InlineData("TitleOnly", false, AddToListSourceMode.TitleOnly)]
+    [InlineData("CaptureSource", true, AddToListSourceMode.Media)]
+    [InlineData("CaptureSource", false, AddToListSourceMode.Folder)]
+    [InlineData("Media", false, AddToListSourceMode.Folder)]
+    public void RestoreSourcePage_UsesRememberedPageOrFirstEnabledPage(
+        string page, bool hasDrive, AddToListSourceMode expected)
+    {
+        var drive = new MediaDriveInfo("D:", "CD_ROM", "D:", DriveType.CDRom, true, 0, 0, 700_000_000);
+        using var vm = new AddToListDialogViewModel(new FakeDriveProvider(hasDrive ? [drive] : []));
+
+        vm.RestoreSourcePage(page);
+
+        Assert.Equal(expected, vm.SourceMode);
+    }
+
+    [Fact]
+    public void RestoreInternetProtocol_PreselectsTheProtocolWhenOpeningInternet()
+    {
+        using var vm = new AddToListDialogViewModel(new FakeDriveProvider([]));
+        var protocol = vm.InternetSources.Last().Protocol;
+
+        vm.RestoreInternetProtocol(protocol);
+        vm.RestoreSourcePage("Internet");
+
+        Assert.True(vm.IsSourceInternet);
+        Assert.Equal(protocol, vm.SelectedInternetSource?.Protocol);
+    }
+
     [Fact]
     public void MediaSource_RequiresMediaName()
     {
@@ -56,7 +85,7 @@ public class AddToListDialogViewModelTests
         };
 
         Assert.False(vm.CanConfirm);
-        Assert.Equal("Media name is required for media source.", vm.ValidationMessage);
+        Assert.Equal("Enter a media name.", vm.ValidationMessage);
     }
 
     [Fact]
@@ -361,7 +390,7 @@ public class AddToListDialogViewModelTests
         };
 
         Assert.False(vm.CanConfirm);
-        Assert.Equal("Folder path is required for folder source.", vm.ValidationMessage);
+        Assert.Equal("Select a folder.", vm.ValidationMessage);
         Assert.Null(vm.FolderPathValidationMessage);
     }
 
@@ -383,7 +412,7 @@ public class AddToListDialogViewModelTests
         folder.SourceValue = "";
         Assert.Null(folder.FolderPathValidationMessage);
         folder.ValidateField(AddToListDialogViewModel.ValidationTarget.FolderPath);
-        Assert.Equal("Folder path is required for folder source.", folder.FolderPathValidationMessage);
+        Assert.Equal("Select a folder.", folder.FolderPathValidationMessage);
 
         folder.SourceValue = @"C:\Music";
         Assert.NotNull(folder.FolderPathValidationMessage);
@@ -401,7 +430,7 @@ public class AddToListDialogViewModelTests
         };
 
         Assert.False(vm.CanConfirm);
-        Assert.Equal("Address is required for internet source.", vm.ValidationMessage);
+        Assert.Equal("Enter the server host.", vm.ValidationMessage);
         vm.ValidateField(AddToListDialogViewModel.ValidationTarget.InternetAddress);
         Assert.Equal(vm.ValidationMessage, vm.InternetAddressValidationMessage);
         Assert.Null(vm.InternetPathValidationMessage);
@@ -419,7 +448,7 @@ public class AddToListDialogViewModelTests
         };
 
         vm.ValidateField(AddToListDialogViewModel.ValidationTarget.MediaName);
-        Assert.Equal("Media name is required for media source.", vm.MediaNameValidationMessage);
+        Assert.Equal("Enter a media name.", vm.MediaNameValidationMessage);
         Assert.Null(vm.DriveValidationMessage);
     }
 
@@ -448,7 +477,7 @@ public class AddToListDialogViewModelTests
         };
 
         vm.ValidateField(AddToListDialogViewModel.ValidationTarget.MediaName);
-        Assert.Equal("Media name is required when adding as new media.", vm.MediaNameValidationMessage);
+        Assert.Equal("Enter a media name.", vm.MediaNameValidationMessage);
         Assert.Null(vm.FolderPathValidationMessage);
     }
 
@@ -729,7 +758,7 @@ public class AddToListDialogViewModelTests
         };
 
         Assert.False(vm.CanConfirm);
-        Assert.Equal("Media name is required when adding as new media.", vm.ValidationMessage);
+        Assert.Equal("Enter a media name.", vm.ValidationMessage);
     }
 
     [Fact]

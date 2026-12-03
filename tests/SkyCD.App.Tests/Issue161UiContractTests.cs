@@ -49,7 +49,7 @@ public class Issue161UiContractTests
     }
 
     [Fact]
-    public void SharedPropertiesList_UsesDictionaryBasedPropertiesData()
+    public void SharedPropertiesList_SupportsDictionaryDataAndProjectedRows()
     {
         var controlXaml = ReadRepoFile("src", "SkyCD.UI", "Controls", "Properties", "PropertiesList.axaml");
         var controlCode = ReadRepoFile("src", "SkyCD.UI", "Controls", "Properties", "PropertiesList.axaml.cs");
@@ -60,7 +60,7 @@ public class Issue161UiContractTests
         Assert.Contains("PropertiesDataProperty", controlCode, StringComparison.Ordinal);
         Assert.Contains("IReadOnlyDictionary<string, object?>", controlCode, StringComparison.Ordinal);
         Assert.DoesNotContain("<Button", controlXaml, StringComparison.Ordinal);
-        Assert.Contains("PropertiesData=\"{Binding InfoProperties}\"", appXaml, StringComparison.Ordinal);
+        Assert.Contains("Rows=\"{Binding InfoRows}\"", appXaml, StringComparison.Ordinal);
         Assert.Contains("PropertyHeader=\"{i18n:Translate {x:Static i18n:UiKeys.Property}}\"", appXaml, StringComparison.Ordinal);
         Assert.Contains("ValueHeader=\"{i18n:Translate {x:Static i18n:UiKeys.Value}}\"", appXaml, StringComparison.Ordinal);
     }

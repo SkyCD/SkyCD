@@ -16,7 +16,7 @@ public sealed class AddingProgressDialogCoalescingTests
     [AvaloniaFact]
     public void WorkerThreadReports_AreCoalescedIntoASingleUiUpdate()
     {
-        var viewModel = new AddingProgressDialogViewModel { CanCancel = true };
+        var viewModel = new AddingProgressDialogViewModel { CanCancel = true, MaxLogEntries = 1001 };
         var worker = new Thread(() =>
         {
             for (var i = 0; i < 1000; i++)
@@ -40,8 +40,17 @@ public sealed class AddingProgressDialogCoalescingTests
             Dispatcher.UIThread.RunJobs();
 
             Assert.Equal(1, viewModel.ProcessedCount);
-            Assert.Equal(1, viewModel.TotalLoggedCount);
-            Assert.Single(viewModel.LogEntries);
+            viewModel.FlushPendingReports();
+
+            Assert.Equal(1001, viewModel.TotalLoggedCount);
+            Assert.Equal(1001, viewModel.LogEntries.Count);
+            for (var i = 0; i < 1000; i++)
+            {
+                Assert.Equal(OperationLogLevel.Debug, viewModel.LogEntries[i].Level);
+                Assert.Equal($"/source/file_{i}.bin", viewModel.LogEntries[i].ItemPath);
+            }
+
+            Assert.Equal(OperationLogLevel.ItemProcessed, viewModel.LogEntries[1000].Level);
             Assert.Equal("/source/file_999.bin", viewModel.CurrentItemText);
             Assert.Equal(100, viewModel.ProgressValue);
         }

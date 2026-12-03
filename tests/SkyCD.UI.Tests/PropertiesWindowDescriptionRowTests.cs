@@ -1,8 +1,12 @@
+using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.App.Views;
@@ -27,7 +31,7 @@ public class PropertiesWindowDescriptionRowTests
         var (window, viewModel, list) = ShowProperties(new PropertiesCollection { ["Icon"] = storedIcon });
         try
         {
-            var iconRow = Assert.Single(list.PropertiesRows, row => row.IsIconRow);
+            var iconRow = Assert.Single(viewModel.InfoRows, row => row.IsIconRow);
             Assert.Equal(viewModel.IconHeader, iconRow.Key);
             Assert.DoesNotContain(storedIcon, RowTexts(list, viewModel.IconHeader));
             Assert.Contains(list.GetVisualDescendants().OfType<Image>(),
@@ -54,8 +58,8 @@ public class PropertiesWindowDescriptionRowTests
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(scaling, window.RenderScaling);
 
-            var descriptionRow = Assert.Single(list.PropertiesRows.OfType<PropertiesRow>(), row => row.IsDescriptionRow);
-            Assert.Same(list.PropertiesRows[0], descriptionRow);
+            var descriptionRow = Assert.Single(GetRows(list), row => row.IsDescriptionRow);
+            Assert.Same(GetRows(list)[0], descriptionRow);
             Assert.Equal(viewModel.DescriptionHeader, descriptionRow.Key);
             Assert.Equal(description, descriptionRow.Value);
 
@@ -118,16 +122,16 @@ public class PropertiesWindowDescriptionRowTests
         try
         {
             // Opening the dialog without a provider shows no description row or actions.
-            Assert.DoesNotContain(list.PropertiesRows.OfType<PropertiesRow>(), row => row.IsDescriptionRow);
+            Assert.DoesNotContain(GetRows(list), row => row.IsDescriptionRow);
             Assert.Null(viewModel.Description);
 
             viewModel.Description = new DescriptionViewModel(
                 "Stored text from a later read", service: null, "item");
             Dispatcher.UIThread.RunJobs();
 
-            // The control rebuilds from the unchanged dictionary; the row appears once, first, with its value.
-            var descriptionRow = Assert.Single(list.PropertiesRows.OfType<PropertiesRow>(), row => row.IsDescriptionRow);
-            Assert.Same(list.PropertiesRows[0], descriptionRow);
+            // The control rebuilds from the view model’s rows; the row appears once, first, with its value.
+            var descriptionRow = Assert.Single(GetRows(list), row => row.IsDescriptionRow);
+            Assert.Same(GetRows(list)[0], descriptionRow);
             Assert.Equal("Stored text from a later read", descriptionRow.Value);
             Assert.Contains("Stored text from a later read",
                 RowTexts(list, viewModel.DescriptionHeader));
@@ -137,6 +141,53 @@ public class PropertiesWindowDescriptionRowTests
             window.Close();
         }
     }
+
+    [AvaloniaFact]
+    public async Task CapturedValue_DoubleClickCopiesAndShowsConfirmation()
+    {
+        const string hash = "0123456789abcdef";
+        var (window, _, list) = ShowProperties(new PropertiesCollection { ["SHA-256"] = hash });
+        try
+        {
+            list.Rows = new[] { new PropertiesRow("SHA-256", hash, IsCopyable: true) };
+            Dispatcher.UIThread.RunJobs();
+
+            var value = Assert.Single(list.GetVisualDescendants().OfType<TextBlock>(),
+                text => text.IsEffectivelyVisible && text.Text == hash);
+            var cell = Assert.IsType<Border>(value.GetVisualParent());
+            var point = value.TranslatePoint(new Point(4, value.Bounds.Height / 2), window)!.Value;
+            var clipboard = Assert.IsAssignableFrom<IClipboard>(window.Clipboard);
+            var previous = await clipboard.TryGetTextAsync();
+            try
+            {
+                await clipboard.SetTextAsync(string.Empty);
+
+                window.MouseDown(point, MouseButton.Left);
+                window.MouseUp(point, MouseButton.Left);
+                Assert.NotEqual(hash, await clipboard.TryGetTextAsync());
+
+                window.MouseDown(point, MouseButton.Left);
+                window.MouseUp(point, MouseButton.Left);
+                Dispatcher.UIThread.RunJobs();
+
+                Assert.Equal(hash, await clipboard.TryGetTextAsync());
+                var tip = Assert.IsType<ToolTip>(ToolTip.GetTip(cell));
+                Assert.Equal(LocalizationService.Current.Get(TextKeys.Copied2), tip.Content);
+                Assert.True(ToolTip.GetIsOpen(cell));
+            }
+            finally
+            {
+                await clipboard.SetTextAsync(previous ?? string.Empty);
+            }
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private static IReadOnlyList<PropertiesRow> GetRows(PropertiesList list) =>
+        Assert.IsAssignableFrom<IReadOnlyList<PropertiesRow>>(list.Rows);
 
     private static string[] RowTexts(PropertiesList list, string rowHeader)
     {

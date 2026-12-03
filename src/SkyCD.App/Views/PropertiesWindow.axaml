@@ -111,18 +111,19 @@
             </TabItem>
             <TabItem Header="{i18n:Translate {x:Static i18n:UiKeys.Properties}}" IsVisible="{Binding HasInfoTab}">
                 <cp:PropertiesList x:Name="InfoPropertiesList"
-                                   PropertiesData="{Binding InfoProperties}"
-                                   DescriptionRowHeader="{Binding DescriptionHeader}"
-                                   IconRowHeader="{Binding IconHeader}"
+                                   Rows="{Binding InfoRows}"
+                                   KeyDown="OnInfoPropertiesKeyDown"
                                    PropertyHeader="{i18n:Translate {x:Static i18n:UiKeys.Property}}"
                                    ValueHeader="{i18n:Translate {x:Static i18n:UiKeys.Value}}">
                     <!-- The description row shows the unified value with its source annotation and AI actions. -->
                     <cp:PropertiesList.ValueCellTemplate>
                         <DataTemplate x:DataType="cp:PropertiesRow">
-                            <Panel>
-                                <TextBlock Text="{Binding Value}"
-                                           IsVisible="{Binding IsTextRow}"
-                                           TextWrapping="Wrap" />
+                            <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
+                                <Border IsVisible="{Binding IsTextRow}"
+                                        Background="Transparent"
+                                        DoubleTapped="OnPropertyValueDoubleTapped">
+                                    <TextBlock Text="{Binding Value}" TextWrapping="Wrap" />
+                                </Border>
                                 <Image IsVisible="{Binding IsIconRow}"
                                        Source="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).IconGlyph, Converter={StaticResource IconConverter}}"
                                        Width="{DynamicResource SkyIconSize}"
@@ -160,7 +161,12 @@
                                                 Padding="{DynamicResource SkyControlPaddingTight}" />
                                     </StackPanel>
                                 </StackPanel>
-                            </Panel>
+                                <TextBlock Text="{Binding Hint}"
+                                           IsVisible="{Binding HasHint}"
+                                           FontSize="{DynamicResource SkyFontCaption}"
+                                           Foreground="{DynamicResource ThemeForegroundLowBrush}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
                         </DataTemplate>
                     </cp:PropertiesList.ValueCellTemplate>
                 </cp:PropertiesList>
@@ -231,8 +237,7 @@
                                      StateMessage="{Binding Preview.StateMessage}"
                                      PreviewImage="{Binding Preview.PreviewImage}"
                                      PreviewText="{Binding Preview.PreviewText}"
-                                     PreviewAutomationName="{Binding Preview.PreviewAutomationName}"
-                                     Fields="{Binding Preview.Fields}" />
+                                     PreviewAutomationName="{Binding Preview.PreviewAutomationName}" />
             </TabItem>
         </TabControl>
 

@@ -20,6 +20,8 @@ public sealed record MediaPreviewFieldRow(
     bool IsFailed = false,
     bool IsCopyable = true)
 {
+    public string Key { get; init; } = Label;
+
     /// <summary>Drives hint visibility without a converter, so the row stays self-describing.</summary>
     public bool HasHint => !string.IsNullOrEmpty(Hint);
 }

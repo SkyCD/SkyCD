@@ -804,6 +804,28 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         }
     }
 
+    public void RestoreSourcePage(string? page)
+    {
+        SourceMode = page switch
+        {
+            nameof(AddToListSourceMode.Folder) => AddToListSourceMode.Folder,
+            nameof(AddToListSourceMode.Internet) when HasInternetSources || IsLoadingAccounts =>
+                selectedAccountSource is null ? AddToListSourceMode.Internet : AddToListSourceMode.FromAccount,
+            nameof(AddToListSourceMode.TitleOnly) => AddToListSourceMode.TitleOnly,
+            nameof(AddToListSourceMode.CaptureSource) when HasCaptureProviders => AddToListSourceMode.CaptureSource,
+            _ => CanUseMedia ? AddToListSourceMode.Media : AddToListSourceMode.Folder,
+        };
+    }
+
+    public void RestoreCaptureSource(string? providerId, string? kindId)
+    {
+        if (CaptureProviders.FirstOrDefault(provider => provider.ProviderId == providerId) is { } provider)
+        {
+            SelectedCaptureProvider = provider;
+            SelectedCaptureKind = CaptureKinds.FirstOrDefault(kind => kind.Id == kindId) ?? SelectedCaptureKind;
+        }
+    }
+
     [RelayCommand]
     private void SelectSource(string modeKey)
     {

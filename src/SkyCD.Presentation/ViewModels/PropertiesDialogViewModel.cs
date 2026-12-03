@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -14,13 +15,29 @@ using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MediaCache;
+using SkyCD.UI.Controls.Properties;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;
 
 public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
 {
-    public EntryPreviewViewModel? Preview { get; internal set; }
+    public EntryPreviewViewModel? Preview { get; private set; }
+
+    internal void InitializePreview(EntryPreviewViewModel preview, CatalogDocument entry)
+    {
+        Preview = preview;
+        preview.PropertyChanged += OnPreviewPropertyChanged;
+        preview.Show(entry);
+    }
+
+    private void OnPreviewPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(EntryPreviewViewModel.Fields))
+        {
+            RefreshInfoProperties();
+        }
+    }
 
     [ObservableProperty] private bool hasInternetSourceSettings;
     [ObservableProperty] private decimal internetSourceSyncMinutes;
@@ -75,7 +92,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
             ? null
             : new DescriptionViewModel(catalogDescription, null, objectKey);
         AttachDescription();
-        InfoProperties = BuildInfoProperties();
+        RefreshInfoProperties();
         rating = ReadStoredRating();
 
         LocalizationObserver.Observe(this, static vm => vm.RefreshLocalization());
@@ -127,6 +144,11 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     {
         DetachDescription();
         DisposeDetailsTabs();
+        if (Preview is { } preview)
+        {
+            preview.PropertyChanged -= OnPreviewPropertyChanged;
+            preview.Dispose();
+        }
     }
 
     private void DisposeDetailsTabs()
@@ -209,9 +231,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
 
     private void NotifyDescriptionStateChanged()
     {
-        InfoProperties = BuildInfoProperties();
-        OnPropertyChanged(nameof(InfoProperties));
-        OnPropertyChanged(nameof(HasInfoTab));
+        RefreshInfoProperties();
         OnPropertyChanged(nameof(HasDescription));
         OnPropertyChanged(nameof(DescriptionHeader));
     }
@@ -311,13 +331,60 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
 
     public string IconGlyph { get; }
 
-    public PropertiesCollection InfoProperties { get; private set; }
+    public PropertiesCollection InfoProperties { get; private set; } = new();
+
+    public IReadOnlyList<PropertiesRow> InfoRows { get; private set; } = [];
+
+    private void RefreshInfoProperties()
+    {
+        InfoProperties = BuildInfoProperties(out var storedKeys);
+        var storedKeyGroups = storedKeys.Values.ToLookup(key => key, StringComparer.OrdinalIgnoreCase);
+        var captured = (Preview?.Fields ?? []).ToDictionary(field =>
+        {
+            var matchingKeys = storedKeyGroups[field.Key];
+            return matchingKeys.Count() == 1 ? matchingKeys.First() : field.Key;
+        }, StringComparer.Ordinal);
+        var rows = new List<PropertiesRow>(InfoProperties.Count + captured.Count);
+        foreach (var (label, value) in InfoProperties)
+        {
+            var isDescription = HasDescription && label.Equals(DescriptionHeader, StringComparison.Ordinal);
+            storedKeys.TryGetValue(label, out var key);
+            if (string.Equals(key, "Icon", StringComparison.OrdinalIgnoreCase))
+            {
+                rows.Add(new PropertiesRow(label, string.Empty, IsIconRow: true));
+            }
+            else if (key is not null && captured.Remove(key, out var field))
+            {
+                var displayValue = isDescription || (sizeKnown && size is not null && key == SizePropertyKey)
+                    ? value?.ToString() ?? string.Empty
+                    : field.Value;
+                rows.Add(new PropertiesRow(label, displayValue, isDescription, field.Hint, field.IsCopyable));
+            }
+            else
+            {
+                rows.Add(new PropertiesRow(label, value?.ToString() ?? string.Empty, isDescription));
+            }
+        }
+
+        foreach (var field in captured.Values)
+        {
+            rows.Add(new PropertiesRow(field.Label, field.Value, Hint: field.Hint, IsCopyable: field.IsCopyable));
+        }
+
+        InfoRows = rows;
+        OnPropertyChanged(nameof(InfoProperties));
+        OnPropertyChanged(nameof(InfoRows));
+        OnPropertyChanged(nameof(HasInfoTab));
+    }
 
     private void RefreshLocalization()
     {
-        InfoProperties = BuildInfoProperties();
-        OnPropertyChanged(nameof(InfoProperties));
-        OnPropertyChanged(nameof(HasInfoTab));
+        if (Preview is { } preview)
+        {
+            preview.RefreshLocalization();
+        }
+
+        RefreshInfoProperties();
         OnPropertyChanged(nameof(DescriptionHeader));
         OnPropertyChanged(nameof(RatingValueText));
     }
@@ -328,7 +395,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     /// the document's catalog size — and rebuilt from scratch so refreshed localization and AI updates cannot
     /// duplicate or drop them.
     /// </summary>
-    private PropertiesCollection BuildInfoProperties()
+    private PropertiesCollection BuildInfoProperties(out Dictionary<string, string> storedKeys)
     {
         var header = DescriptionHeader;
         var sizeLabel = MediaMetadataValueFormatter.ResolveLabel(SizePropertyKey);
@@ -364,20 +431,20 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
             reservedLabels.Add(sizeLabel);
         }
 
-        var rows = NormalizeInfoProperties(sourceProperties, valueLocalizer, excludedKeys, reservedLabels);
-        if (Description is { HasDescription: true } description &&
-            !rows.TryAdd(header, description.DescriptionText))
+        var rows = NormalizeInfoProperties(sourceProperties, valueLocalizer, excludedKeys, reservedLabels, out storedKeys);
+        if (Description is { HasDescription: true } description)
         {
-            rows.Add(DescriptionPropertyKey, description.DescriptionText);
+            var label = rows.ContainsKey(header) ? DescriptionPropertyKey : header;
+            rows.Add(label, description.DescriptionText);
+            storedKeys.Add(label, DescriptionPropertyKey);
         }
 
         if (size is { } bytes && sizeKnown)
         {
             var text = FormatSize(bytes);
-            if (!rows.TryAdd(sizeLabel, text))
-            {
-                rows.Add(SizePropertyKey, text);
-            }
+            var label = rows.ContainsKey(sizeLabel) ? SizePropertyKey : sizeLabel;
+            rows.Add(label, text);
+            storedKeys.Add(label, SizePropertyKey);
         }
 
         return new PropertiesCollection(rows);
@@ -395,7 +462,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
         return $"{bytes.ToString("N0", culture)} {unit}";
     }
 
-    public bool HasInfoTab => InfoProperties.Count > 0;
+    public bool HasInfoTab => InfoRows.Count > 0;
 
     /// <summary>
     /// Draft rating shown by the star control. Picking or clearing stars changes only this view model; the
@@ -492,7 +559,8 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
         PropertiesCollection infoProperties,
         IStringLocalizer localizer,
         IReadOnlySet<string> excludedKeys,
-        IReadOnlySet<string> reservedLabels)
+        IReadOnlySet<string> reservedLabels,
+        out Dictionary<string, string> storedKeys)
     {
         var cultureComparer = StringComparer.CurrentCultureIgnoreCase;
         var rawGroups = infoProperties.Keys.ToLookup(key => key, cultureComparer);
@@ -503,6 +571,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
         var labels = visible.ToLookup(property => property.Label, cultureComparer);
         var culture = CultureInfo.CurrentUICulture;
         var display = new Dictionary<string, object?>(StringComparer.Ordinal);
+        storedKeys = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (key, value, label) in visible)
         {
             // A localized label may be shared or may be another property's exact name.
@@ -511,6 +580,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
                 rawGroups[label].Any(other => !other.Equals(key, StringComparison.Ordinal))
                 ? key
                 : label;
+            storedKeys.Add(displayKey, key);
             display.Add(displayKey, NormalizeDisplayValue(key, value, localizer, culture));
         }
 

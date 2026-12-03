@@ -63,6 +63,21 @@ public class AddToListAccountSourceTests
     };
 
     [Fact]
+    public async Task RestoreInternetAccount_PreselectsTheAccountSourceAfterLoading()
+    {
+        var status = ConnectedStatus();
+        using var vm = new AddToListDialogViewModel(accountSessions: [new FakeAccountSession(status)]);
+        vm.RestoreSourcePage("Internet");
+
+        await vm.RefreshAccountsAsync();
+        vm.RestoreInternetAccount(status.ProviderId);
+
+        Assert.True(vm.IsInternetSourceSection);
+        Assert.Equal(status.ProviderId, vm.SelectedInternetAccountId);
+        Assert.True(vm.SelectedAccount?.Status.IsConnected);
+    }
+
+    [Fact]
     public async Task ConnectedAccounts_BecomeSelectableSourceChoices()
     {
         var session = new FakeAccountSession(ConnectedStatus());

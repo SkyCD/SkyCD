@@ -509,6 +509,14 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
             }
 
             pendingReport = MergePendingReport(pendingReport, report);
+            if (!string.IsNullOrWhiteSpace(report.CurrentItem))
+            {
+                EnqueueEntryLocked(new OperationLogEntry(
+                    OperationLogLevel.Debug,
+                    LocalizationService.Current.Get(UiKeys.Filtering),
+                    itemPath: report.CurrentItem));
+            }
+
             if (report.LogEntry is { } entry)
             {
                 EnqueueEntryLocked(entry);

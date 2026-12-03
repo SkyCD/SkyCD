@@ -26,12 +26,12 @@ public class AddToListCaptureSourceTests
         public MediaDriveInfo? GetDrive(string drivePathOrName) => null;
     }
 
-    private sealed class FakeCaptureProvider(IReadOnlyList<SourceDevice>? devices = null)
+    private sealed class FakeCaptureProvider(IReadOnlyList<SourceDevice>? devices = null, string providerId = "fake-capture")
         : ISourceFactoryPluginCapability
     {
         public SourceDraft? LastDraft { get; private set; }
 
-        public string ProviderId => "fake-capture";
+        public string ProviderId => providerId;
 
         public string DisplayName => "Fake capture";
 
@@ -94,6 +94,21 @@ public class AddToListCaptureSourceTests
         vm.CaptureLocation = location;
         vm.CaptureLabel = "Front door";
         return vm;
+    }
+
+    [Fact]
+    public void RestoreCaptureSource_PreselectsProviderAndSourceType()
+    {
+        var rememberedProvider = new FakeCaptureProvider(providerId: "remembered");
+        using var vm = new AddToListDialogViewModel(new FakeDriveProvider(),
+            captureProviders: [new FakeCaptureProvider(), rememberedProvider]);
+
+        vm.RestoreCaptureSource(rememberedProvider.ProviderId, "mjpeg");
+        vm.RestoreSourcePage("CaptureSource");
+
+        Assert.True(vm.IsSourceCapture);
+        Assert.Same(rememberedProvider, vm.SelectedCaptureProvider);
+        Assert.Equal("mjpeg", vm.SelectedCaptureKind?.Id);
     }
 
     [Fact]
