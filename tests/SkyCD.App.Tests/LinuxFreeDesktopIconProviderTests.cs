@@ -31,6 +31,7 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
     public LinuxFreeDesktopIconProviderTests()
     {
         LinuxFreeDesktopIconProvider.Instance.ClearCache();
+        LinuxFreeDesktopIconProvider.Instance.ApplicationIconNames = _ => [];
         IconGlyphConverter.ClearCache();
     }
 
@@ -44,6 +45,7 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
         LinuxFreeDesktopIconProvider.Instance.FileExistsPredicate = null;
         LinuxFreeDesktopIconProvider.Instance.DirectoryExistsPredicate = null;
         LinuxFreeDesktopIconProvider.Instance.ForceEnable = false;
+        LinuxFreeDesktopIconProvider.Instance.ApplicationIconNames = LinuxDesktopAssociation.GetIconNames;
 
         IconGlyphConverter.ClearCache();
         IconGlyphConverter.CustomResolver = null;
@@ -203,6 +205,7 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
         var provider = new LinuxFreeDesktopIconProvider
         {
             ForceEnable = true,
+            ApplicationIconNames = _ => [],
             ExplicitThemeName = "Adwaita",
             SearchDirectories = [iconsDir]
         };
@@ -225,12 +228,76 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
         var provider = new LinuxFreeDesktopIconProvider
         {
             ForceEnable = true,
+            ApplicationIconNames = _ => [],
             ExplicitThemeName = "NonExistentTheme",
             SearchDirectories = [_testTempDir]
         };
 
         var bitmap = provider.ResolveExtensionIcon("docx");
         Assert.NotNull(bitmap);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ResolveExtensionIcon_PrefersDefaultApplicationIconOverMimeIcon(bool absoluteIconPath)
+    {
+        var iconsDir = Path.Combine(_testTempDir, "icons");
+        var themeDir = Path.Combine(iconsDir, "Papirus", "16x16", "mimetypes");
+        var applicationDir = Path.Combine(iconsDir, "hicolor", "16x16", "apps");
+        Directory.CreateDirectory(themeDir);
+        Directory.CreateDirectory(applicationDir);
+        File.WriteAllBytes(Path.Combine(themeDir, "application-x-rar.png"), SamplePngBytes);
+        var applicationIcon = Path.Combine(applicationDir, "archive-manager.png");
+        using (var bitmap = new WriteableBitmap(new PixelSize(2, 2), new Vector(96, 96)))
+        {
+            bitmap.Save(applicationIcon, PngBitmapEncoderOptions.Default);
+        }
+
+        var provider = new LinuxFreeDesktopIconProvider
+        {
+            ForceEnable = true,
+            ExplicitThemeName = "Papirus",
+            SearchDirectories = [iconsDir],
+            ApplicationIconNames = extension => extension == "rar"
+                ? [absoluteIconPath ? applicationIcon : "archive-manager"]
+                : []
+        };
+
+        Assert.Equal(2, provider.ResolveExtensionIcon(".RAR")?.PixelSize.Width);
+
+        File.Delete(applicationIcon);
+        provider.ClearCache();
+
+        Assert.Equal(1, provider.ResolveExtensionIcon(".RAR")?.PixelSize.Width);
+    }
+
+    [Fact]
+    public void IconGlyphConverter_CachesTheAssociatedIconForEachRequestedViewSize()
+    {
+        var iconsDir = Path.Combine(_testTempDir, "icons");
+        var provider = LinuxFreeDesktopIconProvider.Instance;
+        provider.ForceEnable = true;
+        provider.ExplicitThemeName = "Papirus";
+        provider.SearchDirectories = [iconsDir];
+        provider.ApplicationIconNames = _ => ["archive-manager"];
+
+        foreach (var size in new[] { 16, 24, 32 })
+        {
+            var directory = Path.Combine(iconsDir, "Papirus", $"{size}x{size}", "apps");
+            Directory.CreateDirectory(directory);
+            using var bitmap = new WriteableBitmap(new PixelSize(size, size), new Vector(96, 96));
+            bitmap.Save(Path.Combine(directory, "archive-manager.png"), PngBitmapEncoderOptions.Default);
+        }
+
+        var converter = new IconGlyphConverter();
+        foreach (var size in new[] { 16, 32, 24 })
+        {
+            var icon = Assert.IsType<Bitmap>(converter.Convert(
+                "ext:rar", typeof(Bitmap), size, System.Globalization.CultureInfo.InvariantCulture));
+            Assert.Equal(size, icon.PixelSize.Width);
+            Assert.Same(icon, IconGlyphConverter.Resolve("ext:RAR", size));
+        }
     }
 
     [Fact]

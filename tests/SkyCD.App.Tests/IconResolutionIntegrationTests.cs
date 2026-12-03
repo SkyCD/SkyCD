@@ -6,6 +6,7 @@ using System.Text.Json;
 using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using Microsoft.Win32;
 using SkyCD.App.Converters;
 using SkyCD.App.Icons;
 using SkyCD.App.Views;
@@ -146,6 +147,46 @@ public sealed class IconResolutionIntegrationTests : IDisposable
         Assert.NotNull(icon);
         Assert.Equal(16, icon.PixelSize.Width);
         Assert.Equal(16, icon.PixelSize.Height);
+    }
+
+    [Fact]
+    public void WindowsExtensionIcon_UsesTheRegisteredDefaultApplication()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // Register a unique test type without changing any existing associations.
+        var progId = $"SkyCD.Tests.{Guid.NewGuid():N}";
+        var extension = "." + progId[(progId.LastIndexOf('.') + 1)..];
+        var application = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+        using var classes = Registry.CurrentUser.CreateSubKey(@"Software\Classes");
+        try
+        {
+            using (var fileType = classes.CreateSubKey(extension))
+            using (var openCommand = classes.CreateSubKey($@"{progId}\shell\open\command"))
+            {
+                fileType.SetValue(string.Empty, progId);
+                openCommand.SetValue(string.Empty, $"\"{application}\" \"%1\"");
+            }
+
+            var provider = WindowsShellIconProvider.Instance;
+            using var expected = provider.ResolvePathIcon(application, 32);
+            using var actual = provider.ResolveExtensionIcon(extension, 32);
+            Assert.NotNull(expected);
+            Assert.NotNull(actual);
+            using var expectedPng = new MemoryStream();
+            using var actualPng = new MemoryStream();
+            expected.Save(expectedPng, PngBitmapEncoderOptions.Default);
+            actual.Save(actualPng, PngBitmapEncoderOptions.Default);
+            Assert.Equal(expectedPng.ToArray(), actualPng.ToArray());
+        }
+        finally
+        {
+            classes.DeleteSubKeyTree(extension, throwOnMissingSubKey: false);
+            classes.DeleteSubKeyTree(progId, throwOnMissingSubKey: false);
+        }
     }
 
     [Fact]

@@ -1,6 +1,8 @@
 using System;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using System.Text;
 using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
@@ -14,7 +16,7 @@ public sealed class WindowsShellIconProvider : IFileExtensionIconProvider
 
     public static WindowsShellIconProvider Instance { get; } = new();
 
-    public Bitmap? ResolveExtensionIcon(string extension)
+    public Bitmap? ResolveExtensionIcon(string extension, int pixelSize = 16)
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -27,24 +29,50 @@ public sealed class WindowsShellIconProvider : IFileExtensionIconProvider
             return null;
         }
 
-        return GetShellIcon("." + normalized, isExtension: true);
+        var fileExtension = "." + normalized;
+        var application = GetAssociatedExecutable(fileExtension);
+        if (application is not null && File.Exists(application))
+        {
+            var icon = ResolvePathIcon(application, pixelSize);
+            if (icon is not null)
+            {
+                return icon;
+            }
+        }
+
+        return GetShellIcon(fileExtension, isExtension: true, pixelSize);
     }
 
-    public Bitmap? ResolvePathIcon(string path)
+    public Bitmap? ResolvePathIcon(string path, int pixelSize = 16)
     {
         if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(path))
         {
             return null;
         }
 
-        return GetShellIcon(path, isExtension: false);
+        return GetShellIcon(path, isExtension: false, pixelSize);
     }
 
     [SupportedOSPlatform("windows")]
-    private static Bitmap? GetShellIcon(string pathOrExt, bool isExtension)
+    private static string? GetAssociatedExecutable(string extension)
+    {
+        uint length = 0;
+        if (AssocQueryString(0, ASSOCSTR_EXECUTABLE, extension, null, null, ref length) != 1 || length == 0)
+        {
+            return null;
+        }
+
+        var path = new StringBuilder((int)length);
+        return AssocQueryString(0, ASSOCSTR_EXECUTABLE, extension, null, path, ref length) == 0
+            ? path.ToString()
+            : null;
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static Bitmap? GetShellIcon(string pathOrExt, bool isExtension, int pixelSize)
     {
         var psfi = new SHFILEINFO();
-        uint flags = SHGFI_ICON | SHGFI_SMALLICON;
+        var flags = SHGFI_ICON | (pixelSize <= 16 ? SHGFI_SMALLICON : 0);
         uint attrs = 0;
 
         if (isExtension)
@@ -196,6 +224,7 @@ public sealed class WindowsShellIconProvider : IFileExtensionIconProvider
         }
     }
 
+    private const uint ASSOCSTR_EXECUTABLE = 2;
     private const uint SHGFI_ICON = 0x000000100;
     private const uint SHGFI_SMALLICON = 0x000000001;
     private const uint SHGFI_USEFILEATTRIBUTES = 0x000000010;
@@ -273,6 +302,15 @@ public sealed class WindowsShellIconProvider : IFileExtensionIconProvider
         [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
         public string szPath;
     }
+
+    [DllImport("shlwapi.dll", EntryPoint = "AssocQueryStringW", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int AssocQueryString(
+        uint flags,
+        uint kind,
+        string association,
+        string? extra,
+        StringBuilder? result,
+        ref uint resultLength);
 
     [DllImport("shell32.dll", ExactSpelling = true)]
     private static extern int SHGetStockIconInfo(uint siid, uint uFlags, ref SHSTOCKICONINFO psii);

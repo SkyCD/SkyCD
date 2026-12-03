@@ -14,7 +14,7 @@ namespace SkyCD.App.Icons;
 /// </summary>
 public sealed class LinuxFreeDesktopIconProvider : IFileExtensionIconProvider
 {
-    private static readonly string[] ImageExtensions = [".png", ".ico", ".bmp", ".jpg", ".jpeg"];
+    private static readonly string[] ImageExtensions = [".png", ".ico", ".bmp", ".jpg", ".jpeg", ".svg"];
 
     private static readonly string[] SubdirectoryResolutionOrder =
     [
@@ -178,7 +178,7 @@ public sealed class LinuxFreeDesktopIconProvider : IFileExtensionIconProvider
         ["woff2"] = ["font-x-generic", "application-font-woff"]
     };
 
-    private readonly ConcurrentDictionary<string, Bitmap?> _cache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<(string Extension, int PixelSize), Bitmap?> _cache = new();
     private readonly ConcurrentDictionary<string, string> _mimeGlobs = new(StringComparer.OrdinalIgnoreCase);
     private bool _mimeGlobsLoaded;
 
@@ -192,6 +192,9 @@ public sealed class LinuxFreeDesktopIconProvider : IFileExtensionIconProvider
     public Func<string, bool>? DirectoryExistsPredicate { get; set; }
     public bool ForceEnable { get; set; }
 
+    internal Func<string, IReadOnlyList<string>> ApplicationIconNames { get; set; } =
+        LinuxDesktopAssociation.GetIconNames;
+
     public bool IsEnabled => ForceEnable || OperatingSystem.IsLinux();
 
     public void ClearCache()
@@ -201,7 +204,7 @@ public sealed class LinuxFreeDesktopIconProvider : IFileExtensionIconProvider
         _mimeGlobsLoaded = false;
     }
 
-    public Bitmap? ResolveExtensionIcon(string extension)
+    public Bitmap? ResolveExtensionIcon(string extension, int pixelSize = 16)
     {
         if (!IsEnabled)
         {
@@ -214,53 +217,20 @@ public sealed class LinuxFreeDesktopIconProvider : IFileExtensionIconProvider
             return null;
         }
 
-        return _cache.GetOrAdd(normalized, ResolveExtensionIconUncached);
+        return _cache.GetOrAdd((normalized, pixelSize), key => ResolveExtensionIconUncached(key.Extension, key.PixelSize));
     }
 
-    private Bitmap? ResolveExtensionIconUncached(string ext)
+    private Bitmap? ResolveExtensionIconUncached(string ext, int pixelSize)
     {
         try
         {
-            var candidateIconNames = GetCandidateIconNames(ext);
             var themeChain = GetThemeInheritanceChain();
             var searchPaths = GetSearchDirectories();
-
-            foreach (var theme in themeChain)
-            {
-                foreach (var baseDir in searchPaths)
-                {
-                    var themeDir = Path.Combine(baseDir, theme);
-                    if (!DirectoryExists(themeDir))
-                    {
-                        continue;
-                    }
-
-                    var bitmap = FindIconInThemeDirectory(themeDir, candidateIconNames);
-                    if (bitmap is not null)
-                    {
-                        return bitmap;
-                    }
-                }
-            }
-
-            // Direct pixmaps search fallback (e.g. /usr/share/pixmaps)
-            foreach (var baseDir in searchPaths)
-            {
-                var pixmapsDir = baseDir.EndsWith("pixmaps", StringComparison.OrdinalIgnoreCase)
-                    ? baseDir
-                    : Path.Combine(baseDir, "pixmaps");
-
-                if (DirectoryExists(pixmapsDir))
-                {
-                    var bitmap = FindIconInFlatDirectory(pixmapsDir, candidateIconNames);
-                    if (bitmap is not null)
-                    {
-                        return bitmap;
-                    }
-                }
-            }
-
-            return null;
+            var applicationIcons = ApplicationIconNames(ext);
+            var applicationIcon = applicationIcons.Count == 1 && Path.IsPathFullyQualified(applicationIcons[0])
+                ? TryLoadIcon(applicationIcons[0], pixelSize)
+                : FindDesktopIcon(applicationIcons, themeChain, searchPaths, pixelSize);
+            return applicationIcon ?? FindDesktopIcon(GetCandidateIconNames(ext), themeChain, searchPaths, pixelSize);
         }
         catch
         {
@@ -268,9 +238,49 @@ public sealed class LinuxFreeDesktopIconProvider : IFileExtensionIconProvider
         }
     }
 
-    private Bitmap? FindIconInThemeDirectory(string themeDir, IReadOnlyList<string> candidateNames)
+    private Bitmap? FindDesktopIcon(
+        IReadOnlyList<string> candidateNames, IReadOnlyList<string> themeChain, IReadOnlyList<string> searchPaths, int pixelSize)
     {
-        foreach (var subDir in SubdirectoryResolutionOrder)
+        if (candidateNames.Count == 0)
+        {
+            return null;
+        }
+
+        foreach (var theme in themeChain)
+        {
+            foreach (var baseDir in searchPaths)
+            {
+                var themeDir = Path.Combine(baseDir, theme);
+                if (DirectoryExists(themeDir) && FindIconInThemeDirectory(themeDir, candidateNames, pixelSize) is { } bitmap)
+                {
+                    return bitmap;
+                }
+            }
+        }
+
+        foreach (var baseDir in searchPaths)
+        {
+            var pixmapsDir = baseDir.EndsWith("pixmaps", StringComparison.OrdinalIgnoreCase)
+                ? baseDir
+                : Path.Combine(baseDir, "pixmaps");
+            if (DirectoryExists(pixmapsDir) && FindIconInFlatDirectory(pixmapsDir, candidateNames, pixelSize) is { } bitmap)
+            {
+                return bitmap;
+            }
+        }
+
+        return null;
+    }
+
+    private Bitmap? FindIconInThemeDirectory(string themeDir, IReadOnlyList<string> candidateNames, int pixelSize)
+    {
+        foreach (var subDir in SubdirectoryResolutionOrder.OrderBy(directory =>
+                 {
+                     var separator = directory.IndexOf('x');
+                     return separator > 0 && int.TryParse(directory.AsSpan(0, separator), out var size)
+                         ? Math.Abs(size - pixelSize)
+                         : int.MaxValue;
+                 }))
         {
             var dir = Path.Combine(themeDir, subDir);
             if (!DirectoryExists(dir))
@@ -278,7 +288,7 @@ public sealed class LinuxFreeDesktopIconProvider : IFileExtensionIconProvider
                 continue;
             }
 
-            var bitmap = FindIconInFlatDirectory(dir, candidateNames);
+            var bitmap = FindIconInFlatDirectory(dir, candidateNames, pixelSize);
             if (bitmap is not null)
             {
                 return bitmap;
@@ -286,31 +296,43 @@ public sealed class LinuxFreeDesktopIconProvider : IFileExtensionIconProvider
         }
 
         // Direct directory scan
-        return FindIconInFlatDirectory(themeDir, candidateNames);
+        return FindIconInFlatDirectory(themeDir, candidateNames, pixelSize);
     }
 
-    private Bitmap? FindIconInFlatDirectory(string dir, IReadOnlyList<string> candidateNames)
+    private Bitmap? FindIconInFlatDirectory(string dir, IReadOnlyList<string> candidateNames, int pixelSize)
     {
         foreach (var name in candidateNames)
         {
             foreach (var ext in ImageExtensions)
             {
                 var filePath = Path.Combine(dir, name + ext);
-                if (FileExists(filePath))
+                if (TryLoadIcon(filePath, pixelSize) is { } bitmap)
                 {
-                    try
-                    {
-                        return new Bitmap(filePath);
-                    }
-                    catch
-                    {
-                        // Continue to next candidate
-                    }
+                    return bitmap;
                 }
             }
         }
 
         return null;
+    }
+
+    private Bitmap? TryLoadIcon(string path, int pixelSize)
+    {
+        if (!FileExists(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            return path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)
+                ? LinuxDesktopAssociation.LoadSvg(path, pixelSize)
+                : new Bitmap(path);
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     public IReadOnlyList<string> GetCandidateIconNames(string ext)

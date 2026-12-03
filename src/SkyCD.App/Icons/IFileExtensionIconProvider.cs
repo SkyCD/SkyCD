@@ -4,5 +4,5 @@ namespace SkyCD.App.Icons;
 
 public interface IFileExtensionIconProvider
 {
-    Bitmap? ResolveExtensionIcon(string extension);
+    Bitmap? ResolveExtensionIcon(string extension, int pixelSize = 16);
 }

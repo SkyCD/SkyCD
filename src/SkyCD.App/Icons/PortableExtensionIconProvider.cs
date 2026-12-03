@@ -9,11 +9,12 @@ namespace SkyCD.App.Icons;
 
 public sealed class PortableExtensionIconProvider : IFileExtensionIconProvider
 {
-    private static readonly ConcurrentDictionary<string, Bitmap?> IconCache = new(StringComparer.OrdinalIgnoreCase);
+    private const int TemplateSize = 16;
+    private static readonly ConcurrentDictionary<(string Extension, int PixelSize), Bitmap?> IconCache = new();
 
     public static PortableExtensionIconProvider Instance { get; } = new();
 
-    public Bitmap? ResolveExtensionIcon(string extension)
+    public Bitmap? ResolveExtensionIcon(string extension, int pixelSize = 16)
     {
         var normalized = (extension ?? string.Empty).Trim().TrimStart('.').ToLowerInvariant();
         if (string.IsNullOrWhiteSpace(normalized))
@@ -21,7 +22,16 @@ public sealed class PortableExtensionIconProvider : IFileExtensionIconProvider
             normalized = "file";
         }
 
-        return IconCache.GetOrAdd(normalized, CreateExtensionBitmap);
+        return IconCache.GetOrAdd((normalized, pixelSize), static key =>
+        {
+            if (key.PixelSize == TemplateSize)
+            {
+                return CreateExtensionBitmap(key.Extension);
+            }
+
+            var template = Instance.ResolveExtensionIcon(key.Extension);
+            return template?.CreateScaledBitmap(new PixelSize(key.PixelSize, key.PixelSize), BitmapInterpolationMode.None);
+        });
     }
 
     private static Bitmap? CreateExtensionBitmap(string ext)
