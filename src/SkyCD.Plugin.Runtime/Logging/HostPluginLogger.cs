@@ -9,7 +9,7 @@ internal sealed class HostPluginLogger(ILogger logger) : IPluginLogger
     {
         get
         {
-            for (var level = PluginLogLevel.Trace; level < PluginLogLevel.None; level++)
+            for (var level = PluginLogLevel.Trace; level > PluginLogLevel.None; level--)
             {
                 if (IsEnabled(level))
                 {
@@ -21,14 +21,28 @@ internal sealed class HostPluginLogger(ILogger logger) : IPluginLogger
         }
     }
 
-    public bool IsEnabled(PluginLogLevel level) => level is >= PluginLogLevel.Trace and < PluginLogLevel.None
-        && logger.IsEnabled((LogLevel)level);
+    public bool IsEnabled(PluginLogLevel level)
+    {
+        var hostLevel = ToHostLevel(level);
+        return hostLevel != LogLevel.None && logger.IsEnabled(hostLevel);
+    }
 
     public void Log(PluginLogLevel level, string message)
     {
         if (IsEnabled(level))
         {
-            logger.Log((LogLevel)level, "{PluginMessage}", message);
+            logger.Log(ToHostLevel(level), "{PluginMessage}", message);
         }
     }
+
+    private static LogLevel ToHostLevel(PluginLogLevel level) => level switch
+    {
+        PluginLogLevel.Critical => LogLevel.Critical,
+        PluginLogLevel.Error => LogLevel.Error,
+        PluginLogLevel.Warning => LogLevel.Warning,
+        PluginLogLevel.Information => LogLevel.Information,
+        PluginLogLevel.Debug => LogLevel.Debug,
+        PluginLogLevel.Trace => LogLevel.Trace,
+        _ => LogLevel.None
+    };
 }
