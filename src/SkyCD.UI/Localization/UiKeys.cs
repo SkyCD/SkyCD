@@ -318,12 +318,17 @@ public static class UiKeys
     public const string DataLossFieldParentId = "core.ui.DataLossFieldParentId";
     public const string DataLossFieldKind = "core.ui.DataLossFieldKind";
     public const string DataLossFieldSize = "core.ui.DataLossFieldSize";
+    public const string DataLossFieldLegacyFileFolderConflict = "core.ui.DataLossFieldLegacyFileFolderConflict";
+    public const string DataLossFieldLegacyNormalizedPathCollision = "core.ui.DataLossFieldLegacyNormalizedPathCollision";
+    public const string DataLossFieldLegacyPathCaseCollision = "core.ui.DataLossFieldLegacyPathCaseCollision";
+    public const string DataLossFieldLegacySizeShapedPath = "core.ui.DataLossFieldLegacySizeShapedPath";
     public const string DataLossFieldWindows1252Names = "core.ui.DataLossFieldWindows1252Names";
     public const string DataLossFieldLegacyNetworkKinds = "core.ui.DataLossFieldLegacyNetworkKinds";
     public const string DataLossFieldLegacyDirectorySizes = "core.ui.DataLossFieldLegacyDirectorySizes";
     public const string DataLossFieldLegacyPathNames = "core.ui.DataLossFieldLegacyPathNames";
     public const string DataLossFieldStatus = "core.ui.DataLossFieldStatus";
     public const string DataLossFieldProperties = "core.ui.DataLossFieldProperties";
+    public const string DataLossFieldPropertyNameCollisions = "core.ui.DataLossFieldPropertyNameCollisions";
     public const string DataLossFieldProperty = "core.ui.DataLossFieldProperty";
     public const string DataLossVirtualCollections = "core.ui.DataLossVirtualCollections";
     public const string DataLossStatusDefinitions = "core.ui.DataLossStatusDefinitions";
@@ -335,6 +340,8 @@ public static class UiKeys
     public const string Hue = "core.ui.Hue";
     public const string Hex = "core.ui.Hex";
     public const string PluginImportWarnings = "core.ui.PluginImportWarnings";
+    public const string NativeJsonPropertiesImportedAsText = "core.ui.NativeJsonPropertiesImportedAsText";
+    public const string DuplicateNativeJsonProperty = "core.ui.DuplicateNativeJsonProperty";
 
     public const string CustomProperties = "core.ui.CustomProperties";
     public const string MimeTypes = "core.ui.MimeTypes";

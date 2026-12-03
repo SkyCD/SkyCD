@@ -6,16 +6,9 @@
         <Company>SkyCD</Company>
         <Authors>SkyCD</Authors>
         <AssemblyTitle>Microsoft 365 Internet Source</AssemblyTitle>
-        <Description>Connects to Microsoft 365 through Microsoft Graph to sync subscription records into the accounts catalog.</Description>
+        <Description>Imports Microsoft 365 subscription records from files into the accounts catalog.</Description>
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
-    </ItemGroup>
-    <ItemGroup>
-        <PackageReference Include="CommandDotNet" Version="8.1.1"/>
-    </ItemGroup>
-    <Import Project="../../OAuthClientIds.local.props" Condition="Exists('../../OAuthClientIds.local.props')"/>
-    <ItemGroup Condition="'$(SKYCD_MICROSOFT365_OAUTH_CLIENT_ID)' != ''">
-        <AssemblyMetadata Include="OAuthClientId" Value="$(SKYCD_MICROSOFT365_OAUTH_CLIENT_ID)"/>
     </ItemGroup>
 </Project>

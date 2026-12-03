@@ -57,7 +57,7 @@ public sealed class CatalogApiAdapter(OpenCatalogState state) : ICatalogApi
             document.Size,
             document.Properties.ToDictionary(
                 static property => property.Key,
-                static property => property.Value?.ToString() ?? string.Empty,
+                static property => CatalogPropertyText.Format(property.Value),
                 StringComparer.Ordinal));
 
     private static string BuildPath(CatalogDocument document, IReadOnlyDictionary<string, CatalogDocument> byId)

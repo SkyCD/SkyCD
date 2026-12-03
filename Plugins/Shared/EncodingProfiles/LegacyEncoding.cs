@@ -1,4 +1,8 @@
+#if SKYCD_APP_LEGACY_ENCODING
+namespace SkyCD.App.EncodingProfiles;
+#else
 namespace SkyCD.Plugin.EncodingProfiles;
+#endif
 
 /// <summary>
 /// Single gateway to the legacy Windows code pages shared by the plugins.

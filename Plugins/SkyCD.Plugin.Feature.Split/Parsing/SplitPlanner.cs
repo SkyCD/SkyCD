@@ -19,6 +19,25 @@ namespace SkyCD.Plugin.Feature.Split.Parsing;
 /// </summary>
 public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
 {
+    private const string PlannedPartLossContract = "SkyCD.Plugin.Host.Catalog.IPlannedCatalogPartLossAssessment";
+
+    private delegate IReadOnlyList<FileFormatDataLossItem> AssessPlannedPartLosses(string formatId,
+        IReadOnlyList<IReadOnlyList<CatalogEntry>> parts, CancellationToken cancellationToken);
+
+    private delegate (bool HasExactSizes, IReadOnlyList<FileFormatDataLossItem> Losses)? AssessExactParts(string formatId,
+        IReadOnlyList<IReadOnlyList<CatalogEntry>> parts, IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
+        CancellationToken cancellationToken);
+
+    private readonly Action<string> deleteFile = File.Delete;
+    private readonly Action<string, string> moveFile = File.Move;
+
+    internal SplitPlanner(ICatalogSaveHostApi saveHost, Action<string> deleteFile,
+        Action<string, string>? moveFile = null) : this(saveHost)
+    {
+        this.deleteFile = deleteFile;
+        this.moveFile = moveFile ?? File.Move;
+    }
+
     /// <summary>
     /// Assigns entries and part file names to parts, honouring both limits at entry boundaries. Parts wider
     /// than the size cap are subdivided until they fit or hold a single entry, so a single large entry alone
@@ -133,7 +152,7 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         if (entries.Count != sourceEntries.Count && formatLosses.Any(IsLegacyWrittenEntryLoss))
         {
             // Keep other metadata warnings from the source snapshot. These warnings describe written entries.
-            var writtenEntryLosses = saveHost.AssessDataLoss(request.FormatId, firstPartName, entries, [])
+            var writtenEntryLosses = saveHost.AssessDataLoss(request.FormatId, firstPartName, entries, catalogScopeItems)
                 .Where(IsLegacyWrittenEntryLoss).ToArray();
             var firstWrittenEntryLoss = formatLosses.FindIndex(IsLegacyWrittenEntryLoss);
             formatLosses.RemoveAll(IsLegacyWrittenEntryLoss);
@@ -141,7 +160,35 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         }
 
         var promoted = 0;
-        if (request.FormatId.ToLowerInvariant() is not ("legacy-scd" or "legacy-cscd" or "legacy-scd-binary"))
+        if (request.FormatId.ToLowerInvariant() is "legacy-scd" or "legacy-cscd" or "legacy-scd-binary")
+        {
+            var assessExactParts = FindPlannedPartAssessment<AssessExactParts>(saveHost, "AssessPlannedPartLossesWithExactSizes",
+                [typeof(string), typeof(IReadOnlyList<IReadOnlyList<CatalogEntry>>),
+                    typeof(IReadOnlyList<FileFormatDataLossItem>), typeof(CancellationToken)]);
+            var assessParts = FindPlannedPartAssessment<AssessPlannedPartLosses>(saveHost, nameof(AssessPlannedPartLosses),
+                [typeof(string), typeof(IReadOnlyList<IReadOnlyList<CatalogEntry>>), typeof(CancellationToken)]);
+            if (assessExactParts is not null || assessParts is not null)
+            {
+                var parts = plans.Select(plan =>
+                    (IReadOnlyList<CatalogEntry>)entries.Skip(plan.FirstEntry).Take(plan.EntryCount).ToArray()).ToArray();
+                var exactLosses = assessExactParts?.Invoke(request.FormatId, parts, catalogScopeItems, cancellationToken);
+                if (exactLosses is { } assessed)
+                {
+                    if (assessed.HasExactSizes)
+                    {
+                        formatLosses.RemoveAll(item => item.Category == FileFormatDataLossCategories.Entries &&
+                            item.Name is LegacyCatalogLossNames.DirectorySizes or LegacyCatalogLossNames.SizePrecision);
+                    }
+
+                    formatLosses.AddRange(assessed.Losses);
+                }
+                else if (assessParts?.Invoke(request.FormatId, parts, cancellationToken) is { } partLosses)
+                {
+                    formatLosses.AddRange(partLosses);
+                }
+            }
+        }
+        else
         {
             var sourceIds = entries.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
             foreach (var plan in plans)
@@ -176,17 +223,19 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         }
 
         var written = new List<string>();
+        var cleanupFailures = new List<(string Path, Exception Error)>();
         try
         {
             var parts = new List<SplitPart>(plans.Count);
             var entriesWritten = 0;
+            progress?.Report(new SplitProgress(0, plans.Count, 0, entries.Count));
             for (var index = 0; index < plans.Count; index++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var plan = plans[index];
                 var slice = entries.Skip(plan.FirstEntry).Take(plan.EntryCount).ToArray();
                 await WritePartAsync(request.FormatId, targets[index], slice, catalogScopeItems,
-                    cancellationToken).ConfigureAwait(false);
+                    cleanupFailures, cancellationToken).ConfigureAwait(false);
                 written.Add(targets[index]);
                 entriesWritten += plan.EntryCount;
                 parts.Add(new SplitPart(targets[index], plan.EntryCount,
@@ -196,11 +245,37 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
 
             return new SplitResult(parts, entriesWritten);
         }
-        catch (Exception)
+        catch (Exception original)
         {
-            Rollback(written);
+            foreach (var path in written)
+            {
+                TryDelete(path, cleanupFailures);
+            }
+
+            if (cleanupFailures.Count > 0)
+            {
+                throw new SplitCleanupException(original, cleanupFailures.AsReadOnly());
+            }
+
             throw;
         }
+    }
+
+    private static T? FindPlannedPartAssessment<T>(ICatalogSaveHostApi host, string methodName, Type[] parameters)
+        where T : Delegate
+    {
+        // Older desktop releases do not contain this first-party extension. Discover it without
+        // a binary reference to the host assembly so the base SDK save operations still work there.
+        var method = host.GetType().GetInterface(PlannedPartLossContract)?.GetMethod(methodName,
+            parameters);
+        if (method is null || method.IsStatic || method.IsGenericMethod ||
+            method.ReturnType != typeof(T).GetMethod(nameof(Action.Invoke))!.ReturnType ||
+            !method.GetParameters().Select(parameter => parameter.ParameterType).SequenceEqual(parameters))
+        {
+            return null;
+        }
+
+        return method.CreateDelegate<T>(host);
     }
 
     private static bool IsLegacyWrittenEntryLoss(FileFormatDataLossItem item) =>
@@ -252,6 +327,7 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         string target,
         IReadOnlyList<CatalogEntry> slice,
         IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
+        List<(string Path, Exception Error)> cleanupFailures,
         CancellationToken cancellationToken)
     {
         var folder = Path.GetDirectoryName(target)!;
@@ -278,7 +354,7 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                File.Move(temporary, target, overwrite: false);
+                moveFile(temporary, target);
             }
             catch (PathTooLongException exception)
             {
@@ -289,9 +365,10 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
                 throw new SplitOutputConflictException(target);
             }
         }
-        finally
+        catch
         {
-            TryDelete(temporary);
+            TryDelete(temporary, cleanupFailures);
+            throw;
         }
     }
 
@@ -384,23 +461,19 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         return path.StartsWith(root, comparison);
     }
 
-    private static void Rollback(List<string> paths)
-    {
-        foreach (var path in paths)
-        {
-            TryDelete(path);
-        }
-    }
-
-    private static void TryDelete(string path)
+    private void TryDelete(string path, List<(string Path, Exception Error)> cleanupFailures)
     {
         try
         {
-            File.Delete(path);
+            deleteFile(path);
+        }
+        catch (DirectoryNotFoundException)
+        {
+            // The folder and its staged or published file are already gone.
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // Cleanup must not replace the cancellation or failure that triggered it.
+            cleanupFailures.Add((path, exception));
         }
     }
 }

@@ -5,10 +5,13 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
+using SkyCD.FileFormats;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Presentation.Catalog;
+
+using SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 
 namespace SkyCD.App;
 
@@ -48,14 +51,36 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         IReadOnlyList<LocationDocument>? locationDefinitions = null)
     {
         var formatId = formats.ResolveCatalogSaveFormatId(path, selectedFormatId);
+        // Assess the original property keys before building the collapsed write rows.
+        var collisionLoss = CatalogPropertyCollisionLoss.Assess(documents);
+        if (confirmLoss is null && collisionLoss.Count > 0)
+        {
+            return null;
+        }
+
         var rows = CatalogSaveSnapshot.BuildRows(documents);
+
         if (confirmLoss is not null)
         {
             var entries = CatalogSaveSnapshot.BuildEntries(documents);
             var lossScopeItems = GetLossScopeItems(formatId, catalogScopeItems, tagDefinitions, locationDefinitions);
             var loss = formats.AssessDataLoss(formatId, System.IO.Path.GetFileName(path), entries, lossScopeItems)
-                .Concat(LegacyAscdPropertyLoss.Assess(formatId, documents)).ToArray();
-            if (loss.Length > 0)
+                .Concat(LegacyAscdPropertyLoss.Assess(formatId, documents))
+                .Concat(collisionLoss).ToList();
+            if (LegacyPathCaseCollisions.SupportsFormat(formatId))
+            {
+                var caseCollisions = new LegacyPathCaseCollisions();
+                caseCollisions.AddPart(rows, formatId, cancellationToken);
+                loss.AddRange(caseCollisions.CreateLossItems());
+                var sizeNames = new LegacySizeNameLoss();
+                sizeNames.AddPart(rows, formatId, cancellationToken);
+                if (sizeNames.CreateLossItem() is { } sizeLoss)
+                {
+                    loss.Add(sizeLoss);
+                }
+            }
+
+            if (loss.Count > 0)
             {
                 var displayName = formats.GetSaveFormats()
                     .FirstOrDefault(format => format.FormatId.Equals(formatId, StringComparison.OrdinalIgnoreCase))
@@ -149,6 +174,16 @@ public sealed class CatalogSaveService(FileFormatManager formats)
     internal static object BuildPayload(string formatId, List<Dictionary<string, object?>> rows,
         IReadOnlyList<TagDocument>? tagDefinitions, IReadOnlyList<LocationDocument>? locationDefinitions = null)
     {
+        // Validate the exceptional URL segment before the provider converts typed errors
+        // into text. This also covers byte-cap measurement and saves without confirmation.
+        if (LegacyPathCaseCollisions.SupportsFormat(formatId) &&
+            rows.Any(row => row["name"] is "." or ".."))
+        {
+            LegacyRowPaths.Build(rows,
+                omitCatalogLibraryRoot: formatId.Equals("legacy-cscd", StringComparison.OrdinalIgnoreCase),
+                textFormat: !formatId.Equals("legacy-scd-binary", StringComparison.OrdinalIgnoreCase));
+        }
+
         if (!IsNativeJson(formatId) || (tagDefinitions is not { Count: > 0 } && locationDefinitions is null))
         {
             return LegacyAscdPropertyLoss.PrepareRows(formatId, rows);

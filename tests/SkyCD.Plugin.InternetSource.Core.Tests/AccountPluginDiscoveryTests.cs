@@ -30,7 +30,7 @@ public sealed class AccountPluginDiscoveryTests
         Assert.Single(jetBrains.Capabilities.OfType<IAccountSyncProvider>());
         Assert.Empty(jetBrains.Capabilities.OfType<IAccountConnector>());
         Assert.Single(microsoft.Capabilities.OfType<IAccountSyncProvider>());
-        Assert.Single(microsoft.Capabilities.OfType<IAccountConnector>());
+        Assert.Empty(microsoft.Capabilities.OfType<IAccountConnector>());
         Assert.Empty(accounts.Capabilities.OfType<IAccountSyncProvider>());
         var disabled = jetBrains.ToDocument();
         disabled.IsEnabled = false;

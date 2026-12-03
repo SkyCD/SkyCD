@@ -28,6 +28,14 @@ namespace SkyCD.App.Views;
 
 public partial class MainWindow
 {
+    internal static QuestionRequest BuildSaveErrorRequest(Exception failure)
+    {
+        var localization = LocalizationService.Current;
+        return new QuestionRequest(localization.Get(TextKeys.SaveCatalog),
+            localization.Format(TextKeys.FailedToSaveCatalog, CatalogWriteErrorText.Describe(failure)),
+            QuestionButtons.Ok);
+    }
+
     private void OnNewCatalogRequested(object? sender, EventArgs e) => _ = RunUiActionAsync(catalogFiles.NewAsync);
 
     private void OnOpenCatalogRequested(object? sender, EventArgs e) => _ = RunUiActionAsync(catalogFiles.OpenAsync);
@@ -195,6 +203,11 @@ public partial class MainWindow
             {
                 vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalogPluginReadError, ex.Message);
             }
+            catch (DuplicateNativeJsonPropertyException ex)
+            {
+                await QuestionDialog.AskAsync(window, new QuestionRequest(
+                    LocalizationService.Current.Get(TextKeys.OpenCatalog), ex.Message, QuestionButtons.Ok));
+            }
             catch (Exception ex)
             {
                 vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalog, ex.Message);
@@ -293,7 +306,7 @@ public partial class MainWindow
             }
             catch (Exception ex)
             {
-                await ShowSaveErrorAsync(LocalizationService.Current.Format(TextKeys.FailedToSaveCatalog, ex.Message));
+                await QuestionDialog.AskAsync(window, BuildSaveErrorRequest(ex));
                 return false;
             }
         }
@@ -398,6 +411,7 @@ public partial class MainWindow
             var progress = new Progress<int>(vm.ReportCatalogLoadProgress);
             MainWindowViewModel? reloadedViewModel = null;
             IReadOnlyList<string> importWarnings = [];
+            var nativeJsonPropertyFallbackCount = 0;
             // Import hooks reach plugin storage through the open-catalog state, so the repository and path must
             // be visible before the load callback runs. Update them on the UI thread to keep plugin event
             // handlers, which refresh decorations, off the worker thread.
@@ -408,9 +422,10 @@ public partial class MainWindow
             try
             {
                 reloadedViewModel = await CatalogScopeLifecycle.LoadAndResetForDifferentCatalogAsync(
-                    () => new CatalogLoadService(window.fileFormatManager).LoadAsync(localPath, (payload, importProgress) =>
+                    () => new CatalogLoadService(window.fileFormatManager).LoadWithFormatAsync(localPath, (payload, formatId, importProgress) =>
                     {
-                        var entries = ExtractCatalogEntries(payload);
+                        var entries = ExtractCatalogEntriesForFormat(payload, formatId,
+                            () => nativeJsonPropertyFallbackCount++);
                         var tagDefinitions = ExtractTagDefinitions(payload);
                         var locationDefinitions = CatalogLocationDefinitionRestoreService.Extract(payload);
                         DatabaseGate.InBatch(window.catalogRepository.Collection.Database, () =>
@@ -463,6 +478,14 @@ public partial class MainWindow
                 window.DataContext = reloadedViewModel;
                 reloadedViewModel = null; // Ownership passes to the window.
                 loaded = true;
+                if (nativeJsonPropertyFallbackCount > 0)
+                {
+                    var localization = LocalizationService.Current;
+                    await QuestionDialog.AskAsync(window, new QuestionRequest(
+                        localization.Get(TextKeys.OpenCatalog),
+                        localization.Format(UiKeys.NativeJsonPropertiesImportedAsText, nativeJsonPropertyFallbackCount),
+                        QuestionButtons.Ok));
+                }
             }
             finally
             {
