@@ -1837,6 +1837,17 @@
                                 <Style Selector="ListBoxItem">
                                     <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Header}" />
                                 </Style>
+                                <Style Selector="Border.column-drop-marker">
+                                    <Setter Property="IsVisible" Value="False" />
+                                </Style>
+                                <Style Selector="ListBoxItem.drop-before Border.column-drop-marker">
+                                    <Setter Property="IsVisible" Value="True" />
+                                    <Setter Property="VerticalAlignment" Value="Top" />
+                                </Style>
+                                <Style Selector="ListBoxItem.drop-after Border.column-drop-marker">
+                                    <Setter Property="IsVisible" Value="True" />
+                                    <Setter Property="VerticalAlignment" Value="Bottom" />
+                                </Style>
                             </sg:SkyGrid.Styles>
                             <sg:SkyGrid.ItemTemplate>
                                 <DataTemplate x:DataType="vm:DetailsColumnOptionItemViewModel">
@@ -1862,6 +1873,10 @@
                                                        Opacity="0.7"
                                                        VerticalAlignment="Center" />
                                         </Border>
+                                        <Border Grid.ColumnSpan="3" Classes="column-drop-marker"
+                                                IsHitTestVisible="False"
+                                                Height="{DynamicResource SkySpaceXxs}"
+                                                Background="{DynamicResource ThemeAccentBrush}" />
                                     </Grid>
                                 </DataTemplate>
                             </sg:SkyGrid.ItemTemplate>
