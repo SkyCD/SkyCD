@@ -37,6 +37,8 @@ Failed and skipped items are reported through `IOperationProgress.ReportFailed` 
 
 - `MaxRetries` (default 3) and `RetryDelay` bound transient I/O retries.
 - Retry waits honor the scan `CancellationToken` (and optional `OperationTimeout`).
+- The retry loop stays purpose-built in `ScanRetryExecutor`; Polly.Core was evaluated and
+  not adopted (#2381, see the [evaluation](../implementation/issue-2381-polly-core-evaluation.md)).
 - `MaxConcurrency` is clamped to `1..ScanTraversalOptions.AbsoluteMaxConcurrency` (8).
 
 ## Remote provider and traversal policy
