@@ -605,7 +605,7 @@ ui.InternetClipboardUnavailable: "The clipboard could not be read. Try copying t
 ui.InvalidInternetHost: "Enter a valid server host."
 ui.InternetShareRequired: "Enter the SMB share name."
 ui.InternetCredentialsRequired: "Enter credentials or use anonymous access."
-ui.InvalidInternetPort: "Enter a port from 1 to 65535."
+ui.InvalidInternetPort: "Use port 1–65535."
 ui.InternetChecking: "Checking connection…"
 ui.InternetCheckSucceeded: "Connected and read the remote folder."
 ui.InternetCheckAuthenticationFailed: "Authentication failed. Check your login details."

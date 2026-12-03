@@ -372,6 +372,9 @@ public sealed class AddToListWindowLayoutTests
             AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.Port));
         var ok = FindButton(fixture.Root, UiKeys.Ok);
         var portBounds = BoundsRelativeTo(port, fixture.Root);
+        var initialHostBounds = BoundsRelativeTo(host, fixture.Root);
+        Assert.Equal(initialHostBounds.Top, portBounds.Top, 1);
+        Assert.True(initialHostBounds.Right < portBounds.Left);
 
         Assert.True(message.IsVisible);
         Assert.True(string.IsNullOrEmpty(message.Text));
@@ -451,6 +454,8 @@ public sealed class AddToListWindowLayoutTests
             var viewer = fixture.Window.FindControl<ScrollViewer>("SourceFieldsScrollViewer")!;
             var ok = FindButton(fixture.Root, UiKeys.Ok);
             var actionsBefore = BoundsRelativeTo(ok, fixture.Root);
+            viewer.Height = 160;
+            fixture.Window.UpdateLayout();
             Assert.True(viewer.Extent.Height > viewer.Viewport.Height);
 
             viewer.Offset = new Vector(0, viewer.Extent.Height - viewer.Viewport.Height);

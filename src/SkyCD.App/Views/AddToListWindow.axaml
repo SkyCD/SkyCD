@@ -324,21 +324,29 @@
                                          IsIndeterminate="True"
                                          AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PleaseWait}}" />
                             <StackPanel IsVisible="{Binding IsSourceInternet}" Spacing="{DynamicResource SkySpaceXxs}">
-                                <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.InternetHost}}" />
-                                    <TextBox Classes="source-field" Text="{Binding InternetHost}"
-                                             AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.InternetHost}}"
-                                             Tag="InternetAddress" LostFocus="OnValidationFieldLostFocus"
-                                             AutomationProperties.HelpText="{Binding InternetAddressValidationMessage}" />
-                                    <TextBlock Classes="validation-message" x:Name="InternetAddressValidationText" Text="{Binding InternetAddressValidationMessage}" />
-                                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Port}}" />
-                                    <TextBox Classes="source-field" Width="{DynamicResource SkyInternetPortWidth}" HorizontalAlignment="Left"
-                                             Text="{Binding InternetPort}" PlaceholderText="{Binding SuggestedInternetPort}" MaxLength="5"
-                                             AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Port}}"
-                                             Tag="InternetPort" LostFocus="OnValidationFieldLostFocus"
-                                             AutomationProperties.HelpText="{Binding InternetPortValidationMessage}" />
-                                    <TextBlock Classes="validation-message" Text="{Binding InternetPortValidationMessage}" />
-                                </StackPanel>
+                                <Grid ColumnSpacing="{DynamicResource SkySpaceSm}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="{StaticResource SkyInternetPortWidth}" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
+                                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.InternetHost}}" />
+                                        <TextBox Classes="source-field" Text="{Binding InternetHost}"
+                                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.InternetHost}}"
+                                                 Tag="InternetAddress" LostFocus="OnValidationFieldLostFocus"
+                                                 AutomationProperties.HelpText="{Binding InternetAddressValidationMessage}" />
+                                        <TextBlock Classes="validation-message" x:Name="InternetAddressValidationText" Text="{Binding InternetAddressValidationMessage}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Spacing="{DynamicResource SkySpaceXxs}">
+                                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Port}}" />
+                                        <TextBox Classes="source-field"
+                                                 Text="{Binding InternetPort}" PlaceholderText="{Binding SuggestedInternetPort}" MaxLength="5"
+                                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Port}}"
+                                                 Tag="InternetPort" LostFocus="OnValidationFieldLostFocus"
+                                                 AutomationProperties.HelpText="{Binding InternetPortValidationMessage}" />
+                                        <TextBlock Classes="validation-message" Text="{Binding InternetPortValidationMessage}" />
+                                    </StackPanel>
+                                </Grid>
                                 <TextBlock IsVisible="{Binding !IsSmbInternetProtocol}"
                                            Text="{i18n:Translate {x:Static i18n:UiKeys.InternetPath}}" />
                                 <TextBlock IsVisible="{Binding IsSmbInternetProtocol}"

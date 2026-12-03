@@ -597,7 +597,7 @@ ui.InternetClipboardUnavailable: "Nepavyko perskaityti iškarpinės. Nukopijuoki
 ui.InvalidInternetHost: "Įveskite tinkamą serverio adresą."
 ui.InternetShareRequired: "Įveskite SMB ištekliaus pavadinimą."
 ui.InternetCredentialsRequired: "Įveskite duomenis arba rinkitės anoniminę prieigą."
-ui.InvalidInternetPort: "Įveskite prievadą nuo 1 iki 65535."
+ui.InvalidInternetPort: "Galimi 1–65535."
 ui.InternetChecking: "Tikrinamas ryšys…"
 ui.InternetCheckSucceeded: "Prisijungta ir perskaitytas nuotolinis aplankas."
 ui.InternetCheckAuthenticationFailed: "Nepavyko prisijungti. Patikrinkite prisijungimo duomenis."

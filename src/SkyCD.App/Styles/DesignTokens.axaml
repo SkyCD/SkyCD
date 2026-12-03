@@ -168,6 +168,7 @@
     <GridLength x:Key="SkyMainSplitterWidth">3</GridLength>
     <GridLength x:Key="SkyOptionsSidebarWidth">250</GridLength>
     <GridLength x:Key="SkyAddToListSourceWidth">89</GridLength>
+    <GridLength x:Key="SkyInternetPortWidth">104</GridLength>
     <x:Double x:Key="SkySourceButtonMinHeight">68</x:Double>
     <GridLength x:Key="SkyAdvancedFindLabelWidth">150</GridLength>
     <x:Double x:Key="SkySavedSearchNameWidth">192</x:Double>
@@ -234,7 +235,6 @@
     <!-- Type scale: caption/small, secondary, body, subtitle, title, window title. -->
     <x:Double x:Key="SkyValidationMessageHeight">34</x:Double>
     <x:Double x:Key="SkyCompactValidationMessageHeight">16</x:Double>
-    <x:Double x:Key="SkyInternetPortWidth">72</x:Double>
     <x:Double x:Key="SkyFontCaption">11</x:Double>
     <x:Double x:Key="SkyFontSecondary">12</x:Double>
     <x:Double x:Key="SkyFontBody">14</x:Double>
