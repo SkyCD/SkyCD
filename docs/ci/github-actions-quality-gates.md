@@ -26,18 +26,16 @@ meta changes do not spend runner minutes on the full gate.
 
 - For pull requests it diffs `github.event.pull_request.base.sha` against the checked-out merge
   commit; for pushes to `main` it diffs `github.event.before` against `github.sha`.
-- Documentation, plain text and repository meta paths skip the gate:
-  - `docs/**`, plus `README`, `CHANGELOG`, `LICENSE`, `NOTICE`, `COPYING`, `CODE_OF_CONDUCT`,
-    `CONTRIBUTING`, `SECURITY` and `AGENTS` files with a `.md` or `.txt` extension.
-  - Extensionless `LICENSE`, `NOTICE` and `COPYING`, `.gitignore`, `.gitattributes` and `.mailmap`.
-  - `*.txt` anywhere, for example the `THIRD-PARTY-NOTICES.txt` and `Licenses/*.txt` files copied to
-    the app output; their contents cannot change the license scan.
-  - `.github/ISSUE_TEMPLATE/**`, `.github/PULL_REQUEST_TEMPLATE*`, `.github/agents/**`,
-    `.github/dependabot.yml` and `.run/**`.
-- Markdown is matched by documentation convention only, not by extension, so a markdown test fixture
-  still runs the gate. Everything else counts as code: `src/`, `tests/`, `Plugins/`, `tools/`,
-  `samples/`, project and solution files, workflow changes, `.editorconfig`, and assets such as
-  images, `.axaml` and `.resx` files.
+- The gate is skipped only when every changed file is on the explicit skip list:
+  `docs/**`, the root `AGENTS.md`, `README.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`,
+  `SECURITY.md`, `CHANGELOG.md`, `.gitignore`, `.gitattributes`, `.mailmap`,
+  `.github/ISSUE_TEMPLATE/**`, `.github/PULL_REQUEST_TEMPLATE*`, `.github/agents/**`,
+  `.github/dependabot.yml` and `.run/**`.
+- Everything else runs the full gate. This includes `LICENSE`, `NOTICE`, plain `.txt` files and
+  markdown outside `docs/`, so license-related edits are always validated. `src/`, `tests/`,
+  `Plugins/`, `tools/`, `samples/`, project and solution files, workflow changes, `.editorconfig`,
+  `NuGet.Config`, `trivy.yaml`, lock files and assets such as images, `.axaml` and `.resx` files all
+  count as code.
 - Unknown paths are treated as code (fail open), and an unreachable comparison base (for example
   after a force push) runs the full gate instead of skipping it.
 - `schedule` and `workflow_dispatch` runs always execute the full gate.
