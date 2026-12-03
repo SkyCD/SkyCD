@@ -61,10 +61,11 @@ public sealed class MagixCatalogEntriesTests
         Assert.DoesNotContain("AccountEmail", entries[0].Properties.Keys);
         Assert.StartsWith("data:image/png;base64,", entries[0].IconGlyph);
         Assert.Equal("Example.exe", entries[1].Name);
-        Assert.Equal("ext:exe", entries[1].IconGlyph);
+        Assert.Equal(CatalogDocument.InstallerIconGlyph, entries[1].IconGlyph);
         Assert.Equal("test-serial", entries[1].Properties["Serial number"]);
         Assert.Equal(installer.AbsoluteUri, entries[1].Properties["URL"]);
         Assert.Equal("manual.pdf", entries[2].Name);
+        Assert.Equal("ext:pdf", entries[2].IconGlyph);
         Assert.Equal(manual.AbsoluteUri, entries[2].Properties["URL"]);
         Assert.DoesNotContain("Serial number", entries[2].Properties.Keys);
         const string encrypted = "ciphertext-for-test";

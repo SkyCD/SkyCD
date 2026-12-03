@@ -11,6 +11,7 @@ namespace SkyCD.Documents;
 public sealed class CatalogDocument
 {
     public const string CaptureFolderIconGlyph = "capture-folder";
+    public const string InstallerIconGlyph = "installer";
 
     [Id] public string Id { get; init; } = string.Empty;
 
@@ -194,6 +195,12 @@ public sealed class CatalogDocument
             var ext = System.IO.Path.GetExtension(Name);
             if (!string.IsNullOrWhiteSpace(ext))
             {
+                if (ext.Equals(".exe", System.StringComparison.OrdinalIgnoreCase) &&
+                    Properties.TryGetValue("AccountProvider", out var provider) && Equals(provider, "magix"))
+                {
+                    return InstallerIconGlyph;
+                }
+
                 return $"ext:{ext.TrimStart('.').ToLowerInvariant()}";
             }
         }

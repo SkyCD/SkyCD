@@ -43,7 +43,7 @@ internal sealed class MagixRemoteMetadataSource(string path, string directory, s
     }
 
     public static async Task<MagixRemoteMetadataSource?> DownloadAsync(CatalogDocument entry,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, Action? downloading = null)
     {
         if (GetUri(entry) is not { } address)
         {
@@ -61,6 +61,7 @@ internal sealed class MagixRemoteMetadataSource(string path, string directory, s
             return null;
         }
 
+        downloading?.Invoke();
         using var response = await Client.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
             .ConfigureAwait(false);
         if (!response.IsSuccessStatusCode ||

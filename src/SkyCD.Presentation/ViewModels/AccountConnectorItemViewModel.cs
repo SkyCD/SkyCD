@@ -84,6 +84,7 @@ public partial class AccountConnectorItemViewModel : ObservableObject
     public bool ShowSync => IsConnected && ProviderId != "magix";
 
     public bool ShowStatusDetails => !IsConnected || ProviderId != "magix";
+    public bool IsMagixConnector => ProviderId == "magix";
 
     public async Task RefreshAsync(CancellationToken cancellationToken = default)
     {
@@ -201,6 +202,7 @@ public partial class AccountConnectorItemViewModel : ObservableObject
     {
         Status = status;
         ProviderId = status.ProviderId;
+        OnPropertyChanged(nameof(IsMagixConnector));
         ProviderName = string.IsNullOrWhiteSpace(status.DisplayName)
             ? LocalizationService.Current.Get(UiKeys.AccountUnknownProvider)
             : status.DisplayName;

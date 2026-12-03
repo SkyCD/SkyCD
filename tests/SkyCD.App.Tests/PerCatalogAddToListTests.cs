@@ -35,6 +35,10 @@ public class PerCatalogAddToListTests
 
         var connector = Assert.Single(vm.VisibleAccountConnectors);
         Assert.True(vm.IsNameEntryVisible);
+        Assert.True(vm.IsDestinationSectionVisible);
+        vm.SelectTargetCommand.Execute("NewMedia");
+        Assert.True(vm.IsTargetNewMedia);
+        vm.SelectTargetCommand.Execute("SelectedFolder");
         Assert.False(connector.ShowSignOut);
         Assert.True(connector.ShowConnect);
         Assert.True(connector.ConnectCommand.CanExecute(null));

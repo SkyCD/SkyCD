@@ -3,6 +3,7 @@ using System.Net.Mail;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using SkyCD.Plugin.InternetSource.Magix.Exceptions;
 using SkyCD.Plugin.InternetSource.Magix.Models;
@@ -150,9 +151,10 @@ internal static class MagixHttpRefresh
         var products = frame?.QuerySelectorAll("table.myProductsDetailTable").Select(table =>
         {
             var name = table.QuerySelector("tr:first-child > td.tableColumnTypeHeadline > b")?.TextContent.Trim() ?? "";
-            var serial = table.QuerySelectorAll("td.myproducts_left_col > b")
+            var serialCell = table.QuerySelectorAll("td.myproducts_left_col > b")
                 .FirstOrDefault(label => label.TextContent.Trim().TrimEnd(':').Equals("Serial number", StringComparison.OrdinalIgnoreCase))?
-                .ParentElement?.NextElementSibling?.TextContent.Trim();
+                .ParentElement?.NextElementSibling;
+            var serial = ReadSerialNumber(serialCell);
             var downloads = new List<MagixDownload>();
             foreach (var link in table.QuerySelectorAll("a.download[href]"))
             {
@@ -169,7 +171,7 @@ internal static class MagixHttpRefresh
                 downloads.Add(new MagixDownload(label, uri, installer));
             }
 
-            return new MagixProductDetails(name, string.IsNullOrWhiteSpace(serial) ? null : serial,
+            return new MagixProductDetails(name, serial,
                 downloads.DistinctBy(download => download.Url).ToArray());
         }).ToArray();
         if (products is null || products.Any(product => string.IsNullOrWhiteSpace(product.Name)) ||
@@ -180,6 +182,22 @@ internal static class MagixHttpRefresh
         }
 
         return products;
+    }
+
+    private static string? ReadSerialNumber(IElement? cell)
+    {
+        if (cell?.Clone(true) is not IElement copy)
+        {
+            return null;
+        }
+
+        foreach (var control in copy.QuerySelectorAll("a, button, input, script, style, form, [role=button], [hidden]"))
+        {
+            control.Remove();
+        }
+
+        var serial = copy.TextContent.Trim();
+        return serial.Length == 0 ? null : serial;
     }
 
     private static bool IsMagixCookie(SessionCookie cookie) =>

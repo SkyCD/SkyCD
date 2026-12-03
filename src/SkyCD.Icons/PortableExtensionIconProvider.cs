@@ -40,6 +40,7 @@ internal sealed class PortableExtensionIconProvider : IFileExtensionIconProvider
         {
             return ext switch
             {
+                "installer" => RenderArchiveIcon(installer: true),
                 "zip" or "7z" or "rar" or "tar" or "gz" or "bz2" or "xz" or "cab" or "tgz" => RenderArchiveIcon(),
                 _ => RenderFileIcon(GetCategoryColor(ext))
             };
@@ -157,7 +158,7 @@ internal sealed class PortableExtensionIconProvider : IFileExtensionIconProvider
         return CreateBitmap(pixels, width, height);
     }
 
-    private static Bitmap RenderArchiveIcon()
+    private static Bitmap RenderArchiveIcon(bool installer = false)
     {
         const int size = 16;
         const uint outline = 0xFF795335;
@@ -175,8 +176,22 @@ internal sealed class PortableExtensionIconProvider : IFileExtensionIconProvider
             }
         }
 
-        Array.Fill(pixels, label, 8 * size + 6, 4);
-        Array.Fill(pixels, label, 9 * size + 6, 4);
+        if (installer)
+        {
+            // Down arrow centred on the package.
+            Array.Fill(pixels, label, 4 * size + 7, 2);
+            Array.Fill(pixels, label, 5 * size + 7, 2);
+            Array.Fill(pixels, label, 6 * size + 7, 2);
+            Array.Fill(pixels, label, 7 * size + 7, 2);
+            Array.Fill(pixels, label, 8 * size + 5, 6);
+            Array.Fill(pixels, label, 9 * size + 6, 4);
+            Array.Fill(pixels, label, 10 * size + 7, 2);
+        }
+        else
+        {
+            Array.Fill(pixels, label, 8 * size + 6, 4);
+            Array.Fill(pixels, label, 9 * size + 6, 4);
+        }
 
         return CreateBitmap(pixels, size, size);
     }

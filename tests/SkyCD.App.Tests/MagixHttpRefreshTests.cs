@@ -19,7 +19,8 @@ public sealed class MagixHttpRefreshTests
             <table class="FrameTable"><tr><td>
                 <table class="myProductsDetailTable">
                     <tr><td class="tableColumnTypeHeadline"><b>Movie &amp; Audio</b></td></tr>
-                    <tr><td class="myproducts_left_col"><b>Serial number:</b></td><td>test-serial</td></tr>
+                    <tr><td class="myproducts_left_col"><b>Serial number:</b></td>
+                        <td><span>test-serial</span><a href="#details">Show more details</a></td></tr>
                     <tr><td>Downloads:</td><td>
                         <a class="download" href="https://dl03-cdn-1.magix.com/setup.exe">Installation program</a>
                         <a class="download" href="https://dl03-cdn-1.magix.com/manual.pdf">Instructions</a>

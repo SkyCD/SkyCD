@@ -10,6 +10,8 @@ using SkyCD.SDK.Capabilities.Indexing;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
+using SkyCD.Presentation.Operations;
+using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MediaCache;
 
@@ -44,19 +46,35 @@ public sealed class MediaMetadataService
         IProgress<MediaProgress>? progress = null,
         CancellationToken cancellationToken = default,
         string? batchId = null,
-        IProgress<MediaThumbnail>? thumbnailProgress = null)
+        IProgress<MediaThumbnail>? thumbnailProgress = null,
+        IOperationProgress? operationProgress = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(catalog);
 
         var path = ReadString(entry.Properties, SourcePathPropertyKey);
-        using var download = string.IsNullOrWhiteSpace(path) && MagixRemoteMetadataSource.CanRead(entry)
-            ? await MagixRemoteMetadataSource.DownloadAsync(entry, cancellationToken).ConfigureAwait(false)
+        var inspectDownload = string.IsNullOrWhiteSpace(path) && MagixRemoteMetadataSource.CanRead(entry);
+        if (inspectDownload)
+        {
+            ReportDownloadProgress(UiKeys.CheckingDownloadType);
+        }
+
+        using var download = inspectDownload
+            ? await MagixRemoteMetadataSource.DownloadAsync(entry, cancellationToken,
+                () => ReportDownloadProgress(UiKeys.DownloadingForInspection)).ConfigureAwait(false)
             : null;
         if (download is not null)
         {
             path = download.Path;
+            ReportDownloadProgress(TextKeys.ReadingMediaMetadata);
         }
+        else if (inspectDownload)
+        {
+            ReportDownloadProgress(UiKeys.DownloadUnavailableForInspection);
+        }
+
+        void ReportDownloadProgress(string key) =>
+            operationProgress?.ReportInfo(LocalizationService.Current.Get(key), entry.Name);
 
         if (string.IsNullOrWhiteSpace(path))
         {
@@ -104,7 +122,7 @@ public sealed class MediaMetadataService
             var limits = selection == MediaProviderSelection.OptInMetadata
                 ? new MediaExecutionLimits(SourceBytes: Math.Max(file.Length, 1), Concurrency: 1,
                     TimeoutMilliseconds: int.MaxValue)
-                : null;
+                : download is not null ? manager.GetWholeFileReadLimits(file.Length) : null;
             var selectionThumbnails = pending is null
                 ? null
                 : new Progress<MediaThumbnail>(thumbnail => pending.Offer(name, thumbnail));

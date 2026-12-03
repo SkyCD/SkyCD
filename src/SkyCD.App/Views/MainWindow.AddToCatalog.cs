@@ -38,9 +38,12 @@ public partial class MainWindow
         var window = new AddingProgressWindow { DataContext = progress };
         window.Show(this);
         TrackAddingDialog(progress);
+        var added = false;
         try
         {
-            progress.ReportStage(LocalizationService.Current.Get(UiKeys.SourceRefresh));
+            var refresh = LocalizationService.Current.Get(UiKeys.SourceRefresh);
+            progress.ReportStage(refresh);
+            progress.ReportInfo(refresh);
             await session.SyncAsync(progress.CancellationToken);
             var status = await session.GetStatusAsync(progress.CancellationToken);
             if (!status.IsConnected || status.AccountId != plan.AccountKey)
@@ -61,29 +64,45 @@ public partial class MainWindow
             var destination = parentId == updatedPlan.FolderId ? existing?.ParentId : parentId;
             var documents = await MagixCatalogEntries.BuildAsync(updatedPlan, destination, session, pluginManager, traversal,
                 progress.CancellationToken);
+            var adding = LocalizationService.Current.Get(UiKeys.Adding);
+            progress.ReportStage(adding);
+            foreach (var document in documents)
+            {
+                progress.ReportInfo(adding, document.Name);
+            }
+
             await vm.AddImportedDocumentsAsync(documents, progress.CancellationToken, progress, traversal);
+            added = !progress.CancellationToken.IsCancellationRequested;
+            if (added)
+            {
+                foreach (var document in documents)
+                {
+                    progress.ReportInfo(LocalizationService.Current.Format(TextKeys.Added, document.Name));
+                }
+            }
+
             vm.StatusText = LocalizationService.Current.Format(TextKeys.Added, updatedPlan.FolderName);
         }
         finally
         {
-            FinishAddingDialog(progress, window);
+            FinishAddingDialog(progress, window, keepLogOpen: added);
         }
     }
 
     private void UntrackAddingDialog(AddingProgressDialogViewModel progressVm) => openAddingDialogs.Remove(progressVm);
 
     /// <summary>
-    /// Closes the Adding dialog when the run is clean; with errors logged it stays open and the footer
-    /// button becomes Close so the log can be read before dismissing it.
+    /// Leaves the log open on errors or when the caller requests it.
     /// </summary>
-    private void FinishAddingDialog(AddingProgressDialogViewModel progressVm, AddingProgressWindow progressDialog)
+    private void FinishAddingDialog(AddingProgressDialogViewModel progressVm, AddingProgressWindow progressDialog,
+        bool keepLogOpen = false)
     {
         progressVm.FlushPendingReports();
         progressVm.FinishCancellation();
         UntrackAddingDialog(progressVm);
         progressDialog.ClearTaskbarProgress();
 
-        if (progressVm.HasErrors)
+        if (keepLogOpen || progressVm.HasErrors)
         {
             progressVm.IsCloseMode = true;
             return;

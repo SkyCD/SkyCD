@@ -63,11 +63,16 @@ public partial class AddToListDialogViewModel
             else
             {
                 SourceMode = AddToListSourceMode.FromAccount;
+                if (!IsMagixSource)
+                {
+                    TargetPlacement = AddToListTargetPlacement.SelectedFolder;
+                }
             }
 
             OnPropertyChanged();
             OnPropertyChanged(nameof(VisibleAccountConnectors));
             OnPropertyChanged(nameof(IsMagixSource));
+            OnPropertyChanged(nameof(IsDestinationSectionVisible));
             ApplyAccountChoices(accountChoices);
         }
     }

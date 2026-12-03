@@ -2877,7 +2877,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     var thumbnailProgress = progress is IThumbnailProgress thumbnailTarget
                         ? new Progress<MediaThumbnail>(thumbnail => _ = thumbnailTarget.ReportThumbnail(thumbnail))
                         : null;
-                    var outcome = await service!.CollectAsync(file, catalog, itemProgress, token, batchId, thumbnailProgress);
+                    var outcome = await service!.CollectAsync(file, catalog, itemProgress, token, batchId, thumbnailProgress, progress);
                     if (outcome.Members.Count > 0)
                     {
                         workItems[file.Id] = outcome.Members;

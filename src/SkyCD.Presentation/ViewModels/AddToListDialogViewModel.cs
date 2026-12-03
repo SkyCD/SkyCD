@@ -265,7 +265,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     public bool IsNameEntryVisible => !IsSourceCapture;
 
     /// <summary>An account folder always lands under the chosen destination.</summary>
-    public bool IsDestinationSectionVisible => !IsSourceFromAccount && !IsSourceCapture;
+    public bool IsDestinationSectionVisible => !IsSourceCapture && (!IsSourceFromAccount || IsMagixSource);
 
     public bool CanUseMedia => IsLoadingDrives || AvailableDrives.Count > 0;
 
