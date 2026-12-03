@@ -14,7 +14,7 @@
         x:DataType="vm:AddToListDialogViewModel"
         Classes="compact"
         Width="445"
-        Height="492"
+        Height="568"
         CanResize="False"
         WindowStartupLocation="CenterOwner"
         CanMinimize="False"
@@ -239,6 +239,7 @@
                     <Grid x:Name="SourceDetailsPanel" Grid.Row="1" VerticalAlignment="Top" RowDefinitions="Auto,Auto">
                         <StackPanel Grid.Row="0"
                                     IsVisible="{Binding HasMultipleDroppedRoots}"
+                                    Margin="{DynamicResource SkyGapBottomSm}"
                                     Spacing="{DynamicResource SkySpaceXxs}"
                                     VerticalAlignment="Top">
                             <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.DroppedRoots}}" />
@@ -255,46 +256,50 @@
                             </ComboBox>
                         </StackPanel>
 
-                        <StackPanel Grid.Row="1" IsVisible="{Binding IsSourceMedia}" Spacing="{DynamicResource SkySpaceXxs}" VerticalAlignment="Top">
-                            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.SelectDrive}}" />
-                            <ProgressBar x:Name="DriveLoadingIndicator"
-                                         IsVisible="{Binding IsLoadingDrives}"
-                                         IsIndeterminate="True"
-                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PleaseWait}}" />
-                            <Grid>
-                                <ComboBox x:Name="MediaDriveComboBox"
-                                          Classes="source-field"
-                                          IsVisible="{Binding !IsLoadingDrives}"
-                                          ItemsSource="{Binding AvailableDrives}"
-                                          SelectedItem="{Binding SelectedDrive}"
-                                          Tag="Drive" LostFocus="OnValidationFieldLostFocus"
-                                          Classes.invalid="{Binding DriveValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
-                                          AutomationProperties.HelpText="{Binding DriveValidationMessage}"
-                                          HorizontalAlignment="Stretch">
-                                    <ComboBox.ItemTemplate>
-                                        <DataTemplate>
-                                            <TextBlock Text="{Binding DisplayName}" />
-                                        </DataTemplate>
-                                    </ComboBox.ItemTemplate>
-                                </ComboBox>
-                                <Border Classes="validation-callout"
-                                        IsVisible="{Binding DriveValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
-                                    <TextBlock Classes="validation-message"
-                                               Text="{Binding DriveValidationMessage}" />
-                                </Border>
-                            </Grid>
-                            <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.IncludeMediaInfo}}"
-                                      IsChecked="{Binding IncludeMediaInfo}" />
-                            <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.AddFolders}}"
-                                      IsChecked="{Binding IncludeSubfolders}" />
-                            <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.AddFiles}}"
-                                      IsChecked="{Binding IncludeFiles}" />
-                            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.SelectedRootAlwaysAdded}}"
-                                       Foreground="{DynamicResource ThemeForegroundLowBrush}"
-                                       TextWrapping="Wrap" />
+                        <StackPanel Grid.Row="1" IsVisible="{Binding IsSourceMedia}" Spacing="{DynamicResource SkySpaceSm}" VerticalAlignment="Top">
+                            <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
+                                <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.SelectDrive}}" />
+                                <ProgressBar x:Name="DriveLoadingIndicator"
+                                             IsVisible="{Binding IsLoadingDrives}"
+                                             IsIndeterminate="True"
+                                             AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PleaseWait}}" />
+                                <Grid>
+                                    <ComboBox x:Name="MediaDriveComboBox"
+                                              Classes="source-field"
+                                              IsVisible="{Binding !IsLoadingDrives}"
+                                              ItemsSource="{Binding AvailableDrives}"
+                                              SelectedItem="{Binding SelectedDrive}"
+                                              Tag="Drive" LostFocus="OnValidationFieldLostFocus"
+                                              Classes.invalid="{Binding DriveValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
+                                              AutomationProperties.HelpText="{Binding DriveValidationMessage}"
+                                              HorizontalAlignment="Stretch">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding DisplayName}" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <Border Classes="validation-callout"
+                                            IsVisible="{Binding DriveValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
+                                        <TextBlock Classes="validation-message"
+                                                   Text="{Binding DriveValidationMessage}" />
+                                    </Border>
+                                </Grid>
+                            </StackPanel>
+                            <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
+                                <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.IncludeMediaInfo}}"
+                                          IsChecked="{Binding IncludeMediaInfo}" />
+                                <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.AddFolders}}"
+                                          IsChecked="{Binding IncludeSubfolders}" />
+                                <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.AddFiles}}"
+                                          IsChecked="{Binding IncludeFiles}" />
+                                <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.SelectedRootAlwaysAdded}}"
+                                           Foreground="{DynamicResource ThemeForegroundLowBrush}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
                         </StackPanel>
 
-                        <StackPanel Grid.Row="1" IsVisible="{Binding IsSourceFolder}" Spacing="{DynamicResource SkySpaceXs}" VerticalAlignment="Top">
+                        <StackPanel Grid.Row="1" IsVisible="{Binding IsSourceFolder}" Spacing="{DynamicResource SkySpaceSm}" VerticalAlignment="Top">
                             <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
                                 <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.SelectFolder}}" />
                                 <Grid>
@@ -442,7 +447,7 @@
                                 </StackPanel>
                             </StackPanel>
 
-                            <StackPanel IsVisible="{Binding IsSourceFromAccount}" Spacing="{DynamicResource SkySpaceXxs}" VerticalAlignment="Top">
+                            <StackPanel IsVisible="{Binding IsSourceFromAccount}" Spacing="{DynamicResource SkySpaceSm}" VerticalAlignment="Top">
                                 <StackPanel IsVisible="{Binding ShowAccountEmptyState}" Spacing="{DynamicResource SkySpaceXxs}">
                                     <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.AccountNoConnected}}" TextWrapping="Wrap" />
                                 </StackPanel>
@@ -508,62 +513,66 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <StackPanel IsVisible="{Binding ShowAccountPicker}" Spacing="{DynamicResource SkySpaceXxs}">
-                                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Accounts}}" />
-                                    <Grid>
-                                        <ComboBox Classes="source-field"
-                                                  ItemsSource="{Binding AccountChoices}"
-                                                  SelectedItem="{Binding SelectedAccount}"
-                                                  AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Accounts}}"
-                                                  Tag="Account" LostFocus="OnValidationFieldLostFocus"
-                                                  Classes.invalid="{Binding AccountValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
-                                                  AutomationProperties.HelpText="{Binding AccountValidationMessage}"
-                                                  HorizontalAlignment="Stretch">
-                                            <ComboBox.ItemTemplate>
-                                                <DataTemplate x:DataType="vm:AddToListAccountChoice">
-                                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                                                </DataTemplate>
-                                            </ComboBox.ItemTemplate>
-                                        </ComboBox>
-                                        <Border Classes="validation-callout"
-                                                IsVisible="{Binding AccountValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
-                                            <TextBlock Classes="validation-message"
-                                                       Text="{Binding AccountValidationMessage}" />
+                                <StackPanel IsVisible="{Binding ShowAccountPicker}" Spacing="{DynamicResource SkySpaceSm}">
+                                    <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
+                                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Accounts}}" />
+                                        <Grid>
+                                            <ComboBox Classes="source-field"
+                                                      ItemsSource="{Binding AccountChoices}"
+                                                      SelectedItem="{Binding SelectedAccount}"
+                                                      AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Accounts}}"
+                                                      Tag="Account" LostFocus="OnValidationFieldLostFocus"
+                                                      Classes.invalid="{Binding AccountValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
+                                                      AutomationProperties.HelpText="{Binding AccountValidationMessage}"
+                                                      HorizontalAlignment="Stretch">
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:AddToListAccountChoice">
+                                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                    </DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
+                                            <Border Classes="validation-callout"
+                                                    IsVisible="{Binding AccountValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
+                                                <TextBlock Classes="validation-message"
+                                                           Text="{Binding AccountValidationMessage}" />
+                                            </Border>
+                                        </Grid>
+                                        <TextBlock Classes="caption"
+                                                   Text="{i18n:Translate {x:Static i18n:UiKeys.AccountAddHint}}"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
+                                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.AccountProductsHeader}}" />
+                                        <Border BorderBrush="{DynamicResource ThemeBorderLowBrush}" BorderThickness="1">
+                                            <ItemsControl ItemsSource="{Binding SelectedAccount.Products}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="accounts:AccountEntryPlan">
+                                                        <Border BorderBrush="{DynamicResource ThemeBorderLowBrush}"
+                                                                BorderThickness="0,0,0,1"
+                                                                Padding="{DynamicResource SkyRowPadding}">
+                                                            <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
+                                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                                <TextBlock Classes="caption"
+                                                                           Opacity="0.7"
+                                                                           Text="{Binding Detail}"
+                                                                           TextTrimming="CharacterEllipsis" />
+                                                            </StackPanel>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
                                         </Border>
-                                    </Grid>
-                                    <TextBlock Classes="caption"
-                                               Text="{i18n:Translate {x:Static i18n:UiKeys.AccountAddHint}}"
-                                               TextWrapping="Wrap" />
-                                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.AccountProductsHeader}}" />
-                                    <Border BorderBrush="{DynamicResource ThemeBorderLowBrush}" BorderThickness="1">
-                                        <ItemsControl ItemsSource="{Binding SelectedAccount.Products}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate x:DataType="accounts:AccountEntryPlan">
-                                                    <Border BorderBrush="{DynamicResource ThemeBorderLowBrush}"
-                                                            BorderThickness="0,0,0,1"
-                                                            Padding="{DynamicResource SkyRowPadding}">
-                                                        <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                                                            <TextBlock Classes="caption"
-                                                                       Opacity="0.7"
-                                                                       Text="{Binding Detail}"
-                                                                       TextTrimming="CharacterEllipsis" />
-                                                        </StackPanel>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </Border>
-                                    <TextBlock IsVisible="{Binding ShowAccountNoProducts}"
-                                               Classes="caption"
-                                               Opacity="0.75"
-                                               Text="{i18n:Translate {x:Static i18n:UiKeys.AccountNoProducts}}"
-                                               TextWrapping="Wrap" />
+                                        <TextBlock IsVisible="{Binding ShowAccountNoProducts}"
+                                                   Classes="caption"
+                                                   Opacity="0.75"
+                                                   Text="{i18n:Translate {x:Static i18n:UiKeys.AccountNoProducts}}"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
                                 </StackPanel>
                             </StackPanel>
                         </StackPanel>
 
-                        <StackPanel Grid.Row="1" IsVisible="{Binding IsSourceCapture}" Spacing="{DynamicResource SkySpaceXs}" VerticalAlignment="Top">
+                        <StackPanel Grid.Row="1" IsVisible="{Binding IsSourceCapture}" Spacing="{DynamicResource SkySpaceSm}" VerticalAlignment="Top">
                             <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
                                 <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.CaptureLabel}}" />
                                 <Grid>

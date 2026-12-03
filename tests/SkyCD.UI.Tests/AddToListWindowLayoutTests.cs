@@ -60,7 +60,7 @@ public sealed class AddToListWindowLayoutTests
     ];
 
     private const double WindowWidth = 445.0;
-    private const double WindowHeight = 492.0;
+    private const double WindowHeight = 568.0;
 
     // Width available to the right-hand column after the 8 px margin, the 89 px source column and the 8 px gap.
 
@@ -152,6 +152,23 @@ public sealed class AddToListWindowLayoutTests
         Assert.Equal(WindowHeight, window.Height);
         Assert.Equal(WindowWidth, window.Bounds.Width);
         Assert.Equal(WindowHeight, window.Bounds.Height);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AddToListSourceMode.Media)]
+    [InlineData(AddToListSourceMode.Folder)]
+    [InlineData(AddToListSourceMode.Internet)]
+    [InlineData(AddToListSourceMode.TitleOnly)]
+    [InlineData(AddToListSourceMode.FromAccount)]
+    [InlineData(AddToListSourceMode.CaptureSource)]
+    public void StandardSourceFormFitsWithoutScrolling(AddToListSourceMode mode)
+    {
+        using var fixture = ShowWindow(mode);
+        var viewer = fixture.Window.FindControl<ScrollViewer>("SourceFieldsScrollViewer")!;
+        var scrollBars = viewer.GetVisualDescendants().OfType<ScrollBar>();
+        Assert.True(viewer.Extent.Height <= viewer.Viewport.Height + 1,
+            $"{mode}: content height {viewer.Extent.Height} exceeds viewport {viewer.Viewport.Height}.");
+        Assert.DoesNotContain(scrollBars, bar => bar.Orientation == Orientation.Vertical && bar.IsEffectivelyVisible);
     }
 
     [AvaloniaFact]
