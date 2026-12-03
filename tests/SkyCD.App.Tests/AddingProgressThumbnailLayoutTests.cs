@@ -38,10 +38,12 @@ public sealed class AddingProgressThumbnailLayoutTests
         var image = Assert.Single(section.Descendants(Avalonia + "Image"));
         Assert.Equal("Source=\"{Binding LatestThumbnail}\"", image.Attribute("Source")?.ToString());
         Assert.Equal("Uniform", (string?)image.Attribute("Stretch"));
+        Assert.Null(image.Attribute("Margin"));
 
         var border = Assert.Single(section.Elements(Avalonia + "Border"));
         Assert.Equal("{DynamicResource SkyAddingThumbnailHeight}", (string?)border.Attribute("Height"));
         Assert.NotNull(border.Attribute("BorderBrush"));
+        Assert.Null(border.Attribute("CornerRadius"));
     }
 
     [Fact]
@@ -59,9 +61,8 @@ public sealed class AddingProgressThumbnailLayoutTests
         Assert.DoesNotMatch("(Spacing|RowSpacing|ColumnSpacing)=\"[-0-9.]", xaml);
         Assert.DoesNotContain("#", xaml, StringComparison.Ordinal);
         Assert.Contains("{DynamicResource SkySpaceXs}", xaml, StringComparison.Ordinal);
-        Assert.Contains("{DynamicResource SkyInsetXs}", xaml, StringComparison.Ordinal);
         Assert.Contains("{DynamicResource ThemeBorderLowBrush}", xaml, StringComparison.Ordinal);
-        Assert.Contains("{DynamicResource ThemeBackgroundBrush}", xaml, StringComparison.Ordinal);
+        Assert.Contains("{DynamicResource SkyCapturePreviewBackground}", xaml, StringComparison.Ordinal);
     }
 
     [Fact]
