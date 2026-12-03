@@ -10,9 +10,14 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Input;
-using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using Mapsui;
+using Mapsui.Extensions;
+using Mapsui.Layers;
+using Mapsui.Projections;
+using Mapsui.Styles;
+using Mapsui.Tiling.Layers;
 using SkyCD.Plugin.Feature.Locations.Models;
 using SkyCD.Plugin.Feature.Locations.Sources;
 using SkyCD.UI.Configuration;
@@ -23,32 +28,28 @@ namespace SkyCD.Plugin.Feature.Locations.Views;
 public partial class LocationEditorWindow : Window
 {
     private readonly Func<string, LocationGeography?, string?>? save;
-    private readonly Bitmap? worldMap;
-    private readonly bool useStreetMap;
-    private readonly Func<LocationMapTile, CancellationToken, Task<Bitmap>> loadTile;
+    private const double MaxMapLatitude = 85.0511287798066;
+    private const double StreetResolution = 1.194328566955879;
+    private static readonly MRect WorldExtent = new(-20037508.342789244, -20037508.342789244,
+        20037508.342789244, 20037508.342789244);
     private readonly Func<string, string, string, CancellationToken, Task<LocationSearchResult[]>> findAddress;
     private readonly CancellationTokenSource lifetime = new();
-    private Bitmap? streetMap;
-    private LocationMapTile? streetTile;
-    private CancellationTokenSource? tileRequest;
+    private readonly bool hasWorldMap;
+    private readonly TileLayer? streetLayer;
     private CancellationTokenSource? addressRequest;
     private (string? Address, string? City, string? Country) lastAddressInput;
     private bool matchedAddress;
     private bool closed;
-    private bool draggingMap;
 
     public LocationEditorWindow() : this(null, null, null)
     {
     }
 
     internal LocationEditorWindow(string? name, LocationGeography? geography,
-        Func<string, LocationGeography?, string?>? save, Func<Bitmap?>? loadMap = null,
-        Func<LocationMapTile, CancellationToken, Task<Bitmap>>? loadTile = null,
+        Func<string, LocationGeography?, string?>? save, Func<byte[]?>? loadMap = null,
         Func<string, string, string, CancellationToken, Task<LocationSearchResult[]>>? findAddress = null)
     {
         this.save = save;
-        useStreetMap = loadMap is null || loadTile is not null;
-        this.loadTile = loadTile ?? LocationMapSource.LoadTileAsync;
         this.findAddress = findAddress ?? LocationMapSource.FindAsync;
         InitializeComponent();
         Title = LocalizationService.Current.Get(name is null ? LocationsKeys.NewLocation : LocationsKeys.EditLocation);
@@ -81,7 +82,6 @@ public partial class LocationEditorWindow : Window
             }
             else
             {
-                tileRequest?.Cancel();
                 addressRequest?.Cancel();
                 ShowAddressWarning(null);
                 ValidateCoordinateFields();
@@ -96,7 +96,53 @@ public partial class LocationEditorWindow : Window
         };
         LatitudeInput.TextChanged += OnCoordinatesChanged;
         LongitudeInput.TextChanged += OnCoordinatesChanged;
-        worldMap = (loadMap ?? LoadMap)();
+        var map = LocationMap.Map;
+        var worldMap = (loadMap ?? LoadMap)();
+        hasWorldMap = worldMap is not null;
+        if (worldMap is not null)
+        {
+            map.Layers.Add(new MemoryLayer
+            {
+                Features = [new RasterFeature(new MRaster(worldMap, WorldExtent))],
+                Style = new RasterStyle()
+            });
+        }
+
+        if (loadMap is null)
+        {
+            streetLayer = new TileLayer(new LocationTileSource()) { Enabled = GeographicFields.IsEnabled };
+            streetLayer.DataChanged += (_, e) =>
+            {
+                if (e.Error is not null)
+                {
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        if (!closed && streetLayer.Enabled)
+                        {
+                            MapStatus.Text = Translate(hasWorldMap ? LocationsKeys.StreetMapUnavailable : LocationsKeys.MapUnavailable);
+                        }
+                    });
+                }
+            };
+            map.Layers.Add(streetLayer);
+        }
+
+        map.Navigator.RotationLock = true;
+        map.ViewportInitialized += (_, _) =>
+        {
+            if (TryReadCoordinates(out _, out _))
+            {
+                CenterOnPin();
+            }
+            else
+            {
+                map.Navigator.ZoomToBox(WorldExtent);
+            }
+        };
+        map.Navigator.ViewportChanged += (_, _) => RefreshMarker();
+        LocationMap.AddHandler(PointerPressedEvent, OnMapPressed, RoutingStrategies.Tunnel);
+        LocationMap.AddHandler(PointerMovedEvent, OnMapMoved, RoutingStrategies.Tunnel);
+        LocationMap.AddHandler(PointerReleasedEvent, OnMapReleased, RoutingStrategies.Tunnel);
         Opened += async (_, _) =>
         {
             NameInput.Focus();
@@ -107,9 +153,7 @@ public partial class LocationEditorWindow : Window
             closed = true;
             lifetime.Cancel();
             lifetime.Dispose();
-            MapImage.Source = null;
-            worldMap?.Dispose();
-            streetMap?.Dispose();
+            LocationMap.Dispose();
         };
         RefreshMap();
     }
@@ -122,20 +166,34 @@ public partial class LocationEditorWindow : Window
         }
 
         GeographicFields.IsEnabled = GeographicInput.IsChecked == true;
-        var valid = TryReadCoordinates(out var latitude, out var longitude);
-        var showStreetMap = draggingMap ? MapImage.Source == streetMap && streetMap is not null
-            : valid && streetTile is not null && streetTile == LocationMapTile.At(latitude, longitude);
-        MapImage.Source = showStreetMap ? streetMap : worldMap;
-        OsmAttributionBadge.IsVisible = showStreetMap || matchedAddress;
-        MapStatus.Text = MapImage.Source is null ? Translate(LocationsKeys.MapUnavailable) : null;
+        if (streetLayer is not null)
+        {
+            streetLayer.Enabled = GeographicFields.IsEnabled;
+        }
 
-        var (x, y) = showStreetMap && streetTile is { } tile
-            ? tile.Position(latitude, longitude)
-            : ((longitude + 180) / 360, (90 - latitude) / 180);
-        MapMarker.IsVisible = valid && MapImage.Source is not null;
-        var pinX = Math.Clamp(x, 0, 1) * MapCanvas.Width;
-        var pinY = Math.Clamp(y, 0, 1) * MapCanvas.Height;
-        var pointDown = pinY >= MapMarker.Height || pinY >= MapCanvas.Height / 2;
+        OsmAttributionBadge.IsVisible = streetLayer?.Enabled == true || matchedAddress;
+        MapStatus.Text = hasWorldMap || streetLayer is not null ? null : Translate(LocationsKeys.MapUnavailable);
+        RefreshMarker();
+    }
+
+    private void RefreshMarker()
+    {
+        if (closed)
+        {
+            return;
+        }
+
+        var valid = TryReadCoordinates(out var latitude, out var longitude);
+        var viewport = LocationMap.Map.Navigator.Viewport;
+        MapMarker.IsVisible = valid && (hasWorldMap || streetLayer?.Enabled == true);
+        if (!MapMarker.IsVisible)
+        {
+            return;
+        }
+
+        var (x, y) = ProjectPin(latitude, longitude);
+        var (pinX, pinY) = viewport.WorldToScreenXY(x, y);
+        var pointDown = pinY >= MapMarker.Height || pinY >= viewport.Height / 2;
         MapMarker.RenderTransform = pointDown ? null : new Avalonia.Media.ScaleTransform(1, -1);
         Canvas.SetLeft(MapMarker, pinX - MapMarker.Width / 2);
         Canvas.SetTop(MapMarker, pointDown ? pinY - 42 : pinY - 2);
@@ -145,49 +203,43 @@ public partial class LocationEditorWindow : Window
 
     private void OnMapPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (MapImage.Source is null || !e.GetCurrentPoint(MapCanvas).Properties.IsLeftButtonPressed)
+        if (!GeographicFields.IsEnabled || (!hasWorldMap && streetLayer is null) ||
+            !e.GetCurrentPoint(LocationMap).Properties.IsLeftButtonPressed)
         {
             return;
         }
 
         addressRequest?.Cancel();
-        draggingMap = true;
-        e.Pointer.Capture(MapCanvas);
-        PlacePin(e.GetPosition(MapCanvas));
+        e.Pointer.Capture(LocationMap);
+        PlacePin(e.GetPosition(LocationMap));
         e.Handled = true;
     }
 
     private void OnMapMoved(object? sender, PointerEventArgs e)
     {
-        if (e.Pointer.Captured == MapCanvas && e.GetCurrentPoint(MapCanvas).Properties.IsLeftButtonPressed)
+        if (e.Pointer.Captured == LocationMap && e.GetCurrentPoint(LocationMap).Properties.IsLeftButtonPressed)
         {
-            PlacePin(e.GetPosition(MapCanvas));
+            PlacePin(e.GetPosition(LocationMap));
+            e.Handled = true;
         }
     }
 
-    private async void OnMapReleased(object? sender, PointerReleasedEventArgs e)
+    private void OnMapReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (e.Pointer.Captured == MapCanvas)
+        if (e.Pointer.Captured == LocationMap)
         {
-            PlacePin(e.GetPosition(MapCanvas));
+            PlacePin(e.GetPosition(LocationMap));
             e.Pointer.Capture(null);
-            await ShowStreetMapAsync();
+            e.Handled = true;
         }
-    }
-
-    private void OnMapCaptureLost(object? sender, PointerCaptureLostEventArgs e)
-    {
-        draggingMap = false;
-        RefreshMap();
     }
 
     private void PlacePin(Avalonia.Point point)
     {
-        var x = Math.Clamp(point.X / MapCanvas.Width, 0, 1);
-        var y = Math.Clamp(point.Y / MapCanvas.Height, 0, 1);
-        var (latitude, longitude) = MapImage.Source == streetMap && streetTile is { } tile
-            ? tile.Coordinates(x, y) : (90 - y * 180, x * 360 - 180);
-        SetCoordinates(latitude, longitude);
+        var (x, y) = LocationMap.Map.Navigator.Viewport.ScreenToWorldXY(point.X, point.Y);
+        var (longitude, latitude) = SphericalMercator.ToLonLat(
+            Math.Clamp(x, WorldExtent.MinX, WorldExtent.MaxX), Math.Clamp(y, WorldExtent.MinY, WorldExtent.MaxY));
+        SetCoordinates(latitude, Math.Clamp(longitude, -180, 180));
     }
 
     private void SetCoordinates(double latitude, double longitude)
@@ -207,12 +259,12 @@ public partial class LocationEditorWindow : Window
         });
 
     private void OnCoordinateLostFocus(object? sender, RoutedEventArgs e) =>
-        Dispatcher.UIThread.Post(async () =>
+        Dispatcher.UIThread.Post(() =>
         {
             if (!closed && !LatitudeInput.IsKeyboardFocusWithin && !LongitudeInput.IsKeyboardFocusWithin)
             {
                 ValidateCoordinateFields();
-                await ShowStreetMapAsync();
+                CenterOnPin();
             }
         });
 
@@ -245,53 +297,15 @@ public partial class LocationEditorWindow : Window
         return latitudeValid && longitudeValid;
     }
 
-    private async Task ShowStreetMapAsync()
+    private static (double X, double Y) ProjectPin(double latitude, double longitude) =>
+        SphericalMercator.FromLonLat(longitude, Math.Clamp(latitude, -MaxMapLatitude, MaxMapLatitude));
+
+    private void CenterOnPin()
     {
-        if (closed || draggingMap || !useStreetMap || !GeographicFields.IsEnabled || !TryReadCoordinates(out var latitude, out var longitude) ||
-            LocationMapTile.At(latitude, longitude) is not { } tile || streetTile == tile)
+        if (!closed && GeographicFields.IsEnabled && TryReadCoordinates(out var latitude, out var longitude))
         {
-            return;
-        }
-
-        tileRequest?.Cancel();
-        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-        tileRequest = request;
-        RefreshMap();
-        var failed = false;
-        try
-        {
-            var bitmap = await loadTile(tile, request.Token);
-            if (closed || request.IsCancellationRequested || !TryReadCoordinates(out latitude, out longitude) || LocationMapTile.At(latitude, longitude) != tile)
-            {
-                bitmap.Dispose();
-                return;
-            }
-
-            var old = streetMap;
-            streetMap = bitmap;
-            streetTile = tile;
-            RefreshMap();
-            old?.Dispose();
-        }
-        catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException
-            or ArgumentException or InvalidOperationException)
-        {
-            failed = true;
-        }
-        finally
-        {
-            if (ReferenceEquals(tileRequest, request))
-            {
-                tileRequest = null;
-                if (!closed)
-                {
-                    RefreshMap();
-                    if (failed && !request.IsCancellationRequested)
-                    {
-                        MapStatus.Text = Translate(LocationsKeys.StreetMapUnavailable);
-                    }
-                }
-            }
+            var (x, y) = ProjectPin(latitude, longitude);
+            LocationMap.Map.Navigator.CenterOnAndZoomTo(new MPoint(x, y), StreetResolution);
         }
     }
 
@@ -300,8 +314,16 @@ public partial class LocationEditorWindow : Window
     private (string? Address, string? City, string? Country) ReadAddressInput() =>
         (Clean(AddressInput.Text), Clean(CityInput.Text), CountryCode);
 
-    private Task PreviewInitialLocationAsync() =>
-        TryReadCoordinates(out _, out _) ? ShowStreetMapAsync() : MatchAddressAsync();
+    private Task PreviewInitialLocationAsync()
+    {
+        if (!TryReadCoordinates(out _, out _))
+        {
+            return MatchAddressAsync();
+        }
+
+        CenterOnPin();
+        return Task.CompletedTask;
+    }
 
     private async void OnAddressInputChanged(object? sender, RoutedEventArgs e)
     {
@@ -350,7 +372,7 @@ public partial class LocationEditorWindow : Window
             {
                 matchedAddress = true;
                 SetCoordinates(match.Latitude, match.Longitude);
-                await ShowStreetMapAsync();
+                CenterOnPin();
             }
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
@@ -402,13 +424,15 @@ public partial class LocationEditorWindow : Window
         double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out value) ||
         double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
 
-    private static Bitmap? LoadMap()
+    private static byte[]? LoadMap()
     {
         try
         {
             using var stream = AssetLoader.Open(new Uri(
-                "avares://SkyCD.Plugin.Feature.Locations/Assets/world-land.png"));
-            return new Bitmap(stream);
+                "avares://SkyCD.Plugin.Feature.Locations/Assets/world-land-mercator.png"));
+            using var buffer = new MemoryStream();
+            stream.CopyTo(buffer);
+            return buffer.ToArray();
         }
         catch (Exception exception) when (exception is IOException or ArgumentException or InvalidOperationException)
         {

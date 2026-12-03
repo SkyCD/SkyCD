@@ -1,11 +1,9 @@
 using System;
-using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Avalonia.Media.Imaging;
 using SkyCD.Plugin.Feature.Locations.Models;
 using SkyCD.UI.Configuration;
 
@@ -14,9 +12,6 @@ namespace SkyCD.Plugin.Feature.Locations.Sources;
 internal static class LocationMapSource
 {
     private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(10) };
-    private static readonly string TileCache = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SkyCD", "location-map");
-
     static LocationMapSource() =>
         Client.DefaultRequestHeaders.UserAgent.ParseAdd("SkyCD/3 (+https://github.com/SkyCD/SkyCD)");
 
@@ -50,63 +45,5 @@ internal static class LocationMapSource
         var address = street is null ? (type is "street" or "house" ? name : null)
             : string.Join(" ", new[] { street, Read("housenumber") }.OfType<string>());
         return address is null ? null : new LocationSearchResult(Read("countrycode"), city, address, latitude, longitude);
-    }
-
-    public static async Task<Bitmap> LoadTileAsync(LocationMapTile tile, CancellationToken cancellationToken)
-    {
-        var file = Path.Combine(TileCache, FormattableString.Invariant($"{LocationMapTile.Zoom}-{tile.X}-{tile.Y}.png"));
-        try
-        {
-            if (File.GetLastWriteTimeUtc(file) > DateTime.UtcNow)
-            {
-                return new Bitmap(file);
-            }
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            // Recover from a missing or damaged cache entry by downloading the tile.
-        }
-
-        using var response = await Client.GetAsync(
-            FormattableString.Invariant($"https://tile.openstreetmap.org/{LocationMapTile.Zoom}/{tile.X}/{tile.Y}.png"),
-            cancellationToken);
-        response.EnsureSuccessStatusCode();
-        var data = await response.Content.ReadAsByteArrayAsync(cancellationToken);
-        using var stream = new MemoryStream(data);
-        var bitmap = new Bitmap(stream);
-        var now = DateTimeOffset.UtcNow;
-        var cacheControl = response.Headers.CacheControl;
-        var expiry = cacheControl?.MaxAge is { } maxAge
-            ? now + maxAge - (response.Headers.Age ?? TimeSpan.Zero)
-            : response.Content.Headers.Expires ?? now.AddDays(7);
-        if (cacheControl?.NoStore != true && cacheControl?.NoCache != true && expiry > now)
-        {
-            TryCache(file, data, expiry.UtcDateTime);
-        }
-
-        return bitmap;
-    }
-
-    private static void TryCache(string file, byte[] data, DateTime expiry)
-    {
-        var temporary = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
-        {
-            Directory.CreateDirectory(TileCache);
-            try
-            {
-                File.WriteAllBytes(temporary, data);
-                File.SetLastWriteTimeUtc(temporary, expiry);
-                File.Move(temporary, file, overwrite: true);
-            }
-            finally
-            {
-                File.Delete(temporary);
-            }
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // The preview can still use the downloaded tile.
-        }
     }
 }

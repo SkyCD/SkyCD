@@ -101,7 +101,8 @@ public sealed class LocationsEditorFocusTests
             _ = dialog.ShowDialog(owner);
             Dispatcher.UIThread.RunJobs();
 
-            Assert.Equal(mapAvailable, dialog.FindControl<Image>("MapImage")!.Source is not null);
+            var map = dialog.FindControl<Mapsui.UI.Avalonia.MapControl>("LocationMap")!;
+            Assert.Equal(mapAvailable, map.Map.Layers.Count > 0);
             Assert.Equal(!mapAvailable, dialog.FindControl<TextBlock>("MapStatus")!.Text is not null);
             Assert.Equal(hasCoordinates && mapAvailable, dialog.FindControl<Control>("MapMarker")!.IsVisible);
             dialog.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
@@ -139,7 +140,7 @@ public sealed class LocationsEditorFocusTests
             var size = dialog.ClientSize;
             var checkbox = dialog.FindControl<CheckBox>("GeographicInput")!;
             var fields = dialog.FindControl<Grid>("GeographicFields")!;
-            var canvas = dialog.FindControl<Canvas>("MapCanvas")!;
+            var canvas = dialog.FindControl<Mapsui.UI.Avalonia.MapControl>("LocationMap")!;
             var mapBounds = canvas.Bounds;
             var mapFrame = dialog.FindControl<Border>("MapFrame")!;
             var latitudeInput = dialog.FindControl<TextBox>("LatitudeInput")!;
@@ -160,16 +161,19 @@ public sealed class LocationsEditorFocusTests
             Assert.True(address.IsEffectivelyEnabled);
             Assert.Equal(original.Address, address.Text);
 
-            var start = canvas.TranslatePoint(new Point(canvas.Width / 2, canvas.Height / 2), dialog)!.Value;
-            var end = canvas.TranslatePoint(new Point(canvas.Width / 2 + 20, canvas.Height / 2 - 20), dialog)!.Value;
+            var start = canvas.TranslatePoint(new Point(canvas.Bounds.Width / 2, canvas.Bounds.Height / 2), dialog)!.Value;
+            var end = canvas.TranslatePoint(new Point(canvas.Bounds.Width / 2 + 20, canvas.Bounds.Height / 2 - 20), dialog)!.Value;
             dialog.MouseDown(start, MouseButton.Left);
             dialog.MouseMove(end, RawInputModifiers.LeftMouseButton);
             dialog.MouseUp(end, MouseButton.Left);
             Dispatcher.UIThread.RunJobs();
             var latitude = dialog.FindControl<TextBox>("LatitudeInput")!;
             var longitude = dialog.FindControl<TextBox>("LongitudeInput")!;
-            Assert.Equal(15, double.Parse(latitude.Text!, CultureInfo.CurrentCulture), 3);
-            Assert.Equal(22.5, double.Parse(longitude.Text!, CultureInfo.CurrentCulture), 3);
+            var (expectedX, expectedY) = Mapsui.Extensions.ViewportExtensions.ScreenToWorldXY(
+                canvas.Map.Navigator.Viewport, canvas.Bounds.Width / 2 + 20, canvas.Bounds.Height / 2 - 20);
+            var (expectedLongitude, expectedLatitude) = Mapsui.Projections.SphericalMercator.ToLonLat(expectedX, expectedY);
+            Assert.Equal(expectedLatitude, double.Parse(latitude.Text!, CultureInfo.CurrentCulture), 3);
+            Assert.Equal(expectedLongitude, double.Parse(longitude.Text!, CultureInfo.CurrentCulture), 3);
 
             dialog.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             Dispatcher.UIThread.RunJobs();
@@ -192,18 +196,12 @@ public sealed class LocationsEditorFocusTests
     {
         var match = new LocationSearchResult("LT", "Vilnius", "Gedimino pr. 9", 54.6873532, 25.2817067);
         var wrongHouse = match with { Address = "Gedimino pr. 99" };
-        LocationMapTile? loadedTile = null;
         var query = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var dialog = new LocationEditorWindow("Office", new LocationGeography(null, null, null)
         {
             CountryCode = "LT",
             City = "Vilnius"
         }, null, LoadWorldMap,
-            (tile, _) =>
-            {
-                loadedTile = tile;
-                return Task.FromResult(LoadWorldMap());
-            },
             (address, city, country, _) =>
             {
                 Assert.Equal("9 Gedimino pr.", address);
@@ -227,7 +225,14 @@ public sealed class LocationsEditorFocusTests
             Assert.Equal(hasMatch, marker.IsVisible);
             Assert.Equal(!hasMatch, warning.IsVisible);
             Assert.Equal(!hasMatch, address.Classes.Contains("warning"));
-            Assert.Equal(hasMatch ? LocationMapTile.At(match.Latitude, match.Longitude) : null, loadedTile);
+            if (hasMatch)
+            {
+                var map = dialog.FindControl<Mapsui.UI.Avalonia.MapControl>("LocationMap")!;
+                var viewport = map.Map.Navigator.Viewport;
+                var (longitude, latitude) = Mapsui.Projections.SphericalMercator.ToLonLat(viewport.CenterX, viewport.CenterY);
+                Assert.Equal(match.Latitude, latitude, 6);
+                Assert.Equal(match.Longitude, longitude, 6);
+            }
             if (hasMatch)
             {
                 Assert.True(marker.Bounds.Height >= 40);
@@ -288,10 +293,12 @@ public sealed class LocationsEditorFocusTests
         }
     }
 
-    private static Avalonia.Media.Imaging.Bitmap LoadWorldMap()
+    private static byte[] LoadWorldMap()
     {
         using var stream = Avalonia.Platform.AssetLoader.Open(
-            new Uri("avares://SkyCD.Plugin.Feature.Locations/Assets/world-land.png"));
-        return new Avalonia.Media.Imaging.Bitmap(stream);
+            new Uri("avares://SkyCD.Plugin.Feature.Locations/Assets/world-land-mercator.png"));
+        using var buffer = new System.IO.MemoryStream();
+        stream.CopyTo(buffer);
+        return buffer.ToArray();
     }
 }
