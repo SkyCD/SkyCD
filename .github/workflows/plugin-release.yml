@@ -190,7 +190,7 @@ jobs:
 
       - name: Validate selected native package
         if: inputs.native-package-check != ''
-        uses: SkyCD/plugin-package-validation-action@f3fdb52e2ab741a33ba7f88bdf1899e6fec248c2
+        uses: SkyCD/plugin-package-validation-action@main
         with:
           package-path: ${{ github.workspace }}/selected-package
           validation-mode: ${{ inputs.native-package-check }}
