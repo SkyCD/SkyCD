@@ -68,7 +68,7 @@ public sealed class SplitSizeAndRollbackTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Split_PartialWriterFailureRollsBackPublishedAndStagedParts(bool throws)
+    public async Task Split_PartialWriterFailureCleansStagingWithoutPublishing(bool throws)
     {
         using var workspace = new TestWorkspace();
         const string sentinelText = "unrelated file";
@@ -126,7 +126,7 @@ public sealed class SplitSizeAndRollbackTests
             if (request.FileName == "part 2.test")
             {
                 await request.Target.FlushAsync(cancellationToken);
-                Assert.True(File.Exists(Path.Combine(outputFolder, "part 1.test")));
+                Assert.False(File.Exists(Path.Combine(outputFolder, "part 1.test")));
                 Assert.False(File.Exists(Path.Combine(outputFolder, "part 2.test")));
                 Assert.True(request.Target.Length > 0);
                 if (throws)

@@ -15,7 +15,7 @@ namespace SkyCD.Plugin.Feature.Split.Parsing;
 /// <summary>
 /// Cuts the entries of the open catalog into part catalogs at entry boundaries and writes each part through
 /// the host save surface, so every part reopens as a valid catalog in the chosen format. A cancelled or failed
-/// run removes the parts it wrote, and an existing target stops the run before anything is written.
+/// run cleans up staged files and reports any parts already published.
 /// </summary>
 public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
 {
@@ -81,9 +81,8 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
     }
 
     /// <summary>
-    /// Writes every planned part, publishing each one only after it is complete. The data-loss warning for
-    /// the chosen format is confirmed once for the whole run, not once per part. Declining it, cancelling,
-    /// or a failure removes the parts written by this run.
+    /// Confirms data loss once for the whole run and stages every planned part before publication.
+    /// If publication stops early, already-published parts remain at their final paths.
     /// </summary>
     public async Task<SplitResult> SplitAsync(
         IReadOnlyList<CatalogEntry> entries,
@@ -222,43 +221,87 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
             throw new SplitOutputFolderException(outputFolder, exception);
         }
 
-        var written = new List<string>();
+        var stagingFolder = Path.Combine(outputFolder, $".skycd-split-{Guid.NewGuid():N}");
+        try
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                Directory.CreateDirectory(stagingFolder);
+            }
+            else
+            {
+                Directory.CreateDirectory(stagingFolder,
+                    UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new SplitOutputFolderException(outputFolder, exception);
+        }
+
+        var stagedPaths = new List<string>(plans.Count);
+        var publishedPaths = new List<string>(plans.Count);
+        var stagedParts = new List<SplitPart>(plans.Count);
+        var entriesWritten = 0;
         var cleanupFailures = new List<(string Path, Exception Error)>();
         try
         {
-            var parts = new List<SplitPart>(plans.Count);
-            var entriesWritten = 0;
             progress?.Report(new SplitProgress(0, plans.Count, 0, entries.Count));
             for (var index = 0; index < plans.Count; index++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var plan = plans[index];
                 var slice = entries.Skip(plan.FirstEntry).Take(plan.EntryCount).ToArray();
-                await WritePartAsync(request.FormatId, targets[index], slice, catalogScopeItems,
-                    cleanupFailures, cancellationToken).ConfigureAwait(false);
-                written.Add(targets[index]);
+                var stagedPath = Path.Combine(stagingFolder, $"{index}.tmp");
+                using (var stream = new FileStream(stagedPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    stagedPaths.Add(stagedPath);
+                    await saveHost.WriteAsync(request.FormatId, Path.GetFileName(targets[index]), stream, slice,
+                        catalogScopeItems, cancellationToken).ConfigureAwait(false);
+                    await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+                    stagedParts.Add(new SplitPart(targets[index], plan.EntryCount, stream.Length));
+                }
+
                 entriesWritten += plan.EntryCount;
-                parts.Add(new SplitPart(targets[index], plan.EntryCount,
-                    new FileInfo(targets[index]).Length));
-                progress?.Report(new SplitProgress(parts.Count, plans.Count, entriesWritten, entries.Count));
+                progress?.Report(new SplitProgress(stagedParts.Count, plans.Count, entriesWritten, entries.Count));
             }
 
-            return new SplitResult(parts, entriesWritten);
+            for (var index = 0; index < stagedParts.Count; index++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                PublishPart(stagedPaths[index], targets[index]);
+                publishedPaths.Add(targets[index]);
+            }
         }
         catch (Exception original)
         {
-            foreach (var path in written)
+            // A published path can already refer to someone else's file.
+            foreach (var path in stagedPaths.Skip(publishedPaths.Count))
             {
-                TryDelete(path, cleanupFailures);
+                TryRemove(path, deleteFile, cleanupFailures);
             }
 
-            if (cleanupFailures.Count > 0)
+            if (cleanupFailures.Count == 0)
             {
-                throw new SplitCleanupException(original, cleanupFailures.AsReadOnly());
+                TryRemove(stagingFolder, path => Directory.Delete(path), cleanupFailures);
+            }
+
+            if (cleanupFailures.Count > 0 || publishedPaths.Count > 0)
+            {
+                throw new SplitCleanupException(original, cleanupFailures.AsReadOnly(), publishedPaths.AsReadOnly());
             }
 
             throw;
         }
+
+        TryRemove(stagingFolder, path => Directory.Delete(path), cleanupFailures);
+        if (cleanupFailures.Count > 0)
+        {
+            throw new SplitCleanupException(cleanupFailures[0].Error, cleanupFailures.AsReadOnly(),
+                publishedPaths.AsReadOnly());
+        }
+
+        return new SplitResult(stagedParts, entriesWritten);
     }
 
     private static T? FindPlannedPartAssessment<T>(ICatalogSaveHostApi host, string methodName, Type[] parameters)
@@ -322,53 +365,19 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         }).ToArray();
     }
 
-    private async Task WritePartAsync(
-        string formatId,
-        string target,
-        IReadOnlyList<CatalogEntry> slice,
-        IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
-        List<(string Path, Exception Error)> cleanupFailures,
-        CancellationToken cancellationToken)
+    private void PublishPart(string stagedPath, string target)
     {
-        var folder = Path.GetDirectoryName(target)!;
-        var temporary = Path.Combine(folder, $".skycd-split-{Guid.NewGuid():N}.tmp");
-        FileStream stream;
         try
         {
-            stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            moveFile(stagedPath, target);
         }
         catch (PathTooLongException exception)
         {
-            throw new SplitOutputFolderException(folder, exception);
+            throw new SplitTargetPathTooLongException(exception);
         }
-
-        try
+        catch (IOException) when (Path.Exists(target))
         {
-            await using (stream.ConfigureAwait(false))
-            {
-                await saveHost.WriteAsync(formatId, Path.GetFileName(target), stream, slice, catalogScopeItems,
-                    cancellationToken).ConfigureAwait(false);
-                await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
-            }
-
-            cancellationToken.ThrowIfCancellationRequested();
-            try
-            {
-                moveFile(temporary, target);
-            }
-            catch (PathTooLongException exception)
-            {
-                throw new SplitTargetPathTooLongException(exception);
-            }
-            catch (IOException) when (File.Exists(target) || Directory.Exists(target))
-            {
-                throw new SplitOutputConflictException(target);
-            }
-        }
-        catch
-        {
-            TryDelete(temporary, cleanupFailures);
-            throw;
+            throw new SplitOutputConflictException(target);
         }
     }
 
@@ -461,15 +470,16 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         return path.StartsWith(root, comparison);
     }
 
-    private void TryDelete(string path, List<(string Path, Exception Error)> cleanupFailures)
+    private static void TryRemove(string path, Action<string> remove,
+        List<(string Path, Exception Error)> cleanupFailures)
     {
         try
         {
-            deleteFile(path);
+            remove(path);
         }
         catch (DirectoryNotFoundException)
         {
-            // The folder and its staged or published file are already gone.
+            // The staging path is already gone.
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

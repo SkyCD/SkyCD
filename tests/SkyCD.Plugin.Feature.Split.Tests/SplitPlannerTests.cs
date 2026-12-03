@@ -304,25 +304,81 @@ public sealed class SplitPlannerTests
         Assert.Empty(Directory.GetFileSystemEntries(output));
     }
 
-    [Fact]
-    public async Task Split_PreservesAFileCreatedAfterPreflightAndRollsBackItsOwnParts()
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task Split_PreservesPublishedPartsWhenPublicationStops(bool destinationConflict, bool replacePublishedPart)
     {
         using var workspace = new TestWorkspace();
         var catalog = SampleCatalog();
         var output = workspace.CreateDirectory("parts");
         var firstPart = Path.Combine(output, "part 1.scd");
-        var competingFile = Path.Combine(output, "part 2.scd");
+        var secondPart = Path.Combine(output, "part 2.scd");
+        var renamedPart = Path.Combine(output, "renamed.scd");
         const string sentinel = "new external file";
-        var progress = new CreateFileAfterFirstPart(firstPart, competingFile, sentinel);
+        var moveFailure = new IOException("The second part could not be moved.");
+        var planner = new SplitPlanner(catalog.SaveHost, File.Delete, (source, target) =>
+        {
+            if (target == firstPart)
+            {
+                Assert.Equal(2, Directory.GetFiles(Path.GetDirectoryName(source)!).Length);
+            }
 
-        var conflict = await Assert.ThrowsAsync<SplitOutputConflictException>(() => Planner(catalog).SplitAsync(
-            catalog.Entries(), Request(output, "part {n}.scd", TestCatalog.LegacyFormatId, maxEntries: 4),
-            _ => Task.FromResult(true), progress));
+            if (target == secondPart)
+            {
+                Assert.True(File.Exists(firstPart));
+                if (!destinationConflict)
+                {
+                    if (replacePublishedPart)
+                    {
+                        File.Move(firstPart, renamedPart);
+                        File.WriteAllText(firstPart, sentinel);
+                    }
 
-        Assert.Contains(competingFile, conflict.Message);
-        Assert.Equal(sentinel, File.ReadAllText(competingFile));
-        Assert.False(File.Exists(firstPart));
-        Assert.Equal([competingFile], Directory.GetFileSystemEntries(output));
+                    throw moveFailure;
+                }
+
+                using var stream = new FileStream(secondPart, FileMode.CreateNew);
+                using var writer = new StreamWriter(stream);
+                writer.Write(sentinel);
+            }
+
+            File.Move(source, target);
+        });
+
+        var failure = await Assert.ThrowsAsync<SplitCleanupException>(() => planner.SplitAsync(
+            catalog.Entries(), Request(output, "part {n}.scd", TestCatalog.LegacyFormatId, maxEntries: 7),
+            _ => Task.FromResult(true)));
+
+        Assert.Equal([firstPart], failure.PublishedPaths);
+        Assert.Empty(failure.Failures);
+        Assert.NotEmpty(File.ReadAllBytes(firstPart));
+        if (destinationConflict)
+        {
+            var conflict = Assert.IsType<SplitOutputConflictException>(failure.OriginalFailure);
+            Assert.Equal(secondPart, conflict.TargetPath);
+            Assert.Equal(sentinel, File.ReadAllText(secondPart));
+        }
+        else
+        {
+            Assert.Same(moveFailure, failure.OriginalFailure);
+        }
+
+        var expectedPaths = new List<string> { firstPart };
+        if (destinationConflict)
+        {
+            expectedPaths.Add(secondPart);
+        }
+
+        if (replacePublishedPart)
+        {
+            Assert.Equal(sentinel, File.ReadAllText(firstPart));
+            Assert.NotEmpty(File.ReadAllBytes(renamedPart));
+            expectedPaths.Add(renamedPart);
+        }
+
+        Assert.Equal(expectedPaths, Directory.GetFileSystemEntries(output).Order());
     }
 
     [Theory]
@@ -700,21 +756,6 @@ public sealed class SplitPlannerTests
 
     private static IEnumerable<string> TagIds(CatalogDocument entry) =>
         entry.Properties.TryGetValue("Tags", out var raw) && raw is IEnumerable<string> ids ? ids : [];
-
-    private sealed class CreateFileAfterFirstPart(string firstPart, string competingFile, string content)
-        : IProgress<SplitProgress>
-    {
-        public void Report(SplitProgress value)
-        {
-            if (value.PartsWritten == 1)
-            {
-                Assert.True(File.Exists(firstPart));
-                using var stream = new FileStream(competingFile, FileMode.CreateNew);
-                using var writer = new StreamWriter(stream);
-                writer.Write(content);
-            }
-        }
-    }
 
     private sealed class CancelAfterFirstPart(CancellationTokenSource cancellation) : IProgress<SplitProgress>
     {
