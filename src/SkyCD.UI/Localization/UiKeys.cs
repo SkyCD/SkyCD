@@ -251,7 +251,7 @@ public static class UiKeys
     public const string PluginProjectLinkLabel = "core.ui.PluginProjectLinkLabel";
     public const string PluginAuthorLinkLabel = "core.ui.PluginAuthorLinkLabel";
     public const string On = "core.ui.On";
-    public const string Installed = "core.ui.Installed";
+    public const string PluginCatalogPage = "core.ui.PluginCatalogPage";
     public const string Refresh = "core.ui.Refresh";
     public const string Configure = "core.ui.Configure";
     public const string Actions = "core.ui.Actions";
