@@ -93,15 +93,28 @@ public sealed class CatalogSaveService(FileFormatManager formats)
             }
         }
 
+        var payload = BuildPayload(formatId, rows, tagDefinitions, locationDefinitions);
+        await WriteWithElevatedRetryAsync(formatId, path, payload, catalogScopeItems, cancellationToken,
+            retryElevatedOnAccessDenied && ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null);
+        return formatId;
+    }
+
+    private async Task WriteWithElevatedRetryAsync(
+        string formatId, string path, object payload,
+        IReadOnlyList<FileFormatDataLossItem> catalogScopeItems, CancellationToken cancellationToken,
+        Func<string, string, Task<bool>>? commitElevated, bool allowInPlaceFallback = true)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var destination = Path.GetFullPath(path);
         try
         {
-            var payload = BuildPayload(formatId, rows, tagDefinitions, locationDefinitions);
-            await formats.WriteFileAsync(formatId, path, payload, cancellationToken: cancellationToken,
-                catalogScopeItems: catalogScopeItems);
+            await formats.WriteFileAsync(formatId, destination, payload, overwrite: true, preserveInputOrder: false,
+                cancellationToken: cancellationToken, catalogScopeItems: catalogScopeItems,
+                allowInPlaceFallback: allowInPlaceFallback);
         }
-        catch (CatalogSaveIOException) when (retryElevatedOnAccessDenied && ElevatedCatalogSave.IsSupported)
+        catch (CatalogSaveIOException) when (commitElevated is not null)
         {
-            var destination = Path.GetFullPath(path);
+            cancellationToken.ThrowIfCancellationRequested();
             string? stagedFile = null;
             try
             {
@@ -114,13 +127,14 @@ public sealed class CatalogSaveService(FileFormatManager formats)
                         FormatId = formatId,
                         FileName = Path.GetFileName(destination),
                         Target = stream,
-                        Payload = BuildPayload(formatId, rows, tagDefinitions, locationDefinitions),
+                        Payload = payload,
                         CatalogScopeItems = catalogScopeItems
                     }, cancellationToken);
+                    await stream.FlushAsync(cancellationToken);
                 }
 
                 cancellationToken.ThrowIfCancellationRequested();
-                if (!await ElevatedCatalogSave.CommitAsync(stagedFile, destination))
+                if (!await commitElevated(stagedFile, destination))
                 {
                     throw;
                 }
@@ -130,8 +144,6 @@ public sealed class CatalogSaveService(FileFormatManager formats)
                 if (stagedFile is not null) ElevatedCatalogSave.DeleteTemporaryFile(stagedFile);
             }
         }
-
-        return formatId;
     }
 
     public Task ExportAsync(
@@ -139,6 +151,15 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         string? selectedFormatId,
         IReadOnlyList<CatalogDocument> documents,
         IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
+        CancellationToken cancellationToken = default) =>
+        ExportWithElevatedRetryAsync(path, selectedFormatId, documents, catalogScopeItems, null, cancellationToken);
+
+    internal Task ExportWithElevatedRetryAsync(
+        string path,
+        string? selectedFormatId,
+        IReadOnlyList<CatalogDocument> documents,
+        IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
+        Func<string, string, Task<bool>>? commitElevated,
         CancellationToken cancellationToken = default)
     {
         var formatId = formats.ResolveExportFormatId(path, selectedFormatId);
@@ -152,8 +173,8 @@ public sealed class CatalogSaveService(FileFormatManager formats)
             }
         }
 
-        return formats.WriteFileAsync(formatId, path, rows, cancellationToken: cancellationToken,
-            catalogScopeItems: catalogScopeItems);
+        return WriteWithElevatedRetryAsync(formatId, path, rows, catalogScopeItems, cancellationToken,
+            commitElevated, allowInPlaceFallback: false);
     }
 
     internal static IReadOnlyList<FileFormatDataLossItem> GetLossScopeItems(
