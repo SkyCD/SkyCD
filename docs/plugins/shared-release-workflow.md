@@ -81,11 +81,15 @@ dependencies and publish to the SkyCD GitHub Packages feed.
   verification job. Use a reviewed immutable SHA for reproducible host-dependent plugins.
 - `test-script` names a repository-relative `.ps1` invoked from the plugin root on all
   three operating systems with `-Configuration Release` after the standard tests.
+- `native-package-check` opts a plugin with native libraries into the separately maintained
+  package validation action. It runs on each operating system against the selected artifact,
+  including when an older published version is mirrored. Plugins without native libraries
+  leave this input empty.
 - `package-check-script` names a repository-relative `.ps1` invoked on all three operating
   systems with `-PackagePath <absolute-selected-nupkg>` after the final artifact is selected.
 
-For example, preserve Pdf/Image's Windows-native dependency checks and Video's decoder
-path checks in a `package-check-script`. A script may return early on operating systems
+For example, use the action's Pdf/Image dependency or Video decoder validation mode for
+those plugins. A `package-check-script` may return early on operating systems
 where an installed-payload smoke test does not apply. Installed-payload tests should extract
 the supplied package, remove development runtime fallbacks, and exercise the real decoder
 or encoder; checking files in the build output is insufficient. Hooks can build their test
