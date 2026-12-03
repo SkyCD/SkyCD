@@ -10,7 +10,7 @@ using SkyCD.Documents.Enum;
 
 namespace SkyCD.Presentation.MediaCache;
 
-internal sealed class MagixRemoteMetadataSource(string path, string contentType) : IDisposable
+internal sealed class MagixRemoteMetadataSource(string path, string directory, string contentType) : IDisposable
 {
     private static readonly HttpClient Client = new(new HttpClientHandler
     {
@@ -69,9 +69,10 @@ internal sealed class MagixRemoteMetadataSource(string path, string contentType)
             return null;
         }
 
-        var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), System.IO.Path.GetRandomFileName() +
-            System.IO.Path.GetExtension(entry.Name));
-        var download = new MagixRemoteMetadataSource(path, mime);
+        var directory = Directory.CreateTempSubdirectory("skycd-magix-").FullName;
+        var fileName = System.IO.Path.GetFileName(entry.Name);
+        var path = System.IO.Path.Combine(directory, fileName);
+        var download = new MagixRemoteMetadataSource(path, directory, mime);
         var completed = false;
         try
         {
@@ -98,6 +99,7 @@ internal sealed class MagixRemoteMetadataSource(string path, string contentType)
         try
         {
             File.Delete(Path);
+            Directory.Delete(directory);
         }
         catch (IOException)
         {

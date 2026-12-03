@@ -94,7 +94,8 @@ public sealed class MediaMetadataService
         foreach (var selection in new[] { MediaProviderSelection.StandardMetadata, MediaProviderSelection.OptInMetadata })
         {
             var request = MediaExtractionRequest.ForCatalogEntry(
-                entry, token => OpenReadAsync(path, token), catalog, batchId: batchId, providerSelection: selection);
+                entry, token => OpenReadAsync(path, token), catalog, batchId: batchId, providerSelection: selection,
+                temporarySourcePath: download?.Path, sourceSize: download is null ? null : file.Length);
             if (manager.ResolveProviders(request.Item, selection).Count == 0)
             {
                 continue;
