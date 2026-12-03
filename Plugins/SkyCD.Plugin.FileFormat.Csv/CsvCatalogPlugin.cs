@@ -29,10 +29,28 @@ public sealed class CsvCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
 
     public bool PreservesCatalogScope => false;
 
-    public FileFormatDataLossAssessment AssessDataLoss(FileFormatDataLossRequest request) =>
-        new(FileFormatDataLossAssessmentBuilder.AssessEntries(request,
+    public FileFormatDataLossAssessment AssessDataLoss(FileFormatDataLossRequest request)
+    {
+        var items = FileFormatDataLossAssessmentBuilder.AssessEntries(request,
             FileFormatEntryFieldSupport.Id | FileFormatEntryFieldSupport.ParentId |
-            FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Size));
+            FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Size);
+        var affected = request.Entries
+            .Where(static entry => !string.IsNullOrWhiteSpace(entry.ContentsState) &&
+                !string.Equals(entry.ContentsState.Trim(), "Known", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        if (affected.Length == 0)
+        {
+            return new FileFormatDataLossAssessment(items);
+        }
+
+        var sample = string.Join(", ", affected.Select(static entry => entry.Name)
+            .Where(static name => !string.IsNullOrWhiteSpace(name)).Take(3));
+        return new FileFormatDataLossAssessment([
+            .. items,
+            new(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.ContentsState,
+                affected.Length, sample.Length == 0 ? null : sample)
+        ]);
+    }
 
     public async Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
         CancellationToken cancellationToken = default)

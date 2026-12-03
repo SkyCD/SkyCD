@@ -149,7 +149,10 @@ public sealed class SplitPlugin : IMenuPluginCapability, ICatalogApiConsumer, IC
 
         if (preview.FormatLosses.Count > 0)
         {
-            paragraphs.Add(localization.Format(SplitKeys.FormatLossWarning, preview.FormatDisplayName));
+            var intro = CatalogDataLossText.HasCompatibilityAdvisory(preview.FormatLosses)
+                ? UiKeys.FormatWarningIntro
+                : SplitKeys.FormatLossWarning;
+            paragraphs.Add(localization.Format(intro, preview.FormatDisplayName));
         }
 
         return new QuestionRequest(localization.Get(SplitKeys.LossWarningTitle),

@@ -37,6 +37,22 @@ namespace SkyCD.App.Tests;
 public sealed class CatalogImportTests
 {
     [Theory]
+    [InlineData("Properties")]
+    [InlineData("properties")]
+    public void StructuredProviderRowsAcceptPropertyWrapperCasing(string wrapper)
+    {
+        var row = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["id"] = "entry",
+            ["name"] = "report.txt",
+            [wrapper] = new Dictionary<string, object?> { ["Source"] = "value" }
+        };
+        var imported = Assert.Single(Extract(new[] { row }));
+
+        Assert.Equal("value", imported.Properties["Source"]);
+    }
+
+    [Theory]
     [InlineData("skycd-json", ".json")]
     [InlineData("legacy-ascd", ".ascd")]
     public async Task StructuredSplitReopensWhitespaceOnlyFolderAndFileIntoFreshCatalog(

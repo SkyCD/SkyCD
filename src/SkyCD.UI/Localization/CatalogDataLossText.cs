@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using SkyCD.FileFormats;
 using SkyCD.SDK.Capabilities.FileFormats;
 
@@ -10,6 +11,12 @@ namespace SkyCD.UI.Localization;
 /// </summary>
 public static class CatalogDataLossText
 {
+    private const string OlderReaderCompatibility = "propertyNameOlderReaderCompatibility";
+    private const string OlderReaderCompatibilityUnchecked = "propertyNameOlderReaderCompatibilityUnchecked";
+
+    public static bool HasCompatibilityAdvisory(IReadOnlyList<FileFormatDataLossItem> items) =>
+        items.Any(item => item.Category == FileFormatDataLossCategories.Entries &&
+            item.Name is OlderReaderCompatibility or OlderReaderCompatibilityUnchecked);
     public static IReadOnlyList<string> BuildLines(IReadOnlyList<FileFormatDataLossItem> items)
     {
         var localization = LocalizationService.Current;
@@ -80,12 +87,20 @@ public static class CatalogDataLossText
             FileFormatDataLossFields.ParentId => localization.Get(UiKeys.DataLossFieldParentId),
             FileFormatDataLossFields.Kind => localization.Get(UiKeys.DataLossFieldKind),
             FileFormatDataLossFields.Size => localization.Get(UiKeys.DataLossFieldSize),
+            LegacyCaseLossNames.FileFolderConflict => localization.Get(UiKeys.DataLossFieldLegacyFileFolderConflict),
+            LegacyCaseLossNames.NormalizedPathCollision => localization.Get(UiKeys.DataLossFieldLegacyNormalizedPathCollision),
+            LegacyCaseLossNames.PathCaseCollision => localization.Get(UiKeys.DataLossFieldLegacyPathCaseCollision),
+            LegacyCaseLossNames.SizeShapedPath => localization.Get(UiKeys.DataLossFieldLegacySizeShapedPath),
             LegacyCatalogLossNames.Windows1252Names => localization.Get(UiKeys.DataLossFieldWindows1252Names),
             LegacyCatalogLossNames.NetworkKinds => localization.Get(UiKeys.DataLossFieldLegacyNetworkKinds),
             LegacyCatalogLossNames.DirectorySizes => localization.Get(UiKeys.DataLossFieldLegacyDirectorySizes),
             LegacyPathLossNames.ReservedPathSyntax => localization.Get(UiKeys.DataLossFieldLegacyPathNames),
             FileFormatDataLossFields.Status => localization.Get(UiKeys.DataLossFieldStatus),
+            FileFormatDataLossFields.ContentsState => localization.Get(UiKeys.DataLossFieldContentsState),
             FileFormatDataLossFields.Properties => localization.Get(UiKeys.DataLossFieldProperties),
+            "propertyNameCollisions" => localization.Get(UiKeys.DataLossFieldPropertyNameCollisions),
+            OlderReaderCompatibility => localization.Get(UiKeys.DataLossFieldPropertyNameOlderReaderCompatibility),
+            OlderReaderCompatibilityUnchecked => localization.Get(UiKeys.DataLossFieldPropertyNameOlderReaderCompatibilityUnchecked),
             _ => name
         };
     }

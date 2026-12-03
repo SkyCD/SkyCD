@@ -5,15 +5,16 @@ using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 
-namespace SkyCD.App.Icons;
+namespace SkyCD.Icons;
 
-public sealed class PortableExtensionIconProvider : IFileExtensionIconProvider
+internal sealed class PortableExtensionIconProvider : IFileExtensionIconProvider
 {
-    private static readonly ConcurrentDictionary<string, Bitmap?> IconCache = new(StringComparer.OrdinalIgnoreCase);
+    private const int TemplateSize = 16;
+    private static readonly ConcurrentDictionary<(string Extension, int PixelSize), Bitmap?> IconCache = new();
 
     public static PortableExtensionIconProvider Instance { get; } = new();
 
-    public Bitmap? ResolveExtensionIcon(string extension)
+    public Bitmap? ResolveExtensionIcon(string extension, int pixelSize = 16)
     {
         var normalized = (extension ?? string.Empty).Trim().TrimStart('.').ToLowerInvariant();
         if (string.IsNullOrWhiteSpace(normalized))
@@ -21,15 +22,27 @@ public sealed class PortableExtensionIconProvider : IFileExtensionIconProvider
             normalized = "file";
         }
 
-        return IconCache.GetOrAdd(normalized, CreateExtensionBitmap);
+        return IconCache.GetOrAdd((normalized, pixelSize), static key =>
+        {
+            if (key.PixelSize == TemplateSize)
+            {
+                return CreateExtensionBitmap(key.Extension);
+            }
+
+            var template = Instance.ResolveExtensionIcon(key.Extension);
+            return template?.CreateScaledBitmap(new PixelSize(key.PixelSize, key.PixelSize), BitmapInterpolationMode.None);
+        });
     }
 
     private static Bitmap? CreateExtensionBitmap(string ext)
     {
         try
         {
-            var accentColor = GetCategoryColor(ext);
-            return RenderFileIcon(accentColor);
+            return ext switch
+            {
+                "zip" or "7z" or "rar" or "tar" or "gz" or "bz2" or "xz" or "cab" or "tgz" => RenderArchiveIcon(),
+                _ => RenderFileIcon(GetCategoryColor(ext))
+            };
         }
         catch
         {
@@ -62,9 +75,6 @@ public sealed class PortableExtensionIconProvider : IFileExtensionIconProvider
 
         // Images
         "png" or "jpg" or "jpeg" or "gif" or "bmp" or "svg" or "ico" or "webp" or "tiff" or "psd" or "ai" or "raw" => 0xFFD81B60, // Magenta/Pink
-
-        // Archives
-        "zip" or "7z" or "rar" or "tar" or "gz" or "bz2" or "xz" or "cab" or "tgz" => 0xFF8D6E63, // Brown/Ochre
 
         // Disk Images
         "iso" or "img" or "vhd" or "vhdx" or "bin" or "cue" or "dmg" or "scd" or "ascd" or "cscd" => 0xFF0288D1, // Light Blue
@@ -144,6 +154,35 @@ public sealed class PortableExtensionIconProvider : IFileExtensionIconProvider
             }
         }
 
+        return CreateBitmap(pixels, width, height);
+    }
+
+    private static Bitmap RenderArchiveIcon()
+    {
+        const int size = 16;
+        const uint outline = 0xFF795335;
+        const uint lid = 0xFFEAB875;
+        const uint box = 0xFFC78949;
+        const uint label = 0xFFFFE6B9;
+        var pixels = new uint[size * size];
+
+        for (var y = 2; y <= 13; y++)
+        {
+            Array.Fill(pixels, outline, y * size + 1, 14);
+            if (y is > 2 and < 13 and not 6)
+            {
+                Array.Fill(pixels, y < 6 ? lid : box, y * size + 2, 12);
+            }
+        }
+
+        Array.Fill(pixels, label, 8 * size + 6, 4);
+        Array.Fill(pixels, label, 9 * size + 6, 4);
+
+        return CreateBitmap(pixels, size, size);
+    }
+
+    private static Bitmap CreateBitmap(uint[] pixels, int width, int height)
+    {
         var bitmap = new WriteableBitmap(
             new PixelSize(width, height),
             new Vector(96, 96),

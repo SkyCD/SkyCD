@@ -7,6 +7,8 @@
         <NoWarn>$(NoWarn);AVLN3001</NoWarn>
     </PropertyGroup>
     <ItemGroup>
+        <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyWriteErrorData.cs" Link="Shared/FileFormatLoss/LegacyWriteErrorData.cs" />
+        <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyCaseLossNames.cs" Link="Shared/FileFormatLoss/LegacyCaseLossNames.cs" />
         <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyCatalogLossNames.cs" Link="Shared/FileFormatLoss/LegacyCatalogLossNames.cs" />
         <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyPathLossNames.cs" Link="Shared/FileFormatLoss/LegacyPathLossNames.cs" />
         <PackageReference Include="Avalonia" Version="12.1.6"/>

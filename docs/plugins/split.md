@@ -38,7 +38,10 @@ Parts are written through the host save surface a plugin receives as `ICatalogSa
 plugin never binds to a catalog format. That surface uses the same save path as Save As, with the
 same catalog-scope data (virtual collections, custom status definitions, scan exclusions, AI
 exclusions and auxiliary account data) travelling into every part. Formats that do not preserve
-catalog scope show the existing data-loss warning once for the whole run, not once per part. An
+catalog scope show the existing data-loss warning once for the whole run, not once per part. Save As
+and Split also warn when entry property names differ in the source catalog but the save snapshot treats
+them as the same name. An accepted write keeps the first original name and value if the selected format
+stores properties. The collision warning is listed separately from any losses reported by the format. An
 existing file with a target part name stops the split before anything is written. Parts are staged
 beside their target name and published with a rename, and progress is reported per part in the
 host-owned window. Cancelling, declining the data-loss confirmation, or a failure halfway through

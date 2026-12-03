@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
+using SkyCD.Plugin.FileFormat.Csv;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
 using SkyCD.Plugin.Feature.Split.Exceptions;
@@ -23,6 +24,25 @@ namespace SkyCD.Plugin.Feature.Split.Tests;
 
 public sealed class SplitPlannerTests
 {
+    [Fact]
+    public async Task Split_CanWriteLegacyPartsUsingOnlyTheOriginalSdkHostContract()
+    {
+        Assert.DoesNotContain(typeof(SplitPlanner).Assembly.GetReferencedAssemblies(),
+            assembly => assembly.Name == "SkyCD.Plugin.Host");
+
+        using var workspace = new TestWorkspace();
+        var catalog = new TestCatalog([
+            new CatalogDocument { Id = "entry", Name = "Readme.txt", Size = 24 }
+        ]);
+
+        var result = await Planner(catalog).SplitAsync(catalog.Entries(),
+            Request(workspace.Root, "part #N.scd", TestCatalog.LegacyFormatId, maxEntries: 1),
+            _ => Task.FromResult(true));
+
+        Assert.Single(result.Parts);
+        Assert.True(File.Exists(result.Parts[0].Path));
+    }
+
     [Fact]
     public async Task Split_NamesPartsAndPreservesEveryEntryInOrder()
     {
@@ -354,8 +374,9 @@ public sealed class SplitPlannerTests
         Assert.True(Directory.Exists(output));
         Assert.Equal(["gamez-1-of-2.json", "gamez-2-of-2.json"],
             result.Parts.Select(part => Path.GetFileName(part.Path)));
-        Assert.Equal([1, 2], progress.Select(value => value.PartsWritten));
-        Assert.Equal(50, progress[0].Percent);
+        Assert.Equal([0, 1, 2], progress.Select(value => value.PartsWritten));
+        Assert.Equal(0, progress[0].Percent);
+        Assert.Equal(50, progress[1].Percent);
         Assert.Equal(100, progress[^1].Percent);
         Assert.Equal(13, progress[^1].EntriesWritten);
     }
@@ -380,6 +401,40 @@ public sealed class SplitPlannerTests
 
         Assert.Equal(1, confirmations);
         Assert.Equal(3, result.Parts.Count);
+    }
+
+    [Fact]
+    public async Task Split_CsvWarnsOnceForEachAffectedEntryAcrossAllParts()
+    {
+        using var workspace = new TestWorkspace();
+        var catalog = new TestCatalog([
+            new CatalogDocument { Id = "known", Name = "Scanned disc", Type = CatalogDocumentType.Media },
+            new CatalogDocument
+            {
+                Id = "unscanned", Name = "Unscanned disc", Type = CatalogDocumentType.Media,
+                ContentsState = CatalogContentsState.NotScanned
+            },
+            new CatalogDocument
+            {
+                Id = "partial", Name = "Partial disc", Type = CatalogDocumentType.Media,
+                ContentsState = CatalogContentsState.Incomplete
+            }
+        ], new FileFormatManager([new CsvCatalogPlugin()]));
+        var warnings = new List<SplitDataLossPreview>();
+
+        var result = await Planner(catalog).SplitAsync(catalog.Entries(),
+            Request(workspace.Root, "part #N.csv", "skycd-csv", maxEntries: 1), preview =>
+            {
+                warnings.Add(preview);
+                return Task.FromResult(true);
+            });
+
+        var warning = Assert.Single(Assert.Single(warnings).FormatLosses);
+        Assert.Equal(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
+            FileFormatDataLossFields.ContentsState, 2, "Unscanned disc, Partial disc"), warning);
+        Assert.Equal(3, result.Parts.Count);
+        Assert.All(result.Parts, part =>
+            Assert.Equal("NodeId,ParentId,Kind,Name,SizeBytes", File.ReadLines(part.Path).First()));
     }
 
     [Fact]

@@ -5,8 +5,8 @@ namespace SkyCD.Documents;
 
 /// <summary>
 /// Reads and writes the user rating stored in <c>Properties["Rating"]</c>. The rating is a whole-star value
-/// from 1 to <see cref="MaximumValue"/>; <see cref="Unrated"/> (0) removes the property so unrated entries
-/// carry no stored value at all.
+/// from 1 to <see cref="MaximumValue"/>. Clearing usually removes the property. When a historical
+/// alias remains, an empty exact <c>Rating</c> value records that the entry is unrated.
 /// </summary>
 /// <remarks>
 /// The key is classified as a user annotation by
@@ -17,7 +17,7 @@ public static class StarRating
     /// <summary>Catalog property key that stores the rating.</summary>
     public const string PropertyKey = "Rating";
 
-    /// <summary>Value that represents "not rated"; it is never persisted.</summary>
+    /// <summary>Value that represents "not rated".</summary>
     public const int Unrated = 0;
 
     /// <summary>Highest selectable rating.</summary>

@@ -11,6 +11,7 @@ using SkyCD.Core.DependencyInjection;
 using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
+using SkyCD.FileFormats;
 using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
@@ -28,6 +29,26 @@ namespace SkyCD.App.Views;
 
 public partial class MainWindow
 {
+    internal static QuestionRequest BuildSaveDataLossQuestion(CatalogSavePreview preview)
+    {
+        var localization = LocalizationService.Current;
+        var hasCompatibilityAdvisory = CatalogDataLossText.HasCompatibilityAdvisory(preview.Items);
+        return new QuestionRequest(
+            localization.Get(hasCompatibilityAdvisory ? UiKeys.SaveWarningTitle : UiKeys.SaveDataLoss),
+            localization.Format(hasCompatibilityAdvisory ? UiKeys.FormatWarningIntro : UiKeys.SaveDataLossIntro,
+                preview.FormatDisplayName),
+            QuestionButtons.SaveAnywayCancel,
+            CatalogDataLossText.BuildLines(preview.Items));
+    }
+
+    internal static QuestionRequest BuildSaveErrorRequest(Exception failure)
+    {
+        var localization = LocalizationService.Current;
+        return new QuestionRequest(localization.Get(TextKeys.SaveCatalog),
+            localization.Format(TextKeys.FailedToSaveCatalog, CatalogWriteErrorText.Describe(failure)),
+            QuestionButtons.Ok);
+    }
+
     internal static QuestionRequest BuildCatalogOpenErrorRequest(string path, Exception failure)
     {
         var localization = LocalizationService.Current;
@@ -43,6 +64,22 @@ public partial class MainWindow
             DuplicateCatalogEntryIdException duplicate =>
                 localization.Format(TextKeys.CatalogOpenDuplicateEntry, duplicate.EntryId),
             InvalidCatalogPayloadException => localization.Get(TextKeys.CatalogOpenUnsupportedPayload),
+            InvalidHistoricalAscdPathException invalid =>
+                localization.Format(TextKeys.CatalogOpenInvalidHistoricalPath, invalid.EntryPath),
+            DuplicateHistoricalAscdPathException duplicate =>
+                localization.Format(TextKeys.CatalogOpenDuplicateHistoricalPath, duplicate.EntryPath),
+            UnsupportedHistoricalAscdPropertyException unsupported =>
+                localization.Format(TextKeys.CatalogOpenUnsupportedHistoricalProperty, unsupported.PropertyName),
+            InvalidHistoricalAscdParentException parent => localization.Format(
+                TextKeys.CatalogOpenInvalidHistoricalParent, parent.EntryId, parent.ParentId,
+                localization.Get(parent.Reason switch
+                {
+                    InvalidHistoricalAscdParentException.Missing => TextKeys.CatalogOpenHistoricalParentMissing,
+                    InvalidHistoricalAscdParentException.NotContainer => TextKeys.CatalogOpenHistoricalParentNotContainer,
+                    InvalidHistoricalAscdParentException.PathConflict => TextKeys.CatalogOpenHistoricalParentPathConflict,
+                    InvalidHistoricalAscdParentException.Cycle => TextKeys.CatalogOpenHistoricalParentCycle,
+                    _ => TextKeys.CatalogOpenHistoricalParentInvalid
+                })),
             _ => failure.Message
         };
     }
@@ -241,10 +278,18 @@ public partial class MainWindow
                 vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalogPluginReadError, ex.Message);
                 await QuestionDialog.AskAsync(window, BuildCatalogOpenErrorRequest(localPath, ex));
             }
-            catch (Exception ex) when (ex is DuplicateCatalogEntryIdException or InvalidCatalogPayloadException)
+            catch (Exception ex) when (ex is DuplicateCatalogEntryIdException or InvalidCatalogPayloadException
+                or InvalidHistoricalAscdPathException or DuplicateHistoricalAscdPathException
+                or UnsupportedHistoricalAscdPropertyException or InvalidHistoricalAscdParentException)
             {
                 vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalog, DescribeCatalogOpenError(ex));
                 await QuestionDialog.AskAsync(window, BuildCatalogOpenErrorRequest(localPath, ex));
+            }
+            catch (Exception ex) when (ex is DuplicateNativeJsonPropertyException or DuplicateNativeJsonPathException
+                or UnrepresentableNativeJsonPathException)
+            {
+                await QuestionDialog.AskAsync(window, new QuestionRequest(
+                    LocalizationService.Current.Get(TextKeys.OpenCatalog), ex.Message, QuestionButtons.Ok));
             }
             catch (Exception ex)
             {
@@ -301,8 +346,7 @@ public partial class MainWindow
                     vm.GetAllCatalogEntries(),
                     scopeItems,
                     saveAs
-                        ? preview => ConfirmSaveDataLossAsync(window, preview.FormatDisplayName,
-                            CatalogDataLossText.BuildLines(preview.Items))
+                        ? preview => ConfirmSaveDataLossAsync(window, preview)
                         : null,
                     retryElevatedOnAccessDenied: true,
                     selectedFormatId: selectedFormatId,
@@ -344,7 +388,7 @@ public partial class MainWindow
             }
             catch (Exception ex)
             {
-                await ShowSaveErrorAsync(LocalizationService.Current.Format(TextKeys.FailedToSaveCatalog, ex.Message));
+                await QuestionDialog.AskAsync(window, BuildSaveErrorRequest(ex));
                 return false;
             }
         }
@@ -411,15 +455,9 @@ public partial class MainWindow
             }
         }
 
-        private static async Task<bool> ConfirmSaveDataLossAsync(
-            Window owner, string formatDisplayName, IReadOnlyList<string> details)
+        private static async Task<bool> ConfirmSaveDataLossAsync(Window owner, CatalogSavePreview preview)
         {
-            var localization = LocalizationService.Current;
-            var result = await QuestionDialog.AskAsync(owner, new QuestionRequest(
-                localization.Get(UiKeys.SaveDataLoss),
-                localization.Format(UiKeys.SaveDataLossIntro, formatDisplayName),
-                QuestionButtons.SaveAnywayCancel,
-                details));
+            var result = await QuestionDialog.AskAsync(owner, BuildSaveDataLossQuestion(preview));
             return result == QuestionResult.Save;
         }
 
@@ -449,6 +487,7 @@ public partial class MainWindow
             var progress = new Progress<int>(vm.ReportCatalogLoadProgress);
             MainWindowViewModel? reloadedViewModel = null;
             IReadOnlyList<string> importWarnings = [];
+            var nativeJsonPropertyFallbackCount = 0;
             // Import hooks reach plugin storage through the open-catalog state, so the repository and path must
             // be visible before the load callback runs. Update them on the UI thread to keep plugin event
             // handlers, which refresh decorations, off the worker thread.
@@ -459,9 +498,10 @@ public partial class MainWindow
             try
             {
                 reloadedViewModel = await CatalogScopeLifecycle.LoadAndResetForDifferentCatalogAsync(
-                    () => new CatalogLoadService(window.fileFormatManager).LoadAsync(localPath, (payload, importProgress) =>
+                    () => new CatalogLoadService(window.fileFormatManager).LoadWithFormatAsync(localPath, (payload, formatId, importProgress) =>
                     {
-                        var entries = ExtractCatalogEntries(payload);
+                        var entries = ExtractCatalogEntriesForFormat(payload, formatId,
+                            () => nativeJsonPropertyFallbackCount++);
                         var tagDefinitions = ExtractTagDefinitions(payload);
                         var locationDefinitions = CatalogLocationDefinitionRestoreService.Extract(payload);
                         DatabaseGate.InBatch(window.catalogRepository.Collection.Database, () =>
@@ -514,6 +554,14 @@ public partial class MainWindow
                 window.DataContext = reloadedViewModel;
                 reloadedViewModel = null; // Ownership passes to the window.
                 loaded = true;
+                if (nativeJsonPropertyFallbackCount > 0)
+                {
+                    var localization = LocalizationService.Current;
+                    await QuestionDialog.AskAsync(window, new QuestionRequest(
+                        localization.Get(TextKeys.OpenCatalog),
+                        localization.Format(UiKeys.NativeJsonPropertiesImportedAsText, nativeJsonPropertyFallbackCount),
+                        QuestionButtons.Ok));
+                }
             }
             finally
             {
