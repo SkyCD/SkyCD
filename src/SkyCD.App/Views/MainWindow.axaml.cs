@@ -151,6 +151,12 @@ public partial class MainWindow : Window
             return;
         }
 
+        logger.Log(failure.IsWarning ? LogLevel.Warning : LogLevel.Error,
+            "Plugin {PluginId} reported a failure during {Operation}: {ExceptionType}: {Reason} (fingerprint {Fingerprint}).",
+            SecretSanitizer.Sanitize(failure.PluginId), SecretSanitizer.Sanitize(failure.Operation),
+            SecretSanitizer.Sanitize(failure.ExceptionType),
+            failure.Reason is null ? null : SecretSanitizer.Sanitize(failure.Reason), failure.Fingerprint);
+
         Dispatcher.UIThread.Post(() => _ = RunUiActionAsync(async () =>
         {
             await pluginErrorDialogGate.WaitAsync();
