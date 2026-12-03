@@ -6,7 +6,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Scanning;
-using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;
@@ -16,7 +15,6 @@ public partial class LoginDialogViewModel : ObservableObject
     private readonly SftpHostKeyService? hostKeyOverride;
     private IRemoteCatalogConnector? provider;
     private SftpHostKeyService? HostKeys => hostKeyOverride ?? (provider as ISftpHostKeyProvider)?.HostKeys;
-    private RemoteConnectionFields connectionFields;
     private RemoteLocation? location;
     private SftpHostKeyInfo? presentedHostKey;
 
@@ -27,7 +25,6 @@ public partial class LoginDialogViewModel : ObservableObject
     internal LoginDialogViewModel(IRemoteCatalogConnector? provider, SftpHostKeyService? hostKeys = null)
     {
         this.provider = provider;
-        connectionFields = GetConnectionFields();
         hostKeyOverride = hostKeys;
         TlsModeIndex = (int)(provider?.DefaultTlsMode ?? RemoteTlsMode.Off);
     }
@@ -57,44 +54,16 @@ public partial class LoginDialogViewModel : ObservableObject
         string.Equals(provider?.Scheme, "webdav", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(provider?.Scheme, "webdavs", StringComparison.OrdinalIgnoreCase);
 
-    public bool IsAnonymousAvailable => connectionFields.HasFlag(RemoteConnectionFields.AnonymousAuthentication);
-
-    public bool HasPrivateKeyAuthentication => connectionFields.HasFlag(RemoteConnectionFields.PrivateKeyAuthentication);
-
-    public bool HasAccountDomain => connectionFields.HasFlag(RemoteConnectionFields.AccountDomain);
-
-    public bool HasTlsMode => connectionFields.HasFlag(RemoteConnectionFields.TlsMode);
-
-    public bool HasSshHostKeyVerification => connectionFields.HasFlag(RemoteConnectionFields.SshHostKeyVerification);
-
-    public bool UsesSharePath => connectionFields.HasFlag(RemoteConnectionFields.SharePath);
-
-    private RemoteConnectionFields GetConnectionFields()
-    {
-        if (provider is IRemoteConnectionFieldsProvider fieldsProvider)
-        {
-            return fieldsProvider.GetConnectionFields();
-        }
-
-        // Older connectors continue to use the fields previously associated with their schemes.
-        return provider?.Scheme.ToLowerInvariant() switch
-        {
-            "ftp" or "ftps" => RemoteConnectionFields.AnonymousAuthentication | RemoteConnectionFields.TlsMode,
-            "sftp" => RemoteConnectionFields.PrivateKeyAuthentication | RemoteConnectionFields.SshHostKeyVerification,
-            "smb" => RemoteConnectionFields.AccountDomain | RemoteConnectionFields.SharePath,
-            "webdav" or "webdavs" => RemoteConnectionFields.AnonymousAuthentication,
-            _ => RemoteConnectionFields.None,
-        };
-    }
+    public bool IsAnonymousAvailable => IsFtp || IsWebDav;
 
     public bool IsHostKeyTrustAvailable => CanTrustHostKey();
 
-    public bool IsKeyAuthentication => HasPrivateKeyAuthentication && AuthMethodIndex == 1;
+    public bool IsKeyAuthentication => IsSftp && AuthMethodIndex == 1;
 
     public bool IsPasswordAuthentication => !IsKeyAuthentication;
 
     public RemoteAuthMethod AuthMethod =>
-        IsKeyAuthentication ? RemoteAuthMethod.PrivateKey : RemoteAuthMethod.Password;
+        AuthMethodIndex == 1 ? RemoteAuthMethod.PrivateKey : RemoteAuthMethod.Password;
 
     public string[] AuthMethodNames =>
     [
@@ -197,7 +166,7 @@ public partial class LoginDialogViewModel : ObservableObject
             viewModel.Password = password;
         }
 
-        if (viewModel.HasSshHostKeyVerification)
+        if (viewModel.IsSftp)
         {
             viewModel.RefreshHostKeyState();
         }
@@ -208,7 +177,6 @@ public partial class LoginDialogViewModel : ObservableObject
     internal void SetProtocol(IRemoteCatalogConnector? connector)
     {
         provider = connector;
-        connectionFields = GetConnectionFields();
         SetLocation(null);
         TlsModeIndex = (int)(provider?.DefaultTlsMode ?? RemoteTlsMode.Off);
         AuthMethodIndex = 0;
@@ -223,13 +191,6 @@ public partial class LoginDialogViewModel : ObservableObject
         OnPropertyChanged(nameof(IsSmb));
         OnPropertyChanged(nameof(IsSftp));
         OnPropertyChanged(nameof(IsAnonymousAvailable));
-        OnPropertyChanged(nameof(HasPrivateKeyAuthentication));
-        OnPropertyChanged(nameof(HasAccountDomain));
-        OnPropertyChanged(nameof(HasTlsMode));
-        OnPropertyChanged(nameof(HasSshHostKeyVerification));
-        OnPropertyChanged(nameof(UsesSharePath));
-        OnPropertyChanged(nameof(IsKeyAuthentication));
-        OnPropertyChanged(nameof(IsPasswordAuthentication));
         ConfirmCommand.NotifyCanExecuteChanged();
     }
 
@@ -243,7 +204,7 @@ public partial class LoginDialogViewModel : ObservableObject
             presentedHostKey = null;
             HostKeyFingerprint = null;
             SetHostKeyState(SftpHostKeyState.Unknown);
-            if (HasSshHostKeyVerification && value is not null)
+            if (IsSftp && value is not null)
             {
                 RefreshHostKeyState();
             }
@@ -256,7 +217,7 @@ public partial class LoginDialogViewModel : ObservableObject
         DialogAccepted = true;
     }
 
-    private bool CanCheckHostKey() => HasSshHostKeyVerification && HostKeys is not null && location is not null && Port is >= 1 and <= 65535;
+    private bool CanCheckHostKey() => IsSftp && HostKeys is not null && location is not null && Port is >= 1 and <= 65535;
 
     [RelayCommand(CanExecute = nameof(CanCheckHostKey))]
     private async Task CheckHostKeyAsync()
@@ -403,7 +364,7 @@ public partial class LoginDialogViewModel : ObservableObject
     {
         presentedHostKey = null;
         HostKeyFingerprint = null;
-        if (HasSshHostKeyVerification)
+        if (IsSftp)
         {
             RefreshHostKeyState();
         }

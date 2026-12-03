@@ -46,9 +46,9 @@
             </StackPanel>
         </Grid>
         <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-            <TextBlock IsVisible="{Binding !UsesSharePath}"
+            <TextBlock IsVisible="{Binding !IsSmbInternetProtocol}"
                        Text="{i18n:Translate {x:Static i18n:UiKeys.InternetPath}}" />
-            <TextBlock IsVisible="{Binding UsesSharePath}"
+            <TextBlock IsVisible="{Binding IsSmbInternetProtocol}"
                        Text="{i18n:Translate {x:Static i18n:UiKeys.InternetSharePath}}" />
             <Grid>
                 <TextBox Classes="source-field" Text="{Binding InternetPath}"
@@ -64,16 +64,19 @@
             </Grid>
         </StackPanel>
         <Grid>
-            <views:RemoteCredentialsForm DataContext="{Binding InternetCredentials}"
-                                         Tag="InternetCredentials" LostFocus="OnValidationFieldLostFocus"
-                                         AutomationProperties.HelpText="{Binding $parent[views:RemoteConnectionForm].((vm:AddToListDialogViewModel)DataContext).InternetCredentialsValidationMessage}" />
+            <StackPanel Spacing="{DynamicResource SkySpaceSm}"
+                        Tag="InternetCredentials" LostFocus="OnValidationFieldLostFocus"
+                        AutomationProperties.HelpText="{Binding InternetCredentialsValidationMessage}">
+                <views:RemoteCredentialsForm DataContext="{Binding InternetCredentials}" />
+                <ContentControl x:Name="ProtocolFields" IsVisible="{Binding Content, RelativeSource={RelativeSource Self}, Converter={x:Static avaloniaConverters:ObjectConverters.IsNotNull}}" />
+            </StackPanel>
             <Border Classes="validation-callout overlay"
                     IsVisible="{Binding InternetCredentialsValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
                 <TextBlock Classes="validation-message"
                            Text="{Binding InternetCredentialsValidationMessage}" />
             </Border>
         </Grid>
-        <StackPanel Spacing="{DynamicResource SkySpaceXxs}" IsVisible="{Binding !InternetCredentials.HasSshHostKeyVerification}">
+        <StackPanel Spacing="{DynamicResource SkySpaceXxs}" IsVisible="{Binding !InternetCredentials.IsSftp}">
             <Button HorizontalAlignment="Right" Classes="text-action source-field"
                     Content="{i18n:Translate {x:Static i18n:UiKeys.CheckHostKey}}"
                     Command="{Binding CheckInternetConnectionCommand}" />

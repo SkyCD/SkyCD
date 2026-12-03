@@ -12,6 +12,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
@@ -657,38 +658,38 @@ public sealed class AddToListWindowLayoutTests
     }
 
     [AvaloniaFact]
-    public void SelectingProtocolShowsTheFieldsDeclaredByItsConnector()
+    public void SelectingProtocolAddsTheFieldsFromItsConnector()
     {
-        var customConnector = new CustomFieldsConnector();
+        var customConnector = new CustomFormConnector();
         var registry = new RemoteCatalogProviderRegistry([
             RemoteCatalogProviderRegistry.Default.Get("ftp"),
             customConnector,
         ]);
         using var fixture = ShowWindow(AddToListSourceMode.Internet, internetProviders: registry);
         var form = fixture.Root.GetVisualDescendants().OfType<RemoteConnectionForm>().Single();
-        bool ShowsLabel(string key) => form.GetVisualDescendants().OfType<TextBlock>()
-            .Any(label => label.IsEffectivelyVisible && label.Text == LocalizationService.Current.Get(key));
+        var host = form.FindControl<ContentControl>("ProtocolFields")!;
 
         fixture.ViewModel.InternetProtocol = "ftp";
-        Assert.True(ShowsLabel(UiKeys.TlsMode));
-        Assert.False(ShowsLabel(UiKeys.Domain));
+        var ftpFields = Assert.IsType<SkyCD.Plugin.InternetSource.Ftp.Views.FtpConnectionFields>(host.Content);
+        var tls = ftpFields.GetLogicalDescendants().OfType<ComboBox>().Single();
+        tls.SelectedIndex = (int)RemoteTlsMode.Implicit;
+        Assert.Equal(RemoteTlsMode.Implicit, fixture.ViewModel.InternetCredentials.TlsMode);
 
         fixture.ViewModel.InternetProtocol = customConnector.Scheme;
-        Assert.False(ShowsLabel(UiKeys.TlsMode));
-        Assert.True(ShowsLabel(UiKeys.Domain));
-        fixture.ViewModel.InternetCredentials.Domain = "EXAMPLE";
-        Assert.Equal("EXAMPLE", fixture.ViewModel.CreateInternetScanOptions(null).Domain);
+        Assert.Same(customConnector.Form, host.Content);
+        Assert.Same(fixture.ViewModel.InternetCredentials, customConnector.Form.DataContext);
+        Assert.Same(form, fixture.Root.GetVisualDescendants().OfType<RemoteConnectionForm>().Single());
 
         fixture.ViewModel.InternetProtocol = "ftp";
-        Assert.True(ShowsLabel(UiKeys.TlsMode));
-        Assert.False(ShowsLabel(UiKeys.Domain));
-        Assert.Null(fixture.ViewModel.CreateInternetScanOptions(null).Domain);
+        Assert.IsType<SkyCD.Plugin.InternetSource.Ftp.Views.FtpConnectionFields>(host.Content);
+        Assert.NotSame(customConnector.Form, host.Content);
     }
 
-    private sealed class CustomFieldsConnector : IRemoteCatalogConnector, IRemoteConnectionFieldsProvider
+    private sealed class CustomFormConnector : IRemoteCatalogConnector, IRemoteCatalogConnectionFieldsProvider
     {
         private readonly IRemoteCatalogConnector transport = RemoteCatalogProviderRegistry.Default.Get("webdav");
 
+        public TextBlock Form { get; } = new() { Text = "Custom connection settings" };
         public string Scheme => transport.Scheme;
         public int DefaultPort => transport.DefaultPort;
         public RemoteTlsMode DefaultTlsMode => transport.DefaultTlsMode;
@@ -702,7 +703,11 @@ public sealed class AddToListWindowLayoutTests
         public IRemoteCatalogSession Connect(RemoteLocation location, RemoteCredentials credentials, CancellationToken cancellationToken) =>
             transport.Connect(location, credentials, cancellationToken);
 
-        public RemoteConnectionFields GetConnectionFields() => RemoteConnectionFields.AccountDomain;
+        public Control CreateConnectionFields(LoginDialogViewModel context)
+        {
+            Form.DataContext = context;
+            return Form;
+        }
     }
 
     [AvaloniaFact]
@@ -715,8 +720,10 @@ public sealed class AddToListWindowLayoutTests
 
         var path = fixture.Root.GetVisualDescendants().OfType<TextBox>().Single(textBox =>
             AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.InternetPath));
-        var credentials = fixture.Root.GetVisualDescendants().OfType<RemoteCredentialsForm>().Single();
-        var credentialFields = credentials.GetVisualDescendants().OfType<Control>()
+        var connection = fixture.Root.GetVisualDescendants().OfType<RemoteConnectionForm>().Single();
+        var credentials = connection.GetVisualDescendants().OfType<RemoteCredentialsForm>().Single();
+        var protocolFields = connection.FindControl<ContentControl>("ProtocolFields")!;
+        var credentialFields = credentials.GetVisualDescendants().Concat(protocolFields.GetVisualDescendants()).OfType<Control>()
             .Where(control => control is TextBox or ComboBox && control.IsEffectivelyVisible)
             .Select(control => BoundsRelativeTo(control, fixture.Root))
             .OrderBy(bounds => bounds.Top)

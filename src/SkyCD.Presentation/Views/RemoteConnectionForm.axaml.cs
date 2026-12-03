@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -9,9 +10,51 @@ namespace SkyCD.Presentation.Views;
 /// <summary>Reusable connection form for plugins that use the standard remote scan inputs.</summary>
 public partial class RemoteConnectionForm : UserControl
 {
+    private AddToListDialogViewModel? viewModel;
+
     public RemoteConnectionForm()
     {
         InitializeComponent();
+        DataContextChanged += OnDataContextChanged;
+        AttachedToVisualTree += (_, _) => SetViewModel(DataContext as AddToListDialogViewModel);
+        DetachedFromVisualTree += (_, _) => SetViewModel(null);
+    }
+
+    private void OnDataContextChanged(object? sender, EventArgs e)
+    {
+        if (VisualRoot is not null)
+        {
+            SetViewModel(DataContext as AddToListDialogViewModel);
+        }
+    }
+
+    private void SetViewModel(AddToListDialogViewModel? next)
+    {
+        if (ReferenceEquals(viewModel, next))
+        {
+            return;
+        }
+
+        if (viewModel is not null)
+        {
+            viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        }
+
+        viewModel = next;
+        if (viewModel is not null)
+        {
+            viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        }
+
+        ProtocolFields.Content = viewModel?.CreateInternetConnectionFields();
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(AddToListDialogViewModel.InternetProtocol))
+        {
+            ProtocolFields.Content = viewModel?.CreateInternetConnectionFields();
+        }
     }
 
     private void OnValidationFieldLostFocus(object? sender, RoutedEventArgs e)

@@ -520,8 +520,8 @@
       },
       "SkyCD.SDK": {
         "type": "Transitive",
-        "resolved": "3.0.0-alpha.9",
-        "contentHash": "r+SoOMefrVgqJKxku3MR4/yc5DQwy+5TVIvQAjVDcEzLnTHCwC93WL2KgqSo6M+GnBoB9VHdS20JewiV72ybSg=="
+        "resolved": "3.0.0-alpha.7",
+        "contentHash": "1U6GegqVvMiSeFYNuVkc9AuNas342l3KvxQZl81oKeiteAu4NZDZHilQFfBuCvhRiQ0gwX/nd3hwiZkj2hqsNQ=="
       },
       "SmartFormat": {
         "type": "Transitive",
@@ -567,7 +567,7 @@
           "IconPacks.Avalonia": "[2.0.0, )",
           "IconPacks.Avalonia.Lucide": "[2.0.0, )",
           "SkyCD.Formatting": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.9, 3.0.0-alpha.9]",
+          "SkyCD.SDK": "[3.0.0-alpha.7, 3.0.0-alpha.7]",
           "SmartFormat": "[3.6.2, )",
           "YamlDotNet": "[18.1.0, )"
         }

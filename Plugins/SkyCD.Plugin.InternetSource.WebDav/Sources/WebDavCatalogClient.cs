@@ -10,7 +10,6 @@ using SkyCD.Presentation.Operations;
 using global::WebDav;
 
 using SkyCD.Presentation.Scanning;
-using SkyCD.SDK.Capabilities.Sources;
 
 namespace SkyCD.Plugin.InternetSource.WebDav.Sources;
 
@@ -22,7 +21,7 @@ namespace SkyCD.Plugin.InternetSource.WebDav.Sources;
 /// contract and onto the SkyCD exception semantics. One instance serves one scheme:
 /// <c>webdav://</c> (HTTP) or <c>webdavs://</c> (HTTPS).
 /// </summary>
-public sealed class WebDavCatalogConnector : IRemoteCatalogConnector, IRemoteConnectionFieldsProvider
+public sealed class WebDavCatalogConnector : IRemoteCatalogConnector
 {
     private readonly string scheme;
     private readonly int defaultPort;
@@ -44,9 +43,6 @@ public sealed class WebDavCatalogConnector : IRemoteCatalogConnector, IRemoteCon
         this.defaultPort = defaultPort;
         this.handler = handler;
     }
-
-    public RemoteConnectionFields GetConnectionFields() =>
-        RemoteConnectionFields.AnonymousAuthentication;
 
     public string Scheme => scheme;
 
