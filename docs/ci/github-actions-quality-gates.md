@@ -5,7 +5,6 @@ Default CI validates only the v3 solution path (`SkyCD.slnx`) and does not build
 
 ## Workflows
 - `ci`:
-- `changes` job classifies the paths touched by the run (see [Change Detection](#change-detection)).
 - `style` job runs `dotnet format --verify-no-changes`.
 - `build-test` job restores, builds, and tests `SkyCD.slnx` on `ubuntu-latest`, `windows-latest`, and
   `macos-latest`, with at most two OS jobs running at a time (`max-parallel: 2`).
@@ -21,29 +20,24 @@ For `main`, branch protection currently requires only:
 The `Build & Test (...)` checks report the remaining gates but are not individually required.
 
 ## Change Detection
-The `changes` job decides whether the run touches code at all, so documentation and repository
-meta changes do not spend runner minutes on the full gate.
+The `ci` workflow filters runs at the trigger with `paths-ignore`, so documentation-only pushes and
+pull requests never start a run.
 
-- For pull requests it diffs `github.event.pull_request.base.sha` against the checked-out merge
-  commit; for pushes to `main` it diffs `github.event.before` against `github.sha`.
-- The gate is skipped only when every changed file is on the explicit skip list:
-  `docs/**`, the root `AGENTS.md`, `README.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`,
-  `SECURITY.md`, `CHANGELOG.md`, `.gitignore`, `.gitattributes`, `.mailmap`,
+- Ignored paths: `docs/**`, the root `AGENTS.md`, `README.md`, `CONTRIBUTING.md`,
+  `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CHANGELOG.md`, `.gitignore`, `.gitattributes`, `.mailmap`,
   `.github/ISSUE_TEMPLATE/**`, `.github/PULL_REQUEST_TEMPLATE*`, `.github/agents/**`,
   `.github/dependabot.yml` and `.run/**`.
-- Everything else runs the full gate. This includes `LICENSE`, `NOTICE`, plain `.txt` files and
-  markdown outside `docs/`, so license-related edits are always validated. `src/`, `tests/`,
+- Any other changed path runs the full gate. This includes `LICENSE`, `NOTICE`, plain `.txt` files
+  and markdown outside `docs/`, so license-related edits are always validated; `src/`, `tests/`,
   `Plugins/`, `tools/`, `samples/`, project and solution files, workflow changes, `.editorconfig`,
-  `NuGet.Config`, `trivy.yaml`, lock files and assets such as images, `.axaml` and `.resx` files all
-  count as code.
-- Unknown paths are treated as code (fail open), and an unreachable comparison base (for example
-  after a force push) runs the full gate instead of skipping it.
-- `schedule` and `workflow_dispatch` runs always execute the full gate.
+  `NuGet.Config`, `trivy.yaml`, lock files and assets such as images, `.axaml` and `.resx` files also
+  run.
+- `schedule` and `workflow_dispatch` runs are not path-filtered.
 
-`style`, `build-test` and `license-compliance` are gated with a job-level `if`. A skipped job
-reports a success status, so the required `License Compliance` check still resolves on docs-only
-pull requests. This is why the gate lives on jobs instead of the trigger: workflow-level
-`paths`/`paths-ignore` filters leave required checks pending and block the merge.
+Note: GitHub leaves the checks of a path-filtered workflow pending, so a pull request that only
+touches ignored paths reports no `ci` checks. While `License Compliance` is a required check on
+`main`, those pull requests cannot merge until another workflow reports that check or the check is
+removed from the required list.
 
 ## Test Results and Artifacts
 - CI publishes per-OS TRX results under `artifacts/test-results/<os>/`.
