@@ -6,7 +6,7 @@
         "type": "Direct",
         "requested": "[3.0.0-alpha.9, 3.0.0-alpha.9]",
         "resolved": "3.0.0-alpha.9",
-        "contentHash": "RGdgR8UOYiEw3dYmrTrE2W0T7nm6ZzV9WjJSqg+W2sxMKhWAr7drZQHFwJiNYXgdVryJ3abW+nyV3N31pM6TRQ=="
+        "contentHash": "Rk5GzGWOIQ62ity7mPrrFLobArHeubeo3ybjOuYHTiociNgvPrSZShXRVG/x2MlrHwj1gvvgg7XJj+wn//NvoA=="
       },
       "Vanara.PInvoke.Mpr": {
         "type": "Direct",
