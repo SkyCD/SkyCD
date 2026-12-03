@@ -70,6 +70,10 @@
             <ct:ClassicToolbar x:Name="MainToolbar" />
         </ct:ToolbarDockPanel>
 
+        <Border DockPanel.Dock="Top"
+                Height="1"
+                Background="{DynamicResource ThemeBorderLowBrush}" />
+
         <cs:StatusBar x:Name="MainStatusBar"
                       DockPanel.Dock="Bottom"
                       IsVisible="{Binding IsStatusBarShown}"
