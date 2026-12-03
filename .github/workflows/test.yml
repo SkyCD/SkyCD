@@ -56,8 +56,9 @@ jobs:
           printf 'Changed files:\n%s\n' "${changed:-<none>}"
 
           # Documentation, plain text and repository meta files never affect the build, tests
-          # or the dependency license scan.
-          meta_only='^(AGENTS\.md|README\.md|LICENSE|CODE_OF_CONDUCT\.md|CONTRIBUTING\.md|docs/|\.github/ISSUE_TEMPLATE/|\.github/PULL_REQUEST_TEMPLATE|.*\.txt$)'
+          # or the dependency license scan. Markdown only counts as meta by documentation
+          # convention (README and friends), so markdown test fixtures still run the gate.
+          meta_only='^(docs/|\.github/ISSUE_TEMPLATE/|\.github/PULL_REQUEST_TEMPLATE|\.github/agents/|\.github/dependabot\.yml$|\.run/|\.gitattributes$|\.gitignore$|\.mailmap$|(.*/)?(README|CHANGELOG|LICENSE|NOTICE|COPYING|CODE_OF_CONDUCT|CONTRIBUTING|SECURITY|AGENTS)\.(md|txt)$|(.*/)?(LICENSE|NOTICE|COPYING)$|.*\.txt$)'
 
           code=false
           while IFS= read -r file; do
