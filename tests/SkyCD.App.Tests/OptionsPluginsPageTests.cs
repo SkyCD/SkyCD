@@ -125,6 +125,31 @@ public sealed class OptionsPluginsPageTests
     }
 
     [Fact]
+    public async Task ClosingOptionsWhileCatalogLoads_DoesNotShowAFailure()
+    {
+        var pendingLoad = new TaskCompletionSource<PluginCatalogSnapshot>();
+        CancellationToken loadToken = default;
+        var service = new FakeMarketplaceService
+        {
+            Load = token =>
+            {
+                loadToken = token;
+                return pendingLoad.Task;
+            }
+        };
+        var vm = CreateViewModel(service);
+        var load = vm.LoadMarketplaceAsync(forceRefresh: false);
+
+        vm.Dispose();
+        pendingLoad.SetCanceled(loadToken);
+        await load;
+
+        Assert.True(loadToken.IsCancellationRequested);
+        Assert.False(vm.IsMarketplaceLoading);
+        Assert.False(vm.ShowMarketplaceStatusMessage);
+    }
+
+    [Fact]
     public async Task CatalogFailure_ShowsOnlyTheFailureStatusWithoutEmptyStateMessages()
     {
         var service = new FakeMarketplaceService { LoadFailure = new InvalidOperationException("network down") };
@@ -528,12 +553,19 @@ public sealed class OptionsPluginsPageTests
 
         public Exception? LoadFailure { get; set; }
 
+        public Func<CancellationToken, Task<PluginCatalogSnapshot>>? Load { get; set; }
+
         public Func<MarketplaceRelease, Task<PluginInstallResult>>? Install { get; set; }
 
         public Dictionary<string, PluginInstallState> States { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         public Task<PluginCatalogSnapshot> LoadAsync(bool forceRefresh, CancellationToken cancellationToken)
         {
+            if (Load is not null)
+            {
+                return Load(cancellationToken);
+            }
+
             if (LoadFailure is not null)
             {
                 return Task.FromException<PluginCatalogSnapshot>(LoadFailure);

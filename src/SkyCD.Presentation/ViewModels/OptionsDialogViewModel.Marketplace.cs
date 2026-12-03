@@ -230,17 +230,18 @@ public partial class OptionsDialogViewModel
         IsMarketplaceLoading = true;
         MarketplaceStatusMessage = string.Empty;
         marketplaceCatalogIsEmpty = false;
+        using var linkedCancellation = marketplaceLifetime is { } lifetime
+            ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lifetime.Token)
+            : null;
+        var token = linkedCancellation?.Token ?? cancellationToken;
         try
         {
-            var token = marketplaceLifetime is null
-                ? cancellationToken
-                : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, marketplaceLifetime.Token).Token;
             var snapshot = await marketplaceService.LoadAsync(forceRefresh, token);
+            token.ThrowIfCancellationRequested();
             ApplyCatalogSnapshot(snapshot);
             marketplaceLoaded = true;
         }
-        catch (OperationCanceledException) when (marketplaceLifetime?.IsCancellationRequested == true ||
-                                                  cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
         }
         catch (Exception exception)
