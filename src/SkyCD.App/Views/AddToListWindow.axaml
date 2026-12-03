@@ -401,7 +401,7 @@
                                                                 Command="{Binding SyncCommand}"
                                                                 ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AccountSync}}" />
                                                         <Button Content="{i18n:Translate {x:Static i18n:UiKeys.AccountSignOut}}"
-                                                                IsVisible="{Binding ShowManage}"
+                                                                IsVisible="{Binding ShowSignOut}"
                                                                 Command="{Binding SignOutCommand}"
                                                                 ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AccountSignOut}}" />
                                                     </StackPanel>

@@ -67,7 +67,15 @@ public partial class AccountConnectorItemViewModel : ObservableObject
 
     public bool ShowConnect => !IsConnected && !IsConnecting;
 
-    public bool ShowManage => IsConnected;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowSignOut))]
+    [NotifyCanExecuteChangedFor(nameof(SignOutCommand))]
+    private bool allowSignOut = true;
+
+    public bool ShowSignOut => IsConnected && AllowSignOut;
+    public bool CanSignOut => CanManage && AllowSignOut;
+    internal Action? DisconnectFolder { get; set; }
+    internal string? AccountConnectedHere { get; private set; }
 
     public bool ShowSync => IsConnected && ProviderId != "magix";
 
@@ -113,6 +121,7 @@ public partial class AccountConnectorItemViewModel : ObservableObject
                 }
 
                 ApplyStatus(await session.GetStatusAsync(token));
+                AccountConnectedHere = Status?.AccountId;
                 return true;
             }, UiKeys.AccountSignInFailed, cancellationToken);
         }
@@ -130,10 +139,19 @@ public partial class AccountConnectorItemViewModel : ObservableObject
         return true;
     }, UiKeys.AccountSyncFailed);
 
-    [RelayCommand(CanExecute = nameof(CanManage))]
+    [RelayCommand(CanExecute = nameof(CanSignOut))]
     private Task SignOutAsync() => RunAsync(async cancellationToken =>
     {
-        await session.SignOutAsync(cancellationToken);
+        if (DisconnectFolder is { } disconnect)
+        {
+            disconnect();
+        }
+        else
+        {
+            await session.SignOutAsync(cancellationToken);
+        }
+
+        AccountConnectedHere = null;
         ApplyStatus(await session.GetStatusAsync(cancellationToken));
         return true;
     }, UiKeys.AccountSignOutFailed);
@@ -214,7 +232,7 @@ public partial class AccountConnectorItemViewModel : ObservableObject
     partial void OnIsConnectedChanged(bool value)
     {
         OnPropertyChanged(nameof(ShowConnect));
-        OnPropertyChanged(nameof(ShowManage));
+        OnPropertyChanged(nameof(ShowSignOut));
         OnPropertyChanged(nameof(ShowSync));
         OnPropertyChanged(nameof(ShowStatusDetails));
         ConnectCommand.NotifyCanExecuteChanged();

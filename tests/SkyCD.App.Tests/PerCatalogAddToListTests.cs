@@ -17,6 +17,31 @@ namespace SkyCD.App.Tests;
 public class PerCatalogAddToListTests
 {
     [Fact]
+    public async Task MagixKeepsTheNameFieldAndOnlyShowsSignOutForTheLinkedFolder()
+    {
+        var session = new FakeAccountSession(ConnectedStatus() with { ProviderId = "magix", DisplayName = "MAGIX" });
+        using var vm = new AddToListDialogViewModel(accountSessions: [session]);
+        vm.SetAccountFolderDescriptors([new CatalogAccountDescriptor
+        {
+            FolderId = "magix-source",
+            FolderName = "My software",
+            ProviderId = "magix",
+            AccountKey = "default",
+            HasFolderConnection = true
+        }]);
+        vm.SetTargetParent("other-folder", "Other folder");
+        await vm.RefreshAccountsAsync();
+        vm.SelectedInternetSource = Assert.Single(vm.InternetSources, source => source.DisplayName == "MAGIX");
+
+        var connector = Assert.Single(vm.VisibleAccountConnectors);
+        Assert.True(vm.IsNameEntryVisible);
+        Assert.False(connector.ShowSignOut);
+
+        vm.SetTargetParent("magix-source", "My software");
+        Assert.True(connector.ShowSignOut);
+    }
+
+    [Fact]
     public async Task InternetSourcePickerSupportsAccountOnlyAndEmptyRegistries()
     {
         var registry = RemoteCatalogProviderRegistry.ForEnabledProviders([]);

@@ -31,7 +31,7 @@ public partial class MainWindow
     private void TrackAddingDialog(AddingProgressDialogViewModel progressVm) => openAddingDialogs.Add(progressVm);
 
     private async Task AddMagixCatalogAsync(MainWindowViewModel vm, AccountFolderPlan plan, string? parentId,
-        MagixAccountSession session)
+        string mediaName, MagixAccountSession session)
     {
         var traversal = BuildScanTraversalOptions(ScanSourceProfile.Network);
         var progress = new AddingProgressDialogViewModel { CanCancel = true, SourceKind = AddingProgressSourceKind.Internet };
@@ -49,11 +49,20 @@ public partial class MainWindow
                 return;
             }
 
-            var documents = await MagixCatalogEntries.BuildAsync(AccountCatalogBuilder.BuildPlan(status), parentId,
-                session, pluginManager, traversal,
+            var updatedPlan = AccountCatalogBuilder.BuildPlan(status);
+            var existing = vm.GetInternetSource(updatedPlan.FolderId);
+            var folderName = string.IsNullOrWhiteSpace(mediaName) ? existing?.Name : mediaName.Trim();
+            if (!string.IsNullOrWhiteSpace(folderName) &&
+                (!string.IsNullOrWhiteSpace(mediaName) || folderName != "MAGIX — MAGIX Service Center"))
+            {
+                updatedPlan = updatedPlan with { FolderName = folderName };
+            }
+
+            var destination = parentId == updatedPlan.FolderId ? existing?.ParentId : parentId;
+            var documents = await MagixCatalogEntries.BuildAsync(updatedPlan, destination, session, pluginManager, traversal,
                 progress.CancellationToken);
             await vm.AddImportedDocumentsAsync(documents, progress.CancellationToken, progress, traversal);
-            vm.StatusText = LocalizationService.Current.Format(TextKeys.Added, plan.FolderName);
+            vm.StatusText = LocalizationService.Current.Format(TextKeys.Added, updatedPlan.FolderName);
         }
         finally
         {
@@ -249,6 +258,7 @@ public partial class MainWindow
         {
             IsLoadingAccounts = accounts.Count > 0,
             IsLoadingLocations = true,
+            DisconnectAccountFolder = vm.DisconnectInternetSourceAccount,
         };
         dialogVm.SetTargetParent(targetParent.ParentId, targetParent.DisplayName);
         if (droppedSources is { Count: > 0 })
@@ -349,7 +359,7 @@ public partial class MainWindow
             {
                 if (account.Session is MagixAccountSession magix)
                 {
-                    await AddMagixCatalogAsync(vm, account.Plan, targetParentId, magix);
+                    await AddMagixCatalogAsync(vm, account.Plan, targetParentId, dialogVm.MediaName, magix);
                 }
                 else
                 {

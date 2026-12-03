@@ -139,6 +139,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     /// <summary>True when the dialog was given the open catalog's account folders.</summary>
     public bool HasCatalogAccountFilter => catalogAccountFolders is not null;
+    public Action<string>? DisconnectAccountFolder { get; set; }
 
     /// <summary>True when the picked account folder exists but its token is missing.</summary>
     public bool SelectedAccountNeedsSignIn => SelectedAccount is { Status.IsConnected: false };
@@ -259,7 +260,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     public bool ShowAccountNoProducts => ShowAccountPicker && SelectedAccount is { Products.Count: 0 };
 
     /// <summary>Capture sources use their own name field.</summary>
-    public bool IsNameEntryVisible => !IsSourceCapture && !IsMagixSource;
+    public bool IsNameEntryVisible => !IsSourceCapture;
 
     /// <summary>An account folder always lands under the chosen destination.</summary>
     public bool IsDestinationSectionVisible => !IsSourceFromAccount && !IsSourceCapture;
@@ -321,6 +322,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     {
         TargetParentId = string.IsNullOrWhiteSpace(parentId) ? DropDestination.LibraryRootId : parentId;
         TargetParentName = displayName;
+        UpdateAccountSignOutVisibility();
     }
 
     partial void OnTargetParentNameChanged(string? value)
@@ -473,6 +475,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     {
         catalogAccountFolders = folders;
         OnPropertyChanged(nameof(HasCatalogAccountFilter));
+        UpdateAccountSignOutVisibility();
     }
 
     /// <summary>
@@ -573,6 +576,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ShowAccountEmptyState));
         OnPropertyChanged(nameof(ShowAccountPicker));
         OnPropertyChanged(nameof(SelectedAccountNeedsSignIn));
+        UpdateAccountSignOutVisibility();
         RecomputeValidation();
     }
 
@@ -613,6 +617,28 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     /// <summary>A connector signed in, synced or signed out, so the picker follows its new state.</summary>
     private void OnConnectorStatusChanged(object? sender, EventArgs e) => ApplyAccountSnapshots();
+
+    private void UpdateAccountSignOutVisibility()
+    {
+        foreach (var connector in AvailableAccountConnectors.Where(item => item.ProviderId == "magix"))
+        {
+            var accountId = connector.Status?.AccountId;
+            var linked = catalogAccountFolders?.FirstOrDefault(folder => folder.ProviderId == "magix" &&
+                folder.FolderId == TargetParentId && folder.IsConnected && folder.HasFolderConnection &&
+                string.Equals(folder.AccountKey, accountId, StringComparison.OrdinalIgnoreCase));
+            connector.AllowSignOut = accountId is { Length: > 0 } &&
+                (string.Equals(connector.AccountConnectedHere, accountId, StringComparison.OrdinalIgnoreCase) ||
+                 linked is not null);
+            connector.DisconnectFolder = linked is null ? null : () =>
+            {
+                DisconnectAccountFolder?.Invoke(linked.FolderId);
+                catalogAccountFolders = catalogAccountFolders?
+                    .Select(folder => folder.FolderId == linked.FolderId
+                        ? folder with { IsConnected = false, HasFolderConnection = false }
+                        : folder).ToArray();
+            };
+        }
+    }
 
     public ObservableCollection<DroppedSource> DroppedRoots { get; } = [];
 

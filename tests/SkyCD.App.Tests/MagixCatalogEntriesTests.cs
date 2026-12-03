@@ -10,6 +10,7 @@ using SkyCD.Presentation.Accounts;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Scanning;
+using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Accounts;
 using SkyCD.SDK.Capabilities.FileFormats;
 using Xunit;
@@ -66,6 +67,11 @@ public sealed class MagixCatalogEntriesTests
         Assert.Equal("manual.pdf", entries[2].Name);
         Assert.Equal(manual.AbsoluteUri, entries[2].Properties["URL"]);
         Assert.DoesNotContain("Serial number", entries[2].Properties.Keys);
+        const string encrypted = "ciphertext-for-test";
+        entries[0].Properties[InternetSourceRefreshSettings.EncryptedConnectionKey] = encrypted;
+        using var properties = new PropertiesDialogViewModel(entries[0].Id, entries[0].Name, entries[0].IconGlyph,
+            string.Empty, entries[0].Properties);
+        Assert.DoesNotContain(encrypted, properties.InfoProperties.Values);
 
         await using var catalog = new MemoryStream();
         var format = new JsonCatalogPlugin();
@@ -80,6 +86,8 @@ public sealed class MagixCatalogEntriesTests
         var read = await format.ReadAsync(new FileFormatReadRequest { FormatId = "skycd-json", Source = catalog });
         Assert.True(read.Success, read.Error);
         var reopenedEntries = CatalogImportTests.Extract(read.Payload!);
+        Assert.Equal(encrypted, Assert.Single(reopenedEntries, entry => entry.Name == "MAGIX")
+            .Properties[InternetSourceRefreshSettings.EncryptedConnectionKey]);
         Assert.Equal("test-serial", Assert.Single(reopenedEntries, entry => entry.Name == "Example.exe")
             .Properties["Serial number"]);
         Assert.DoesNotContain("Serial number", Assert.Single(reopenedEntries, entry => entry.Name == "manual.pdf")

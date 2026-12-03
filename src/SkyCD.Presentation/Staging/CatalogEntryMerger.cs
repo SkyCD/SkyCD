@@ -90,8 +90,7 @@ public sealed class CatalogEntryMerger
                 var merged = new CatalogDocument
                 {
                     Id = existing.Id,
-                    Name = magix && staged.Type == CatalogDocumentType.Folder &&
-                        existing.Name != "MAGIX — MAGIX Service Center" ? existing.Name : staged.Name,
+                    Name = staged.Name,
                     ParentId = effectiveParentId,
                     Type = staged.Type,
                     Size = staged.Size,

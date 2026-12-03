@@ -68,7 +68,6 @@ public partial class AddToListDialogViewModel
             OnPropertyChanged();
             OnPropertyChanged(nameof(VisibleAccountConnectors));
             OnPropertyChanged(nameof(IsMagixSource));
-            OnPropertyChanged(nameof(IsNameEntryVisible));
             ApplyAccountChoices(accountChoices);
         }
     }

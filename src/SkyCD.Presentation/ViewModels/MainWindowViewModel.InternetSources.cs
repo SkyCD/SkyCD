@@ -21,6 +21,20 @@ public partial class MainWindowViewModel
         !isDisposed && !IsCatalogLoading && FindCatalogDocument(id) is { } document &&
         InternetSourceRefreshSettings.SupportsRefresh(document) ? document : null;
 
+    public void DisconnectInternetSourceAccount(string id)
+    {
+        if (GetInternetSource(id) is not { } folder || !InternetSourceRefreshSettings.IsAccount(folder))
+        {
+            return;
+        }
+
+        folder.Properties[InternetSourceRefreshSettings.EncryptedConnectionKey] = string.Empty;
+        folder.Properties[CatalogAccountReader.ConnectedKey] = false;
+        PersistAccountDocument(folder);
+        MarkCatalogEdited(isUndoRecorded: false);
+        RefreshFeatureContextMenus();
+    }
+
     [RelayCommand]
     private void ToggleInternetSourceRefresh(string id)
     {
@@ -71,7 +85,9 @@ public partial class MainWindowViewModel
             !Equals(folder.Properties.GetValueOrDefault(CatalogAccountReader.ProviderKey),
                 source.Properties.GetValueOrDefault(CatalogAccountReader.ProviderKey)) ||
             !Equals(folder.Properties.GetValueOrDefault(CatalogAccountReader.KeyKey),
-                source.Properties.GetValueOrDefault(CatalogAccountReader.KeyKey)))
+                source.Properties.GetValueOrDefault(CatalogAccountReader.KeyKey)) ||
+            !Equals(folder.Properties.GetValueOrDefault(InternetSourceRefreshSettings.EncryptedConnectionKey),
+                source.Properties.GetValueOrDefault(InternetSourceRefreshSettings.EncryptedConnectionKey)))
         {
             return;
         }

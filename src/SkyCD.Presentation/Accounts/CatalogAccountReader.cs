@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
+using SkyCD.Presentation.Scanning;
 
 namespace SkyCD.Presentation.Accounts;
 
@@ -22,6 +23,7 @@ public sealed record CatalogAccountDescriptor
     public string? DisplayName { get; init; }
 
     public bool IsConnected { get; init; } = true;
+    public bool HasFolderConnection { get; init; }
 
     public DateTimeOffset? LastSyncedUtc { get; init; }
 }
@@ -105,6 +107,8 @@ public static class CatalogAccountReader
                 AccountEmail = emailValue as string,
                 DisplayName = displayNameValue as string,
                 IsConnected = connectedValue is bool connected ? connected : true,
+                HasFolderConnection = properties.GetValueOrDefault(InternetSourceRefreshSettings.EncryptedConnectionKey)
+                    is string { Length: > 0 },
                 LastSyncedUtc = ParseLastSync(lastSyncValue as string),
             };
             result.Add(descriptor);

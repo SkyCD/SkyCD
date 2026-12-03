@@ -23,10 +23,24 @@ internal static class MagixCatalogEntries
     public static async Task<IReadOnlyList<CatalogDocument>> BuildAsync(AccountFolderPlan plan, string? parentId,
         MagixAccountSession session, PluginManager plugins, ScanTraversalOptions traversal, CancellationToken token)
     {
+        var products = await session.GetCatalogProductsAsync(plan.AccountKey, token);
+        var connection = await session.ExportFolderConnectionAsync(plan.AccountKey, token);
+        return BuildWithConnection(plan, parentId, plugins, traversal, products, connection);
+    }
+
+    public static IReadOnlyList<CatalogDocument> BuildWithConnection(AccountFolderPlan plan, string? parentId,
+        PluginManager plugins, ScanTraversalOptions traversal, IReadOnlyDictionary<string, MagixCatalogProduct> products,
+        string? encryptedConnection)
+    {
         var icon = plugins.AvailablePlugins.FirstOrDefault(plugin => plugin.Id == "SkyCD.Plugin.InternetSource.Magix")
             ?.GetIconNearest(32);
-        var products = await session.GetCatalogProductsAsync(plan.AccountKey, token);
-        return Build(plan, parentId, icon, products, traversal);
+        var documents = Build(plan, parentId, icon, products, traversal);
+        if (encryptedConnection is not null)
+        {
+            documents[0].Properties[InternetSourceRefreshSettings.EncryptedConnectionKey] = encryptedConnection;
+        }
+
+        return documents;
     }
 
     internal static IReadOnlyList<CatalogDocument> Build(AccountFolderPlan plan, string? parentId, byte[]? icon,
