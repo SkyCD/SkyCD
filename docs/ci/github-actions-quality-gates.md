@@ -5,6 +5,7 @@ Default CI validates only the v3 solution path (`SkyCD.slnx`) and does not build
 
 ## Workflows
 - `ci`:
+- `changes` job classifies the paths touched by the run (see [Change Detection](#change-detection)).
 - `style` job runs `dotnet format --verify-no-changes`.
 - `build-test` job restores, builds, and tests `SkyCD.slnx` on `ubuntu-latest`, `windows-latest`, and
   `macos-latest`, with at most two OS jobs running at a time (`max-parallel: 2`).
@@ -18,6 +19,25 @@ For `main`, branch protection currently requires only:
 - `License Compliance`
 
 The `Build & Test (...)` checks report the remaining gates but are not individually required.
+
+## Change Detection
+The `changes` job decides whether the run touches code at all, so documentation and repository
+meta changes do not spend runner minutes on the full gate.
+
+- For pull requests it diffs `github.event.pull_request.base.sha` against the checked-out merge
+  commit; for pushes to `main` it diffs `github.event.before` against `github.sha`.
+- Only documentation and repository meta paths skip the gate: `AGENTS.md`, `README.md`, `LICENSE`,
+  `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `docs/**`, `.github/ISSUE_TEMPLATE/**` and
+  `.github/PULL_REQUEST_TEMPLATE*`. Everything else counts as code, so `src/`, `tests/`, `Plugins/`,
+  `tools/`, `samples/`, project and solution files, and workflow changes keep the full gate.
+- Unknown paths are treated as code (fail open), and an unreachable comparison base (for example
+  after a force push) runs the full gate instead of skipping it.
+- `schedule` and `workflow_dispatch` runs always execute the full gate.
+
+`style`, `build-test` and `license-compliance` are gated with a job-level `if`. A skipped job
+reports a success status, so the required `License Compliance` check still resolves on docs-only
+pull requests. This is why the gate lives on jobs instead of the trigger: workflow-level
+`paths`/`paths-ignore` filters leave required checks pending and block the merge.
 
 ## Test Results and Artifacts
 - CI publishes per-OS TRX results under `artifacts/test-results/<os>/`.

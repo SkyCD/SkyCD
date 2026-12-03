@@ -14,8 +14,64 @@ permissions:
 env:
   NuGetPackageSourceCredentials_skycd: Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic
 jobs:
+  changes:
+    name: Detect changed paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.classify.outputs.code }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Classify changed paths
+        id: classify
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+
+          # Scheduled and manual runs always exercise the full gate.
+          if [ "$EVENT_NAME" != "pull_request" ] && [ "$EVENT_NAME" != "push" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            base="$PR_BASE_SHA"
+          else
+            base="$PUSH_BEFORE_SHA"
+          fi
+
+          # Never block a run on a missing base commit (force push, new branch, shallow clone).
+          if ! git fetch --no-tags --depth=1 origin "$base" 2>/dev/null; then
+            echo "::warning::Could not fetch comparison base $base; assuming code changes."
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          changed="$(git diff --name-only "$base" HEAD)"
+          printf 'Changed files:\n%s\n' "${changed:-<none>}"
+
+          # Documentation and repository meta files never affect the build or tests.
+          meta_only='^(AGENTS\.md|README\.md|LICENSE|CODE_OF_CONDUCT\.md|CONTRIBUTING\.md|docs/|\.github/ISSUE_TEMPLATE/|\.github/PULL_REQUEST_TEMPLATE)'
+
+          code=false
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            if ! grep -Eq "$meta_only" <<< "$file"; then
+              code=true
+              break
+            fi
+          done <<< "$changed"
+
+          echo "code=$code" >> "$GITHUB_OUTPUT"
   style:
     name: Style (.NET format)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -41,7 +97,8 @@ jobs:
         run: dotnet format SkyCD.slnx --verify-no-changes --verbosity minimal
   build-test:
     name: Build & Test (${{ matrix.os }})
-    needs: style
+    needs: [changes, style]
+    if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: true
       max-parallel: 10
@@ -85,7 +142,8 @@ jobs:
           path: artifacts/test-results/${{ matrix.os }}/
   license-compliance:
     name: License Compliance
-    needs: style
+    needs: [changes, style]
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -115,7 +173,7 @@ jobs:
   sbom:
     name: CycloneDX SBOM
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    needs: style
+    needs: [changes, style]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
