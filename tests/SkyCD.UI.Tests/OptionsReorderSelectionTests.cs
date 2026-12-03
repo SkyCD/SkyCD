@@ -32,16 +32,20 @@ public sealed class OptionsReorderSelectionTests
         {
             Dispatcher.UIThread.RunJobs();
             var list = FindList(window, vm.DetailsColumns);
-            list.SelectedIndex = 2;
+            list.SelectedIndex = 0;
             var selected = vm.DetailsColumns[2];
-            Assert.Same(selected, vm.SelectedDetailsColumn);
+            Assert.NotSame(selected, vm.SelectedDetailsColumn);
+            var first = vm.DetailsColumns[0];
+            var last = vm.DetailsColumns[^1];
+            Assert.False(FindButton(window, vm.MoveDetailsColumnUpCommand, first).IsEffectivelyEnabled);
+            Assert.False(FindButton(window, vm.MoveDetailsColumnDownCommand, last).IsEffectivelyEnabled);
 
-            Invoke(window, vm.MoveDetailsColumnUpCommand);
+            Invoke(window, vm.MoveDetailsColumnUpCommand, selected);
 
             Assert.Same(selected, vm.DetailsColumns[1]);
             Assert.Same(selected, vm.SelectedDetailsColumn);
             Assert.Same(selected, list.SelectedItem);
-            Invoke(window, vm.MoveDetailsColumnDownCommand);
+            Invoke(window, vm.MoveDetailsColumnDownCommand, selected);
             Assert.Same(selected, vm.DetailsColumns[2]);
             Assert.Same(selected, list.SelectedItem);
         }
@@ -249,9 +253,13 @@ public sealed class OptionsReorderSelectionTests
     private static ListBox FindList(Window window, object items) =>
         Assert.Single(window.GetVisualDescendants().OfType<ListBox>(), list => ReferenceEquals(list.ItemsSource, items));
 
-    private static void Invoke(Window window, ICommand command)
+    private static Button FindButton(Window window, ICommand command, object? parameter) =>
+        Assert.Single(window.GetVisualDescendants().OfType<Button>(),
+            candidate => candidate.Command == command && ReferenceEquals(candidate.CommandParameter, parameter));
+
+    private static void Invoke(Window window, ICommand command, object? parameter = null)
     {
-        var button = Assert.Single(window.GetVisualDescendants().OfType<Button>(), candidate => candidate.Command == command);
+        var button = FindButton(window, command, parameter);
         Assert.True(button.IsEffectivelyEnabled);
         var peer = ControlAutomationPeer.CreatePeerForElement(button);
         Assert.IsAssignableFrom<IInvokeProvider>(peer.GetProvider<IInvokeProvider>()).Invoke();

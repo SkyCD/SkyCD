@@ -68,9 +68,9 @@ public partial class OptionsDialogViewModel
     }
 
     [RelayCommand(CanExecute = nameof(CanRemovePluginRepository))]
-    private void RemovePluginRepository()
+    private void RemovePluginRepository(PluginRepositoryItemViewModel? row)
     {
-        if (SelectedPluginRepository is not { IsBuiltIn: false } candidate)
+        if ((row ?? SelectedPluginRepository) is not { IsBuiltIn: false } candidate)
         {
             return;
         }
@@ -131,9 +131,9 @@ public partial class OptionsDialogViewModel
         }
     }
 
-    private bool CanRemovePluginRepository()
+    private bool CanRemovePluginRepository(PluginRepositoryItemViewModel? row)
     {
-        return SelectedPluginRepository is { IsBuiltIn: false };
+        return (row ?? SelectedPluginRepository) is { IsBuiltIn: false };
     }
 
     partial void OnSelectedPluginRepositoryChanged(PluginRepositoryItemViewModel? value)

@@ -10,6 +10,7 @@ using SkyCD.App.Views;
 using SkyCD.Documents;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
+using SkyCD.UI.Controls.Grids;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -37,26 +38,22 @@ public sealed class OptionsAiMimeListLayoutTests : IDisposable
 
         try
         {
-            var border = window.GetVisualDescendants().OfType<Border>()
-                .Single(control => control.Name == "AiScanExclusionsListBorder");
-            var list = window.GetVisualDescendants().OfType<ListBox>()
-                .Single(control => control.Name == "AiScanExclusionsList");
+            var grid = window.GetVisualDescendants().OfType<SkyGrid>()
+                .Single(control => ReferenceEquals(control.ItemsSource, viewModel.AiScanExclusions));
 
-            // No fixed box: the border takes whatever the page leaves in the star row.
-            Assert.True(double.IsNaN(border.Height));
-            Assert.True(double.IsNaN(list.Height));
-            Assert.Equal(ScrollBarVisibility.Auto, ScrollViewer.GetVerticalScrollBarVisibility(list));
+            Assert.True(double.IsNaN(grid.Height));
+            Assert.Equal(ScrollBarVisibility.Auto, ScrollViewer.GetVerticalScrollBarVisibility(grid));
 
-            var smallHeight = border.Bounds.Height;
+            var smallHeight = grid.Bounds.Height;
             Assert.True(smallHeight > 0);
 
-            var listRow = (Grid)border.Parent!;
+            var listRow = (Grid)grid.Parent!;
             listRow.RowDefinitions[1].Height = new GridLength(listRow.Bounds.Height + 200);
             window.Height += 200;
             Dispatcher.UIThread.RunJobs();
 
-            Assert.True(border.Bounds.Height > smallHeight,
-                $"Expected the MIME list to grow ({smallHeight} -> {border.Bounds.Height}).");
+            Assert.True(grid.Bounds.Height > smallHeight,
+                $"Expected the MIME list to grow ({smallHeight} -> {grid.Bounds.Height}).");
         }
         finally
         {

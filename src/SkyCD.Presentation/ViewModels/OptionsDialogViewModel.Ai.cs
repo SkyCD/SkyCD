@@ -93,14 +93,14 @@ public partial class OptionsDialogViewModel
     }
 
     [RelayCommand(CanExecute = nameof(CanRemoveAiScanExclusion))]
-    private void RemoveAiScanExclusion()
+    private void RemoveAiScanExclusion(AiScanExclusionItemViewModel? row)
     {
-        if (SelectedAiScanExclusion is null)
+        if ((row ?? SelectedAiScanExclusion) is not { } candidate)
         {
             return;
         }
 
-        AiScanExclusions.Remove(SelectedAiScanExclusion);
+        AiScanExclusions.Remove(candidate);
         SelectedAiScanExclusion = AiScanExclusions.FirstOrDefault();
     }
 
@@ -156,8 +156,8 @@ public partial class OptionsDialogViewModel
         OnPropertyChanged(nameof(SettingCategories));
     }
 
-    private bool CanRemoveAiScanExclusion()
+    private bool CanRemoveAiScanExclusion(AiScanExclusionItemViewModel? row)
     {
-        return SelectedAiScanExclusion is not null;
+        return (row ?? SelectedAiScanExclusion) is not null;
     }
 }

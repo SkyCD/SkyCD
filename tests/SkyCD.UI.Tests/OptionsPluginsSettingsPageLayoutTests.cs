@@ -46,19 +46,13 @@ public sealed class OptionsPluginsSettingsPageLayoutTests : IDisposable
         {
             var list = window.GetVisualDescendants().OfType<SkyGrid>()
                 .Single(control => ReferenceEquals(control.ItemsSource, viewModel.PluginRepositories));
-            var buttons = window.GetVisualDescendants().OfType<Button>()
-                .Where(button => ReferenceEquals(button.Command, viewModel.AddPluginRepositoryCommand) ||
-                                 ReferenceEquals(button.Command, viewModel.RemovePluginRepositoryCommand))
-                .ToArray();
-            Assert.Equal(2, buttons.Length);
+            var add = window.GetVisualDescendants().OfType<Button>()
+                .Single(button => ReferenceEquals(button.Command, viewModel.AddPluginRepositoryCommand));
 
             var containerRight = Right(list, window);
-            var actions = buttons[0].GetVisualAncestors().OfType<StackPanel>().First();
+            var actions = add.GetVisualAncestors().OfType<StackPanel>().First();
             Assert.InRange(Math.Abs(Right(actions, window) - containerRight), 0, 1.5);
-            foreach (var button in buttons)
-            {
-                Assert.True(button.Bounds.Width > 0, "Repository list actions must be visible.");
-            }
+            Assert.True(add.Bounds.Width > 0);
 
             Assert.True(list.Bounds.Width > 0, "The repository list must be visible.");
             Assert.True(list.Bounds.Height > 0);
@@ -70,14 +64,16 @@ public sealed class OptionsPluginsSettingsPageLayoutTests : IDisposable
             Assert.False(rows[1].GetVisualDescendants().OfType<TextBox>().Single().IsReadOnly,
                 "User repository rows must stay editable.");
 
-            var remove = buttons.Single(button => button.Content is "-");
-            Assert.False(remove.IsEffectivelyEnabled,
-                "Remove must be disabled while the built-in row is selected.");
+            var builtInRemove = rows[0].GetVisualDescendants().OfType<Button>()
+                .Single(button => ReferenceEquals(button.Command, viewModel.RemovePluginRepositoryCommand));
+            var userRemove = rows[1].GetVisualDescendants().OfType<Button>()
+                .Single(button => ReferenceEquals(button.Command, viewModel.RemovePluginRepositoryCommand));
+            Assert.False(builtInRemove.IsEffectivelyEnabled);
+            Assert.True(userRemove.IsEffectivelyEnabled);
+            Assert.Same(viewModel.PluginRepositories[0], viewModel.SelectedPluginRepository);
 
-            viewModel.SelectedPluginRepository = viewModel.PluginRepositories[1];
-            Dispatcher.UIThread.RunJobs();
-            Assert.True(remove.IsEffectivelyEnabled,
-                "Remove must enable once a user row is selected.");
+            userRemove.Command!.Execute(userRemove.CommandParameter);
+            Assert.True(Assert.Single(viewModel.PluginRepositories).IsBuiltIn);
         }
         finally
         {

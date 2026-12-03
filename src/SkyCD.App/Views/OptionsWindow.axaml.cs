@@ -13,6 +13,7 @@ using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using SkyCD.Presentation.Marketplace;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Ui;
@@ -259,7 +260,9 @@ public partial class OptionsWindow : Window
 
     private void OnCollectionMemberDoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (DataContext is OptionsDialogViewModel { CollectionsPage: { } collections } &&
+        if (e.Source is Visual source &&
+            source.FindAncestorOfType<Button>(includeSelf: true) is null &&
+            DataContext is OptionsDialogViewModel { CollectionsPage: { } collections } &&
             collections.NavigateToSelectedCommand.CanExecute(null))
         {
             collections.NavigateToSelectedCommand.Execute(null);

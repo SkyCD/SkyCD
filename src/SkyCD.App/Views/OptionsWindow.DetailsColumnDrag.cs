@@ -44,7 +44,7 @@ public partial class OptionsWindow
         if (e.Pointer.Type != PointerType.Mouse ||
             e.GetCurrentPoint(DetailsColumnsList).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed ||
             e.Source is not Visual source ||
-            source.FindAncestorOfType<CheckBox>(includeSelf: true) is not null ||
+            source.FindAncestorOfType<Button>(includeSelf: true) is not null ||
             source.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is not DetailsColumnOptionItemViewModel item)
         {
             return;
