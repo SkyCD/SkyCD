@@ -108,12 +108,27 @@ public partial class PropertiesWindow : Window
         }
     }
 
+    private void OnCopyPropertyClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { Tag: string value })
+        {
+            OnCopyTextRequested(value);
+        }
+    }
+
     private async void OnCopyTextRequested(string text)
     {
         var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
         if (clipboard is not null && !string.IsNullOrEmpty(text))
         {
-            await clipboard.SetTextAsync(text);
+            try
+            {
+                await clipboard.SetTextAsync(text);
+            }
+            catch (Exception)
+            {
+                // The clipboard may be owned by another application.
+            }
         }
     }
 

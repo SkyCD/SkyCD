@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
@@ -35,8 +36,8 @@ public class PropertiesWindowDescriptionRowTests
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(scaling, window.RenderScaling);
 
-            var descriptionRow = Assert.Single(list.PropertiesRows.OfType<PropertiesRow>(), row => row.IsDescriptionRow);
-            Assert.Same(list.PropertiesRows[0], descriptionRow);
+            var descriptionRow = Assert.Single(GetRows(list), row => row.IsDescriptionRow);
+            Assert.Same(GetRows(list)[0], descriptionRow);
             Assert.Equal(viewModel.DescriptionHeader, descriptionRow.Key);
             Assert.Equal(description, descriptionRow.Value);
 
@@ -99,16 +100,16 @@ public class PropertiesWindowDescriptionRowTests
         try
         {
             // Opening the dialog without a provider shows no description row or actions.
-            Assert.DoesNotContain(list.PropertiesRows.OfType<PropertiesRow>(), row => row.IsDescriptionRow);
+            Assert.DoesNotContain(GetRows(list), row => row.IsDescriptionRow);
             Assert.Null(viewModel.Description);
 
             viewModel.Description = new DescriptionViewModel(
                 "Stored text from a later read", service: null, "item");
             Dispatcher.UIThread.RunJobs();
 
-            // The control rebuilds from the unchanged dictionary; the row appears once, first, with its value.
-            var descriptionRow = Assert.Single(list.PropertiesRows.OfType<PropertiesRow>(), row => row.IsDescriptionRow);
-            Assert.Same(list.PropertiesRows[0], descriptionRow);
+            // The control rebuilds from the view model’s rows; the row appears once, first, with its value.
+            var descriptionRow = Assert.Single(GetRows(list), row => row.IsDescriptionRow);
+            Assert.Same(GetRows(list)[0], descriptionRow);
             Assert.Equal("Stored text from a later read", descriptionRow.Value);
             Assert.Contains("Stored text from a later read",
                 RowTexts(list, viewModel.DescriptionHeader));
@@ -118,6 +119,9 @@ public class PropertiesWindowDescriptionRowTests
             window.Close();
         }
     }
+
+    private static IReadOnlyList<PropertiesRow> GetRows(PropertiesList list) =>
+        Assert.IsAssignableFrom<IReadOnlyList<PropertiesRow>>(list.Rows);
 
     private static string[] RowTexts(PropertiesList list, string rowHeader)
     {

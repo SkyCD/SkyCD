@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using SkyCD.Documents;
@@ -37,23 +38,48 @@ public sealed class MainWindowPreviewPaneTests
         }
     ];
 
-    [Fact]
-    public void Properties_WithoutPreviewContent_HidesPreviewTab()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("edited comment")]
+    public void Properties_ShowsCapturedFieldsEvenWithoutPreviewContent(string? editedComment)
     {
         using var store = MediaCacheStore.Create();
         SaveMetadataRecord(store, TrackId);
-        using var viewModel = MainWindowViewModel.CreateForInMemoryCatalog(Catalog, mediaCacheStore: store);
+        var track = new CatalogDocument
+        {
+            Id = TrackId,
+            ParentId = MediaRootId,
+            Name = "track.mp3",
+            Type = CatalogDocumentType.File,
+            Size = 64
+        };
+        if (editedComment is not null)
+        {
+            track.Properties["comments"] = editedComment;
+        }
+
+        var catalog = Catalog.Select(document => document.Id == TrackId ? track : document).ToArray();
+        using var viewModel = MainWindowViewModel.CreateForInMemoryCatalog(catalog, mediaCacheStore: store);
         viewModel.SelectedTreeNode = viewModel.TreeNodes.Single(node => node.Key == MediaRootId);
-        viewModel.SelectedBrowserItem = Catalog.Single(document => document.Id == TrackId);
-        EntryPreviewViewModel? requestedPreview = null;
-        viewModel.PropertiesRequested += (_, args) => requestedPreview = args.Dialog.Preview;
+        viewModel.SelectedBrowserItem = track;
+        PropertiesDialogViewModel? requestedDialog = null;
+        viewModel.PropertiesRequested += (_, args) => requestedDialog = args.Dialog;
 
         Assert.True(viewModel.OpenPropertiesCommand.CanExecute(null));
         viewModel.OpenPropertiesCommand.Execute(null);
 
-        using var preview = Assert.IsType<EntryPreviewViewModel>(requestedPreview);
+        using var dialog = Assert.IsType<PropertiesDialogViewModel>(requestedDialog);
+        var preview = Assert.IsType<EntryPreviewViewModel>(dialog.Preview);
         Assert.Equal(MediaPreviewState.Ready, preview.State);
         Assert.False(preview.HasPreview);
+        Assert.True(dialog.HasInfoTab);
+        var field = Assert.Single(preview.Fields);
+        var row = Assert.Single(dialog.InfoRows, row => row.Key.Equals(field.Label, StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(editedComment ?? "captured comment", row.Value);
+        Assert.True(row.IsCopyable);
+        Assert.Equal(field.Hint, row.Hint);
+        var savedProperties = dialog.GetProperties();
+        Assert.Equal(editedComment, savedProperties.GetValueOrDefault("comments"));
     }
 
     [Fact]
