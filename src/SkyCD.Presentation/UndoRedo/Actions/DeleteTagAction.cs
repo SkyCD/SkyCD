@@ -3,9 +3,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Core.UndoRedo;
-using SkyCD.Documents.Repository;
 using SkyCD.Documents;
-using SkyCD.Documents.Collections;
+using SkyCD.Documents.Repository;
+using SkyCD.Presentation.Tags;
 
 namespace SkyCD.Presentation.UndoRedo.Actions
 {
@@ -46,7 +46,7 @@ namespace SkyCD.Presentation.UndoRedo.Actions
 
             foreach (var (entryId, oldTagIds) in _affectedOldTagIds)
             {
-                WriteEntryTags(entryId, oldTagIds);
+                CatalogTagStorage.WriteTagIds(_catalogRepository, entryId, oldTagIds);
             }
 
             return Task.CompletedTask;
@@ -56,7 +56,7 @@ namespace SkyCD.Presentation.UndoRedo.Actions
         {
             foreach (var (entryId, oldTagIds) in _affectedOldTagIds)
             {
-                WriteEntryTags(entryId, oldTagIds
+                CatalogTagStorage.WriteTagIds(_catalogRepository, entryId, oldTagIds
                     .Where(id => !string.Equals(id, _tagId, StringComparison.Ordinal))
                     .ToArray());
             }
@@ -68,32 +68,6 @@ namespace SkyCD.Presentation.UndoRedo.Actions
             }
 
             return Task.CompletedTask;
-        }
-
-        private void WriteEntryTags(string entryId, IReadOnlyList<string> tagIds)
-        {
-            var entry = _catalogRepository.Get(entryId);
-            if (entry is null)
-            {
-                return;
-            }
-
-            _catalogRepository.Save(entryId, new CatalogDocument
-            {
-                Id = entry.Id,
-                Name = entry.Name,
-                ParentId = entry.ParentId,
-                Type = entry.Type,
-                Size = entry.Size,
-                ChildrenCount = entry.ChildrenCount,
-                ContentsState = entry.ContentsState,
-                Status = entry.Status,
-                UnresolvedAscdStatus = entry.UnresolvedAscdStatus,
-                Properties = new PropertiesCollection(entry.Properties)
-                {
-                    ["Tags"] = tagIds.ToList()
-                }
-            });
         }
     }
 }

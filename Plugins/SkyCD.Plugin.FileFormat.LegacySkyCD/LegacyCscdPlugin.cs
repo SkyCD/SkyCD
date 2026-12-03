@@ -7,6 +7,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.Plugin.FileFormat.LegacySkyCD.Export;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 
@@ -84,21 +85,12 @@ public sealed class LegacyCscdPlugin : IFileFormatPluginCapability, IDataLossAwa
                 return new FileFormatWriteResult { Success = false, Error = "Payload must be LegacyCscdCatalog." };
             }
 
-            LegacyCatalogLine.ValidateForWrite(
-                catalog.Entries.Select(entry => (entry.Path, entry.SizeBytes)), cancellationToken);
+            var entries = catalog.Entries.Select(entry => (entry.Path, entry.SizeBytes)).ToArray();
+            LegacyCatalogLine.ValidateForWrite(entries, cancellationToken);
 
             using var compressed = new DeflateStream(request.Target, CompressionMode.Compress, leaveOpen: true);
-            using var writer = new StreamWriter(compressed, Encoding.UTF8, leaveOpen: true);
-            for (var i = 0; i < catalog.Entries.Count; i++)
-            {
-                var entry = catalog.Entries[i];
-                await writer.WriteLineAsync(LegacyCatalogLine.Format(entry.Path, entry.SizeBytes).AsMemory(),
-                    cancellationToken);
-                request.Progress?.Report((int)((i + 1d) / catalog.Entries.Count * 100d));
-            }
-
-            await writer.FlushAsync(cancellationToken);
-            request.Progress?.Report(100);
+            await LegacyCatalogWriter.WriteAllAsync(compressed, entries, request.Progress,
+                cancellationToken);
             return new FileFormatWriteResult { Success = true };
         }
         catch (Exception exception) when (exception is not OperationCanceledException)

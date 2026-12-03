@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Presentation.Operations;
 
 using SkyCD.Presentation.Scanning;
+using Vanara.PInvoke;
 
 namespace SkyCD.Plugin.InternetSource.Smb.Sources;
 
@@ -303,7 +303,13 @@ internal sealed class WindowsSmbNetworkShare : ISmbNetworkShare
         SmbNetworkConnection.IsShareConnected(uncShareRoot);
 }
 
-/// <summary>Raw mpr.dll network-provider calls used by <see cref="WindowsSmbNetworkShare"/>.</summary>
+/// <summary>
+/// Network-provider calls used by <see cref="WindowsSmbNetworkShare"/>, backed by the
+/// Vanara.PInvoke.Mpr bindings instead of local <c>mpr.dll</c> declarations.
+/// </summary>
+// The plugin assembly is platform-neutral, but these bindings are only reached after
+// SmbCatalogConnector's Windows platform guard, so the analyzer cannot infer it.
+#pragma warning disable CA1416
 internal static class SmbNetworkConnection
 {
     /// <summary>Builds the account name the Windows network provider expects: "domain\user".</summary>
@@ -314,19 +320,19 @@ internal static class SmbNetworkConnection
 
     public static int AddConnection(string uncShareRoot, string? domain, string username, string password)
     {
-        var resource = new NETRESOURCE
+        var resource = new Mpr.NETRESOURCE
         {
-            dwType = RESOURCETYPE_DISK,
+            dwType = Mpr.NETRESOURCEType.RESOURCETYPE_DISK,
             lpRemoteName = uncShareRoot,
         };
-        return WNetAddConnection2(ref resource, password, FormatUser(domain, username), 0);
+        return (int)(uint)Mpr.WNetAddConnection2(resource, password, FormatUser(domain, username), 0);
     }
 
     public static void CancelConnection(string uncShareRoot)
     {
         try
         {
-            WNetCancelConnection2(uncShareRoot, 0, true);
+            Mpr.WNetCancelConnection2(uncShareRoot, 0, true);
         }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or IOException)
         {
@@ -337,82 +343,21 @@ internal static class SmbNetworkConnection
     /// <summary>True when the logon session already has this share connected.</summary>
     public static bool IsShareConnected(string uncShareRoot)
     {
-        if (WNetOpenEnum(RESOURCE_CONNECTED, RESOURCETYPE_DISK, 0, IntPtr.Zero, out var handle) != 0)
-        {
-            return false;
-        }
-
         try
         {
-            var buffer = Marshal.AllocHGlobal(BufferSize);
-            try
-            {
-                while (true)
-                {
-                    var count = -1;
-                    var size = BufferSize;
-                    var code = WNetEnumResource(handle, ref count, buffer, ref size);
-                    if (code == ERROR_NO_MORE_ITEMS || code != 0 || count <= 0)
-                    {
-                        return false;
-                    }
-
-                    var stride = Marshal.SizeOf<NETRESOURCE>();
-                    for (var i = 0; i < count; i++)
-                    {
-                        var entry = Marshal.PtrToStructure<NETRESOURCE>(IntPtr.Add(buffer, i * stride));
-                        if (entry.lpRemoteName is not null &&
-                            entry.lpRemoteName.Equals(uncShareRoot, StringComparison.OrdinalIgnoreCase))
-                        {
-                            return true;
-                        }
-                    }
-                }
-            }
-            finally
-            {
-                Marshal.FreeHGlobal(buffer);
-            }
+            return Mpr.WNetEnumResources(
+                    dwScope: Mpr.NETRESOURCEScope.RESOURCE_CONNECTED,
+                    dwType: Mpr.NETRESOURCEType.RESOURCETYPE_DISK)
+                .Any(entry => string.Equals(entry.lpRemoteName, uncShareRoot, StringComparison.OrdinalIgnoreCase));
         }
-        finally
+        catch (Exception ex) when (ex is Win32Exception or IOException or DllNotFoundException or EntryPointNotFoundException)
         {
-            WNetCloseEnum(handle);
+            // The ownership check is best effort: an unavailable provider means no known connection.
+            return false;
         }
     }
-
-    private const int RESOURCETYPE_DISK = 1;
-    private const int RESOURCE_CONNECTED = 1;
-    private const int ERROR_NO_MORE_ITEMS = 259;
-    private const int BufferSize = 64 * 1024;
-
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    private struct NETRESOURCE
-    {
-        public int dwScope;
-        public int dwType;
-        public int dwDisplayType;
-        public int dwUsage;
-        public string? lpLocalName;
-        public string? lpRemoteName;
-        public string? lpComment;
-        public string? lpProvider;
-    }
-
-    [DllImport("mpr.dll", CharSet = CharSet.Unicode)]
-    private static extern int WNetAddConnection2(ref NETRESOURCE netResource, string? password, string? userName, int flags);
-
-    [DllImport("mpr.dll", CharSet = CharSet.Unicode)]
-    private static extern int WNetCancelConnection2(string name, int flags, bool force);
-
-    [DllImport("mpr.dll", CharSet = CharSet.Unicode)]
-    private static extern int WNetOpenEnum(int scope, int type, int usage, IntPtr resources, out IntPtr enumHandle);
-
-    [DllImport("mpr.dll", CharSet = CharSet.Unicode)]
-    private static extern int WNetEnumResource(IntPtr enumHandle, ref int count, IntPtr buffer, ref int bufferSize);
-
-    [DllImport("mpr.dll")]
-    private static extern int WNetCloseEnum(IntPtr enumHandle);
 }
+#pragma warning restore CA1416
 
 /// <summary>
 /// A connected SMB catalog session. Listings come from the Windows redirector through
