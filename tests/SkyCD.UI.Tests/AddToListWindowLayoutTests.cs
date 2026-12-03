@@ -60,7 +60,7 @@ public sealed class AddToListWindowLayoutTests
     ];
 
     private const double WindowWidth = 445.0;
-    private const double WindowHeight = 492.0;
+    private const double WindowHeight = 568.0;
 
     // Width available to the right-hand column after the 8 px margin, the 89 px source column and the 8 px gap.
 
@@ -152,6 +152,23 @@ public sealed class AddToListWindowLayoutTests
         Assert.Equal(WindowHeight, window.Height);
         Assert.Equal(WindowWidth, window.Bounds.Width);
         Assert.Equal(WindowHeight, window.Bounds.Height);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(AddToListSourceMode.Media)]
+    [InlineData(AddToListSourceMode.Folder)]
+    [InlineData(AddToListSourceMode.Internet)]
+    [InlineData(AddToListSourceMode.TitleOnly)]
+    [InlineData(AddToListSourceMode.FromAccount)]
+    [InlineData(AddToListSourceMode.CaptureSource)]
+    public void StandardSourceFormFitsWithoutScrolling(AddToListSourceMode mode)
+    {
+        using var fixture = ShowWindow(mode);
+        var viewer = fixture.Window.FindControl<ScrollViewer>("SourceFieldsScrollViewer")!;
+        var scrollBars = viewer.GetVisualDescendants().OfType<ScrollBar>();
+        Assert.True(viewer.Extent.Height <= viewer.Viewport.Height + 1,
+            $"{mode}: content height {viewer.Extent.Height} exceeds viewport {viewer.Viewport.Height}.");
+        Assert.DoesNotContain(scrollBars, bar => bar.Orientation == Orientation.Vertical && bar.IsEffectivelyVisible);
     }
 
     [AvaloniaFact]
@@ -369,58 +386,55 @@ public sealed class AddToListWindowLayoutTests
     }
 
     [AvaloniaFact]
-    public void InlineValidationMessage_RendersUnderTheInvalidField()
+    public void ValidationCallout_AppearsAboveHostWithoutMovingFields()
     {
-        // Issue #1313: the missing host error used to sit in a footer under the destination radios.
         using var fixture = ShowWindow(AddToListSourceMode.Internet);
         var host = fixture.Window.GetVisualDescendants().OfType<TextBox>().Single(textBox =>
             AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.InternetHost));
-        var message = fixture.Window.FindControl<TextBlock>("InternetAddressValidationText")!;
         var port = fixture.Window.GetVisualDescendants().OfType<TextBox>().Single(textBox =>
             AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.Port));
+        var path = fixture.Window.GetVisualDescendants().OfType<TextBox>().Single(textBox =>
+            AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.InternetPath));
+        var message = fixture.Window.FindControl<TextBlock>("InternetAddressValidationText")!;
         var ok = FindButton(fixture.Root, UiKeys.Ok);
+        var hostBounds = BoundsRelativeTo(host, fixture.Root);
         var portBounds = BoundsRelativeTo(port, fixture.Root);
-        var initialHostBounds = BoundsRelativeTo(host, fixture.Root);
-        Assert.Equal(initialHostBounds.Top, portBounds.Top, 1);
-        Assert.True(initialHostBounds.Right < portBounds.Left);
-
-        Assert.True(message.IsVisible);
+        var pathBounds = BoundsRelativeTo(path, fixture.Root);
+        Assert.Equal(hostBounds.Top, portBounds.Top, 1);
+        Assert.True(hostBounds.Right < portBounds.Left);
+        Assert.False(message.IsEffectivelyVisible);
         Assert.DoesNotContain("invalid", host.Classes);
-        Assert.True(string.IsNullOrEmpty(message.Text));
-        var emptyBounds = BoundsRelativeTo(message, fixture.Root);
-        Assert.True(emptyBounds.Height > 0);
 
         Assert.True(host.Focus());
         Assert.True(ok.Focus());
         Dispatcher.UIThread.RunJobs();
+        fixture.Window.UpdateLayout();
 
         Assert.Equal(LocalizationService.Current.Get(TextKeys.AddressIsRequiredForInternetSource), message.Text);
+        Assert.True(message.IsEffectivelyVisible);
         Assert.Contains("invalid", host.Classes);
         Assert.Equal(Assert.IsAssignableFrom<ISolidColorBrush>(message.Foreground).Color,
             Assert.IsAssignableFrom<ISolidColorBrush>(host.BorderBrush).Color);
-        Assert.Equal(emptyBounds, BoundsRelativeTo(message, fixture.Root));
-        Assert.Equal(portBounds, BoundsRelativeTo(port, fixture.Root));
-
-        var hostBounds = BoundsRelativeTo(host, fixture.Root);
         var messageBounds = BoundsRelativeTo(message, fixture.Root);
-        var okBounds = BoundsRelativeTo(ok, fixture.Root);
-
-        Assert.Equal(hostBounds.Left, messageBounds.Left, 1);
-        Assert.True(messageBounds.Top >= hostBounds.Bottom - 0.5,
-            $"the message at {messageBounds.Top} must sit below its field ending at {hostBounds.Bottom}.");
-        Assert.True(messageBounds.Bottom <= okBounds.Top + 0.5,
-            "the inline message must stay above the actions.");
+        var calloutBounds = BoundsRelativeTo(Assert.IsType<Border>(message.Parent), fixture.Root);
+        Assert.Equal(4, hostBounds.Top - calloutBounds.Bottom, 1);
+        Assert.True(messageBounds.Left >= hostBounds.Left);
+        Assert.True(messageBounds.Right <= hostBounds.Right);
+        Assert.Equal(hostBounds, BoundsRelativeTo(host, fixture.Root));
+        Assert.Equal(portBounds, BoundsRelativeTo(port, fixture.Root));
+        Assert.Equal(pathBounds, BoundsRelativeTo(path, fixture.Root));
 
         Assert.True(host.Focus());
         fixture.ViewModel.InternetHost = "example.com";
         Dispatcher.UIThread.RunJobs();
-        Assert.False(string.IsNullOrEmpty(message.Text));
+        Assert.True(message.IsEffectivelyVisible);
         Assert.True(ok.Focus());
         Dispatcher.UIThread.RunJobs();
-        Assert.True(string.IsNullOrEmpty(message.Text));
+        fixture.Window.UpdateLayout();
+
+        Assert.False(message.IsEffectivelyVisible);
         Assert.DoesNotContain("invalid", host.Classes);
-        Assert.Equal(emptyBounds, BoundsRelativeTo(message, fixture.Root));
-        Assert.Equal(portBounds, BoundsRelativeTo(port, fixture.Root));
+        Assert.Equal(pathBounds, BoundsRelativeTo(path, fixture.Root));
     }
 
     [AvaloniaFact]
@@ -638,6 +652,38 @@ public sealed class AddToListWindowLayoutTests
             text.IsEffectivelyVisible && text.Text == LocalizationService.Current.Get(UiKeys.InternetHost));
         Assert.Equal(8, BoundsRelativeTo(hostLabel, fixture.Root).Top -
             BoundsRelativeTo(combo, fixture.Root).Bottom, 1);
+    }
+
+    [AvaloniaFact]
+    public void FtpFieldsAndCheckUseEqualHeightsAndVerticalGaps()
+    {
+        using var fixture = ShowWindow(AddToListSourceMode.Internet);
+        fixture.ViewModel.InternetProtocol = "ftp";
+        fixture.ViewModel.InternetCredentials.UseAnonymous = false;
+        fixture.Window.UpdateLayout();
+
+        var path = fixture.Root.GetVisualDescendants().OfType<TextBox>().Single(textBox =>
+            AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.InternetPath));
+        var credentials = fixture.Root.GetVisualDescendants().OfType<RemoteCredentialsForm>().Single();
+        var credentialFields = credentials.GetVisualDescendants().OfType<Control>()
+            .Where(control => control is TextBox or ComboBox && control.IsEffectivelyVisible)
+            .Select(control => BoundsRelativeTo(control, fixture.Root))
+            .OrderBy(bounds => bounds.Top)
+            .ToArray();
+        Assert.Equal(4, credentialFields.Length);
+
+        var check = fixture.Root.GetVisualDescendants().OfType<Button>().Single(button =>
+            button.IsEffectivelyVisible && Equals(button.Content, LocalizationService.Current.Get(UiKeys.CheckHostKey)));
+        var rows = new[] { BoundsRelativeTo(path, fixture.Root) }
+            .Concat(credentialFields)
+            .Append(BoundsRelativeTo(check, fixture.Root))
+            .ToArray();
+
+        Assert.All(rows, row => Assert.Equal(26, row.Height, 1));
+        foreach (var (previous, next) in rows.Zip(rows.Skip(1)))
+        {
+            Assert.Equal(8, next.Top - previous.Bottom, 1);
+        }
     }
 
     private static double IconInset(PackIconControl icon, Control container) =>
