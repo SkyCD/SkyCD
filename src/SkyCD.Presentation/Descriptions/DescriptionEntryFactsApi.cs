@@ -50,10 +50,7 @@ public sealed class DescriptionEntryFactsApi(OpenCatalogState catalogState, Mime
         AddBaseFacts(entry, facts, extension, mimeType);
         foreach (var property in entry.Properties)
         {
-            if (!property.Key.Equals(FileMimeTypeResolver.PropertyKey, StringComparison.OrdinalIgnoreCase))
-            {
-                AddFact(facts, property.Key, property.Value?.ToString());
-            }
+            AddFact(facts, property.Key, property.Value?.ToString());
         }
 
         AddMediaFacts(entry, catalog, repository.Collection?.Database, facts);
@@ -78,7 +75,7 @@ public sealed class DescriptionEntryFactsApi(OpenCatalogState catalogState, Mime
         AddFact(facts, "FileName", entry.Name);
         AddFact(facts, "File", entry.Name);
         AddFact(facts, "Extension", extension.Length == 0 ? string.Empty : extension.ToLowerInvariant());
-        AddFact(facts, "MimeType", mimeType);
+        AddFact(facts, FileMimeTypeResolver.PropertyKey, mimeType);
         AddFact(facts, "SizeBytes", entry.Size.ToString(CultureInfo.InvariantCulture));
         AddFact(facts, "Size", SizeFormatting.FormatBytesInvariant(entry.Size));
         if (entry.Properties.TryGetValue(SourcePathKey, out var path) && path?.ToString() is { Length: > 0 } fullName)

@@ -817,7 +817,7 @@ public sealed class AiDescriptionTests : IDisposable
 
         Assert.Equal(expected ?? string.Empty, facts!.MimeType);
         var saved = stack.Catalog.Get(entry.Id)!;
-        Assert.Equal(expected is not null, saved.Properties.TryGetValue("skycd.mime_type", out var mimeType));
+        Assert.Equal(expected is not null, saved.Properties.TryGetValue("MimeType", out var mimeType));
         Assert.Equal(expected, mimeType);
         Assert.Equal("Existing title", saved.Properties["Title"]);
         if (contentType is not null)
