@@ -92,9 +92,10 @@ failures fail with exit code 3.
 
 ## MAGIX Service Center
 
-In the desktop app, choose **Add to list → From Internet → MAGIX** and connect.
-SkyCD opens an isolated Microsoft Edge session on Windows or Google Chrome
-session on macOS and Linux. Sign in and complete any CAPTCHA in that window.
+Install and enable a Web Browser plugin version with cookie-session support,
+then enable MAGIX. In the desktop app, choose **Add to list → From Internet →
+MAGIX** and connect. Sign in and complete any CAPTCHA in the isolated
+Web Browser popup.
 The browser closes when SkyCD has read the registered product names.
 
 The MAGIX source uses the existing Internet source refresh settings. After

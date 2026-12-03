@@ -1,4 +1,3 @@
-using Microsoft.Playwright;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.InternetSource.Magix.Sources;
 using SkyCD.SDK.Capabilities.Accounts;
@@ -15,29 +14,16 @@ public sealed class MagixAccountSession : IAccountSession
         await Gate.WaitAsync(cancellationToken);
         try
         {
-            var (cookies, fingerprint) = await MagixServiceCenter.ConnectAsync(cancellationToken);
-            var (names, state) = await MagixHttpRefresh.ReadAsync(cookies, cancellationToken);
-            if (names is null)
+            if (await MagixServiceCenter.ConnectAsync(cancellationToken) is not { } signedIn)
             {
                 return new AccountConnectionResult { Success = false, Error = "MAGIX sign-in is required." };
             }
 
             var previous = await MagixSnapshotStore.ReadAsync(cancellationToken);
-            var id = previous?.AccountFingerprint == fingerprint ? previous.AccountId : Guid.NewGuid().ToString("N");
-            await MagixSnapshotStore.SaveAsync(new MagixSnapshot(id, fingerprint, state, DateTimeOffset.UtcNow, names),
-                cancellationToken);
+            var id = previous?.AccountFingerprint == signedIn.Fingerprint ? previous.AccountId : Guid.NewGuid().ToString("N");
+            await MagixSnapshotStore.SaveAsync(new MagixSnapshot(id, signedIn.Fingerprint, signedIn.State,
+                DateTimeOffset.UtcNow, signedIn.Names), cancellationToken);
             return new AccountConnectionResult { Success = true, AccountId = id };
-        }
-        catch (PlaywrightException)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            return new AccountConnectionResult
-            {
-                Success = false,
-                Error = OperatingSystem.IsWindows()
-                    ? "Could not complete MAGIX sign-in in Microsoft Edge."
-                    : "Could not complete MAGIX sign-in in Google Chrome."
-            };
         }
         finally
         {

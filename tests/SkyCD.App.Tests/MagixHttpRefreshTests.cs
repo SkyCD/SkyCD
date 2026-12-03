@@ -1,4 +1,5 @@
 using System.IO;
+using System.Net;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -37,7 +38,7 @@ public sealed class MagixHttpRefreshTests
     public async Task UnrelatedCookiesCannotBeReused()
     {
         var stored = MagixHttpRefresh.SaveCookies(
-            [new("session", "secret", "unrelated.invalid", "/", -1, true, true)]);
+            [new Cookie("session", "secret", "/", "unrelated.invalid")]);
 
         var result = await MagixHttpRefresh.ReadAsync(stored, CancellationToken.None);
 

@@ -1,4 +1,7 @@
 using System.Net;
+using System.Net.Mail;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using AngleSharp.Html.Parser;
 using SkyCD.Plugin.InternetSource.Magix.Exceptions;
@@ -10,15 +13,20 @@ internal static class MagixHttpRefresh
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     internal static readonly Uri ProductsUri = new(MagixServiceCenter.Portal + "myproducts");
 
-    internal sealed record SessionCookie(string Name, string Value, string Domain, string Path, double Expires,
+    private sealed record SessionCookie(string Name, string Value, string Domain, string Path, double Expires,
         bool Secure, bool HttpOnly);
 
     private sealed record CookieState(SessionCookie[] Cookies);
 
-    public static string SaveCookies(IEnumerable<SessionCookie> cookies) =>
+    private static string SaveCookies(IEnumerable<SessionCookie> cookies) =>
         JsonSerializer.Serialize(new CookieState(cookies.Where(IsMagixCookie).ToArray()), JsonOptions);
 
-    public static async Task<(string[]? Names, string? State)> ReadAsync(string state, CancellationToken cancellationToken)
+    public static string SaveCookies(IEnumerable<Cookie> cookies) =>
+        SaveCookies(cookies.Select(cookie => new SessionCookie(cookie.Name, cookie.Value, cookie.Domain, cookie.Path,
+            cookie.Expires == DateTime.MinValue ? -1 : new DateTimeOffset(cookie.Expires.ToUniversalTime()).ToUnixTimeSeconds(),
+            cookie.Secure, cookie.HttpOnly)));
+
+    private static CookieContainer RestoreCookies(string state)
     {
         var cookies = new CookieContainer();
         foreach (var saved in JsonSerializer.Deserialize<CookieState>(state, JsonOptions)?.Cookies ?? [])
@@ -48,22 +56,30 @@ internal static class MagixHttpRefresh
             }
         }
 
+        return cookies;
+    }
+
+    private static HttpClient CreateClient(CookieContainer cookies) =>
+        new(new HttpClientHandler
+        {
+            AllowAutoRedirect = false,
+            CookieContainer = cookies,
+            AutomaticDecompression = DecompressionMethods.All
+        })
+        {
+            Timeout = TimeSpan.FromSeconds(30),
+            MaxResponseContentBufferSize = 4 * 1024 * 1024
+        };
+
+    public static async Task<(string[]? Names, string? State)> ReadAsync(string state, CancellationToken cancellationToken)
+    {
+        var cookies = RestoreCookies(state);
         if (cookies.GetCookies(ProductsUri).Count == 0)
         {
             return (null, null);
         }
 
-        using var handler = new HttpClientHandler
-        {
-            AllowAutoRedirect = false,
-            CookieContainer = cookies,
-            AutomaticDecompression = DecompressionMethods.All
-        };
-        using var client = new HttpClient(handler)
-        {
-            Timeout = TimeSpan.FromSeconds(30),
-            MaxResponseContentBufferSize = 4 * 1024 * 1024
-        };
+        using var client = CreateClient(cookies);
         try
         {
             using var response = await client.GetAsync(ProductsUri, cancellationToken);
@@ -84,10 +100,7 @@ internal static class MagixHttpRefresh
                 return (null, null);
             }
 
-            return (names, SaveCookies(cookies.GetCookies(ProductsUri).Select(cookie => new SessionCookie(
-                cookie.Name, cookie.Value, cookie.Domain, cookie.Path,
-                cookie.Expires == DateTime.MinValue ? -1 : new DateTimeOffset(cookie.Expires.ToUniversalTime()).ToUnixTimeSeconds(),
-                cookie.Secure, cookie.HttpOnly))));
+            return (names, SaveCookies(cookies.GetCookies(ProductsUri)));
         }
         catch (HttpRequestException)
         {
@@ -97,6 +110,28 @@ internal static class MagixHttpRefresh
         {
             throw new MagixServiceCenterException();
         }
+    }
+
+    public static async Task<string> ReadFingerprintAsync(string state, CancellationToken cancellationToken)
+    {
+        using var client = CreateClient(RestoreCookies(state));
+        using var response = await client.GetAsync(new Uri(MagixServiceCenter.Portal + "userdata"), cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new MagixServiceCenterException();
+        }
+
+        using var html = await response.Content.ReadAsStreamAsync(cancellationToken);
+        using var document = await new HtmlParser().ParseDocumentAsync(html, cancellationToken);
+        var address = document.QuerySelectorAll("td.responsiveCell > b")
+            .FirstOrDefault(label => label.TextContent.Trim() == "Email address:")?
+            .ParentElement?.NextElementSibling?.TextContent.Trim();
+        if (!MailAddress.TryCreate(address, out var account))
+        {
+            throw new MagixServiceCenterException();
+        }
+
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(account.Address.ToUpperInvariant())));
     }
 
     internal static async Task<string[]?> ReadProductNamesAsync(Stream html, CancellationToken cancellationToken)

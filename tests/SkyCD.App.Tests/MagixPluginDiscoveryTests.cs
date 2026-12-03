@@ -14,6 +14,7 @@ public sealed class MagixPluginDiscoveryTests
         var plugin = new DiscoveredPluginFactory().BuildFromAssembly(typeof(MagixAccountSession).Assembly);
 
         Assert.Equal("SkyCD.Plugin.InternetSource.Magix", plugin.Id);
+        Assert.Equal("SkyCD.Plugin.WebBrowser", Assert.Single(plugin.RequiredPluginIds));
         Assert.IsType<MagixAccountSession>(Assert.Single(plugin.Capabilities.OfType<IAccountSession>()));
     }
 }
