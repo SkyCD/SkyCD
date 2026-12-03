@@ -173,6 +173,12 @@ public sealed class LocationApiAdapter : ILocationApi, ILocationEditBatch, ILoca
             var location = RequireService().GetLocation(locationId);
             return location.IsGeographic
                 ? new LocationGeography(location.Address, location.Latitude, location.Longitude)
+                {
+                    CountryCode = location.CountryCode,
+                    City = location.City,
+                    Floor = location.Floor,
+                    Unit = location.Unit
+                }
                 : null;
         }
         catch (LocationNotFoundException exception)
@@ -196,6 +202,10 @@ public sealed class LocationApiAdapter : ILocationApi, ILocationEditBatch, ILoca
             var location = locations.GetLocation(locationId);
             location.IsGeographic = geography is not null;
             location.Address = geography?.Address;
+            location.CountryCode = geography?.CountryCode;
+            location.City = geography?.City;
+            location.Floor = geography?.Floor;
+            location.Unit = geography?.Unit;
             location.Latitude = geography?.Latitude;
             location.Longitude = geography?.Longitude;
             locations.SaveLocation(location);

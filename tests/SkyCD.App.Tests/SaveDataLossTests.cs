@@ -158,7 +158,8 @@ public sealed class SaveDataLossTests
             new()
             {
                 Id = "archive", Name = "Archive", IsGeographic = true,
-                Address = "Vilnius, Lithuania", Latitude = 54.6872, Longitude = 25.2797
+                Address = "Gedimino pr. 9", CountryCode = "LT", City = "Vilnius", Floor = "2", Unit = "B",
+                Latitude = 54.6872, Longitude = 25.2797
             },
             new() { Id = "office", Name = "Office", IsGeographic = true, Address = "Kaunas, Lithuania" }
         ];
@@ -205,7 +206,13 @@ public sealed class SaveDataLossTests
         using var api = new LocationApiAdapter(state);
         Assert.Equal(3, api.GetLocations().Count);
         Assert.Null(api.GetGeography("shelf"));
-        Assert.Equal(new SkyCD.UI.Configuration.LocationGeography("Vilnius, Lithuania", 54.6872, 25.2797),
+        Assert.Equal(new SkyCD.UI.Configuration.LocationGeography("Gedimino pr. 9", 54.6872, 25.2797)
+        {
+            CountryCode = "LT",
+            City = "Vilnius",
+            Floor = "2",
+            Unit = "B"
+        },
             api.GetGeography("archive"));
         Assert.Equal(new SkyCD.UI.Configuration.LocationGeography("Kaunas, Lithuania", null, null),
             api.GetGeography("office"));

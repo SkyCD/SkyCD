@@ -3,51 +3,84 @@
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
         xmlns:models="clr-namespace:SkyCD.Plugin.Feature.Locations.Models"
         x:Class="SkyCD.Plugin.Feature.Locations.Views.LocationEditorWindow"
-        Width="480"
-        SizeToContent="Height"
-        CanResize="False"
-        ShowInTaskbar="False"
-        WindowStartupLocation="CenterOwner">
-    <StackPanel Margin="{DynamicResource SkyInsetLg}" Spacing="{DynamicResource SkySpaceSm}">
-        <Label Target="{Binding #NameInput}"
-               Content="{i18n:Translate {x:Static models:LocationsKeys.LocationName}}" />
-        <TextBox x:Name="NameInput" />
-        <CheckBox x:Name="GeographicInput"
-                  Content="{i18n:Translate {x:Static models:LocationsKeys.Geographic}}" />
-        <StackPanel x:Name="GeographicFields" Spacing="{DynamicResource SkySpaceSm}" IsVisible="False">
-            <Label Target="{Binding #AddressInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Address}}" />
-            <TextBox x:Name="AddressInput" />
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                <StackPanel>
-                    <Label Target="{Binding #LatitudeInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Latitude}}" />
-                    <TextBox x:Name="LatitudeInput" />
-                </StackPanel>
-                <StackPanel Grid.Column="1">
-                    <Label Target="{Binding #LongitudeInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Longitude}}" />
-                    <TextBox x:Name="LongitudeInput" />
-                </StackPanel>
-            </Grid>
-            <TextBlock x:Name="MapStatus" Classes="caption" TextWrapping="Wrap" />
-            <StackPanel x:Name="MapPanel" Spacing="{DynamicResource SkySpaceXs}" IsVisible="False">
-                <Viewbox Stretch="Uniform" HorizontalAlignment="Left">
-                    <Canvas Width="360" Height="180" ClipToBounds="True">
-                        <Image x:Name="MapImage" Width="360" Height="180" />
-                        <Ellipse x:Name="MapMarker" Width="12" Height="12"
-                                 Fill="{DynamicResource ThemeAccentBrush}"
-                                 Stroke="{DynamicResource ThemeForegroundBrush}" StrokeThickness="2" />
-                    </Canvas>
-                </Viewbox>
-                <TextBlock Classes="caption" Text="{i18n:Translate {x:Static models:LocationsKeys.MapAttribution}}" />
+        Width="800" Height="640" CanResize="False" Classes="compact"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <Grid RowDefinitions="*,Auto" Margin="{DynamicResource SkyInsetLg}" RowSpacing="{DynamicResource SkySpaceSm}">
+        <ScrollViewer>
+            <StackPanel Spacing="{DynamicResource SkySpaceSm}">
+                <Label Target="{Binding #NameInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.LocationName}}" />
+                <TextBox x:Name="NameInput" />
+                <CheckBox x:Name="GeographicInput" Content="{i18n:Translate {x:Static models:LocationsKeys.Geographic}}" />
+                <Grid x:Name="GeographicFields" ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceLg}">
+                    <StackPanel Spacing="{DynamicResource SkySpaceXs}">
+                        <Label Target="{Binding #CountryInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Country}}" />
+                        <ComboBox x:Name="CountryInput" HorizontalAlignment="Stretch" />
+                        <Label Target="{Binding #CityInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.City}}" />
+                        <AutoCompleteBox x:Name="CityInput" />
+                        <Label Target="{Binding #AddressInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Address}}" />
+                        <TextBox x:Name="AddressInput" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
+                            <StackPanel>
+                                <Label Target="{Binding #FloorInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Floor}}" />
+                                <TextBox x:Name="FloorInput" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <Label Target="{Binding #UnitInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Unit}}" />
+                                <TextBox x:Name="UnitInput" />
+                            </StackPanel>
+                        </Grid>
+                        <Button x:Name="SearchButton" Click="OnSearchClicked"
+                                Content="{i18n:Translate {x:Static models:LocationsKeys.FindAddress}}" ToolTip.Tip="{i18n:Translate {x:Static models:LocationsKeys.LookupHelp}}" />
+                        <Label Target="{Binding #SearchResults}" Content="{i18n:Translate {x:Static models:LocationsKeys.AddressMatches}}" />
+                        <ComboBox x:Name="SearchResults" HorizontalAlignment="Stretch" IsEnabled="False"
+                                  SelectionChanged="OnSearchResultSelected" />
+                        <TextBlock x:Name="SearchStatus" Classes="caption" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="{DynamicResource SkySpaceXs}">
+                        <TextBlock Classes="caption" Text="{i18n:Translate {x:Static models:LocationsKeys.PinHelp}}" />
+                        <Viewbox Stretch="Uniform" HorizontalAlignment="Left">
+                            <Canvas x:Name="MapCanvas" Width="320" Height="240" ClipToBounds="True"
+                                    Background="Transparent" Cursor="Cross"
+                                    PointerPressed="OnMapPressed" PointerMoved="OnMapMoved"
+                                    PointerReleased="OnMapReleased">
+                                <Image x:Name="MapImage" Width="320" Height="240" Stretch="Fill" />
+                                <Ellipse x:Name="MapMarker" Width="12" Height="12" IsHitTestVisible="False"
+                                         Fill="{DynamicResource ThemeAccentBrush}"
+                                         Stroke="{DynamicResource ThemeForegroundBrush}" StrokeThickness="2" />
+                            </Canvas>
+                        </Viewbox>
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceXs}">
+                            <Button x:Name="WorldMapButton" Click="OnWorldMapClicked" Content="{i18n:Translate {x:Static models:LocationsKeys.WorldMap}}" />
+                            <Button x:Name="StreetMapButton" Click="OnStreetMapClicked" Content="{i18n:Translate {x:Static models:LocationsKeys.StreetMap}}" />
+                        </StackPanel>
+                        <WrapPanel ItemSpacing="{DynamicResource SkySpaceSm}">
+                            <TextBlock x:Name="WorldAttribution" VerticalAlignment="Center" Classes="caption" Text="{i18n:Translate {x:Static models:LocationsKeys.MapAttribution}}" />
+                            <HyperlinkButton x:Name="OsmAttribution" Padding="0" NavigateUri="https://www.openstreetmap.org/copyright"
+                                             Content="{i18n:Translate {x:Static models:LocationsKeys.OsmAttribution}}" />
+                        </WrapPanel>
+                        <TextBlock x:Name="MapStatus" Classes="caption" TextWrapping="Wrap" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
+                            <StackPanel>
+                                <Label Target="{Binding #LatitudeInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Latitude}}" />
+                                <TextBox x:Name="LatitudeInput" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <Label Target="{Binding #LongitudeInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Longitude}}" />
+                                <TextBox x:Name="LongitudeInput" />
+                            </StackPanel>
+                        </Grid>
+                        <Button x:Name="OpenMapButton" Click="OnOpenMapClicked"
+                                Content="{i18n:Translate {x:Static models:LocationsKeys.OpenStreetMap}}" />
+                    </StackPanel>
+                </Grid>
             </StackPanel>
-            <Button x:Name="OpenMapButton" IsVisible="False" Click="OnOpenMapClicked"
-                    Content="{i18n:Translate {x:Static models:LocationsKeys.OpenStreetMap}}" />
-        </StackPanel>
-        <TextBlock x:Name="EditorError" IsVisible="False" TextWrapping="Wrap" />
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource SkySpaceSm}">
-            <Button IsDefault="True" Click="OnSaveClicked"
-                    Content="{i18n:Translate {x:Static models:LocationsKeys.Save}}" />
-            <Button IsCancel="True" Click="OnCancelClicked"
-                    Content="{i18n:Translate {x:Static models:LocationsKeys.Cancel}}" />
-        </StackPanel>
-    </StackPanel>
+        </ScrollViewer>
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
+            <TextBlock x:Name="EditorError" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}">
+                <Button IsDefault="True" Click="OnSaveClicked" Content="{i18n:Translate {x:Static models:LocationsKeys.Save}}" />
+                <Button IsCancel="True" Click="OnCancelClicked" Content="{i18n:Translate {x:Static models:LocationsKeys.Cancel}}" />
+            </StackPanel>
+        </Grid>
+    </Grid>
 </Window>
