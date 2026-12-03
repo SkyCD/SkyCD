@@ -633,6 +633,11 @@ public sealed class AddToListWindowLayoutTests
         var group = (StackPanel)((Grid)combo.Parent!).Parent!;
         var label = Assert.IsType<TextBlock>(group.Children[0]);
         Assert.Equal(LocalizationService.Current.Get(UiKeys.InternetProtocol), label.Text);
+
+        var hostLabel = fixture.Root.GetVisualDescendants().OfType<TextBlock>().Single(text =>
+            text.IsEffectivelyVisible && text.Text == LocalizationService.Current.Get(UiKeys.InternetHost));
+        Assert.Equal(8, BoundsRelativeTo(hostLabel, fixture.Root).Top -
+            BoundsRelativeTo(combo, fixture.Root).Bottom, 1);
     }
 
     private static double IconInset(PackIconControl icon, Control container) =>

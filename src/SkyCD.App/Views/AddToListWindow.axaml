@@ -304,7 +304,7 @@
                             </StackPanel>
                         </StackPanel>
 
-                        <StackPanel Grid.Row="1" IsVisible="{Binding IsInternetSourceSection}" Spacing="{DynamicResource SkySpaceXxs}" VerticalAlignment="Top">
+                        <StackPanel Grid.Row="1" IsVisible="{Binding IsInternetSourceSection}" Spacing="{DynamicResource SkySpaceSm}" VerticalAlignment="Top">
                             <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
                                 <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.InternetProtocol}}" />
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
