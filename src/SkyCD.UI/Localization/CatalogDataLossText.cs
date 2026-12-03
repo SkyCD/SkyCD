@@ -96,6 +96,7 @@ public static class CatalogDataLossText
             LegacyCatalogLossNames.DirectorySizes => localization.Get(UiKeys.DataLossFieldLegacyDirectorySizes),
             LegacyPathLossNames.ReservedPathSyntax => localization.Get(UiKeys.DataLossFieldLegacyPathNames),
             FileFormatDataLossFields.Status => localization.Get(UiKeys.DataLossFieldStatus),
+            FileFormatDataLossFields.ContentsState => localization.Get(UiKeys.DataLossFieldContentsState),
             FileFormatDataLossFields.Properties => localization.Get(UiKeys.DataLossFieldProperties),
             "propertyNameCollisions" => localization.Get(UiKeys.DataLossFieldPropertyNameCollisions),
             OlderReaderCompatibility => localization.Get(UiKeys.DataLossFieldPropertyNameOlderReaderCompatibility),

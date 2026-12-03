@@ -277,6 +277,7 @@ ui.DataLossFieldLegacyNetworkKinds: "Tinklo įrašų tipai (nustatomi tik pagal 
 ui.DataLossFieldLegacyDirectorySizes: "Išsaugoti aplankų dydžiai"
 ui.DataLossFieldLegacyPathNames: "Įrašų pavadinimai, kuriuos pakeis senojo formato kelio sintaksė"
 ui.DataLossFieldStatus: "Elementų būsenos"
+ui.DataLossFieldContentsState: "Nuskaitymo būsena"
 ui.DataLossFieldProperties: "Pasirinktinės savybės"
 ui.DataLossFieldPropertyNameCollisions: "Savybės sutampančiais pavadinimais"
 ui.DataLossFieldPropertyNameOlderReaderCompatibilityUnchecked: "Nepavyko iki galo įvertinti suderinamumo su ankstesnėmis „SkyCD“ versijomis"

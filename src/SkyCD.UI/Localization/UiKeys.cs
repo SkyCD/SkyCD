@@ -329,6 +329,7 @@ public static class UiKeys
     public const string DataLossFieldLegacyDirectorySizes = "core.ui.DataLossFieldLegacyDirectorySizes";
     public const string DataLossFieldLegacyPathNames = "core.ui.DataLossFieldLegacyPathNames";
     public const string DataLossFieldStatus = "core.ui.DataLossFieldStatus";
+    public const string DataLossFieldContentsState = "core.ui.DataLossFieldContentsState";
     public const string DataLossFieldProperties = "core.ui.DataLossFieldProperties";
     public const string DataLossFieldPropertyNameCollisions = "core.ui.DataLossFieldPropertyNameCollisions";
     public const string DataLossFieldPropertyNameOlderReaderCompatibility = "core.ui.DataLossFieldPropertyNameOlderReaderCompatibility";
