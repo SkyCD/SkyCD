@@ -7,6 +7,8 @@ namespace SkyCD.Plugin.Feature.GenDesc.Models;
 /// <summary>The user template directory shared by the menu commands, the Options page and the CLI.</summary>
 public static class GenDescTemplatePaths
 {
+    private static readonly object SeedGate = new();
+
     /// <summary>%APPDATA%/SkyCD/gendesc/templates.</summary>
     public static string DefaultDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -22,16 +24,23 @@ public static class GenDescTemplatePaths
     public static TemplateStore LoadAndSeed(string? directory = null)
     {
         var target = directory ?? DefaultDirectory;
-        try
+        // Both Options pages can load concurrently and seed the same directory.
+        lock (SeedGate)
         {
-            Directory.CreateDirectory(target);
-            LoadStore(target).SeedUserTemplates(target);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // A read-only location still leaves the built-ins selectable.
-        }
+            try
+            {
+                var store = LoadStore(target);
+                if (store.SeedUserTemplates(target, out var updated) == 0 && !updated)
+                {
+                    return store;
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // A read-only location still leaves the built-ins selectable.
+            }
 
-        return LoadStore(target);
+            return LoadStore(target);
+        }
     }
 }

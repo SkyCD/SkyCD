@@ -4,8 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Core.UndoRedo;
 using SkyCD.Documents.Repository;
-using SkyCD.Documents;
-using SkyCD.Documents.Collections;
+using SkyCD.Presentation.Tags;
 
 namespace SkyCD.Presentation.UndoRedo.Actions
 {
@@ -36,37 +35,20 @@ namespace SkyCD.Presentation.UndoRedo.Actions
 
         public override Task UndoAsync()
         {
-            return ChangeTagsAsync(_newTagIds, _oldTagIds);
+            return ChangeTagsAsync(_oldTagIds);
         }
 
         public override Task RedoAsync()
         {
-            return ChangeTagsAsync(_oldTagIds, _newTagIds);
+            return ChangeTagsAsync(_newTagIds);
         }
 
-        private Task ChangeTagsAsync(IReadOnlyList<string> fromTagIds, IReadOnlyList<string> toTagIds)
+        private Task ChangeTagsAsync(IReadOnlyList<string> toTagIds)
         {
-            var doc = _repository.Get(_documentId);
-            if (doc is null)
+            if (_repository.Get(_documentId) is null)
                 return Task.CompletedTask;
 
-            var updatedDoc = new CatalogDocument
-            {
-                Id = doc.Id,
-                Name = doc.Name,
-                ParentId = doc.ParentId,
-                Type = doc.Type,
-                Size = doc.Size,
-                ChildrenCount = doc.ChildrenCount,
-                ContentsState = doc.ContentsState,
-                Status = doc.Status,
-                UnresolvedAscdStatus = doc.UnresolvedAscdStatus,
-                Properties = new PropertiesCollection(doc.Properties)
-                {
-                    ["Tags"] = toTagIds.ToList()
-                }
-            };
-            _repository.Save(_documentId, updatedDoc);
+            CatalogTagStorage.WriteTagIds(_repository, _documentId, toTagIds);
             return Task.CompletedTask;
         }
     }

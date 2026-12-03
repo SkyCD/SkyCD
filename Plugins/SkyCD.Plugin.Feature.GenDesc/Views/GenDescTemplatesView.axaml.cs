@@ -8,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using AvaloniaEdit;
 using AvaloniaEdit.CodeCompletion;
@@ -40,6 +41,7 @@ public partial class GenDescTemplatesView : UserControl
     private RegistryOptions? registryOptions;
     private GenDescTemplatesViewModel? observed;
     private bool grammarApplied;
+    private ThemeName? highlightingTheme;
     private bool syncingText;
     private CompletionWindow? completion;
 
@@ -75,7 +77,7 @@ public partial class GenDescTemplatesView : UserControl
         AttachedToVisualTree += (_, _) =>
         {
             observed?.RefreshMimeChoices();
-            ApplyPreview();
+            Dispatcher.UIThread.Post(ApplyHighlighting, DispatcherPriority.Background);
             FitNfoPreview();
         };
         DetachedFromVisualTree += (_, _) => completion?.Close();
@@ -136,9 +138,9 @@ public partial class GenDescTemplatesView : UserControl
         }
     }
 
-    private void ApplyPreview()
+    private void ApplyHighlighting()
     {
-        if (editor is null)
+        if (editor is null || !this.IsAttachedToVisualTree())
         {
             return;
         }
@@ -153,16 +155,20 @@ public partial class GenDescTemplatesView : UserControl
                 grammarApplied = true;
             }
 
-            installation.SetTheme(registryOptions.LoadTheme(
-                IsDarkTheme() ? ThemeName.DarkPlus : ThemeName.LightPlus));
+            var theme = IsDarkTheme() ? ThemeName.DarkPlus : ThemeName.LightPlus;
+            if (highlightingTheme != theme)
+            {
+                installation.SetTheme(registryOptions.LoadTheme(theme));
+                highlightingTheme = theme;
+            }
         }
         catch (Exception)
         {
             // The preview is decorative: a highlighting failure must never break the editor.
             installation = null;
+            grammarApplied = false;
+            highlightingTheme = null;
         }
-
-        SyncText();
     }
 
     private void SyncText()

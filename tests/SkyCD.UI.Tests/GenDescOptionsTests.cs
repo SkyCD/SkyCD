@@ -76,7 +76,9 @@ public sealed class GenDescOptionsTests
                 Assert.True(preview.IsEffectivelyVisible);
                 Assert.True(preview.TranslatePoint(default, view)!.Value.Y > editor.TranslatePoint(default, view)!.Value.Y);
                 Assert.NotEmpty(editor.GetVisualChildren());
-                Assert.Equal(true, view.GetType().GetField("grammarApplied", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(view));
+                var grammarApplied = view.GetType().GetField("grammarApplied", BindingFlags.Instance | BindingFlags.NonPublic)!;
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(true, grammarApplied.GetValue(view));
                 var editorType = editor.GetType();
                 Assert.Equal(false, editorType.GetProperty("IsReadOnly")!.GetValue(editor));
                 var viewModel = Assert.IsAssignableFrom<object>(view.DataContext);

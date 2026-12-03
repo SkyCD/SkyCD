@@ -4,8 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Core.UndoRedo;
 using SkyCD.Documents.Repository;
-using SkyCD.Documents;
-using SkyCD.Documents.Collections;
+using SkyCD.Presentation.Tags;
 
 namespace SkyCD.Presentation.UndoRedo.Actions
 {
@@ -42,27 +41,7 @@ namespace SkyCD.Presentation.UndoRedo.Actions
         {
             foreach (var (documentId, change) in _changes)
             {
-                var doc = _repository.Get(documentId);
-                if (doc is null)
-                    continue;
-
-                var updatedDoc = new CatalogDocument
-                {
-                    Id = doc.Id,
-                    Name = doc.Name,
-                    ParentId = doc.ParentId,
-                    Type = doc.Type,
-                    Size = doc.Size,
-                    ChildrenCount = doc.ChildrenCount,
-                    ContentsState = doc.ContentsState,
-                    Status = doc.Status,
-                    UnresolvedAscdStatus = doc.UnresolvedAscdStatus,
-                    Properties = new PropertiesCollection(doc.Properties)
-                    {
-                        ["Tags"] = select(change).ToList()
-                    }
-                };
-                _repository.Save(documentId, updatedDoc);
+                CatalogTagStorage.WriteTagIds(_repository, documentId, select(change));
             }
 
             return Task.CompletedTask;
