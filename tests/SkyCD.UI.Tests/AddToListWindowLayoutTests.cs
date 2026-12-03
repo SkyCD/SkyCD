@@ -10,6 +10,8 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
@@ -164,6 +166,8 @@ public sealed class AddToListWindowLayoutTests
         var contentColumn = fixture.Window.FindControl<Grid>("ContentColumn")!;
         var ok = FindButton(fixture.Root, UiKeys.Ok);
         var cancel = FindButton(fixture.Root, UiKeys.Cancel);
+        var initialOkBounds = BoundsRelativeTo(ok, fixture.Root);
+        var initialCancelBounds = BoundsRelativeTo(cancel, fixture.Root);
         foreach (var mode in SourceModes.Concat(SourceModes))
         {
             fixture.ViewModel.SelectSourceCommand.Execute(mode.ToString());
@@ -174,6 +178,10 @@ public sealed class AddToListWindowLayoutTests
             var cancelBounds = BoundsRelativeTo(cancel, fixture.Root);
             var sourceBounds = BoundsRelativeTo(sourceViewer, fixture.Root);
             var columnBounds = BoundsRelativeTo(contentColumn, fixture.Root);
+
+            Assert.Equal(initialOkBounds, okBounds);
+            Assert.Equal(initialCancelBounds, cancelBounds);
+            Assert.True(okBounds.Top - sourceBounds.Bottom >= 8);
 
             // Switching only swaps content: the window neither moves nor resizes, and the content fits.
             Assert.Equal(initialBounds, window.Bounds);
@@ -462,6 +470,12 @@ public sealed class AddToListWindowLayoutTests
             viewer.Height = 160;
             fixture.Window.UpdateLayout();
             Assert.True(viewer.Extent.Height > viewer.Viewport.Height);
+
+            var scrollBar = Assert.Single(viewer.GetVisualDescendants().OfType<ScrollBar>(),
+                bar => bar.Orientation == Orientation.Vertical && bar.IsEffectivelyVisible);
+            var mediaName = fixture.Window.FindControl<TextBox>("MediaNameTextBox")!;
+            Assert.True(BoundsRelativeTo(scrollBar, fixture.Root).Left -
+                BoundsRelativeTo(mediaName, fixture.Root).Right >= 8);
 
             viewer.Offset = new Vector(0, viewer.Extent.Height - viewer.Viewport.Height);
             Dispatcher.UIThread.RunJobs();

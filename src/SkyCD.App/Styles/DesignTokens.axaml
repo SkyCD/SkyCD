@@ -69,6 +69,7 @@
     <Thickness x:Key="SkyGapTopMd">0,12,0,0</Thickness>
     <Thickness x:Key="SkyGapTopLg">0,16,0,0</Thickness>
     <Thickness x:Key="SkyGapLeftLg">16,0,0,0</Thickness>
+    <Thickness x:Key="SkyGapRightSm">0,0,8,0</Thickness>
     <Thickness x:Key="SkyGapBottomXxs">0,0,0,2</Thickness>
     <Thickness x:Key="SkyGapBottomXs">0,0,0,4</Thickness>
     <Thickness x:Key="SkyGapBottomSm">0,0,0,8</Thickness>

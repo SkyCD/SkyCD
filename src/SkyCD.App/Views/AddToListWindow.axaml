@@ -172,9 +172,12 @@
               Grid.Column="1"
               RowDefinitions="*,Auto">
             <ScrollViewer x:Name="SourceFieldsScrollViewer"
+                          Margin="{DynamicResource SkyGapBottomSm}"
                           VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled">
-                <Grid RowDefinitions="Auto,Auto,Auto" VerticalAlignment="Top">
+                <Grid RowDefinitions="Auto,Auto,Auto"
+                      Margin="{DynamicResource SkyGapRightSm}"
+                      VerticalAlignment="Top">
                     <StackPanel x:Name="NameLocationBlock"
                                 IsVisible="{Binding IsNameEntryVisible}"
                                 Margin="{DynamicResource SkyGapBottomXs}"
