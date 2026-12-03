@@ -713,6 +713,53 @@ public sealed class CliHostTests
         }
     }
 
+    [Theory]
+    [InlineData("skycd-toml", "catalog.toml", "[[nodes]]\nnodeId = \"track-a\"")]
+    [InlineData("skycd-yaml", "catalog.yaml", "kind: file")]
+    public async Task Convert_NativeJsonCatalog_ToTableFormats_RoundTripsRows(
+        string formatId, string fileName, string expectedMarker)
+    {
+        using var workspace = new TestWorkspace();
+        var inputPath = workspace.GetPath("catalog.json");
+        var tablePath = workspace.GetPath(fileName);
+        var roundTripPath = workspace.GetPath("round-trip.json");
+        await File.WriteAllTextAsync(inputPath, """
+            {
+              "schemaVersion": "skycd.catalog.v1",
+              "payload": [
+                { "nodeId": "track-b", "parentId": "library", "kind": "file", "name": "B.mp3", "sizeBytes": 2 },
+                { "nodeId": "track-a", "parentId": "library", "kind": "file", "name": "A.mp3", "sizeBytes": 1 }
+              ]
+            }
+            """, Encoding.UTF8);
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var host = new CliHost(output, error);
+
+        var converted = await host.TryRunAsync([
+            "convert", "--in", inputPath, "--out", tablePath, "--in-format", "skycd-json", "--format", formatId
+        ]);
+        Assert.Equal(CliExitCodes.Success, converted.ExitCode);
+        var tableText = await File.ReadAllTextAsync(tablePath, Encoding.UTF8);
+        Assert.Contains(formatId == "skycd-toml" ? "version = \"skycd.catalog.v1\"" : "schemaVersion: skycd.catalog.v1",
+            tableText, StringComparison.Ordinal);
+        Assert.Contains(expectedMarker, tableText, StringComparison.Ordinal);
+        Assert.True(tableText.IndexOf("track-a", StringComparison.Ordinal) <
+                    tableText.IndexOf("track-b", StringComparison.Ordinal),
+            $"Expected node ordering by nodeId, but got:{Environment.NewLine}{tableText}");
+
+        var roundTrip = await host.TryRunAsync([
+            "convert", "--in", tablePath, "--out", roundTripPath, "--in-format", formatId, "--format", "skycd-json"
+        ]);
+        Assert.Equal(CliExitCodes.Success, roundTrip.ExitCode);
+        using var document = JsonDocument.Parse(await File.ReadAllTextAsync(roundTripPath, Encoding.UTF8));
+        var rows = document.RootElement.GetProperty("payload").EnumerateArray().ToArray();
+        Assert.Equal(new[] { "track-a", "track-b" },
+            rows.Select(row => row.GetProperty("nodeId").GetString()).ToArray());
+        Assert.Equal("1", rows[0].GetProperty("sizeBytes").GetString());
+        Assert.Equal("A.mp3", rows[0].GetProperty("name").GetString());
+    }
+
     [Fact]
     public async Task Convert_CsvToAscd_PreservesHierarchyAndFolderKinds()
     {

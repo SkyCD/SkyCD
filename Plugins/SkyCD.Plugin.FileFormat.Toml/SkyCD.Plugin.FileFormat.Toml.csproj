@@ -1,5 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <ItemGroup>
+        <!-- Shared with the YAML plugin: one copy of the skycd.catalog.v1 schema names and row preparation. -->
+        <Compile Include="..\Shared\CatalogExport\CatalogExportSchema.cs" Link="Shared\CatalogExport\CatalogExportSchema.cs" />
+        <Compile Include="..\Shared\CatalogExport\CatalogExportRow.cs" Link="Shared\CatalogExport\CatalogExportRow.cs" />
+        <Compile Include="..\Shared\CatalogExport\CatalogExportRows.cs" Link="Shared\CatalogExport\CatalogExportRows.cs" />
+    </ItemGroup>
+    <ItemGroup>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
     </ItemGroup>
     <ItemGroup>
