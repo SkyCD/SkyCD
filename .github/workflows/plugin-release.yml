@@ -27,6 +27,10 @@ on:
         description: Optional repository-local ps1 extension, invoked on each OS with -Configuration Release
         type: string
         default: ''
+      native-package-check:
+        description: Optional validation mode for plugins that ship native libraries
+        type: string
+        default: ''
       package-check-script:
         description: Optional repository-local ps1 validator, invoked with -PackagePath for the selected artifact
         type: string
@@ -183,6 +187,14 @@ jobs:
           dotnet restore "$env:GITHUB_WORKSPACE/release-tools/tools/SkyCD.Plugin.Release/SkyCD.Plugin.Release.csproj" --configfile "$env:GITHUB_WORKSPACE/release-tools/tools/SkyCD.Plugin.Release/NuGet.Config"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet run --project "$env:GITHUB_WORKSPACE/release-tools/tools/SkyCD.Plugin.Release/SkyCD.Plugin.Release.csproj" --configuration Release --no-restore -- verify
+
+      - name: Validate selected native package
+        if: inputs.native-package-check != ''
+        uses: SkyCD/plugin-package-validation-action@main
+        with:
+          package-path: ${{ github.workspace }}/selected-package
+          validation-mode: ${{ inputs.native-package-check }}
+          package-id: ${{ inputs.package-id || github.event.repository.name }}
 
   publish:
     if: inputs.publish && ((github.event_name == 'push' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && inputs.version != ''))

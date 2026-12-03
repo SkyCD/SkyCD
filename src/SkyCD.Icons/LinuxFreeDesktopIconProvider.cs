@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -178,8 +177,8 @@ internal sealed class LinuxFreeDesktopIconProvider : IFileExtensionIconProvider
         ["woff2"] = ["font-x-generic", "application-font-woff"]
     };
 
-    private readonly ConcurrentDictionary<(string Extension, int PixelSize), Bitmap?> _cache = new();
-    private readonly ConcurrentDictionary<string, string> _mimeGlobs = new(StringComparer.OrdinalIgnoreCase);
+    private readonly object _mimeGlobsLock = new();
+    private readonly Dictionary<string, string> _mimeGlobs = new(StringComparer.OrdinalIgnoreCase);
     private bool _mimeGlobsLoaded;
 
     public static LinuxFreeDesktopIconProvider Instance { get; } = new();
@@ -197,11 +196,13 @@ internal sealed class LinuxFreeDesktopIconProvider : IFileExtensionIconProvider
 
     public bool IsEnabled => ForceEnable || OperatingSystem.IsLinux();
 
-    public void ClearCache()
+    public void ClearMimeCache()
     {
-        _cache.Clear();
-        _mimeGlobs.Clear();
-        _mimeGlobsLoaded = false;
+        lock (_mimeGlobsLock)
+        {
+            _mimeGlobs.Clear();
+            _mimeGlobsLoaded = false;
+        }
     }
 
     public Bitmap? ResolveExtensionIcon(string extension, int pixelSize = 16)
@@ -211,13 +212,13 @@ internal sealed class LinuxFreeDesktopIconProvider : IFileExtensionIconProvider
             return null;
         }
 
-        var normalized = (extension ?? string.Empty).Trim().TrimStart('.').ToLowerInvariant();
+        var normalized = FileIconResolver.NormalizeExtension(extension);
         if (string.IsNullOrWhiteSpace(normalized))
         {
             return null;
         }
 
-        return _cache.GetOrAdd((normalized, pixelSize), key => ResolveExtensionIconUncached(key.Extension, key.PixelSize));
+        return ResolveExtensionIconUncached(normalized, pixelSize);
     }
 
     private Bitmap? ResolveExtensionIconUncached(string ext, int pixelSize)
@@ -344,10 +345,13 @@ internal sealed class LinuxFreeDesktopIconProvider : IFileExtensionIconProvider
             names.AddRange(mappedNames);
         }
 
-        EnsureMimeGlobsLoaded();
-        if (_mimeGlobs.TryGetValue(ext, out var mimeType))
+        lock (_mimeGlobsLock)
         {
-            AddMimeIconCandidates(names, mimeType);
+            EnsureMimeGlobsLoaded();
+            if (_mimeGlobs.TryGetValue(ext, out var mimeType))
+            {
+                AddMimeIconCandidates(names, mimeType);
+            }
         }
 
         // Standard extension-named fallback

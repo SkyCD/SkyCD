@@ -24,10 +24,7 @@ sealed class Program
             return;
         }
 
-        if (args.Length > 0)
-        {
-            CliStdIo.EnsureConsoleAttached();
-        }
+        CliStdIo.EnsureConsoleAttached();
 
         var cliResult = args.Length == 0 ? null : CliEntryPoint.TryRun(
             args,

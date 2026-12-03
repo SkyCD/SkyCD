@@ -13,9 +13,9 @@ namespace SkyCD.App.Converters;
 /// </summary>
 public sealed class LanguageFlagImageConverter : IValueConverter
 {
-    private static readonly Lazy<DrawingImage> EnglishFlag = new(() => TwemojiArtwork.Create(Twemoji.FlagUnitedKingdom));
-    private static readonly Lazy<DrawingImage> LithuanianFlag = new(() => TwemojiArtwork.Create(Twemoji.FlagLithuania));
-    private static readonly Lazy<DrawingImage> Globe = new(() => TwemojiArtwork.Create(Twemoji.GlobeWithMeridians));
+    private static readonly Lazy<DrawingImage> EnglishFlag = new(() => IconifyArtwork.Create(Twemoji.FlagUnitedKingdom));
+    private static readonly Lazy<DrawingImage> LithuanianFlag = new(() => IconifyArtwork.Create(Twemoji.FlagLithuania));
+    private static readonly Lazy<DrawingImage> Globe = new(() => IconifyArtwork.Create(Twemoji.GlobeWithMeridians));
 
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
         => ResolveAssetName(value) switch
