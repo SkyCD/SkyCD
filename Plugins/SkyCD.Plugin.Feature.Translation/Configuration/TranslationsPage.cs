@@ -84,7 +84,11 @@ public sealed class TranslationsPage : IPluginConfigurationCapability, IAiTextGe
             var regionLabel = LocalizedLabel(TranslationSettingsText.Region);
             var region = new TextBox { Text = settings.GetValueOrDefault(TranslationBackend.RegionSetting) };
             AutomationProperties.SetLabeledBy(region, regionLabel);
-            var test = new Button();
+            var test = new Button
+            {
+                Classes = { "text-action" },
+                HorizontalAlignment = HorizontalAlignment.Right
+            };
             test.Bind(ContentControl.ContentProperty, TranslateExtension.CreateBinding(TranslationSettingsText.TestProvider));
             var usage = LocalizedLabel(TranslationSettingsText.TestUsage);
             usage.TextWrapping = TextWrapping.Wrap;

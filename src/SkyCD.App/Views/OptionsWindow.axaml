@@ -466,7 +466,7 @@
                                 </StackPanel>
                                 <StackPanel Spacing="{DynamicResource SkySpaceXs}"
                                             IsVisible="{Binding SelectedInstalledMarketplacePackage, Converter={x:Static ObjectConverters.IsNotNull}}">
-                                    <Button x:Name="InstalledPluginUpdateButton"
+                                    <Button x:Name="InstalledPluginUpdateButton" Classes="text-action" HorizontalAlignment="Right"
                                             Content="{Binding SelectedInstalledMarketplacePackage.PrimaryActionLabel}"
                                             Command="{Binding RequestMarketplaceInstallCommand}"
                                             CommandParameter="{Binding SelectedInstalledMarketplacePackage}"
@@ -494,8 +494,7 @@
                                             <Button Content="{i18n:Translate {x:Static i18n:TextKeys.PluginUninstallAction}}"
                                                     MinWidth="90"
                                                     Command="{Binding ConfirmPluginUninstallCommand}" />
-                                            <Button Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
-                                                    MinWidth="90"
+                                            <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
                                                     Command="{Binding CancelPluginUninstallCommand}" />
                                         </StackPanel>
                                     </StackPanel>
@@ -683,8 +682,7 @@
                                             <Button Content="{i18n:Translate {x:Static i18n:TextKeys.PluginUninstallAction}}"
                                                     MinWidth="90"
                                                     Command="{Binding ConfirmPluginUninstallCommand}" />
-                                            <Button Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
-                                                    MinWidth="90"
+                                            <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
                                                     Command="{Binding CancelPluginUninstallCommand}" />
                                         </StackPanel>
                                     </StackPanel>
@@ -879,10 +877,10 @@
                                      IsReadOnly="True"
                                      Text="{Binding McpBaseUrl}"
                                      DoubleTapped="OnMcpUrlDoubleTapped" />
-                            <Button Grid.Column="2"
+                            <Button Classes="icon-action" Grid.Column="2"
                                     Content="⧉"
                                     FontSize="{DynamicResource SkyFontBody}"
-                                    MinWidth="34"
+                                    AutomationProperties.Name="{Binding McpCopyTooltip}"
                                     ToolTip.Tip="{Binding McpCopyTooltip}"
                                     Click="OnCopyMcpUrlClicked" />
                         </Grid>
@@ -918,7 +916,7 @@
                                         <KeyBinding Gesture="Enter" Command="{Binding RescanPluginPathCommand}" />
                                     </TextBox.KeyBindings>
                                 </TextBox>
-                                <Button Grid.Column="1"
+                                <Button Classes="text-action" Grid.Column="1"
                                         Content="{i18n:Translate {x:Static i18n:UiKeys.Browse}}"
                                         Command="{Binding BrowsePluginPathCommand}" />
                             </Grid>
@@ -972,10 +970,10 @@
                                                 Orientation="Horizontal"
                                                 HorizontalAlignment="Right"
                                                 Spacing="{DynamicResource SkySpaceSm}">
-                                        <Button Content="+"
+                                        <Button Classes="icon-action" Content="+"
                                                 FontSize="{DynamicResource SkyFontSubtitle}"
-                                                Width="34"
                                                 Height="28"
+                                                AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AddPluginRepositoryTooltip}}"
                                                 ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddPluginRepositoryTooltip}}"
                                                 Command="{Binding AddPluginRepositoryCommand}" />
                                     </StackPanel>
@@ -1057,15 +1055,14 @@
                         <StackPanel Orientation="Horizontal"
                                     HorizontalAlignment="Right"
                                     Spacing="{DynamicResource SkySpaceSm}">
-                            <Button Content="↺"
+                            <Button Classes="icon-action" Content="↺"
                                     FontSize="{DynamicResource SkyFontSubtitle}"
-                                    Width="34"
                                     Height="28"
+                                    AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.ResetStatusesTooltip}}"
                                     ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.ResetStatusesTooltip}}"
                                     Command="{Binding ResetStatusVariantsCommand}" />
-                            <Button Content="+"
+                            <Button Classes="icon-action" Content="+"
                                     FontSize="{DynamicResource SkyFontSubtitle}"
-                                    Width="34"
                                     Height="28"
                                     Command="{Binding AddStatusVariantCommand}" />
                         </StackPanel>
@@ -1182,10 +1179,10 @@
                                      PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.SearchMimeTypes}}"
                                      AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SearchMimeTypes}}" />
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource SkySpaceXs}">
-                                <Button Content="↺" Command="{Binding ResetMimeMappingsCommand}"
+                                <Button Classes="icon-action" Content="↺" Command="{Binding ResetMimeMappingsCommand}"
                                         ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.ResetMimeMappings}}"
                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.ResetMimeMappings}}" />
-                                <Button Content="+" Command="{Binding BeginAddMimeMappingCommand}"
+                                <Button Classes="icon-action" Content="+" Command="{Binding BeginAddMimeMappingCommand}"
                                         ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddMimeType}}"
                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AddMimeType}}" />
                             </StackPanel>
@@ -1215,8 +1212,8 @@
                                 </StackPanel>
                             </Grid>
                             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceXs}">
-                                <Button Content="{i18n:Translate {x:Static i18n:UiKeys.Ok}}" Command="{Binding ApplyMimeMappingCommand}" />
-                                <Button Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}" Command="{Binding CancelMimeMappingCommand}" />
+                                <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Ok}}" Command="{Binding ApplyMimeMappingCommand}" />
+                                <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}" Command="{Binding CancelMimeMappingCommand}" />
                             </StackPanel>
                         </StackPanel>
                         <sg:SkyGrid Grid.Row="2" ItemsSource="{Binding FilteredMimeTypes}"
@@ -1271,9 +1268,9 @@
                     <Grid Tag="options:required-fields" IsVisible="{Binding ShowRequiredFieldsSection}"
                           RowDefinitions="Auto,Auto,*" RowSpacing="{DynamicResource SkySpaceXs}">
                         <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.RequiredFieldsDescription}}" TextWrapping="Wrap" />
-                        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}">
-                            <Button Content="{i18n:Translate {x:Static i18n:UiKeys.AddRule}}" Command="{Binding AddRequiredFieldRuleCommand}" />
-                            <Button Content="{i18n:Translate {x:Static i18n:UiKeys.ResetRequiredFields}}" Command="{Binding ResetRequiredFieldRulesCommand}" />
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource SkySpaceSm}">
+                            <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.AddRule}}" Command="{Binding AddRequiredFieldRuleCommand}" />
+                            <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.ResetRequiredFields}}" Command="{Binding ResetRequiredFieldRulesCommand}" />
                         </StackPanel>
                         <sg:SkyGrid Grid.Row="2" ItemsSource="{Binding RequiredFieldRows}"
                                     SelectedItem="{Binding SelectedRequiredFieldRow}" AutoScrollToSelectedItem="True">
@@ -1354,11 +1351,11 @@
                                         Orientation="Horizontal"
                                         HorizontalAlignment="Right"
                                         Spacing="{DynamicResource SkySpaceSm}">
-                                <Button Content="+"
+                                <Button Classes="icon-action" Content="+"
                                         FontSize="{DynamicResource SkyFontSubtitle}"
-                                        Width="34"
                                         Height="28"
                                         Command="{Binding AddCustomPropertyCommand}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AddProperty}}"
                                         ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddProperty}}" />
                             </StackPanel>
                         </Grid>
@@ -1430,11 +1427,11 @@
                             <StackPanel Orientation="Horizontal"
                                         HorizontalAlignment="Right"
                                         Spacing="{DynamicResource SkySpaceSm}">
-                                <Button Content="+"
+                                <Button Classes="icon-action" Content="+"
                                         FontSize="{DynamicResource SkyFontSubtitle}"
-                                        Width="34"
                                         Height="28"
                                         Command="{Binding CollectionsPage.AddCollectionCommand}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.NewCollection}}"
                                         ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.NewCollection}}" />
                             </StackPanel>
                             <Border IsVisible="{Binding CollectionsPage.IsDeleteCollectionConfirmationVisible}"
@@ -1448,10 +1445,10 @@
                                     <TextBlock Text="{Binding CollectionsPage.DeleteCollectionConfirmationPrompt}"
                                                VerticalAlignment="Center"
                                                TextWrapping="Wrap" />
-                                    <Button Content="{i18n:Translate {x:Static i18n:UiKeys.Ok}}"
+                                    <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Ok}}"
                                             Command="{Binding CollectionsPage.ConfirmDeleteCollectionCommand}"
                                             ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.Ok}}" />
-                                    <Button Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
+                                    <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
                                             Command="{Binding CollectionsPage.CancelDeleteCollectionCommand}"
                                             ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}" />
                                 </StackPanel>
@@ -1546,7 +1543,7 @@
                                                                                       Height="{DynamicResource SkyIconSize}" />
                                                         </Button>
                                                         <Grid ColumnDefinitions="*,*" IsVisible="{Binding IsRenaming}">
-                                                            <Button Classes="grid-editor"
+                                                            <Button Classes="text-action grid-editor"
                                                                     Padding="0" HorizontalAlignment="Stretch"
                                                                     AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Save}}"
                                                                     Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).CollectionsPage.CommitRenameCollectionCommand}"
@@ -1556,7 +1553,7 @@
                                                                                           Width="{DynamicResource SkyIconSize}"
                                                                                           Height="{DynamicResource SkyIconSize}" />
                                                             </Button>
-                                                            <Button Grid.Column="1" Classes="grid-editor"
+                                                            <Button Grid.Column="1" Classes="text-action grid-editor"
                                                                     Padding="0" HorizontalAlignment="Stretch"
                                                                     AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
                                                                     Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).CollectionsPage.CancelRenameCollectionCommand}"
@@ -1619,11 +1616,11 @@
                                                         Orientation="Horizontal"
                                                         HorizontalAlignment="Right"
                                                         Spacing="{DynamicResource SkySpaceXs}">
-                                                <Button Content="+"
+                                                <Button Classes="icon-action" Content="+"
                                                         FontSize="{DynamicResource SkyFontSubtitle}"
-                                                        Width="34"
                                                         Height="28"
                                                         Command="{Binding CollectionsPage.AddSelectedEntriesCommand}"
+                                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AddSelected}}"
                                                         ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddSelected}}" />
                                             </StackPanel>
                                         </Grid>
@@ -1735,10 +1732,10 @@
                                             <TextBlock Text="{Binding CollectionsPage.RemoveMemberConfirmationPrompt}"
                                                        VerticalAlignment="Center"
                                                        TextWrapping="Wrap" />
-                                            <Button Content="{i18n:Translate {x:Static i18n:UiKeys.Ok}}"
+                                            <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Ok}}"
                                                     Command="{Binding CollectionsPage.ConfirmRemoveSelectedMemberCommand}"
                                                     ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.Ok}}" />
-                                            <Button Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
+                                            <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
                                                     Command="{Binding CollectionsPage.CancelRemoveMemberCommand}"
                                                     ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}" />
                                         </StackPanel>
@@ -1863,16 +1860,16 @@
                                         Orientation="Horizontal"
                                         HorizontalAlignment="Right"
                                         Spacing="{DynamicResource SkySpaceSm}">
-                                <Button Content="↺"
+                                <Button Classes="icon-action" Content="↺"
                                         FontSize="{DynamicResource SkyFontSubtitle}"
-                                        Width="34"
                                         Height="28"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.ResetRulesTooltip}}"
                                         ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.ResetRulesTooltip}}"
                                         Command="{Binding ResetScanExclusionRulesCommand}" />
-                                <Button Content="+"
+                                <Button Classes="icon-action" Content="+"
                                         FontSize="{DynamicResource SkyFontSubtitle}"
-                                        Width="34"
                                         Height="28"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AddRule}}"
                                         ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddRule}}"
                                         Command="{Binding AddScanExclusionRuleCommand}" />
                             </StackPanel>
@@ -2146,9 +2143,6 @@
                                         VerticalAlignment="Center">
                                 <StackPanel.Styles>
                                     <Style Selector="Button">
-                                        <Setter Property="Width" Value="{DynamicResource SkyIconTileSize}" />
-                                        <Setter Property="Padding" Value="{DynamicResource SkyInsetXs}" />
-                                        <Setter Property="HorizontalContentAlignment" Value="Center" />
                                         <Setter Property="ToolTip.ShowOnDisabled" Value="True" />
                                     </Style>
                                     <Style Selector="iconPacks|PackIconControl">
@@ -2156,27 +2150,27 @@
                                         <Setter Property="Height" Value="{DynamicResource SkyIconSize}" />
                                     </Style>
                                 </StackPanel.Styles>
-                                <Button Command="{Binding Toolbar.AddCommand}"
+                                <Button Classes="icon-action" Command="{Binding Toolbar.AddCommand}"
                                         ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddToolbarButton}}"
                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AddToolbarButton}}">
                                     <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Plus}" />
                                 </Button>
-                                <Button Command="{Binding Toolbar.AddSeparatorCommand}"
+                                <Button Classes="icon-action" Command="{Binding Toolbar.AddSeparatorCommand}"
                                         ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddSeparator}}"
                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AddSeparator}}">
                                     <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.SeparatorVertical}" />
                                 </Button>
-                                <Button Command="{Binding Toolbar.MoveUpCommand}"
+                                <Button Classes="icon-action" Command="{Binding Toolbar.MoveUpCommand}"
                                         ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.MoveUp}}"
                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.MoveUp}}">
                                     <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.ArrowUp}" />
                                 </Button>
-                                <Button Command="{Binding Toolbar.MoveDownCommand}"
+                                <Button Classes="icon-action" Command="{Binding Toolbar.MoveDownCommand}"
                                         ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.MoveDown}}"
                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.MoveDown}}">
                                     <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.ArrowDown}" />
                                 </Button>
-                                <Button Command="{Binding Toolbar.ResetCommand}"
+                                <Button Classes="icon-action" Command="{Binding Toolbar.ResetCommand}"
                                         ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.ResetToolbar}}"
                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.ResetToolbar}}">
                                     <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.RotateCcw}" />
@@ -2300,16 +2294,16 @@
                                             Orientation="Horizontal"
                                             HorizontalAlignment="Right"
                                             Spacing="{DynamicResource SkySpaceSm}">
-                                    <Button Content="↺"
+                                    <Button Classes="icon-action" Content="↺"
                                             FontSize="{DynamicResource SkyFontSubtitle}"
-                                            Width="34"
                                             Height="28"
+                                            AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.ResetMimeTypesTooltip}}"
                                             ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.ResetMimeTypesTooltip}}"
                                             Command="{Binding ResetAiScanExclusionsCommand}" />
-                                    <Button Content="+"
+                                    <Button Classes="icon-action" Content="+"
                                             FontSize="{DynamicResource SkyFontSubtitle}"
-                                            Width="34"
                                             Height="28"
+                                            AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AddMimeType}}"
                                             ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddMimeType}}"
                                             Command="{Binding AddAiScanExclusionCommand}" />
                                 </StackPanel>
@@ -2456,12 +2450,10 @@
             <StackPanel Orientation="Horizontal"
                         HorizontalAlignment="Right"
                         Spacing="{DynamicResource SkySpaceSm}">
-                <Button Content="{i18n:Translate {x:Static i18n:UiKeys.Save}}"
-                        MinWidth="90"
+                <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Save}}"
                         IsDefault="True"
                         Command="{Binding ConfirmCommand}" />
-                <Button Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
-                        MinWidth="90"
+                <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
                         IsCancel="True"
                         Click="OnCancelClicked" />
             </StackPanel>

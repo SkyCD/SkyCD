@@ -286,10 +286,9 @@
                                                  AutomationProperties.HelpText="{Binding FolderPathValidationMessage}" />
                                         <Button Grid.Column="1"
                                                 Name="BrowseFolderButton"
-                                                Classes="source-field"
+                                                Classes="icon-action source-field"
                                                 Content="..."
                                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.BrowseFolder}}"
-                                                Width="28"
                                                 Click="OnBrowseFolderClicked" />
                                     </Grid>
                                     <Border Classes="validation-callout overlay"
@@ -330,7 +329,7 @@
                                     <Button Grid.Column="1"
                                             x:Name="PasteInternetUrlButton"
                                             IsVisible="{Binding !IsMagixSource}"
-                                            Classes="source-field"
+                                            Classes="text-action source-field"
                                             IsEnabled="False"
                                             Content="{i18n:Translate {x:Static i18n:UiKeys.PasteInternetUrl}}"
                                             Click="OnPasteInternetUrlClicked" />
@@ -406,7 +405,7 @@
                                     </Border>
                                 </Grid>
                                 <StackPanel Spacing="{DynamicResource SkySpaceXxs}" IsVisible="{Binding !InternetCredentials.IsSftp}">
-                                    <Button Classes="source-field"
+                                    <Button HorizontalAlignment="Right" Classes="text-action source-field"
                                             Content="{i18n:Translate {x:Static i18n:UiKeys.CheckHostKey}}"
                                             Command="{Binding CheckInternetConnectionCommand}" />
                                     <TextBlock Text="{Binding InternetCheckStatus}" TextWrapping="Wrap"
@@ -442,7 +441,7 @@
                                                                 IsVisible="{Binding ShowConnect}"
                                                                 Command="{Binding ConnectCommand}"
                                                                 ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AccountConnect}}" />
-                                                        <Button Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
+                                                        <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
                                                                 IsVisible="{Binding IsConnecting}"
                                                                 Command="{Binding ConnectCancelCommand}" />
                                                         <Button Content="{i18n:Translate {x:Static i18n:UiKeys.AccountSync}}"
@@ -647,9 +646,8 @@
                                                  Classes.invalid="{Binding CaptureLocationValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                                  AutomationProperties.HelpText="{Binding CaptureLocationValidationMessage}" />
                                         <Button Grid.Column="1"
-                                                Classes="source-field"
+                                                Classes="icon-action source-field"
                                                 Content="..."
-                                                Width="28"
                                                 Click="OnBrowseCaptureSourceClicked" />
                                     </Grid>
                                     <Border Classes="validation-callout overlay"
@@ -718,9 +716,8 @@
                                                  Classes.invalid="{Binding CaptureDestinationValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                                  AutomationProperties.HelpText="{Binding CaptureDestinationValidationMessage}" />
                                         <Button Grid.Column="1"
-                                                Classes="source-field"
+                                                Classes="icon-action source-field"
                                                 Content="..."
-                                                Width="28"
                                                 Click="OnBrowseCaptureDestinationClicked" />
                                     </Grid>
                                     <Border Classes="validation-callout overlay"
@@ -801,13 +798,11 @@
                         HorizontalAlignment="Right"
                         Margin="{DynamicResource SkyGapBottomXxs}"
                         Spacing="{DynamicResource SkySpaceSm}">
-                <Button Content="{i18n:Translate {x:Static i18n:UiKeys.Ok}}"
-                        Width="72"
+                <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Ok}}"
                         Height="25"
                         IsDefault="True"
                         Command="{Binding ConfirmCommand}" />
-                <Button Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
-                        Width="72"
+                <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
                         Height="25"
                         IsCancel="True"
                         Click="OnCancelClicked" />

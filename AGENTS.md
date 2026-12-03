@@ -76,6 +76,13 @@ Spacing, typography and control metrics come from
 - Colors use theme brushes, not hex values.
 - Run `tools/scripts/ci/check-design-tokens.ps1` before committing UI changes.
 
+## Button Layout
+- In SkyCD and first-party plugins, match the Options Save button for text actions. Use `Classes="text-action"` for a 90-unit minimum and let longer localized labels determine the final width.
+- Match the Options Toolbar editor actions for icon-, emoji-, image- or glyph-only buttons. Use `Classes="icon-action"` for a 32-unit width and provide a localized accessible name.
+- Place field actions on the same row to the right of their input, or right-align them directly below it. Use a content-sized action column on a shared row. Right-align dialog actions.
+- Buttons inside data-grid cells retain their grid-specific sizing and alignment. An Avalonia layout Grid does not exempt form buttons.
+- Render and visually inspect changed views before opening a PR. Check field alignment, text and icon widths, and clipping at the smallest supported window size and with longer localized labels.
+
 ## Build, Test, and PR Validation
 - Restore: `dotnet restore SkyCD.slnx`
 - Build (required before PR): `dotnet build SkyCD.slnx --configuration Release --no-restore`

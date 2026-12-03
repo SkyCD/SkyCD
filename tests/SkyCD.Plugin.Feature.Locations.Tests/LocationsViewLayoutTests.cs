@@ -35,10 +35,11 @@ public sealed class LocationsViewLayoutTests
             var button = Assert.Single(actions.Elements(Avalonia + "Button"),
                 element => (string?)element.Attribute("Command") == $"{{Binding {command}}}");
             Assert.Equal(content, (string?)button.Attribute("Content"));
-            Assert.Equal("34", (string?)button.Attribute("Width"));
+            Assert.Equal("icon-action", (string?)button.Attribute("Classes"));
             Assert.Equal("28", (string?)button.Attribute("Height"));
             Assert.Equal("{DynamicResource SkyFontSubtitle}", (string?)button.Attribute("FontSize"));
             Assert.Contains($"LocationsKeys.{tooltip}", (string?)button.Attribute("ToolTip.Tip"), StringComparison.Ordinal);
+            Assert.Equal((string?)button.Attribute("ToolTip.Tip"), (string?)button.Attribute("AutomationProperties.Name"));
         }
 
         Assert.Contains(actions.Elements(Avalonia + "Button"),

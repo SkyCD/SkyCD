@@ -39,14 +39,14 @@
                 </Viewbox>
                 <TextBlock Classes="caption" Text="{i18n:Translate {x:Static models:LocationsKeys.MapAttribution}}" />
             </StackPanel>
-            <Button x:Name="OpenMapButton" IsVisible="False" Click="OnOpenMapClicked"
+            <Button HorizontalAlignment="Right" Classes="text-action" x:Name="OpenMapButton" IsVisible="False" Click="OnOpenMapClicked"
                     Content="{i18n:Translate {x:Static models:LocationsKeys.OpenStreetMap}}" />
         </StackPanel>
         <TextBlock x:Name="EditorError" IsVisible="False" TextWrapping="Wrap" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource SkySpaceSm}">
-            <Button IsDefault="True" Click="OnSaveClicked"
+            <Button Classes="text-action" IsDefault="True" Click="OnSaveClicked"
                     Content="{i18n:Translate {x:Static models:LocationsKeys.Save}}" />
-            <Button IsCancel="True" Click="OnCancelClicked"
+            <Button Classes="text-action" IsCancel="True" Click="OnCancelClicked"
                     Content="{i18n:Translate {x:Static models:LocationsKeys.Cancel}}" />
         </StackPanel>
     </StackPanel>

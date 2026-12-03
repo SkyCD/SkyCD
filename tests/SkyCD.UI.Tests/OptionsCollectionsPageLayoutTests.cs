@@ -54,7 +54,7 @@ public sealed class OptionsCollectionsPageLayoutTests
             Assert.All(glyphs, button =>
             {
                 Assert.True(button.Content is "+" or "-", "Glyph buttons use the shared add/remove content.");
-                Assert.Equal(34, button.Width);
+                Assert.Equal(32, button.Bounds.Width);
                 Assert.Equal(28, button.Height);
                 Assert.NotNull(button.GetValue(ToolTip.TipProperty));
                 Assert.True(button.IsEffectivelyVisible);

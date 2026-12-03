@@ -78,7 +78,7 @@ public class OptionsWindowLayoutTests
         Assert.Single(buttons);
         Assert.All(buttons, button =>
         {
-            Assert.Equal("34", (string?)button.Attribute("Width"));
+            Assert.Equal("icon-action", (string?)button.Attribute("Classes"));
             Assert.Equal("28", (string?)button.Attribute("Height"));
             Assert.Equal("{DynamicResource SkyFontSubtitle}", (string?)button.Attribute("FontSize"));
         });
@@ -411,7 +411,7 @@ public class OptionsWindowLayoutTests
         Assert.Equal(2, glyphs.Length);
         Assert.All(glyphs, glyph =>
         {
-            Assert.Equal("34", (string?)glyph.Attribute("Width"));
+            Assert.Equal("icon-action", (string?)glyph.Attribute("Classes"));
             Assert.Equal("28", (string?)glyph.Attribute("Height"));
             Assert.NotNull(glyph.Attribute("ToolTip.Tip"));
         });
