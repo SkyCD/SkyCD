@@ -29,7 +29,7 @@ Registry authentication errors fail the run; only a package download's HTTP 404 
 the version is absent. Uploads do not overwrite release assets or use `--skip-duplicate`.
 Concurrent external publication conflicts therefore fail safely and can be retried.
 
-The helper uses Python's standard library and .NET 10. Its own checkout follows
+The helper is a dependency-free .NET 10 console tool; PowerShell invokes it on every runner. Its own checkout follows
 `job.workflow_repository` and `job.workflow_sha`, so pinning the reusable workflow also
 pins its scripts. These context properties require GitHub.com and are unavailable on
 GitHub Enterprise Server.
@@ -103,7 +103,7 @@ make historical tags or bespoke native aggregation pipelines immediately migrati
 ## Local checks and rollout
 
 ```sh
-python3 -m unittest discover -s tools/scripts/ci/tests -v
+dotnet test tests/SkyCD.Plugin.Release.Tests --configuration Release
 ```
 
 The regression suite uses fake registry/release adapters and local Git/ZIP fixtures. It does

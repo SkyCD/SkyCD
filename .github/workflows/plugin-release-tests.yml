@@ -4,14 +4,16 @@ on:
   pull_request:
     paths:
       - '.github/workflows/plugin-release*.yml'
-      - 'tools/scripts/ci/plugin_release.py'
-      - 'tools/scripts/ci/tests/test_plugin_release.py'
+      - 'tools/SkyCD.Plugin.Release/**'
+      - 'Plugins/Shared/Installation/PackageEntryPath.cs'
+      - 'tests/SkyCD.Plugin.Release.Tests/**'
   push:
     branches: [main]
     paths:
       - '.github/workflows/plugin-release*.yml'
-      - 'tools/scripts/ci/plugin_release.py'
-      - 'tools/scripts/ci/tests/test_plugin_release.py'
+      - 'tools/SkyCD.Plugin.Release/**'
+      - 'Plugins/Shared/Installation/PackageEntryPath.cs'
+      - 'tests/SkyCD.Plugin.Release.Tests/**'
   workflow_dispatch:
 
 permissions:
@@ -19,10 +21,16 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - run: python3 -m unittest discover -s tools/scripts/ci/tests -v
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test tests/SkyCD.Plugin.Release.Tests --configuration Release -p:RestoreLockedMode=true
