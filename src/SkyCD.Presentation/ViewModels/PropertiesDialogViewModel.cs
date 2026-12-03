@@ -46,6 +46,16 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     private const string DescriptionPropertyKey = "Description";
     private const string SizePropertyKey = "Size";
 
+    private static readonly string[] PropertySectionOrder =
+    [
+        UiKeys.PropertySectionDescription,
+        UiKeys.PropertySectionOrigin,
+        UiKeys.PropertySectionImage,
+        UiKeys.PropertySectionFile,
+        PreviewKeys.FieldsHeader,
+        UiKeys.PropertySectionOther
+    ];
+
     private static readonly HashSet<string> HiddenInfoPropertyKeys = new(StringComparer.OrdinalIgnoreCase)
     {
         "Name",
@@ -333,7 +343,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
 
     public PropertiesCollection InfoProperties { get; private set; } = new();
 
-    public IReadOnlyList<PropertiesRow> InfoRows { get; private set; } = [];
+    public IReadOnlyList<object> InfoRows { get; private set; } = [];
 
     private void RefreshInfoProperties()
     {
@@ -344,38 +354,65 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
             var matchingKeys = storedKeyGroups[field.Key];
             return matchingKeys.Count() == 1 ? matchingKeys.First() : field.Key;
         }, StringComparer.Ordinal);
-        var rows = new List<PropertiesRow>(InfoProperties.Count + captured.Count);
+        var rows = new List<(string Section, PropertiesRow Row)>(InfoProperties.Count + captured.Count);
         foreach (var (label, value) in InfoProperties)
         {
             var isDescription = HasDescription && label.Equals(DescriptionHeader, StringComparison.Ordinal);
             storedKeys.TryGetValue(label, out var key);
             if (string.Equals(key, "Icon", StringComparison.OrdinalIgnoreCase))
             {
-                rows.Add(new PropertiesRow(label, string.Empty, IsIconRow: true));
+                rows.Add((ResolvePropertySection(key), new PropertiesRow(label, string.Empty, IsIconRow: true)));
             }
             else if (key is not null && captured.Remove(key, out var field))
             {
                 var displayValue = isDescription || (sizeKnown && size is not null && key == SizePropertyKey)
                     ? value?.ToString() ?? string.Empty
                     : field.Value;
-                rows.Add(new PropertiesRow(label, displayValue, isDescription, field.Hint, field.IsCopyable));
+                rows.Add((ResolvePropertySection(key, captured: true),
+                    new PropertiesRow(label, displayValue, isDescription, field.Hint, field.IsCopyable)));
             }
             else
             {
-                rows.Add(new PropertiesRow(label, value?.ToString() ?? string.Empty, isDescription));
+                rows.Add((ResolvePropertySection(key), new PropertiesRow(label, value?.ToString() ?? string.Empty, isDescription)));
             }
         }
 
         foreach (var field in captured.Values)
         {
-            rows.Add(new PropertiesRow(field.Label, field.Value, Hint: field.Hint, IsCopyable: field.IsCopyable));
+            rows.Add((ResolvePropertySection(field.Key, captured: true),
+                new PropertiesRow(field.Label, field.Value, Hint: field.Hint, IsCopyable: field.IsCopyable)));
         }
 
-        InfoRows = rows;
+        var groupedRows = new List<object>();
+        var sections = rows.ToLookup(item => item.Section, item => item.Row);
+        foreach (var title in PropertySectionOrder)
+        {
+            if (sections.Contains(title))
+            {
+                groupedRows.Add(new PropertiesSectionHeader(LocalizationService.Current.Get(title)));
+                groupedRows.AddRange(sections[title]);
+            }
+        }
+
+        InfoRows = groupedRows;
         OnPropertyChanged(nameof(InfoProperties));
         OnPropertyChanged(nameof(InfoRows));
         OnPropertyChanged(nameof(HasInfoTab));
     }
+
+    private static string ResolvePropertySection(string? key, bool captured = false) => key?.ToUpperInvariant() switch
+    {
+        "DESCRIPTION" or "TITLE" or "SUBJECT" or "KEYWORDS" => UiKeys.PropertySectionDescription,
+        "AUTHOR" or "AUTHORS" or "ARTIST" or "COPYRIGHT" or "DATETAKEN" or "PROGRAMNAME" or
+            "DATEACQUIRED" => UiKeys.PropertySectionOrigin,
+        "IMAGEID" or "DIMENSIONS" or "WIDTH" or "HEIGHT" or "IMAGEWIDTH" or "IMAGEHEIGHT" or
+            "PIXELWIDTH" or "PIXELHEIGHT" or "HORIZONTALRESOLUTION" or "VERTICALRESOLUTION" or
+            "BITDEPTH" or "COLORSPACE" => UiKeys.PropertySectionImage,
+        "ICON" or "FULLNAME" or "REALDIRECTORYFULLNAME" or "REALPATH" or "SIZE" or
+            "LASTWRITETIME" or "LASTACCESSTIME" or "CREATIONTIME" or "FILEDATETIME" or "ISREADONLY" or
+            "ATTRIBUTES" or "PERMISSION" => UiKeys.PropertySectionFile,
+        _ => captured ? PreviewKeys.FieldsHeader : UiKeys.PropertySectionOther
+    };
 
     private void RefreshLocalization()
     {

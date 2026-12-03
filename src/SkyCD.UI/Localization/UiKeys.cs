@@ -529,6 +529,11 @@ public static class UiKeys
     public const string UpdateSearch = "core.ui.UpdateSearch";
     public const string RefreshResults = "core.ui.RefreshResults";
     public const string AiDescription = "core.ui.AiDescription";
+    public const string PropertySectionDescription = "core.ui.PropertySectionDescription";
+    public const string PropertySectionOrigin = "core.ui.PropertySectionOrigin";
+    public const string PropertySectionImage = "core.ui.PropertySectionImage";
+    public const string PropertySectionFile = "core.ui.PropertySectionFile";
+    public const string PropertySectionOther = "core.ui.PropertySectionOther";
     public const string Description = "core.ui.Description";
     public const string DescriptionEmpty = "core.ui.DescriptionEmpty";
     public const string DescriptionCatalogSource = "core.ui.DescriptionCatalogSource";

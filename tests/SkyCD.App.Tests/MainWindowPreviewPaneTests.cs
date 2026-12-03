@@ -8,6 +8,7 @@ using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.UI.Controls.Preview;
+using SkyCD.UI.Controls.Properties;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -74,7 +75,7 @@ public sealed class MainWindowPreviewPaneTests
         Assert.False(preview.HasPreview);
         Assert.True(dialog.HasInfoTab);
         var field = Assert.Single(preview.Fields);
-        var row = Assert.Single(dialog.InfoRows, row => row.Key.Equals(field.Label, StringComparison.OrdinalIgnoreCase));
+        var row = Assert.Single(dialog.InfoRows.OfType<PropertiesRow>(), row => row.Key.Equals(field.Label, StringComparison.OrdinalIgnoreCase));
         Assert.Equal(editedComment ?? "captured comment", row.Value);
         Assert.True(row.IsCopyable);
         Assert.Equal(field.Hint, row.Hint);

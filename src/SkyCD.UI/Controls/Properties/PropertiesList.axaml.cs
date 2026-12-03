@@ -62,9 +62,15 @@ public partial class PropertiesList : UserControl
         RowsPanel = (ITemplate<Panel?>)Resources["DefaultRowsPanel"]!;
         PropertyCellTemplate = (IDataTemplate)Resources["DefaultPropertyCellTemplate"]!;
         ValueCellTemplate = (IDataTemplate)Resources["DefaultValueCellTemplate"]!;
+        var sectionHeaderTemplate = (IDataTemplate)Resources["SectionHeaderTemplate"]!;
+        var propertyRowTemplate = (IDataTemplate)Resources["PropertyRowTemplate"]!;
+        rowsListBox.ItemTemplate = new FuncDataTemplate<object>((item, _) =>
+            (item is PropertiesSectionHeader ? sectionHeaderTemplate : propertyRowTemplate).Build(item));
         rowsListBox.AddHandler(PointerPressedEvent, OnRowsPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         rowsListBox.AddHandler(PointerReleasedEvent, OnRowsPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
         rowsListBox.AddHandler(PointerCaptureLostEvent, OnRowsPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
+        rowsListBox.ContainerPrepared += (_, e) =>
+            e.Container.Classes.Set("section-header", rowsListBox.Items[e.Index] is PropertiesSectionHeader);
         rowsListBox.GotFocus += OnRowsGotFocus;
         rowsListBox.SelectionChanged += OnRowsSelectionChanged;
     }
@@ -176,7 +182,7 @@ public partial class PropertiesList : UserControl
     /// </summary>
     public bool MoveEdit(object item, int direction)
     {
-        var items = Rows?.Cast<object?>().ToList() ?? [];
+        var items = Rows?.Cast<object?>().Where(row => row is not PropertiesSectionHeader).ToList() ?? [];
         var index = items.IndexOf(item);
         var target = index < 0 ? -1 : index + direction;
         if (target < 0 || target >= items.Count || items[target] is not { } next)
@@ -250,7 +256,7 @@ public partial class PropertiesList : UserControl
                 {
                     FocusRow(selected);
                 }
-                else if (Rows?.Cast<object?>().FirstOrDefault() is { } first)
+                else if (Rows?.Cast<object?>().FirstOrDefault(row => row is not PropertiesSectionHeader) is { } first)
                 {
                     FocusRow(first);
                 }

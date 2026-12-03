@@ -1,4 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:cp="clr-namespace:SkyCD.UI.Controls.Properties"
              xmlns:sg="clr-namespace:SkyCD.UI.Controls.Grids"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="SkyCD.UI.Controls.Properties.PropertiesList"
@@ -14,6 +15,32 @@
         </DataTemplate>
         <DataTemplate x:Key="DefaultValueCellTemplate">
             <TextBlock Text="{Binding Value}" TextWrapping="Wrap" />
+        </DataTemplate>
+        <DataTemplate x:Key="SectionHeaderTemplate" x:DataType="cp:PropertiesSectionHeader">
+            <Border Padding="{DynamicResource SkyControlPadding}">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceXs}">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold"
+                               TextWrapping="Wrap" AutomationProperties.HeadingLevel="1" />
+                    <Border Grid.Column="1" VerticalAlignment="Center"
+                            BorderBrush="{DynamicResource ThemeBorderMidBrush}" BorderThickness="0,1,0,0" />
+                </Grid>
+            </Border>
+        </DataTemplate>
+        <DataTemplate x:Key="PropertyRowTemplate">
+            <Grid UseLayoutRounding="False">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="{StaticResource PropertyColumnWidth}" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Classes="grid-cell">
+                    <ContentPresenter Content="{Binding}"
+                                      ContentTemplate="{Binding PropertyCellTemplate, ElementName=Root}" />
+                </Border>
+                <Border Grid.Column="1" Classes="grid-cell last value-cell">
+                    <ContentPresenter Content="{Binding}"
+                                      ContentTemplate="{Binding ValueCellTemplate, ElementName=Root}" />
+                </Border>
+            </Grid>
         </DataTemplate>
     </UserControl.Resources>
     <UserControl.Styles>
@@ -43,24 +70,11 @@
             <Style Selector="ListBoxItem">
                 <Setter Property="IsTabStop" Value="{Binding RowIsTabStop, ElementName=Root}" />
             </Style>
+            <Style Selector="ListBoxItem.section-header">
+                <Setter Property="Focusable" Value="False" />
+                <Setter Property="IsTabStop" Value="False" />
+                <Setter Property="IsHitTestVisible" Value="False" />
+            </Style>
         </sg:SkyGrid.Styles>
-        <sg:SkyGrid.ItemTemplate>
-            <DataTemplate>
-                <Grid UseLayoutRounding="False">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="{StaticResource PropertyColumnWidth}" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Border Classes="grid-cell">
-                        <ContentPresenter Content="{Binding}"
-                                          ContentTemplate="{Binding PropertyCellTemplate, ElementName=Root}" />
-                    </Border>
-                    <Border Grid.Column="1" Classes="grid-cell last value-cell">
-                        <ContentPresenter Content="{Binding}"
-                                          ContentTemplate="{Binding ValueCellTemplate, ElementName=Root}" />
-                    </Border>
-                </Grid>
-            </DataTemplate>
-        </sg:SkyGrid.ItemTemplate>
     </sg:SkyGrid>
 </UserControl>

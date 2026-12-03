@@ -31,11 +31,53 @@ public class PropertiesWindowDescriptionRowTests
         var (window, viewModel, list) = ShowProperties(new PropertiesCollection { ["Icon"] = storedIcon });
         try
         {
-            var iconRow = Assert.Single(viewModel.InfoRows, row => row.IsIconRow);
+            var iconRow = Assert.Single(viewModel.InfoRows.OfType<PropertiesRow>(), row => row.IsIconRow);
             Assert.Equal(viewModel.IconHeader, iconRow.Key);
             Assert.DoesNotContain(storedIcon, RowTexts(list, viewModel.IconHeader));
             Assert.Contains(list.GetVisualDescendants().OfType<Image>(),
                 image => image.IsEffectivelyVisible && image.Source is not null);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void PropertiesList_GroupsRelatedFieldsUnderNonInteractiveHeadings()
+    {
+        var (window, _, list) = ShowProperties(new PropertiesCollection
+        {
+            ["Title"] = "Example",
+            ["Authors"] = "Example author",
+            ["Width"] = 1600,
+            ["Height"] = 1200,
+            ["Unrecognized field"] = "Still visible"
+        });
+        try
+        {
+            var rows = list.Rows!.Cast<object>().ToArray();
+            Assert.Equal(4, rows.OfType<PropertiesSectionHeader>().Count());
+            var imageHeader = Assert.Single(rows.OfType<PropertiesSectionHeader>(),
+                section => section.Title == LocalizationService.Current.Get(UiKeys.PropertySectionImage));
+            var imageIndex = System.Array.IndexOf(rows, imageHeader);
+            Assert.Equal(new[] { "1200", "1600" }, rows.Skip(imageIndex + 1)
+                .TakeWhile(row => row is PropertiesRow).Cast<PropertiesRow>().Select(row => row.Value));
+
+            var container = Assert.Single(list.GetVisualDescendants().OfType<ListBoxItem>(),
+                item => ReferenceEquals(item.DataContext, imageHeader));
+            Assert.False(container.Focusable);
+            Assert.False(container.IsHitTestVisible);
+            Assert.Contains(imageHeader.Title, VisibleTexts(container));
+            Assert.Contains("Still visible", VisibleTexts(list));
+
+            var grid = list.FindControl<ListBox>("RowsListBox")!;
+            var firstImageRow = Assert.IsType<ListBoxItem>(grid.ContainerFromIndex(imageIndex + 1));
+            Assert.True(firstImageRow.Focus());
+            window.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.None);
+            Assert.Same(rows[imageIndex - 1], grid.SelectedItem);
+            window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
+            Assert.Same(rows[imageIndex + 1], grid.SelectedItem);
         }
         finally
         {
@@ -187,11 +229,12 @@ public class PropertiesWindowDescriptionRowTests
     }
 
     private static IReadOnlyList<PropertiesRow> GetRows(PropertiesList list) =>
-        Assert.IsAssignableFrom<IReadOnlyList<PropertiesRow>>(list.Rows);
+        list.Rows!.OfType<PropertiesRow>().ToArray();
 
     private static string[] RowTexts(PropertiesList list, string rowHeader)
     {
-        var header = Assert.Single(list.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == rowHeader);
+        var header = Assert.Single(list.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == rowHeader &&
+            text.GetVisualAncestors().OfType<ListBoxItem>().FirstOrDefault()?.DataContext is PropertiesRow);
         var row = header.GetVisualAncestors().OfType<ListBoxItem>().First();
         return row.GetVisualDescendants().OfType<TextBlock>()
             .Where(text => text.IsEffectivelyVisible && !string.IsNullOrEmpty(text.Text))

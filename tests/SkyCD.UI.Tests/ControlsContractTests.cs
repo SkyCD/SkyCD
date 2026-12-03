@@ -332,7 +332,9 @@ public class ControlsContractTests
             Assert.Contains(table.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "Format");
             Assert.Contains(table.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "Audio");
             Assert.Empty(table.GetVisualDescendants().OfType<TextBox>());
-            Assert.True(table.GetVisualDescendants().OfType<ListBoxItem>().Single().IsTabStop);
+            var items = table.GetVisualDescendants().OfType<ListBoxItem>().ToArray();
+            Assert.True(Assert.Single(items, item => item.DataContext is PropertiesRow).IsTabStop);
+            Assert.False(Assert.Single(items, item => item.DataContext is PropertiesSectionHeader).IsTabStop);
 
             viewModel.ApplyCustomPropertyDefaults([new CustomPropertyDocument { Name = "Custom" }]);
             Dispatcher.UIThread.RunJobs();
