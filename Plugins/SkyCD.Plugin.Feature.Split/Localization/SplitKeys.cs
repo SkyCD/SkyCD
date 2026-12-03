@@ -43,6 +43,8 @@ public static class SplitKeys
     public const string OutputFolderRequired = Prefix + "OutputFolderRequired";
     public const string SplitFeedback = Prefix + "SplitFeedback";
     public const string OutputFolderInvalid = Prefix + "OutputFolderInvalid";
+    public const string ElevationTitle = Prefix + "ElevationTitle";
+    public const string ElevationPrompt = Prefix + "ElevationPrompt";
     public const string OutputFolderUnavailable = Prefix + "OutputFolderUnavailable";
     public const string FolderPickerUnavailable = Prefix + "FolderPickerUnavailable";
     public const string FolderPickerNotLocal = Prefix + "FolderPickerNotLocal";

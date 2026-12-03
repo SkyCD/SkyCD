@@ -407,8 +407,8 @@ public sealed class SplitWindowTests
     }
 
     [AvaloniaTheory]
-    [InlineData("en", "generates an invalid file name", "full path is too long", "Choose an output folder you can write to")]
-    [InlineData("lt", "sugeneruoja netinkamą failo pavadinimą", "kelias yra per ilgas", "į kurį galite rašyti")]
+    [InlineData("en", "generates an invalid file name", "full path is too long", "Choose another output folder or check its permissions")]
+    [InlineData("lt", "sugeneruoja netinkamą failo pavadinimą", "kelias yra per ilgas", "Pasirinkite kitą išvesties aplanką arba patikrinkite jo teises")]
     public async Task GeneratedNamesAndFolderFailuresFocusTheCorrectInput(
         string cultureName, string invalidNameText, string longTargetText, string badFolderText)
     {

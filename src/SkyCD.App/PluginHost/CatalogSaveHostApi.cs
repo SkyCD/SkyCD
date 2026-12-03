@@ -31,10 +31,15 @@ public sealed class CatalogSaveHostApi(
     RepositoryManager repositories,
     OpenCatalogState openCatalog,
     Func<PluginManager> pluginManager,
-    Func<FileFormatManager> formats) : ICatalogSaveHostApi, IPlannedCatalogPartLossAssessment
+    Func<FileFormatManager> formats) : ICatalogSaveHostApi, IPlannedCatalogPartLossAssessment, IElevatedSplitPublication
 {
     private readonly ConditionalWeakTable<IReadOnlyList<CatalogDocument>, Dictionary<string, CatalogDocument>>
         snapshotIndexes = new();
+
+    Task<(int PublishedCount, bool CleanupFailed)> IElevatedSplitPublication.PublishSplitElevatedAsync(
+        string stagingFolder, string destinationFolder, IReadOnlyList<string> fileNames,
+        CancellationToken cancellationToken) =>
+        ElevatedSplitPublication.PublishAsync(stagingFolder, destinationFolder, fileNames, cancellationToken);
 
     /// <inheritdoc />
     public IReadOnlyList<FileFormatDescriptor> GetRewritableFormats()
