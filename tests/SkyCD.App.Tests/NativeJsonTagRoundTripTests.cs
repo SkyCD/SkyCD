@@ -56,7 +56,7 @@ public sealed class NativeJsonTagRoundTripTests
 
         var target = workspace.GetPath("catalog.json");
         var formats = new FileFormatManager([new JsonCatalogPlugin()]);
-        var tagScope = Assert.Single(CatalogScopeDataService.Collect([], [], sourceTags.GetOrdered(), [], [], [], []));
+        var tagScope = Assert.Single(CatalogScopeDataService.Collect([], [], sourceTags.GetOrdered(), [], [], []));
         var warningShown = false;
         var saved = await new CatalogSaveService(formats).SaveAsync(
             target,
@@ -109,7 +109,7 @@ public sealed class NativeJsonTagRoundTripTests
     {
         using var workspace = new TestWorkspace();
         var tag = new TagDocument { Id = "tag-favorites", Name = "Favorites" };
-        var scope = Assert.Single(CatalogScopeDataService.Collect([], [], [tag], [], [], [], []));
+        var scope = Assert.Single(CatalogScopeDataService.Collect([], [], [tag], [], [], []));
         CatalogSavePreview? preview = null;
         var service = new CatalogSaveService(new FileFormatManager([new CsvCatalogPlugin()]));
 
