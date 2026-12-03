@@ -119,6 +119,7 @@ public partial class MainWindow : Window
         catalogFiles = new CatalogFileActions(this);
         sessionState = new MainWindowSessionState(appOptionsRepository);
         InitializeComponent();
+        InitializeInternetFileDrag();
         NetworkAvailability.Current.Changed += OnNetworkAvailabilityChanged;
         RefreshNetworkStatusIndicator();
         ApplyWindowBounds(LoadAppOptions());

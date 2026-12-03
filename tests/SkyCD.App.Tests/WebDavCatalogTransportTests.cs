@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -73,6 +74,45 @@ public sealed class WebDavCatalogTransportTests
             Assert.Throws<RemoteAuthenticationException>(() => connector.Connect(location, Credentials(), timeout.Token));
             Assert.Equal([string.Empty], receivedAuth);
         }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CopyFileToAsync_TransfersOnlyOnRequestAndLeavesDestinationOpen(bool exists)
+    {
+        byte[] contents = [0x00, 0x7f, 0xff];
+        using var handler = new FakeWebDavHandler(request =>
+        {
+            if (request.Method != HttpMethod.Get)
+            {
+                return Multistatus("<D:multistatus xmlns:D=\"DAV:\">" + SelfResponse + "</D:multistatus>");
+            }
+
+            Assert.Equal("/pub/docs/file%20one.txt", request.RequestUri?.AbsolutePath);
+            return exists
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(contents) }
+                : Status(HttpStatusCode.NotFound);
+        });
+        using var session = Connector(handler).Connect(Location(80), Credentials(), CancellationToken.None);
+        var fileSession = Assert.IsAssignableFrom<IRemoteCatalogFileSession>(session);
+        Assert.DoesNotContain(handler.RequestLines, request => request.StartsWith("GET ", StringComparison.Ordinal));
+        using var destination = new MemoryStream();
+
+        if (exists)
+        {
+            await fileSession.CopyFileToAsync("/pub/docs/file one.txt", destination, CancellationToken.None);
+            Assert.Equal(contents, destination.ToArray());
+        }
+        else
+        {
+            await Assert.ThrowsAsync<RemoteConnectionException>(() =>
+                fileSession.CopyFileToAsync("/pub/docs/file one.txt", destination, CancellationToken.None));
+            Assert.Empty(destination.ToArray());
+        }
+
+        Assert.True(destination.CanWrite);
+        Assert.Single(handler.RequestLines, request => request.StartsWith("GET ", StringComparison.Ordinal));
     }
 
     private static WebDavCatalogConnector Connector(FakeWebDavHandler handler) =>

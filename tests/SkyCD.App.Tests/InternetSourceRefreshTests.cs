@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -165,6 +166,93 @@ public sealed class InternetSourceRefreshTests
         Assert.Equal(source.Id, saved["added-id"].ParentId);
         Assert.Contains(manual.Id, saved.Keys);
         Assert.DoesNotContain(removed.Id, saved.Keys);
+    }
+
+    [Theory]
+    [InlineData(null, null, "original folder/original.txt")]
+    [InlineData(null, "/files/old-path.txt", "/files/old-path.txt")]
+    [InlineData("/redirected/original.txt", "/files/old-path.txt", "/redirected/original.txt")]
+    public void InternetSourceFileUsesImportedPathAfterRename(
+        string? storedPath, string? legacyFullName, string expectedPath)
+    {
+        var root = MakeRemoteRoot();
+        var folder = new CatalogDocument
+        {
+            Id = "folder",
+            ParentId = root.Id,
+            Name = "Renamed folder",
+            Type = CatalogDocumentType.Folder,
+            Properties = new PropertiesCollection
+            {
+                [InternetSourceRefreshSettings.OwnerKey] = "source-owner",
+                [InternetSourceRefreshSettings.EntryNameKey] = "original folder",
+            }
+        };
+        var file = new CatalogDocument
+        {
+            Id = "file",
+            ParentId = folder.Id,
+            Name = "Renamed.txt",
+            Type = CatalogDocumentType.File,
+            Size = 24,
+            Properties = new PropertiesCollection
+            {
+                [InternetSourceRefreshSettings.OwnerKey] = "source-owner",
+                [InternetSourceRefreshSettings.EntryNameKey] = "original.txt",
+                [InternetSourceRefreshSettings.FilePathKey] = storedPath,
+                ["FullName"] = legacyFullName,
+            }
+        };
+        var catalog = new[] { root, folder }.ToDictionary(document => document.Id);
+
+        var download = Assert.IsType<InternetSourceFile>(
+            InternetSourceFile.Resolve(file, id => catalog.GetValueOrDefault(id)));
+
+        Assert.Same(root, download.Source);
+        Assert.Equal("Renamed.txt", download.Name);
+        Assert.Equal(expectedPath, download.Path);
+
+        folder.Properties[InternetSourceRefreshSettings.OwnerKey] = "different-source";
+        Assert.Null(InternetSourceFile.Resolve(file, id => catalog.GetValueOrDefault(id)));
+    }
+
+    [Theory]
+    [InlineData("https://downloads.magix.com/installer.exe", true)]
+    [InlineData("https://downloads.magix.com.attacker.invalid/installer.exe", false)]
+    [InlineData("https://user@downloads.magix.com/installer.exe", false)]
+    [InlineData("https://downloads.magix.com/installer.exe?token=secret", false)]
+    [InlineData("http://downloads.magix.com/installer.exe", false)]
+    public void InternetSourceFileOffersOnlyValidatedMagixAssets(string address, bool expected)
+    {
+        var root = new CatalogDocument
+        {
+            Id = "magix-account",
+            Type = CatalogDocumentType.Folder,
+            Properties = new PropertiesCollection
+            {
+                [CatalogAccountReader.ProviderKey] = "magix",
+                [CatalogAccountReader.KeyKey] = "account"
+            }
+        };
+        var file = new CatalogDocument
+        {
+            Id = "installer",
+            ParentId = root.Id,
+            Name = "Installer.exe",
+            Type = CatalogDocumentType.File,
+            Properties = new PropertiesCollection(root.Properties)
+            {
+                ["URL"] = address,
+            }
+        };
+
+        var download = InternetSourceFile.Resolve(file, id => id == root.Id ? root : null);
+        Assert.Equal(expected, download is not null);
+        if (download is not null)
+        {
+            Assert.Equal(address, download.Address);
+            Assert.Null(download.Path);
+        }
     }
 
     private static CatalogDocument MakeRemoteRoot() => new()

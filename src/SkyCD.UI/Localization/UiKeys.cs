@@ -62,6 +62,9 @@ public static class UiKeys
     public const string FromInternet = "core.ui.FromInternet";
     public const string SourceRefresh = "core.ui.SourceRefresh";
     public const string AsNewSourceFolder = "core.ui.AsNewSourceFolder";
+    public const string InternetFileDownloading = "core.ui.InternetFileDownloading";
+    public const string InternetFileInvalidName = "core.ui.InternetFileInvalidName";
+    public const string InternetFileDragUnavailable = "core.ui.InternetFileDragUnavailable";
     public const string CheckingDownloadType = "core.ui.CheckingDownloadType";
     public const string DownloadingForInspection = "core.ui.DownloadingForInspection";
     public const string DownloadUnavailableForInspection = "core.ui.DownloadUnavailableForInspection";

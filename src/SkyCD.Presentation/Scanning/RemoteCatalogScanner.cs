@@ -318,7 +318,10 @@ public sealed class RemoteCatalogScanner
         var emittedChildren = 0;
         foreach (var file in directory.Files)
         {
-            var properties = new PropertiesCollection();
+            var properties = new PropertiesCollection
+            {
+                [InternetSourceRefreshSettings.FilePathKey] = file.FullName,
+            };
             if (includeExtendedInfo)
             {
                 properties["RealPath"] = file.DirectoryPath;

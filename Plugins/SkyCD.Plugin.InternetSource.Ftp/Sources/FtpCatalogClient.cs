@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Security.Authentication;
 using System.Threading;
+using System.Threading.Tasks;
 using FluentFTP;
 using FluentFTP.Exceptions;
 using SkyCD.Presentation.Operations;
@@ -369,7 +371,7 @@ internal sealed class TlsValidationState
 /// A connected catalog session. Listings are parsed by FluentFTP; the projection onto
 /// <see cref="RemoteEntry"/> keeps the catalog names, sizes, permissions and UTC timestamps.
 /// </summary>
-internal sealed class FtpRemoteSession : IRemoteCatalogSession
+internal sealed class FtpRemoteSession : IRemoteCatalogFileSession
 {
     private readonly FtpClient client;
     private readonly RemoteLocation location;
@@ -422,6 +424,13 @@ internal sealed class FtpRemoteSession : IRemoteCatalogSession
 
         cancellationToken.ThrowIfCancellationRequested();
         return FtpRemoteListingMapper.Map(listing, normalized);
+    }
+
+    public async Task CopyFileToAsync(string path, Stream destination, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await using var source = client.OpenRead(FtpPath.Normalize(path), FtpDataType.Binary);
+        await source.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
     }
 
     public void Dispose()

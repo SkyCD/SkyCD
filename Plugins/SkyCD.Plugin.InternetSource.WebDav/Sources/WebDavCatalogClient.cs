@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Threading;
+using System.Threading.Tasks;
 using SkyCD.Presentation.Operations;
 using global::WebDav;
 
@@ -88,7 +90,7 @@ public sealed class WebDavCatalogConnector : IRemoteCatalogConnector
     internal const int RequestTimeoutSeconds = 20;
 
     /// <summary>Builds the absolute request URI of a collection; the trailing slash keeps relative hrefs resolvable.</summary>
-    internal static Uri RequestUri(RemoteLocation location, string path)
+    internal static Uri RequestUri(RemoteLocation location, string path, bool isDirectory = true)
     {
         var normalized = FtpPath.NormalizeSlashSeparated(path);
         var builder = new UriBuilder(
@@ -98,7 +100,7 @@ public sealed class WebDavCatalogConnector : IRemoteCatalogConnector
             location.Host,
             location.Port)
         {
-            Path = normalized == "/" ? "/" : RemoteLocation.EscapePath(normalized) + "/",
+            Path = RemoteLocation.EscapePath(normalized) + (isDirectory && normalized != "/" ? "/" : string.Empty),
         };
         return builder.Uri;
     }
@@ -248,7 +250,7 @@ public sealed class WebDavCatalogConnector : IRemoteCatalogConnector
 /// A connected catalog session. Listings are parsed by WebDav.Client; the projection onto
 /// <see cref="RemoteEntry"/> keeps the catalog names, sizes and UTC timestamps.
 /// </summary>
-internal sealed class WebDavRemoteSession : IRemoteCatalogSession
+internal sealed class WebDavRemoteSession : IRemoteCatalogFileSession
 {
     private readonly WebDavClient client;
     private readonly WebDavResponseUriHandler responseUriHandler;
@@ -316,6 +318,24 @@ internal sealed class WebDavRemoteSession : IRemoteCatalogSession
         var successfulResources = response.Resources.Where(resource =>
             resource?.Uri is not { } href || !failedResourceHrefs.Contains(href.Trim()));
         return WebDavRemoteListingMapper.Map(successfulResources, responsePath, responseUri);
+    }
+
+    public async Task CopyFileToAsync(string path, Stream destination, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var address = WebDavCatalogConnector.RequestUri(location, path, isDirectory: false);
+        using var response = await client.GetRawFile(address, new GetFileParameters
+        {
+            CancellationToken = cancellationToken,
+        }).ConfigureAwait(false);
+
+        if (!response.IsSuccessful)
+        {
+            throw new RemoteConnectionException(location.Scheme, $"{location.Host}:{location.Port}",
+                null, $" HTTP {response.StatusCode}");
+        }
+
+        await response.Stream.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
     }
 
     public void Dispose() => client.Dispose();
