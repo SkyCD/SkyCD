@@ -22,7 +22,7 @@ namespace SkyCD.UI.Tests;
 
 /// <summary>
 /// Issue #907: the add-to-list progress window shows the classic Analysing Volume sections
-/// together — filtering line, stat blocks, one progress bar, an always-visible error log and
+/// together: stat blocks, one progress bar, an always-visible error log and
 /// a footer with status, analysis time and Cancel.
 /// </summary>
 public sealed class AddingProgressWindowLayoutTests
@@ -97,6 +97,8 @@ public sealed class AddingProgressWindowLayoutTests
     public void ProgressWindow_ShowsStatsAndLogWithoutTabs()
     {
         var viewModel = CreateViewModel();
+        viewModel.ReportItem("/source/example.bin");
+        viewModel.FlushPendingReports();
         var window = new AddingProgressWindow { DataContext = viewModel };
         window.Show();
         Dispatcher.UIThread.RunJobs();
@@ -108,23 +110,15 @@ public sealed class AddingProgressWindowLayoutTests
             var texts = window.GetVisualDescendants().OfType<TextBlock>()
                 .Select(text => text.Text)
                 .ToArray();
-            Assert.Contains(LocalizationService.Current.Get(UiKeys.Filtering), texts);
+            Assert.DoesNotContain(LocalizationService.Current.Get(UiKeys.Filtering), texts);
             Assert.Contains(LocalizationService.Current.Get(UiKeys.VolumeStatistics), texts);
             Assert.Contains(LocalizationService.Current.Get(UiKeys.ScanStatistics), texts);
             Assert.Contains(LocalizationService.Current.Get(UiKeys.ErrorLog), texts);
             Assert.Contains(LocalizationService.Current.Get(UiKeys.AnalysisTime), texts);
-            Assert.Contains("Reading source file...", texts);
+            Assert.Contains(viewModel.ProgressAnnouncement, texts);
 
-            // The active source is shown inline on the filtering line, not in a dedicated left column.
-            Assert.Contains(LocalizationService.Current.Get(UiKeys.FromFolder), texts);
             var root = Assert.IsType<Grid>(window.Content);
             Assert.Empty(root.ColumnDefinitions);
-
-            var sourceIcons = window.GetVisualDescendants().OfType<Image>()
-                .Where(image => image.Classes.Contains("source-icon"))
-                .ToList();
-            Assert.Equal(3, sourceIcons.Count);
-            Assert.Single(sourceIcons, image => image.IsVisible);
 
             var statValues = window.GetVisualDescendants().OfType<TextBlock>()
                 .Where(text => text.Classes.Contains("stat-value"))
@@ -136,6 +130,9 @@ public sealed class AddingProgressWindowLayoutTests
             var logViewer = window.FindControl<ScrollViewer>("LogScrollViewer");
             Assert.NotNull(logViewer);
             Assert.True(logViewer!.IsVisible);
+            var filteringLabel = LocalizationService.Current.Get(UiKeys.Filtering);
+            Assert.Contains(logViewer.GetVisualDescendants().OfType<TextBlock>(),
+                text => text.Text == $"{filteringLabel}: /source/example.bin");
 
             Assert.Single(window.GetVisualDescendants().OfType<ProgressBar>());
         }
