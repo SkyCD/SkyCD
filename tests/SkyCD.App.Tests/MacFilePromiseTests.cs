@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
 using SkyCD.App.InternetSources;
 using Xunit;
 using static SkyCD.App.InternetSources.MacFilePromiseDrag;
@@ -16,6 +17,8 @@ public sealed class MacFilePromiseTests
             return;
         }
 
+        // The test runner doesn't start Avalonia, which normally loads Foundation.
+        NativeLibrary.Load("/System/Library/Frameworks/Foundation.framework/Foundation");
         var directory = Directory.CreateTempSubdirectory("skycd-mac-promise-");
         var pool = Send(Class("NSAutoreleasePool"), Sel("new"));
         try

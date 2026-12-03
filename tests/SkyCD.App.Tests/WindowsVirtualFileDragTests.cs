@@ -1,6 +1,8 @@
 using System;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
+using System.Threading.Tasks;
 using SkyCD.App.InternetSources;
 using Xunit;
 
@@ -43,6 +45,49 @@ public sealed class WindowsVirtualFileDragTests
         Assert.Equal(TYMED.TYMED_ISTREAM, medium.tymed);
         Assert.Equal(1, reads);
     }
+
+    [WindowsFact]
+    public void ShellStreamContainsDownloadedBytesAndRemovesItsStagingFileWhenReleased()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        byte[] expected = [0x00, 0x7f, 0xff];
+        string? stagedPath = null;
+        var drag = new WindowsVirtualFileDrag("internet-file.txt", path =>
+        {
+            stagedPath = path;
+            File.WriteAllBytes(path, expected);
+            return Task.CompletedTask;
+        });
+        var pointer = drag.DownloadFile();
+        try
+        {
+            var stream = Assert.IsAssignableFrom<IStream>(Marshal.GetObjectForIUnknown(pointer));
+            try
+            {
+                stream.Stat(out var stat, 1);
+                Assert.Equal(expected.Length, stat.cbSize);
+                var actual = new byte[expected.Length];
+                stream.Read(actual, actual.Length, IntPtr.Zero);
+                Assert.Equal(expected, actual);
+            }
+            finally
+            {
+                Marshal.FinalReleaseComObject(stream);
+            }
+        }
+        finally
+        {
+            Marshal.Release(pointer);
+        }
+
+        Assert.NotNull(stagedPath);
+        Assert.False(File.Exists(stagedPath));
+    }
+
     private sealed class WindowsFactAttribute : FactAttribute
     {
         public WindowsFactAttribute()

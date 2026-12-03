@@ -45,7 +45,7 @@ internal sealed class WindowsVirtualFileDrag(string fileName, Func<string, Task>
         }
     }
 
-    private IntPtr DownloadFile()
+    internal IntPtr DownloadFile()
     {
         var path = Path.Combine(Path.GetTempPath(), $"skycd-drop-{Guid.NewGuid():N}");
         try
