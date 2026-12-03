@@ -590,6 +590,27 @@ public class ControlsContractTests
     }
 
     [AvaloniaFact]
+    public void StatusBar_McpLogoUsesStatusColorAndFollowsVisibility()
+    {
+        var statusBar = new StatusBar { McpStatusTooltip = "MCP server disabled" };
+        var grid = Assert.IsType<Grid>(Assert.IsType<Border>(statusBar.Content).Child);
+        var icon = Assert.IsType<Viewbox>(grid.Children[4]);
+        var canvas = Assert.IsType<Canvas>(icon.Child);
+        var logo = Assert.IsType<Avalonia.Controls.Shapes.Path>(Assert.Single(canvas.Children));
+
+        Assert.NotNull(logo.Data);
+        Assert.True(icon.IsVisible);
+        Assert.Equal("MCP server disabled", AutomationProperties.GetName(icon));
+        Assert.Equal(Avalonia.Media.Color.Parse("#9CA3AF"), Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(logo.Stroke).Color);
+
+        statusBar.McpStatusColor = "#22C55E";
+        Assert.Equal(Avalonia.Media.Color.Parse("#22C55E"), Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(logo.Stroke).Color);
+
+        statusBar.IsMcpStatusVisible = false;
+        Assert.False(icon.IsVisible);
+    }
+
+    [AvaloniaFact]
     public void StatusBar_NetworkIconAndAccessibleNameFollowConnectivity()
     {
         var statusBar = new StatusBar
