@@ -103,13 +103,9 @@
                     <Border Height="{DynamicResource SkyAddingThumbnailHeight}"
                             BorderBrush="{DynamicResource ThemeBorderLowBrush}"
                             BorderThickness="1"
-                            CornerRadius="{DynamicResource SkyCornerRadius}"
-                            Background="{DynamicResource ThemeBackgroundBrush}">
+                            Background="{DynamicResource SkyCapturePreviewBackground}">
                         <Image Source="{Binding LatestThumbnail}"
-                               Stretch="Uniform"
-                               Margin="{DynamicResource SkyInsetXs}"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center" />
+                               Stretch="Uniform" />
                     </Border>
                 </StackPanel>
             </Grid>
