@@ -26,8 +26,8 @@ public sealed class AddingProgressThumbnailLayoutTests
             element => ContainsText(element, "UiKeys.ErrorLog}"));
 
         Assert.Equal("IsVisible=\"{Binding HasLatestThumbnail}\"", section.Attribute("IsVisible")?.ToString());
-        Assert.Equal("3", (string?)section.Attribute("Grid.Row"));
-        Assert.Equal("4", (string?)errorLog.Attribute("Grid.Row"));
+        Assert.Equal("2", (string?)section.Attribute("Grid.Row"));
+        Assert.Equal("3", (string?)errorLog.Attribute("Grid.Row"));
 
         var image = Assert.Single(section.Descendants(Avalonia + "Image"));
         Assert.Equal("Source=\"{Binding LatestThumbnail}\"", image.Attribute("Source")?.ToString());
@@ -64,7 +64,7 @@ public sealed class AddingProgressThumbnailLayoutTests
     {
         var grid = RootGrid();
 
-        Assert.Equal("Auto,Auto,Auto,Auto,*", (string?)grid.Attribute("RowDefinitions"));
+        Assert.Equal("Auto,Auto,Auto,*", (string?)grid.Attribute("RowDefinitions"));
 
         var parent = grid.Parent!;
         Assert.Equal("Grid", parent.Name.LocalName);
@@ -111,7 +111,7 @@ public sealed class AddingProgressThumbnailLayoutTests
     {
         var window = WindowDocument();
         return window.Descendants(Avalonia + "Grid")
-            .Single(grid => ((string?)grid.Attribute("RowDefinitions")) == "Auto,Auto,Auto,Auto,*");
+            .Single(grid => ((string?)grid.Attribute("RowDefinitions")) == "Auto,Auto,Auto,*");
     }
 
     private static bool ContainsText(XElement element, string text) =>

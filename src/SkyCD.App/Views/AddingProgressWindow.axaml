@@ -45,48 +45,10 @@
             statistics, the progress bar or the footer.
         -->
         <Grid Grid.Row="0"
-          RowDefinitions="Auto,Auto,Auto,Auto,*"
+          RowDefinitions="Auto,Auto,Auto,*"
           RowSpacing="{DynamicResource SkySpaceSm}">
-            <!-- Filtering line: what is currently being examined, with the active source shown inline -->
-            <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="{DynamicResource SkySpaceXs}">
-                <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Filtering}}" FontWeight="SemiBold" />
-                <StackPanel Grid.Column="1"
-                            Orientation="Horizontal"
-                            Spacing="{DynamicResource SkySpaceXxs}"
-                            VerticalAlignment="Center">
-                    <Image Classes="source-icon"
-                           Width="{DynamicResource SkyIconSize}"
-                           Height="{DynamicResource SkyIconSize}"
-                           Stretch="Uniform"
-                           Source="/Assets/add-from-media.png"
-                           IsVisible="{Binding IsMediaSource}"
-                           ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.FromMedia}}" />
-                    <Image Classes="source-icon"
-                           Width="{DynamicResource SkyIconSize}"
-                           Height="{DynamicResource SkyIconSize}"
-                           Stretch="Uniform"
-                           Source="/Assets/add-from-folder.png"
-                           IsVisible="{Binding IsFolderSource}"
-                           ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.FromFolder}}" />
-                    <Image Classes="source-icon"
-                           Width="{DynamicResource SkyIconSize}"
-                           Height="{DynamicResource SkyIconSize}"
-                           Stretch="Uniform"
-                           Source="/Assets/add-from-internet.png"
-                           IsVisible="{Binding IsInternetSource}"
-                           ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.FromInternet}}" />
-                    <TextBlock Text="{Binding SourceLabel}"
-                               VerticalAlignment="Center"
-                               Foreground="{DynamicResource ThemeForegroundLowBrush}" />
-                </StackPanel>
-                <TextBlock Grid.Column="2"
-                           Text="{Binding FilteringText}"
-                           TextTrimming="CharacterEllipsis"
-                           Foreground="{DynamicResource ThemeForegroundLowBrush}" />
-            </Grid>
-
             <!-- Grouped statistics with right-aligned values -->
-            <Grid Grid.Row="1" ColumnDefinitions="*,12,*">
+            <Grid ColumnDefinitions="*,12,*">
                 <StackPanel Grid.Column="0" Spacing="{DynamicResource SkySpaceXxs}">
                     <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.VolumeStatistics}}" FontWeight="SemiBold" />
                     <Border Height="1" Margin="{DynamicResource SkyGapBottomXxs}" Background="{DynamicResource ThemeBorderLowBrush}" />
@@ -131,7 +93,7 @@
             </Grid>
 
             <!-- One progress bar, captioned by the current stage -->
-            <StackPanel Grid.Row="2" Spacing="{DynamicResource SkySpaceXs}">
+            <StackPanel Grid.Row="1" Spacing="{DynamicResource SkySpaceXs}">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
                     <TextBlock Text="{Binding ProgressAnnouncement}"
                                AutomationProperties.LiveSetting="Polite"
@@ -150,7 +112,7 @@
             </StackPanel>
 
             <!-- Newest thumbnail of the running operation; hidden until one has been produced -->
-            <StackPanel Grid.Row="3"
+            <StackPanel Grid.Row="2"
                         Spacing="{DynamicResource SkySpaceXs}"
                         IsVisible="{Binding HasLatestThumbnail}">
                 <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.LatestThumbnail}}" FontWeight="SemiBold" />
@@ -168,7 +130,7 @@
             </StackPanel>
 
             <!-- Always-visible error log -->
-            <Grid Grid.Row="4" RowDefinitions="Auto,*" RowSpacing="{DynamicResource SkySpaceXs}">
+            <Grid Grid.Row="3" RowDefinitions="Auto,*" RowSpacing="{DynamicResource SkySpaceXs}">
                 <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
                     <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.ErrorLog}}"
                                FontWeight="SemiBold"
