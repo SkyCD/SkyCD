@@ -87,9 +87,18 @@ public sealed class TranslationsPage : IPluginConfigurationCapability, IAiTextGe
             var test = new Button
             {
                 Classes = { "text-action" },
-                HorizontalAlignment = HorizontalAlignment.Right
+                VerticalAlignment = VerticalAlignment.Center
             };
             test.Bind(ContentControl.ContentProperty, TranslateExtension.CreateBinding(TranslationSettingsText.TestProvider));
+            var keyRow = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+                Children = { key, test }
+            };
+            Grid.SetColumn(test, 1);
+            keyRow.Bind(Grid.ColumnSpacingProperty, keyRow.GetResourceObservable("SkySpaceSm"));
+            var keyField = new StackPanel { Children = { keyLabel, keyRow } };
+            keyField.Bind(StackPanel.SpacingProperty, keyField.GetResourceObservable("SkySpaceXxs"));
             var usage = LocalizedLabel(TranslationSettingsText.TestUsage);
             usage.TextWrapping = TextWrapping.Wrap;
             var status = new TextBlock { TextWrapping = TextWrapping.Wrap, IsVisible = false };
@@ -190,7 +199,7 @@ public sealed class TranslationsPage : IPluginConfigurationCapability, IAiTextGe
             saveFields = SaveFields;
             var panel = new StackPanel
             {
-                Children = { Field(providerLabel, picker), details, Field(keyLabel, key), Field(regionLabel, region), test, usage, status }
+                Children = { Field(providerLabel, picker), details, keyField, Field(regionLabel, region), usage, status }
             };
             panel.DetachedFromVisualTree += (_, _) => activeTest?.Cancel();
             panel.Bind(StackPanel.SpacingProperty, panel.GetResourceObservable("SkySpaceSm"));
