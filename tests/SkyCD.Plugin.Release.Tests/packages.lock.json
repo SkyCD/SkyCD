@@ -47,6 +47,11 @@
           "Microsoft.TestPlatform.ObjectModel": "18.11.0"
         }
       },
+      "SkyCD.SDK": {
+        "type": "Transitive",
+        "resolved": "3.0.0-alpha.7",
+        "contentHash": "1U6GegqVvMiSeFYNuVkc9AuNas342l3KvxQZl81oKeiteAu4NZDZHilQFfBuCvhRiQ0gwX/nd3hwiZkj2hqsNQ=="
+      },
       "xunit.abstractions": {
         "type": "Transitive",
         "resolved": "2.0.3",
@@ -85,6 +90,13 @@
         "contentHash": "yMb6vMESlSrE3Wfj7V6cjQ3S4TXdXpRqYeNEI3zsX31uTsGMJjEw6oD5F5u1cHnMptjhEECnmZSsPxB6ChZHDQ==",
         "dependencies": {
           "xunit.extensibility.core": "[2.9.3]"
+        }
+      },
+      "skycd.image.packageprobe": {
+        "type": "Project",
+        "dependencies": {
+          "SkyCD.Plugin.Release": "[1.0.0, )",
+          "SkyCD.SDK": "[3.0.0-alpha.7, 3.0.0-alpha.7]"
         }
       },
       "skycd.plugin.release": {

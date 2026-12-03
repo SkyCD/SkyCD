@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+    <ItemGroup>
+        <!-- Historical Image v0.1.0 uses these contracts, while the probe hosts alpha.7. -->
+        <PackageReference Include="SkyCD.SDK" Version="[3.0.0-alpha.2]"/>
+    </ItemGroup>
+</Project>

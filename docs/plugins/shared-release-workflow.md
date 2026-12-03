@@ -120,3 +120,14 @@ not publish. Pilot a simple plugin with `publish: false`, verify all three OS re
 selected artifact, then preserve its existing native/host checks before enabling publication.
 GitHub runner execution, authentication redirects and all platform-native hooks still require
 that pilot; local unit tests cannot establish the complete hosted workflow behavior.
+
+The shared Windows verification job also runs the trusted installed Image probe for
+`SkyCD.Plugin.Metadata.Image`. It extracts the already selected and verified package with
+the same bounded ZIP validation, loads the packaged entry DLL and its managed/native
+dependencies in isolation, and checks equivalent SVG and SVGZ metadata and JPEG previews.
+The probe comes from the pinned shared workflow revision, so mirroring historical tags
+does not require test classes or scripts in those tags. Missing or incompatible
+capabilities fail verification and block publication. The harness references only
+`SkyCD.SDK` 3.0.0-alpha.7 (BSD-2-Clause, no transitive packages), restored with the read-only
+GitHub Packages credentials; it carries no renderer or native decoder dependencies.
+Extraction files are removed by the Windows job after the probe process exits.

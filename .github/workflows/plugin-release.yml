@@ -189,6 +189,27 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet run --project "$env:GITHUB_WORKSPACE/release-tools/tools/SkyCD.Plugin.Release/SkyCD.Plugin.Release.csproj" --configuration Release --no-restore -- verify
 
+      - name: Probe installed Image SVGZ on Windows
+        if: runner.os == 'Windows'
+        env:
+          PROBE_PROJECT: ${{ github.workspace }}/release-tools/tools/SkyCD.Image.PackageProbe/SkyCD.Image.PackageProbe.csproj
+          SELECTED_DIRECTORY: ${{ github.workspace }}/selected-package
+          SKYCD_IMAGE_PROBE_DIRECTORY: ${{ runner.temp }}/image-installed-probe-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          $manifest = Get-Content -Raw (Join-Path $env:SELECTED_DIRECTORY 'release.json') | ConvertFrom-Json
+          if ($manifest.packageId -ne 'SkyCD.Plugin.Metadata.Image') { exit 0 }
+          $package = Join-Path $env:SELECTED_DIRECTORY $manifest.filename
+          dotnet restore $env:PROBE_PROJECT --locked-mode --configfile "$env:GITHUB_WORKSPACE/release-tools/tools/SkyCD.Image.PackageProbe/NuGet.Config"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          try {
+            dotnet run --project $env:PROBE_PROJECT --configuration Release --no-restore -- $package
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          } finally {
+            if (Test-Path -LiteralPath $env:SKYCD_IMAGE_PROBE_DIRECTORY) {
+              Remove-Item -LiteralPath $env:SKYCD_IMAGE_PROBE_DIRECTORY -Recurse -Force
+            }
+          }
+
   publish:
     if: inputs.publish && ((github.event_name == 'push' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && inputs.version != ''))
     needs: verify

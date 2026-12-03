@@ -5,19 +5,24 @@ on:
     paths:
       - '.github/workflows/plugin-release*.yml'
       - 'tools/SkyCD.Plugin.Release/**'
+      - 'tools/SkyCD.Image.PackageProbe/**'
       - 'Plugins/Shared/Installation/PackageEntryPath.cs'
       - 'tests/SkyCD.Plugin.Release.Tests/**'
+      - 'tools/SkyCD.Image.ProbeFixture/**'
   push:
     branches: [main]
     paths:
       - '.github/workflows/plugin-release*.yml'
       - 'tools/SkyCD.Plugin.Release/**'
+      - 'tools/SkyCD.Image.PackageProbe/**'
       - 'Plugins/Shared/Installation/PackageEntryPath.cs'
       - 'tests/SkyCD.Plugin.Release.Tests/**'
+      - 'tools/SkyCD.Image.ProbeFixture/**'
   workflow_dispatch:
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   test:
@@ -26,6 +31,8 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
+    env:
+      NuGetPackageSourceCredentials_skycd: Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic
     steps:
       - uses: actions/checkout@v7
         with:
@@ -34,3 +41,24 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet test tests/SkyCD.Plugin.Release.Tests --configuration Release -p:RestoreLockedMode=true
+      - name: Probe historical Image release on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SKYCD_IMAGE_PROBE_DIRECTORY: ${{ runner.temp }}/historical-image-installed-probe
+        run: |
+          $download = Join-Path $env:RUNNER_TEMP 'historical-image-package'
+          New-Item -ItemType Directory -Path $download | Out-Null
+          gh release download v0.1.0 --repo SkyCD/SkyCD.Plugin.Metadata.Image --pattern 'SkyCD.Plugin.Metadata.Image.0.1.0.nupkg' --dir $download
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $package = Join-Path $download 'SkyCD.Plugin.Metadata.Image.0.1.0.nupkg'
+          try {
+            dotnet run --project tools/SkyCD.Image.PackageProbe --configuration Release --no-build -- $package
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          } finally {
+            if (Test-Path -LiteralPath $env:SKYCD_IMAGE_PROBE_DIRECTORY) {
+              Remove-Item -LiteralPath $env:SKYCD_IMAGE_PROBE_DIRECTORY -Recurse -Force
+            }
+            Remove-Item -LiteralPath $download -Recurse -Force
+          }
