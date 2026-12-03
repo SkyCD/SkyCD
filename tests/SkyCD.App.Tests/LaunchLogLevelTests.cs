@@ -43,13 +43,13 @@ public sealed class LaunchLogLevelTests
     }
 
     [Theory]
-    [InlineData("0", LogLevel.Trace)]
-    [InlineData("1", LogLevel.Debug)]
-    [InlineData("2", LogLevel.Information)]
+    [InlineData("0", LogLevel.None)]
+    [InlineData("1", LogLevel.Critical)]
+    [InlineData("2", LogLevel.Error)]
     [InlineData("3", LogLevel.Warning)]
-    [InlineData("4", LogLevel.Error)]
-    [InlineData("5", LogLevel.Critical)]
-    [InlineData("6", LogLevel.None)]
+    [InlineData("4", LogLevel.Information)]
+    [InlineData("5", LogLevel.Debug)]
+    [InlineData("6", LogLevel.Trace)]
     public void NumericAliasesMapToNamedLevels(string value, LogLevel expected)
     {
         Assert.True(Program.TryParseLogLevel(["--log-level", value], out var args, out var level));

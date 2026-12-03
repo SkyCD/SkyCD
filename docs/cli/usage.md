@@ -16,10 +16,11 @@ skycd --version
 
 ## Logging
 
-Use `skycd --log-level 1` to launch the desktop app with detailed logging,
+Use `skycd --log-level 5` to launch the desktop app with detailed logging,
 or add the option to a command such as `skycd --log-level Warning plugins list --json`.
-The levels are `0` (Trace), `1` (Debug), `2` (Information, the default),
-`3` (Warning), `4` (Error), `5` (Critical), and `6` (None).
+Higher numbers show more messages. The levels are `0` (None), `1` (Critical),
+`2` (Error), `3` (Warning), `4` (Information, the default), `5` (Debug), and
+`6` (Trace).
 You can also use the level names, which are case-insensitive. The option controls
 the app's platform logger and leaves CLI output on its normal streams.
 

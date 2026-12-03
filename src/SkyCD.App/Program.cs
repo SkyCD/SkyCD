@@ -35,7 +35,7 @@ sealed class Program
         if (!TryParseLogLevel(args, out args, out var minimumLogLevel))
         {
             CliStdIo.CreateErrorWriter().WriteLine(
-                "Specify --log-level once with 0–6 (Trace, Debug, Information, Warning, Error, Critical, None).");
+                "Specify --log-level once with 0–6 (None, Critical, Error, Warning, Information, Debug, Trace).");
             Environment.ExitCode = (int)CliExitCodes.InvalidArguments;
             return;
         }
@@ -97,10 +97,18 @@ sealed class Program
             }
 
             var value = separateValue ? args[index] : argument[(option.Length + 1)..];
-            if (seen || !Enum.TryParse<LogLevel>(value, ignoreCase: true, out level)
-                || Enum.GetName(level) is not { } name
-                || !(name.Equals(value, StringComparison.OrdinalIgnoreCase)
-                    || (value.Length == 1 && value[0] == '0' + (int)level)))
+            if (seen)
+            {
+                return false;
+            }
+
+            if (value.Length == 1 && value[0] is >= '0' and <= '6')
+            {
+                // .NET levels increase with severity. CLI numbers increase with verbosity.
+                level = (LogLevel)('6' - value[0]);
+            }
+            else if (!Enum.TryParse<LogLevel>(value, ignoreCase: true, out level)
+                || !string.Equals(Enum.GetName(level), value, StringComparison.OrdinalIgnoreCase))
             {
                 return false;
             }
