@@ -326,8 +326,8 @@ public sealed class SplitPlanner(ICatalogSaveHostApi saveHost)
         item.Name is LegacyPathLossNames.ReservedPathSyntax or LegacyCatalogLossNames.DirectorySizes
             or LegacyCatalogLossNames.SizePrecision;
 
+    // The desktop reserves this ID for the wrapper, and users can rename it.
     internal static bool IsLibraryRoot(CatalogEntry entry) =>
-        // The desktop reserves this ID for the wrapper, and users can rename it.
         entry is { Id: "library", ParentId: null, Kind: CatalogEntryKind.Folder };
 
     private static IReadOnlyList<CatalogEntry> OmitLegacyLibraryRoot(

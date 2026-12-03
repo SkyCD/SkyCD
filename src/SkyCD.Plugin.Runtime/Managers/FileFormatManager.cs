@@ -392,7 +392,7 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
     public async Task<FileFormatWriteResult> WriteFileAsync(string formatId, string path, object payload,
         bool overwrite, bool preserveInputOrder, IProgress<int>? progress = null,
         CancellationToken cancellationToken = default,
-        IReadOnlyList<FileFormatDataLossItem>? catalogScopeItems = null)
+        IReadOnlyList<FileFormatDataLossItem>? catalogScopeItems = null, bool allowInPlaceFallback = true)
     {
         var destination = Path.GetFullPath(path);
         var directory = Path.GetDirectoryName(destination)!;
@@ -427,7 +427,7 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
             File.Move(temporary, destination, overwrite);
             return result;
         }
-        catch (UnauthorizedAccessException) when (overwrite && IsReplaceOnly(destination))
+        catch (UnauthorizedAccessException) when (allowInPlaceFallback && overwrite && IsReplaceOnly(destination))
         {
             // The folder denies creating siblings but the catalog file itself is writable, so the
             // advertised writability still holds: serialize fully to memory first, so a format error
