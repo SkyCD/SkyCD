@@ -74,6 +74,19 @@ Source: https://github.com/vllm-project/vllm/blob/f9d1824a770f01e681fef8adb4b4bb
 License: Apache License 2.0
 Usage guidelines: https://github.com/vllm-project/media-kit
 
+Translation provider brand icons
+
+SkyCD.Resource.Icons.Lobe 6.21.0
+Source: https://github.com/SkyCD/SkyCD.Resource.Icons.Lobe
+Upstream artwork: https://github.com/lobehub/lobe-icons
+Copyright (c) 2023 LobeHub
+License: MIT (full text above)
+The package embeds the Lobe Icons static artwork for offline use and ships the upstream license at
+licenses/lobe-icons/LICENSE. SkyCD uses the Google Cloud, DeepL and Microsoft marks for the
+translation provider picker. These marks are trademarks of their respective owners and are used
+only to identify the corresponding translation service. Their use does not imply endorsement by the
+trademark owners.
+
 Twemoji artwork
 Copyright Twitter, Inc. and other contributors.
 Source: https://github.com/jdecked/twemoji
