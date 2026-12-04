@@ -22,7 +22,9 @@ namespace SkyCD.Presentation.ViewModels;
 /// </summary>
 public partial class OptionsDialogViewModel
 {
-    private readonly SemaphoreSlim marketplaceInstallGate = new(1, 1);
+    private readonly object marketplaceInstallQueueLock = new();
+    private readonly Queue<MarketplaceInstallRequest> marketplaceInstallQueue = new();
+    private bool marketplaceInstallWorkerActive;
     private IPluginMarketplaceService? marketplaceService;
     private CancellationTokenSource? marketplaceLifetime;
     private IReadOnlyList<MarketplacePluginItem> allMarketplaceItems = [];
@@ -74,6 +76,15 @@ public partial class OptionsDialogViewModel
     }
 
     public ObservableCollection<MarketplacePluginItem> FilteredMarketplacePlugins { get; } = [];
+
+    /// <summary>Catalog packages waiting for the single install worker, in the order they were requested.</summary>
+    public IReadOnlyList<MarketplacePluginItem> QueuedMarketplaceInstalls { get; private set; } = [];
+
+    public bool HasQueuedMarketplaceInstalls => QueuedMarketplaceInstalls.Count > 0;
+
+    public string QueuedMarketplaceInstallsSummary => HasQueuedMarketplaceInstalls
+        ? LocalizationService.Current.Format(TextKeys.PluginInstallQueueSummary, QueuedMarketplaceInstalls.Count)
+        : string.Empty;
 
     [ObservableProperty] private bool isMarketplaceBrowseSelected;
 
@@ -195,93 +206,237 @@ public partial class OptionsDialogViewModel
             return;
         }
 
-        item.BeginInstall();
-        try
+        var request = EnqueueMarketplaceInstall(service, item, lifetimeToken, connectionLost, cancellationToken);
+        if (request is null)
         {
-            item.StatusMessage = LocalizationService.Current.Get(TextKeys.PluginInstallQueued);
-            var retryCount = Math.Max(0, PluginInstallRetryCount);
-            await marketplaceInstallGate.WaitAsync(cancellationToken);
-            try
-            {
-                var result = await InstallWithRetriesAsync(service, item, retryCount, cancellationToken);
-                if (result.IsSuccess && result.Status == PluginInstallOperationStatus.Installed &&
-                    RefreshAfterMarketplaceInstallAsync is { } refresh)
-                {
-                    try
-                    {
-                        await refresh(lifetimeToken);
-                    }
-                    catch (Exception exception) when (exception is not OperationCanceledException ||
-                                                      !lifetimeToken.IsCancellationRequested)
-                    {
-                        PluginFailure.Publish(GetType(), "refresh after install", exception);
-                    }
-                }
+            return;
+        }
 
-                item.ApplyResult(result);
-            }
-            finally
-            {
-                marketplaceInstallGate.Release();
-            }
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            if (connectionLost.IsCancellationRequested && !lifetimeToken.IsCancellationRequested)
-            {
-                item.ApplyFailure(LocalizationService.Current.Get(TextKeys.MarketplaceNetworkRequired));
-            }
-            else
-            {
-                item.StatusMessage = string.Empty;
-                item.IsBusy = false;
-            }
-        }
-        catch (Exception exception)
-        {
-            PluginFailure.Publish(GetType(), "install", exception);
-            item.ApplyFailure(LocalizationService.Current.Format(TextKeys.PluginInstallFailedDetail, exception.Message));
-        }
+        await request.Completion.Task;
 
         RefreshFilteredMarketplacePlugins(keepSelection: true);
         OnPropertyChanged(nameof(HasAvailableMarketplaceUpdates));
         UpdateAllPluginsCommand.NotifyCanExecuteChanged();
     }
 
-    private async Task<PluginInstallResult> InstallWithRetriesAsync(IPluginMarketplaceService service,
-        MarketplacePluginItem item, int retryCount, CancellationToken cancellationToken)
+    /// <summary>Adds one install request to the single worker queue; an item already queued or installing is ignored.</summary>
+    private MarketplaceInstallRequest? EnqueueMarketplaceInstall(IPluginMarketplaceService service,
+        MarketplacePluginItem item, CancellationToken lifetimeToken, CancellationToken connectionLost,
+        CancellationToken cancellationToken)
     {
-        for (var retry = 0; ; retry++)
+        MarketplaceInstallRequest request;
+        bool startWorker;
+        lock (marketplaceInstallQueueLock)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            item.StatusMessage = retry == 0
-                ? LocalizationService.Current.Get(TextKeys.PluginDownloading)
-                : LocalizationService.Current.Format(TextKeys.PluginInstallRetrying, retry, retryCount);
-
-            try
+            if (item.IsBusy || !item.CanInstallOrUpdate)
             {
-                var result = await service.StageInstallAsync(item.Release!, cancellationToken);
-                if (result.IsSuccess)
-                {
-                    return result;
-                }
-
-                cancellationToken.ThrowIfCancellationRequested();
-                if (retry == retryCount)
-                {
-                    return result;
-                }
-            }
-            catch (Exception exception) when (!cancellationToken.IsCancellationRequested && retry < retryCount)
-            {
-                PluginFailure.Publish(GetType(), "install", exception);
+                return null;
             }
 
-            item.StatusMessage = LocalizationService.Current.Format(TextKeys.PluginInstallRetryWaiting,
-                retry + 1, retryCount);
-            var delay = TimeSpan.FromMilliseconds(250 * (1 << Math.Min(retry, 4)));
-            await Task.Delay(delay, cancellationToken);
+            item.BeginInstall();
+            request = new MarketplaceInstallRequest(service, item, lifetimeToken, connectionLost, cancellationToken,
+                Math.Max(0, PluginInstallRetryCount));
+            marketplaceInstallQueue.Enqueue(request);
+            startWorker = !marketplaceInstallWorkerActive;
+            marketplaceInstallWorkerActive = true;
         }
+
+        item.StatusMessage = LocalizationService.Current.Get(TextKeys.PluginInstallQueued);
+        UpdateMarketplaceInstallQueueState();
+        if (startWorker)
+        {
+            _ = ProcessMarketplaceInstallQueueAsync();
+        }
+
+        return request;
+    }
+
+    /// <summary>Installs queued packages one at a time; a failed attempt is requeued at the end until its retries run out.</summary>
+    private async Task ProcessMarketplaceInstallQueueAsync()
+    {
+        while (true)
+        {
+            MarketplaceInstallRequest request;
+            lock (marketplaceInstallQueueLock)
+            {
+                if (marketplaceInstallQueue.Count == 0)
+                {
+                    marketplaceInstallWorkerActive = false;
+                    return;
+                }
+
+                request = marketplaceInstallQueue.Dequeue();
+            }
+            UpdateMarketplaceInstallQueueState();
+
+            if (request.CancellationToken.IsCancellationRequested)
+            {
+                CancelMarketplaceInstallRequest(request);
+                continue;
+            }
+
+            if (request.Delay > TimeSpan.Zero)
+            {
+                try
+                {
+                    await Task.Delay(request.Delay, request.CancellationToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    CancelMarketplaceInstallRequest(request);
+                    continue;
+                }
+            }
+
+            await RunMarketplaceInstallAttemptAsync(request);
+        }
+    }
+
+    private async Task RunMarketplaceInstallAttemptAsync(MarketplaceInstallRequest request)
+    {
+        var item = request.Item;
+        item.StatusMessage = request.Attempt == 0
+            ? LocalizationService.Current.Get(TextKeys.PluginDownloading)
+            : LocalizationService.Current.Format(TextKeys.PluginInstallRetrying, request.Attempt, request.RetryCount);
+
+        try
+        {
+            var result = await request.Service.StageInstallAsync(item.Release!, request.CancellationToken);
+            if (request.CancellationToken.IsCancellationRequested)
+            {
+                CancelMarketplaceInstallRequest(request);
+                return;
+            }
+
+            if (result.IsSuccess)
+            {
+                if (result.Status == PluginInstallOperationStatus.Installed &&
+                    RefreshAfterMarketplaceInstallAsync is { } refresh)
+                {
+                    try
+                    {
+                        await refresh(request.LifetimeToken);
+                    }
+                    catch (Exception exception) when (exception is not OperationCanceledException ||
+                                                      !request.LifetimeToken.IsCancellationRequested)
+                    {
+                        PluginFailure.Publish(GetType(), "refresh after install", exception);
+                    }
+                }
+
+                item.ApplyResult(result);
+                request.Completion.TrySetResult();
+                return;
+            }
+
+            RequeueOrFinishFailedAttempt(request, result);
+        }
+        catch (OperationCanceledException) when (request.CancellationToken.IsCancellationRequested)
+        {
+            CancelMarketplaceInstallRequest(request);
+        }
+        catch (Exception exception)
+        {
+            PluginFailure.Publish(GetType(), "install", exception);
+            RequeueOrFinishFailedAttempt(request, null, exception);
+        }
+    }
+
+    private void RequeueOrFinishFailedAttempt(MarketplaceInstallRequest request, PluginInstallResult? result,
+        Exception? exception = null)
+    {
+        if (request.CancellationToken.IsCancellationRequested)
+        {
+            CancelMarketplaceInstallRequest(request);
+            return;
+        }
+
+        if (request.Attempt < request.RetryCount)
+        {
+            RequeueMarketplaceInstallRequest(request);
+            return;
+        }
+
+        if (result is not null)
+        {
+            request.Item.ApplyResult(result);
+        }
+        else
+        {
+            request.Item.ApplyFailure(LocalizationService.Current.Format(
+                TextKeys.PluginInstallFailedDetail, exception?.Message ?? string.Empty));
+        }
+
+        request.Completion.TrySetResult();
+    }
+
+    private void RequeueMarketplaceInstallRequest(MarketplaceInstallRequest request)
+    {
+        request.Attempt++;
+        request.Delay = TimeSpan.FromMilliseconds(250 * (1 << Math.Min(request.Attempt - 1, 4)));
+        request.Item.StatusMessage = LocalizationService.Current.Format(
+            TextKeys.PluginInstallRetryWaiting, request.Attempt, request.RetryCount);
+        lock (marketplaceInstallQueueLock)
+        {
+            marketplaceInstallQueue.Enqueue(request);
+        }
+        UpdateMarketplaceInstallQueueState();
+    }
+
+    private void CancelMarketplaceInstallRequest(MarketplaceInstallRequest request)
+    {
+        if (request.ConnectionLost.IsCancellationRequested && !request.LifetimeToken.IsCancellationRequested)
+        {
+            request.Item.ApplyFailure(LocalizationService.Current.Get(TextKeys.MarketplaceNetworkRequired));
+        }
+        else
+        {
+            request.Item.StatusMessage = string.Empty;
+            request.Item.IsBusy = false;
+        }
+
+        request.Completion.TrySetResult();
+    }
+
+    private void UpdateMarketplaceInstallQueueState()
+    {
+        MarketplacePluginItem[] queued;
+        lock (marketplaceInstallQueueLock)
+        {
+            queued = marketplaceInstallQueue.Select(request => request.Item).ToArray();
+        }
+
+        QueuedMarketplaceInstalls = queued;
+        OnPropertyChanged(nameof(QueuedMarketplaceInstalls));
+        OnPropertyChanged(nameof(HasQueuedMarketplaceInstalls));
+        OnPropertyChanged(nameof(QueuedMarketplaceInstallsSummary));
+    }
+
+    private sealed class MarketplaceInstallRequest(
+        IPluginMarketplaceService service,
+        MarketplacePluginItem item,
+        CancellationToken lifetimeToken,
+        CancellationToken connectionLost,
+        CancellationToken cancellationToken,
+        int retryCount)
+    {
+        public IPluginMarketplaceService Service { get; } = service;
+
+        public MarketplacePluginItem Item { get; } = item;
+
+        public CancellationToken LifetimeToken { get; } = lifetimeToken;
+
+        public CancellationToken ConnectionLost { get; } = connectionLost;
+
+        public CancellationToken CancellationToken { get; } = cancellationToken;
+
+        public int RetryCount { get; } = retryCount;
+
+        public TaskCompletionSource Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public int Attempt { get; set; }
+
+        public TimeSpan Delay { get; set; }
     }
 
     /// <summary>Loads the catalog once, or force-refreshes it; a failure keeps the installed list untouched.</summary>
@@ -484,8 +639,27 @@ public partial class OptionsDialogViewModel
         }
         finally
         {
+            CancelQueuedMarketplaceInstalls();
             marketplaceLifetime?.Dispose();
             marketplaceLifetime = null;
         }
+    }
+
+    /// <summary>Completes every waiting request so the commands awaiting them return when Options closes.</summary>
+    private void CancelQueuedMarketplaceInstalls()
+    {
+        MarketplaceInstallRequest[] pending;
+        lock (marketplaceInstallQueueLock)
+        {
+            pending = marketplaceInstallQueue.ToArray();
+            marketplaceInstallQueue.Clear();
+        }
+
+        foreach (var request in pending)
+        {
+            CancelMarketplaceInstallRequest(request);
+        }
+
+        UpdateMarketplaceInstallQueueState();
     }
 }

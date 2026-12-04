@@ -338,6 +338,13 @@
                                                        Padding="{DynamicResource SkyInsetSm}"
                                                        TextWrapping="Wrap"
                                                        IsVisible="{Binding ShowMarketplaceStatusMessage}" />
+                                            <TextBlock Text="{Binding QueuedMarketplaceInstallsSummary}"
+                                                       Classes="caption"
+                                                       Foreground="{DynamicResource ThemeForegroundLowBrush}"
+                                                       Padding="{DynamicResource SkyInsetSm}"
+                                                       TextWrapping="Wrap"
+                                                       IsHitTestVisible="False"
+                                                       IsVisible="{Binding HasQueuedMarketplaceInstalls}" />
                                             <ListBox Classes="details-rows"
                                                      ItemsSource="{Binding FilteredMarketplacePlugins}"
                                                      SelectedItem="{Binding SelectedMarketplacePlugin}"
