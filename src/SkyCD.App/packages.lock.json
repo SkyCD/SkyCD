@@ -162,9 +162,9 @@
       },
       "SkyCD.Plugin.InternetSource.Ftp": {
         "type": "Direct",
-        "requested": "[0.1.0, 0.1.0]",
-        "resolved": "0.1.0",
-        "contentHash": "fD8oumlKtjoXU/G9O8FAwiXN9UK4fQ3ZUVejtonK5KDPlY7iDtB+PXtgFBtTQWrM+OsqNV3C6z9EARg+aBBNYQ==",
+        "requested": "[0.1.1, 0.1.1]",
+        "resolved": "0.1.1",
+        "contentHash": "0RsVj+04WNp3IqNj2IvJOfG5WiBTRPGl/MhaBUYFe+2JbX5EZ0KrhaCUgK1FFCPDI0DtEPn1tWcLur6WKU8b9g==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "CommunityToolkit.Mvvm": "8.4.2",
@@ -176,7 +176,7 @@
         "type": "Direct",
         "requested": "[0.1.0, 0.1.0]",
         "resolved": "0.1.0",
-        "contentHash": "JDssngitJyw7cSTftCOt+0uiTnUmUytHFpTpBbWLFcVtpRObPjOi3c0U1Vb/9oGOESzSOFPwQiGczyF4/IyrUw==",
+        "contentHash": "/XwJTZSOZOyCrNHkpJuQRVDDzl5ZOo5RQrloAZnuMcnaELGCs5LVPzoxTSfikqz/00PADRTksLY90qZEQmpNPw==",
         "dependencies": {
           "Vanara.PInvoke.Mpr": "5.0.8"
         }
@@ -185,7 +185,7 @@
         "type": "Direct",
         "requested": "[0.1.0, 0.1.0]",
         "resolved": "0.1.0",
-        "contentHash": "zllhqQV7pBo5ysRCsIdzVTXZQg357brqd+qEX2wgrjTp6nK2XxBjj8+79DUGmnxui26CRenghI6GCEfFPFGDuQ==",
+        "contentHash": "Kk2NPcCcFceeYjExT4lkxVnfcZzSMQ0MJ4ODQwI8ISXSfmI4PpeZ//DddbvXONho2IEzrEda7MZSQB3tL3bbxg==",
         "dependencies": {
           "WebDav.Client": "2.9.0"
         }
