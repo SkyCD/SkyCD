@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using Avalonia;
 using Microsoft.Extensions.Logging;
 using SkyCD.Cli;
@@ -42,27 +43,37 @@ sealed class Program
         }
 
         PlatformLoggerFactory.DefaultMinimumLevel = minimumLogLevel;
-        var cliResult = args.Length == 0 ? null : CliEntryPoint.TryRun(
-            args,
-            stdout: CliStdIo.CreateOutputWriter(),
-            stderr: CliStdIo.CreateErrorWriter(),
-            bundledAssemblies:
-            [
-                typeof(FtpInternetSource).Assembly,
-                typeof(SmbInternetSource).Assembly,
-                typeof(WebDavInternetSource).Assembly
-            ]);
-        if (cliResult is { Handled: true })
+        if (args.Length > 0)
         {
-            Environment.ExitCode = (int)cliResult.ExitCode;
-            return;
-        }
+            var stdout = CliStdIo.CreateOutputWriter();
+            var stderr = CliStdIo.CreateErrorWriter();
+            var cliResult = CliEntryPoint.TryRun(
+                args,
+                stdout,
+                stderr,
+                bundledAssemblies:
+                [
+                    typeof(FtpInternetSource).Assembly,
+                    typeof(SmbInternetSource).Assembly,
+                    typeof(WebDavInternetSource).Assembly
+                ]);
+            if (cliResult.Handled)
+            {
+                if (OperatingSystem.IsWindows() && stdout == TextWriter.Null && stderr == TextWriter.Null)
+                {
+                    CliStdIo.ShowConsoleUnavailable();
+                }
 
-        if (windowsConsoleAvailable && args.Length > 0)
-        {
-            CliStdIo.CreateErrorWriter().WriteLine($"Unknown command '{args[0]}'. Run skycd --help for available commands.");
-            Environment.ExitCode = (int)CliExitCodes.InvalidArguments;
-            return;
+                Environment.ExitCode = (int)cliResult.ExitCode;
+                return;
+            }
+
+            if (windowsConsoleAvailable)
+            {
+                stderr.WriteLine($"Unknown command '{args[0]}'. Run skycd --help for available commands.");
+                Environment.ExitCode = (int)CliExitCodes.InvalidArguments;
+                return;
+            }
         }
 
         try
