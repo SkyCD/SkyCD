@@ -37,6 +37,7 @@ using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.Versioning;
 using SkyCD.Presentation.Sources;
 using SkyCD.Presentation.Catalog;
+using SkyCD.Presentation.Storage;
 using SkyCD.Presentation.Descriptions;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Scanning;
@@ -275,6 +276,7 @@ public partial class App : Avalonia.Application
         var locationApi = appServiceProvider.Resolve<LocationApiAdapter>();
         var catalogProvider = (ICatalogRepositoryProvider)appServiceProvider.Resolve<OpenCatalogState>();
         var storageFactory = appServiceProvider.Resolve<PluginStorageApiFactory>();
+        var appStorageFactory = appServiceProvider.Resolve<AppPluginStorageApiFactory>();
         var dialogApi = new AvaloniaHostDialogApi(() =>
         {
             // Prefer the window opened last so a dialog started from Options nests over it, not the
@@ -334,6 +336,12 @@ public partial class App : Avalonia.Application
             {
                 try { consumer.InitializeStorage(storageFactory.ForPlugin(plugin.Id)); }
                 catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "catalog", exception); }
+            }
+
+            foreach (var consumer in plugin.Capabilities.OfType<IPluginAppStorageConsumer>())
+            {
+                try { consumer.InitializeAppStorage(appStorageFactory.ForPlugin(plugin.Id)); }
+                catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "storage", exception); }
             }
 
             foreach (var consumer in plugin.Capabilities.OfType<IHostDialogConsumer>())
@@ -441,6 +449,7 @@ public partial class App : Avalonia.Application
             registrator.Register<MimeTypeRegistry>(Reuse.Singleton);
             registrator.Register<LocationApiAdapter>(Reuse.Singleton);
             registrator.Register<PluginStorageApiFactory>(Reuse.Singleton);
+            registrator.Register<AppPluginStorageApiFactory>(Reuse.Singleton);
             registrator.Register<PluginRuntimeSynchronizer>(Reuse.Singleton);
             registrator.Register<MainWindowViewModel>(Reuse.Singleton);
             registrator.Register<MainWindow>(Reuse.Singleton);
