@@ -12,5 +12,6 @@
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]" />
         <ProjectReference Include="../../src/SkyCD.UI/SkyCD.UI.csproj" />
         <InternalsVisibleTo Include="SkyCD.App.Tests" />
+        <InternalsVisibleTo Include="SkyCD.UI.Tests" />
     </ItemGroup>
 </Project>
