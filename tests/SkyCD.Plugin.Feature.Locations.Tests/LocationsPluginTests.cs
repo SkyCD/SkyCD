@@ -185,15 +185,13 @@ public sealed class LocationsPluginTests
             var manager = Assert.IsType<LocationsManagerViewModel>(view.DataContext);
             var geography = new LocationGeography("Vilnius, Lithuania", 54.6872, 25.2797);
             Assert.Null(manager.SaveLocation(null, "Attic", geography));
-            var target = manager.Locations.Single(row => row.Name == "Attic");
-            manager.ConfirmMergeLocations(manager.Locations.Single(row => row.Id == garage.Id), target);
-            Assert.Equal(geography, manager.GetGeography(manager.SelectedLocation));
+            Assert.Equal(geography, manager.GetGeography(manager.Locations.Single(row => row.Name == "Attic")));
             var renamed = manager.Locations.Single(row => row.Id == shed.Id);
             Assert.Null(manager.SaveLocation(renamed, "Workshop", new LocationGeography("Kaunas", null, null)));
             manager.SelectedLocation = manager.Locations.Single(row => row.Id == obsolete.Id);
-            manager.DeleteLocationCommand.Execute(null);
+            manager.DeleteLocationCommand.Execute(manager.SelectedLocation);
 
-            Assert.Equal(["Attic", "Workshop"], manager.Locations.Select(row => row.Name));
+            Assert.Equal(["Attic", "Garage", "Workshop"], manager.Locations.Select(row => row.Name));
             Assert.Equal(["Garage", "Obsolete", "Shed"], stack.Api.GetLocations().Select(row => row.Name));
             Assert.Equal("Garage", stack.Api.GetEffectiveLocationName("media"));
             Assert.Equal("Obsolete", stack.Api.GetEffectiveLocationName("file"));
@@ -211,10 +209,10 @@ public sealed class LocationsPluginTests
             Assert.IsType<LocationsView>(reopened.Content).DataContext);
         if (save)
         {
-            Assert.Equal(["Attic", "Workshop"], reopenedManager.Locations.Select(row => row.Name));
-            Assert.Equal("Attic", stack.Api.GetEffectiveLocationName("media"));
-            Assert.Equal("Attic", stack.Api.GetEffectiveLocationName("file"));
-            Assert.Equal(3, reopenedManager.Locations.Single(row => row.Name == "Attic").UsageCount);
+            Assert.Equal(["Attic", "Garage", "Workshop"], reopenedManager.Locations.Select(row => row.Name));
+            Assert.Equal("Garage", stack.Api.GetEffectiveLocationName("media"));
+            Assert.Equal("Garage", stack.Api.GetEffectiveLocationName("file"));
+            Assert.Equal(0, reopenedManager.Locations.Single(row => row.Name == "Attic").UsageCount);
             Assert.Equal(new LocationGeography("Vilnius, Lithuania", 54.6872, 25.2797),
                 reopenedManager.GetGeography(reopenedManager.Locations.Single(row => row.Name == "Attic")));
             Assert.Equal(new LocationGeography("Kaunas", null, null), stack.Api.GetGeography(shed.Id));
@@ -233,22 +231,20 @@ public sealed class LocationsPluginTests
     {
         using var stack = new Stack();
         var garage = stack.Api.CreateLocation("Garage");
-        var shed = stack.Api.CreateLocation("Shed");
         stack.Api.SetEntryLocation("media", garage.Id);
         using var page = await stack.CreatePlugin().CreatePageAsync(
             new PluginConfigurationRequest { ConfigurationId = "locations" });
         var view = Assert.IsType<LocationsView>(page.Content);
         var manager = Assert.IsType<LocationsManagerViewModel>(view.DataContext);
-        manager.ConfirmMergeLocations(manager.Locations.Single(row => row.Id == garage.Id),
-            manager.Locations.Single(row => row.Id == shed.Id));
         Assert.Null(manager.SaveLocation(null, "Attic", null));
+        Assert.Null(manager.SaveLocation(manager.Locations.Single(row => row.Id == garage.Id), "Annex", null));
         Assert.True((await page.AcceptAsync()).Success);
 
-        stack.Api.CreateLocation("Attic");
+        stack.Api.CreateLocation("Annex");
 
         Assert.False(string.IsNullOrEmpty(view.CommitPreparedSettings()));
         Assert.True(manager.HasError);
-        Assert.Equal(["Attic", "Garage", "Shed"], stack.Api.GetLocations().Select(row => row.Name));
+        Assert.Equal(["Annex", "Garage"], stack.Api.GetLocations().Select(row => row.Name));
         Assert.Equal("Garage", stack.Api.GetEffectiveLocationName("media"));
     }
 
@@ -324,7 +320,7 @@ public sealed class LocationsPluginTests
     }
 
     [Fact]
-    public void LocationsManager_CreatesEditsMergesAndDeletes()
+    public void LocationsManager_CreatesEditsAndDeletes()
     {
         const string translationNamespace = "plugins.skycd.locations";
         LocalizationService.Current.Register(translationNamespace, new LocationsPlugin());
@@ -347,24 +343,8 @@ public sealed class LocationsPluginTests
             Assert.Null(viewModel.SaveLocation(shelf, "Shelf A", null));
             Assert.Null(stack.Api.GetGeography(shelf.Id));
             Assert.Null(viewModel.SaveLocation(null, "Attic", null));
-
-            var source = viewModel.Locations.Single(location => location.Name == "Attic");
-            var target = viewModel.Locations.Single(location => location.Name == "Shelf A");
-            viewModel.SelectedLocation = source;
-            viewModel.ConfirmMergeLocations(source, target);
-            Assert.Single(stack.Api.GetLocations());
-            Assert.Contains("Attic", viewModel.StatusText);
-
-            // Deleting keeps the in-use warning message.
-            var garageWithUsage = stack.Api.CreateLocation("Garage");
-            stack.Api.SetEntryLocation("media", garageWithUsage.Id);
-            var deleteViewModel = new LocationsManagerViewModel(stack.Api);
-            deleteViewModel.SelectedLocation =
-                deleteViewModel.Locations.Single(location => location.Id == garageWithUsage.Id);
-            var usageCount = deleteViewModel.SelectedLocation!.UsageCount;
-            Assert.True(usageCount > 0);
-            deleteViewModel.DeleteLocationCommand.Execute(null);
-            Assert.Contains(usageCount.ToString(), deleteViewModel.StatusText, StringComparison.Ordinal);
+            Assert.Equal(["Attic", "Shelf A"], viewModel.Locations.Select(location => location.Name));
+            Assert.Equal(2, stack.Api.GetLocations().Count);
         }
         finally
         {
@@ -373,28 +353,46 @@ public sealed class LocationsPluginTests
     }
 
     [Fact]
-    public void MergeUsesUpdatedSourceNameAndMovesAssignments()
+    public void RowActionsTargetTheirOwnLocationAndKeepTheSelection()
     {
-        using var stack = new Stack();
-        var garage = stack.Api.CreateLocation("Garage");
-        var attic = stack.Api.CreateLocation("Attic");
-        stack.Api.SetEntryLocation("media", garage.Id);
-        var viewModel = new LocationsManagerViewModel(stack.Api);
-        var original = Assert.Single(viewModel.Locations, location => location.Id == garage.Id);
-        Assert.Null(viewModel.SaveLocation(original, "Garage North", null));
+        const string translationNamespace = "plugins.skycd.locations";
+        LocalizationService.Current.Register(translationNamespace, new LocationsPlugin());
+        try
+        {
+            using var stack = new Stack();
+            var attic = stack.Api.CreateLocation("Attic");
+            var garage = stack.Api.CreateLocation("Garage");
+            stack.Api.SetEntryLocation("media", garage.Id);
+            var viewModel = new LocationsManagerViewModel(stack.Api);
+            var requests = new List<LocationRow?>();
+            viewModel.LocationEditorRequested += requests.Add;
 
-        var source = Assert.IsType<LocationRow>(viewModel.SelectedLocation);
-        var dialog = new MergeLocationsDialogViewModel(source, viewModel.GetMergeDestinations(source));
-        Assert.Equal("Garage North", dialog.SourceName);
-        Assert.NotSame(original, source);
-        var destination = Assert.Single(dialog.Destinations);
-        Assert.Equal(attic.Id, destination.Id);
+            var garageRow = viewModel.Locations.Single(location => location.Id == garage.Id);
+            Assert.True(garageRow.UsageCount > 0);
+            Assert.True(viewModel.EditLocationCommand.CanExecute(garageRow));
+            viewModel.EditLocationCommand.Execute(garageRow);
+            Assert.Equal(new LocationRow?[] { garageRow }, requests);
 
-        viewModel.ConfirmMergeLocations(source, destination);
+            viewModel.SelectedLocation = viewModel.Locations.Single(location => location.Id == attic.Id);
+            Assert.True(viewModel.DeleteLocationCommand.CanExecute(garageRow));
+            viewModel.DeleteLocationCommand.Execute(garageRow);
 
-        Assert.Equal(attic.Id, Assert.Single(stack.Api.GetLocations()).Id);
-        Assert.Equal("Attic", stack.Api.GetEffectiveLocationName("media"));
-        Assert.Equal(attic.Id, viewModel.SelectedLocation?.Id);
+            Assert.Equal([attic.Id], viewModel.Locations.Select(location => location.Id));
+            Assert.Equal(attic.Id, viewModel.SelectedLocation?.Id);
+            Assert.Equal(
+                LocalizationService.Current.Format(LocationsKeys.LocationDeletedInUse, garage.Name, garageRow.UsageCount),
+                viewModel.StatusText);
+            Assert.Null(stack.Api.GetEffectiveLocationName("media"));
+
+            // Reloaded rows replace the ones the list rendered, so a stale row cannot act anymore.
+            Assert.False(viewModel.DeleteLocationCommand.CanExecute(garageRow));
+            Assert.False(viewModel.EditLocationCommand.CanExecute(garageRow));
+            Assert.False(viewModel.DeleteLocationCommand.CanExecute(null!));
+        }
+        finally
+        {
+            LocalizationService.Current.Unregister(translationNamespace);
+        }
     }
 
     [Fact]
@@ -403,46 +401,14 @@ public sealed class LocationsPluginTests
         var state = new OpenCatalogState();
         using var api = new LocationApiAdapter(state);
         var viewModel = new LocationsManagerViewModel(api);
+        var row = new LocationRow("garage", "Garage", 0);
 
         Assert.False(viewModel.IsCatalogOpen);
         Assert.True(viewModel.ShowCatalogUnavailable);
         Assert.Empty(viewModel.Locations);
         Assert.False(viewModel.AddLocationCommand.CanExecute(null));
-        Assert.False(viewModel.DeleteLocationCommand.CanExecute(null));
-        Assert.False(viewModel.MergeLocationsCommand.CanExecute(null));
-    }
-
-    [Fact]
-    public void MergeLocationsDialog_RequiresADestinationAndExposesTheSourceSummary()
-    {
-        const string translationNamespace = "plugins.skycd.locations";
-        LocalizationService.Current.Register(translationNamespace, new LocationsPlugin());
-        try
-        {
-            var source = new LocationRow("source", "Garage", 3);
-            var destinations = new[]
-            {
-                new LocationRow("attic", "Attic", 0),
-                new LocationRow("shelf", "Shelf", 0)
-            };
-            var dialog = new MergeLocationsDialogViewModel(source, destinations);
-
-            Assert.Equal("Garage", dialog.SourceName);
-            Assert.Equal(3, dialog.UsageCount);
-            Assert.Equal(2, dialog.Destinations.Count);
-            Assert.Null(dialog.SelectedDestination);
-            Assert.False(dialog.CanConfirm);
-
-            dialog.SelectedDestination = destinations[1];
-            Assert.True(dialog.CanConfirm);
-
-            dialog.SelectedDestination = null;
-            Assert.False(dialog.CanConfirm);
-        }
-        finally
-        {
-            LocalizationService.Current.Unregister(translationNamespace);
-        }
+        Assert.False(viewModel.EditLocationCommand.CanExecute(row));
+        Assert.False(viewModel.DeleteLocationCommand.CanExecute(row));
     }
 
     [Fact]
@@ -456,7 +422,7 @@ public sealed class LocationsPluginTests
         manager.LocationEditorRequested += requests.Add;
 
         manager.AddLocationCommand.Execute(null);
-        manager.EditLocationCommand.Execute(null);
+        manager.EditLocationCommand.Execute(row);
 
         Assert.Equal(new LocationRow?[] { null, row }, requests);
         Assert.Same(row, Assert.Single(manager.Locations));

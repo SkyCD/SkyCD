@@ -9,11 +9,6 @@ public static class LocationsKeys
     public const string ManageHint = Prefix + "ManageHint";
     public const string LocationColumn = Prefix + "LocationColumn";
     public const string LocationName = Prefix + "LocationName";
-    public const string Delete = Prefix + "Delete";
-    public const string MergeInto = Prefix + "MergeInto";
-    public const string Merge = Prefix + "Merge";
-    public const string MergeLocations = Prefix + "MergeLocations";
-    public const string MergeSummary = Prefix + "MergeSummary";
     public const string Cancel = Prefix + "Cancel";
     public const string UsageCount = Prefix + "UsageCount";
     public const string UsageColumn = Prefix + "UsageColumn";
@@ -27,8 +22,6 @@ public static class LocationsKeys
     public const string LocationCreated = Prefix + "LocationCreated";
     public const string LocationDeleted = Prefix + "LocationDeleted";
     public const string LocationDeletedInUse = Prefix + "LocationDeletedInUse";
-    public const string LocationMerged = Prefix + "LocationMerged";
-    public const string Edit = Prefix + "Edit";
     public const string NewLocation = Prefix + "NewLocation";
     public const string EditLocation = Prefix + "EditLocation";
     public const string Save = Prefix + "Save";
