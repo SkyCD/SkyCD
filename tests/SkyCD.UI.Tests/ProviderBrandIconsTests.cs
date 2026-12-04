@@ -7,8 +7,9 @@ using Xunit;
 namespace SkyCD.UI.Tests;
 
 /// <summary>
-/// Issue #2420: provider brand artwork ships as offline SVG resources and renders as brand-colored
-/// geometry, while an unknown or unreadable asset leaves the caller's neutral glyph in place.
+/// Issue #2420: provider brand artwork comes from the offline SkyCD.Resource.Icons.Lobe package and
+/// renders as brand-colored geometry, while an unknown or unreadable asset leaves the caller's
+/// neutral glyph in place.
 /// </summary>
 public sealed class ProviderBrandIconsTests
 {
@@ -27,7 +28,7 @@ public sealed class ProviderBrandIconsTests
     }
 
     [AvaloniaFact]
-    public void EveryBundledAssetRenders()
+    public void EveryMappedBrandRenders()
     {
         Assert.NotEmpty(ProviderBrandIcons.KnownBrands);
         Assert.All(ProviderBrandIcons.KnownBrands, brand => Assert.NotNull(ProviderBrandIcons.TryCreate(brand)));

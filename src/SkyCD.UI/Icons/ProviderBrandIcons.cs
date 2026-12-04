@@ -1,76 +1,60 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Xml;
 using System.Xml.Linq;
 using Avalonia;
 using Avalonia.Media;
+using SkyCD.Resource.Icons.Lobe;
 
 namespace SkyCD.UI.Icons;
 
 /// <summary>
-/// Renders the bundled service-provider brand artwork (issue #2420) as flat solid-filled geometry.
-/// The assets carry their own brand colors, so one drawing reads on both the light and dark themes.
-/// A missing or unreadable asset returns <see langword="null"/> so callers keep their neutral glyph
-/// fallback instead of showing a broken icon.
+/// Renders the service-provider brand artwork bundled by <see cref="LobeIcons"/> (issue #2420) as flat
+/// solid-filled geometry. The assets carry their own brand colors, so one drawing reads on both the
+/// light and dark themes. A missing or unreadable asset returns <see langword="null"/> so callers
+/// keep their neutral glyph fallback instead of showing a broken icon.
 /// </summary>
 public static class ProviderBrandIcons
 {
-    private const string ResourcePrefix = "SkyCD.UI.Icons.Brands.";
-    private const string ResourceExtension = ".svg";
-
     // Avalonia picks the fill rule with the leading "F": F1 is non-zero winding, F0 is even-odd.
     private const string NonZeroFillRule = "F1 ";
     private const string EvenOddFillRule = "F0 ";
 
-    private static readonly Lazy<IReadOnlyDictionary<string, Lazy<DrawingImage?>>> Artwork =
-        new(DiscoverArtwork);
+    private static readonly IReadOnlyDictionary<string, string> BrandResources =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["googlecloud"] = "svg/googlecloud-color.svg",
+            ["deepl"] = "svg/deepl-color.svg",
+            ["microsoft"] = "svg/microsoft-color.svg"
+        };
 
-    /// <summary>The brand identifiers that have a bundled asset, such as <c>deepl</c>.</summary>
-    public static IReadOnlyCollection<string> KnownBrands => Artwork.Value.Keys.ToArray();
+    private static readonly IReadOnlyDictionary<string, Lazy<DrawingImage?>> Artwork =
+        BrandResources.ToDictionary(
+            pair => pair.Key,
+            pair => new Lazy<DrawingImage?>(() => ReadArtwork(pair.Value)),
+            StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The brand identifiers this resolver maps to Lobe artwork, such as <c>deepl</c>.</summary>
+    public static IReadOnlyCollection<string> KnownBrands => BrandResources.Keys.ToArray();
 
     /// <summary>
     /// Returns the drawing for a brand identifier, or <see langword="null"/> when the brand is unknown
     /// or its asset cannot be rendered.
     /// </summary>
-    public static DrawingImage? TryCreate(string? brand)
+    public static DrawingImage? TryCreate(string? brand) =>
+        !string.IsNullOrWhiteSpace(brand) && Artwork.TryGetValue(brand.Trim(), out var artwork)
+            ? artwork.Value
+            : null;
+
+    private static DrawingImage? ReadArtwork(string resourceKey)
     {
-        if (string.IsNullOrWhiteSpace(brand))
-        {
-            return null;
-        }
-
-        return Artwork.Value.TryGetValue(brand.Trim(), out var artwork) ? artwork.Value : null;
-    }
-
-    private static IReadOnlyDictionary<string, Lazy<DrawingImage?>> DiscoverArtwork()
-    {
-        var assembly = typeof(ProviderBrandIcons).Assembly;
-        var artwork = new Dictionary<string, Lazy<DrawingImage?>>(StringComparer.OrdinalIgnoreCase);
-        foreach (var resource in assembly.GetManifestResourceNames())
-        {
-            if (!resource.StartsWith(ResourcePrefix, StringComparison.Ordinal) ||
-                !resource.EndsWith(ResourceExtension, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            var brand = resource[ResourcePrefix.Length..^ResourceExtension.Length];
-            artwork[brand] = new Lazy<DrawingImage?>(() => ReadArtwork(assembly, resource));
-        }
-
-        return artwork;
-    }
-
-    private static DrawingImage? ReadArtwork(System.Reflection.Assembly assembly, string resourceName)
-    {
-        using var stream = assembly.GetManifestResourceStream(resourceName);
+        using var stream = LobeIcons.Open(resourceKey);
         return stream is null ? null : CreateDrawing(stream);
     }
 
-    private static DrawingImage? CreateDrawing(Stream stream)
+    private static DrawingImage? CreateDrawing(System.IO.Stream stream)
     {
         try
         {

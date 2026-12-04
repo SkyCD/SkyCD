@@ -76,14 +76,16 @@ Usage guidelines: https://github.com/vllm-project/media-kit
 
 Translation provider brand icons
 
-Google Cloud, DeepL, and Microsoft brand artwork
-Source: https://github.com/lobehub/lobe-icons/tree/5034719d101444e1e5931831bdc1a858c9111f8a/packages/static-svg/icons
-Files: googlecloud-color.svg, deepl-color.svg, microsoft-color.svg (stored as googlecloud.svg, deepl.svg and
-microsoft.svg in SkyCD.UI/Icons/Brands).
+SkyCD.Resource.Icons.Lobe 0.2.1
+Source: https://github.com/SkyCD/SkyCD.Resource.Icons.Lobe
+Upstream artwork: https://github.com/lobehub/lobe-icons
 Copyright (c) 2023 LobeHub
 License: MIT (full text above)
-These marks are trademarks of their respective owners and are used only to identify the corresponding
-translation service. Their use does not imply endorsement by the trademark owners.
+The package embeds the Lobe Icons static artwork for offline use and ships the upstream license at
+licenses/lobe-icons/LICENSE. SkyCD uses the Google Cloud, DeepL and Microsoft marks for the
+translation provider picker. These marks are trademarks of their respective owners and are used
+only to identify the corresponding translation service. Their use does not imply endorsement by the
+trademark owners.
 
 Twemoji artwork
 Copyright Twitter, Inc. and other contributors.

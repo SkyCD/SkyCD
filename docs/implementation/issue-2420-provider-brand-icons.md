@@ -24,13 +24,17 @@ pickers live in the separate AI plugin repositories.
 
 ## Artwork source
 
-[Lobe Icons](https://github.com/lobehub/lobe-icons) provides static SVGs for DeepL, Google Cloud and
-Microsoft with plain `path`/solid-fill geometry that Avalonia can render without an SVG package.
+The artwork comes from the SkyCD-owned `SkyCD.Resource.Icons.Lobe` 0.2.1 package, which embeds the
+complete [Lobe Icons](https://github.com/lobehub/lobe-icons) static collection for offline .NET use.
+The package is resolved from the SkyCD GitHub Packages feed and exposes `LobeIcons.Open(key)` plus
+`LobeIcons.Keys`.
 
-- Pinned commit: `5034719d101444e1e5931831bdc1a858c9111f8a`.
-- Files: `googlecloud-color.svg`, `deepl-color.svg`, `microsoft-color.svg`, stored verbatim as
-  `src/SkyCD.UI/Icons/Brands/{googlecloud,deepl,microsoft}.svg`.
-- Repository license: MIT, which passes the Trivy gate in `docs/legal/dependency-policy.md`.
+- Package source: https://github.com/SkyCD/SkyCD.Resource.Icons.Lobe (commit
+  `d033d055d381518936ae9d9b31af59d5a77542bc` for 0.2.1).
+- Upstream artwork: https://github.com/lobehub/lobe-icons, MIT, with the upstream license shipped in
+  the package under `licenses/lobe-icons/LICENSE`.
+- Keys used: `svg/googlecloud-color.svg`, `svg/deepl-color.svg`, `svg/microsoft-color.svg`.
+- MIT passes the Trivy gate in `docs/legal/dependency-policy.md`.
 - The artwork is a trademark of its owner. It is used only to identify the corresponding service;
   the notice states that this does not imply endorsement.
 
@@ -38,14 +42,10 @@ The Azure wordmark artwork was rejected because it relies on gradients; `microso
 provider's own four-square mark and renders with flat fills. DeepL Free and Pro deliberately share
 the DeepL mark because they are plans of one provider; their labels distinguish them.
 
-### NuGet alternatives
-
-There is no official Lobe Icons NuGet package: NuGet search returns no LobeHub or Lobe Icons
-package (the `lobe.*` hits are an unrelated ML project). Lobe Icons ships as npm packages and static
-SVGs, so the three needed SVGs are vendored instead.
+### Package selection
 
 `IconPacks.Avalonia.SimpleIcons` 2.0.0 (MIT, same IconPacks family as Lucide) was the closest
-existing package. It was rejected:
+third-party package. It was rejected:
 
 - It has `DeepL` and `GoogleCloud`, but Simple Icons no longer carries the Microsoft mark, so it
   cannot cover Microsoft Translator at all.
@@ -53,31 +53,32 @@ existing package. It was rejected:
   styles and licenses for three icons.
 - Its icons are single-color Simple Icons glyphs, not the Lobe artwork the issue asks to evaluate.
 
-Publishing a separate `SkyCD.Resource.Icons.*` package (the pattern used for LLM provider artwork)
-was also rejected as unnecessary overhead for three assets.
+`SkyCD.Resource.Icons.Lobe` covers all three brands from one source and keeps the artwork out of this
+repository.
 
 ## Implementation
 
-`SkyCD.UI.Icons.ProviderBrandIcons` embeds the SVGs and converts them through the same flat-geometry
-approach as the Twemoji pipeline:
+`SkyCD.UI.Icons.ProviderBrandIcons` opens the package streams and converts them through the same
+flat-geometry approach as the Twemoji pipeline:
 
-- The asset name (without the folder and `.svg`) is the brand id, discovered from the assembly
-  manifest, so adding a file is the only step needed to add a brand.
+- A small brand-to-key map (`googlecloud` → `googlecloud-color.svg`, `deepl` → `deepl-color.svg`,
+  `microsoft` → `microsoft-color.svg`) keeps the picker independent of the package key layout.
 - Colors come from the artwork, not a theme brush, so the icons read on both themes; the transparent
   canvas keeps their relative size at the picker's `SkyIconSize` (16 px).
-- Unknown ids, unreadable XML, unsupported elements, or non-solid fills return `null` instead of
-  throwing. `TranslationBackend` keeps its Lucide glyph, and the picker renders that as the fallback.
+- Unknown ids, a missing package key, unreadable XML, unsupported elements, or non-solid fills return
+  `null` instead of throwing. `TranslationBackend` keeps its Lucide glyph, and the picker renders
+  that as the fallback.
 - `TranslationBackend` maps `google` to `googlecloud`, both DeepL plans to `deepl`, and `azure` to
   `microsoft`; plugin-supplied AI targets keep the neutral `Bot` glyph.
 
 ## Tests
 
-- `tests/SkyCD.UI.Tests/ProviderBrandIconsTests.cs` renders every bundled asset, checks the brand
+- `tests/SkyCD.UI.Tests/ProviderBrandIconsTests.cs` renders every mapped brand, checks the brand
   colors are solid fills, and covers the unknown/empty fallback and case-insensitive lookup.
 - `tests/SkyCD.Plugin.Feature.GenDesc.Tests/TranslationBackendBrandTests.cs` locks the provider to
   brand mapping and the AI fallback.
 
 ## Attribution
 
-`src/SkyCD.App/THIRD-PARTY-NOTICES.txt` records the pinned source, the MIT license and the trademark
-statement.
+`src/SkyCD.App/THIRD-PARTY-NOTICES.txt` records the package source, the MIT license, the upstream
+Lobe Icons attribution and the trademark statement.

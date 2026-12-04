@@ -17,12 +17,12 @@
         <!-- Issue #1184: the shared search field draws the same Lucide glyph the app already uses. -->
         <PackageReference Include="IconPacks.Avalonia" Version="2.0.0"/>
         <PackageReference Include="IconPacks.Avalonia.Lucide" Version="2.0.0"/>
+        <PackageReference Include="SkyCD.Resource.Icons.Lobe" Version="0.2.1"/>
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
         <ProjectReference Include="..\SkyCD.Formatting\SkyCD.Formatting.csproj"/>
         <AvaloniaResource Include="../SkyCD.App/Assets/skycd.ico" Link="Assets/skycd.ico"/>
-        <EmbeddedResource Include="Icons\Brands\*.svg"/>
         <EmbeddedResource Include="Translations\*.yaml"/>
         <Content Include="Translations\en-*.yaml" Link="Data\i18n\en\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
         <Content Include="Translations\lt-*.yaml" Link="Data\i18n\lt\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
