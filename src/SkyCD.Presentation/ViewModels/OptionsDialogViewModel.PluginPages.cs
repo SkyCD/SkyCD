@@ -47,6 +47,7 @@ public partial class OptionsDialogViewModel
     }
 
     private Func<string, string, Task<bool>>? pluginDependencyPrompt;
+    private readonly HashSet<OptionsPluginItem> pendingPluginDependencyPrompts = [];
     private bool applyingPluginDependencies;
 
     public void SetPluginDependencyPrompt(Func<string, string, Task<bool>> prompt) =>
@@ -94,9 +95,35 @@ public partial class OptionsDialogViewModel
             return;
         }
 
-        if (pluginDependencyPrompt is null || !await pluginDependencyPrompt(plugin.Name,
-                localization.Format(TextKeys.PluginEnableDependencies, plugin.Name,
-                    string.Join(", ", disabled.Select(item => item.Name)))) || disposed || !Plugins.Contains(plugin))
+        if (pluginDependencyPrompt is null || !pendingPluginDependencyPrompts.Add(plugin))
+        {
+            return;
+        }
+
+        try
+        {
+            if (!await pluginDependencyPrompt(plugin.Name,
+                    localization.Format(TextKeys.PluginEnableDependencies, plugin.Name,
+                        string.Join(", ", disabled.Select(item => item.Name)))) || disposed || !Plugins.Contains(plugin))
+            {
+                return;
+            }
+        }
+        finally
+        {
+            pendingPluginDependencyPrompts.Remove(plugin);
+        }
+
+        dependencies.Clear();
+        unavailable = CollectPluginDependencies(plugin, dependencies, new(StringComparer.OrdinalIgnoreCase));
+        if (unavailable is not null)
+        {
+            PluginActionAlertMessage = localization.Format(TextKeys.PluginDependencyUnavailable, plugin.Name, unavailable);
+            return;
+        }
+
+        var stillDisabled = dependencies.Where(item => !item.IsEnabled).Distinct().ToArray();
+        if (stillDisabled.Except(disabled).Any())
         {
             return;
         }
@@ -104,7 +131,7 @@ public partial class OptionsDialogViewModel
         applyingPluginDependencies = true;
         try
         {
-            foreach (var dependency in disabled)
+            foreach (var dependency in stillDisabled)
             {
                 dependency.IsEnabled = true;
             }

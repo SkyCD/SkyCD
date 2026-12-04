@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
@@ -240,6 +241,24 @@ public partial class OptionsWindow : Window
             // Leaving the field commits the typed folder; typing itself never scans.
             vm.RescanPluginPathCommand.Execute(null);
         }
+    }
+
+    private void OnInstalledPluginCheckedChanged(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleSwitch toggle)
+        {
+            return;
+        }
+
+        // A dependency rejection can roll back IsEnabled while the binding is writing to it.
+        // Re-read the current row after that write completes, even if the control was reused.
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (toggle.DataContext is OptionsPluginItem plugin && toggle.IsChecked != plugin.IsEnabled)
+            {
+                BindingOperations.GetBindingExpressionBase(toggle, ToggleButton.IsCheckedProperty)?.UpdateTarget();
+            }
+        });
     }
 
     private void OnInstalledPluginsSelectionChanged(object? sender, SelectionChangedEventArgs e)

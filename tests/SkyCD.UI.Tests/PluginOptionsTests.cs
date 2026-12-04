@@ -44,6 +44,54 @@ namespace SkyCD.UI.Tests;
 
 public sealed class PluginOptionsTests : IDisposable
 {
+    [AvaloniaFact]
+    public void RejectedMagixToggleStaysOffAfterScrolling()
+    {
+        using var vm = new OptionsDialogViewModel(["English"]);
+        var magix = new OptionsPluginItem("MAGIX Internet Source", "test", "test", id: "magix")
+        {
+            RequiredPluginIds = ["WebBrowser"]
+        };
+        var otherPlugins = Enumerable.Range(1, 50)
+            .Select(index => new OptionsPluginItem($"Plugin {index:D2}", "test", "test"))
+            .ToArray();
+        vm.SetPlugins([magix, .. otherPlugins]);
+        vm.SelectedSettingCategory = vm.SettingCategories.Single(category => category.Id == "plugins");
+
+        var window = new OptionsWindow { DataContext = vm, Width = 700, Height = 460 };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var toggle = FindMagixToggle();
+            var scroll = toggle.GetVisualAncestors().OfType<ScrollViewer>()
+                .First(viewer => viewer.Extent.Height > viewer.Viewport.Height);
+            Assert.False(toggle.IsChecked);
+            var point = toggle.TranslatePoint(new Rect(toggle.Bounds.Size).Center, window)!.Value;
+            window.MouseDown(point, MouseButton.Left);
+            window.MouseUp(point, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Contains("WebBrowser", vm.PluginActionAlertMessage, StringComparison.Ordinal);
+            Assert.False(magix.IsEnabled);
+            Assert.False(toggle.IsChecked);
+
+            scroll.Offset = new Vector(0, scroll.Extent.Height - scroll.Viewport.Height);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(scroll.Offset.Y > 0);
+            scroll.Offset = default;
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(FindMagixToggle().IsChecked);
+            Assert.All(otherPlugins, plugin => Assert.True(plugin.IsEnabled));
+            Assert.Equal(["magix"], vm.GetDisabledPluginIds());
+        }
+        finally { window.Close(); }
+
+        ToggleSwitch FindMagixToggle() => Assert.Single(window.GetVisualDescendants().OfType<ToggleSwitch>(),
+            toggle => ReferenceEquals(toggle.DataContext, magix));
+    }
+
     [AvaloniaTheory]
     [InlineData(true)]
     [InlineData(false)]
