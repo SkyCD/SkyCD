@@ -7,7 +7,7 @@ namespace SkyCD.Plugin.Feature.Translation.Configuration;
 
 internal sealed record TranslationBackend(string Id, string Name, PackIconLucideKind Icon, string Setup,
     string? ApiKeySetting = null, string? SetupKey = null, string? SetupUrl = null, string? SetupLinkKey = null,
-    string? NameKey = null)
+    string? NameKey = null, string? Brand = null)
 {
     public const string Setting = "backend";
     public const string RegionSetting = "azure.region";
@@ -18,19 +18,20 @@ internal sealed record TranslationBackend(string Id, string Name, PackIconLucide
     [
         new("google", "Google Cloud Translation", PackIconLucideKind.Cloud,
             "", "google.apiKey", TranslationSettingsText.GoogleSetup,
-            "https://console.cloud.google.com/apis/credentials", TranslationSettingsText.GoogleSetupLink),
+            "https://console.cloud.google.com/apis/credentials", TranslationSettingsText.GoogleSetupLink,
+            Brand: "googlecloud"),
         new(GoogleWebId, "Google Translate (unofficial, no key)", PackIconLucideKind.Globe,
-            "", SetupKey: TranslationSettingsText.GoogleWebSetup),
+            "", SetupKey: TranslationSettingsText.GoogleWebSetup, Brand: "google"),
         new("deepl-free", "DeepL API Free", PackIconLucideKind.Languages, "", "deepl-free.apiKey",
             TranslationSettingsText.DeepLFreeSetup, "https://www.deepl.com/en/your-account/keys",
-            TranslationSettingsText.DeepLSetupLink),
+            TranslationSettingsText.DeepLSetupLink, Brand: "deepl"),
         new("deepl-pro", "DeepL API Pro", PackIconLucideKind.Languages, "", "deepl-pro.apiKey",
             TranslationSettingsText.DeepLProSetup, "https://www.deepl.com/en/your-account/keys",
-            TranslationSettingsText.DeepLSetupLink),
+            TranslationSettingsText.DeepLSetupLink, Brand: "deepl"),
         new("azure", "Microsoft Translator", PackIconLucideKind.LayoutGrid,
             "", "azure.apiKey", TranslationSettingsText.AzureSetup,
             "https://portal.azure.com/#create/Microsoft.CognitiveServicesTextTranslation",
-            TranslationSettingsText.AzureSetupLink)
+            TranslationSettingsText.AzureSetupLink, Brand: "microsoft")
     ];
 
     public static TranslationBackend FromSettings(IReadOnlyDictionary<string, string?> settings) =>

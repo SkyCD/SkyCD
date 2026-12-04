@@ -6,9 +6,6 @@ using System.Threading.Tasks;
 using CommandDotNet;
 using CommandDotNet.Builders;
 using SkyCD.SDK.Capabilities.Accounts;
-using SkyCD.Plugin.InternetSource.JetBrains;
-using SkyCD.Plugin.InternetSource.Microsoft365;
-using SkyCD.Plugin.Runtime.Collections;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.TestSupport;
 using Xunit;
@@ -19,27 +16,6 @@ namespace SkyCD.Plugin.InternetSource.Core.Tests;
 [Collection("Console capture")]
 public sealed class AccountPluginDiscoveryTests
 {
-    [Fact]
-    public void ProvidersAreDiscoveredAsIndependentPluginsAndRespectEnabledState()
-    {
-        var factory = new DiscoveredPluginFactory();
-        var jetBrains = factory.BuildFromAssembly(typeof(JetBrainsSyncProvider).Assembly);
-        var microsoft = factory.BuildFromAssembly(typeof(Microsoft365SyncProvider).Assembly);
-        var accounts = factory.BuildFromAssembly(typeof(AccountsSyncCommand).Assembly);
-        Assert.NotEqual(jetBrains.Id, microsoft.Id);
-        Assert.Single(jetBrains.Capabilities.OfType<IAccountSyncProvider>());
-        Assert.Empty(jetBrains.Capabilities.OfType<IAccountConnector>());
-        Assert.Single(microsoft.Capabilities.OfType<IAccountSyncProvider>());
-        Assert.Empty(microsoft.Capabilities.OfType<IAccountConnector>());
-        Assert.Empty(accounts.Capabilities.OfType<IAccountSyncProvider>());
-        var disabled = jetBrains.ToDocument();
-        disabled.IsEnabled = false;
-        var enabled = new DiscoveredPluginCollection();
-        enabled.Import([jetBrains, microsoft, accounts], [disabled]);
-        var provider = Assert.Single(enabled.SelectMany(plugin => plugin.Capabilities).OfType<IAccountSyncProvider>());
-        Assert.Equal("microsoft365", provider.ProviderId);
-    }
-
     [Fact]
     public async Task ThirdPartyProviderDispatchesThroughGenericCommandWithJsonOutput()
     {

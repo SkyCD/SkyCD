@@ -1,31 +1,45 @@
 using System;
-using System.Globalization;
-using System.Linq;
-using System.Text.RegularExpressions;
+using System.Collections.Generic;
+using SkyCD.Plugin.Feature.Locations.Parsing;
 
 namespace SkyCD.Plugin.Feature.Locations.Models;
 
 internal sealed record LocationSearchResult(
     string? CountryCode, string? City, string Address, double Latitude, double Longitude)
 {
-    public bool Matches(string country, string city, string address) =>
+    /// <summary>How well this result describes the requested place.</summary>
+    internal AddressMatch Rank(string country, string city, string address) =>
         string.Equals(CountryCode, country, StringComparison.OrdinalIgnoreCase) &&
-        SameWords(City, city) && SameWords(Address, address);
+        AddressMatcher.SameWords(City, city)
+            ? AddressMatcher.Compare(Address, address)
+            : AddressMatch.None;
 
-    // Keep every address token, including the house number. Accept punctuation and house-number ordering differences.
-    private static bool SameWords(string? candidate, string requested)
+    /// <summary>
+    /// The closest result to what was typed, preferring one that confirms the house number. Providers list
+    /// their results by relevance, so the first exact one wins and a bare street is only used when nothing
+    /// better came back.
+    /// </summary>
+    internal static (LocationSearchResult? Result, AddressMatch Rank) Best(
+        IEnumerable<LocationSearchResult> results, string country, string city, string address)
     {
-        if (string.IsNullOrWhiteSpace(candidate))
+        LocationSearchResult? match = null;
+        var rank = AddressMatch.None;
+        foreach (var result in results)
         {
-            return false;
+            var candidate = result.Rank(country, city, address);
+            if (candidate <= rank)
+            {
+                continue;
+            }
+
+            match = result;
+            rank = candidate;
+            if (candidate == AddressMatch.Exact)
+            {
+                break;
+            }
         }
 
-        var compare = CultureInfo.InvariantCulture.CompareInfo;
-        var comparer = compare.GetStringComparer(CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace);
-        static string[] Words(string value) =>
-            Regex.Matches(value, @"[\p{L}\p{M}\p{Nd}]+").Select(match => match.Value).ToArray();
-
-        var expected = Words(requested);
-        return expected.Length > 0 && Words(candidate).Order(comparer).SequenceEqual(expected.Order(comparer), comparer);
+        return (match, rank);
     }
 }

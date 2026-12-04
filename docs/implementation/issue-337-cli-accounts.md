@@ -6,8 +6,8 @@ JSON store. Human output and global `--json` use the existing CLI dispatch syste
 
 Account providers implement `IAccountSyncProvider : IPluginCapability` from
 the `SkyCD.SDK` package (namespace `SkyCD.SDK`). Shared license, subscription, and import contracts
-also live in the SDK package. JetBrains and Microsoft 365 are separate
-plugin assemblies depending only on that package. The CLI host passes enabled,
+also live in the SDK package. Provider plugins are separate
+assemblies depending only on that package. The CLI host passes enabled,
 discovered providers to account command consumers; provider IDs are resolved at
 execution time. Missing and duplicate provider IDs return exit code 2 without
 changing the store. No vendor types or command registrations are required in the

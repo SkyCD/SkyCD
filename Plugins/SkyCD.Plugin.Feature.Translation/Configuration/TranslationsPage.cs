@@ -17,6 +17,7 @@ using SkyCD.SDK.Capabilities.AiText;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Localization;
+using SkyCD.UI.Icons;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Plugin.Feature.Translation.Configuration;
@@ -65,7 +66,9 @@ public sealed class TranslationsPage : IPluginConfigurationCapability, IAiTextGe
                 ItemTemplate = new FuncDataTemplate<TranslationBackend>((backend, _) =>
                 {
                     if (backend is null) return null;
-                    var icon = new PackIconControl { Kind = backend.Icon, VerticalAlignment = VerticalAlignment.Center };
+                    Control icon = ProviderBrandIcons.TryCreate(backend.Brand) is not null
+                        ? new ProviderBrandIcon { Brand = backend.Brand }
+                        : new PackIconControl { Kind = backend.Icon, VerticalAlignment = VerticalAlignment.Center };
                     icon.Bind(Layoutable.WidthProperty, icon.GetResourceObservable("SkyIconSize"));
                     icon.Bind(Layoutable.HeightProperty, icon.GetResourceObservable("SkyIconSize"));
                     var name = new TextBlock { Text = backend.Name, VerticalAlignment = VerticalAlignment.Center };

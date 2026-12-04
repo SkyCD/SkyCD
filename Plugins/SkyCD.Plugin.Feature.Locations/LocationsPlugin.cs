@@ -134,7 +134,6 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
 
     private static readonly Dictionary<string, string> English = new()
     {
-        ["ui.Edit"] = "Edit",
         ["ui.NewLocation"] = "New location",
         ["ui.EditLocation"] = "Edit location",
         ["ui.Save"] = "Save",
@@ -149,8 +148,9 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
         ["ui.City"] = "City or town",
         ["ui.Floor"] = "Floor",
         ["ui.Unit"] = "Unit or room",
-        ["ui.SearchNoMatches"] = "This street address could not be matched.",
-        ["ui.SearchUnavailable"] = "Address lookup is unavailable.",
+        ["ui.SearchNoMatches"] = "No exact match for this street address. Try the full street name, or drag the pin onto the building.",
+        ["ui.SearchStreetOnly"] = "The street was found, but not the house number. Drag the pin onto the building.",
+        ["ui.SearchUnavailable"] = "Address lookup failed. Check your connection, or drag the pin onto the building.",
         ["ui.PinHelp"] = "Click or drag on the map to place the pin.",
         ["ui.OsmAttribution"] = "© OpenStreetMap contributors",
         ["ui.StreetMapUnavailable"] = "Street map unavailable. The world map is still available.",
@@ -160,16 +160,11 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
         ["ui.ManageHint"] = "Locations are stored in the catalog. An entry without its own location inherits the location of its parent.",
         ["ui.LocationColumn"] = "Location",
         ["ui.LocationName"] = "Location name",
-        ["ui.Delete"] = "Delete",
-        ["ui.MergeInto"] = "Merge into",
-        ["ui.Merge"] = "Merge",
-        ["ui.MergeLocations"] = "Merge locations",
-        ["ui.MergeSummary"] = "Merge {0} into the selected location. Its {1} entries move with it.",
         ["ui.Cancel"] = "Cancel",
         ["ui.UsageCount"] = "{0} item(s)",
         ["ui.UsageColumn"] = "Usage",
         ["ui.AddLocationTooltip"] = "Add location",
-        ["ui.DeleteLocationTooltip"] = "Delete selected location",
+        ["ui.DeleteLocationTooltip"] = "Delete location",
         ["ui.LocationNameRequired"] = "Enter a location name.",
         ["ui.LocationSaveFailed"] = "Could not save the location changes.",
         ["ui.LocationNameDuplicate"] = "Another location already uses the name \"{0}\".",
@@ -177,13 +172,11 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
         ["ui.CatalogUnavailable"] = "Open a catalog before managing locations.",
         ["ui.LocationCreated"] = "Location \"{0}\" created.",
         ["ui.LocationDeleted"] = "Location \"{0}\" deleted.",
-        ["ui.LocationDeletedInUse"] = "Location \"{0}\" deleted; assignments for {1} item(s) were cleared.",
-        ["ui.LocationMerged"] = "Location \"{0}\" merged into \"{1}\"."
+        ["ui.LocationDeletedInUse"] = "Location \"{0}\" deleted; assignments for {1} item(s) were cleared."
     };
 
     private static readonly Dictionary<string, string> Lithuanian = new()
     {
-        ["ui.Edit"] = "Redaguoti",
         ["ui.NewLocation"] = "Nauja vieta",
         ["ui.EditLocation"] = "Redaguoti vietą",
         ["ui.Save"] = "Išsaugoti",
@@ -198,8 +191,9 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
         ["ui.City"] = "Miestas ar miestelis",
         ["ui.Floor"] = "Aukštas",
         ["ui.Unit"] = "Patalpa ar kambarys",
-        ["ui.SearchNoMatches"] = "Nepavyko rasti šio gatvės adreso.",
-        ["ui.SearchUnavailable"] = "Adresų paieška nepasiekiama.",
+        ["ui.SearchNoMatches"] = "Šis gatvės adresas tiksliai nesutampa. Bandykite visą gatvės pavadinimą arba vilkite žymeklį ant pastato.",
+        ["ui.SearchStreetOnly"] = "Rasta gatvė, bet ne namo numeris. Vilkite žymeklį ant pastato.",
+        ["ui.SearchUnavailable"] = "Nepavyko sužinoti adreso. Patikrinkite ryšį arba vilkite žymeklį ant pastato.",
         ["ui.PinHelp"] = "Spustelėkite žemėlapį arba vilkite žymeklį.",
         ["ui.OsmAttribution"] = "© „OpenStreetMap“ bendraautoriai",
         ["ui.StreetMapUnavailable"] = "Gatvių žemėlapis nepasiekiamas. Galite naudoti pasaulio žemėlapį.",
@@ -209,16 +203,11 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
         ["ui.ManageHint"] = "Vietos saugomos kataloge. Elementas be savo vietos paveldi tėvinio elemento vietą.",
         ["ui.LocationColumn"] = "Vieta",
         ["ui.LocationName"] = "Vietos pavadinimas",
-        ["ui.Delete"] = "Pašalinti",
-        ["ui.MergeInto"] = "Sujungti su",
-        ["ui.Merge"] = "Sujungti",
-        ["ui.MergeLocations"] = "Sujungti vietas",
-        ["ui.MergeSummary"] = "Sujungti {0} su pasirinkta vieta. Kartu bus perkelti {1} įrašai.",
         ["ui.Cancel"] = "Atšaukti",
         ["ui.UsageCount"] = "Elementų: {0}",
         ["ui.UsageColumn"] = "Naudojimas",
         ["ui.AddLocationTooltip"] = "Pridėti vietą",
-        ["ui.DeleteLocationTooltip"] = "Pašalinti pasirinktą vietą",
+        ["ui.DeleteLocationTooltip"] = "Pašalinti vietą",
         ["ui.LocationNameRequired"] = "Įveskite vietos pavadinimą.",
         ["ui.LocationSaveFailed"] = "Nepavyko išsaugoti vietų pakeitimų.",
         ["ui.LocationNameDuplicate"] = "Kita vieta jau naudoja pavadinimą „{0}“.",
@@ -226,8 +215,7 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
         ["ui.CatalogUnavailable"] = "Prieš tvarkydami vietas atverkite katalogą.",
         ["ui.LocationCreated"] = "Vieta „{0}“ sukurta.",
         ["ui.LocationDeleted"] = "Vieta „{0}“ pašalinta.",
-        ["ui.LocationDeletedInUse"] = "Vieta „{0}“ pašalinta; {1} elementų priskyrimai išvalyti.",
-        ["ui.LocationMerged"] = "Vieta „{0}“ sujungta su „{1}“."
+        ["ui.LocationDeletedInUse"] = "Vieta „{0}“ pašalinta; {1} elementų priskyrimai išvalyti."
     };
 
     private static readonly IReadOnlyDictionary<string, string> Translations = new Dictionary<string, string>

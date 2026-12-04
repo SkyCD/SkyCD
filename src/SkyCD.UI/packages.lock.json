@@ -75,6 +75,12 @@
           "IconPacks.Avalonia.Core": "2.0.0"
         }
       },
+      "SkyCD.Resource.Icons.Lobe": {
+        "type": "Direct",
+        "requested": "[6.21.0, )",
+        "resolved": "6.21.0",
+        "contentHash": "pm6ZCu1sBCo86G/BkxygdN7ZbmJatimVGi3lFdXVFx26o0XyJVr4N8MCaSsqwaeX8v4kDwhoh2ig0o588bAYIQ=="
+      },
       "SkyCD.SDK": {
         "type": "Direct",
         "requested": "[3.0.0-alpha.12, 3.0.0-alpha.12]",

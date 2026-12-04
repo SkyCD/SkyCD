@@ -47,7 +47,10 @@ public partial class OptionsDialogViewModel
     }
 
     private Func<string, string, Task<bool>>? pluginDependencyPrompt;
+    private readonly HashSet<OptionsPluginItem> pendingPluginDependencyPrompts = [];
     private bool applyingPluginDependencies;
+
+    public event EventHandler<string>? PluginEnableRejected;
 
     public void SetPluginDependencyPrompt(Func<string, string, Task<bool>> prompt) =>
         pluginDependencyPrompt = prompt;
@@ -90,13 +93,39 @@ public partial class OptionsDialogViewModel
         var localization = LocalizationService.Current;
         if (unavailable is not null)
         {
-            PluginActionAlertMessage = localization.Format(TextKeys.PluginDependencyUnavailable, plugin.Name, unavailable);
+            ReportPluginEnableRejection(plugin, unavailable);
             return;
         }
 
-        if (pluginDependencyPrompt is null || !await pluginDependencyPrompt(plugin.Name,
-                localization.Format(TextKeys.PluginEnableDependencies, plugin.Name,
-                    string.Join(", ", disabled.Select(item => item.Name)))) || disposed || !Plugins.Contains(plugin))
+        if (pluginDependencyPrompt is null || !pendingPluginDependencyPrompts.Add(plugin))
+        {
+            return;
+        }
+
+        try
+        {
+            if (!await pluginDependencyPrompt(plugin.Name,
+                    localization.Format(TextKeys.PluginEnableDependencies, plugin.Name,
+                        string.Join(", ", disabled.Select(item => item.Name)))) || disposed || !Plugins.Contains(plugin))
+            {
+                return;
+            }
+        }
+        finally
+        {
+            pendingPluginDependencyPrompts.Remove(plugin);
+        }
+
+        dependencies.Clear();
+        unavailable = CollectPluginDependencies(plugin, dependencies, new(StringComparer.OrdinalIgnoreCase));
+        if (unavailable is not null)
+        {
+            ReportPluginEnableRejection(plugin, unavailable);
+            return;
+        }
+
+        var stillDisabled = dependencies.Where(item => !item.IsEnabled).Distinct().ToArray();
+        if (stillDisabled.Except(disabled).Any())
         {
             return;
         }
@@ -104,7 +133,7 @@ public partial class OptionsDialogViewModel
         applyingPluginDependencies = true;
         try
         {
-            foreach (var dependency in disabled)
+            foreach (var dependency in stillDisabled)
             {
                 dependency.IsEnabled = true;
             }
@@ -116,6 +145,13 @@ public partial class OptionsDialogViewModel
         {
             applyingPluginDependencies = false;
         }
+    }
+
+    private void ReportPluginEnableRejection(OptionsPluginItem plugin, string dependency)
+    {
+        var message = LocalizationService.Current.Format(TextKeys.PluginDependencyUnavailable, plugin.Name, dependency);
+        PluginActionAlertMessage = message;
+        PluginEnableRejected?.Invoke(this, message);
     }
 
     private string? CollectPluginDependencies(OptionsPluginItem plugin, List<OptionsPluginItem> dependencies,
