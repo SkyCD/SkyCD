@@ -70,8 +70,10 @@ public partial class OptionsWindow
             }
 
             e.Pointer.Capture(DetailsColumnsList);
+            ShowSettingsDragPreview(draggedDetailsColumn!.Header);
         }
 
+        MoveSettingsDragPreview(e);
         ClearDetailsColumnDropMarker();
         if (GetDetailsColumnDrop(e) is { } drop)
         {
@@ -132,6 +134,7 @@ public partial class OptionsWindow
         var pointer = detailsColumnDragPointer;
         detailsColumnDragPointer = null;
         draggedDetailsColumn = null;
+        HideSettingsDragPreview();
         ClearDetailsColumnDropMarker();
         if (pointer?.Captured == DetailsColumnsList)
         {

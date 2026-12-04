@@ -2512,5 +2512,23 @@
                         Click="OnCancelClicked" />
             </StackPanel>
         </Border>
+        <Canvas x:Name="SettingsDragOverlay" Grid.RowSpan="2"
+                ClipToBounds="True" IsHitTestVisible="False">
+            <Border x:Name="SettingsDragPreview" IsVisible="False"
+                    Background="{DynamicResource ThemeBackgroundBrush}"
+                    BorderBrush="{DynamicResource ThemeAccentBrush}"
+                    BorderThickness="1" CornerRadius="{DynamicResource SkyCornerRadiusSmall}"
+                    Padding="{DynamicResource SkyInsetXs}">
+                <DockPanel LastChildFill="True">
+                    <Image x:Name="SettingsDragPreviewIcon" DockPanel.Dock="Left"
+                           Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}"
+                           Margin="{DynamicResource SkyGapRightSm}" Stretch="Uniform" />
+                    <TextBlock x:Name="SettingsDragPreviewLabel"
+                               Foreground="{DynamicResource ThemeForegroundBrush}"
+                               FontSize="{DynamicResource SkyFontBody}" FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+        </Canvas>
     </Grid>
 </Window>
