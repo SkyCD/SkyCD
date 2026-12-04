@@ -5,13 +5,19 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml.Styling;
+using Avalonia.Media;
 using Avalonia.Themes.Simple;
+using Avalonia.Threading;
+using IconifyBundle;
+using SkyCD.App.Icons;
 
 namespace SkyCD.App.Views;
 
 public partial class CliOutputWindow : Window
 {
     public const string RedirectHint = "In Command Prompt, add 2>&1 | more to show output in the terminal.";
+
+    public static DrawingImage RedirectHintIcon { get; } = IconifyArtwork.Create(Twemoji.Information);
 
     public CliOutputWindow(string output)
     {
@@ -34,11 +40,11 @@ public partial class CliOutputWindow : Window
     private void OnRedirectHintLostFocus(object? sender, RoutedEventArgs args) =>
         ToolTip.SetIsOpen((Control)sender!, false);
 
-    private void OnRedirectHintPressed(object? sender, PointerPressedEventArgs args)
+    private void OnRedirectHintReleased(object? sender, PointerReleasedEventArgs args)
     {
         var hint = (Control)sender!;
         hint.Focus();
-        ToolTip.SetIsOpen(hint, true);
+        Dispatcher.UIThread.Post(() => ToolTip.SetIsOpen(hint, true), DispatcherPriority.Background);
     }
 
     private sealed class CliOutputApplication(string output) : Application

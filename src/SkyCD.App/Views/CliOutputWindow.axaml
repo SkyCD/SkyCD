@@ -12,13 +12,28 @@
         <TextBlock TextWrapping="Wrap">
             <Run Text="SkyCD couldn’t write to the terminal. The command output is shown below. " />
             <InlineUIContainer>
-                <TextBlock Text="ⓘ" Focusable="True" Cursor="Hand"
+                <Image Source="{x:Static views:CliOutputWindow.RedirectHintIcon}"
+                           Focusable="True" Cursor="Hand"
+                           Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}"
                            AutomationProperties.Name="Command Prompt redirection hint"
                            AutomationProperties.HelpText="{x:Static views:CliOutputWindow.RedirectHint}"
                            ToolTip.Placement="BottomEdgeAlignedRight"
-                           ToolTip.Tip="{x:Static views:CliOutputWindow.RedirectHint}"
+                           ToolTip.ShowDelay="0"
+                           ToolTip.VerticalOffset="{DynamicResource SkySpaceXxs}"
                            GotFocus="OnRedirectHintGotFocus" LostFocus="OnRedirectHintLostFocus"
-                           PointerPressed="OnRedirectHintPressed" />
+                           PointerReleased="OnRedirectHintReleased">
+                    <Image.RenderTransform>
+                        <TranslateTransform Y="{StaticResource SkySpaceXxs}" />
+                    </Image.RenderTransform>
+                    <ToolTip.Tip>
+                        <ToolTip Background="{DynamicResource ThemeControlMidBrush}"
+                                 Foreground="{DynamicResource ThemeForegroundBrush}"
+                                 BorderBrush="{DynamicResource ThemeBorderHighBrush}"
+                                 BorderThickness="1" Padding="{DynamicResource SkyInsetSm}">
+                            <TextBlock Text="{x:Static views:CliOutputWindow.RedirectHint}" />
+                        </ToolTip>
+                    </ToolTip.Tip>
+                </Image>
             </InlineUIContainer>
         </TextBlock>
         <TextBox Grid.Row="1" x:Name="CommandOutput"
