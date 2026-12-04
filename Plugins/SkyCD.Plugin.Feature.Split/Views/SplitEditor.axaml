@@ -3,34 +3,37 @@
         xmlns:converters="using:Avalonia.Data.Converters"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
         xmlns:loc="clr-namespace:SkyCD.Plugin.Feature.Split.Localization"
-        xmlns:iconPacks="https://github.com/MahApps/IconPacks.Avalonia"
-        xmlns:lucide="clr-namespace:IconPacks.Avalonia.Lucide;assembly=IconPacks.Avalonia.Lucide"
         xmlns:vm="clr-namespace:SkyCD.Plugin.Feature.Split.ViewModels"
         x:Class="SkyCD.Plugin.Feature.Split.Views.SplitEditor"
         x:DataType="vm:SplitDialogViewModel">
 
-    <Grid RowDefinitions="*,Auto,Auto">
-        <Grid ColumnDefinitions="Auto,*">
-            <Grid Name="BrandColumn">
+    <Grid RowDefinitions="*,Auto">
+        <Grid ColumnDefinitions="Auto,*" RowDefinitions="*,Auto">
+            <Grid Name="BrandColumn" Grid.RowSpan="2">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="{DynamicResource SkyWizardBrandColumnWidth}" />
+                    <ColumnDefinition Width="{DynamicResource SkySplitWizardArtWidth}" />
                 </Grid.ColumnDefinitions>
-                <Border Padding="{DynamicResource SkyInsetLg}">
+                <Border ClipToBounds="True">
                     <Border.Background>
                         <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
                             <GradientStop Offset="0" Color="{DynamicResource SkyWizardBrandHighlight}" />
                             <GradientStop Offset="1" Color="{DynamicResource SkyWizardBrandShadow}" />
                         </LinearGradientBrush>
                     </Border.Background>
-                    <Border Background="{DynamicResource ThemeControlMidBrush}"
-                            CornerRadius="{DynamicResource SkyCornerRadiusLarge}"
-                            Padding="{DynamicResource SkyInsetSm}"
-                            HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.FileStack}"
-                                                   Width="{DynamicResource SkyWizardBrandIconSize}"
-                                                   Height="{DynamicResource SkyWizardBrandIconSize}"
-                                                   Foreground="{DynamicResource ThemeForegroundBrush}" />
-                    </Border>
+                    <Grid>
+                        <Grid.Styles>
+                            <Style Selector="Image">
+                                <Setter Property="Stretch" Value="UniformToFill" />
+                                <Setter Property="IsHitTestVisible" Value="False" />
+                                <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
+                            </Style>
+                        </Grid.Styles>
+                        <Image Name="WelcomeArt" Source="/Assets/Wizard/Welcome.png" IsVisible="{Binding IsWelcomeStep}" />
+                        <Image Name="LimitsArt" Source="/Assets/Wizard/Limits.png" IsVisible="{Binding IsLimitsStep}" />
+                        <Image Name="OutputArt" Source="/Assets/Wizard/Output.png" IsVisible="{Binding IsOutputStep}" />
+                        <Image Name="ProgressArt" Source="/Assets/Wizard/Progress.png" IsVisible="{Binding IsProgressStep}" />
+                        <Image Name="SummaryArt" Source="/Assets/Wizard/Summary.png" IsVisible="{Binding IsSummaryStep}" />
+                    </Grid>
                 </Border>
             </Grid>
             <ScrollViewer Name="PageScroll" Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
@@ -136,21 +139,22 @@
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>
+            <StackPanel Grid.Row="1" Grid.Column="1"
+                        IsVisible="{Binding FeedbackText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
+                        Margin="{DynamicResource SkyInsetSm}" Spacing="{DynamicResource SkySpaceXs}">
+                <ScrollViewer Name="FeedbackScroll"
+                              MaxHeight="{DynamicResource SkyWizardErrorMaxHeight}"
+                              HorizontalScrollBarVisibility="Disabled" Focusable="True" IsTabStop="False"
+                              AutomationProperties.Name="{i18n:Translate {x:Static loc:SplitKeys.SplitFeedback}}">
+                    <SelectableTextBlock Name="FeedbackMessage" Text="{Binding FeedbackText}" TextWrapping="Wrap" Focusable="True"
+                                         AutomationProperties.LiveSetting="Assertive"
+                                         Foreground="{DynamicResource SkyErrorForeground}"
+                                         SelectionBrush="{DynamicResource SkyTextSelectionBackground}"
+                                         SelectionForegroundBrush="{DynamicResource SkyTextSelectionForeground}" />
+                </ScrollViewer>
+            </StackPanel>
         </Grid>
-        <StackPanel Grid.Row="1" Margin="{DynamicResource SkyInsetSm}" Spacing="{DynamicResource SkySpaceXs}">
-            <ScrollViewer Name="FeedbackScroll"
-                          IsVisible="{Binding FeedbackText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
-                          MaxHeight="{DynamicResource SkyWizardErrorMaxHeight}"
-                          HorizontalScrollBarVisibility="Disabled" Focusable="True" IsTabStop="False"
-                          AutomationProperties.Name="{i18n:Translate {x:Static loc:SplitKeys.SplitFeedback}}">
-                <SelectableTextBlock Name="FeedbackMessage" Text="{Binding FeedbackText}" TextWrapping="Wrap" Focusable="True"
-                                     AutomationProperties.LiveSetting="Assertive"
-                                     Foreground="{DynamicResource SkyErrorForeground}"
-                                     SelectionBrush="{DynamicResource SkyTextSelectionBackground}"
-                                     SelectionForegroundBrush="{DynamicResource SkyTextSelectionForeground}" />
-            </ScrollViewer>
-        </StackPanel>
-        <Border Grid.Row="2" Padding="{DynamicResource SkyInsetLg}" Background="{DynamicResource ThemeControlLowBrush}"
+        <Border Name="NavigationBar" Grid.Row="1" Padding="{DynamicResource SkyInsetLg}" Background="{DynamicResource ThemeControlLowBrush}"
                 BorderBrush="{DynamicResource ThemeControlMidBrush}" BorderThickness="0,1,0,0">
             <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right"
                        ItemSpacing="{DynamicResource SkySpaceSm}" LineSpacing="{DynamicResource SkySpaceSm}">
