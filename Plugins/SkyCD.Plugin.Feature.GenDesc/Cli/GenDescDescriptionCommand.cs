@@ -25,6 +25,6 @@ public sealed class GenDescDescriptionCommand : ICliPluginCapability, ISupportsJ
         string? mime = null,
         [Option("fact", Description = "Add or override a fact as key=value; repeatable.")]
         string[]? facts = null) =>
-        GenDescCliOperations.GenerateDescriptionAsync(file, template, language, mime, facts, JsonOutput,
-            Console.Out, Console.Error, translator: translator);
+        new GenDescCliOperations(translator).GenerateDescriptionAsync(file, template, language, mime, facts,
+            JsonOutput, Console.Out, Console.Error);
 }
