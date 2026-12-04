@@ -6,7 +6,7 @@ using IconPacks.Avalonia.Lucide;
 namespace SkyCD.Plugin.Feature.Translation.Configuration;
 
 internal sealed record TranslationBackend(string Id, string Name, PackIconLucideKind Icon, string Setup,
-    string? ApiKeySetting = null, string? SetupKey = null, string? NameKey = null)
+    string? ApiKeySetting = null, string? SetupKey = null, string? NameKey = null, string? Brand = null)
 {
     public const string Setting = "backend";
     public const string RegionSetting = "azure.region";
@@ -15,13 +15,13 @@ internal sealed record TranslationBackend(string Id, string Name, PackIconLucide
     public static IReadOnlyList<TranslationBackend> All { get; } =
     [
         new("google", "Google Cloud Translation", PackIconLucideKind.Cloud,
-            "", "google.apiKey", TranslationSettingsText.GoogleSetup),
+            "", "google.apiKey", TranslationSettingsText.GoogleSetup, Brand: "googlecloud"),
         new("deepl-free", "DeepL API Free", PackIconLucideKind.Languages, "", "deepl-free.apiKey",
-            TranslationSettingsText.DeepLFreeSetup),
+            TranslationSettingsText.DeepLFreeSetup, Brand: "deepl"),
         new("deepl-pro", "DeepL API Pro", PackIconLucideKind.Languages, "", "deepl-pro.apiKey",
-            TranslationSettingsText.DeepLProSetup),
+            TranslationSettingsText.DeepLProSetup, Brand: "deepl"),
         new("azure", "Microsoft Translator", PackIconLucideKind.LayoutGrid,
-            "", "azure.apiKey", TranslationSettingsText.AzureSetup)
+            "", "azure.apiKey", TranslationSettingsText.AzureSetup, Brand: "microsoft")
     ];
 
     public static TranslationBackend FromSettings(IReadOnlyDictionary<string, string?> settings) =>
