@@ -27,6 +27,9 @@
         Title="SkyCD">
 
     <Window.Styles>
+        <Style Selector="ct|ClassicToolbarButton">
+            <Setter Property="views:CommandStatusHint.Enabled" Value="True" />
+        </Style>
         <Style Selector="TextBox.rename-editor">
             <Setter Property="MinWidth" Value="90" />
             <Setter Property="MinHeight" Value="20" />
@@ -77,7 +80,7 @@
         <cs:StatusBar x:Name="MainStatusBar"
                       DockPanel.Dock="Bottom"
                       IsVisible="{Binding IsStatusBarShown}"
-                      StatusText="{Binding StatusText}"
+                      StatusText="{Binding DisplayStatusText}"
                       SecondaryStatusText="{Binding QuickFindStatus}"
                       ProgressText="{Binding ProgressText}"
                       IsProgressVisible="{Binding IsProgressVisible}"

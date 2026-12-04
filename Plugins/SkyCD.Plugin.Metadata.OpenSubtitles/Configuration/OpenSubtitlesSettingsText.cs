@@ -27,8 +27,12 @@ internal static class OpenSubtitlesSettingsText
     {
         ["en"] = """
             ui.ApiKey: OpenSubtitles API key
-            ui.Instructions: Sign in or create an OpenSubtitles account, then create an API consumer. Copy its API key, paste it above, and use Test to verify it before saving.
-            ui.ApiConsumers: OpenSubtitles API Consumers
+            ui.Instructions: |-
+              SkyCD needs an API key to search OpenSubtitles for matching subtitles.
+              1. Open the link below and sign in or create an OpenSubtitles account.
+              2. On the API Consumers page, register SkyCD as an app and copy the key it gives you.
+              3. Paste the key into the OpenSubtitles API key field above. Select Test to check it, then select Save.
+            ui.ApiConsumers: Get an OpenSubtitles API key
             ui.SaveFailed: The OpenSubtitles API key could not be saved.
             ui.TestProvider: Test
             ui.TestUsage: The test sends a short OpenSubtitles search request, which may use your API quota.
@@ -44,8 +48,12 @@ internal static class OpenSubtitlesSettingsText
             """,
         ["lt"] = """
             ui.ApiKey: „OpenSubtitles“ API raktas
-            ui.Instructions: Prisijunkite prie „OpenSubtitles“ paskyros arba ją susikurkite, tada sukurkite API klientą. Nukopijuokite jo API raktą, įklijuokite jį į aukščiau esantį lauką ir prieš įrašydami patikrinkite jį paspaudę „Išbandyti“.
-            ui.ApiConsumers: „OpenSubtitles“ API klientai
+            ui.Instructions: |-
+              „SkyCD“ reikia API rakto, kad galėtų ieškoti tinkamų subtitrų svetainėje „OpenSubtitles“.
+              1. Atverkite toliau pateiktą nuorodą ir prisijunkite arba susikurkite „OpenSubtitles“ paskyrą.
+              2. Puslapyje „API Consumers“ užregistruokite „SkyCD“ kaip programą ir nukopijuokite gautą raktą.
+              3. Įklijuokite raktą į aukščiau esantį „OpenSubtitles“ API rakto lauką. Paspauskite „Išbandyti“, tada „Įrašyti“.
+            ui.ApiConsumers: Atverti „OpenSubtitles“ rakto kūrimo puslapį
             ui.SaveFailed: Nepavyko įrašyti „OpenSubtitles“ API rakto.
             ui.TestProvider: Išbandyti
             ui.TestUsage: Bandymas siunčia trumpą „OpenSubtitles“ paieškos užklausą, kuri gali sumažinti jūsų API kvotą.

@@ -94,6 +94,7 @@ public sealed class PluginToolbarTests
 
         var button = Assert.Single(vm.ToolbarCommands(trackSelection: true));
         Assert.Equal("Action", button.Label);
+        Assert.Equal("Run the media action from the toolbar", button.Description);
         var command = button.Command!;
         var changes = 0;
         command.CanExecuteChanged += (_, _) => changes++;
@@ -103,7 +104,9 @@ public sealed class PluginToolbarTests
         vm.SelectedBrowserItems = new List<CatalogDocument> { disc };
         Assert.True(command.CanExecute(null));
         Assert.True(changes > 0);
-        Assert.True(Assert.Single(vm.BrowserContextMenuItems, item => item.Key == TestFeature.CommandId).IsEnabled);
+        var contextCommand = Assert.Single(vm.BrowserContextMenuItems, item => item.Key == TestFeature.CommandId);
+        Assert.True(contextCommand.IsEnabled);
+        Assert.Equal("Run the media action on the selected item", contextCommand.Description);
 
         vm.SelectedBrowserItems = new List<CatalogDocument> { disc, file };
         Assert.False(command.CanExecute(null));
@@ -208,14 +211,22 @@ public sealed class PluginToolbarTests
 
         public IReadOnlyList<EntryCommandContribution> EntryCommands { get; init; } =
         [
-            new(CommandId, "Test action", 0) { AppliesTo = entry => entry.Kind == CatalogEntryKind.Media }
+            new(CommandId, "Test action", 0)
+            {
+                AppliesTo = entry => entry.Kind == CatalogEntryKind.Media,
+                Description = "Run the media action on the selected item"
+            }
         ];
 
         public IReadOnlyList<EntryCommandContribution> GetEntryCommands() => EntryCommands;
 
         public IReadOnlyList<ToolbarContribution> GetToolbars() =>
         [
-            new(ToolbarId, "Test toolbar", 0, [new(CommandId, ToolbarIconKeys.Properties) { Label = "Action" }, new("missing", "ignored")])
+            new(ToolbarId, "Test toolbar", 0,
+            [
+                new(CommandId, ToolbarIconKeys.Properties) { Label = "Action", Description = "Run the media action from the toolbar" },
+                new("missing", "ignored")
+            ])
         ];
 
         public Task<bool> ExecuteEntryCommandAsync(string commandId, CatalogEntry entry, CancellationToken cancellationToken)

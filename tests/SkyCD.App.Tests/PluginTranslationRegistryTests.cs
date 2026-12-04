@@ -26,7 +26,8 @@ public class PluginTranslationRegistryTests
         var lithuanian = CultureInfo.GetCultureInfo("lt-LT");
         Assert.Equal("OpenSubtitles API key", service.Get(OpenSubtitlesSettingsText.ApiKey, english));
         Assert.Equal("„OpenSubtitles“ API raktas", service.Get(OpenSubtitlesSettingsText.ApiKey, lithuanian));
-        Assert.StartsWith("Prisijunkite", service.Get(OpenSubtitlesSettingsText.Instructions, lithuanian));
+        Assert.Contains("susikurkite „OpenSubtitles“ paskyrą",
+            service.Get(OpenSubtitlesSettingsText.Instructions, lithuanian));
     }
 
     [Fact]

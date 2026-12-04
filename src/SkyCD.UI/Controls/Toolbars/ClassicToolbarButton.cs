@@ -50,6 +50,8 @@ public partial class ClassicToolbarButton : Button, IClassicToolbarItem
         set => SetValue(TextProperty, value);
     }
 
+    public string? Description { get; init; }
+
     public bool IsToggle
     {
         get => GetValue(IsToggleProperty);

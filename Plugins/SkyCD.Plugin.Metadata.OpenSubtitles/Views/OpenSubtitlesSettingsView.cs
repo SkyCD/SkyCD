@@ -90,7 +90,7 @@ internal sealed class OpenSubtitlesSettingsView : StackPanel, IDeferredPluginSet
         instructions.Bind(TextBlock.TextProperty, TranslateExtension.CreateBinding(OpenSubtitlesSettingsText.Instructions));
         var link = new HyperlinkButton
         {
-            NavigateUri = new Uri("https://www.opensubtitles.com/consumers")
+            NavigateUri = new Uri("https://www.opensubtitles.com/en/consumers")
         };
         link.Bind(ContentControl.ContentProperty, TranslateExtension.CreateBinding(OpenSubtitlesSettingsText.ApiConsumers));
 
