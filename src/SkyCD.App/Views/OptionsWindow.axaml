@@ -2267,14 +2267,21 @@
                                                             IsVisible="{Binding IsSeparator}"
                                                             VerticalAlignment="Center" />
                                                     <Border Grid.Column="2" Classes="grid-cell last editor">
-                                                        <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                                        <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Center"
                                                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.RemoveToolbarButton}}"
                                                                 ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.RemoveToolbarButton}}"
                                                                 Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).Toolbar.RemoveCommand}"
                                                                 CommandParameter="{Binding}">
-                                                            <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Minus}"
-                                                                                      Width="{DynamicResource SkyIconSize}"
-                                                                                      Height="{DynamicResource SkyIconSize}" />
+                                                            <!-- Lucide's Minus glyph is flat and top-anchored by the icon renderer;
+                                                                 draw the dash in a fixed icon slot so it centers like the square glyphs. -->
+                                                            <Panel Width="{DynamicResource SkyIconSize}"
+                                                                   Height="{DynamicResource SkyIconSize}">
+                                                                <Rectangle Width="{DynamicResource SkyIconSize}"
+                                                                           Height="{DynamicResource SkySpaceXxs}"
+                                                                           Fill="{DynamicResource ThemeForegroundBrush}"
+                                                                           HorizontalAlignment="Center"
+                                                                           VerticalAlignment="Center" />
+                                                            </Panel>
                                                         </Button>
                                                     </Border>
                                                 </Grid>
