@@ -51,11 +51,11 @@ public sealed class SplitPlannerTests
         var output = workspace.CreateDirectory("parts");
 
         var result = await Planner(catalog).SplitAsync(catalog.Entries(),
-            Request(output, "part #N.skycd", TestCatalog.JsonFormatId, maxEntries: 5),
+            Request(output, "part #N.json", TestCatalog.JsonFormatId, maxEntries: 5),
             _ => Task.FromResult(true), progress: null, cancellationToken: CancellationToken.None);
 
         Assert.Equal(13, catalog.Documents.Count);
-        Assert.Equal(["part #1.skycd", "part #2.skycd", "part #3.skycd"],
+        Assert.Equal(["part #1.json", "part #2.json", "part #3.json"],
             result.Parts.Select(part => Path.GetFileName(part.Path)));
         Assert.Equal([5, 5, 3], result.Parts.Select(part => part.EntryCount));
         Assert.Equal(13, result.TotalEntries);
@@ -78,7 +78,7 @@ public sealed class SplitPlannerTests
         ]);
         var formatLosses = includeFormatLoss ? LossyScopeItems() : [];
         catalog.ScopeItems = formatLosses;
-        var request = Request(workspace.Root, "part #N.skycd", TestCatalog.JsonFormatId, maxEntries: 2);
+        var request = Request(workspace.Root, "part #N.json", TestCatalog.JsonFormatId, maxEntries: 2);
 
         var confirmations = new List<SplitDataLossPreview>();
         var result = await Planner(catalog).SplitAsync(catalog.Entries(), request, preview =>
@@ -95,7 +95,7 @@ public sealed class SplitPlannerTests
         Assert.Equal("root", catalog.Documents[2].ParentId);
 
         var singleEntryParts = await Planner(catalog).SplitAsync(catalog.Entries(),
-            Request(workspace.Root, "single #N.skycd", TestCatalog.JsonFormatId, maxEntries: 1),
+            Request(workspace.Root, "single #N.json", TestCatalog.JsonFormatId, maxEntries: 1),
             _ => Task.FromResult(true));
         Assert.All(await ReadJsonBackAsync(catalog, singleEntryParts.Parts),
             row => Assert.Equal(JsonValueKind.Null, row.GetProperty("parentId").ValueKind));
@@ -227,7 +227,7 @@ public sealed class SplitPlannerTests
         var output = workspace.CreateDirectory("parts");
 
         var result = await Planner(catalog).SplitAsync(catalog.Entries(),
-            Request(output, "part #N.skycd", TestCatalog.JsonFormatId, maxEntries: 100, maxBytes: 900),
+            Request(output, "part #N.json", TestCatalog.JsonFormatId, maxEntries: 100, maxBytes: 900),
             _ => Task.FromResult(true), progress: null, cancellationToken: CancellationToken.None);
 
         Assert.True(result.Parts.Count > 1, "The size limit should force more than one part.");
@@ -242,16 +242,16 @@ public sealed class SplitPlannerTests
     {
         using var workspace = new TestWorkspace();
         var catalog = SampleCatalog();
-        var source = workspace.GetPath("source.skycd");
+        var source = workspace.GetPath("source.json");
         await Planner(catalog).SplitAsync(catalog.Entries(),
-            Request(workspace.GetPath("seed"), "seed #N.skycd", TestCatalog.JsonFormatId, maxEntries: 100),
+            Request(workspace.GetPath("seed"), "seed #N.json", TestCatalog.JsonFormatId, maxEntries: 100),
             _ => Task.FromResult(true), progress: null, cancellationToken: CancellationToken.None);
-        File.Move(Path.Combine(workspace.GetPath("seed"), "seed #1.skycd"), source);
+        File.Move(Path.Combine(workspace.GetPath("seed"), "seed #1.json"), source);
         var before = File.ReadAllBytes(source);
         var written = File.GetLastWriteTimeUtc(source);
 
         await Planner(catalog).SplitAsync(catalog.Entries(),
-            Request(workspace.CreateDirectory("parts"), "part #N.skycd", TestCatalog.JsonFormatId, maxEntries: 4),
+            Request(workspace.CreateDirectory("parts"), "part #N.json", TestCatalog.JsonFormatId, maxEntries: 4),
             _ => Task.FromResult(true), progress: null, cancellationToken: CancellationToken.None);
 
         Assert.Equal(before, File.ReadAllBytes(source));
@@ -266,11 +266,11 @@ public sealed class SplitPlannerTests
         var output = workspace.CreateDirectory("parts");
 
         await Assert.ThrowsAsync<SplitPatternException>(() => Planner(catalog).SplitAsync(catalog.Entries(),
-            Request(output, @"..\escape #N.skycd", TestCatalog.JsonFormatId, maxEntries: 4),
+            Request(output, @"..\escape #N.json", TestCatalog.JsonFormatId, maxEntries: 4),
             _ => Task.FromResult(true), progress: null, cancellationToken: CancellationToken.None));
 
         Assert.Empty(Directory.GetFiles(output));
-        Assert.False(File.Exists(workspace.GetPath("escape #1.skycd")));
+        Assert.False(File.Exists(workspace.GetPath("escape #1.json")));
     }
 
     [Fact]
@@ -279,14 +279,14 @@ public sealed class SplitPlannerTests
         using var workspace = new TestWorkspace();
         var catalog = SampleCatalog();
         var output = workspace.CreateDirectory("parts");
-        var occupied = workspace.CreateFile(Path.Combine("parts", "part #1.skycd"), "already here");
+        var occupied = workspace.CreateFile(Path.Combine("parts", "part #1.json"), "already here");
 
         await Assert.ThrowsAsync<SplitOutputConflictException>(() => Planner(catalog).SplitAsync(catalog.Entries(),
-            Request(output, "part #N.skycd", TestCatalog.JsonFormatId, maxEntries: 11),
+            Request(output, "part #N.json", TestCatalog.JsonFormatId, maxEntries: 11),
             _ => Task.FromResult(true), progress: null, cancellationToken: CancellationToken.None));
 
         Assert.Equal("already here", File.ReadAllText(occupied));
-        Assert.Equal(["part #1.skycd"], Directory.GetFiles(output).Select(Path.GetFileName));
+        Assert.Equal(["part #1.json"], Directory.GetFiles(output).Select(Path.GetFileName));
     }
 
     [Theory]
@@ -434,7 +434,7 @@ public sealed class SplitPlannerTests
         using var cancellation = new CancellationTokenSource();
 
         await Assert.ThrowsAsync<OperationCanceledException>(() => Planner(catalog).SplitAsync(catalog.Entries(),
-            Request(output, "part #N.skycd", TestCatalog.JsonFormatId, maxEntries: 4),
+            Request(output, "part #N.json", TestCatalog.JsonFormatId, maxEntries: 4),
             _ => Task.FromResult(true), new CancelAfterFirstPart(cancellation), cancellation.Token));
 
         Assert.Empty(Directory.GetFileSystemEntries(output));
@@ -563,11 +563,11 @@ public sealed class SplitPlannerTests
         var progress = new List<SplitProgress>();
 
         var result = await Planner(catalog).SplitAsync(catalog.Entries(),
-            Request(output, "{source}-{n}-of-{total}.skycd", TestCatalog.JsonFormatId, maxEntries: 8),
+            Request(output, "{source}-{n}-of-{total}.json", TestCatalog.JsonFormatId, maxEntries: 8),
             _ => Task.FromResult(true), new CollectProgress(progress), CancellationToken.None);
 
         Assert.True(Directory.Exists(output));
-        Assert.Equal(["gamez-1-of-2.skycd", "gamez-2-of-2.skycd"],
+        Assert.Equal(["gamez-1-of-2.json", "gamez-2-of-2.json"],
             result.Parts.Select(part => Path.GetFileName(part.Path)));
         Assert.True(progress[0].IsPreparing);
         Assert.Equal([0, 1, 2], progress.Skip(1).Select(value => value.PartsWritten));
@@ -643,7 +643,7 @@ public sealed class SplitPlannerTests
         var confirmations = 0;
 
         var result = await Planner(catalog).SplitAsync(catalog.Entries(),
-            Request(output, "part #N.skycd", TestCatalog.JsonFormatId, maxEntries: 5),
+            Request(output, "part #N.json", TestCatalog.JsonFormatId, maxEntries: 5),
             preview =>
             {
                 confirmations++;
@@ -727,13 +727,13 @@ public sealed class SplitPlannerTests
             Task.FromResult(slice.Sum(static entry => entry.Size));
 
         var plans = await planner.PlanAsync(catalog.Entries(),
-            BoundRequest("output", "part #N.skycd", maxEntries: 5, maxBytes: 450),
+            BoundRequest("output", "part #N.json", maxEntries: 5, maxBytes: 450),
             Measure, CancellationToken.None);
 
         Assert.Equal([(0, 2), (2, 3), (5, 2), (7, 3), (10, 3)],
             plans.Select(plan => (plan.FirstEntry, plan.EntryCount)));
         Assert.Equal(
-            ["part #1.skycd", "part #2.skycd", "part #3.skycd", "part #4.skycd", "part #5.skycd"],
+            ["part #1.json", "part #2.json", "part #3.json", "part #4.json", "part #5.json"],
             plans.Select(plan => plan.FileName));
         Assert.Equal([200L, 300L, 200L, 300L, 300L], plans.Select(plan => plan.Bytes));
     }
@@ -747,7 +747,7 @@ public sealed class SplitPlannerTests
             Task.FromResult(slice.Sum(static entry => entry.Size));
 
         var plans = await planner.PlanAsync(catalog.Entries(),
-            BoundRequest("output", "part #N.skycd", maxEntries: 13, maxBytes: 450),
+            BoundRequest("output", "part #N.json", maxEntries: 13, maxBytes: 450),
             Measure, CancellationToken.None);
 
         Assert.Equal(13, plans.Sum(plan => plan.EntryCount));
@@ -764,7 +764,7 @@ public sealed class SplitPlannerTests
         var planner = new SplitPlanner(catalog.SaveHost);
 
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => planner.PlanAsync(catalog.Entries(),
-            BoundRequest("output", "part #N.skycd", maxEntries: 0, maxBytes: 0),
+            BoundRequest("output", "part #N.json", maxEntries: 0, maxBytes: 0),
             null, CancellationToken.None));
     }
 

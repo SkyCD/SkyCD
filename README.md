@@ -6,9 +6,15 @@ License: BSD-2-Clause.
 
 ## Catalogs and exports
 
-Use `*.skycd` for native SkyCD catalogs. JSON, TOML, XML, YAML, and CSV are available through **File → Export**. Dedicated third-party catalog plugins continue to support their own file formats, including vendor schemas that use these extensions.
+Use `*.ascd` to save SkyCD catalogs. JSON, TOML, XML, YAML, and CSV are available through **File → Export**. Dedicated third-party catalog plugins continue to open their own schemas.
 
-To migrate a native SkyCD JSON catalog, keep the original and give a copy the `.skycd` extension. The native schema and file contents stay the same. For existing SkyCD TOML, XML, YAML, or CSV catalogs, open them in the earlier SkyCD version that wrote them, save a native JSON copy, then give that copy the `.skycd` extension. The copy can only preserve information present in the original file.
+To migrate a catalog previously saved by SkyCD as JSON, keep the original and run:
+
+```text
+skycd convert --in old-catalog.json --in-format skycd-json --out new-catalog.ascd --format legacy-ascd
+```
+
+Review the conversion warnings before relying on the ASCD copy. Some information, including catalog-wide tag and location definitions, cannot be carried into ASCD. For older SkyCD TOML, XML, YAML, or CSV catalogs, open them with the SkyCD version that wrote them and save an ASCD copy.
 
 ## Development
 New development is done in the main stack only.

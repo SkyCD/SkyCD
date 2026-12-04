@@ -14,7 +14,7 @@ using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Feature.Split.Models;
 using SkyCD.Plugin.Feature.Split.Parsing;
-using SkyCD.Plugin.FileFormat.Csv;
+using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.FileFormat.Json;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
@@ -35,7 +35,7 @@ public sealed class CatalogPropertyCollisionLossTests
     public async Task SaveAs_CollisionWarningCanBeDeclinedAndAcceptedSaveKeepsTheOriginalPair(string saveCulture)
     {
         using var workspace = new TestWorkspace();
-        var path = workspace.CreateFile("catalog.skycd", "previous file");
+        var path = workspace.CreateFile("catalog.json", "previous file");
         var previousCulture = CultureInfo.CurrentCulture;
         try
         {
@@ -138,14 +138,14 @@ public sealed class CatalogPropertyCollisionLossTests
                     [dotlessI] = "dotless"
                 })
             };
-            var formats = new FileFormatManager([new JsonCatalogPlugin()]);
-            var savePath = workspace.GetPath("catalog.skycd");
+            var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+            var savePath = workspace.GetPath("catalog.ascd");
             var saveWarnings = 0;
             Assert.True(await new CatalogSaveService(formats).SaveAsync(savePath, [document], [], preview =>
             {
                 saveWarnings++;
                 return Confirm(preview.Items);
-            }, selectedFormatId: "skycd-json"));
+            }, selectedFormatId: "legacy-ascd"));
             Assert.Equal(1, saveWarnings);
 
             using var database = new DatabaseManager();
@@ -163,10 +163,10 @@ public sealed class CatalogPropertyCollisionLossTests
             var splitWarnings = 0;
             var split = await new SplitPlanner(host).SplitAsync(entries, new SplitRequest
             {
-                FormatId = "skycd-json",
+                FormatId = "legacy-ascd",
                 SourceName = "catalog",
                 OutputFolder = workspace.GetPath("parts"),
-                FileNamePattern = "part {n}.skycd",
+                FileNamePattern = "part {n}.ascd",
                 MaxEntriesPerPart = 1
             }, preview =>
             {
@@ -238,7 +238,7 @@ public sealed class CatalogPropertyCollisionLossTests
                 FormatId = "skycd-json",
                 SourceName = "catalog",
                 OutputFolder = workspace.GetPath("parts"),
-                FileNamePattern = "part {n}.skycd",
+                FileNamePattern = "part {n}.json",
                 MaxEntriesPerPart = 1,
                 MaxPartSizeBytes = 9999
             };
@@ -275,7 +275,7 @@ public sealed class CatalogPropertyCollisionLossTests
     {
         private readonly JsonCatalogPlugin writer = new();
 
-        public FileFormatDescriptor SupportedFormat => writer.SupportedFormat;
+        public FileFormatDescriptor SupportedFormat => writer.SupportedFormat with { CanRead = true };
 
         public bool PreservesCatalogScope => writer.PreservesCatalogScope;
 

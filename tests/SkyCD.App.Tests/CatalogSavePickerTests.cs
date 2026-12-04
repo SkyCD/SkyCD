@@ -163,13 +163,13 @@ public sealed class CatalogSavePickerTests
     {
         var manager = new FileFormatManager(
             [new CsvListExportPlugin(), new CsvCatalogPlugin(), new JsonCatalogPlugin(),
-                new JsonCatalogExportPlugin(), new LegacyAscdPlugin()]);
+                new LegacyAscdPlugin(), new LegacyScdPlugin()]);
         var options = CatalogSavePicker.Create(() => manager, "Save catalog", null, out var formats);
 
-        Assert.Equal(["skycd-json", "legacy-ascd"], formats.Select(format => format.FormatId));
-        Assert.Equal(["*.skycd"], options!.FileTypeChoices![0].Patterns);
-        Assert.Equal("catalog.skycd", options.SuggestedFileName);
-        Assert.Equal(["skycd-csv", "skycd-csv-list", "skycd-json-export"],
+        Assert.Equal(["legacy-ascd", "legacy-scd"], formats.Select(format => format.FormatId));
+        Assert.Equal(["*.ascd"], options!.FileTypeChoices![0].Patterns);
+        Assert.Equal("catalog.ascd", options.SuggestedFileName);
+        Assert.Equal(["skycd-csv", "skycd-csv-list", "skycd-json"],
             manager.GetExportFormats().Select(format => format.FormatId));
     }
 }

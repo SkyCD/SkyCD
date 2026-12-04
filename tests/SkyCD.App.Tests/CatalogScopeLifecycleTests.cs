@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.IO;
 using System.Linq;
@@ -6,7 +7,7 @@ using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
-using SkyCD.Plugin.FileFormat.Json;
+using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.TestSupport;
 using Xunit;
@@ -26,8 +27,8 @@ public sealed class CatalogScopeLifecycleTests
 
         var result = await CatalogScopeLifecycle.LoadAndResetForDifferentCatalogAsync(
             () => Task.FromResult("loaded"),
-            workspace.GetPath("catalog-a.skycd"),
-            workspace.GetPath("catalog-b.skycd"),
+            workspace.GetPath("catalog-a.json"),
+            workspace.GetPath("catalog-b.json"),
             collections);
 
         Assert.Equal("loaded", result);
@@ -42,7 +43,7 @@ public sealed class CatalogScopeLifecycleTests
         using var database = databaseManager.Connect("default", workspace.CreateDirectory("state"));
         var collections = CreateCollectionsRepository(databaseManager);
         SeedCollections(collections);
-        var catalogPath = workspace.GetPath("catalog.skycd");
+        var catalogPath = workspace.GetPath("catalog.json");
         var relativePath = Path.GetRelativePath(Environment.CurrentDirectory, catalogPath);
 
         await CatalogScopeLifecycle.LoadAndResetForDifferentCatalogAsync(
@@ -61,17 +62,17 @@ public sealed class CatalogScopeLifecycleTests
         var collections = CreateCollectionsRepository(databaseManager);
         SeedCollections(collections);
 
-        var path = workspace.GetPath("incoming.skycd");
-        await File.WriteAllTextAsync(path,
-            "{\"schemaVersion\":\"skycd.catalog.v1\",\"payload\":[]}");
-        var loader = new CatalogLoadService(new FileFormatManager([new JsonCatalogPlugin()]));
+        var path = workspace.GetPath("incoming.ascd");
+        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        await formats.WriteFileAsync("legacy-ascd", path, new List<Dictionary<string, object?>>());
+        var loader = new CatalogLoadService(formats);
 
         await Assert.ThrowsAsync<InvalidDataException>(() =>
             CatalogScopeLifecycle.LoadAndResetForDifferentCatalogAsync(
                 () => loader.LoadAsync<object>(path,
                     (_, _) => throw new InvalidDataException("Synthetic import failure."),
                     new Progress<int>()),
-                workspace.GetPath("current.skycd"), path, collections));
+                workspace.GetPath("current.json"), path, collections));
 
         Assert.Equal(new[] { "search-a", "static-a" },
             collections.GetAll().Select(static collection => collection.Id).OrderBy(static id => id));

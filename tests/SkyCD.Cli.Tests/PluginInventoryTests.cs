@@ -84,7 +84,7 @@ public sealed class PluginInventoryTests
         using var output = new StringWriter();
         using var error = new StringWriter();
         var host = new CliHost(output, error, manager);
-        var file = workspace.GetPath("catalog.skycd");
+        var file = workspace.GetPath("catalog.json");
         await File.WriteAllTextAsync(file, """{"schemaVersion":"skycd.catalog.v1","payload":[]}""");
 
         var result = await host.TryRunAsync(["open", file]);

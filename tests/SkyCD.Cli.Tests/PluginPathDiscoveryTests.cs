@@ -40,8 +40,7 @@ public sealed class PluginPathDiscoveryTests
             var plugin = new DiscoveredPluginFactory().BuildFromAssembly(discoveredAssembly);
             var formats = plugin.Capabilities.OfType<IFileFormatPluginCapability>()
                 .Select(capability => capability.SupportedFormat).ToArray();
-            Assert.Contains(formats, format => format.FormatId == "skycd-json" && format.CanRead);
-            Assert.Contains(formats, format => format.FormatId == "skycd-json-export" && !format.CanRead && format.CanWrite);
+            Assert.Contains(formats, format => format.FormatId == "skycd-json" && !format.CanRead && format.CanWrite);
         }
         finally
         {

@@ -99,6 +99,11 @@ internal sealed class ConvertCommand : ICliPluginCapability
         var catalogScopeItems = new List<FileFormatDataLossItem>();
         if (string.Equals(resolvedInputFormat, "skycd-json", StringComparison.OrdinalIgnoreCase))
         {
+            if (payload is not JsonElement json || !NativeJsonCatalogPayload.HasCatalogRows(json))
+            {
+                throw new CliInvalidJsonCatalogPayloadException();
+            }
+
             // The SDK read result exposes only the payload, so recover scope from the same input stream.
             source.Position = 0;
             using var reader = new StreamReader(source, leaveOpen: true);

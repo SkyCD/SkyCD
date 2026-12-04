@@ -41,7 +41,7 @@ public sealed class SaveDataLossTests
     private const string PropertyMarker = "property-marker";
 
     [Theory]
-    [InlineData("skycd-json", ".skycd", "", false)]
+    [InlineData("skycd-json", ".json", "", false)]
     [InlineData("legacy-scd", ".scd", "id|parentId|status|property:custom-property|property:Path", false)]
     [InlineData("legacy-cscd", ".cscd", "id|parentId|status|property:custom-property|property:Path", false)]
     [InlineData("legacy-ascd", ".ascd", "", false)]
@@ -115,41 +115,10 @@ public sealed class SaveDataLossTests
     }
 
     [Fact]
-    public async Task NativeJsonSaveWarnsAboutLocationDefinitionLoss()
+    public async Task JsonExportAndExplicitReadPreservesLocationDefinitionsAndAssignments()
     {
         using var workspace = new TestWorkspace();
-        var target = workspace.GetPath("catalog.skycd");
-        var service = new CatalogSaveService(new FileFormatManager([new JsonCatalogPlugin()]));
-        var locations = new[] { new LocationDocument { Id = "shelf", Name = "Shelf A" } };
-        var scope = CatalogScopeDataService.Collect([], [], [], [], locations, []);
-        var entry = new CatalogDocument
-        {
-            Id = "disc",
-            Name = "Disc",
-            Type = CatalogDocumentType.Media,
-            Properties = new PropertiesCollection { ["LocationId"] = "shelf" }
-        };
-        CatalogSavePreview? warning = null;
-
-        var saved = await service.SaveAsync(target, [entry], scope, preview =>
-        {
-            warning = preview;
-            return Task.FromResult(false);
-        });
-
-        Assert.False(saved);
-        Assert.False(File.Exists(target));
-        Assert.NotNull(warning);
-        var lost = Assert.Single(warning.Items, item => item.Name == "locationDefinitions");
-        Assert.Equal(1, lost.AffectedCount);
-        Assert.Equal("Shelf A", lost.Sample);
-    }
-
-    [Fact]
-    public async Task NativeJsonSaveAndReopenPreservesLocationDefinitionsAndAssignments()
-    {
-        using var workspace = new TestWorkspace();
-        var target = workspace.GetPath("catalog.skycd");
+        var target = workspace.GetPath("catalog.json");
         var manager = new FileFormatManager([new JsonCatalogPlugin()]);
         var service = new CatalogSaveService(manager);
         LocationDocument[] locations =
@@ -174,14 +143,13 @@ public sealed class SaveDataLossTests
         ];
         var scope = CatalogScopeDataService.Collect([], [], [], [], locations, []);
 
-        Assert.True(await service.SaveAsync(target, entries, scope, _ => Task.FromResult(false),
-            locationDefinitions: locations));
+        await service.ExportAsync(target, "skycd-json", entries, scope, locationDefinitions: locations);
 
         await using var stream = File.OpenRead(target);
         var read = await manager.ReadAsync(new FileFormatReadRequest
         {
             FormatId = "skycd-json",
-            FileName = "catalog.skycd",
+            FileName = "catalog.json",
             Source = stream
         });
         Assert.True(read.Success, read.Error);
@@ -346,7 +314,7 @@ public sealed class SaveDataLossTests
     {
         using var workspace = new TestWorkspace();
         var service = new CatalogSaveService(new FileFormatManager(CreateProviders()));
-        var target = workspace.GetPath("catalog.skycd");
+        var target = workspace.GetPath("catalog.ascd");
 
         var confirmed = false;
         var saved = await service.SaveAsync(target, [], [], _ =>
@@ -360,11 +328,11 @@ public sealed class SaveDataLossTests
     }
 
     [Fact]
-    public async Task JsonSaveAsDecliningCatalogScopeLossDoesNotWrite()
+    public async Task AscdSaveAsDecliningCatalogScopeLossDoesNotWrite()
     {
         using var workspace = new TestWorkspace();
         var service = new CatalogSaveService(new FileFormatManager(CreateProviders()));
-        var target = workspace.GetPath("catalog.skycd");
+        var target = workspace.GetPath("catalog.ascd");
         var scope = CatalogScope();
         var confirmed = false;
 

@@ -67,15 +67,15 @@ public class JsonCatalogPluginTests
     }
 
     [Fact]
-    public void GetOpenAndSaveFormats_ExposesJsonPluginMetadata()
+    public void GetExportFormats_ExposesJsonPluginMetadata()
     {
         var service = CreateService();
 
         var openFormats = service.GetOpenFormats();
-        var saveFormats = service.GetSaveFormats();
+        var saveFormats = service.GetExportFormats();
 
-        Assert.Contains(openFormats, format => format.FormatId == "skycd-json" && format.Extensions.Contains(".skycd"));
-        Assert.Contains(saveFormats, format => format.FormatId == "skycd-json" && format.Extensions.Contains(".skycd"));
+        Assert.DoesNotContain(openFormats, format => format.FormatId == "skycd-json");
+        Assert.Contains(saveFormats, format => format.FormatId == "skycd-json" && format.Extensions.Contains(".json"));
     }
 
     [Fact]

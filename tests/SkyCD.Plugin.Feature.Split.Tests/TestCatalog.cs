@@ -34,7 +34,7 @@ internal sealed class TestCatalog
     {
         Documents = documents;
         byId = documents.ToDictionary(static document => document.Id, StringComparer.Ordinal);
-        Manager = manager ?? new FileFormatManager([new LegacyScdPlugin(), new JsonCatalogPlugin()]);
+        Manager = manager ?? new FileFormatManager([new LegacyScdPlugin(), new TestJsonFormat()]);
         Api = new TestCatalogApi(this);
         SaveHost = new TestSaveHost(this);
     }
@@ -79,9 +79,26 @@ internal sealed class TestCatalog
         return documents;
     }
 
+    private sealed class TestJsonFormat : IFileFormatPluginCapability, IDataLossAwareFileFormatCapability
+    {
+        private readonly JsonCatalogPlugin plugin = new();
+
+        public FileFormatDescriptor SupportedFormat => plugin.SupportedFormat with { CanRead = true };
+        public bool PreservesCatalogScope => plugin.PreservesCatalogScope;
+
+        public FileFormatDataLossAssessment AssessDataLoss(FileFormatDataLossRequest request) =>
+            plugin.AssessDataLoss(request);
+
+        public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request, CancellationToken cancellationToken = default) =>
+            plugin.ReadAsync(request, cancellationToken);
+
+        public Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request, CancellationToken cancellationToken = default) =>
+            plugin.WriteAsync(request, cancellationToken);
+    }
+
     private sealed class TestCatalogApi(TestCatalog catalog) : ICatalogApi
     {
-        public string? OpenedCatalogPath { get; set; } = "catalog.skycd";
+        public string? OpenedCatalogPath { get; set; } = "catalog.json";
 
         public Task<IReadOnlyList<CatalogEntry>> GetEntriesAsync(CancellationToken cancellationToken = default)
         {

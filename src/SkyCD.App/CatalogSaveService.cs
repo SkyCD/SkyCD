@@ -156,8 +156,11 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         string? selectedFormatId,
         IReadOnlyList<CatalogDocument> documents,
         IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
-        CancellationToken cancellationToken = default) =>
-        ExportWithElevatedRetryAsync(path, selectedFormatId, documents, catalogScopeItems, null, cancellationToken);
+        CancellationToken cancellationToken = default,
+        IReadOnlyList<TagDocument>? tagDefinitions = null,
+        IReadOnlyList<LocationDocument>? locationDefinitions = null) =>
+        ExportWithElevatedRetryAsync(path, selectedFormatId, documents, catalogScopeItems, null, cancellationToken,
+            tagDefinitions, locationDefinitions);
 
     internal Task ExportWithElevatedRetryAsync(
         string path,
@@ -165,7 +168,9 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         IReadOnlyList<CatalogDocument> documents,
         IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
         Func<string, string, Task<bool>>? commitElevated,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IReadOnlyList<TagDocument>? tagDefinitions = null,
+        IReadOnlyList<LocationDocument>? locationDefinitions = null)
     {
         var formatId = formats.ResolveExportFormatId(path, selectedFormatId);
         var rows = CatalogSaveSnapshot.BuildRows(documents,
@@ -180,7 +185,8 @@ public sealed class CatalogSaveService(FileFormatManager formats)
             }
         }
 
-        return WriteWithElevatedRetryAsync(formatId, path, rows, catalogScopeItems, cancellationToken,
+        var payload = BuildPayload(formatId, rows, tagDefinitions, locationDefinitions);
+        return WriteWithElevatedRetryAsync(formatId, path, payload, catalogScopeItems, cancellationToken,
             commitElevated, allowInPlaceFallback: false);
     }
 
@@ -245,7 +251,6 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         var expectedType = formatId.ToLowerInvariant() switch
         {
             "skycd-json" => "SkyCD.Plugin.FileFormat.Json.JsonCatalogPlugin",
-            "skycd-json-export" => "SkyCD.Plugin.FileFormat.Json.JsonCatalogExportPlugin",
             "legacy-ascd" => "SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyAscdPlugin",
             _ => null
         };

@@ -62,8 +62,8 @@ public sealed class ExportFormatTests
 
         var filters = manager.GetExportFilters(out var exports);
 
-        Assert.Equal(["skycd-html", "skycd-md"], exports.Select(format => format.FormatId));
-        Assert.Equal(["*.html", "*.md"], filters.Select(filter => filter.Patterns![0]));
+        Assert.Equal(["skycd-html", "skycd-json", "skycd-md"], exports.Select(format => format.FormatId));
+        Assert.Equal(["*.html", "*.json", "*.md"], filters.Select(filter => filter.Patterns![0]));
         Assert.Contains(manager.GetSaveFormats(), format => format.FormatId == "legacy-scd-binary");
     }
 

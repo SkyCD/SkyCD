@@ -34,7 +34,7 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
     public IReadOnlyList<FileFormatDescriptor> GetCatalogSaveFormats() =>
         GetSaveFormats()
             .Where(static format => format.CanRead || IsLegacyBinarySaveFormat(format))
-            .OrderByDescending(static format => format.FormatId.Equals("skycd-json", StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(static format => format.FormatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase))
             .ToList();
 
     public string ResolveCatalogSaveFormatId(string path, string? selectedFormatId)
@@ -265,7 +265,10 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
 
         if (!string.IsNullOrWhiteSpace(explicitFormatId))
         {
-            return formats.Any(format => format.FormatId.Equals(explicitFormatId, StringComparison.OrdinalIgnoreCase))
+            var canReadLegacyJson = !forWrite && IsLegacyJsonImport(explicitFormatId) &&
+                fileFormatProviders.Any(provider => IsLegacyJsonImport(provider.SupportedFormat.FormatId));
+            return canReadLegacyJson || formats.Any(format =>
+                format.FormatId.Equals(explicitFormatId, StringComparison.OrdinalIgnoreCase))
                 ? explicitFormatId
                 : throw new FileFormatHandlerResolutionException();
         }
@@ -360,13 +363,18 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         }
     }
 
+    private static bool IsLegacyJsonImport(string? formatId) =>
+        string.Equals(formatId, "skycd-json", StringComparison.OrdinalIgnoreCase);
+
     public async Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
         CancellationToken cancellationToken = default)
     {
         var formatHandler = string.IsNullOrWhiteSpace(request.FormatId) && !string.IsNullOrWhiteSpace(request.FileName)
             ? GetReaderFor(request.FileName, request.Source)
             : ResolveHandler(request.FormatId, request.FileName, request.Source);
-        if (!formatHandler.SupportedFormat.CanRead)
+        // Explicit format IDs keep the CLI migration path for schema-validated older catalogs.
+        if (!formatHandler.SupportedFormat.CanRead &&
+            !(IsLegacyJsonImport(request.FormatId) && IsLegacyJsonImport(formatHandler.SupportedFormat.FormatId)))
         {
             throw new FileFormatNotReadableException(formatHandler.SupportedFormat.FormatId);
         }

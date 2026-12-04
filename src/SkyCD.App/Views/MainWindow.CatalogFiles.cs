@@ -303,7 +303,8 @@ public partial class MainWindow
         {
             var targetPath = saveAs ? null : vm.CurrentCatalogPath;
             var selectedFormatId = saveAs ? null : vm.CurrentCatalogFormatId;
-            if (string.IsNullOrWhiteSpace(targetPath))
+            var choosingDestination = string.IsNullOrWhiteSpace(targetPath);
+            if (choosingDestination)
             {
                 var options = CatalogSavePicker.Create(
                     ensureFileFormatManager: () =>
@@ -347,7 +348,7 @@ public partial class MainWindow
                     targetPath,
                     vm.GetAllCatalogEntries(),
                     scopeItems,
-                    saveAs
+                    choosingDestination
                         ? preview => ConfirmSaveDataLossAsync(window, preview)
                         : null,
                     retryElevatedOnAccessDenied: true,
@@ -436,19 +437,23 @@ public partial class MainWindow
             try
             {
                 var selectedIndex = result.SelectedFileType is { } fileType ? filters.IndexOf(fileType) : -1;
+                var tags = ((TagDocumentRepository)window.repositoryManager.For<TagDocument>()).GetOrdered();
+                var locations = window.repositoryManager.For<LocationDocument>().GetAll();
                 var scopeItems = CatalogScopeDataService.Collect(
                     window.virtualCollectionRepository.GetOrdered(),
                     window.statusVariantRepository.GetOrdered(),
-                    ((TagDocumentRepository)window.repositoryManager.For<TagDocument>()).GetOrdered(),
+                    tags,
                     window.aiScanExclusionRepository.GetOrdered(),
-                    window.repositoryManager.For<LocationDocument>().GetAll(),
+                    locations,
                     window.pluginManager.GetCapabilities<ICatalogAuxiliaryDataProvider>());
                 await new CatalogSaveService(manager).ExportWithElevatedRetryAsync(
                     targetPath,
                     selectedIndex >= 0 ? formats[selectedIndex].FormatId : null,
                     vm.GetAllCatalogEntries(),
                     scopeItems,
-                    ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null);
+                    ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null,
+                    tagDefinitions: tags,
+                    locationDefinitions: locations);
 
                 window.logger.LogInformation("Exported catalog ({Extension}).", Path.GetExtension(targetPath));
                 vm.ShowTransientStatus(LocalizationService.Current.Format(TextKeys.ExportedCatalogTo,

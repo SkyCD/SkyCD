@@ -53,7 +53,6 @@ public sealed class CatalogImportTests
     }
 
     [Theory]
-    [InlineData("skycd-json", ".skycd")]
     [InlineData("legacy-ascd", ".ascd")]
     public async Task StructuredSplitReopensWhitespaceOnlyFolderAndFileIntoFreshCatalog(
         string formatId, string extension)

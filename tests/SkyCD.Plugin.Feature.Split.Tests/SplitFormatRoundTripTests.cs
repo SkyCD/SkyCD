@@ -22,7 +22,6 @@ namespace SkyCD.Plugin.Feature.Split.Tests;
 public sealed class SplitFormatRoundTripTests
 {
     [Theory]
-    [InlineData("skycd-json", ".skycd")]
     [InlineData("legacy-ascd", ".ascd")]
     [InlineData("legacy-cscd", ".cscd")]
     [InlineData("legacy-scd", ".scd")]
@@ -86,8 +85,6 @@ public sealed class SplitFormatRoundTripTests
     }
 
     [Theory]
-    [InlineData("skycd-json", ".skycd", 1, 0)]
-    [InlineData("skycd-json", ".skycd", 3, 1)]
     [InlineData("legacy-ascd", ".ascd", 1, 0)]
     [InlineData("legacy-ascd", ".ascd", 3, 1)]
     public async Task Split_ArchiveChildCountReflectsOnlyDirectChildrenInThePart(

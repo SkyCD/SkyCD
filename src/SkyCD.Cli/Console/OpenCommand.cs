@@ -70,7 +70,7 @@ internal sealed class OpenCommand : ICliPluginCapability
         }, cancellationToken);
 
         if (string.Equals(resolvedFormat, "skycd-json", StringComparison.OrdinalIgnoreCase) &&
-            (result.Payload is not JsonElement payload || !HasCatalogRows(payload)))
+            (result.Payload is not JsonElement payload || !NativeJsonCatalogPayload.HasCatalogRows(payload)))
         {
             throw new CliInvalidJsonCatalogPayloadException();
         }
@@ -91,44 +91,5 @@ internal sealed class OpenCommand : ICliPluginCapability
         }
 
         return CliExitCodes.Success;
-    }
-
-    private static bool HasCatalogRows(JsonElement payload)
-    {
-        var requiresPath = false;
-        if (payload.ValueKind == JsonValueKind.Object)
-        {
-            if (payload.TryGetProperty("nodes", out var nodes))
-            {
-                payload = nodes;
-            }
-            else if (payload.TryGetProperty("items", out var items))
-            {
-                payload = items;
-            }
-            else if (payload.TryGetProperty("entries", out var entries))
-            {
-                payload = entries;
-                requiresPath = true;
-            }
-        }
-
-        if (payload.ValueKind != JsonValueKind.Array)
-        {
-            return false;
-        }
-
-        foreach (var row in payload.EnumerateArray())
-        {
-            if (row.ValueKind != JsonValueKind.Object ||
-                (requiresPath && (!row.TryGetProperty("path", out var path) ||
-                                  path.ValueKind != JsonValueKind.String ||
-                                  string.IsNullOrWhiteSpace(path.GetString()))))
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 }

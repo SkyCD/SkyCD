@@ -1,25 +1,20 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
-using SkyCD.App.PluginHost;
 using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
-using SkyCD.Plugin.Feature.Split.Models;
-using SkyCD.Plugin.Feature.Split.Parsing;
 using SkyCD.Plugin.FileFormat.Json;
-using SkyCD.Plugin.Runtime.Discovery;
-using SkyCD.Plugin.Runtime.Documents;
-using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
+using SkyCD.SDK.Capabilities.FileFormats;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -27,13 +22,12 @@ namespace SkyCD.App.Tests;
 public sealed class NativeJsonTypedPropertiesTests
 {
     private const string FormatId = "skycd-json";
-    private const long LargeNumber = 9007199254740993L;
 
     [Fact]
     public async Task DesktopImportKeepsBothMixedNativePathAndStructuredRecords()
     {
         using var workspace = new TestWorkspace();
-        var path = workspace.CreateFile("mixed.skycd", """
+        var path = workspace.CreateFile("mixed.json", """
             {"schemaVersion":"skycd.catalog.v1","payload":[
               {"id":"archive","name":"Real.zip","kind":"File","fullPath":"Scaffold/Archive.zip",
                "properties":{"Source":"structured"}},
@@ -46,7 +40,7 @@ public sealed class NativeJsonTypedPropertiesTests
             ]}
             """);
         var formats = new FileFormatManager([new JsonCatalogPlugin()]);
-        var reopened = await new CatalogLoadService(formats).LoadWithFormatAsync(path,
+        var reopened = await LoadExplicitJsonAsync(formats, path,
             (payload, resolved, _) => Views.MainWindow.ExtractCatalogEntriesForFormat(payload, resolved,
                 () => throw new InvalidOperationException("The fixture should not lose values.")), new Progress<int>());
         var archive = Assert.Single(reopened, row => row.Id == "archive");
@@ -74,7 +68,7 @@ public sealed class NativeJsonTypedPropertiesTests
     public async Task DesktopImportRejectsACycleThroughAProjectedNativePathAnchor()
     {
         using var workspace = new TestWorkspace();
-        var path = workspace.CreateFile("cycle.skycd", """
+        var path = workspace.CreateFile("cycle.json", """
             {"schemaVersion":"skycd.catalog.v1","payload":[
               {"id":"folder","name":"Folder","parentId":"child","kind":"Folder","fullPath":"Folder"},
               {"id":"child","fullPath":"Folder/child.txt","kind":"File"},
@@ -83,7 +77,7 @@ public sealed class NativeJsonTypedPropertiesTests
             """);
         var formats = new FileFormatManager([new JsonCatalogPlugin()]);
         await Assert.ThrowsAsync<UnrepresentableNativeJsonPathException>(() =>
-            new CatalogLoadService(formats).LoadWithFormatAsync(path,
+            LoadExplicitJsonAsync(formats, path,
                 (payload, resolved, _) => Views.MainWindow.ExtractCatalogEntriesForFormat(payload, resolved, () => { }),
                 new Progress<int>()));
     }
@@ -97,13 +91,13 @@ public sealed class NativeJsonTypedPropertiesTests
         string first, string second)
     {
         using var workspace = new TestWorkspace();
-        var path = workspace.CreateFile("ambiguous.skycd", $$$"""
+        var path = workspace.CreateFile("ambiguous.json", $$$"""
             {"schemaVersion":"skycd.catalog.v1","payload":[{{{first}}},{{{second}}}]}
             """);
         var formats = new FileFormatManager([new JsonCatalogPlugin()]);
         var finishedExtraction = false;
         await Assert.ThrowsAsync<UnrepresentableNativeJsonPathException>(() =>
-            new CatalogLoadService(formats).LoadWithFormatAsync(path, (payload, resolved, _) =>
+            LoadExplicitJsonAsync(formats, path, (payload, resolved, _) =>
             {
                 var entries = Views.MainWindow.ExtractCatalogEntriesForFormat(payload, resolved, () => { });
                 finishedExtraction = true;
@@ -116,7 +110,7 @@ public sealed class NativeJsonTypedPropertiesTests
     public async Task DesktopImportKeepsExactPropertiesOnAllFullPathTerminals()
     {
         using var workspace = new TestWorkspace();
-        var path = workspace.CreateFile("path-catalog.skycd", """
+        var path = workspace.CreateFile("path-catalog.json", """
             {"schemaVersion":"skycd.catalog.v1","payload":[
               {"fullPath":" Branch /asset.txt","kind":"File","size":12,"status":"wrapper","icon":"wrapper icon",
                "properties":{"statusname":"alias","icon":"custom icon","Count":42}},
@@ -124,7 +118,7 @@ public sealed class NativeJsonTypedPropertiesTests
             ]}
             """);
         var formats = new FileFormatManager([new JsonCatalogPlugin()]);
-        var reopened = await new CatalogLoadService(formats).LoadWithFormatAsync(path,
+        var reopened = await LoadExplicitJsonAsync(formats, path,
             (payload, resolved, _) => Views.MainWindow.ExtractCatalogEntriesForFormat(payload, resolved,
                 () => throw new InvalidOperationException("The fixture should not lose values.")), new Progress<int>());
         var branch = Assert.Single(reopened, row => row.Name == "Branch");
@@ -143,7 +137,7 @@ public sealed class NativeJsonTypedPropertiesTests
     public async Task DesktopImportRejectsPathAliasesThatCouldDropExactProperties()
     {
         using var workspace = new TestWorkspace();
-        var path = workspace.CreateFile("path-alias.skycd", """
+        var path = workspace.CreateFile("path-alias.json", """
             {"schemaVersion":"skycd.catalog.v1","payload":[
               {"fullPath":"Branch/asset.txt","kind":"File","size":12},
               {"fullPath":"branch/asset.txt","kind":"File","properties":{"Tag":true}}
@@ -151,84 +145,16 @@ public sealed class NativeJsonTypedPropertiesTests
             """);
         var formats = new FileFormatManager([new JsonCatalogPlugin()]);
         await Assert.ThrowsAsync<DuplicateNativeJsonPathException>(() =>
-            new CatalogLoadService(formats).LoadWithFormatAsync(path,
+            LoadExplicitJsonAsync(formats, path,
                 (payload, resolved, _) => Views.MainWindow.ExtractCatalogEntriesForFormat(payload, resolved, () => { }),
                 new Progress<int>()));
-    }
-
-    [Fact]
-    public async Task Split_NativeJsonPreservesTypedPropertiesThroughDesktopImportAndDatabaseHydration()
-    {
-        using var workspace = new TestWorkspace();
-        using var database = new DatabaseManager();
-        using var sourceDatabase = database.Connect("default", workspace.GetPath("source-profile"));
-        var repositories = new RepositoryManager(database);
-        var source = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
-        foreach (var id in new[] { "first", "second" })
-        {
-            source.Save(id, new CatalogDocument
-            {
-                Id = id,
-                Name = id,
-                Properties = new PropertiesCollection
-                {
-                    ["Year"] = LargeNumber,
-                    ["Unsigned maximum"] = ulong.MaxValue,
-                    ["Flag"] = true,
-                    ["Null"] = null,
-                    ["Literal"] = "9007199254740993",
-                    ["Nested"] = new List<object?>
-                    {
-                        new Dictionary<string, object?> { ["I"] = "uppercase", ["i"] = 0.125 },
-                        null,
-                        new List<object?> { false, 1e-310 }
-                    }
-                }
-            });
-        }
-
-        var formats = new FileFormatManager([new JsonCatalogPlugin()]);
-        var state = new OpenCatalogState();
-        state.Attach(source);
-        var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
-            repositories.For<PluginDocument>());
-        var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
-        var entries = await new CatalogApiAdapter(state).GetEntriesAsync();
-        var result = await new SplitPlanner(host).SplitAsync(entries, new SplitRequest
-        {
-            FormatId = FormatId,
-            SourceName = "catalog",
-            OutputFolder = workspace.GetPath("parts"),
-            FileNamePattern = "part {n}.skycd",
-            MaxEntriesPerPart = 1
-        }, _ => throw new InvalidOperationException("The selected entry properties are representable."));
-        Assert.Equal(2, result.Parts.Count);
-
-        using var freshDatabase = new DatabaseManager();
-        using var freshConnection = freshDatabase.Connect("default", workspace.GetPath("fresh-profile"));
-        var freshRepositories = new RepositoryManager(freshDatabase);
-        var fresh = Assert.IsType<CatalogDocumentRepository>(freshRepositories.For<CatalogDocument>());
-        foreach (var part in result.Parts)
-        {
-            var imported = Assert.Single(await new CatalogLoadService(formats).LoadWithFormatAsync(part.Path,
-                (payload, formatId, _) => Views.MainWindow.ExtractCatalogEntriesForFormat(payload, formatId,
-                    () => throw new InvalidOperationException("No property should fall back to text.")),
-                new Progress<int>()));
-            AssertProperties(imported);
-            fresh.Save(imported.Id, imported);
-        }
-
-        var persisted = fresh.GetAll().OrderBy(entry => entry.Id, StringComparer.Ordinal).ToArray();
-        Assert.Equal(["first", "second"], persisted.Select(entry => entry.Id));
-        Assert.All(persisted, AssertProperties);
     }
 
     [Fact]
     public async Task DesktopImport_ReportsUnrepresentableNativeJsonNumbersAndRetainsTheirText()
     {
         using var workspace = new TestWorkspace();
-        var path = workspace.CreateFile("catalog.skycd", """
+        var path = workspace.CreateFile("catalog.json", """
             {
               "schemaVersion": "skycd.catalog.v1",
               "payload": [{
@@ -244,7 +170,7 @@ public sealed class NativeJsonTypedPropertiesTests
             """);
         var warnings = 0;
         var formats = new FileFormatManager([new JsonCatalogPlugin()]);
-        var entry = Assert.Single(await new CatalogLoadService(formats).LoadWithFormatAsync(path,
+        var entry = Assert.Single(await LoadExplicitJsonAsync(formats, path,
             (payload, formatId, _) => Views.MainWindow.ExtractCatalogEntriesForFormat(payload, formatId,
                 () => warnings++), new Progress<int>()));
 
@@ -261,7 +187,7 @@ public sealed class NativeJsonTypedPropertiesTests
         string cultureName, string first, string second)
     {
         using var workspace = new TestWorkspace();
-        var path = workspace.CreateFile("catalog.skycd", $$$"""
+        var path = workspace.CreateFile("catalog.json", $$$"""
             {"schemaVersion":"skycd.catalog.v1","payload":[
               {"id":"entry","name":"Entry","properties":{"{{{first}}}":"first","{{{second}}}":"second"}}
             ]}
@@ -272,7 +198,7 @@ public sealed class NativeJsonTypedPropertiesTests
         {
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(cultureName);
             await Assert.ThrowsAsync<DuplicateNativeJsonPropertyException>(() =>
-                new CatalogLoadService(formats).LoadWithFormatAsync(path,
+                LoadExplicitJsonAsync(formats, path,
                     (payload, formatId, _) => Views.MainWindow.ExtractCatalogEntriesForFormat(payload, formatId,
                         () => throw new InvalidOperationException("The import must fail instead of substituting text.")),
                     new Progress<int>()));
@@ -287,7 +213,7 @@ public sealed class NativeJsonTypedPropertiesTests
     public async Task DesktopImport_PreservesNegativeZeroAndExactIntegralDecimalAndExponentTokens()
     {
         using var workspace = new TestWorkspace();
-        var path = workspace.CreateFile("catalog.skycd", """
+        var path = workspace.CreateFile("catalog.json", """
             {"schemaVersion":"skycd.catalog.v1","payload":[
               {"id":"entry","name":"Entry","properties":{
                 "Negative zero":-0,
@@ -302,7 +228,7 @@ public sealed class NativeJsonTypedPropertiesTests
             """);
         var warnings = 0;
         var formats = new FileFormatManager([new JsonCatalogPlugin()]);
-        var entry = Assert.Single(await new CatalogLoadService(formats).LoadWithFormatAsync(path,
+        var entry = Assert.Single(await LoadExplicitJsonAsync(formats, path,
             (payload, formatId, _) => Views.MainWindow.ExtractCatalogEntriesForFormat(payload, formatId,
                 () => warnings++), new Progress<int>()));
 
@@ -376,19 +302,11 @@ public sealed class NativeJsonTypedPropertiesTests
         Assert.Equal(value.ToString(), projected.Properties["Numbers"]);
     }
 
-    private static void AssertProperties(CatalogDocument entry)
+    private static async Task<T> LoadExplicitJsonAsync<T>(FileFormatManager formats, string path,
+        Func<object?, string, IProgress<int>, T> import, IProgress<int> progress)
     {
-        Assert.Equal(LargeNumber, Assert.IsType<long>(entry.Properties["Year"]));
-        Assert.Equal(ulong.MaxValue, Assert.IsType<ulong>(entry.Properties["Unsigned maximum"]));
-        Assert.True(Assert.IsType<bool>(entry.Properties["Flag"]));
-        Assert.True(entry.Properties.ContainsKey("Null"));
-        Assert.Null(entry.Properties["Null"]);
-        Assert.Equal("9007199254740993", Assert.IsType<string>(entry.Properties["Literal"]));
-        var nested = Assert.IsType<List<object?>>(entry.Properties["Nested"]);
-        var properties = Assert.IsType<Dictionary<string, object?>>(nested[0]);
-        Assert.Equal("uppercase", properties["I"]);
-        Assert.Equal(0.125, properties["i"]);
-        Assert.Null(nested[1]);
-        Assert.Equal(new object?[] { false, 1e-310 }, Assert.IsType<List<object?>>(nested[2]));
+        await using var source = File.OpenRead(path);
+        var result = await formats.ReadAsync(new FileFormatReadRequest { FormatId = FormatId, Source = source });
+        return import(result.Payload, FormatId, progress);
     }
 }
