@@ -38,6 +38,24 @@ The Azure wordmark artwork was rejected because it relies on gradients; `microso
 provider's own four-square mark and renders with flat fills. DeepL Free and Pro deliberately share
 the DeepL mark because they are plans of one provider; their labels distinguish them.
 
+### NuGet alternatives
+
+There is no official Lobe Icons NuGet package: NuGet search returns no LobeHub or Lobe Icons
+package (the `lobe.*` hits are an unrelated ML project). Lobe Icons ships as npm packages and static
+SVGs, so the three needed SVGs are vendored instead.
+
+`IconPacks.Avalonia.SimpleIcons` 2.0.0 (MIT, same IconPacks family as Lucide) was the closest
+existing package. It was rejected:
+
+- It has `DeepL` and `GoogleCloud`, but Simple Icons no longer carries the Microsoft mark, so it
+  cannot cover Microsoft Translator at all.
+- Completing the set with another pack (for example FontAwesome for Microsoft) would mix artwork
+  styles and licenses for three icons.
+- Its icons are single-color Simple Icons glyphs, not the Lobe artwork the issue asks to evaluate.
+
+Publishing a separate `SkyCD.Resource.Icons.*` package (the pattern used for LLM provider artwork)
+was also rejected as unnecessary overhead for three assets.
+
 ## Implementation
 
 `SkyCD.UI.Icons.ProviderBrandIcons` embeds the SVGs and converts them through the same flat-geometry
