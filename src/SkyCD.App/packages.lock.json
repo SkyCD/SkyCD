@@ -190,11 +190,11 @@
           "WebDav.Client": "2.9.0"
         }
       },
-      "SkyCD.Resource.Icons.LlmBackends": {
+      "SkyCD.Resource.Icons.Lobe": {
         "type": "Direct",
-        "requested": "[0.2.0, )",
-        "resolved": "0.2.0",
-        "contentHash": "CLqyDfKVZiRrXk7jVYrkbllqj1CWE/+G6MiX1VgN7yeEegQX7ZkBNhq/2RFq8r01khjhIB6UyK6d9I5OXmJidQ=="
+        "requested": "[0.2.1, )",
+        "resolved": "0.2.1",
+        "contentHash": "teHmwPyqip6LEhI4CaM4N4fzkD89c/ghVwxxCfEeOOV/cJZ/CWIe7/AadrX3gQ8ep42mQGTSHQHiILox3/4mAw=="
       },
       "Ace4896.DBus.Services.Secrets": {
         "type": "Transitive",

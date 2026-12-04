@@ -1342,10 +1342,10 @@
           "WebDav.Client": "2.9.0"
         }
       },
-      "SkyCD.Resource.Icons.LlmBackends": {
+      "SkyCD.Resource.Icons.Lobe": {
         "type": "Transitive",
-        "resolved": "0.2.0",
-        "contentHash": "CLqyDfKVZiRrXk7jVYrkbllqj1CWE/+G6MiX1VgN7yeEegQX7ZkBNhq/2RFq8r01khjhIB6UyK6d9I5OXmJidQ=="
+        "resolved": "0.2.1",
+        "contentHash": "teHmwPyqip6LEhI4CaM4N4fzkD89c/ghVwxxCfEeOOV/cJZ/CWIe7/AadrX3gQ8ep42mQGTSHQHiILox3/4mAw=="
       },
       "SkyCD.Testing": {
         "type": "Transitive",
@@ -1712,7 +1712,7 @@
           "SkyCD.Plugin.InternetSource.Smb": "[0.1.0, 0.1.0]",
           "SkyCD.Plugin.InternetSource.WebDav": "[0.1.0, 0.1.0]",
           "SkyCD.Presentation": "[1.0.0, )",
-          "SkyCD.Resource.Icons.LlmBackends": "[0.2.0, )",
+          "SkyCD.Resource.Icons.Lobe": "[0.2.1, )",
           "SkyCD.UI": "[1.0.0, )"
         }
       },

@@ -66,13 +66,10 @@ Copyright (c) 2023-2024 The ggml authors
 Source: https://github.com/ggml-org/llama.cpp/blob/296901983700f3c37449bcb555d85d27150a679d/examples/server/public_legacy/favicon.ico
 License: MIT
 
-Ollama documentation favicon
-Source: https://github.com/ollama/ollama/blob/main/docs/images/favicon.png
-
-vLLM documentation logo (resized)
-Source: https://github.com/vllm-project/vllm/blob/f9d1824a770f01e681fef8adb4b4bbe506e080aa/docs/assets/logos/vllm-logo-only-light.png
-License: Apache License 2.0
-Usage guidelines: https://github.com/vllm-project/media-kit
+Ollama and vLLM picker artwork
+Source: https://github.com/lobehub/lobe-icons
+Copyright (c) 2023 LobeHub
+License: MIT
 
 Twemoji artwork
 Copyright Twitter, Inc. and other contributors.
@@ -312,11 +309,11 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-SkyCD.Resource.Icons.LlmBackends and bundled artwork
-https://github.com/SkyCD/SkyCD.Resource.Icons.LlmBackends
-Colibrì, Jan, llama.cpp, Ollama, and vLLM artwork is resized proportionally and encoded as multi-frame ICO.
+SkyCD.Resource.Icons.Lobe
+https://github.com/SkyCD/SkyCD.Resource.Icons.Lobe
+The Lobe Icons artwork is available as embedded static resources.
 
-SkyCD.Resource.Icons.LlmBackends library license
+SkyCD.Resource.Icons.Lobe library license
 MIT License
 
 Copyright (c) 2026 SkyCD contributors
@@ -362,10 +359,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Ollama license
+Lobe Icons license
 MIT License
 
-Copyright (c) Ollama
+Copyright (c) 2023 LobeHub
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -425,7 +422,7 @@ limitations under the License.
 Third-party components bundled with this software and their licenses
 are listed in THIRD_PARTY_NOTICES.md.
 
-Colibrì, Jan, and vLLM Apache License 2.0
+Colibrì and Jan Apache License 2.0
                                  Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/
