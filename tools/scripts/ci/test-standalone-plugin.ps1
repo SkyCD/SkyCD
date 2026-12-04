@@ -32,7 +32,11 @@ if (-not $hostFilters.ContainsKey($pluginId) -or [IO.Path]::GetExtension($plugin
 }
 
 $hostRoot = Resolve-Path (Join-Path $PSScriptRoot '../../..')
-$properties = @("-p:SkyCdStandalonePluginId=$pluginId", "-p:SkyCdStandalonePluginProject=$pluginPath")
+$properties = @(
+    "-p:SkyCdStandalonePluginId=$pluginId"
+    "-p:SkyCdStandalonePluginProject=$pluginPath"
+    "-p:SkyCDHostRoot=$hostRoot"
+)
 $testProjects = [ordered]@{
     'SkyCD.Plugin.Host.Tests' = $hostFilters[$pluginId]
 }
