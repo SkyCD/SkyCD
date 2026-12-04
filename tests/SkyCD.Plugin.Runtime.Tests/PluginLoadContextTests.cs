@@ -312,7 +312,11 @@ public sealed class PluginLoadContextTests : IDisposable
     [InlineData("IconPacks.Avalonia")]
     [InlineData("IconPacks.Avalonia.Core")]
     [InlineData("IconPacks.Avalonia.Lucide")]
-    public void IconPackAssemblies_AreSharedWithTheHost(string assemblyName) =>
+    // Mapsui draws through the host renderer's Avalonia.Skia lease, which a second copy would shadow.
+    [InlineData("Avalonia.Skia")]
+    [InlineData("SkiaSharp")]
+    [InlineData("HarfBuzzSharp")]
+    public void HostUiAndRenderingAssemblies_AreSharedWithTheHost(string assemblyName) =>
         Assert.True(PluginLoadContext.IsSharedHostAssembly(assemblyName));
 
     private IRepository<PluginDocument> CreatePluginRepository()
