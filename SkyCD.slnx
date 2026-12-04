@@ -3,7 +3,6 @@
         <Project Path="Plugins/SkyCD.Plugin.InternetSource.Core/SkyCD.Plugin.InternetSource.Core.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.InternetSource.Magix/SkyCD.Plugin.InternetSource.Magix.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Feature.GenDesc/SkyCD.Plugin.Feature.GenDesc.csproj"/>
-        <Project Path="Plugins/SkyCD.Plugin.Feature.Translation/SkyCD.Plugin.Feature.Translation.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Feature.Loans/SkyCD.Plugin.Feature.Loans.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Feature.Locations/SkyCD.Plugin.Feature.Locations.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Feature.Split/SkyCD.Plugin.Feature.Split.csproj"/>

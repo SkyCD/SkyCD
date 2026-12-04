@@ -12,6 +12,7 @@ $hostFilters = @{
     'SkyCD.Plugin.Sample.Menu' = 'SampleMenuPluginTests'
     'SkyCD.Plugin.Sample.Modal' = 'SampleModalPluginTests'
     'SkyCD.Plugin.Feature.WebBrowser' = 'WebBrowserMenuPluginTests'
+    'SkyCD.Plugin.Feature.Translation' = 'TranslationIntegrationTests'
     'SkyCD.Plugin.FileFormat.Access.Export' = 'AccessListExportTests|FullyQualifiedName~ExportFormatTests'
     'SkyCD.Plugin.FileFormat.Csv.Export' = 'ExportFormatTests|FullyQualifiedName~CsvContentsStateRoundTripTests'
     'SkyCD.Plugin.FileFormat.Html.Export' = 'HtmlCatalogExportPluginTests'
@@ -49,6 +50,11 @@ if ($pluginId.StartsWith('SkyCD.Plugin.FileFormat.')) {
 }
 if ($pluginId -eq 'SkyCD.Plugin.Sample.Config') {
     $testProjects['SkyCD.UI.Tests'] = 'PluginOptionsTests'
+}
+if ($pluginId -eq 'SkyCD.Plugin.Feature.Translation') {
+    $testProjects.Clear()
+    $testProjects['SkyCD.Plugin.Feature.GenDesc.Tests'] = $hostFilters[$pluginId]
+    $testProjects['SkyCD.UI.Tests'] = 'TranslationOptionsTests'
 }
 if ($pluginId -eq 'SkyCD.Plugin.InternetSource.Ftp') {
     $testProjects['SkyCD.UI.Tests'] = 'SelectingProtocolAddsTheFieldsFromItsConnector'
