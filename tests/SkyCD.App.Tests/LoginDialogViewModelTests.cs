@@ -2,6 +2,7 @@ using System;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using Xunit;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.App.Tests;
 

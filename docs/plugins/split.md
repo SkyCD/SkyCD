@@ -3,13 +3,14 @@
 File > Split... cuts the entries of the currently open catalog into part catalogs at entry
 boundaries. It works on any catalog the app can open — legacy text, the JSON/XML catalog formats
 and the database — because it splits the entries of the open catalog, not the bytes of one file
-format. Split is a feature plugin, `SkyCD.Plugin.Feature.Split` with the stable plugin id
-`SkyCD.Plugin.Feature.Split` (the id is persisted in the plugin settings, so renames keep it), and
-owns its menu entry, dialog and split service. The host no longer carries a Split command.
+format. Split is a standalone feature plugin in
+[SkyCD.Plugin.Feature.Split](https://github.com/SkyCD/SkyCD.Plugin.Feature.Split) with the stable
+plugin id `SkyCD.Plugin.Feature.Split` (the id is persisted in the plugin settings, so renames keep
+it), and owns its menu entry, dialog and split service. The host no longer carries a Split command.
 
 ## Install and availability
 
-Split ships as a normal first-party plugin in the host `Plugins` folder and is installed, enabled and
+Split is published to GitHub Packages and the SkyCD marketplace, and is installed, enabled and
 removed through Options > Plugins like any other plugin. Discovery reads the plugin assembly alone:
 there is no `plugin.json`. The plugin contributes the File > Split... entry through
 `IMenuPluginCapability.GetMenuContributions` only while it is loaded, so a host without the plugin
@@ -24,7 +25,9 @@ back.
 The welcome page shows the current catalog and its entry count. Set the limits on the next page,
 then choose the destination and select **Split**. The progress page shows preparation and writing
 activity. The results page reports generated files, missing planned files when the total is known,
-and any errors. Select **Back** from a failed or cancelled run to adjust the output and retry.
+and any errors below those counts inside the result area. It is the last step: Back and the forward
+button stay visible but disabled so the layout does not shift, and **Close** dismisses the wizard.
+Reopen File > Split... to change the options and try again.
 
 The dialog collects the output folder (the source folder by default), the part file name pattern,
 the maximum entries per part and an optional maximum part size as a secondary cap. It also asks for

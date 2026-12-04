@@ -8,20 +8,24 @@ using SkyCD.Plugin.Metadata.OpenSubtitles.Sources;
 using SkyCD.Plugin.Metadata.OpenSubtitles.Views;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Localization;
 
 namespace SkyCD.Plugin.Metadata.OpenSubtitles;
 
 public sealed class OpenSubtitlesMetadataPlugin : IOnlineMetadataSourceCapability, IPluginConfigurationCapability,
-    ILocalizationPluginCapability
+    IHostDialogConsumer, ILocalizationPluginCapability
 {
     private const string Id = "opensubtitles";
     private readonly OpenSubtitlesSettings settings = new();
+    private IHostDialogApi? dialogApi;
 
     public string SourceId => Id;
     public string DisplayName => "OpenSubtitles";
     public IReadOnlyList<string> KnownHosts => ["opensubtitles.com"];
     public IReadOnlyList<PluginConfigurationDescriptor> Configurations => [new(Id, DisplayName)];
+
+    public void InitializeDialogApi(IHostDialogApi api) => dialogApi = api;
 
     public IReadOnlyDictionary<string, string> GetTranslations() => OpenSubtitlesSettingsText.Catalogs;
 
@@ -37,7 +41,7 @@ public sealed class OpenSubtitlesMetadataPlugin : IOnlineMetadataSourceCapabilit
 
         OpenSubtitlesSettingsView? view = null;
         return Task.FromResult(new PluginConfigurationPage(
-            () => view = new OpenSubtitlesSettingsView(settings),
+            () => view = new OpenSubtitlesSettingsView(settings, dialogApi),
             token =>
             {
                 token.ThrowIfCancellationRequested();

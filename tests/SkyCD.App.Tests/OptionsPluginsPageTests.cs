@@ -168,6 +168,81 @@ public sealed class OptionsPluginsPageTests
     }
 
     [Fact]
+    public async Task InstalledList_WhileScanning_HoldsItsCountOpenAndHidesTheNoMatchState()
+    {
+        using var vm = CreateViewModel(new FakeMarketplaceService());
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.SetPluginPathScanner(async (_, _) =>
+        {
+            await release.Task;
+            vm.SetPlugins([new OptionsPluginItem("Sample", "Author", "sample v1.0")]);
+        });
+        var raised = new List<string>();
+        vm.PropertyChanged += (_, args) => raised.Add(args.PropertyName ?? string.Empty);
+
+        var scan = vm.ReloadPluginsAsync();
+
+        Assert.True(vm.IsPluginPathScanning);
+        Assert.False(vm.ShowInstalledPluginsEmptyState);
+        Assert.False(vm.ShowInstalledPluginSection);
+        Assert.False(vm.ShowMarketplacePluginSection);
+        Assert.Contains("…", vm.InstalledPluginsHeader);
+        Assert.DoesNotContain("0", vm.InstalledPluginsHeader);
+
+        release.SetResult();
+        await scan;
+
+        Assert.False(vm.IsPluginPathScanning);
+        Assert.True(vm.ShowInstalledPluginSection);
+        Assert.True(vm.ShowMarketplacePluginSection);
+        Assert.Contains("1", vm.InstalledPluginsHeader);
+        Assert.DoesNotContain("…", vm.InstalledPluginsHeader);
+        Assert.Contains(nameof(vm.InstalledPluginsHeader), raised);
+        Assert.Contains(nameof(vm.ShowInstalledPluginsEmptyState), raised);
+        Assert.Contains(nameof(vm.ShowInstalledPluginSection), raised);
+        Assert.Contains(nameof(vm.ShowMarketplacePluginSection), raised);
+    }
+
+    [Fact]
+    public async Task InstalledList_AFailedScanReportsTheFailureInsteadOfTheFilterMismatch()
+    {
+        using var vm = CreateViewModel(new FakeMarketplaceService());
+        vm.SetPluginPathScanner((_, _) => Task.FromException(new InvalidOperationException("unreadable folder")));
+
+        await vm.ReloadPluginsAsync();
+
+        Assert.True(vm.PluginScanFailed);
+        Assert.False(vm.ShowInstalledPluginsEmptyState);
+        Assert.Equal(0, vm.InstalledPluginsCount);
+        Assert.Contains("0", vm.InstalledPluginsHeader);
+    }
+
+    [Fact]
+    public async Task MarketplaceHeader_HoldsItsCountOpenUntilTheCatalogArrives()
+    {
+        var service = new FakeMarketplaceService { Snapshot = SnapshotAt(Package("acme.xml", "1.0.0")) };
+        var pending = new TaskCompletionSource<PluginCatalogSnapshot>(TaskCreationOptions.RunContinuationsAsynchronously);
+        service.Load = _ => pending.Task;
+        using var vm = CreateViewModel(service);
+        vm.IsMarketplaceSectionExpanded = true;
+
+        var load = vm.LoadMarketplaceAsync(forceRefresh: false);
+
+        Assert.True(vm.IsMarketplaceLoading);
+        Assert.Contains("…", vm.MarketplacePluginsHeader);
+        Assert.False(vm.ShowMarketplacePaneEmptyState);
+        Assert.False(vm.ShowMarketplacePaneFilterEmptyState);
+        Assert.False(vm.ShowMarketplacePaneList);
+
+        pending.SetResult(service.Snapshot);
+        await load;
+
+        Assert.False(vm.IsMarketplaceLoading);
+        Assert.Contains("1", vm.MarketplacePluginsHeader);
+        Assert.True(vm.ShowMarketplacePaneList);
+    }
+
+    [Fact]
     public async Task ClosingOptionsWhileCatalogLoads_DoesNotShowAFailure()
     {
         var pendingLoad = new TaskCompletionSource<PluginCatalogSnapshot>();
@@ -394,6 +469,10 @@ public sealed class OptionsPluginsPageTests
         Assert.Single(service.StagedReleases);
         Assert.True(second.IsBusy);
         Assert.Equal(LocalizationService.Current.Get(TextKeys.PluginInstallQueued), second.StatusLabel);
+        Assert.Same(second, Assert.Single(vm.QueuedMarketplaceInstalls));
+        Assert.True(vm.HasQueuedMarketplaceInstalls);
+        Assert.Equal(LocalizationService.Current.Format(TextKeys.PluginInstallQueueSummary, 1),
+            vm.QueuedMarketplaceInstallsSummary);
         await vm.LoadMarketplaceAsync(forceRefresh: true);
         Assert.Contains(first, vm.FilteredMarketplacePlugins);
         Assert.Contains(second, vm.FilteredMarketplacePlugins);
@@ -408,6 +487,8 @@ public sealed class OptionsPluginsPageTests
         Assert.True(second.IsInstalled);
         Assert.Equal([first.PackageId, second.PackageId], service.StagedReleases.Select(release => release.PackageId));
         Assert.Equal(2, refreshCount);
+        Assert.Empty(vm.QueuedMarketplaceInstalls);
+        Assert.False(vm.HasQueuedMarketplaceInstalls);
     }
 
     [Fact]
@@ -470,6 +551,60 @@ public sealed class OptionsPluginsPageTests
     }
 
     [Fact]
+    public async Task MarketplaceInstall_FailureContinuesWithTheNextQueuedPlugin()
+    {
+        var firstAttempt = new TaskCompletionSource<PluginInstallResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondResult = new TaskCompletionSource<PluginInstallResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var firstAttempts = 0;
+        var service = new FakeMarketplaceService
+        {
+            Snapshot = SnapshotAt(Package("acme.one", "1.0.0"), Package("acme.two", "1.0.0")),
+            Install = release =>
+            {
+                if (release.PackageId == "acme.two")
+                {
+                    secondStarted.SetResult();
+                    return secondResult.Task;
+                }
+
+                return Interlocked.Increment(ref firstAttempts) == 1
+                    ? firstAttempt.Task
+                    : Task.FromResult(FailedInstall(release.PackageId));
+            }
+        };
+        using var vm = CreateViewModel(service);
+        vm.PluginInstallRetryCount = 1;
+        vm.ConfirmMarketplaceInstallAsync = _ => Task.FromResult(true);
+        await vm.LoadMarketplaceAsync(forceRefresh: false);
+        var first = vm.FilteredMarketplacePlugins.Single(item => item.PackageId == "acme.one");
+        var second = vm.FilteredMarketplacePlugins.Single(item => item.PackageId == "acme.two");
+
+        var firstInstall = vm.RequestMarketplaceInstallCommand.ExecuteAsync(first);
+        var secondInstall = vm.RequestMarketplaceInstallCommand.ExecuteAsync(second);
+        firstAttempt.SetResult(FailedInstall("acme.one"));
+        await secondStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        // The failed plugin's retry waits behind the plugin that is already installing.
+        await Task.Delay(400);
+        Assert.Equal(["acme.one", "acme.two"], service.StagedReleases.Select(release => release.PackageId));
+        Assert.False(firstInstall.IsCompleted);
+
+        secondResult.SetResult(PluginInstallResult.Success(ActiveState("acme.two", "1.0.0")));
+        await secondInstall.WaitAsync(TimeSpan.FromSeconds(5));
+        await firstInstall.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.True(second.IsInstalled);
+        Assert.False(second.HasError);
+        Assert.True(first.ShowRetryAction);
+        Assert.False(first.IsBusy);
+        Assert.Equal("download failed", first.ErrorMessage);
+        Assert.Equal(["acme.one", "acme.two", "acme.one"],
+            service.StagedReleases.Select(release => release.PackageId));
+        Assert.Empty(vm.QueuedMarketplaceInstalls);
+    }
+
+    [Fact]
     public async Task MarketplaceInstall_DisposingOptionsCancelsDelayAndQueuedInstall()
     {
         var service = new FakeMarketplaceService
@@ -489,6 +624,7 @@ public sealed class OptionsPluginsPageTests
         await Task.WhenAll(firstInstall, secondInstall);
 
         Assert.Single(service.StagedReleases);
+        Assert.Empty(vm.QueuedMarketplaceInstalls);
         Assert.All(new[] { first, second }, item =>
         {
             Assert.False(item.IsBusy);

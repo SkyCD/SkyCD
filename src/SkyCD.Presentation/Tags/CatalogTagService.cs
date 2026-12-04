@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Documents;
-using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
 
 namespace SkyCD.Presentation.Tags;
@@ -18,7 +17,7 @@ public sealed class CatalogTagService(
     CatalogDocumentRepository catalogRepository,
     TagDocumentRepository tagRepository)
 {
-    public const string TagsPropertyKey = "Tags";
+    public const string TagsPropertyKey = CatalogTagStorage.TagsPropertyKey;
 
     private readonly CatalogDocumentRepository catalogRepository =
         catalogRepository ?? throw new ArgumentNullException(nameof(catalogRepository));
@@ -288,97 +287,11 @@ public sealed class CatalogTagService(
     }
 
     internal static bool HasTag(CatalogDocument entry, string tagId) =>
-        ReadTagIds(entry).Contains(tagId, StringComparer.Ordinal);
+        CatalogTagStorage.HasTag(entry, tagId);
 
-    private static IReadOnlyList<string> ReadTagIds(CatalogDocument entry)
-    {
-        if (!entry.Properties.TryGetValue(TagsPropertyKey, out var raw) || raw is null)
-        {
-            return [];
-        }
+    private static IReadOnlyList<string> ReadTagIds(CatalogDocument entry) =>
+        CatalogTagStorage.ReadTagIds(entry);
 
-        if (raw is IEnumerable<string> ids)
-        {
-            return NormalizeIds(ids);
-        }
-
-        if (raw is string serialized && TryReadSerializedIds(serialized, out var serializedIds))
-        {
-            return NormalizeIds(serializedIds);
-        }
-
-        if (raw is string)
-        {
-            return [];
-        }
-
-        if (raw is System.Collections.IEnumerable values)
-        {
-            return NormalizeIds(values.Cast<object?>()
-                .Select(value => Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture)));
-        }
-
-        return [];
-    }
-
-    private static bool TryReadSerializedIds(string value, out IReadOnlyList<string?> ids)
-    {
-        try
-        {
-            using var document = System.Text.Json.JsonDocument.Parse(value);
-            if (document.RootElement.ValueKind == System.Text.Json.JsonValueKind.Array)
-            {
-                ids = document.RootElement.EnumerateArray()
-                    .Select(static item => item.ValueKind == System.Text.Json.JsonValueKind.String
-                        ? item.GetString()
-                        : item.GetRawText())
-                    .ToArray();
-                return true;
-            }
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            // Legacy imports could persist arrays as JSON text in the Tags property.
-        }
-
-        ids = [];
-        return false;
-    }
-
-    private static IReadOnlyList<string> NormalizeIds(IEnumerable<string?> ids)
-    {
-        return ids
-            .Where(id => !string.IsNullOrWhiteSpace(id))
-            .Select(id => id!)
-            .Distinct(StringComparer.Ordinal)
-            .OrderBy(id => id, StringComparer.Ordinal)
-            .ToArray();
-    }
-
-    private void WriteEntryTags(string entryId, IReadOnlyList<string> tagIds)
-    {
-        var entry = catalogRepository.Get(entryId);
-        if (entry is null)
-        {
-            return;
-        }
-
-        var properties = new PropertiesCollection(entry.Properties)
-        {
-            [TagsPropertyKey] = tagIds.ToList()
-        };
-        catalogRepository.Save(entry.Id, new CatalogDocument
-        {
-            Id = entry.Id,
-            Name = entry.Name,
-            ParentId = entry.ParentId,
-            Type = entry.Type,
-            Size = entry.Size,
-            ChildrenCount = entry.ChildrenCount,
-            ContentsState = entry.ContentsState,
-            Status = entry.Status,
-            UnresolvedAscdStatus = entry.UnresolvedAscdStatus,
-            Properties = properties
-        });
-    }
+    private void WriteEntryTags(string entryId, IReadOnlyList<string> tagIds) =>
+        CatalogTagStorage.WriteTagIds(catalogRepository, entryId, tagIds);
 }

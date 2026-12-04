@@ -20,10 +20,7 @@ public static class UiKeys
     public const string TlsImplicit = "core.ui.TlsImplicit";
     public const string KeyFile = "core.ui.KeyFile";
     public const string KeyPassphrase = "core.ui.KeyPassphrase";
-    public const string HostKey = "core.ui.HostKey";
-    public const string CheckHostKey = "core.ui.CheckHostKey";
-    public const string TrustHostKey = "core.ui.TrustHostKey";
-    public const string ReplaceHostKey = "core.ui.ReplaceHostKey";
+    public const string CheckConnection = "core.ui.CheckConnection";
     public const string Ok = "core.ui.Ok";
     public const string Cancel = "core.ui.Cancel";
     public const string Yes = "core.ui.Yes";
@@ -212,6 +209,7 @@ public static class UiKeys
     public const string PluginPathDirectoryMissing = "core.ui.PluginPathDirectoryMissing";
     public const string PluginScanInProgress = "core.ui.PluginScanInProgress";
     public const string PluginScanFailed = "core.ui.PluginScanFailed";
+    public const string PluginMarketplaceListLoading = "core.ui.PluginMarketplaceListLoading";
     public const string Browse = "core.ui.Browse";
     public const string BrowseFolder = "core.ui.BrowseFolder";
     public const string BrowseCatalog = "core.ui.BrowseCatalog";
@@ -560,6 +558,7 @@ public static class UiKeys
     public const string ScanExclusions = "core.ui.ScanExclusions";
     public const string ScanSettings = "core.ui.ScanSettings";
     public const string ExclusionByScanName = "core.ui.ExclusionByScanName";
+    public const string ExclusionByAttributes = "core.ui.ExclusionByAttributes";
     public const string ExclusionRules = "core.ui.ExclusionRules";
     public const string Pattern = "core.ui.Pattern";
     public const string EntryType = "core.ui.EntryType";
@@ -659,6 +658,7 @@ public static class UiKeys
     public const string FieldsByFileType = "core.ui.FieldsByFileType";
     public const string RequiredFields = "core.ui.RequiredFields";
     public const string RequiredFieldsDescription = "core.ui.RequiredFieldsDescription";
+    public const string SelectRequiredFields = "core.ui.SelectRequiredFields";
     public const string ResetRequiredFields = "core.ui.ResetRequiredFields";
     public const string InvalidRequiredFields = "core.ui.InvalidRequiredFields";
 }

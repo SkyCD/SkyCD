@@ -46,9 +46,6 @@ public partial class StatusBar : UserControl
         set => SetValue(NetworkStatusDescriptionProperty, value);
     }
 
-    public static readonly StyledProperty<string?> McpStatusGlyphProperty =
-        AvaloniaProperty.Register<StatusBar, string?>(nameof(McpStatusGlyph), "○");
-
     public static readonly StyledProperty<string?> McpStatusTooltipProperty =
         AvaloniaProperty.Register<StatusBar, string?>(nameof(McpStatusTooltip));
 
@@ -103,12 +100,6 @@ public partial class StatusBar : UserControl
     {
         get => GetValue(ProgressMaxProperty);
         set => SetValue(ProgressMaxProperty, value);
-    }
-
-    public string? McpStatusGlyph
-    {
-        get => GetValue(McpStatusGlyphProperty);
-        set => SetValue(McpStatusGlyphProperty, value);
     }
 
     public string? McpStatusTooltip

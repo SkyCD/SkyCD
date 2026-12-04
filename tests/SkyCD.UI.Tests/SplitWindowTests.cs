@@ -41,6 +41,22 @@ namespace SkyCD.UI.Tests;
 
 public sealed class SplitWindowTests
 {
+    private static void AssertStepArtwork(SplitEditor editor, string expectedName)
+    {
+        editor.UpdateLayout();
+        var column = editor.FindControl<Grid>("BrandColumn")!;
+        var navigation = editor.FindControl<Border>("NavigationBar")!;
+        var artwork = Assert.Single(column.GetVisualDescendants().OfType<Image>(), image => image.IsEffectivelyVisible);
+
+        Assert.Equal(expectedName, artwork.Name);
+        Assert.NotNull(artwork.Source);
+        Assert.Equal(AccessibilityView.Raw, AutomationProperties.GetAccessibilityView(artwork));
+        Assert.False(artwork.IsHitTestVisible);
+        var bottom = column.TranslatePoint(new Point(0, column.Bounds.Height), editor)!.Value.Y;
+        var separator = navigation.TranslatePoint(default, editor)!.Value.Y;
+        Assert.Equal(separator, bottom, 1);
+    }
+
     [AvaloniaTheory]
     [InlineData("en", "Bytes")]
     [InlineData("lt", "Baitai")]
@@ -311,7 +327,8 @@ public sealed class SplitWindowTests
 
             Assert.Equal(scaling, window.RenderScaling);
             var branding = editor.FindControl<Grid>("BrandColumn")!;
-            Assert.True(branding.Bounds.Width > 0);
+            Assert.Equal(136, branding.Bounds.Width);
+            AssertStepArtwork(editor, "WelcomeArt");
             var cancel = Assert.Single(editor.GetVisualDescendants().OfType<Button>(), button =>
                 button.IsCancel && button.IsEffectivelyVisible);
             var firstCancelPosition = cancel.TranslatePoint(default, window);
@@ -328,6 +345,7 @@ public sealed class SplitWindowTests
             Assert.True(firstAction.Focus());
             PressEnter(window);
             Assert.True(viewModel.IsLimitsStep);
+            AssertStepArtwork(editor, "LimitsArt");
             var entries = editor.FindControl<TextBox>("EntriesInput")!;
             var format = editor.FindControl<ComboBox>("FormatPicker")!;
             var size = Assert.Single(editor.GetVisualDescendants().OfType<TextBox>(), control =>
@@ -353,6 +371,7 @@ public sealed class SplitWindowTests
             var error = Assert.Single(editor.GetVisualDescendants().OfType<TextBlock>(), control =>
                 control.IsEffectivelyVisible && control.Text == viewModel.ErrorText);
             Assert.Equal(AutomationLiveSetting.Assertive, AutomationProperties.GetLiveSetting(error));
+            AssertStepArtwork(editor, "LimitsArt");
 
             entries.Text = "5";
             Assert.Empty(viewModel.ErrorText);
@@ -371,6 +390,7 @@ public sealed class SplitWindowTests
             PressEnter(window);
             Dispatcher.UIThread.RunJobs();
             Assert.True(viewModel.IsOutputStep);
+            AssertStepArtwork(editor, "OutputArt");
             Assert.Same(format, window.FocusManager?.GetFocusedElement());
             Assert.Equal(firstCancelPosition, cancel.TranslatePoint(default, window));
             var visibleActions = editor.GetVisualDescendants().OfType<Button>()
@@ -409,7 +429,7 @@ public sealed class SplitWindowTests
     [AvaloniaTheory]
     [InlineData("en", "generates an invalid file name", "full path is too long", "Choose another output folder or check its permissions")]
     [InlineData("lt", "sugeneruoja netinkamą failo pavadinimą", "kelias yra per ilgas", "Pasirinkite kitą išvesties aplanką arba patikrinkite jo teises")]
-    public async Task GeneratedNamesAndFolderFailuresFocusTheCorrectInput(
+    public async Task GeneratedNamesAndFolderFailuresReportGuidanceInsideTheResultsArea(
         string cultureName, string invalidNameText, string longTargetText, string badFolderText)
     {
         const string localizationNamespace = "plugins.SkyCD.Plugin.Feature.Split";
@@ -421,59 +441,68 @@ public sealed class SplitWindowTests
         [
             new("entry", "readme.txt", "/readme.txt", null, CatalogEntryKind.File, 1, new Dictionary<string, string>())
         ];
-        var viewModel = new SplitDialogViewModel("vol:1.json", entries.Length, output,
-            [new SplitFormatOption("json", "JSON", "json", [".json"])], "json",
-            (request, progress, token) =>
-                planner.SplitAsync(entries, request, _ => Task.FromResult(true), progress, token));
-        var editor = new SplitEditor { DataContext = viewModel };
-        var window = new Window { Width = 480, Height = 340, Content = editor };
         var localization = LocalizationService.Current;
         var previousCulture = localization.CurrentCulture;
         localization.Register(localizationNamespace, new SplitPlugin());
         try
         {
             localization.SetCulture(CultureInfo.GetCultureInfo(cultureName));
-            window.Show();
-            viewModel.NextCommand.Execute(null);
-            viewModel.NextCommand.Execute(null);
-            Dispatcher.UIThread.RunJobs();
-            var folder = editor.FindControl<TextBox>("OutputFolderInput")!;
-            var pattern = editor.FindControl<TextBox>("PatternInput")!;
-            var split = Assert.Single(editor.GetVisualDescendants().OfType<Button>(), button =>
-                button.IsEffectivelyVisible && ReferenceEquals(button.Command, viewModel.SplitCommand));
 
-            pattern.Text = "{source}-{n}.json";
-            await SubmitAndCheck(pattern, invalidNameText);
-            Assert.Equal("{source}-{n}.json", pattern.Text);
-
-            pattern.Text = new string('x', 5000) + "-{n}.json";
-            await SubmitAndCheck(pattern, longTargetText);
+            await AssertFailureAsync("{source}-{n}.json", "PatternInput", invalidNameText);
             Assert.Empty(Directory.GetFileSystemEntries(output));
 
-            pattern.Text = "part-{n}.json";
-            folder.Text = blockedFolder;
-            await SubmitAndCheck(folder, badFolderText);
+            await AssertFailureAsync(new string('x', 5000) + "-{n}.json", "PatternInput", longTargetText);
+            Assert.Empty(Directory.GetFileSystemEntries(output));
+
+            await AssertFailureAsync("part-{n}.json", "OutputFolderInput", badFolderText, blockedFolder);
             Assert.Equal("keep", File.ReadAllText(Path.GetDirectoryName(blockedFolder)!));
 
-            async Task SubmitAndCheck(Control expectedFocus, string expectedMessage)
+            async Task AssertFailureAsync(string pattern, string fieldName, string expectedMessage, string? folder = null)
             {
-                Assert.True(split.Focus());
-                PressEnter(window);
-                var completion = viewModel.SplitCommand.ExecutionTask;
-                Assert.NotNull(completion);
-                await completion;
-                Dispatcher.UIThread.RunJobs();
-                Assert.Contains(expectedMessage, viewModel.ErrorText, StringComparison.Ordinal);
-                Assert.True(viewModel.IsSummaryStep);
-                viewModel.BackCommand.Execute(null);
-                Dispatcher.UIThread.RunJobs();
-                Assert.Same(expectedFocus, window.FocusManager?.GetFocusedElement());
-                Assert.StartsWith(viewModel.ErrorText, ControlAutomationPeer.CreatePeerForElement(expectedFocus).GetHelpText());
+                var viewModel = new SplitDialogViewModel("vol:1.json", entries.Length, folder ?? output,
+                    [new SplitFormatOption("json", "JSON", "json", [".json"])], "json",
+                    (request, progress, token) =>
+                        planner.SplitAsync(entries, request, _ => Task.FromResult(true), progress, token))
+                {
+                    FileNamePattern = pattern
+                };
+                var editor = new SplitEditor { DataContext = viewModel };
+                var window = new Window { Width = 480, Height = 340, Content = editor };
+                window.Show();
+                try
+                {
+                    viewModel.NextCommand.Execute(null);
+                    viewModel.NextCommand.Execute(null);
+                    Dispatcher.UIThread.RunJobs();
+                    var split = Assert.Single(editor.GetVisualDescendants().OfType<Button>(), button =>
+                        button.IsEffectivelyVisible && ReferenceEquals(button.Command, viewModel.SplitCommand));
+                    Assert.True(split.Focus());
+                    PressEnter(window);
+                    var completion = viewModel.SplitCommand.ExecutionTask;
+                    Assert.NotNull(completion);
+                    await completion.WaitAsync(TimeSpan.FromSeconds(5));
+                    Dispatcher.UIThread.RunJobs();
+
+                    Assert.Contains(expectedMessage, viewModel.ErrorText, StringComparison.Ordinal);
+                    Assert.True(viewModel.IsSummaryStep);
+                    Assert.Equal(pattern, viewModel.FileNamePattern);
+                    var field = editor.FindControl<TextBox>(fieldName)!;
+                    Assert.StartsWith(viewModel.ErrorText,
+                        ControlAutomationPeer.CreatePeerForElement(field).GetHelpText());
+                    var counts = editor.FindControl<Border>("ResultCounts")!;
+                    Assert.Contains(counts.GetVisualDescendants().OfType<SelectableTextBlock>(), block =>
+                        block.IsEffectivelyVisible && block.Text == viewModel.FeedbackText);
+                    Assert.False(viewModel.BackCommand.CanExecute(null));
+                    Assert.False(viewModel.NextCommand.CanExecute(null));
+                }
+                finally
+                {
+                    window.Close();
+                }
             }
         }
         finally
         {
-            window.Close();
             localization.SetCulture(previousCulture);
             localization.Unregister(localizationNamespace);
         }
@@ -781,17 +810,22 @@ public sealed class SplitWindowTests
             Assert.Equal(patternHint, patternPeer.GetHelpText());
             await viewModel.SplitCommand.ExecuteAsync(null);
             Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
             Assert.Same(editor.FindControl<TextBlock>("SummaryHeading"), window.FocusManager?.GetFocusedElement());
             Assert.Contains("jau užimtas", viewModel.ErrorText, StringComparison.Ordinal);
             Assert.Contains(conflictPath, viewModel.ErrorText, StringComparison.Ordinal);
-            var error = Assert.Single(editor.GetVisualDescendants().OfType<TextBlock>(), control =>
-                control.IsEffectivelyVisible && control.Text == viewModel.ErrorText);
-            var errorScroll = error.FindAncestorOfType<ScrollViewer>();
-            Assert.NotNull(errorScroll);
-            Assert.True(errorScroll.Extent.Height > errorScroll.Viewport.Height);
-            Assert.True(errorScroll.Focus());
-            Assert.True(folder.Bounds.Height > 0);
+            var counts = editor.FindControl<Border>("ResultCounts")!;
+            var message = editor.FindControl<SelectableTextBlock>("ResultMessage")!;
+            Assert.True(message.IsEffectivelyVisible);
+            Assert.Equal(viewModel.FeedbackText, message.Text);
+            Assert.Same(counts, message.FindAncestorOfType<Border>());
+            var messageScroll = message.FindAncestorOfType<ScrollViewer>();
+            Assert.NotNull(messageScroll);
+            Assert.True(messageScroll.Extent.Height > messageScroll.Viewport.Height);
+            Assert.True(message.Focus());
             Assert.False(split.IsEffectivelyVisible);
+            Assert.False(viewModel.BackCommand.CanExecute(null));
+            Assert.False(viewModel.NextCommand.CanExecute(null));
         }
         finally
         {
@@ -920,7 +954,7 @@ public sealed class SplitWindowTests
     [AvaloniaTheory]
     [InlineData("en", "Split failed.", "full path is too long", "Split published these part files before stopping:")]
     [InlineData("lt", "Skaidymas nepavyko.", "kelias yra per ilgas", "Iki sustabdymo skaidymas paskelbė šiuos dalių failus:")]
-    public async Task TargetLengthFailureReportsPublishedPartsAndKeepsPatternGuidance(
+    public async Task TargetLengthFailureShowsPublishedPartsInsideTheResultsArea(
         string cultureName, string status, string targetGuidance, string cleanupWarning)
     {
         const string localizationNamespace = "plugins.SkyCD.Plugin.Feature.Split";
@@ -929,15 +963,12 @@ public sealed class SplitWindowTests
             Path.Combine(Enumerable.Repeat(new string('p', 92), 6).ToArray())));
         var firstPart = Path.Combine(output, "part #1.json");
         var secondPart = Path.Combine(output, "part #2.json");
-        var retryFirstPart = Path.Combine(output, "renamed-1.json");
-        var retrySecondPart = Path.Combine(output, "renamed-2.json");
-        var retryStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var targetFailure = new PathTooLongException("The destination exceeds the volume limit.");
         var planner = new SplitPlanner(new StagingSaveHost(), File.Delete, (source, target) =>
         {
-            if (target == secondPart || target == retrySecondPart)
+            if (target == secondPart)
             {
-                Assert.True(File.Exists(target == secondPart ? firstPart : retryFirstPart));
+                Assert.True(File.Exists(firstPart));
                 Assert.True(File.Exists(source));
                 throw targetFailure;
             }
@@ -952,12 +983,6 @@ public sealed class SplitWindowTests
             [new SplitFormatOption("json", "JSON", "json", [".json"])], "json",
             async (request, progress, token) =>
             {
-                if (request.FileNamePattern == "cancel-{n}.json")
-                {
-                    retryStarted.SetResult();
-                    await Task.Delay(Timeout.InfiniteTimeSpan, token);
-                }
-
                 try
                 {
                     return await planner.SplitAsync(entries, request, _ => Task.FromResult(true), progress, token);
@@ -1006,120 +1031,50 @@ public sealed class SplitWindowTests
             Assert.True(viewModel.IsSummaryStep);
             Assert.Equal(localization.Format(SplitKeys.GeneratedCount, 1), viewModel.GeneratedSummary);
             Assert.Equal(localization.Format(SplitKeys.MissingCount, 1), viewModel.MissingSummary);
-            Assert.Same(editor.FindControl<SelectableTextBlock>("FeedbackMessage"), window.FocusManager?.GetFocusedElement());
-            viewModel.BackCommand.Execute(null);
-            Dispatcher.UIThread.RunJobs();
+            var back = Assert.Single(editor.GetVisualDescendants().OfType<Button>(), button =>
+                button.IsEffectivelyVisible && ReferenceEquals(button.Command, viewModel.BackCommand));
+            var next = Assert.Single(editor.GetVisualDescendants().OfType<Button>(), button =>
+                button.IsEffectivelyVisible && ReferenceEquals(button.Command, viewModel.NextCommand));
+            Assert.False(back.IsEnabled);
+            Assert.False(next.IsEnabled);
+
+            var close = editor.FindControl<Button>("DismissButton")!;
+            Assert.True(close.IsEffectivelyVisible);
+            Assert.True(close.IsEnabled);
+            Assert.True(close.IsDefault);
+
+            var counts = editor.FindControl<Border>("ResultCounts")!;
+            Assert.DoesNotContain("success", counts.Classes);
+            var message = editor.FindControl<SelectableTextBlock>("ResultMessage")!;
+            Assert.Same(counts, message.FindAncestorOfType<Border>());
+            Assert.Equal(viewModel.FeedbackText, message.Text);
+            Assert.Contains(targetGuidance, message.Text);
+            Assert.Contains(firstPart, message.Text);
+            Assert.Same(message, window.FocusManager?.GetFocusedElement());
+
             var pattern = editor.FindControl<TextBox>("PatternInput")!;
-            Assert.Same(pattern, window.FocusManager?.GetFocusedElement());
-            var patternPeer = ControlAutomationPeer.CreatePeerForElement(pattern);
             var patternHint = localization.Get(SplitKeys.PatternHint);
-            Assert.Equal(viewModel.ErrorText + Environment.NewLine + patternHint, patternPeer.GetHelpText());
-            var feedback = Assert.Single(editor.GetVisualDescendants().OfType<SelectableTextBlock>(), block =>
-                block.IsEffectivelyVisible && block.Text == viewModel.FeedbackText);
-            Assert.Contains(targetGuidance, feedback.Text);
-            Assert.Contains(firstPart, feedback.Text);
-            var feedbackScroll = feedback.FindAncestorOfType<ScrollViewer>()!;
-            var feedbackPeer = ControlAutomationPeer.CreatePeerForElement(feedbackScroll);
+            Assert.Equal(viewModel.ErrorText + Environment.NewLine + patternHint,
+                ControlAutomationPeer.CreatePeerForElement(pattern).GetHelpText());
             var feedbackRegionName = cultureName == "lt" ? "Skaidymo informacija" : "Split feedback";
-            Assert.Equal(feedbackRegionName, feedbackPeer.GetName());
+            Assert.Equal(feedbackRegionName, AutomationProperties.GetName(message));
+            Assert.Equal(AutomationLiveSetting.Assertive, AutomationProperties.GetLiveSetting(message));
 
-            pattern.Text = "renamed-{n}.json";
-            Dispatcher.UIThread.RunJobs();
-            Assert.Equal("renamed-{n}.json", viewModel.FileNamePattern);
-            Assert.Empty(viewModel.ErrorText);
-            Assert.Equal(patternHint, patternPeer.GetHelpText());
-            Assert.True(feedback.IsEffectivelyVisible);
-            Assert.Equal(viewModel.CleanupWarning, feedback.Text);
-            Assert.Contains(firstPart, feedback.Text);
-            Assert.DoesNotContain(targetGuidance, feedback.Text);
-
-            PressKey(PhysicalKey.Tab, RawInputModifiers.None);
-            Assert.Same(feedback, window.FocusManager?.GetFocusedElement());
             var hotkeys = Application.Current!.PlatformSettings!.HotkeyConfiguration;
             var clipboard = Assert.IsAssignableFrom<IClipboard>(window.Clipboard);
-            await AssertFeedbackCanBeCopiedAsync(viewModel.CleanupWarning);
+            await AssertFeedbackCanBeCopiedAsync(viewModel.FeedbackText);
 
-            PressKey(PhysicalKey.Tab, RawInputModifiers.Shift);
-            Assert.Same(pattern, window.FocusManager?.GetFocusedElement());
-
-            pattern.Text = "cancel-{n}.json";
-            var retry = viewModel.SplitCommand.ExecuteAsync(null);
-            try
-            {
-                await retryStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
-                Assert.Contains(firstPart, feedback.Text);
-            }
-            finally
-            {
-                window.Close();
-                await retry.WaitAsync(TimeSpan.FromSeconds(5));
-            }
-
-            Assert.True(window.IsVisible);
-            Assert.Equal(localization.Get(SplitKeys.CancelledIncomplete), viewModel.StatusText);
-            Assert.Equal(viewModel.CleanupWarning, feedback.Text);
-            Assert.Contains(firstPart, feedback.Text);
-
-            viewModel.BackCommand.Execute(null);
-            pattern.Text = "renamed-{n}.json";
-            await viewModel.SplitCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(5));
-            Dispatcher.UIThread.RunJobs();
-            Assert.Equal(status, viewModel.StatusText);
-            Assert.Contains(targetGuidance, feedback.Text);
-            Assert.Contains(firstPart, feedback.Text);
-            Assert.Contains(retryFirstPart, feedback.Text);
-            Assert.Equal([firstPart, retryFirstPart], Directory.GetFiles(output).Order());
-
-            // Keep the successful destination long enough to scroll within the macOS path limit.
-            var deepFolder = workspace.CreateDirectory(Path.Combine("completed",
-                Path.Combine(Enumerable.Repeat(new string('m', 92), 7).ToArray())));
             window.Width = 240;
             window.UpdateLayout();
-            viewModel.BackCommand.Execute(null);
-            viewModel.OutputFolder = deepFolder;
-            pattern.Text = "completed-{n}.json";
             Dispatcher.UIThread.RunJobs();
-            Assert.True(feedback.Focus());
-            PressKey(PhysicalKey.PageDown, RawInputModifiers.None);
-            Assert.True(feedbackScroll.Offset.Y > 0);
-            bool? acknowledgmentRequiredWhenIdle = null;
-            viewModel.PropertyChanged += (_, args) =>
-            {
-                if (args.PropertyName == nameof(SplitDialogViewModel.IsBusy) && !viewModel.IsBusy)
-                {
-                    acknowledgmentRequiredWhenIdle = viewModel.RequiresCleanupAcknowledgment;
-                }
-            };
-            await viewModel.SplitCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(5));
-            Dispatcher.UIThread.RunJobs();
-
-            Assert.True(window.IsVisible);
-            Assert.True(viewModel.RequiresCleanupAcknowledgment);
-            Assert.True(acknowledgmentRequiredWhenIdle);
-            Assert.Contains(deepFolder, viewModel.OutcomeMessage);
-            var completedStatus = cultureName == "lt" ? "Skaidymas baigtas." : "Split complete.";
-            Assert.Equal(completedStatus, viewModel.StatusText);
-            Assert.False(viewModel.SplitCommand.CanExecute(null));
-            Assert.False(split.IsEffectivelyVisible);
-            Assert.True(feedback.IsEffectivelyVisible);
-            Assert.Same(feedback, window.FocusManager?.GetFocusedElement());
-            Assert.Contains(firstPart, feedback.Text);
-            Assert.Contains(retryFirstPart, feedback.Text);
-            var expectedFiles = new[]
-            {
-                Path.Combine(deepFolder, "completed-1.json"), Path.Combine(deepFolder, "completed-2.json")
-            };
-            Assert.Equal(expectedFiles, Directory.GetFiles(deepFolder).Order());
-            Assert.Equal([firstPart, retryFirstPart], Directory.GetFiles(output).Order());
-
-            await viewModel.SplitCommand.ExecuteAsync(null);
-            Assert.Equal(expectedFiles, Directory.GetFiles(deepFolder).Order());
-            Assert.Equal(completedStatus, viewModel.StatusText);
-
             Assert.Equal(240, window.ClientSize.Width, 0);
-            var close = editor.FindControl<Button>("DismissButton")!;
-            Assert.Equal(0d, feedbackScroll.Offset.Y);
-            foreach (var control in new Control[] { feedbackScroll, close })
+            var pageScroll = message.FindAncestorOfType<ScrollViewer>()!;
+            Assert.True(message.Focus());
+            Dispatcher.UIThread.RunJobs();
+            var priorOffset = pageScroll.Offset.Y;
+            PressKey(PhysicalKey.PageDown, RawInputModifiers.None);
+            Assert.True(pageScroll.Offset.Y > priorOffset);
+            foreach (var control in new Control[] { pageScroll, close })
             {
                 var top = control.TranslatePoint(default, window)!.Value;
                 var bottom = control.TranslatePoint(new Point(control.Bounds.Width, control.Bounds.Height), window)!.Value;
@@ -1127,16 +1082,6 @@ public sealed class SplitWindowTests
                 Assert.InRange(bottom.Y, top.Y + 1, window.ClientSize.Height);
             }
 
-            var expectedFeedback = viewModel.CleanupWarning + Environment.NewLine + Environment.NewLine
-                + viewModel.OutcomeMessage;
-            Assert.Equal(expectedFeedback, feedback.Text);
-            Assert.Equal(feedbackRegionName, feedbackPeer.GetName());
-            Assert.Contains(deepFolder, ControlAutomationPeer.CreatePeerForElement(feedback).GetName());
-            Assert.True(feedbackScroll.Extent.Height > feedbackScroll.Viewport.Height);
-            var priorOffset = feedbackScroll.Offset.Y;
-            PressKey(PhysicalKey.PageDown, RawInputModifiers.None);
-            Assert.True(feedbackScroll.Offset.Y > priorOffset);
-            await AssertFeedbackCanBeCopiedAsync(expectedFeedback);
             PressKey(PhysicalKey.Tab, RawInputModifiers.None);
             Assert.Same(close, window.FocusManager?.GetFocusedElement());
             Assert.Equal(cultureName == "lt" ? "Uždaryti" : "Close", close.Content);
@@ -1155,10 +1100,10 @@ public sealed class SplitWindowTests
             async Task AssertFeedbackCanBeCopiedAsync(string expected)
             {
                 PressKey(PhysicalKey.A, GetShortcutModifier(hotkeys.SelectAll[0]));
-                Assert.Equal(expected, feedback.SelectedText);
-                Assert.Equal(theme, feedback.ActualThemeVariant);
-                var selectionForeground = Assert.IsAssignableFrom<ISolidColorBrush>(feedback.SelectionForegroundBrush);
-                var selectionBackground = Assert.IsAssignableFrom<ISolidColorBrush>(feedback.SelectionBrush);
+                Assert.Equal(expected, message.SelectedText);
+                Assert.Equal(theme, message.ActualThemeVariant);
+                var selectionForeground = Assert.IsAssignableFrom<ISolidColorBrush>(message.SelectionForegroundBrush);
+                var selectionBackground = Assert.IsAssignableFrom<ISolidColorBrush>(message.SelectionBrush);
                 Assert.Equal(byte.MaxValue, selectionForeground.Color.A);
                 Assert.Equal(byte.MaxValue, selectionBackground.Color.A);
                 Assert.Equal(1d, selectionForeground.Opacity);
@@ -1294,6 +1239,7 @@ public sealed class SplitWindowTests
 
                 var bar = Assert.Single(editor.GetVisualDescendants().OfType<ProgressBar>());
                 Assert.True(bar.IsEffectivelyVisible);
+                AssertStepArtwork(editor, "ProgressArt");
                 Assert.False(bar.IsIndeterminate);
                 Assert.Equal(0, bar.Value);
                 var status = Assert.Single(editor.GetVisualDescendants().OfType<TextBlock>(),
@@ -1327,21 +1273,50 @@ public sealed class SplitWindowTests
             Assert.DoesNotContain("success", counts.Classes);
             Assert.Contains(counts.GetVisualDescendants().OfType<TextBlock>(), block =>
                 block.IsEffectivelyVisible && block.Text == localization.Format(SplitKeys.MissingCount, 1));
-            viewModel.BackCommand.Execute(null);
-            await viewModel.SplitCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(5));
-            Dispatcher.UIThread.RunJobs();
-
-            Assert.True(window.IsVisible);
-            Assert.True(viewModel.IsSummaryStep);
-            Assert.Contains("success", counts.Classes);
-            Assert.Contains(counts.GetVisualDescendants().OfType<TextBlock>(), block =>
-                block.IsEffectivelyVisible && block.Text == localization.Format(SplitKeys.GeneratedCount, 1));
-            Assert.Empty(viewModel.MissingSummary);
-            Assert.Single(Directory.GetFiles(output));
-            var close = editor.FindControl<Button>("DismissButton")!;
-            Assert.True(close.Focus());
+            AssertStepArtwork(editor, "SummaryArt");
+            var back = Assert.Single(editor.GetVisualDescendants().OfType<Button>(), button =>
+                button.IsEffectivelyVisible && ReferenceEquals(button.Command, viewModel.BackCommand));
+            var next = Assert.Single(editor.GetVisualDescendants().OfType<Button>(), button =>
+                button.IsEffectivelyVisible && ReferenceEquals(button.Command, viewModel.NextCommand));
+            Assert.False(back.IsEnabled);
+            Assert.False(next.IsEnabled);
             PressEnter(window);
             await showing.WaitAsync(TimeSpan.FromSeconds(5));
+
+            // The results step is terminal, so a successful run starts from a fresh wizard.
+            var success = new SplitDialogViewModel("catalog", entries.Length, output,
+                [new SplitFormatOption("json", "JSON", "json", [".json"])], "json",
+                (request, progress, token) =>
+                    planner.SplitAsync(entries, request, _ => Task.FromResult(true), progress, token));
+            var successEditor = new SplitEditor { DataContext = success };
+            var successWindow = new Window { Width = 480, Height = 340, Content = successEditor };
+            try
+            {
+                successWindow.Show();
+                success.NextCommand.Execute(null);
+                success.NextCommand.Execute(null);
+                await success.SplitCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(5));
+                Dispatcher.UIThread.RunJobs();
+
+                Assert.True(successWindow.IsVisible);
+                Assert.True(success.IsSummaryStep);
+                AssertStepArtwork(successEditor, "SummaryArt");
+                var successCounts = successEditor.FindControl<Border>("ResultCounts")!;
+                Assert.Contains("success", successCounts.Classes);
+                Assert.Contains(successCounts.GetVisualDescendants().OfType<TextBlock>(), block =>
+                    block.IsEffectivelyVisible && block.Text == localization.Format(SplitKeys.GeneratedCount, 1));
+                Assert.Empty(success.MissingSummary);
+                Assert.Single(Directory.GetFiles(output));
+                var close = successEditor.FindControl<Button>("DismissButton")!;
+                Assert.True(close.IsDefault);
+                Assert.True(close.Focus());
+                PressEnter(successWindow);
+                Assert.False(successWindow.IsVisible);
+            }
+            finally
+            {
+                successWindow.Close();
+            }
         }
         finally
         {
@@ -1430,6 +1405,59 @@ public sealed class SplitWindowTests
         }
         finally
         {
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task HostWindowDisablesMinimizeFromWelcomeThroughTheResultsStep()
+    {
+        const string localizationNamespace = "plugins.SkyCD.Plugin.Feature.Split";
+        using var workspace = new TestWorkspace();
+        var viewModel = new SplitDialogViewModel("catalog", 12, workspace.Root,
+            [new SplitFormatOption("json", "JSON", "json", [".json"])], "json",
+            (_, _, _) => Task.FromResult(new SplitResult([], 0)));
+        var editor = new SplitEditor { DataContext = viewModel };
+        var attached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        editor.AttachedToVisualTree += (_, _) => attached.TrySetResult();
+        var owner = new Window();
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        localization.Register(localizationNamespace, new SplitPlugin());
+        owner.Show();
+        try
+        {
+            localization.SetCulture(CultureInfo.GetCultureInfo("en"));
+            var host = new AvaloniaHostDialogApi(() => owner);
+            var showing = host.ShowAsync(new HostWindowRequest("Split", 480, 340, () => editor));
+            await attached.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var window = Assert.IsType<Window>(TopLevel.GetTopLevel(editor));
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(viewModel.IsWelcomeStep);
+            Assert.False(window.CanMinimize);
+            Assert.False(window.CanResize);
+
+            viewModel.NextCommand.Execute(null);
+            viewModel.NextCommand.Execute(null);
+            await viewModel.SplitCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(5));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(viewModel.IsSummaryStep);
+            Assert.Same(window, TopLevel.GetTopLevel(editor));
+            Assert.False(window.CanMinimize);
+            Assert.False(window.CanResize);
+
+            var dismiss = editor.FindControl<Button>("DismissButton")!;
+            Assert.True(dismiss.IsDefault);
+            Assert.True(dismiss.IsCancel);
+            Assert.True(dismiss.Focus());
+            PressEnter(window);
+            await showing.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        finally
+        {
+            localization.SetCulture(previousCulture);
+            localization.Unregister(localizationNamespace);
             owner.Close();
         }
     }

@@ -10,19 +10,18 @@ using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.Plugin.FileFormat.Csv;
+using SkyCD.Plugin.FileFormat.Csv.Export;
 using SkyCD.Plugin.FileFormat.Html.Export;
-using SkyCD.Plugin.FileFormat.Json;
+using SkyCD.Plugin.FileFormat.Json.Export;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.FileFormat.Markdown.Export;
 using SkyCD.Plugin.FileFormat.PlainText.Export;
 using SkyCD.Plugin.FileFormat.Playlist.M3u;
 using SkyCD.Plugin.FileFormat.Playlist.Pls;
 using SkyCD.Plugin.FileFormat.Playlist.Xspf;
-using SkyCD.Plugin.FileFormat.Toml;
-using SkyCD.Plugin.FileFormat.Xml;
+using SkyCD.Plugin.FileFormat.Toml.Export;
 using SkyCD.Plugin.FileFormat.Xml.Export;
-using SkyCD.Plugin.FileFormat.Yaml;
+using SkyCD.Plugin.FileFormat.Yaml.Export;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
 using SkyCD.TestSupport;
@@ -46,7 +45,6 @@ public sealed class SaveDataLossTests
     [InlineData("legacy-cscd", ".cscd", "id|parentId|status|property:custom-property|property:Path", false)]
     [InlineData("legacy-ascd", ".ascd", "", false)]
     [InlineData("skycd-csv", ".csv", "status|property:custom-property|property:Path", false)]
-    [InlineData("skycd-xml", ".xml", "status|property:custom-property|property:Path", false)]
     [InlineData("skycd-yaml", ".yaml", "status|property:custom-property|property:Path", false)]
     [InlineData("skycd-toml", ".toml", "status|property:custom-property|property:Path", false)]
     [InlineData("skycd-m3u", ".m3u",
@@ -114,43 +112,15 @@ public sealed class SaveDataLossTests
         }
     }
 
-    [Fact]
-    public async Task NativeJsonSaveWarnsAboutLocationDefinitionLoss()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CatalogMetadata_PreservesLocationDefinitionsAndAssignments(bool ascd)
     {
         using var workspace = new TestWorkspace();
-        var target = workspace.GetPath("catalog.json");
-        var service = new CatalogSaveService(new FileFormatManager([new JsonCatalogPlugin()]));
-        var locations = new[] { new LocationDocument { Id = "shelf", Name = "Shelf A" } };
-        var scope = CatalogScopeDataService.Collect([], [], [], [], locations, []);
-        var entry = new CatalogDocument
-        {
-            Id = "disc",
-            Name = "Disc",
-            Type = CatalogDocumentType.Media,
-            Properties = new PropertiesCollection { ["LocationId"] = "shelf" }
-        };
-        CatalogSavePreview? warning = null;
-
-        var saved = await service.SaveAsync(target, [entry], scope, preview =>
-        {
-            warning = preview;
-            return Task.FromResult(false);
-        });
-
-        Assert.False(saved);
-        Assert.False(File.Exists(target));
-        Assert.NotNull(warning);
-        var lost = Assert.Single(warning.Items, item => item.Name == "locationDefinitions");
-        Assert.Equal(1, lost.AffectedCount);
-        Assert.Equal("Shelf A", lost.Sample);
-    }
-
-    [Fact]
-    public async Task NativeJsonSaveAndReopenPreservesLocationDefinitionsAndAssignments()
-    {
-        using var workspace = new TestWorkspace();
-        var target = workspace.GetPath("catalog.json");
-        var manager = new FileFormatManager([new JsonCatalogPlugin()]);
+        var target = workspace.GetPath(ascd ? "catalog.ascd" : "catalog.json");
+        var formatId = ascd ? "legacy-ascd" : "skycd-json";
+        var manager = new FileFormatManager([new JsonCatalogPlugin(), new LegacyAscdPlugin()]);
         var service = new CatalogSaveService(manager);
         LocationDocument[] locations =
         [
@@ -158,7 +128,8 @@ public sealed class SaveDataLossTests
             new()
             {
                 Id = "archive", Name = "Archive", IsGeographic = true,
-                Address = "Vilnius, Lithuania", Latitude = 54.6872, Longitude = 25.2797
+                Address = "Gedimino pr. 9", CountryCode = "LT", City = "Vilnius", Floor = "2", Unit = "B",
+                Latitude = 54.6872, Longitude = 25.2797
             },
             new() { Id = "office", Name = "Office", IsGeographic = true, Address = "Kaunas, Lithuania" }
         ];
@@ -173,19 +144,22 @@ public sealed class SaveDataLossTests
         ];
         var scope = CatalogScopeDataService.Collect([], [], [], [], locations, []);
 
-        Assert.True(await service.SaveAsync(target, entries, scope, _ => Task.FromResult(false),
-            locationDefinitions: locations));
+        if (ascd)
+        {
+            Assert.True(await service.SaveAsync(target, entries, scope, _ => Task.FromResult(false),
+                locationDefinitions: locations));
+        }
+        else
+        {
+            await service.ExportAsync(target, formatId, entries, scope, locationDefinitions: locations);
+        }
 
         await using var stream = File.OpenRead(target);
-        var read = await manager.ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = "skycd-json",
-            FileName = "catalog.json",
-            Source = stream
-        });
-        Assert.True(read.Success, read.Error);
+        object? payload = ascd
+            ? (await manager.ReadAsync(new FileFormatReadRequest { FormatId = formatId, Source = stream })).Payload
+            : await CatalogImportTests.ReadExportedJsonPayloadAsync(stream);
         var definitions = Assert.IsAssignableFrom<IReadOnlyList<LocationDocument>>(
-            CatalogLocationDefinitionRestoreService.Extract(read.Payload));
+            CatalogLocationDefinitionRestoreService.Extract(payload));
         using var databaseManager = new DatabaseManager();
         using var database = databaseManager.Connect("default", workspace.Root);
         var repositories = new RepositoryManager(databaseManager);
@@ -195,7 +169,7 @@ public sealed class SaveDataLossTests
 
         var catalogRepository = Assert.IsType<SkyCD.Documents.Repository.CatalogDocumentRepository>(
             repositories.For<CatalogDocument>());
-        foreach (var entry in CatalogImportTests.Extract(read.Payload!))
+        foreach (var entry in CatalogImportTests.Extract(payload!))
         {
             catalogRepository.Save(entry.Id, entry);
         }
@@ -205,7 +179,13 @@ public sealed class SaveDataLossTests
         using var api = new LocationApiAdapter(state);
         Assert.Equal(3, api.GetLocations().Count);
         Assert.Null(api.GetGeography("shelf"));
-        Assert.Equal(new SkyCD.UI.Configuration.LocationGeography("Vilnius, Lithuania", 54.6872, 25.2797),
+        Assert.Equal(new SkyCD.UI.Configuration.LocationGeography("Gedimino pr. 9", 54.6872, 25.2797)
+        {
+            CountryCode = "LT",
+            City = "Vilnius",
+            Floor = "2",
+            Unit = "B"
+        },
             api.GetGeography("archive"));
         Assert.Equal(new SkyCD.UI.Configuration.LocationGeography("Kaunas, Lithuania", null, null),
             api.GetGeography("office"));
@@ -297,56 +277,17 @@ public sealed class SaveDataLossTests
         Assert.All(lines, line => Assert.DoesNotContain('_', line));
     }
 
-    [Theory]
-    [InlineData(CatalogContentsState.Known, false)]
-    [InlineData(CatalogContentsState.NotScanned, true)]
-    [InlineData(CatalogContentsState.Incomplete, true)]
-    public async Task CsvSaveAs_ReportsOnlyNonDefaultScanStateAndKeepsExistingHeader(
-        CatalogContentsState contentsState, bool expectedWarning)
-    {
-        using var workspace = new TestWorkspace();
-        var service = new CatalogSaveService(new FileFormatManager([new CsvCatalogPlugin()]));
-        var target = workspace.GetPath("catalog.csv");
-        CatalogDocument[] documents =
-        [
-            new() { Id = "complete", Name = "Complete disc", Type = CatalogDocumentType.Media },
-            new() { Id = "other", Name = "Other disc", Type = CatalogDocumentType.Media, ContentsState = contentsState }
-        ];
-        CatalogSavePreview? notice = null;
-
-        var saved = await service.SaveAsync(target, documents, [], preview =>
-        {
-            notice = preview;
-            return Task.FromResult(true);
-        });
-
-        Assert.True(saved);
-        if (expectedWarning)
-        {
-            var item = Assert.Single(Assert.IsType<CatalogSavePreview>(notice).Items);
-            Assert.Equal(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
-                FileFormatDataLossFields.ContentsState, 1, "Other disc"), item);
-        }
-        else
-        {
-            Assert.Null(notice);
-        }
-
-        Assert.Equal("NodeId,ParentId,Kind,Name,SizeBytes", File.ReadLines(target).First());
-    }
-
     [Fact]
     public async Task DecliningConfirmation_DoesNotCreateOrTouchTheTarget()
     {
         using var workspace = new TestWorkspace();
         var service = new CatalogSaveService(new FileFormatManager(CreateProviders()));
-        var target = workspace.GetPath("catalog.csv");
+        var target = workspace.GetPath("catalog.scd");
 
         var confirmed = false;
         var saved = await service.SaveAsync(target, BuildDocuments(), [], preview =>
         {
             confirmed = true;
-            Assert.Equal("SkyCD CSV", preview.FormatDisplayName);
             Assert.NotEmpty(preview.Items);
             return Task.FromResult(false);
         });
@@ -365,12 +306,12 @@ public sealed class SaveDataLossTests
     {
         using var workspace = new TestWorkspace();
         var service = new CatalogSaveService(new FileFormatManager(CreateProviders()));
-        var target = workspace.GetPath("catalog.csv");
+        var target = workspace.GetPath("catalog.scd");
 
         var saved = await service.SaveAsync(target, BuildDocuments(), CatalogScope(), confirmLoss: null);
 
         Assert.True(saved);
-        Assert.Contains("Track.mp3", await File.ReadAllTextAsync(target));
+        Assert.Contains("Track.mp3", await ReadOutputAsync("legacy-scd", target));
     }
 
     [Fact]
@@ -378,7 +319,7 @@ public sealed class SaveDataLossTests
     {
         using var workspace = new TestWorkspace();
         var service = new CatalogSaveService(new FileFormatManager(CreateProviders()));
-        var target = workspace.GetPath("catalog.json");
+        var target = workspace.GetPath("catalog.ascd");
 
         var confirmed = false;
         var saved = await service.SaveAsync(target, [], [], _ =>
@@ -392,11 +333,11 @@ public sealed class SaveDataLossTests
     }
 
     [Fact]
-    public async Task JsonSaveAsDecliningCatalogScopeLossDoesNotWrite()
+    public async Task AscdSaveAsDecliningCatalogScopeLossDoesNotWrite()
     {
         using var workspace = new TestWorkspace();
         var service = new CatalogSaveService(new FileFormatManager(CreateProviders()));
-        var target = workspace.GetPath("catalog.json");
+        var target = workspace.GetPath("catalog.ascd");
         var scope = CatalogScope();
         var confirmed = false;
 
@@ -417,7 +358,7 @@ public sealed class SaveDataLossTests
     {
         using var workspace = new TestWorkspace();
         var service = new CatalogSaveService(new FileFormatManager(CreateProviders()));
-        var target = workspace.GetPath("catalog.csv");
+        var target = workspace.GetPath("catalog.scd");
 
         var scope = CatalogScope();
         var preview = default(CatalogSavePreview);
@@ -540,10 +481,6 @@ public sealed class SaveDataLossTests
 
     [Theory]
     [InlineData("legacy-ascd", ".ascd")]
-    [InlineData("skycd-csv", ".csv")]
-    [InlineData("skycd-toml", ".toml")]
-    [InlineData("skycd-xml", ".xml")]
-    [InlineData("skycd-yaml", ".yaml")]
     public async Task SplitPartCanReopenWhenItsParentWasWrittenToAnotherPart(string formatId, string extension)
     {
         var folder = new CatalogDocument { Id = "folder", Name = "Folder A", Type = CatalogDocumentType.Folder };
@@ -589,7 +526,6 @@ public sealed class SaveDataLossTests
         new LegacyAscdPlugin(),
         new JsonCatalogPlugin(),
         new CsvCatalogPlugin(),
-        new XmlCatalogPlugin(),
         new YamlCatalogPlugin(),
         new TomlCatalogPlugin(),
         new M3uCatalogPlugin(),

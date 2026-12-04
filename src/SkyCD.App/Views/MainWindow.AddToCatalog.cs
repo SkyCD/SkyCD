@@ -24,6 +24,7 @@ using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Accounts;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.UI.Localization;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.App.Views;
 
@@ -35,7 +36,7 @@ public partial class MainWindow
         string mediaName, MagixAccountSession session)
     {
         var traversal = BuildScanTraversalOptions(ScanSourceProfile.Network);
-        var progress = new AddingProgressDialogViewModel { CanCancel = true, SourceKind = AddingProgressSourceKind.Internet };
+        var progress = new AddingProgressDialogViewModel(TimeProvider.System, logger: logger) { CanCancel = true, SourceKind = AddingProgressSourceKind.Internet };
         var window = new AddingProgressWindow { DataContext = progress };
         window.Show(this);
         TrackAddingDialog(progress);
@@ -85,7 +86,7 @@ public partial class MainWindow
                 progress.ReportFinished();
             }
 
-            vm.StatusText = LocalizationService.Current.Format(TextKeys.Added, updatedPlan.FolderName);
+            vm.ShowTransientStatus(LocalizationService.Current.Format(TextKeys.Added, updatedPlan.FolderName));
         }
         finally
         {
@@ -432,7 +433,7 @@ public partial class MainWindow
                 {
                     var documents = AccountCatalogBuilder.BuildDocuments(account.Plan, targetParentId);
                     await vm.AddImportedDocumentsAsync(documents, CancellationToken.None);
-                    vm.StatusText = LocalizationService.Current.Format(TextKeys.Added, account.Plan.FolderName);
+                    vm.ShowTransientStatus(LocalizationService.Current.Format(TextKeys.Added, account.Plan.FolderName));
                 }
             }
             catch (Exception ex)
@@ -454,7 +455,7 @@ public partial class MainWindow
             dialogVm.ClearInternetSecrets();
 
             var scanner = new RemoteCatalogScanner(ServiceProvider.Resolve<IMediaTargetMetadataProvider>());
-            var progressVm = new AddingProgressDialogViewModel
+            var progressVm = new AddingProgressDialogViewModel(TimeProvider.System, logger: logger)
             {
                 CanCancel = true,
                 SourceKind = AddingProgressSourceKind.Internet
@@ -584,7 +585,7 @@ public partial class MainWindow
 
             var scanner = new MediaCatalogScanner(mediaDriveProvider,
                 mediaTargets: ServiceProvider.Resolve<IMediaTargetMetadataProvider>());
-            var progressVm = new AddingProgressDialogViewModel
+            var progressVm = new AddingProgressDialogViewModel(TimeProvider.System, logger: logger)
             {
                 CanCancel = true,
                 SourceKind = AddingProgressSourceKind.Media
@@ -673,7 +674,7 @@ public partial class MainWindow
                 Traversal: scanTraversal);
 
             var scanner = new FolderCatalogScanner(mediaTargets: ServiceProvider.Resolve<IMediaTargetMetadataProvider>());
-            var progressVm = new AddingProgressDialogViewModel
+            var progressVm = new AddingProgressDialogViewModel(TimeProvider.System, logger: logger)
             {
                 CanCancel = true,
                 SourceKind = AddingProgressSourceKind.Folder
@@ -752,7 +753,7 @@ public partial class MainWindow
 
     private async Task ShowAddProgressAsync(AddToListDialogViewModel addDialog)
     {
-        var progressVm = new AddingProgressDialogViewModel
+        var progressVm = new AddingProgressDialogViewModel(TimeProvider.System, logger: logger)
         {
             SourceKind = addDialog.SourceMode switch
             {

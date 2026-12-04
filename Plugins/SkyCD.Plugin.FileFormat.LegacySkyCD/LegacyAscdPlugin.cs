@@ -19,6 +19,12 @@ namespace SkyCD.Plugin.FileFormat.LegacySkyCD;
 public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwareFileFormatCapability
 {
     private const string StatusNameKey = "skycd.status_name";
+    private const string MetadataPrefix = "# skycd.metadata ";
+    private static readonly JsonSerializerOptions MetadataJsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+
     private const string FormatHeaderPrefix = "# format: skycd-nf";
     private static readonly StringComparer KeyComparer = StringComparer.OrdinalIgnoreCase;
 
@@ -97,6 +103,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             }
 
             var documents = new List<Dictionary<string, object?>>();
+            Dictionary<string, object?>? metadata = null;
             string? line;
             var processed = 0;
             while ((line = await reader.ReadLineAsync(cancellationToken)) is not null)
@@ -109,6 +116,20 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
                 }
 
                 var trimmedLine = line.Trim();
+                if (trimmedLine.StartsWith(MetadataPrefix, StringComparison.Ordinal))
+                {
+                    if (metadata is not null || !TryReadMetadata(trimmedLine[MetadataPrefix.Length..], out metadata))
+                    {
+                        return new FileFormatReadResult
+                        {
+                            Success = false,
+                            Error = FormatLineError(lineNumber, ReadText("Invalid catalog metadata.", "Netinkami katalogo metaduomenys."))
+                        };
+                    }
+
+                    continue;
+                }
+
                 Dictionary<string, object?> document;
                 bool parsedDocument;
                 try
@@ -166,11 +187,16 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
                 request.Progress?.Report(Math.Min(99, processed % 100));
             }
 
+            if (metadata is not null)
+            {
+                metadata.Add("nodes", documents);
+            }
+
             request.Progress?.Report(100);
             return new FileFormatReadResult
             {
                 Success = true,
-                Payload = documents
+                Payload = (object?)metadata ?? documents
             };
         }
         catch (DecoderFallbackException)
@@ -198,12 +224,21 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
         cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            var entries = ResolveEntries(request.Payload, out var versionHint);
+            var (rows, metadata) = UnwrapPayload(request.Payload);
+            var entries = ResolveEntries(rows, out var versionHint);
             using var compressed = new DeflateStream(request.Target, CompressionMode.Compress, leaveOpen: true);
             using var writer = new StreamWriter(compressed, Encoding.UTF8, leaveOpen: true);
 
             var version = string.IsNullOrWhiteSpace(versionHint) ? "1.0" : versionHint.Trim();
             await writer.WriteLineAsync($"{FormatHeaderPrefix} {version}".AsMemory(), cancellationToken);
+
+            if (metadata.Count > 0)
+            {
+                // Older readers treat lines containing VALUES followed by '(' as historical rows.
+                var json = JsonSerializer.Serialize(metadata, MetadataJsonOptions)
+                    .Replace("(", """\u0028""", StringComparison.Ordinal);
+                await writer.WriteLineAsync((MetadataPrefix + json).AsMemory(), cancellationToken);
+            }
 
             for (var index = 0; index < entries.Count; index++)
             {
@@ -225,6 +260,41 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
                 Error = exception.Message
             };
         }
+    }
+
+    private static bool TryReadMetadata(string json, out Dictionary<string, object?> metadata)
+    {
+        var fields = new Dictionary<string, object?>(StringComparer.Ordinal);
+        metadata = fields;
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return document.RootElement.ValueKind == JsonValueKind.Object &&
+                document.RootElement.EnumerateObject().All(property =>
+                    property.Name != "nodes" && fields.TryAdd(property.Name, property.Value.Clone()));
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    private static (object? Rows, Dictionary<string, object?> Metadata) UnwrapPayload(object? payload)
+    {
+        if (payload is JsonElement { ValueKind: JsonValueKind.Object } json &&
+            json.TryGetProperty("nodes", out var nodes))
+        {
+            return (nodes, json.EnumerateObject().Where(property => property.Name != "nodes")
+                .ToDictionary(property => property.Name, property => (object?)property.Value, StringComparer.Ordinal));
+        }
+
+        if (payload is IReadOnlyDictionary<string, object?> fields && fields.TryGetValue("nodes", out var rows))
+        {
+            return (rows, fields.Where(field => field.Key != "nodes")
+                .ToDictionary(field => field.Key, field => field.Value, StringComparer.Ordinal));
+        }
+
+        return (payload, []);
     }
 
     private static bool TryParseHeaderVersion(string headerLine, out string version)

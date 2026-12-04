@@ -79,7 +79,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     if (published) InvalidatePreviewImageCache();
                 }, () => !isDisposed && !IsProgressVisible, mediaTargets: mediaTargetProvider,
                 traversalFactory: scanTraversalFactory);
-            backgroundMediaSync.Failed += message => StatusText = $"Background media sync failed: {message}";
+            backgroundMediaSync.Failed += message => ReportPersistentStatus($"Background media sync failed: {message}");
             backgroundMediaSync.Start();
         }
         RebuildMenuItems();
@@ -473,7 +473,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 {
                     if (extractedAny)
                     {
-                        ReportCaptureQueueStatus(
+                        ReportPersistentStatus(
                             LocalizationService.Current.Get(TextKeys.CaptureMetadataExtracted));
                     }
 
@@ -486,7 +486,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 {
                     return;
                 }
-                ReportCaptureQueueStatus(
+                ReportPersistentStatus(
                     LocalizationService.Current.Format(TextKeys.CaptureMetadataExtracting, pending.Count));
 
                 var catalog = repository.GetAll();
@@ -560,7 +560,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void ReportCaptureQueueStatus(string status)
+    private void ReportPersistentStatus(string status)
     {
         if (Avalonia.Application.Current is null || Dispatcher.UIThread.CheckAccess())
         {
@@ -1390,6 +1390,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         quickFindCancellation?.Cancel();
         if (isDisposed) return;
         isDisposed = true;
+        StopTransientStatusTimer();
         pluginCommandCancellation?.Cancel();
         metadataLifetime.Cancel();
         StopCaptureMetadataQueue();
@@ -1715,7 +1716,80 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] private bool isDirtyDocument;
 
-    [ObservableProperty] private string statusText = DefaultStatusText;
+    private static readonly TimeSpan TransientStatusDuration = TimeSpan.FromSeconds(4);
+    private IDisposable? transientStatusTimer;
+    private string statusText = DefaultStatusText;
+    private object? commandHintOwner;
+    private string? commandHint;
+
+    public string DisplayStatusText => commandHint ?? StatusText;
+
+    public void ShowCommandHint(object owner, string description)
+    {
+        if (isDisposed || IsProgressVisible || pluginCommandCancellation is not null)
+        {
+            return;
+        }
+
+        commandHintOwner = owner;
+        commandHint = description;
+        OnPropertyChanged(nameof(DisplayStatusText));
+    }
+
+    public void ClearCommandHint(object owner)
+    {
+        if (ReferenceEquals(commandHintOwner, owner))
+        {
+            ResetCommandHint();
+            OnPropertyChanged(nameof(DisplayStatusText));
+        }
+    }
+
+    private void ResetCommandHint()
+    {
+        commandHintOwner = null;
+        commandHint = null;
+    }
+
+    public string StatusText
+    {
+        get => statusText;
+        set
+        {
+            StopTransientStatusTimer();
+            PublishStatusText(value);
+        }
+    }
+
+    public void ShowTransientStatus(string message)
+    {
+        if (isDisposed || IsProgressVisible || pluginCommandCancellation is not null)
+        {
+            return;
+        }
+
+        StopTransientStatusTimer();
+        transientStatusTimer = DispatcherTimer.RunOnce(() =>
+        {
+            StopTransientStatusTimer();
+            SetProperty(ref statusText, DefaultStatusText, nameof(StatusText));
+            OnPropertyChanged(nameof(DisplayStatusText));
+        }, TransientStatusDuration);
+        PublishStatusText(message);
+    }
+
+    private void PublishStatusText(string value)
+    {
+        ResetCommandHint();
+        SetProperty(ref statusText, value, nameof(StatusText));
+        OnPropertyChanged(nameof(DisplayStatusText));
+    }
+
+    private void StopTransientStatusTimer()
+    {
+        transientStatusTimer?.Dispose();
+        transientStatusTimer = null;
+    }
 
     [ObservableProperty] private bool isProgressVisible;
 
@@ -2098,7 +2172,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshBrowserItemsForSelection();
         undoManager?.MarkAsSaved();
         IsDirtyDocument = false;
-        StatusText = LocalizationService.Current.Get(TextKeys.CreatedANewCatalog);
+        ShowTransientStatus(LocalizationService.Current.Get(TextKeys.CreatedANewCatalog));
     }
 
     /// <summary>Drops all undo/redo entries and releases the cache pins they held.</summary>
@@ -2127,10 +2201,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         CompleteOpenCatalog();
     }
 
-    public void BeginCatalogLoad()
+    public string BeginCatalogLoad()
     {
+        var previousStatus = transientStatusTimer is null ? StatusText : DefaultStatusText;
         IsCatalogLoading = true;
         StartOperation(LocalizationService.Current.Get(TextKeys.LoadingCatalog));
+        return previousStatus;
     }
 
     public void ReportCatalogLoadProgress(int value)
@@ -2195,7 +2271,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         CurrentCatalogPath = filePath;
         CurrentCatalogFormatId = formatId;
-        StatusText = LocalizationService.Current.Format(TextKeys.SavedCatalogTo, GetDisplayFileName(filePath));
+        ShowTransientStatus(LocalizationService.Current.Format(TextKeys.SavedCatalogTo, GetDisplayFileName(filePath)));
         undoManager?.MarkAsSaved();
         IsDirtyDocument = false;
     }
@@ -2226,7 +2302,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         CurrentCatalogPath = filePath;
         CurrentCatalogFormatId = formatId;
-        StatusText = LocalizationService.Current.Format(TextKeys.SavedCatalogAs, GetDisplayFileName(filePath));
+        ShowTransientStatus(LocalizationService.Current.Format(TextKeys.SavedCatalogAs, GetDisplayFileName(filePath)));
         undoManager?.MarkAsSaved();
         IsDirtyDocument = false;
     }
@@ -2452,7 +2528,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshTagsMenuItems();
         RefreshCollectionsMenuItems();
         IsDirtyDocument = undoManager.IsDirty;
-        StatusText = LocalizationService.Current.Format(TextKeys.UndoCompleted, actionName ?? string.Empty);
+        ShowTransientStatus(LocalizationService.Current.Format(TextKeys.UndoCompleted, actionName ?? string.Empty));
     }
 
     [RelayCommand(CanExecute = nameof(CanRedo))]
@@ -2486,7 +2562,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshTagsMenuItems();
         RefreshCollectionsMenuItems();
         IsDirtyDocument = undoManager.IsDirty;
-        StatusText = LocalizationService.Current.Format(TextKeys.RedoCompleted, actionName ?? string.Empty);
+        ShowTransientStatus(LocalizationService.Current.Format(TextKeys.RedoCompleted, actionName ?? string.Empty));
     }
 
     private void RestoreHistorySelection(IReadOnlySet<string> selectedIds)
@@ -2611,7 +2687,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             SelectedBrowserItem = BrowserItems.FirstOrDefault(item =>
                 string.Equals(item.Id, rootImported.Id, StringComparison.Ordinal) ||
                 item.Name.Equals(rootImported.Name, StringComparison.OrdinalIgnoreCase));
-            StatusText = LocalizationService.Current.Format(TextKeys.Added, rootImported.Name);
+            ShowTransientStatus(LocalizationService.Current.Format(TextKeys.Added, rootImported.Name));
             MarkCatalogEdited(result.IsUndoRecorded);
         }
 
@@ -2981,7 +3057,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             string.Equals(item.Id, rootImported.Id, StringComparison.Ordinal) ||
             item.Name.Equals(rootImported.Name, StringComparison.OrdinalIgnoreCase));
         MarkCatalogEdited(isUndoRecorded);
-        StatusText = LocalizationService.Current.Format(TextKeys.Added, rootImported.Name);
+        ShowTransientStatus(LocalizationService.Current.Format(TextKeys.Added, rootImported.Name));
     }
 
     public void AddImportedItem(string? suggestedName)
@@ -3159,10 +3235,20 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshTopMenuState();
 
         MarkCatalogEdited(isUndoRecorded: true);
-        StatusText = LocalizationService.Current.Format(
-            deletionIsNotUndoable ? TextKeys.DeletedNotUndoable : TextKeys.Deleted,
-            string.Join(", ", deletedNames));
+        ReportDeleted(string.Join(", ", deletedNames), deletionIsNotUndoable);
         FocusBrowserRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void ReportDeleted(string names, bool isNotUndoable, bool staleEntry = false)
+    {
+        if (isNotUndoable && !staleEntry)
+        {
+            StatusText = LocalizationService.Current.Format(TextKeys.DeletedNotUndoable, names);
+        }
+        else
+        {
+            ShowTransientStatus(LocalizationService.Current.Format(staleEntry ? TextKeys.DeletedStaleEntry : TextKeys.Deleted, names));
+        }
     }
 
     private async Task DeleteSelectedTreeNodeAsync()
@@ -3229,11 +3315,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             MarkCatalogEdited(isUndoRecorded: true);
         }
 
-        StatusText = LocalizationService.Current.Format(
-            nodeHadNoRecord ? TextKeys.DeletedStaleEntry
-            : deletionIsNotUndoable ? TextKeys.DeletedNotUndoable
-            : TextKeys.Deleted,
-            targetNode.Title);
+        ReportDeleted(targetNode.Title, deletionIsNotUndoable, nodeHadNoRecord);
         FocusTreeRequested?.Invoke(this, EventArgs.Empty);
     }
 
@@ -3494,7 +3576,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         FinishRename(node);
         RefreshBrowserItemsForSelection();
         MarkCatalogEdited(isUndoRecorded: true);
-        StatusText = LocalizationService.Current.Format(TextKeys.Renamed, newName);
+        ShowTransientStatus(LocalizationService.Current.Format(TextKeys.Renamed, newName));
         FocusTreeRequested?.Invoke(this, EventArgs.Empty);
     }
 
@@ -3639,7 +3721,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshBrowserItemsForSelection();
         SelectedBrowserItem = FindBrowserItemById(renamedId) ?? SelectedBrowserItem;
         MarkCatalogEdited(isUndoRecorded: true);
-        StatusText = LocalizationService.Current.Format(TextKeys.Renamed, newName);
+        ShowTransientStatus(LocalizationService.Current.Format(TextKeys.Renamed, newName));
         FocusBrowserRequested?.Invoke(this, EventArgs.Empty);
     }
 
@@ -3840,7 +3922,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     return;
                 }
 
-                StatusText = LocalizationService.Current.Format(TextKeys.OptionsSavedLanguage, language);
+                ShowTransientStatus(LocalizationService.Current.Format(TextKeys.OptionsSavedLanguage, language));
             }
         };
     }
@@ -3994,7 +4076,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         if (opened)
         {
-            StatusText = LocalizationService.Current.Get(openingKey);
+            ShowTransientStatus(LocalizationService.Current.Get(openingKey));
             return;
         }
 
@@ -4025,7 +4107,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         targetNode.IsExpanded = true;
         SelectedTreeNode = targetNode;
-        StatusText = LocalizationService.Current.Format(TextKeys.Expanded, targetNode.Title);
+        ShowTransientStatus(LocalizationService.Current.Format(TextKeys.Expanded, targetNode.Title));
     }
 
     [RelayCommand(CanExecute = nameof(CanCollapseSelection))]
@@ -4038,7 +4120,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         targetNode.IsExpanded = false;
         SelectedTreeNode = targetNode;
-        StatusText = LocalizationService.Current.Format(TextKeys.Collapsed, targetNode.Title);
+        ShowTransientStatus(LocalizationService.Current.Format(TextKeys.Collapsed, targetNode.Title));
     }
 
     [RelayCommand]
@@ -4047,7 +4129,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         if (Enum.TryParse<BrowserViewMode>(modeKey, true, out var mode))
         {
             CurrentViewMode = mode;
-            StatusText = LocalizationService.Current.Format(TextKeys.ViewMode, GetViewModeDisplayName(mode));
+            ShowTransientStatus(LocalizationService.Current.Format(TextKeys.ViewMode, GetViewModeDisplayName(mode)));
         }
     }
 
@@ -4064,7 +4146,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         RefreshBrowserItemsForSelection(selectionToRestore: selected);
-        StatusText = LocalizationService.Current.Format(TextKeys.ArrangeIconsBy, GetSortColumnLabel(mode));
+        ShowTransientStatus(LocalizationService.Current.Format(TextKeys.ArrangeIconsBy, GetSortColumnLabel(mode)));
     }
 
     /// <summary>
@@ -4087,7 +4169,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         RefreshBrowserItemsForSelection(selectionToRestore: selected);
-        StatusText = LocalizationService.Current.Format(TextKeys.ArrangeIconsBy, GetSortColumnLabel(mode));
+        ShowTransientStatus(LocalizationService.Current.Format(TextKeys.ArrangeIconsBy, GetSortColumnLabel(mode)));
     }
 
     [RelayCommand]
@@ -4129,7 +4211,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         ClipboardItem = target;
-        StatusText = LocalizationService.Current.Format(TextKeys.Copied, target.Name);
+        ShowTransientStatus(LocalizationService.Current.Format(TextKeys.Copied, target.Name));
     }
 
     private bool CanCopy(object? parameter) => GetCopyTarget(parameter) is not null;
@@ -4156,7 +4238,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         if (TryResolveNodeFromBrowserSelection(out var targetNode))
         {
             SelectedTreeNode = targetNode;
-            StatusText = LocalizationService.Current.Format(TextKeys.NavigatedTo, targetNode.Title);
+            ShowTransientStatus(LocalizationService.Current.Format(TextKeys.NavigatedTo, targetNode.Title));
         }
     }
 
@@ -4177,7 +4259,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         if (parentNode is not null)
         {
             SelectedTreeNode = parentNode;
-            StatusText = LocalizationService.Current.Format(TextKeys.NavigatedTo, parentNode.Title);
+            ShowTransientStatus(LocalizationService.Current.Format(TextKeys.NavigatedTo, parentNode.Title));
         }
     }
 
@@ -4195,7 +4277,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         ClipboardItem = SelectedBrowserItem;
-        StatusText = LocalizationService.Current.Format(TextKeys.Cut, SelectedBrowserItem.Name);
+        ShowTransientStatus(LocalizationService.Current.Format(TextKeys.Cut, SelectedBrowserItem.Name));
     }
 
     [RelayCommand(CanExecute = nameof(IsDeleteEnabled))]
@@ -4224,9 +4306,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     target.UnresolvedAscdStatus = null;
                 }
 
-                StatusText = targets.Count == 1
+                ShowTransientStatus(targets.Count == 1
                     ? LocalizationService.Current.Format(TextKeys.ClearedStatusFor, targets[0].Name)
-                    : LocalizationService.Current.Format(TextKeys.ClearedStatusForItems, targets.Count);
+                    : LocalizationService.Current.Format(TextKeys.ClearedStatusForItems, targets.Count));
             }
             else
             {
@@ -4239,11 +4321,16 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     target.UnresolvedAscdStatus = null;
                 }
 
-                StatusText = applicableTargets.Length == 0
-                    ? LocalizationService.Current.Format(TextKeys.StatusIsNotSupportedForSelectedItemTypes, status.Name)
-                    : applicableTargets.Length == 1
+                if (applicableTargets.Length == 0)
+                {
+                    StatusText = LocalizationService.Current.Format(TextKeys.StatusIsNotSupportedForSelectedItemTypes, status.Name);
+                }
+                else
+                {
+                    ShowTransientStatus(applicableTargets.Length == 1
                         ? LocalizationService.Current.Format(TextKeys.StatusAppliedTo, status.Name, applicableTargets[0].Name)
-                        : LocalizationService.Current.Format(TextKeys.StatusAppliedToItems, status.Name, applicableTargets.Length);
+                        : LocalizationService.Current.Format(TextKeys.StatusAppliedToItems, status.Name, applicableTargets.Length));
+                }
 
                 // Record status changes for undo
                 foreach (var target in applicableTargets)
@@ -4330,9 +4417,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             undoManager?.RecordTagsBatchChange(changes);
         }
 
-        StatusText = allAssigned
+        ShowTransientStatus(allAssigned
             ? LocalizationService.Current.Format(TextKeys.TagRemovedFromItems, tagName, affectedCount)
-            : LocalizationService.Current.Format(TextKeys.TagAddedToItems, tagName, affectedCount);
+            : LocalizationService.Current.Format(TextKeys.TagAddedToItems, tagName, affectedCount));
 
         UpdateUndoRedoState();
         MarkCatalogEdited(isUndoRecorded: true);
@@ -4904,6 +4991,16 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     partial void OnIsProgressVisibleChanged(bool value)
     {
+        if (value && commandHintOwner is { } owner)
+        {
+            ClearCommandHint(owner);
+        }
+
+        if (value && transientStatusTimer is not null)
+        {
+            StatusText = DefaultStatusText;
+        }
+
         OnPropertyChanged(nameof(IsDeleteEnabled));
         DeleteItemCommand.NotifyCanExecuteChanged();
     }
@@ -5188,7 +5285,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Redo), HotKey = redoGesture, InputGesture = redoGesture, Command = RedoCommand },
                     Separator(),
                     new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Add), HotKey = "F2", InputGesture = "F2", Command = AddItemCommand },
-                    new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Delete), HotKey = "Delete", InputGesture = "Delete", Command = DeleteItemCommand },
+                    new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Delete), InputGesture = "Delete", Command = DeleteItemCommand },
                     new MainMenuItemViewModel
                     {
                         Key = "edit_status",
@@ -5281,6 +5378,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 Key = FilePluginMenuKey(commandId),
                 Header = contribution.Title,
+                Description = contribution.Description,
                 Command = new RelayCommand(() => _ = ExecutePluginMenuCommandAsync(commandId)),
                 IsEnabled = CanExecuteFilePluginContribution(contribution)
             });
@@ -5342,6 +5440,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 {
                     Key = contribution.CommandId,
                     Header = contribution.Title,
+                    Description = contribution.Description,
                     Command = new RelayCommand(() => _ = ExecutePluginMenuCommandAsync(contribution.CommandId))
                 });
             }
@@ -5715,7 +5814,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             Separator(),
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Add), HotKey = "F2", InputGesture = "F2", Command = AddItemCommand },
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Rename), Command = RenameItemCommand, CommandParameter = "list" },
-            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Delete), HotKey = "Delete", InputGesture = "Delete", Command = DeleteItemCommand, CommandParameter = "list" },
+            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Delete), InputGesture = "Delete", Command = DeleteItemCommand, CommandParameter = "list" },
             Separator(),
             ..BuildFeatureMenuGroups(),
             Separator(),
@@ -5804,6 +5903,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 Key = commandId,
                 Header = command.Title,
+                Description = command.Description,
                 IsEnabled = CanExecuteFeatureCommand(command),
                 Command = new AsyncRelayCommand(() => ExecuteFeatureEntryCommandAsync(commandId))
             });
@@ -5891,6 +5991,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     {
                         Key = contribution.CommandId,
                         Header = contribution.Title,
+                        Description = contribution.Description,
                         IsEnabled = IsPluginMenuEntryCommandEnabled(contribution.CommandId),
                         Command = new RelayCommand(() => _ = ExecutePluginMenuCommandAsync(contribution.CommandId))
                     })
@@ -5954,7 +6055,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             Separator(),
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Add), HotKey = "F2", InputGesture = "F2", Command = AddItemCommand },
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Rename), Command = RenameItemCommand, CommandParameter = "tree" },
-            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Delete), HotKey = "Delete", InputGesture = "Delete", Command = DeleteItemCommand, CommandParameter = "tree" },
+            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Delete), InputGesture = "Delete", Command = DeleteItemCommand, CommandParameter = "tree" },
             Separator(),
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Copy), InputGesture = "Ctrl+C", Command = CopyCommand, CommandParameter = "tree" },
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Paste), InputGesture = "Ctrl+V", Command = PasteCommand },
@@ -6464,9 +6565,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             oldIds,
             service.GetEntryIds(collectionId));
 
-        StatusText = allMember
+        ShowTransientStatus(allMember
             ? LocalizationService.Current.Format(TextKeys.CollectionRemovedFrom, collection.Name, affectedCount)
-            : LocalizationService.Current.Format(TextKeys.CollectionAddedTo, collection.Name, affectedCount);
+            : LocalizationService.Current.Format(TextKeys.CollectionAddedTo, collection.Name, affectedCount));
 
         UpdateUndoRedoState();
         MarkCatalogEdited(isUndoRecorded: true);
@@ -6569,7 +6670,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             MarkCatalogEdited(isUndoRecorded: true);
             UpdateUndoRedoState();
             RefreshCollectionsMenuItems();
-            StatusText = LocalizationService.Current.Format(TextKeys.CollectionCreated, created.Name);
+            ShowTransientStatus(LocalizationService.Current.Format(TextKeys.CollectionCreated, created.Name));
         }
         catch (Exception exception) when (exception is CollectionNameRequiredException
             || exception is CollectionDuplicateNameException)
@@ -6618,8 +6719,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             RefreshCollectionsMenuItems();
         }
 
-        StatusText = LocalizationService.Current.Format(
-            created ? TextKeys.CollectionSavedSearchCreated : TextKeys.CollectionSavedSearchOpened, collection.Name);
+        ShowTransientStatus(LocalizationService.Current.Format(
+            created ? TextKeys.CollectionSavedSearchCreated : TextKeys.CollectionSavedSearchOpened, collection.Name));
         ShowOptions(OptionsDialogViewModel.CollectionsCategoryId, collection.Id);
     }
 

@@ -27,6 +27,24 @@ public sealed class RequiredFieldRules
         }
     }
 
+    /// <summary>
+    /// Property names the required-fields editor always offers. Custom properties are merged in by the
+    /// caller because only the catalog knows them; every name here passes <see cref="IsEditableField"/>.
+    /// </summary>
+    public static IReadOnlyList<string> BuiltInFields { get; } =
+    [
+        "Album", "Artist", "Author", "Comments", "Description", "Genre", "Rating", "Tags", "Title"
+    ];
+
+    /// <summary>Sorted editor choices: the built-in names plus every editable name contributed by the caller.</summary>
+    public static IReadOnlyList<string> EditableFieldChoices(IEnumerable<string>? extraFields) =>
+        BuiltInFields
+            .Concat((extraFields ?? []).Select(static field => field?.Trim() ?? string.Empty))
+            .Where(IsEditableField)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(static field => field, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
     public static List<RequiredFieldRuleDocument> CreateDefaults() =>
     [
         new() { FileType = "*/*", Fields = ["Description"] },

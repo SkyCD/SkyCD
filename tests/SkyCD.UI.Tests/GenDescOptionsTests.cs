@@ -19,6 +19,64 @@ namespace SkyCD.UI.Tests;
 
 public sealed class GenDescOptionsTests
 {
+    [AvaloniaFact]
+    public async Task TemplateTreeUsesCatalogTreeRowMetrics()
+    {
+        using var workspace = new TestWorkspace();
+        var directory = Path.Combine(AppContext.BaseDirectory, "PluginFixtures", "GenDesc");
+        var context = new PluginLoadContext(directory);
+        try
+        {
+            var assembly = context.LoadEntry(Path.Combine(directory, "SkyCD.Plugin.Feature.GenDesc.dll"));
+            var configurationType = assembly.GetType(
+                "SkyCD.Plugin.Feature.GenDesc.Configuration.GenDescConfigurationPlugin", throwOnError: true)!;
+            var capability = Assert.IsAssignableFrom<IPluginConfigurationCapability>(Activator.CreateInstance(configurationType));
+            configurationType.GetProperty("TemplateDirectory", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(capability, workspace.Root);
+            using var page = await capability.CreatePageAsync(new PluginConfigurationRequest
+            {
+                ConfigurationId = "gendesc-info-files"
+            });
+            var view = Assert.IsAssignableFrom<UserControl>(page.Content);
+            var window = new Window { Content = view, Width = 720, Height = 440 };
+            try
+            {
+                window.Show();
+                var tree = Assert.Single(view.GetVisualDescendants().OfType<TreeView>());
+                foreach (var item in tree.GetVisualDescendants().OfType<TreeViewItem>().ToArray())
+                {
+                    item.IsExpanded = true;
+                }
+
+                window.UpdateLayout();
+                var items = tree.GetVisualDescendants().OfType<TreeViewItem>().ToArray();
+                Assert.NotEmpty(items);
+                Assert.All(items, item => Assert.Equal(new Thickness(0), item.Padding));
+
+                var leaves = items.Where(item => item.ItemCount == 0).ToArray();
+                Assert.NotEmpty(leaves);
+                Assert.All(leaves, item => Assert.InRange(item.Bounds.Height, 24, 25));
+
+                var indentedHeaders = items
+                    .Select(item => item.GetVisualDescendants().OfType<Grid>()
+                        .FirstOrDefault(grid => grid.Name == "PART_Header"))
+                    .Where(header => header is { } && header.Margin.Left > 0)
+                    .ToArray();
+                Assert.NotEmpty(indentedHeaders);
+                Assert.All(indentedHeaders, header => Assert.Equal(0, header!.Margin.Left % 12));
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            context.Unload();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData("gendesc-info-files")]
     [InlineData("gendesc-post-descriptions")]
@@ -76,7 +134,9 @@ public sealed class GenDescOptionsTests
                 Assert.True(preview.IsEffectivelyVisible);
                 Assert.True(preview.TranslatePoint(default, view)!.Value.Y > editor.TranslatePoint(default, view)!.Value.Y);
                 Assert.NotEmpty(editor.GetVisualChildren());
-                Assert.Equal(true, view.GetType().GetField("grammarApplied", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(view));
+                var grammarApplied = view.GetType().GetField("grammarApplied", BindingFlags.Instance | BindingFlags.NonPublic)!;
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(true, grammarApplied.GetValue(view));
                 var editorType = editor.GetType();
                 Assert.Equal(false, editorType.GetProperty("IsReadOnly")!.GetValue(editor));
                 var viewModel = Assert.IsAssignableFrom<object>(view.DataContext);

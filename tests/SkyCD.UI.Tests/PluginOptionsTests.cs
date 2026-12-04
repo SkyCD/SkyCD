@@ -44,6 +44,62 @@ namespace SkyCD.UI.Tests;
 
 public sealed class PluginOptionsTests : IDisposable
 {
+    [AvaloniaFact]
+    public void RejectedMagixToggleStaysOffAfterScrolling()
+    {
+        using var vm = new OptionsDialogViewModel(["English"]);
+        var magix = new OptionsPluginItem("MAGIX Internet Source", "test", "test", id: "magix")
+        {
+            RequiredPluginIds = ["WebBrowser"]
+        };
+        var otherPlugins = Enumerable.Range(1, 50)
+            .Select(index => new OptionsPluginItem($"Plugin {index:D2}", "test", "test"))
+            .ToArray();
+        vm.SetPlugins([magix, .. otherPlugins]);
+        vm.SelectedSettingCategory = vm.SettingCategories.Single(category => category.Id == "plugins");
+
+        var window = new OptionsWindow { DataContext = vm, Width = 700, Height = 460 };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var toggle = FindMagixToggle();
+            var scroll = toggle.GetVisualAncestors().OfType<ScrollViewer>()
+                .First(viewer => viewer.Extent.Height > viewer.Viewport.Height);
+            Assert.False(toggle.IsChecked);
+            var point = toggle.TranslatePoint(new Rect(toggle.Bounds.Size).Center, window)!.Value;
+            window.MouseDown(point, MouseButton.Left);
+            window.MouseUp(point, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Contains("WebBrowser", vm.PluginActionAlertMessage, StringComparison.Ordinal);
+            Assert.False(magix.IsEnabled);
+            Assert.False(toggle.IsChecked);
+
+            var popup = Assert.IsType<SkyCD.UI.Dialogs.QuestionDialog>(Assert.Single(window.OwnedWindows));
+            Assert.Equal(vm.PluginActionAlertMessage, popup.FindControl<TextBlock>("QuestionText")!.Text);
+            var ok = Assert.Single(popup.GetVisualDescendants().OfType<Button>(), button => button.IsDefault);
+            Assert.Equal(LocalizationService.Current.Get(UiKeys.Ok), ok.Content);
+            popup.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Empty(window.OwnedWindows);
+
+            scroll.Offset = new Vector(0, scroll.Extent.Height - scroll.Viewport.Height);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(scroll.Offset.Y > 0);
+            scroll.Offset = default;
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(FindMagixToggle().IsChecked);
+            Assert.All(otherPlugins, plugin => Assert.True(plugin.IsEnabled));
+            Assert.Equal(["magix"], vm.GetDisabledPluginIds());
+        }
+        finally { window.Close(); }
+
+        ToggleSwitch FindMagixToggle() => Assert.Single(window.GetVisualDescendants().OfType<ToggleSwitch>(),
+            toggle => ReferenceEquals(toggle.DataContext, magix));
+    }
+
     [AvaloniaTheory]
     [InlineData(true)]
     [InlineData(false)]
@@ -181,10 +237,13 @@ public sealed class PluginOptionsTests : IDisposable
         Assert.Equal(1, vm.SettingCategories.Count(c => c.Title == "Plugins"));
         var builtIns = vm.SettingCategories.Where(entry => entry.BuiltInIndex >= 0).ToArray();
         Assert.All(builtIns, entry => Assert.Null(entry.PluginPage));
-        Assert.Equal("scan-completion", builtIns[6].Id);
-        Assert.Equal("toolbar", builtIns[8].Id);
-        Assert.Equal("mcp", builtIns[9].Id);
-        Assert.Equal("mcp-tools", builtIns[10].Id);
+        Assert.Equal("scan-exclusions", builtIns[5].Id);
+        Assert.Equal("scan-rules", builtIns[6].Id);
+        Assert.Equal("scan-performance", builtIns[7].Id);
+        Assert.Equal("scan-completion", builtIns[8].Id);
+        Assert.Equal("toolbar", builtIns[10].Id);
+        Assert.Equal("mcp", builtIns[11].Id);
+        Assert.Equal("mcp-tools", builtIns[12].Id);
         vm.SelectedSettingCategory = category;
         Assert.False(vm.ShowPluginListSection);
         Assert.True(vm.ShowPluginSettingsSection);
@@ -213,22 +272,23 @@ public sealed class PluginOptionsTests : IDisposable
     {
         using var vm = CreateViewModel();
         var withoutAi = vm.SettingCategories.ToList();
-        Assert.Equal([0, 1, 3, 4, -1, 6, 14, 15, 7, 9, 2, 12],
-            withoutAi.Take(12).Select(category => category.BuiltInIndex));
+        Assert.Equal([0, 1, 3, 4, -1, 6, 17, 14, 16, 15, 7, 9, 2],
+            withoutAi.Take(13).Select(category => category.BuiltInIndex));
         Assert.Equal(["plugins", "language", "statuses", "custom-properties", "required-fields", "scan",
-            "scan-rules", "scan-completion", "details-columns", "toolbar", "mcp", "mcp-tools"],
-            withoutAi.Take(12).Select(category => category.Id));
-        Assert.All(withoutAi.Skip(12), category => Assert.Equal(-1, category.BuiltInIndex));
+            "scan-exclusions", "scan-rules", "scan-performance", "scan-completion", "details-columns", "toolbar", "mcp"],
+            withoutAi.Take(13).Select(category => category.Id));
+        Assert.All(withoutAi.Skip(14), category => Assert.Equal(-1, category.BuiltInIndex));
 
         vm.SetAiDescriptionAvailable(true);
         var categories = vm.SettingCategories.ToList();
-        Assert.Equal([0, 1, 3, 4, -1, 6, 14, 15, 7, 9, 10, 2, 12],
-            categories.Take(13).Select(category => category.BuiltInIndex));
-        Assert.Equal("toolbar", categories[9].Id);
-        Assert.Equal("ai-description", categories[10].Id);
-        Assert.Equal((2, "mcp"), (categories[11].BuiltInIndex, categories[11].Id));
-        Assert.Equal((12, "mcp-tools"), (categories[12].BuiltInIndex, categories[12].Id));
-        Assert.All(categories.Skip(13).Where(category => category.Id != "plugins-settings"), category =>
+        Assert.Equal([0, 1, 3, 4, -1, 6, 17, 14, 16, 15, 7, 9, 10, 2],
+            categories.Take(14).Select(category => category.BuiltInIndex));
+        Assert.Equal("details-columns", categories[10].Id);
+        Assert.Equal("toolbar", categories[11].Id);
+        Assert.Equal("ai-description", categories[12].Id);
+        Assert.Equal((2, "mcp"), (categories[13].BuiltInIndex, categories[13].Id));
+        Assert.Equal((12, "mcp-tools"), (categories[14].BuiltInIndex, categories[14].Id));
+        Assert.All(categories.Skip(15).Where(category => category.Id != "plugins-settings"), category =>
         {
             Assert.Equal(-1, category.BuiltInIndex);
             Assert.NotNull(category.PluginPage);

@@ -10,10 +10,26 @@
              x:Class="SkyCD.Plugin.Feature.GenDesc.Views.GenDescTemplatesView"
              x:DataType="vm:GenDescTemplatesViewModel"
              ScrollViewer.VerticalScrollBarVisibility="Disabled">
+    <UserControl.Resources>
+        <!-- Match the catalog tree indent step; Avalonia's Simple theme defaults to 16. -->
+        <x:Double x:Key="TreeViewItemIndent">12</x:Double>
+    </UserControl.Resources>
     <UserControl.Styles>
         <StyleInclude Source="avares://AvaloniaEdit/Themes/Simple/AvaloniaEdit.xaml" />
-        <Style Selector="Grid.language">
-            <Setter Property="Margin" Value="{DynamicResource SkyGenDescLanguageIndentAdjustment}" />
+        <Style Selector="TreeViewItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinHeight" Value="{DynamicResource SkySpaceXl}" />
+        </Style>
+        <Style Selector="TreeViewItem /template/ Grid#PART_Header">
+            <Setter Property="MinHeight" Value="{DynamicResource SkySpaceXl}" />
+        </Style>
+        <Style Selector="TreeViewItem /template/ Border#SelectionBorder">
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="CornerRadius" Value="{DynamicResource SkyCornerRadiusNone}" />
+        </Style>
+        <!-- Row actions must not stretch tree rows beyond the catalog tree rhythm. -->
+        <Style Selector="TreeViewItem Button.icon-action">
+            <Setter Property="MinHeight" Value="{DynamicResource SkySpaceXl}" />
         </Style>
         <Style Selector="TextBox.nfo-preview">
             <Setter Property="TextWrapping" Value="NoWrap" />
@@ -54,24 +70,23 @@
                     </TreeView.Styles>
                     <TreeView.ItemTemplate>
                         <TreeDataTemplate x:DataType="vm:GenDescTemplateTreeNode" ItemsSource="{Binding Children}">
-                            <Grid ColumnDefinitions="Auto,Auto,*,Auto" ToolTip.Tip="{Binding Title}"
-                                  Classes.language="{Binding LanguageFlag, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}">
+                            <Grid ColumnDefinitions="Auto,Auto,*,Auto" ToolTip.Tip="{Binding Title}">
                                 <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Folder}"
                                                            IsVisible="{Binding IsCategory}"
                                                            Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}"
-                                                           Margin="{DynamicResource SkyGapXXs}" VerticalAlignment="Center" />
+                                                           Margin="{DynamicResource SkyGapRightSm}" VerticalAlignment="Center" />
                                 <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.FileCode}"
                                                            IsVisible="{Binding IsTemplate}"
                                                            Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}"
-                                                           Margin="{DynamicResource SkyGapXXs}" VerticalAlignment="Center" />
+                                                           Margin="{DynamicResource SkyGapRightSm}" VerticalAlignment="Center" />
                                 <ContentControl Grid.Column="1" Content="{Binding LanguageFlag}"
                                                 ContentTemplate="{DynamicResource GenDescLanguageFlagTemplate}"
                                                 IsVisible="{Binding LanguageFlag, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
-                                                Margin="{DynamicResource SkyGapXXs}"
+                                                Margin="{DynamicResource SkyGapRightSm}"
                                                 VerticalAlignment="Center" />
                                 <TextBlock Grid.Column="2" Text="{Binding Title}"
                                            VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                <Button Grid.Column="3" Content="⋯" IsVisible="{Binding HasActions}"
+                                <Button Grid.Column="3" Classes="icon-action" Content="⋯" IsVisible="{Binding HasActions}"
                                         Background="Transparent" BorderThickness="0"
                                         Padding="{DynamicResource SkyGapXXs}"
                                         AutomationProperties.Name="{i18n:Translate {x:Static l:GenDescKeys.TemplateActions}}"
@@ -108,7 +123,7 @@
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Top" Margin="{DynamicResource SkyGapBottomXs}">
                         <DockPanel>
-                            <Button DockPanel.Dock="Right" Click="OnDiscardClick"
+                            <Button DockPanel.Dock="Right" Classes="text-action" Click="OnDiscardClick"
                                     Content="{i18n:Translate {x:Static l:GenDescKeys.Reload}}" />
                             <TextBlock Text="{Binding EditorBreadcrumb}" ToolTip.Tip="{Binding EditorBreadcrumb}"
                                        FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />

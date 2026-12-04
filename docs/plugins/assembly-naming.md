@@ -95,8 +95,6 @@ is [`Feature.WebBrowser`](https://github.com/SkyCD/SkyCD.Plugin.Feature.WebBrows
 | `SkyCD.Plugin.AiDescription` | `SkyCD.Plugin.Ai.Description` | Description implementation. |
 | `SkyCD.Plugin.AiProvider` | `SkyCD.Plugin.Ai.Provider` | Provider settings and planner. |
 | `SkyCD.Plugin.Accounts.Core` | `SkyCD.Plugin.InternetSource.Core` | Core account commands. |
-| `SkyCD.Plugin.Accounts.JetBrains` | `SkyCD.Plugin.InternetSource.JetBrains` | JetBrains source. |
-| `SkyCD.Plugin.Accounts.Microsoft365` | `SkyCD.Plugin.InternetSource.Microsoft365` | Microsoft 365 source. |
 | `SkyCD.Plugin.Sample.Configuration` | `SkyCD.Plugin.Sample.Config` | Sample of the config capability. |
 | `SkyCD.Plugin.Sample.Menu` | `SkyCD.Plugin.Sample.Menu` | Sample of the menu surface. |
 

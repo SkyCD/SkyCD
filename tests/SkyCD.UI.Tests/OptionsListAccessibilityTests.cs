@@ -1,6 +1,7 @@
 using System.Linq;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -133,6 +134,7 @@ public sealed class OptionsListAccessibilityTests
             {
                 var button = Assert.Single(buttons, candidate => candidate.Command == command);
                 var label = LocalizationService.Current.Get(key);
+                Assert.Equal(32, button.Bounds.Width);
                 Assert.Equal(icon, Assert.IsType<PackIconControl>(button.Content).Kind);
                 Assert.Equal(label, ReadName(button));
                 Assert.Equal(label, ToolTip.GetTip(button));
@@ -140,8 +142,19 @@ public sealed class OptionsListAccessibilityTests
                 Assert.Equal(command.CanExecute(null), button.IsEffectivelyEnabled);
             }
 
+            var remove = Assert.Single(buttons, button => button.Command == toolbar.RemoveCommand);
+            var removeLabel = LocalizationService.Current.Get(UiKeys.RemoveToolbarButton);
+            Assert.Equal(32, remove.Bounds.Width);
+            var removeIcon = Assert.IsType<Panel>(remove.Content);
+            var removeDash = Assert.Single(removeIcon.Children.OfType<Rectangle>());
+            Assert.True(removeDash.Bounds.Width > removeDash.Bounds.Height, "the remove icon should render as a flat dash");
+            Assert.Equal(removeLabel, ReadName(remove));
+            Assert.Equal(removeLabel, ToolTip.GetTip(remove));
+            Assert.True(ToolTip.GetShowOnDisabled(remove));
+
             var add = Assert.Single(buttons, button => button.Command == toolbar.AddCommand);
             Assert.False(add.IsEffectivelyEnabled);
+            Assert.False(remove.IsEffectivelyEnabled);
             toolbar.SelectedCommand = toolbar.AvailableCommands[0];
             Assert.True(add.IsEffectivelyEnabled);
             Assert.True(add.Focus());
@@ -150,13 +163,7 @@ public sealed class OptionsListAccessibilityTests
             Assert.Equal("Find", Assert.Single(toolbar.SelectedItems).Label);
             Dispatcher.UIThread.RunJobs();
 
-            var row = FindRow(window, "ToolbarLayoutList", 0);
-            var remove = Assert.Single(row.GetVisualDescendants().OfType<Button>(),
-                button => button.Command == toolbar.RemoveCommand);
-            var removeLabel = LocalizationService.Current.Get(UiKeys.RemoveToolbarButton);
-            Assert.Equal(PackIconLucideKind.Trash2, Assert.IsType<PackIconControl>(remove.Content).Kind);
-            Assert.Equal(removeLabel, ReadName(remove));
-            Assert.Equal(removeLabel, ToolTip.GetTip(remove));
+            Assert.True(remove.IsEffectivelyEnabled);
             Assert.True(remove.Focus());
             window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
             window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");

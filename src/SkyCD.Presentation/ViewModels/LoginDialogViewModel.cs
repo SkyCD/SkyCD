@@ -1,31 +1,26 @@
 using System;
 using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Scanning;
+using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.UI.Localization;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Presentation.ViewModels;
 
-public partial class LoginDialogViewModel : ObservableObject
+public partial class LoginDialogViewModel : ObservableObject, IRemoteConnectionTlsSettings, IRemoteConnectionEndpoint
 {
-    private readonly SftpHostKeyService? hostKeyOverride;
     private IRemoteCatalogConnector? provider;
-    private SftpHostKeyService? HostKeys => hostKeyOverride ?? (provider as ISftpHostKeyProvider)?.HostKeys;
     private RemoteLocation? location;
-    private SftpHostKeyInfo? presentedHostKey;
 
     public LoginDialogViewModel() : this(DefaultConnector())
     {
     }
 
-    internal LoginDialogViewModel(IRemoteCatalogConnector? provider, SftpHostKeyService? hostKeys = null)
+    internal LoginDialogViewModel(IRemoteCatalogConnector? provider)
     {
         this.provider = provider;
-        hostKeyOverride = hostKeys;
         TlsModeIndex = (int)(provider?.DefaultTlsMode ?? RemoteTlsMode.Off);
     }
 
@@ -56,7 +51,7 @@ public partial class LoginDialogViewModel : ObservableObject
 
     public bool IsAnonymousAvailable => IsFtp || IsWebDav;
 
-    public bool IsHostKeyTrustAvailable => CanTrustHostKey();
+    public string Host => location?.Host ?? string.Empty;
 
     public bool IsKeyAuthentication => IsSftp && AuthMethodIndex == 1;
 
@@ -106,7 +101,7 @@ public partial class LoginDialogViewModel : ObservableObject
                 return string.Empty;
             }
 
-            var address = new UriBuilder(location.Scheme, location.Host, Port, RemoteLocation.EscapePath(location.Path)).Uri.GetComponents(
+            var address = new UriBuilder(location.Scheme, location.Host, Port, RemoteLocationParser.EscapePath(location.Path)).Uri.GetComponents(
                 UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.UriEscaped);
             return TlsMode == provider.DefaultTlsMode
                 ? address
@@ -139,36 +134,22 @@ public partial class LoginDialogViewModel : ObservableObject
 
     [ObservableProperty] private int port = 21;
 
-    [ObservableProperty] private string hostKeyStatus = string.Empty;
-
-    [ObservableProperty] private string? hostKeyFingerprint;
-
-    [ObservableProperty] private bool hostKeyIsTrusted;
-
-    [ObservableProperty] private string hostKeyTrustButtonLabel = string.Empty;
-
     public static LoginDialogViewModel FromAddress(
         string? address,
-        RemoteCatalogProviderRegistry? registry = null,
-        SftpHostKeyService? hostKeys = null)
+        RemoteCatalogProviderRegistry? registry = null)
     {
         registry ??= RemoteCatalogProviderRegistry.Default;
-        var location = RemoteLocation.Parse(address, registry);
-        var viewModel = new LoginDialogViewModel(registry.Get(location.Scheme), hostKeys)
+        var location = RemoteLocationParser.Parse(address, registry);
+        var viewModel = new LoginDialogViewModel(registry.Get(location.Scheme))
         {
             location = location,
             Port = location.Port,
             TlsModeIndex = (int)location.TlsMode,
         };
-        if (RemoteLocation.TryReadUserInfo(address, out var username, out var password))
+        if (RemoteLocationParser.TryReadUserInfo(address, out var username, out var password))
         {
             viewModel.Username = username;
             viewModel.Password = password;
-        }
-
-        if (viewModel.IsSftp)
-        {
-            viewModel.RefreshHostKeyState();
         }
 
         return viewModel;
@@ -196,123 +177,15 @@ public partial class LoginDialogViewModel : ObservableObject
 
     internal void SetLocation(RemoteLocation? value)
     {
-        var endpointChanged = location?.Host != value?.Host || location?.Port != value?.Port;
         location = value;
         Port = value?.Port ?? provider?.DefaultPort ?? 0;
-        if (endpointChanged)
-        {
-            presentedHostKey = null;
-            HostKeyFingerprint = null;
-            SetHostKeyState(SftpHostKeyState.Unknown);
-            if (IsSftp && value is not null)
-            {
-                RefreshHostKeyState();
-            }
-        }
+        OnPropertyChanged(nameof(Host));
     }
 
     [RelayCommand(CanExecute = nameof(CanConfirm))]
     private void Confirm()
     {
         DialogAccepted = true;
-    }
-
-    private bool CanCheckHostKey() => IsSftp && HostKeys is not null && location is not null && Port is >= 1 and <= 65535;
-
-    [RelayCommand(CanExecute = nameof(CanCheckHostKey))]
-    private async Task CheckHostKeyAsync()
-    {
-        if (!CanCheckHostKey() || location is null || HostKeys is not { } hostKeys)
-        {
-            return;
-        }
-
-        var host = location.Host;
-        var port = Port;
-        HostKeyStatus = LocalizationService.Current.Format(TextKeys.HostKeyChecking, host);
-        HostKeyFingerprint = null;
-        presentedHostKey = null;
-        NotifyHostKeyChanged();
-
-        try
-        {
-            var presented = await Task.Run(() => hostKeys.FetchHostKey(host, port, CancellationToken.None));
-            if (location?.Host != host || Port != port)
-            {
-                return;
-            }
-
-            presentedHostKey = presented;
-            HostKeyFingerprint = presented.Fingerprint;
-            SetHostKeyState(hostKeys.Evaluate(host, port, presented.Fingerprint));
-        }
-        catch (Exception ex)
-        {
-            if (location?.Host != host || Port != port)
-            {
-                return;
-            }
-
-            HostKeyIsTrusted = false;
-            HostKeyTrustButtonLabel = LocalizationService.Current.Get(UiKeys.TrustHostKey);
-            HostKeyStatus = LocalizationService.Current.Format(
-                TextKeys.HostKeyCheckFailed, host, SecretSanitizer.Sanitize(ex.Message));
-            NotifyHostKeyChanged();
-        }
-    }
-
-    [RelayCommand(CanExecute = nameof(CanTrustHostKey))]
-    private void TrustHostKey()
-    {
-        if (location is null || presentedHostKey is null || HostKeys is not { } hostKeys)
-        {
-            return;
-        }
-
-        hostKeys.Trust(location.Host, Port, presentedHostKey);
-        SetHostKeyState(SftpHostKeyState.Trusted);
-    }
-
-    private bool CanTrustHostKey() => presentedHostKey is not null && !HostKeyIsTrusted;
-
-    private void RefreshHostKeyState()
-    {
-        if (location is null)
-        {
-            return;
-        }
-
-        var record = HostKeys?.Find(location.Host, Port);
-        if (record is null)
-        {
-            HostKeyFingerprint = null;
-            SetHostKeyState(SftpHostKeyState.Unknown);
-            return;
-        }
-
-        HostKeyFingerprint = record.Fingerprint;
-        SetHostKeyState(SftpHostKeyState.Trusted);
-    }
-
-    private void SetHostKeyState(SftpHostKeyState state)
-    {
-        HostKeyIsTrusted = state == SftpHostKeyState.Trusted;
-        HostKeyStatus = state switch
-        {
-            SftpHostKeyState.Trusted => LocalizationService.Current.Get(TextKeys.HostKeyStatusTrusted),
-            SftpHostKeyState.Changed => LocalizationService.Current.Get(TextKeys.HostKeyStatusChanged),
-            _ => LocalizationService.Current.Get(TextKeys.HostKeyStatusUnknown),
-        };
-        HostKeyTrustButtonLabel = LocalizationService.Current.Get(
-            state == SftpHostKeyState.Changed ? UiKeys.ReplaceHostKey : UiKeys.TrustHostKey);
-        NotifyHostKeyChanged();
-    }
-
-    private void NotifyHostKeyChanged()
-    {
-        TrustHostKeyCommand.NotifyCanExecuteChanged();
-        CheckHostKeyCommand.NotifyCanExecuteChanged();
-        OnPropertyChanged(nameof(IsHostKeyTrustAvailable));
     }
 
     partial void OnUsernameChanged(string value)
@@ -358,15 +231,5 @@ public partial class LoginDialogViewModel : ObservableObject
     partial void OnKeyFilePassphraseChanged(string value)
     {
         ConfirmCommand.NotifyCanExecuteChanged();
-    }
-
-    partial void OnPortChanged(int value)
-    {
-        presentedHostKey = null;
-        HostKeyFingerprint = null;
-        if (IsSftp)
-        {
-            RefreshHostKeyState();
-        }
     }
 }

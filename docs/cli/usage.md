@@ -1,7 +1,20 @@
 # SkyCD CLI Usage
 
-SkyCD can run in headless CLI mode when command-line switches are provided.
-Running with no CLI arguments keeps desktop startup unchanged.
+Supply a command to use the CLI or launch without arguments to start the desktop app.
+On Windows, the same `SkyCD.App.exe` handles both. To make the shell wait for a
+command to finish, run one of these examples from the app directory.
+
+```powershell
+.\SkyCD.App.exe --help | Out-Default
+```
+
+```batch
+start "" /b /wait "SkyCD.App.exe" /?
+```
+
+The help aliases `/?` and `/h` are equivalent to `--help`. If you are running
+a framework-dependent build and have .NET on your PATH, you can also run
+`dotnet SkyCD.App.dll /?` from either shell.
 
 ## Commands
 
@@ -13,6 +26,16 @@ skycd plugins list [--json]
 skycd --help
 skycd --version
 ```
+
+## Logging
+
+Add `--log-level 5` when launching the desktop app for detailed logging,
+or add the option to a command such as `skycd --log-level Warning plugins list --json`.
+Higher numbers show more messages. The levels are `0` (None), `1` (Critical),
+`2` (Error), `3` (Warning), `4` (Information, the default), `5` (Debug), and
+`6` (Trace).
+You can also use the level names, which are case-insensitive. The option controls
+the app's platform logger and leaves CLI output on its normal streams.
 
 ## Output Conventions
 

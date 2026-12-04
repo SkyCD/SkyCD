@@ -10,8 +10,8 @@ using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.FileFormat.Access.Export;
 using SkyCD.Plugin.FileFormat.Html.Export;
-using SkyCD.Plugin.FileFormat.Csv;
-using SkyCD.Plugin.FileFormat.Json;
+using SkyCD.Plugin.FileFormat.Csv.Export;
+using SkyCD.Plugin.FileFormat.Json.Export;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.FileFormat.Markdown.Export;
 using SkyCD.Plugin.FileFormat.PlainText.Export;
@@ -30,7 +30,7 @@ public sealed class ExportFormatTests
     [Theory]
     [InlineData(null)]
     [InlineData("skycd-csv")]
-    public async Task SaveCsv_WritesCatalogThatCanBeReopened(string? selectedFormatId)
+    public async Task CsvCatalog_IsExportOnly(string? selectedFormatId)
     {
         var catalog = new CsvCatalogPlugin();
         var manager = new FileFormatManager([new CsvListExportPlugin(), catalog]);
@@ -38,16 +38,19 @@ public sealed class ExportFormatTests
         using var workspace = new TestWorkspace();
         var path = workspace.GetPath("catalog.csv");
 
-        Assert.True(await service.SaveAsync(path, BuildDocuments(), [], confirmLoss: null,
-            selectedFormatId: selectedFormatId));
+        Assert.DoesNotContain(manager.GetOpenFormats(), format => format.FormatId == "skycd-csv");
+        await Assert.ThrowsAsync<UnsupportedFileFormatException>(() =>
+            service.SaveAsync(path, BuildDocuments(), [], confirmLoss: null, selectedFormatId: selectedFormatId));
+        Assert.False(File.Exists(path));
+
+        await service.ExportAsync(path, "skycd-csv", BuildDocuments(), []);
+        Assert.StartsWith("NodeId,ParentId,Kind,Name,SizeBytes", await File.ReadAllTextAsync(path));
         await using var source = File.OpenRead(path);
-        var result = await catalog.ReadAsync(new FileFormatReadRequest
+        await Assert.ThrowsAsync<FileFormatNotReadableException>(() => manager.ReadAsync(new FileFormatReadRequest
         {
             FormatId = "skycd-csv",
             Source = source
-        });
-
-        Assert.True(result.Success, result.Error);
+        }));
     }
 
     [Fact]
@@ -59,8 +62,8 @@ public sealed class ExportFormatTests
 
         var filters = manager.GetExportFilters(out var exports);
 
-        Assert.Equal(["skycd-html", "skycd-md"], exports.Select(format => format.FormatId));
-        Assert.Equal(["*.html", "*.md"], filters.Select(filter => filter.Patterns![0]));
+        Assert.Equal(["skycd-html", "skycd-json", "skycd-md"], exports.Select(format => format.FormatId));
+        Assert.Equal(["*.html", "*.json", "*.md"], filters.Select(filter => filter.Patterns![0]));
         Assert.Contains(manager.GetSaveFormats(), format => format.FormatId == "legacy-scd-binary");
     }
 

@@ -39,6 +39,32 @@ public sealed class PluginLoadContext : AssemblyLoadContext
         "Avalonia.Controls",
         "Avalonia.Markup",
         "Avalonia.Markup.Xaml",
+        // Mapsui leases the host renderer through Avalonia.Skia's ISkiaSharpApiLeaseFeature. A second
+        // copy would define a different feature type, so TryGetFeature returns null and the map stays blank.
+        "Avalonia.Skia",
+        "SkiaSharp",
+        "HarfBuzzSharp",
+        // Icon controls are styled by the host PackIconControl control theme in App.axaml.
+        // Sharing them keeps plugin views on the host type and theme instead of the packaged
+        // theme, which targets an older Avalonia binding API.
+        "IconPacks.Avalonia",
+        "IconPacks.Avalonia.Core",
+        "IconPacks.Avalonia.Lucide",
+        // The country flag artwork is drawn by SvgImage, whose Svg.Controls.Skia.Avalonia copy asks
+        // the renderer for Avalonia.Skia's ISkiaSharpApiLeaseFeature. A private Avalonia.Skia would
+        // make that feature lookup miss and draw nothing, so the whole SVG/Skia stack comes from the
+        // host. Mapsui renders through the same shared Svg.Skia and SkiaSharp.
+        "Avalonia.Skia",
+        "Flags.Icons",
+        "Flags.Icons.Avalonia",
+        "Svg.Controls.Skia.Avalonia",
+        "Svg.Skia",
+        "Svg.Custom",
+        "Svg.Model",
+        "Svg.Animation",
+        "Svg.SceneGraph",
+        "SkiaSharp",
+        "HarfBuzzSharp",
     };
 
     private AssemblyDependencyResolver? resolver;

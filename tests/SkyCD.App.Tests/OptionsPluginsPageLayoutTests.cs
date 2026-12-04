@@ -59,11 +59,62 @@ public sealed class OptionsPluginsPageLayoutTests
             element => (string?)element.Attribute("Text") == "{Binding MarketplacePluginsHeader}");
         Assert.Contains(page.Descendants(),
             element => (string?)element.Attribute("Content") == "{Binding MarketplaceSectionToggleText}");
-        Assert.Contains(page.Descendants(),
-            element => element.Name.LocalName == "ProgressBar" &&
-                       (string?)element.Attribute("IsVisible") == "{Binding IsMarketplaceLoading}");
+
+        // Issue #2418 moved plugin busy states onto the compact spinner, so the page keeps no progress bar.
+        Assert.DoesNotMatch("ProgressBar", page.ToString());
         Assert.Contains(page.Descendants(),
             element => (string?)element.Attribute("IsVisible") == "{Binding ShowMarketplacePaneEmptyState}");
+    }
+
+    [Fact]
+    public void PluginsPage_ShowsACompactSpinnerOnEachListWhileThatListLoads()
+    {
+        var page = GetPluginsPage();
+
+        var loadingFlags = new[] { "IsPluginPathScanning", "IsMarketplaceLoading" };
+        foreach (var loadingFlag in loadingFlags)
+        {
+            var busy = Assert.Single(page.Descendants().OfType<XElement>(),
+                element => element.Name.LocalName == "StackPanel" &&
+                           (string?)element.Attribute("IsVisible") == $"{{Binding {loadingFlag}}}");
+
+            Assert.Equal("Horizontal", (string?)busy.Attribute("Orientation"));
+            Assert.Equal("Polite", (string?)busy.Attribute("AutomationProperties.LiveSetting"));
+            Assert.Equal("{DynamicResource SkySpaceXs}", (string?)busy.Attribute("Spacing"));
+
+            // Issue #2493: each busy status owns its list area, centered 8 units below the top edge.
+            Assert.Equal("{DynamicResource SkyGapTopSm}", (string?)busy.Attribute("Margin"));
+            Assert.Equal("Center", (string?)busy.Attribute("HorizontalAlignment"));
+
+            var spinner = Assert.Single(busy.Elements(), element => element.Name.LocalName == "PathIcon");
+            Assert.Equal("spinner", (string?)spinner.Attribute("Classes"));
+            Assert.Equal("{DynamicResource ThemeAccentBrush}", (string?)spinner.Attribute("Foreground"));
+
+            var status = Assert.Single(busy.Elements(), element => element.Name.LocalName == "TextBlock");
+            Assert.Equal("caption", (string?)status.Attribute("Classes"));
+            Assert.Equal("Wrap", (string?)status.Attribute("TextWrapping"));
+        }
+
+        // Each section names the work it is waiting for instead of sharing one generic sentence.
+        Assert.Contains(page.Descendants(),
+            element => (string?)element.Attribute("Text") ==
+                       "{i18n:Translate {x:Static i18n:UiKeys.PluginScanInProgress}}");
+        Assert.Contains(page.Descendants(),
+            element => (string?)element.Attribute("Text") ==
+                       "{i18n:Translate {x:Static i18n:UiKeys.PluginMarketplaceListLoading}}");
+    }
+
+    [Fact]
+    public void PluginsPage_ReportsAFailedScanInsteadOfBlamingTheFilter()
+    {
+        var page = GetPluginsPage();
+
+        var failure = Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute("Text") == "{i18n:Translate {x:Static i18n:UiKeys.PluginScanFailed}}");
+
+        Assert.Equal("{Binding PluginScanFailed}", (string?)failure.Attribute("IsVisible"));
+        Assert.Equal("{DynamicResource SkyErrorForeground}", (string?)failure.Attribute("Foreground"));
+        Assert.Equal("False", (string?)failure.Attribute("IsHitTestVisible"));
     }
 
     [Fact]

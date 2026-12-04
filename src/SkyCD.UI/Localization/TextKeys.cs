@@ -169,6 +169,9 @@ public static class TextKeys
     public const string ExportedCatalogTo = "core.text.ExportedCatalogTo";
     public const string FailedToExportCatalog = "core.text.FailedToExportCatalog";
     public const string FailedToExportCatalogAccessDenied = "core.text.FailedToExportCatalogAccessDenied";
+    public const string FailedToExportCatalogWriteDetails = "core.text.FailedToExportCatalogWriteDetails";
+    public const string FailedToExportCatalogStagingDetails = "core.text.FailedToExportCatalogStagingDetails";
+    public const string FailedToExportCatalogLowIntegrity = "core.text.FailedToExportCatalogLowIntegrity";
     public const string FailedToExportCatalogNoExportFormatCheckPluginSettings = "core.text.FailedToExportCatalogNoExportFormatCheckPluginSettings";
     public const string ReadingDirectoryFromRemoteServer = "core.text.ReadingDirectoryFromRemoteServer";
     public const string ReadingSourceFolder = "core.text.ReadingSourceFolder";
@@ -237,11 +240,6 @@ public static class TextKeys
     public const string FtpListingNotSupported = "core.text.FtpListingNotSupported";
     public const string RemoteHostKeyUnknown = "core.text.RemoteHostKeyUnknown";
     public const string RemoteHostKeyChanged = "core.text.RemoteHostKeyChanged";
-    public const string HostKeyChecking = "core.text.HostKeyChecking";
-    public const string HostKeyCheckFailed = "core.text.HostKeyCheckFailed";
-    public const string HostKeyStatusUnknown = "core.text.HostKeyStatusUnknown";
-    public const string HostKeyStatusTrusted = "core.text.HostKeyStatusTrusted";
-    public const string HostKeyStatusChanged = "core.text.HostKeyStatusChanged";
     public const string RemoteCertificateValidationFailed = "core.text.RemoteCertificateValidationFailed";
     public const string RemoteTlsHandshakeFailed = "core.text.RemoteTlsHandshakeFailed";
     public const string RemoteTlsUpgradeRejected = "core.text.RemoteTlsUpgradeRejected";
@@ -307,6 +305,7 @@ public static class TextKeys
     public const string PluginInstallRetryWaiting = "core.text.PluginInstallRetryWaiting";
     public const string PluginInstallRetrying = "core.text.PluginInstallRetrying";
     public const string PluginInstallQueued = "core.text.PluginInstallQueued";
+    public const string PluginInstallQueueSummary = "core.text.PluginInstallQueueSummary";
     public const string PluginDownloading = "core.text.PluginDownloading";
     public const string PluginRestartRequired = "core.text.PluginRestartRequired";
     public const string PluginIncompatible = "core.text.PluginIncompatible";

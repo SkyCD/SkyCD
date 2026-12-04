@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -22,7 +23,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
-using SkyCD.Plugin.FileFormat.Json;
+using SkyCD.Plugin.FileFormat.Json.Export;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
@@ -53,7 +54,6 @@ public sealed class CatalogImportTests
     }
 
     [Theory]
-    [InlineData("skycd-json", ".json")]
     [InlineData("legacy-ascd", ".ascd")]
     public async Task StructuredSplitReopensWhitespaceOnlyFolderAndFileIntoFreshCatalog(
         string formatId, string extension)
@@ -181,12 +181,11 @@ public sealed class CatalogImportTests
         });
         Assert.True(write.Success, write.Error);
         converted.Position = 0;
-        var read = await json.ReadAsync(new FileFormatReadRequest { FormatId = "skycd-json", Source = converted });
-        Assert.True(read.Success, read.Error);
+        var payload = await CatalogImportTests.ReadExportedJsonPayloadAsync(converted);
 
         Assert.Equal(
             Extract(legacy.Payload!).Select(entry => (entry.Id, entry.ParentId, entry.Name, entry.Type, entry.Size)),
-            Extract(read.Payload!).Select(entry => (entry.Id, entry.ParentId, entry.Name, entry.Type, entry.Size)));
+            Extract(payload).Select(entry => (entry.Id, entry.ParentId, entry.Name, entry.Type, entry.Size)));
     }
 
     [Fact]
@@ -307,7 +306,7 @@ public sealed class CatalogImportTests
 
     internal static IReadOnlyList<CatalogDocument> Extract(object payload)
     {
-        var method = typeof(MainWindow).GetMethod("ExtractCatalogEntries", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var method = typeof(CatalogImport).GetMethod("ExtractCatalogEntries", BindingFlags.NonPublic | BindingFlags.Static)!;
         return Assert.IsAssignableFrom<IReadOnlyList<CatalogDocument>>(method.Invoke(null, [payload]));
     }
 
@@ -399,5 +398,10 @@ public sealed class CatalogImportTests
         if (documents.Any(entry => entry.ParentId is null && entry.Type != CatalogDocumentType.File))
             Assert.NotEmpty(vm.TreeNodes);
         verify?.Invoke(vm);
+    }
+    internal static async Task<JsonElement> ReadExportedJsonPayloadAsync(Stream source)
+    {
+        using var document = await JsonDocument.ParseAsync(source);
+        return document.RootElement.GetProperty("payload").Clone();
     }
 }

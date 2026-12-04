@@ -13,6 +13,7 @@ using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.UI.Controls.Preview;
 using SkyCD.UI.Localization;
@@ -26,10 +27,10 @@ public partial class BrowserItemsView : UserControl
     private static readonly FuncValueConverter<object?, IBrush> BrushFromStringConverter =
         new(value => Color.TryParse(value?.ToString(), out var color) ? new SolidColorBrush(color) : Brushes.White);
 
+    private readonly SelectionSyncGuard selectionSync = new();
     private readonly DetailsListView? detailsListView;
     private readonly ListBox? listModeListBox;
     private readonly ListBox? iconGridListBox;
-    private bool isUpdatingSelection;
 
     public static readonly StyledProperty<IEnumerable?> ItemsSourceProperty =
         AvaloniaProperty.Register<BrowserItemsView, IEnumerable?>(nameof(ItemsSource));
@@ -154,29 +155,18 @@ public partial class BrowserItemsView : UserControl
         detailsListView.ContextRequested += (_, e) => ContextRequested?.Invoke(this, e);
         detailsListView.PropertyChanged += (_, e) =>
         {
-            if (isUpdatingSelection)
+            if (ViewMode != BrowserViewMode.Details)
             {
                 return;
             }
 
-            if (ViewMode == BrowserViewMode.Details)
+            if (e.Property == DetailsListView.SelectedItemProperty)
             {
-                isUpdatingSelection = true;
-                try
-                {
-                    if (e.Property == DetailsListView.SelectedItemProperty)
-                    {
-                        SelectedItem = detailsListView.SelectedItem;
-                    }
-                    else if (e.Property == DetailsListView.SelectedItemsProperty)
-                    {
-                        SelectedItems = detailsListView.SelectedItems;
-                    }
-                }
-                finally
-                {
-                    isUpdatingSelection = false;
-                }
+                selectionSync.TryRun(() => SelectedItem = detailsListView.SelectedItem);
+            }
+            else if (e.Property == DetailsListView.SelectedItemsProperty)
+            {
+                selectionSync.TryRun(() => SelectedItems = detailsListView.SelectedItems);
             }
         };
 
@@ -184,23 +174,9 @@ public partial class BrowserItemsView : UserControl
         listModeListBox.ContextRequested += (_, e) => ContextRequested?.Invoke(this, e);
         listModeListBox.SelectionChanged += (_, _) =>
         {
-            if (isUpdatingSelection)
-            {
-                return;
-            }
-
             if (ViewMode == BrowserViewMode.List)
             {
-                isUpdatingSelection = true;
-                try
-                {
-                    SelectedItem = listModeListBox.SelectedItem;
-                    SelectedItems = listModeListBox.SelectedItems?.Cast<object>().ToList();
-                }
-                finally
-                {
-                    isUpdatingSelection = false;
-                }
+                selectionSync.TryRun(() => PublishSelection(listModeListBox));
             }
         };
 
@@ -208,23 +184,9 @@ public partial class BrowserItemsView : UserControl
         iconGridListBox.ContextRequested += (_, e) => ContextRequested?.Invoke(this, e);
         iconGridListBox.SelectionChanged += (_, _) =>
         {
-            if (isUpdatingSelection)
-            {
-                return;
-            }
-
             if (ViewMode is BrowserViewMode.Tiles or BrowserViewMode.SmallIcons or BrowserViewMode.LargeIcons)
             {
-                isUpdatingSelection = true;
-                try
-                {
-                    SelectedItem = iconGridListBox.SelectedItem;
-                    SelectedItems = iconGridListBox.SelectedItems?.Cast<object>().ToList();
-                }
-                finally
-                {
-                    isUpdatingSelection = false;
-                }
+                selectionSync.TryRun(() => PublishSelection(iconGridListBox));
             }
         };
 
@@ -349,43 +311,20 @@ public partial class BrowserItemsView : UserControl
         {
             UpdateViewMode();
         }
-        else if (change.Property == SelectedItemProperty)
+        else if (change.Property == SelectedItemProperty || change.Property == SelectedItemsProperty)
         {
-            if (!isUpdatingSelection)
+            var active = GetActiveControl();
+            if (active is not null)
             {
-                var active = GetActiveControl();
-                if (active is not null)
+                var revealSelectedItem = change.Property == SelectedItemProperty;
+                selectionSync.TryRun(() =>
                 {
-                    isUpdatingSelection = true;
-                    try
+                    SyncSelectionToControl(active, SelectedItem, SelectedItems);
+                    if (revealSelectedItem)
                     {
-                        SyncSelectionToControl(active, SelectedItem, SelectedItems);
-                        RevealSelectedItem(active, SelectedItem);
+                        RevealChangedSelection(active, SelectedItem);
                     }
-                    finally
-                    {
-                        isUpdatingSelection = false;
-                    }
-                }
-            }
-        }
-        else if (change.Property == SelectedItemsProperty)
-        {
-            if (!isUpdatingSelection)
-            {
-                var active = GetActiveControl();
-                if (active is not null)
-                {
-                    isUpdatingSelection = true;
-                    try
-                    {
-                        SyncSelectionToControl(active, SelectedItem, SelectedItems);
-                    }
-                    finally
-                    {
-                        isUpdatingSelection = false;
-                    }
-                }
+                });
             }
         }
         else if (change.Property == IconConverterProperty || change.Property == StatusIconConverterProperty || change.Property == DetailsColumnsProperty ||
@@ -435,7 +374,7 @@ public partial class BrowserItemsView : UserControl
         };
     }
 
-    private void SyncSelectionToControl(Control? control, object? selectedItem, IList? selectedItems)
+    private static void SyncSelectionToControl(Control? control, object? selectedItem, IList? selectedItems)
     {
         if (control is null)
         {
@@ -447,7 +386,7 @@ public partial class BrowserItemsView : UserControl
             var inner = details.FindControl<ListBox>("InnerListBox");
             if (inner is not null)
             {
-                ApplySelectionToListBox(inner, selectedItem, selectedItems);
+                ListBoxSelectionSynchronization.Apply(inner, selectedItem, selectedItems);
             }
 
             details.SelectedItem = selectedItem;
@@ -455,52 +394,36 @@ public partial class BrowserItemsView : UserControl
         }
         else if (control is ListBox listBox)
         {
-            ApplySelectionToListBox(listBox, selectedItem, selectedItems);
+            ListBoxSelectionSynchronization.Apply(listBox, selectedItem, selectedItems);
         }
     }
 
-    private static void ApplySelectionToListBox(ListBox listBox, object? selectedItem, IList? selectedItems)
+    private void PublishSelection(ListBox listBox)
     {
-        if (selectedItems is { Count: > 0 } && listBox.Selection is not null)
-        {
-            var currentSelection = listBox.SelectedItems?.Cast<object>().ToHashSet();
-            var newSelection = selectedItems.Cast<object>().Where(static x => x != null).ToHashSet();
-            if (currentSelection != null && currentSelection.SetEquals(newSelection))
-            {
-                return;
-            }
+        var (selectedItem, selectedItems) = ListBoxSelectionSynchronization.Read(listBox);
+        SelectedItem = selectedItem;
+        SelectedItems = selectedItems;
+    }
 
-            listBox.Selection.Clear();
-            var items = listBox.ItemsSource?.Cast<object>().ToList();
-            if (items is not null)
-            {
-                foreach (var sel in selectedItems)
-                {
-                    if (sel is null)
-                    {
-                        continue;
-                    }
+    private void RevealChangedSelection(Control control, object? item)
+    {
+        if (control is not DetailsListView details || item is null)
+        {
+            RevealSelectedItem(control, item);
+            return;
+        }
 
-                    var idx = items.IndexOf(sel);
-                    if (idx >= 0)
-                    {
-                        listBox.Selection.Select(idx);
-                    }
-                }
-            }
-        }
-        else if (selectedItems is { Count: 0 })
+        // Realize the new rows before asking Avalonia to scroll to one. ScrollIntoView
+        // can otherwise anchor the virtualizing panel to a temporary row's bounds.
+        var source = ItemsSource;
+        Dispatcher.UIThread.Post(() =>
         {
-            listBox.Selection?.Clear();
-            listBox.SelectedItem = null;
-        }
-        else
-        {
-            if (!Equals(listBox.SelectedItem, selectedItem))
+            if (ReferenceEquals(source, ItemsSource) && ReferenceEquals(item, SelectedItem) &&
+                ReferenceEquals(control, GetActiveControl()))
             {
-                listBox.SelectedItem = selectedItem;
+                details.ScrollIntoView(item);
             }
-        }
+        }, DispatcherPriority.Loaded);
     }
 
     private static void RevealSelectedItem(Control? control, object? item)
@@ -541,15 +464,7 @@ public partial class BrowserItemsView : UserControl
         var activeControl = GetActiveControl();
         if (activeControl is not null)
         {
-            isUpdatingSelection = true;
-            try
-            {
-                SyncSelectionToControl(activeControl, currentItem, currentItems);
-            }
-            finally
-            {
-                isUpdatingSelection = false;
-            }
+            selectionSync.TryRun(() => SyncSelectionToControl(activeControl, currentItem, currentItems));
 
             SelectedItem = currentItem;
             SelectedItems = currentItems;

@@ -37,6 +37,7 @@ using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.Versioning;
 using SkyCD.Presentation.Sources;
 using SkyCD.Presentation.Catalog;
+using SkyCD.Presentation.Storage;
 using SkyCD.Presentation.Descriptions;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Scanning;
@@ -51,6 +52,7 @@ using SkyCD.Plugin.InternetSource.Magix;
 using SkyCD.Plugin.InternetSource.WebDav;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.UI.Localization;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.App;
 
@@ -87,6 +89,7 @@ public partial class App : Avalonia.Application
                     options.PluginRepositorySources);
                 lastOpenedCatalogPath = options.LastOpenedCatalogPath;
                 LocalizationService.Current.SetLanguage(options.Language);
+                RemoteCatalogMessages.Provider = new LocalizationRemoteCatalogMessageProvider();
                 StatusIconCatalog.RegisterKeys(StatusIconResolver.GetAllKeys());
                 InitializePlugins(appServiceProvider.Resolve<RepositoryManager>());
                 InitializeDefaultStatuses(appServiceProvider.Resolve<RepositoryManager>());
@@ -127,6 +130,7 @@ public partial class App : Avalonia.Application
             catch (Exception exception) when (DatabaseRecoveryWindow.IsDatabaseFailure(
                                                    exception, databaseInitializationIsActive))
             {
+                Program.LogDesktopFailure(LogLevel.Error, "database startup", exception);
                 try { appServiceProvider?.Resolve<DatabaseManager>().GetDatabase().Dispose(); }
                 catch (Exception) { /* The database may never have opened. */ }
                 desktop.ShutdownMode = ShutdownMode.OnLastWindowClose;
@@ -134,6 +138,7 @@ public partial class App : Avalonia.Application
             }
             catch (Exception exception)
             {
+                Program.LogDesktopFailure(LogLevel.Error, "desktop startup", exception);
                 try { appServiceProvider?.Dispose(); }
                 catch (Exception) { /* Startup failed; cleanup must not hide the visible error. */ }
                 desktop.ShutdownMode = ShutdownMode.OnLastWindowClose;
@@ -216,7 +221,8 @@ public partial class App : Avalonia.Application
         pluginManager.RegisterBundledAssembly(typeof(WebDavInternetSource).Assembly);
         pluginManager.RegisterBundledAssembly(typeof(MagixAccountSession).Assembly);
         pluginManager.PluginsChanged += (_, _) => RemoteCatalogProviderRegistry.SetEnabledProviders(
-            pluginManager.GetCapabilities<IRemoteCatalogConnectorProvider>());
+            pluginManager.GetCapabilities<IRemoteCatalogConnectorProvider>(),
+            pluginManager.GetCapabilities<IRemoteConnectionUiCapability>());
         var translations = appServiceProvider!.Resolve<PluginTranslationRegistry>();
         // Options can show a plugin as soon as it is enabled in the draft, before the runtime activates it.
         pluginManager.PluginsChanged += (_, _) => translations.Refresh(pluginManager.AvailablePlugins);
@@ -270,8 +276,15 @@ public partial class App : Avalonia.Application
         var locationApi = appServiceProvider.Resolve<LocationApiAdapter>();
         var catalogProvider = (ICatalogRepositoryProvider)appServiceProvider.Resolve<OpenCatalogState>();
         var storageFactory = appServiceProvider.Resolve<PluginStorageApiFactory>();
+        var appStorageFactory = appServiceProvider.Resolve<AppPluginStorageApiFactory>();
         var dialogApi = new AvaloniaHostDialogApi(() =>
-            (Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow);
+        {
+            // Prefer the window opened last so a dialog started from Options nests over it, not the
+            // disabled main window underneath.
+            var lifetime = Avalonia.Application.Current?.ApplicationLifetime
+                as IClassicDesktopStyleApplicationLifetime;
+            return lifetime?.Windows.LastOrDefault(window => window.IsVisible) ?? lifetime?.MainWindow;
+        });
         var entryFactsApi = appServiceProvider.Resolve<DescriptionEntryFactsApi>();
         var mimeTypes = appServiceProvider.Resolve<MimeTypeRegistry>();
         var options = (AppOptionsDocumentRepository)appServiceProvider.Resolve<RepositoryManager>().For<AppOptionsDocument>();
@@ -323,6 +336,12 @@ public partial class App : Avalonia.Application
             {
                 try { consumer.InitializeStorage(storageFactory.ForPlugin(plugin.Id)); }
                 catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "catalog", exception); }
+            }
+
+            foreach (var consumer in plugin.Capabilities.OfType<IPluginAppStorageConsumer>())
+            {
+                try { consumer.InitializeAppStorage(appStorageFactory.ForPlugin(plugin.Id)); }
+                catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "storage", exception); }
             }
 
             foreach (var consumer in plugin.Capabilities.OfType<IHostDialogConsumer>())
@@ -430,6 +449,7 @@ public partial class App : Avalonia.Application
             registrator.Register<MimeTypeRegistry>(Reuse.Singleton);
             registrator.Register<LocationApiAdapter>(Reuse.Singleton);
             registrator.Register<PluginStorageApiFactory>(Reuse.Singleton);
+            registrator.Register<AppPluginStorageApiFactory>(Reuse.Singleton);
             registrator.Register<PluginRuntimeSynchronizer>(Reuse.Singleton);
             registrator.Register<MainWindowViewModel>(Reuse.Singleton);
             registrator.Register<MainWindow>(Reuse.Singleton);

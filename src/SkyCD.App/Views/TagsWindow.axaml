@@ -14,7 +14,7 @@
     <DockPanel Margin="{DynamicResource SkyInsetMd}">
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource SkySpaceSm}" Margin="{DynamicResource SkyGapTopMd}">
             <TextBlock Text="{Binding StatusText}" VerticalAlignment="Center" Foreground="Gray" />
-            <Button Content="{i18n:Translate {x:Static ui:UiKeys.Close}}" Command="{Binding ConfirmCommand}" IsCancel="True" MinWidth="90" />
+            <Button Classes="text-action" Content="{i18n:Translate {x:Static ui:UiKeys.Close}}" Command="{Binding ConfirmCommand}" IsCancel="True" />
         </StackPanel>
         <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}" RowDefinitions="Auto,*,Auto">
             <TextBlock Grid.Row="0" Grid.Column="0" Text="{i18n:Translate {x:Static ui:UiKeys.Tags}}" FontWeight="Bold" Margin="{DynamicResource SkyGapBottomXs}" />
@@ -32,11 +32,11 @@
             <StackPanel Grid.Row="1" Grid.RowSpan="2" Grid.Column="1" Spacing="{DynamicResource SkySpaceSm}">
                 <TextBlock Text="{i18n:Translate {x:Static ui:UiKeys.NewTag}}" />
                 <TextBox Text="{Binding NewTagName, Mode=TwoWay}" AutomationProperties.Name="{i18n:Translate {x:Static ui:UiKeys.TagName}}" />
-                <Button x:Name="PART_CreateButton" Content="{i18n:Translate {x:Static ui:UiKeys.NewTag}}" Command="{Binding CreateTagCommand}" />
+                <Button HorizontalAlignment="Right" Classes="text-action" x:Name="PART_CreateButton" Content="{i18n:Translate {x:Static ui:UiKeys.NewTag}}" Command="{Binding CreateTagCommand}" />
                 <Separator Margin="{DynamicResource SkyGapYSm}" />
                 <TextBlock Text="{i18n:Translate {x:Static ui:UiKeys.RenameTag}}" />
                 <TextBox Text="{Binding RenameTo, Mode=TwoWay}" AutomationProperties.Name="{i18n:Translate {x:Static ui:UiKeys.RenameTag}}" />
-                <Button Content="{i18n:Translate {x:Static ui:UiKeys.RenameTag}}" Command="{Binding RenameTagCommand}" />
+                <Button HorizontalAlignment="Right" Classes="text-action" Content="{i18n:Translate {x:Static ui:UiKeys.RenameTag}}" Command="{Binding RenameTagCommand}" />
                 <Separator Margin="{DynamicResource SkyGapYSm}" />
                 <TextBlock Text="{i18n:Translate {x:Static ui:UiKeys.MergeInto}}" />
                 <ComboBox ItemsSource="{Binding Tags}" SelectedItem="{Binding MergeTarget, Mode=TwoWay}" HorizontalAlignment="Stretch">
@@ -46,12 +46,12 @@
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
-                <Button Content="{i18n:Translate {x:Static ui:UiKeys.MergeTags}}" Command="{Binding MergeTagsCommand}" />
+                <Button HorizontalAlignment="Right" Classes="text-action" Content="{i18n:Translate {x:Static ui:UiKeys.MergeTags}}" Command="{Binding MergeTagsCommand}" />
                 <Separator Margin="{DynamicResource SkyGapYSm}" />
-                <Button Content="{i18n:Translate {x:Static ui:UiKeys.DeleteTag}}" Command="{Binding DeleteTagCommand}" />
+                <Button HorizontalAlignment="Right" Classes="text-action" Content="{i18n:Translate {x:Static ui:UiKeys.DeleteTag}}" Command="{Binding DeleteTagCommand}" />
             </StackPanel>
             <StackPanel Grid.Row="2" Grid.Column="0" Margin="{DynamicResource SkyGapTopSm}" Spacing="{DynamicResource SkySpaceSm}">
-                <Button Content="{i18n:Translate {x:Static ui:UiKeys.ShowItems}}" Command="{Binding ShowItemsCommand}" HorizontalAlignment="Left" />
+                <Button HorizontalAlignment="Right" Classes="text-action" Content="{i18n:Translate {x:Static ui:UiKeys.ShowItems}}" Command="{Binding ShowItemsCommand}" />
                 <ListBox ItemsSource="{Binding FilterResults}" SelectedItem="{Binding SelectedResult, Mode=TwoWay}" MaxHeight="120"
                          AutomationProperties.Name="{i18n:Translate {x:Static ui:UiKeys.AssignedItems}}">
                     <ListBox.ItemTemplate>
@@ -63,7 +63,7 @@
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
-                <Button Content="{i18n:Translate {x:Static ui:UiKeys.OpenResult}}" Command="{Binding NavigateToSelectedCommand}" HorizontalAlignment="Left" />
+                <Button HorizontalAlignment="Right" Classes="text-action" Content="{i18n:Translate {x:Static ui:UiKeys.OpenResult}}" Command="{Binding NavigateToSelectedCommand}" />
             </StackPanel>
         </Grid>
     </DockPanel>

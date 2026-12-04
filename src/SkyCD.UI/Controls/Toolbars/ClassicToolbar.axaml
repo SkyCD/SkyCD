@@ -4,9 +4,7 @@
              x:Name="Root"
              Height="25"
              MinHeight="25">
-    <Border BorderBrush="{DynamicResource ThemeBorderMidBrush}"
-            BorderThickness="0,0,0,1"
-            Background="{DynamicResource ThemeBackgroundBrush}"
+    <Border Background="{DynamicResource ThemeBackgroundBrush}"
             Padding="{DynamicResource SkyToolbarPadding}"
             Height="25"
             MinHeight="25">

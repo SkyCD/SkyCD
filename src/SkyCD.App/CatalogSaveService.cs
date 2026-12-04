@@ -5,13 +5,10 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
-using SkyCD.FileFormats;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Presentation.Catalog;
-
-using SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 
 namespace SkyCD.App;
 
@@ -52,35 +49,21 @@ public sealed class CatalogSaveService(FileFormatManager formats)
     {
         var formatId = formats.ResolveCatalogSaveFormatId(path, selectedFormatId);
         // Assess the original property keys before building the collapsed write rows.
-        var preserveExactProperties = SupportsExactProperties(formats, formatId, path);
+        var preserveExactProperties = CatalogWritePreparation.SupportsExactProperties(formats, formatId, path);
         var collisionLoss = CatalogPropertyCollisionLoss.Assess(documents, preserveExactProperties);
         if (confirmLoss is null && collisionLoss.Count > 0)
         {
             return null;
         }
 
-        var rows = CatalogSaveSnapshot.BuildRows(documents, preserveExactProperties: preserveExactProperties,
-            includeUnresolvedAscdStatuses: IsAscd(formatId));
+        var rows = CatalogWritePreparation.BuildRows(formatId, documents, preserveExactProperties, forExport: false);
 
         if (confirmLoss is not null)
         {
-            var entries = CatalogSaveSnapshot.BuildEntries(documents);
-            var lossScopeItems = GetLossScopeItems(formatId, catalogScopeItems, tagDefinitions, locationDefinitions);
-            var loss = formats.AssessDataLoss(formatId, System.IO.Path.GetFileName(path), entries, lossScopeItems)
-                .Concat(LegacyAscdPropertyLoss.Assess(formatId, documents))
-                .Concat(collisionLoss).ToList();
-            if (LegacyPathCaseCollisions.SupportsFormat(formatId))
-            {
-                var caseCollisions = new LegacyPathCaseCollisions();
-                caseCollisions.AddPart(rows, formatId, cancellationToken);
-                loss.AddRange(caseCollisions.CreateLossItems());
-                var sizeNames = new LegacySizeNameLoss();
-                sizeNames.AddPart(rows, formatId, cancellationToken);
-                if (sizeNames.CreateLossItem() is { } sizeLoss)
-                {
-                    loss.Add(sizeLoss);
-                }
-            }
+            var lossScopeItems = CatalogWritePreparation.GetLossScopeItems(formatId, catalogScopeItems,
+                tagDefinitions, locationDefinitions);
+            var loss = CatalogWritePreparation.Assess(formats, formatId, path, documents, rows, lossScopeItems,
+                collisionLoss, cancellationToken);
 
             if (loss.Count > 0)
             {
@@ -94,7 +77,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
             }
         }
 
-        var payload = BuildPayload(formatId, rows, tagDefinitions, locationDefinitions);
+        var payload = CatalogWritePreparation.BuildPayload(formatId, rows, tagDefinitions, locationDefinitions);
         await WriteWithElevatedRetryAsync(formatId, path, payload, catalogScopeItems, cancellationToken,
             retryElevatedOnAccessDenied && ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null);
         return formatId;
@@ -113,7 +96,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
                 cancellationToken: cancellationToken, catalogScopeItems: catalogScopeItems,
                 allowInPlaceFallback: allowInPlaceFallback);
         }
-        catch (CatalogSaveIOException) when (commitElevated is not null)
+        catch (CatalogSaveIOException destinationError) when (commitElevated is not null)
         {
             cancellationToken.ThrowIfCancellationRequested();
             string? stagedFile = null;
@@ -140,6 +123,10 @@ public sealed class CatalogSaveService(FileFormatManager formats)
                     throw;
                 }
             }
+            catch (CatalogSaveStagingException stagingError)
+            {
+                throw new CatalogSaveStagingException(stagingError.DirectoryPath, stagingError, destinationError);
+            }
             finally
             {
                 if (stagedFile is not null) ElevatedCatalogSave.DeleteTemporaryFile(stagedFile);
@@ -152,8 +139,11 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         string? selectedFormatId,
         IReadOnlyList<CatalogDocument> documents,
         IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
-        CancellationToken cancellationToken = default) =>
-        ExportWithElevatedRetryAsync(path, selectedFormatId, documents, catalogScopeItems, null, cancellationToken);
+        CancellationToken cancellationToken = default,
+        IReadOnlyList<TagDocument>? tagDefinitions = null,
+        IReadOnlyList<LocationDocument>? locationDefinitions = null) =>
+        ExportWithElevatedRetryAsync(path, selectedFormatId, documents, catalogScopeItems, null, cancellationToken,
+            tagDefinitions, locationDefinitions);
 
     internal Task ExportWithElevatedRetryAsync(
         string path,
@@ -161,99 +151,15 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         IReadOnlyList<CatalogDocument> documents,
         IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
         Func<string, string, Task<bool>>? commitElevated,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IReadOnlyList<TagDocument>? tagDefinitions = null,
+        IReadOnlyList<LocationDocument>? locationDefinitions = null)
     {
         var formatId = formats.ResolveExportFormatId(path, selectedFormatId);
-        var rows = CatalogSaveSnapshot.BuildRows(documents, includeUnresolvedAscdStatuses: IsAscd(formatId));
-        foreach (var row in rows)
-        {
-            if (row["properties"] is Dictionary<string, object?> properties
-                && properties.TryGetValue("LastWriteTime", out var modified) && modified is not null)
-            {
-                row["modified"] = modified;
-            }
-        }
-
-        return WriteWithElevatedRetryAsync(formatId, path, rows, catalogScopeItems, cancellationToken,
+        var rows = CatalogWritePreparation.BuildRows(formatId, documents,
+            CatalogWritePreparation.SupportsExactProperties(formats, formatId, path), forExport: true);
+        var payload = CatalogWritePreparation.BuildPayload(formatId, rows, tagDefinitions, locationDefinitions);
+        return WriteWithElevatedRetryAsync(formatId, path, payload, catalogScopeItems, cancellationToken,
             commitElevated, allowInPlaceFallback: false);
     }
-
-    internal static IReadOnlyList<FileFormatDataLossItem> GetLossScopeItems(
-        string formatId, IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
-        IReadOnlyList<TagDocument>? tagDefinitions, IReadOnlyList<LocationDocument>? locationDefinitions = null)
-    {
-        if (IsAscd(formatId))
-        {
-            return catalogScopeItems.Where(item => item.Category != FileFormatDataLossCategories.Statuses ||
-                item.Name != "statusDefinitions").ToArray();
-        }
-
-        if (!IsNativeJson(formatId))
-        {
-            return catalogScopeItems;
-        }
-
-        return catalogScopeItems.Where(item =>
-            !(tagDefinitions is { Count: > 0 } && item.Category == CatalogScopeDataService.TagDefinitionsCategory &&
-                item.Name == CatalogScopeDataService.TagDefinitionsName) &&
-            !(locationDefinitions is not null && item.Category == CatalogScopeDataService.LocationDefinitionsCategory &&
-                item.Name == CatalogScopeDataService.LocationDefinitionsName)).ToArray();
-    }
-
-    private static bool IsAscd(string formatId) => formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase);
-
-    internal static object BuildPayload(string formatId, List<Dictionary<string, object?>> rows,
-        IReadOnlyList<TagDocument>? tagDefinitions, IReadOnlyList<LocationDocument>? locationDefinitions = null)
-    {
-        // Validate the exceptional URL segment before the provider converts typed errors
-        // into text. This also covers byte-cap measurement and saves without confirmation.
-        if (LegacyPathCaseCollisions.SupportsFormat(formatId) &&
-            rows.Any(row => row["name"] is "." or ".."))
-        {
-            LegacyRowPaths.Build(rows,
-                omitCatalogLibraryRoot: formatId.Equals("legacy-cscd", StringComparison.OrdinalIgnoreCase),
-                textFormat: !formatId.Equals("legacy-scd-binary", StringComparison.OrdinalIgnoreCase));
-        }
-
-        if (!IsNativeJson(formatId) || (tagDefinitions is not { Count: > 0 } && locationDefinitions is null))
-        {
-            return LegacyAscdPropertyLoss.PrepareRows(formatId, rows);
-        }
-
-        var payload = new Dictionary<string, object?> { ["nodes"] = rows };
-        if (tagDefinitions is { Count: > 0 })
-        {
-            payload["tagDefinitions"] = tagDefinitions.Select(static tag => new { tag.Id, tag.Name }).ToArray();
-        }
-
-        if (locationDefinitions is not null)
-        {
-            payload[CatalogScopeDataService.LocationDefinitionsName] = locationDefinitions;
-        }
-
-        return payload;
-    }
-
-    internal static bool SupportsExactProperties(FileFormatManager manager, string formatId, string? fileName)
-    {
-        var expectedType = formatId.ToLowerInvariant() switch
-        {
-            "skycd-json" => "SkyCD.Plugin.FileFormat.Json.JsonCatalogPlugin",
-            "legacy-ascd" => "SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyAscdPlugin",
-            _ => null
-        };
-        if (expectedType is null)
-        {
-            return false;
-        }
-
-        var writer = manager.GetWriterForFormat(formatId, fileName);
-        var writerType = writer.GetType();
-        var expectedAssembly = expectedType[..expectedType.LastIndexOf('.')];
-        return writerType.FullName == expectedType && writerType.Assembly.GetName().Name == expectedAssembly &&
-            writerType.GetProperty("ExactPropertyNamesVersion")?.GetValue(writer) is 1;
-    }
-
-    private static bool IsNativeJson(string formatId) =>
-        string.Equals(formatId, "skycd-json", StringComparison.OrdinalIgnoreCase);
 }

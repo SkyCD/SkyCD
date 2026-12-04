@@ -9,6 +9,8 @@ namespace SkyCD.Presentation.Scanning;
 public sealed record InternetSourceFile(
     string Name, long Size, CatalogDocument Source, string? Owner, string Address, string? Path)
 {
+    public bool CanDrop => InternetSourceRefreshSettings.IsEnabled(Source);
+
     internal static InternetSourceFile? Resolve(CatalogDocument file, Func<string, CatalogDocument?> find)
     {
         if (file.Type != CatalogDocumentType.File)

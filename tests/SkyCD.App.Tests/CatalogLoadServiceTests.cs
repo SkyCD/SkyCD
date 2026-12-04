@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Catalog;
 using System;
 using System.Collections.Concurrent;
 using System.IO;
@@ -11,7 +12,7 @@ using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
-using SkyCD.Plugin.FileFormat.Json;
+using SkyCD.Plugin.FileFormat.Json.Export;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.ViewModels;
 using Xunit;
@@ -83,7 +84,7 @@ public sealed class CatalogLoadServiceTests
     }
 
     [Fact]
-    public async Task LoadAsync_RejectsDuplicateJsonIdsBeforeCatalogReplacement()
+    public async Task Import_RejectsDuplicateJsonIdsBeforeCatalogReplacement()
     {
         using var workspace = new TestWorkspace();
         var path = workspace.GetPath("duplicate-ids.json");
@@ -94,16 +95,15 @@ public sealed class CatalogLoadServiceTests
               {"id":"record","parentId":"library","kind":"file","name":"February.pdf"}
             ]}
             """);
-        var service = new CatalogLoadService(new FileFormatManager([new JsonCatalogPlugin()]));
+        await using var source = File.OpenRead(path);
+        var payload = await CatalogImportTests.ReadExportedJsonPayloadAsync(source);
         var replaced = false;
 
-        var error = await Assert.ThrowsAsync<System.Reflection.TargetInvocationException>(() =>
-            service.LoadAsync(path, (payload, _) =>
-            {
-                var documents = CatalogImportTests.Extract(payload!);
-                replaced = true;
-                return documents;
-            }, new RecordingProgress()));
+        var error = Assert.Throws<System.Reflection.TargetInvocationException>(() =>
+        {
+            _ = CatalogImportTests.Extract(payload);
+            replaced = true;
+        });
 
         Assert.False(replaced);
         var duplicate = Assert.IsType<DuplicateCatalogEntryIdException>(error.InnerException);
@@ -232,7 +232,7 @@ public sealed class CatalogLoadServiceTests
     {
         var originalPath = Path.Combine(AppContext.BaseDirectory, "Fixtures", "text-sample.scd");
         var originalBytes = await File.ReadAllBytesAsync(originalPath);
-        var formats = new FileFormatManager([new LegacyScdPlugin(), new JsonCatalogPlugin()]);
+        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyAscdPlugin()]);
         var loader = new CatalogLoadService(formats);
         var original = await loader.LoadAsync(originalPath,
             (payload, _) => CatalogImportTests.Extract(payload!), new RecordingProgress());
@@ -262,7 +262,7 @@ public sealed class CatalogLoadServiceTests
             Assert.Null(newCatalog.CurrentCatalogPath);
             Assert.False(newCatalog.IsDirtyDocument);
 
-            var newPath = workspace.GetPath("new-catalog.json");
+            var newPath = workspace.GetPath("new-catalog.ascd");
             var added = newCatalog.AddTitleOnlyMedia("New disk", parentId: null);
             await new CatalogSaveService(formats).SaveAsync(newPath, newCatalog.GetAllCatalogEntries(), [],
                 _ => Task.FromResult(true));

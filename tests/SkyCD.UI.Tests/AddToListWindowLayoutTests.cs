@@ -12,6 +12,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
@@ -20,12 +21,14 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using IconPacks.Avalonia;
 using SkyCD.App.Views;
+using SkyCD.Presentation.Views;
 using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Capture;
 using SkyCD.UI.Localization;
 using Xunit;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.UI.Tests;
 
@@ -395,7 +398,8 @@ public sealed class AddToListWindowLayoutTests
             AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.Port));
         var path = fixture.Window.GetVisualDescendants().OfType<TextBox>().Single(textBox =>
             AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.InternetPath));
-        var message = fixture.Window.FindControl<TextBlock>("InternetAddressValidationText")!;
+        var message = fixture.Root.GetVisualDescendants().OfType<RemoteConnectionForm>().Single()
+            .FindControl<TextBlock>("InternetAddressValidationText")!;
         var ok = FindButton(fixture.Root, UiKeys.Ok);
         var hostBounds = BoundsRelativeTo(host, fixture.Root);
         var portBounds = BoundsRelativeTo(port, fixture.Root);
@@ -655,6 +659,58 @@ public sealed class AddToListWindowLayoutTests
     }
 
     [AvaloniaFact]
+    public void SelectingProtocolAddsTheFieldsFromItsConnector()
+    {
+        var customUi = new CustomConnectionUi();
+        var registry = new RemoteCatalogProviderRegistry([
+            RemoteCatalogProviderRegistry.Default.Get("ftp"),
+            RemoteCatalogProviderRegistry.Default.Get("sftp"),
+            RemoteCatalogProviderRegistry.Default.Get("webdav"),
+        ], [new SkyCD.Plugin.InternetSource.Ftp.FtpInternetSource(), customUi]);
+        using var fixture = ShowWindow(AddToListSourceMode.Internet, internetProviders: registry);
+        var form = fixture.Root.GetVisualDescendants().OfType<RemoteConnectionForm>().Single();
+        var host = form.FindControl<ContentControl>("ProtocolFields")!;
+        var actions = form.FindControl<ContentControl>("ProtocolActions")!;
+
+        fixture.ViewModel.InternetProtocol = "ftp";
+        var ftpFields = Assert.IsType<SkyCD.Plugin.InternetSource.Ftp.Views.FtpConnectionFields>(host.Content);
+        Assert.IsType<RemoteConnectionCheck>(actions.Content);
+        var tls = ftpFields.GetLogicalDescendants().OfType<ComboBox>().Single();
+        tls.SelectedIndex = (int)RemoteTlsMode.Implicit;
+        Assert.Equal(RemoteTlsMode.Implicit, fixture.ViewModel.InternetCredentials.TlsMode);
+
+        fixture.ViewModel.InternetProtocol = "webdav";
+        Assert.Same(customUi.Form, host.Content);
+        Assert.Same(customUi.Actions, actions.Content);
+        Assert.Equal("webdav", customUi.Form.DataContext);
+        Assert.Same(form, fixture.Root.GetVisualDescendants().OfType<RemoteConnectionForm>().Single());
+
+        fixture.ViewModel.InternetProtocol = "ftp";
+        Assert.IsType<SkyCD.Plugin.InternetSource.Ftp.Views.FtpConnectionFields>(host.Content);
+        Assert.NotSame(customUi.Form, host.Content);
+        Assert.IsType<RemoteConnectionCheck>(actions.Content);
+
+        fixture.ViewModel.InternetProtocol = "sftp";
+        Assert.IsType<SkyCD.Plugin.InternetSource.Ftp.Views.SftpHostKeyFields>(host.Content);
+        Assert.IsType<RemoteConnectionCheck>(actions.Content);
+    }
+
+    private sealed class CustomConnectionUi : IRemoteConnectionUiCapability
+    {
+        public IReadOnlyCollection<string> Schemes { get; } = ["WEBDAV"];
+        public TextBlock Form { get; } = new() { Text = "Custom connection settings" };
+        public Button Actions { get; } = new() { Content = "Connector action" };
+
+        public object CreateConnectionActions(RemoteConnectionUiContext context) => Actions;
+
+        public object CreateConnectionFields(RemoteConnectionUiContext context)
+        {
+            Form.DataContext = context.Scheme;
+            return Form;
+        }
+    }
+
+    [AvaloniaFact]
     public void FtpFieldsAndCheckUseEqualHeightsAndVerticalGaps()
     {
         using var fixture = ShowWindow(AddToListSourceMode.Internet);
@@ -664,8 +720,10 @@ public sealed class AddToListWindowLayoutTests
 
         var path = fixture.Root.GetVisualDescendants().OfType<TextBox>().Single(textBox =>
             AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.InternetPath));
-        var credentials = fixture.Root.GetVisualDescendants().OfType<RemoteCredentialsForm>().Single();
-        var credentialFields = credentials.GetVisualDescendants().OfType<Control>()
+        var connection = fixture.Root.GetVisualDescendants().OfType<RemoteConnectionForm>().Single();
+        var credentials = connection.GetVisualDescendants().OfType<RemoteCredentialsForm>().Single();
+        var protocolFields = connection.FindControl<ContentControl>("ProtocolFields")!;
+        var credentialFields = credentials.GetVisualDescendants().Concat(protocolFields.GetVisualDescendants()).OfType<Control>()
             .Where(control => control is TextBox or ComboBox && control.IsEffectivelyVisible)
             .Select(control => BoundsRelativeTo(control, fixture.Root))
             .OrderBy(bounds => bounds.Top)
@@ -673,7 +731,7 @@ public sealed class AddToListWindowLayoutTests
         Assert.Equal(4, credentialFields.Length);
 
         var check = fixture.Root.GetVisualDescendants().OfType<Button>().Single(button =>
-            button.IsEffectivelyVisible && Equals(button.Content, LocalizationService.Current.Get(UiKeys.CheckHostKey)));
+            button.IsEffectivelyVisible && Equals(button.Content, LocalizationService.Current.Get(UiKeys.CheckConnection)));
         var rows = new[] { BoundsRelativeTo(path, fixture.Root) }
             .Concat(credentialFields)
             .Append(BoundsRelativeTo(check, fixture.Root))
@@ -841,10 +899,13 @@ public sealed class AddToListWindowLayoutTests
         Assert.Equal(camera.Url, requested.Location);
     }
 
-    private static AddToListFixture ShowWindow(AddToListSourceMode initialMode, FakeCaptureProvider? provider = null)
+    private static AddToListFixture ShowWindow(
+        AddToListSourceMode initialMode,
+        FakeCaptureProvider? provider = null,
+        RemoteCatalogProviderRegistry? internetProviders = null)
     {
         var viewModel = new AddToListDialogViewModel(new FakeDriveProvider(), initialMode,
-            captureProviders: [provider ?? new FakeCaptureProvider()]);
+            captureProviders: [provider ?? new FakeCaptureProvider()], internetProviders: internetProviders);
         var window = new AddToListWindow { DataContext = viewModel };
         window.Show();
         Dispatcher.UIThread.RunJobs();

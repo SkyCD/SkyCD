@@ -72,10 +72,15 @@ public partial class OptionsDialogViewModel
 
     public bool IsOnlineOnlyCloudFilesOptionVisible => OperatingSystem.IsWindows();
 
-    /// <summary>Existing scan category. Index 6 stays so legacy Options tab restoration still opens scan settings.</summary>
+    /// <summary>General scan behaviour is top-level. Index 6 stays so legacy Options tab restoration still opens it.</summary>
     public const string ScanCategoryId = "scan";
 
     public const int ScanCategoryIndex = 6;
+
+    /// <summary>Attribute-based skips stay grouped with the name rules as the scan exclusion pages.</summary>
+    public const string ScanExclusionsCategoryId = "scan-exclusions";
+
+    public const int ScanExclusionsCategoryIndex = 17;
 
     /// <summary>Fresh indexes so the pinned built-in sequence of the other pages stays unchanged.</summary>
     public const string ScanRulesCategoryId = "scan-rules";
@@ -86,9 +91,18 @@ public partial class OptionsDialogViewModel
 
     public const int ScanCompletionCategoryIndex = 15;
 
+    /// <summary>Worker and CPU controls are performance limits, not exclusion rules.</summary>
+    public const string ScanPerformanceCategoryId = "scan-performance";
+
+    public const int ScanPerformanceCategoryIndex = 16;
+
     public bool IsScanCategorySelected => SelectedBuiltInIndex == ScanCategoryIndex;
 
     public bool ShowScanSection => IsScanCategorySelected && IsCurrentCategoryVisibleInSearch;
+
+    public bool IsScanExclusionsCategorySelected => SelectedBuiltInIndex == ScanExclusionsCategoryIndex;
+
+    public bool ShowScanExclusionsSection => IsScanExclusionsCategorySelected && IsCurrentCategoryVisibleInSearch;
 
     public bool IsScanRulesCategorySelected => SelectedBuiltInIndex == ScanRulesCategoryIndex;
 
@@ -97,6 +111,10 @@ public partial class OptionsDialogViewModel
     public bool IsScanCompletionCategorySelected => SelectedBuiltInIndex == ScanCompletionCategoryIndex;
 
     public bool ShowScanCompletionSection => IsScanCompletionCategorySelected && IsCurrentCategoryVisibleInSearch;
+
+    public bool IsScanPerformanceCategorySelected => SelectedBuiltInIndex == ScanPerformanceCategoryIndex;
+
+    public bool ShowScanPerformanceSection => IsScanPerformanceCategorySelected && IsCurrentCategoryVisibleInSearch;
 
     /// <summary>The blank-pattern alert lives on the rules page, so Save reveals that page.</summary>
     public void RevealScanRulesPage()

@@ -12,6 +12,7 @@ using SkyCD.Presentation.Operations;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.UI.Localization;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Presentation.Scanning;
 
@@ -50,7 +51,7 @@ public sealed class RemoteCatalogScanner
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        var location = RemoteLocation.Parse(options.Address, providers);
+        var location = RemoteLocationParser.Parse(options.Address, providers);
         var connector = providers.Get(location.Scheme);
         var credentials = new RemoteCredentials(
             options.Username,

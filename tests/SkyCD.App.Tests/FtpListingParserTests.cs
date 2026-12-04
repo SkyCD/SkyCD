@@ -1,6 +1,7 @@
 using System;
 using SkyCD.Presentation.Scanning;
 using Xunit;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.App.Tests;
 
@@ -14,7 +15,7 @@ public class FtpListingParserTests
     [Fact]
     public void Parse_ReadsHostPortAndPathWithoutCredentials()
     {
-        var location = RemoteLocation.Parse("ftp://alice:s3cret-pass@127.0.0.1:2121/pub/docs/");
+        var location = RemoteLocationParser.Parse("ftp://alice:s3cret-pass@127.0.0.1:2121/pub/docs/");
 
         Assert.Equal("127.0.0.1", location.Host);
         Assert.Equal(2121, location.Port);
@@ -27,21 +28,21 @@ public class FtpListingParserTests
     [Fact]
     public void TryReadUserInfo_UnescapesCredentials()
     {
-        Assert.True(RemoteLocation.TryReadUserInfo("ftp://alice:s3cret-pass@127.0.0.1:2121/pub/docs/", out var username, out var password));
+        Assert.True(RemoteLocationParser.TryReadUserInfo("ftp://alice:s3cret-pass@127.0.0.1:2121/pub/docs/", out var username, out var password));
         Assert.Equal("alice", username);
         Assert.Equal("s3cret-pass", password);
 
-        Assert.True(RemoteLocation.TryReadUserInfo("ftp://alice:p%40ss:word@127.0.0.1/pub", out username, out password));
+        Assert.True(RemoteLocationParser.TryReadUserInfo("ftp://alice:p%40ss:word@127.0.0.1/pub", out username, out password));
         Assert.Equal("alice", username);
         Assert.Equal("p@ss:word", password);
 
-        Assert.False(RemoteLocation.TryReadUserInfo("ftp://127.0.0.1/pub", out _, out _));
+        Assert.False(RemoteLocationParser.TryReadUserInfo("ftp://127.0.0.1/pub", out _, out _));
     }
 
     [Fact]
     public void Parse_RejectsNonFtpSchemesAndOmitsSecretsFromTheScanDescription()
     {
-        var error = Assert.Throws<RemoteSchemeNotSupportedException>(() => RemoteLocation.Parse("http://files.example/pub"));
+        var error = Assert.Throws<RemoteSchemeNotSupportedException>(() => RemoteLocationParser.Parse("http://files.example/pub"));
         Assert.DoesNotContain("password", error.Message, StringComparison.OrdinalIgnoreCase);
 
         const string password = "s3cret-pass";
@@ -62,7 +63,7 @@ public class FtpListingParserTests
     [Fact]
     public void Parse_FtpsScheme_DefaultsToImplicitTlsAndPort990()
     {
-        var location = RemoteLocation.Parse("ftps://files.example/pub");
+        var location = RemoteLocationParser.Parse("ftps://files.example/pub");
 
         Assert.Equal("ftps", location.Scheme);
         Assert.Equal(990, location.Port);
@@ -73,12 +74,12 @@ public class FtpListingParserTests
     [Fact]
     public void Parse_TlsQuery_OverridesTheSchemeDefaultAndStaysOutOfThePublicUrl()
     {
-        Assert.Equal(RemoteTlsMode.Off, RemoteLocation.Parse("ftp://files.example/pub").TlsMode);
-        Assert.Equal(RemoteTlsMode.Explicit, RemoteLocation.Parse("ftp://files.example/pub?tls=explicit").TlsMode);
-        Assert.Equal(RemoteTlsMode.Off, RemoteLocation.Parse("ftps://files.example/pub?tls=off").TlsMode);
-        Assert.Equal(RemoteTlsMode.Explicit, RemoteLocation.Parse("ftps://files.example/pub?tls=EXPLICIT").TlsMode);
+        Assert.Equal(RemoteTlsMode.Off, RemoteLocationParser.Parse("ftp://files.example/pub").TlsMode);
+        Assert.Equal(RemoteTlsMode.Explicit, RemoteLocationParser.Parse("ftp://files.example/pub?tls=explicit").TlsMode);
+        Assert.Equal(RemoteTlsMode.Off, RemoteLocationParser.Parse("ftps://files.example/pub?tls=off").TlsMode);
+        Assert.Equal(RemoteTlsMode.Explicit, RemoteLocationParser.Parse("ftps://files.example/pub?tls=EXPLICIT").TlsMode);
 
-        var location = RemoteLocation.Parse("ftp://files.example:2121/pub?tls=explicit");
+        var location = RemoteLocationParser.Parse("ftp://files.example:2121/pub?tls=explicit");
         Assert.Equal(2121, location.Port);
         Assert.Equal("ftp://files.example:2121/pub", location.PublicUrl);
     }
@@ -87,7 +88,7 @@ public class FtpListingParserTests
     public void Parse_UnknownTlsValue_FailsClearlyWithoutEchoingSecrets()
     {
         var error = Assert.Throws<RemoteConnectionException>(() =>
-            RemoteLocation.Parse("ftp://alice:s3cret-pass@files.example/pub?tls=banana"));
+            RemoteLocationParser.Parse("ftp://alice:s3cret-pass@files.example/pub?tls=banana"));
         Assert.DoesNotContain("s3cret-pass", error.ToString(), StringComparison.Ordinal);
     }
 }

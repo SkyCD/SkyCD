@@ -43,10 +43,10 @@ public sealed class PreviewPaneUiContractTests
     {
         var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.axaml");
         var quickFindIndex = xaml.IndexOf("IsVisible=\"{Binding IsQuickFilterOpen}\"", StringComparison.Ordinal);
-        var dividerIndex = xaml.IndexOf("<Border DockPanel.Dock=\"Top\"", StringComparison.Ordinal);
         var browserIndex = xaml.IndexOf("<cl:BrowserItemsView", StringComparison.Ordinal);
 
         Assert.True(quickFindIndex >= 0);
+        var dividerIndex = xaml.IndexOf("<Border DockPanel.Dock=\"Top\"", quickFindIndex, StringComparison.Ordinal);
         Assert.True(dividerIndex > quickFindIndex);
         Assert.True(browserIndex > dividerIndex);
         Assert.Contains("Height=\"1\"", xaml[dividerIndex..browserIndex], StringComparison.Ordinal);

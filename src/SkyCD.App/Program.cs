@@ -1,9 +1,18 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
 using Avalonia;
+using Microsoft.Extensions.Logging;
 using SkyCD.Cli;
+using SkyCD.Cli.Enum;
+using SkyCD.App.Views;
+using SkyCD.Logging;
+using SkyCD.Presentation.Operations;
 using SkyCD.Plugin.InternetSource.Ftp;
 using SkyCD.Plugin.InternetSource.Smb;
 using SkyCD.Plugin.InternetSource.WebDav;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.App;
 
@@ -24,25 +33,130 @@ sealed class Program
             return;
         }
 
-        CliStdIo.EnsureConsoleAttached();
+        var windowsConsoleAvailable = args.Length > 0 && CliStdIo.TryAttachWindowsConsole();
 
-        var cliResult = args.Length == 0 ? null : CliEntryPoint.TryRun(
-            args,
-            stdout: CliStdIo.CreateOutputWriter(),
-            stderr: CliStdIo.CreateErrorWriter(),
-            bundledAssemblies:
-            [
-                typeof(FtpInternetSource).Assembly,
-                typeof(SmbInternetSource).Assembly,
-                typeof(WebDavInternetSource).Assembly
-            ]);
-        if (cliResult is { Handled: true })
+        if (!TryParseLogLevel(args, out args, out var minimumLogLevel))
         {
-            Environment.ExitCode = (int)cliResult.ExitCode;
+            CliStdIo.CreateErrorWriter().WriteLine(
+                "Specify --log-level once with 0–6 (None, Critical, Error, Warning, Information, Debug, Trace).");
+            Environment.ExitCode = (int)CliExitCodes.InvalidArguments;
             return;
         }
 
-        BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        PlatformLoggerFactory.DefaultMinimumLevel = minimumLogLevel;
+        if (args.Length > 0)
+        {
+            var stdout = CliStdIo.CreateOutputWriter();
+            var stderr = CliStdIo.CreateErrorWriter();
+            using var output = OperatingSystem.IsWindows() && stdout == TextWriter.Null && stderr == TextWriter.Null
+                ? new StringWriter()
+                : null;
+            using var capturedWriter = output is null ? null : TextWriter.Synchronized(output);
+            var cliResult = CliEntryPoint.TryRun(
+                args,
+                capturedWriter ?? stdout,
+                capturedWriter ?? stderr,
+                bundledAssemblies:
+                [
+                    typeof(FtpInternetSource).Assembly,
+                    typeof(SmbInternetSource).Assembly,
+                    typeof(WebDavInternetSource).Assembly
+                ]);
+            if (cliResult.Handled)
+            {
+                if (output is not null)
+                {
+                    CliOutputWindow.ShowOutput(output.ToString());
+                }
+
+                Environment.ExitCode = (int)cliResult.ExitCode;
+                return;
+            }
+
+            if (windowsConsoleAvailable)
+            {
+                stderr.WriteLine($"Unknown command '{args[0]}'. Run skycd --help for available commands.");
+                Environment.ExitCode = (int)CliExitCodes.InvalidArguments;
+                return;
+            }
+        }
+
+        try
+        {
+            BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        }
+        catch (Exception exception)
+        {
+            LogDesktopFailure(LogLevel.Critical, "desktop lifetime", exception);
+            throw;
+        }
+    }
+
+    internal static bool TryParseLogLevel(string[] args, out string[] remainingArgs, out LogLevel level)
+    {
+        const string option = "--log-level";
+        var remaining = new List<string>(args.Length);
+        remainingArgs = args;
+        level = LogLevel.Information;
+        var seen = false;
+        for (var index = 0; index < args.Length; index++)
+        {
+            var argument = args[index];
+            if (argument == "--")
+            {
+                remaining.AddRange(args[index..]);
+                break;
+            }
+
+            var separateValue = argument.Equals(option, StringComparison.OrdinalIgnoreCase);
+            if (!separateValue && !argument.StartsWith(option + "=", StringComparison.OrdinalIgnoreCase))
+            {
+                remaining.Add(argument);
+                continue;
+            }
+
+            if (separateValue && ++index == args.Length)
+            {
+                return false;
+            }
+
+            var value = separateValue ? args[index] : argument[(option.Length + 1)..];
+            if (seen)
+            {
+                return false;
+            }
+
+            if (value.Length == 1 && value[0] is >= '0' and <= '6')
+            {
+                // .NET levels increase with severity. CLI numbers increase with verbosity.
+                level = (LogLevel)('6' - value[0]);
+            }
+            else if (!Enum.TryParse<LogLevel>(value, ignoreCase: true, out level)
+                || !string.Equals(Enum.GetName(level), value, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            seen = true;
+        }
+
+        remainingArgs = remaining.ToArray();
+        return true;
+    }
+
+    internal static void LogDesktopFailure(LogLevel level, string phase, Exception exception)
+    {
+        var details = SecretSanitizer.Sanitize(exception.ToString());
+        try
+        {
+            using var factory = new PlatformLoggerFactory();
+            factory.CreateLogger<App>().Log(level, "SkyCD failed during {Phase}: {Details}", phase, details);
+        }
+        catch (Exception)
+        {
+            // Preserve the original recovery or crash path if the platform logger is unavailable.
+            Trace.TraceError("SkyCD failed during {0}: {1}", phase, details);
+        }
     }
 
     public static AppBuilder BuildAvaloniaApp()

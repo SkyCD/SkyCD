@@ -36,6 +36,7 @@ using SkyCD.UI.Controls.Lists;
 using SkyCD.UI.Localization;
 using SkyCD.UI.Dialogs;
 using SkyCD.SDK.Capabilities.Ui;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.App.Views;
 
@@ -150,6 +151,12 @@ public partial class MainWindow : Window
             adding.ReportPluginFailure(failure);
             return;
         }
+
+        logger.Log(failure.IsWarning ? LogLevel.Warning : LogLevel.Error,
+            "Plugin {PluginId} reported a failure during {Operation}: {ExceptionType}: {Reason} (fingerprint {Fingerprint}).",
+            SecretSanitizer.Sanitize(failure.PluginId), SecretSanitizer.Sanitize(failure.Operation),
+            SecretSanitizer.Sanitize(failure.ExceptionType),
+            failure.Reason is null ? null : SecretSanitizer.Sanitize(failure.Reason), failure.Fingerprint);
 
         Dispatcher.UIThread.Post(() => _ = RunUiActionAsync(async () =>
         {
@@ -433,7 +440,6 @@ public partial class MainWindow : Window
         if (Application.Current is not App app)
         {
             MainStatusBar.IsMcpStatusVisible = true;
-            MainStatusBar.McpStatusGlyph = "◎";
             MainStatusBar.McpStatusColor = "#9CA3AF";
             MainStatusBar.McpStatusTooltip = LocalizationService.Current.Get(TextKeys.MCPServerUnavailable);
             return;
@@ -443,7 +449,6 @@ public partial class MainWindow : Window
         MainStatusBar.IsMcpStatusVisible = options.IsMcpStatusIconVisible;
 
         var (isRunning, baseUrl) = app.GetMcpStatus();
-        MainStatusBar.McpStatusGlyph = isRunning ? "◉" : "◎";
         MainStatusBar.McpStatusColor = isRunning ? "#22C55E" : "#9CA3AF";
         MainStatusBar.McpStatusTooltip = isRunning
             ? LocalizationService.Current.Format(TextKeys.MCPServerRunningAt, baseUrl ?? string.Empty)

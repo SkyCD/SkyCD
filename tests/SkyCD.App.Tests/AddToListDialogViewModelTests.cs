@@ -7,6 +7,7 @@ using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
 using Xunit;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.App.Tests;
 
@@ -571,7 +572,7 @@ public class AddToListDialogViewModelTests
         Assert.Equal("target-id", options.TargetParentId);
         Assert.Equal("alice", options.Username);
         Assert.Equal("p@ss", options.Password);
-        var location = RemoteLocation.Parse(options.Address);
+        var location = RemoteLocationParser.Parse(options.Address);
         Assert.Equal(port, location.Port);
         Assert.Equal(vm.InternetPath, location.Path);
         Assert.DoesNotContain("@", options.Address, StringComparison.Ordinal);
@@ -685,63 +686,40 @@ public class AddToListDialogViewModelTests
         Assert.Equal("21", vm.SuggestedInternetPort);
         vm.InternetCredentials.TlsModeIndex = (int)RemoteTlsMode.Implicit;
         Assert.Equal("990", vm.SuggestedInternetPort);
-        Assert.Equal(990, RemoteLocation.Parse(vm.CreateInternetScanOptions(null).Address).Port);
+        Assert.Equal(990, RemoteLocationParser.Parse(vm.CreateInternetScanOptions(null).Address).Port);
 
         vm.InternetPort = "2121";
         vm.InternetCredentials.TlsModeIndex = (int)RemoteTlsMode.Explicit;
         Assert.Equal("21", vm.SuggestedInternetPort);
         Assert.Equal("2121", vm.InternetPort);
-        Assert.Equal(2121, RemoteLocation.Parse(vm.CreateInternetScanOptions(null).Address).Port);
+        Assert.Equal(2121, RemoteLocationParser.Parse(vm.CreateInternetScanOptions(null).Address).Port);
 
         Assert.Null(vm.FillInternetFromUrl("ftp://example.com/pub?tls=implicit"));
         Assert.Empty(vm.InternetPort);
-        Assert.Equal(990, RemoteLocation.Parse(vm.CreateInternetScanOptions(null).Address).Port);
+        Assert.Equal(990, RemoteLocationParser.Parse(vm.CreateInternetScanOptions(null).Address).Port);
 
         Assert.Null(vm.FillInternetFromUrl("ftp://example.com:21/pub?tls=implicit"));
         Assert.Equal("21", vm.InternetPort);
-        Assert.Equal(21, RemoteLocation.Parse(vm.CreateInternetScanOptions(null).Address).Port);
+        Assert.Equal(21, RemoteLocationParser.Parse(vm.CreateInternetScanOptions(null).Address).Port);
     }
 
     [Fact]
-    public async Task InternetSource_HostKeyActionReportsEndpointErrorsWithoutRequiringCredentials()
-    {
-        using var vm = new AddToListDialogViewModel(new FakeDriveProvider([]), AddToListSourceMode.Internet)
-        {
-            InternetProtocol = "sftp",
-            InternetPort = "65536",
-        };
-
-        await vm.CheckInternetHostKeyCommand.ExecuteAsync(null);
-
-        Assert.NotNull(vm.InternetAddressValidationMessage);
-        Assert.NotNull(vm.InternetPortValidationMessage);
-        Assert.Null(vm.InternetCredentialsValidationMessage);
-    }
-
-    [Fact]
-    public void InternetSource_SftpHostKeyCheckRequiresValidEndpoint()
+    public void InternetSource_SftpProtocolUpdatesSuggestedPortAndParsesIpv6Address()
     {
         using var vm = new AddToListDialogViewModel(new FakeDriveProvider([]), AddToListSourceMode.Internet);
         Assert.Equal("21", vm.SuggestedInternetPort);
         vm.InternetProtocol = "sftp";
         Assert.Equal("22", vm.SuggestedInternetPort);
-        var check = vm.InternetCredentials.CheckHostKeyCommand;
-        Assert.False(check.CanExecute(null));
-        Assert.False(vm.InternetCredentials.IsHostKeyTrustAvailable);
 
         vm.InternetHost = "example.com";
-        Assert.True(check.CanExecute(null));
         vm.InternetPort = "65536";
-        Assert.False(check.CanExecute(null));
         Assert.Equal(LocalizationService.Current.Get(UiKeys.InvalidInternetPort), vm.ValidationMessage);
 
         Assert.Null(vm.FillInternetFromUrl("sftp://alice:secret@[::1]:2222/folder"));
         Assert.Equal("2222", vm.InternetPort);
-        Assert.Equal(2222, RemoteLocation.Parse(vm.CreateInternetScanOptions(null).Address).Port);
-        Assert.True(check.CanExecute(null));
+        Assert.Equal(2222, RemoteLocationParser.Parse(vm.CreateInternetScanOptions(null).Address).Port);
 
         vm.InternetHost = string.Empty;
-        Assert.False(check.CanExecute(null));
         vm.InternetProtocol = "ftps";
         Assert.Equal("990", vm.SuggestedInternetPort);
     }

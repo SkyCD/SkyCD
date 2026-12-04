@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Platform.Storage;
+using Microsoft.Extensions.Logging;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.SDK.Plugins;
@@ -14,7 +15,8 @@ namespace SkyCD.Plugin.Runtime.Managers;
 /// <summary>
 /// Shared catalog facade for file-format metadata and read/write operations.
 /// </summary>
-public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> fileFormatProviders)
+public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> fileFormatProviders,
+    ILogger<FileFormatManager>? logger = null)
 {
     public FileFormatFilterCollection GetOpenFilters()
     {
@@ -30,7 +32,10 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
     }
 
     public IReadOnlyList<FileFormatDescriptor> GetCatalogSaveFormats() =>
-        GetSaveFormats().Where(static format => format.CanRead || IsLegacyBinarySaveFormat(format)).ToList();
+        GetSaveFormats()
+            .Where(static format => format.CanRead || IsLegacyBinarySaveFormat(format))
+            .OrderByDescending(static format => format.FormatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase))
+            .ToList();
 
     public string ResolveCatalogSaveFormatId(string path, string? selectedFormatId)
     {
@@ -237,7 +242,7 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
 
     public string GetPreferredSaveExtension(string fallback = "scd")
     {
-        return GetSaveFormats()
+        return GetCatalogSaveFormats()
                    .SelectMany(static format => format.Extensions)
                    .Select(static extension => extension.Trim().TrimStart('.'))
                    .FirstOrDefault(static extension => !string.IsNullOrWhiteSpace(extension))
@@ -260,7 +265,8 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
 
         if (!string.IsNullOrWhiteSpace(explicitFormatId))
         {
-            return formats.Any(format => format.FormatId.Equals(explicitFormatId, StringComparison.OrdinalIgnoreCase))
+            return formats.Any(format =>
+                format.FormatId.Equals(explicitFormatId, StringComparison.OrdinalIgnoreCase))
                 ? explicitFormatId
                 : throw new FileFormatHandlerResolutionException();
         }
@@ -272,7 +278,7 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
             {
                 try
                 {
-                    var detected = GetInstanceFor(path);
+                    var detected = GetReaderFor(path, contentStream: null);
                     if (detected.SupportedFormat.CanRead)
                     {
                         return detected.SupportedFormat.FormatId;
@@ -291,7 +297,7 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         {
             try
             {
-                var detected = GetInstanceFor(path);
+                var detected = GetReaderFor(path, contentStream: null);
                 if (detected.SupportedFormat.CanRead)
                 {
                     return detected.SupportedFormat.FormatId;
@@ -331,18 +337,25 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
 
         try
         {
+            logger?.LogDebug("Checking data loss for catalog format {FormatId} with provider {Provider}.",
+                formatId, formatHandler.GetType().FullName);
             var assessment = aware.AssessDataLoss(new FileFormatDataLossRequest(
                 formatId,
                 fileName,
                 entries,
                 catalogScopeItems,
                 System.Globalization.CultureInfo.CurrentUICulture.Name));
-            return aware.PreservesCatalogScope
+            var items = aware.PreservesCatalogScope
                 ? assessment.Items
                 : [.. assessment.Items, .. catalogScopeItems];
+            logger?.LogDebug("Data-loss assessment for catalog format {FormatId} reported {ItemCount} items.",
+                formatId, items.Count);
+            return items;
         }
         catch (Exception exception)
         {
+            logger?.LogWarning("Data-loss assessment for catalog format {FormatId} failed ({ExceptionType}) and used the fallback.",
+                formatId, exception.GetType().FullName);
             PluginFailure.Publish(formatHandler.GetType(), "assess", exception);
             return catalogScopeItems;
         }
@@ -351,29 +364,43 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
     public async Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
         CancellationToken cancellationToken = default)
     {
-        var formatHandler = ResolveHandler(request.FormatId, request.FileName, request.Source);
+        var formatHandler = string.IsNullOrWhiteSpace(request.FormatId) && !string.IsNullOrWhiteSpace(request.FileName)
+            ? GetReaderFor(request.FileName, request.Source)
+            : ResolveHandler(request.FormatId, request.FileName, request.Source);
         if (!formatHandler.SupportedFormat.CanRead)
         {
             throw new FileFormatNotReadableException(formatHandler.SupportedFormat.FormatId);
         }
 
+        var formatId = formatHandler.SupportedFormat.FormatId;
+        logger?.LogDebug("Reading catalog format {FormatId} with provider {Provider}.",
+            formatId, formatHandler.GetType().FullName);
         FileFormatReadResult result;
         try
         {
             result = await formatHandler.ReadAsync(request, cancellationToken);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (OperationCanceledException)
         {
+            logger?.LogDebug("Catalog format {FormatId} read was canceled.", formatId);
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger?.LogWarning("Catalog format {FormatId} read failed ({ExceptionType}).",
+                formatId, exception.GetType().FullName);
             PluginFailure.Publish(formatHandler.GetType(), "read", exception);
             throw;
         }
         if (!result.Success)
         {
+            logger?.LogWarning("The provider reported that catalog format {FormatId} could not be read.", formatId);
             var failure = new FileFormatReadFailedException(result.Error);
             PluginFailure.Publish(formatHandler.GetType(), "read", failure);
             throw failure;
         }
 
+        logger?.LogDebug("Catalog format {FormatId} read completed.", formatId);
         return result;
     }
 
@@ -527,24 +554,36 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
             throw new FileFormatReadOnlyException(formatHandler.SupportedFormat.FormatId);
         }
 
+        var formatId = formatHandler.SupportedFormat.FormatId;
+        logger?.LogDebug("Writing catalog format {FormatId} with provider {Provider}.",
+            formatId, formatHandler.GetType().FullName);
         FileFormatWriteResult result;
         try
         {
             result = await formatHandler.WriteAsync(request, cancellationToken);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (OperationCanceledException)
         {
+            logger?.LogDebug("Catalog format {FormatId} write was canceled.", formatId);
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger?.LogWarning("Catalog format {FormatId} write failed ({ExceptionType}).",
+                formatId, exception.GetType().FullName);
             PluginFailure.Publish(formatHandler.GetType(), "write", exception);
             throw;
         }
 
         if (!result.Success)
         {
+            logger?.LogWarning("The provider reported that catalog format {FormatId} could not be written.", formatId);
             var failure = new FileFormatWriteFailedException(result.Error);
             PluginFailure.Publish(formatHandler.GetType(), "write", failure);
             throw failure;
         }
 
+        logger?.LogDebug("Catalog format {FormatId} write completed.", formatId);
         return result;
     }
 

@@ -17,7 +17,7 @@
                     </DataTemplate>
                 </ComboBox.ItemTemplate>
             </ComboBox>
-            <Button Content="{i18n:Translate {x:Static loans:LoansKeys.ManageBorrowers}}"
+            <Button HorizontalAlignment="Right" Classes="text-action" Content="{i18n:Translate {x:Static loans:LoansKeys.ManageBorrowers}}"
                     Command="{Binding ManageBorrowersCommand}" />
             <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                 <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
@@ -39,9 +39,9 @@
                 <TextBox Text="{Binding Note}"
                          AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.LoanNote}}" />
             </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceXs}">
-                <Button Content="{Binding SaveLabel}" Command="{Binding MarkLentCommand}" />
-                <Button Content="{i18n:Translate {x:Static loans:LoansKeys.MarkReturned}}" Command="{Binding MarkReturnedCommand}" IsVisible="{Binding !IsPopup}" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource SkySpaceXs}">
+                <Button Classes="text-action" Content="{Binding SaveLabel}" Command="{Binding MarkLentCommand}" />
+                <Button Classes="text-action" Content="{i18n:Translate {x:Static loans:LoansKeys.MarkReturned}}" Command="{Binding MarkReturnedCommand}" IsVisible="{Binding !IsPopup}" />
             </StackPanel>
             <TextBlock Text="{Binding Error}" Foreground="{DynamicResource SkyErrorForeground}" TextWrapping="Wrap" />
             <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.LoanHistory}}" IsVisible="{Binding !IsPopup}" />

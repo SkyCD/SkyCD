@@ -16,24 +16,24 @@ public sealed class OptionsDialogViewModelScanPagesTests
     {
         var vm = new OptionsDialogViewModel(["English"]);
         var categories = vm.SettingCategories.ToList();
-        var scan = categories.FindIndex(category => category.Id == OptionsDialogViewModel.ScanCategoryId);
-        var children = categories.Skip(scan).Take(2).ToArray();
+        var exclusions = categories.FindIndex(category => category.Id == OptionsDialogViewModel.ScanExclusionsCategoryId);
+        var children = categories.Skip(exclusions).Take(2).ToArray();
 
         Assert.Equal(
             [
-                OptionsDialogViewModel.ScanCategoryId,
+                OptionsDialogViewModel.ScanExclusionsCategoryId,
                 OptionsDialogViewModel.ScanRulesCategoryId
             ],
             children.Select(category => category.Id));
         Assert.Equal(
             [
-                OptionsDialogViewModel.ScanCategoryIndex,
+                OptionsDialogViewModel.ScanExclusionsCategoryIndex,
                 OptionsDialogViewModel.ScanRulesCategoryIndex
             ],
             children.Select(category => category.BuiltInIndex));
         Assert.All(children, category => Assert.Equal(
             LocalizationService.Current.Get(UiKeys.ScanExclusions), category.Group));
-        Assert.Equal(LocalizationService.Current.Get(UiKeys.ScanSettings), children[0].Title);
+        Assert.Equal(LocalizationService.Current.Get(UiKeys.ExclusionByAttributes), children[0].Title);
         Assert.Equal(LocalizationService.Current.Get(UiKeys.ExclusionByScanName), children[1].Title);
 
         var header = Assert.Single(vm.SidebarEntries, entry =>
@@ -43,6 +43,33 @@ public sealed class OptionsDialogViewModelScanPagesTests
             .ToList();
         Assert.Equal(children.Select(category => category.Id), sidebarChildren.Select(entry => entry.Category?.Id));
         Assert.All(sidebarChildren, child => Assert.Equal(1, child.Depth));
+    }
+
+    [Fact]
+    public void ScanSettings_IsTopLevelAndKeepsTheGeneralOptions()
+    {
+        var vm = new OptionsDialogViewModel(["English"]);
+        var settings = vm.SettingCategories.Single(category =>
+            category.Id == OptionsDialogViewModel.ScanCategoryId);
+
+        Assert.Equal(OptionsDialogViewModel.ScanCategoryIndex, settings.BuiltInIndex);
+        Assert.Null(settings.Group);
+        Assert.Equal(LocalizationService.Current.Get(UiKeys.ScanSettings), settings.Title);
+
+        vm.SelectedSettingCategory = settings;
+
+        Assert.Equal(settings.Title, vm.CurrentCategoryPath);
+        Assert.True(vm.ShowScanSection);
+        Assert.False(vm.ShowScanExclusionsSection);
+
+        vm.IncludeExtendedInfo = true;
+        vm.ShowScanErrorsAfterScan = false;
+        vm.SaveScanErrorsToComments = true;
+
+        var options = vm.GetScanOptions();
+        Assert.True(options.IncludeExtendedInfo);
+        Assert.False(options.ShowScanErrorsAfterScan);
+        Assert.True(options.SaveScanErrorsToComments);
     }
 
     [Fact]
@@ -81,7 +108,7 @@ public sealed class OptionsDialogViewModelScanPagesTests
     }
 
     [Fact]
-    public void SelectingScanHeader_OpensScanSettingsWithoutDoublingTheGroupName()
+    public void SelectingScanHeader_OpensTheAttributeExclusionsPage()
     {
         var vm = new OptionsDialogViewModel(["English"]);
         var group = LocalizationService.Current.Get(UiKeys.ScanExclusions);
@@ -89,27 +116,79 @@ public sealed class OptionsDialogViewModelScanPagesTests
 
         vm.SelectedSidebarEntry = header;
 
-        Assert.Equal(OptionsDialogViewModel.ScanCategoryId, vm.SelectedSettingCategory?.Id);
-        Assert.Equal($"{group}  >  {LocalizationService.Current.Get(UiKeys.ScanSettings)}", vm.CurrentCategoryPath);
+        Assert.Equal(OptionsDialogViewModel.ScanExclusionsCategoryId, vm.SelectedSettingCategory?.Id);
+        Assert.Equal($"{group}  >  {LocalizationService.Current.Get(UiKeys.ExclusionByAttributes)}",
+            vm.CurrentCategoryPath);
         Assert.NotEqual($"{group}  >  {group}", vm.CurrentCategoryPath);
-        Assert.True(vm.ShowScanSection);
+        Assert.True(vm.ShowScanExclusionsSection);
+        Assert.False(vm.ShowScanSection);
         Assert.False(vm.ShowScanRulesSection);
         Assert.False(vm.ShowScanCompletionSection);
+        Assert.False(vm.ShowScanPerformanceSection);
     }
 
     [Theory]
-    [InlineData(OptionsDialogViewModel.ScanCategoryId, true, false, false)]
-    [InlineData(OptionsDialogViewModel.ScanRulesCategoryId, false, true, false)]
-    [InlineData(OptionsDialogViewModel.ScanCompletionCategoryId, false, false, true)]
-    public void EachScanPage_ShowsOnlyItsSection(string id, bool settings, bool rules, bool completion)
+    [InlineData(OptionsDialogViewModel.ScanCategoryId, true, false, false, false, false)]
+    [InlineData(OptionsDialogViewModel.ScanExclusionsCategoryId, false, true, false, false, false)]
+    [InlineData(OptionsDialogViewModel.ScanRulesCategoryId, false, false, true, false, false)]
+    [InlineData(OptionsDialogViewModel.ScanCompletionCategoryId, false, false, false, true, false)]
+    [InlineData(OptionsDialogViewModel.ScanPerformanceCategoryId, false, false, false, false, true)]
+    public void EachScanPage_ShowsOnlyItsSection(string id, bool settings, bool exclusions, bool rules, bool completion,
+        bool performance)
     {
         var vm = new OptionsDialogViewModel(["English"]);
         vm.SelectedSettingCategory = vm.SettingCategories.Single(category => category.Id == id);
 
         Assert.Equal(settings, vm.ShowScanSection);
+        Assert.Equal(exclusions, vm.ShowScanExclusionsSection);
         Assert.Equal(rules, vm.ShowScanRulesSection);
         Assert.Equal(completion, vm.ShowScanCompletionSection);
+        Assert.Equal(performance, vm.ShowScanPerformanceSection);
         Assert.True(vm.HasVisibleCategoryContent);
+    }
+
+    [Fact]
+    public void ScanPerformance_IsTopLevelAndKeepsWorkerAndCpuSettings()
+    {
+        var vm = new OptionsDialogViewModel(["English"]);
+        var performance = vm.SettingCategories.Single(category =>
+            category.Id == OptionsDialogViewModel.ScanPerformanceCategoryId);
+
+        Assert.Equal(OptionsDialogViewModel.ScanPerformanceCategoryIndex, performance.BuiltInIndex);
+        Assert.Null(performance.Group);
+        Assert.Equal(LocalizationService.Current.Get(UiKeys.ScanConcurrencyHeader), performance.Title);
+
+        vm.SelectedSettingCategory = performance;
+
+        Assert.Equal(performance.Title, vm.CurrentCategoryPath);
+        Assert.True(vm.ShowScanPerformanceSection);
+        Assert.Equal(2, vm.ScanConcurrencyModeOptions.Count);
+        Assert.Equal(80, vm.ScanConcurrencyCpuSharePercent);
+        Assert.Equal(70, vm.ScanConcurrencyLoadShrinkPercent);
+        Assert.Equal(85, vm.ScanConcurrencyLoadSuspendPercent);
+    }
+
+    [Fact]
+    public void ScanPerformance_ValuesRoundTripThroughEveryScanPage()
+    {
+        var vm = new OptionsDialogViewModel(["English"]);
+        vm.SelectedSettingCategory = vm.SettingCategories.Single(category =>
+            category.Id == OptionsDialogViewModel.ScanPerformanceCategoryId);
+        vm.SelectedScanConcurrencyModeIndex = 1;
+        vm.ScanConcurrencyManualWorkers = 6;
+        vm.ScanConcurrencyCpuSharePercent = 45;
+        vm.ScanConcurrencyLoadShrinkPercent = 50;
+        vm.ScanConcurrencyLoadSuspendPercent = 65;
+
+        vm.SelectedSettingCategory = vm.SettingCategories.Single(category =>
+            category.Id == OptionsDialogViewModel.ScanCategoryId);
+
+        var options = vm.GetScanOptions();
+        Assert.Equal("Manual", options.ScanConcurrencyMode);
+        Assert.Equal(6, options.ScanConcurrencyManualWorkers);
+        Assert.Equal(45, options.ScanConcurrencyCpuSharePercent);
+        Assert.Equal(50, options.ScanConcurrencyLoadShrinkPercent);
+        Assert.Equal(65, options.ScanConcurrencyLoadSuspendPercent);
     }
 
     [Fact]
@@ -122,8 +201,10 @@ public sealed class OptionsDialogViewModelScanPagesTests
         vm.SettingsSearchText = "zzzz-no-page";
 
         Assert.False(vm.ShowScanSection);
+        Assert.False(vm.ShowScanExclusionsSection);
         Assert.False(vm.ShowScanRulesSection);
         Assert.False(vm.ShowScanCompletionSection);
+        Assert.False(vm.ShowScanPerformanceSection);
         Assert.False(vm.HasVisibleCategoryContent);
     }
 
@@ -136,7 +217,7 @@ public sealed class OptionsDialogViewModelScanPagesTests
 
         Assert.Equal(
             [
-                OptionsDialogViewModel.ScanCategoryId,
+                OptionsDialogViewModel.ScanExclusionsCategoryId,
                 OptionsDialogViewModel.ScanRulesCategoryId
             ],
             vm.FilteredSettingCategories.Select(category => category.Id));
@@ -185,6 +266,7 @@ public sealed class OptionsDialogViewModelScanPagesTests
         foreach (var id in new[]
                  {
                      OptionsDialogViewModel.ScanCategoryId,
+                     OptionsDialogViewModel.ScanExclusionsCategoryId,
                      OptionsDialogViewModel.ScanRulesCategoryId,
                      OptionsDialogViewModel.ScanCompletionCategoryId
                  })

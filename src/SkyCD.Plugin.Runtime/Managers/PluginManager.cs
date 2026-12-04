@@ -15,6 +15,8 @@ using SkyCD.SDK.Capabilities.Ai;
 using SkyCD.SDK.Capabilities.AiText;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
+using SkyCD.Plugin.Runtime.Logging;
+using SkyCD.SDK.Capabilities.Logging;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Repositories;
 
@@ -27,7 +29,8 @@ public sealed class PluginManager(
     ILogger<PluginManager> logger,
     AssembliesListFactory assembliesListFactory,
     DiscoveredPluginFactory discoveredPluginFactory,
-    IRepository<PluginDocument> pluginRepository)
+    IRepository<PluginDocument> pluginRepository,
+    ILoggerFactory? loggerFactory = null)
 {
     private readonly DiscoveredPluginCollection plugins = [];
     private IReadOnlyCollection<DiscoveredPlugin> availablePlugins = [];
@@ -75,9 +78,13 @@ public sealed class PluginManager(
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
+        logger.LogInformation("Discovering plugins for host {HostVersion} across {DirectoryCount} configured directories.",
+            hostVersion, normalizedDirectories.Length);
         var incompatible = new List<PluginDocument>();
         var discovered = DiscoverByAssemblyScan(normalizedDirectories, hostVersion, incompatible, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
+        logger.LogInformation("Plugin discovery found {CompatibleCount} compatible and {IncompatibleCount} incompatible plugins.",
+            discovered.Count, incompatible.Count);
         return new PluginDiscovery(discovered, assembliesListFactory.LoadedContexts) { IncompatiblePlugins = incompatible };
     }
 
@@ -114,8 +121,27 @@ public sealed class PluginManager(
     {
         // Existing consumers can still be using capabilities from the previous discovery.
         // Let their collectible contexts unload once those consumers release them.
+        logger.LogInformation("Applying plugin discovery results for {PluginCount} compatible plugins.",
+            discovery.Discovered.Count);
         availablePlugins = discovery.Discovered;
         plugins.Import(discovery.Discovered, descriptors);
+        foreach (var plugin in plugins)
+        {
+            foreach (var consumer in plugin.Capabilities.OfType<IPluginLoggerConsumer>())
+            {
+                var category = $"SkyCD.Plugins.{plugin.Id}.{consumer.GetType().Name}";
+                try
+                {
+                    consumer.InitializeLogger(new HostPluginLogger(loggerFactory?.CreateLogger(category) ?? logger));
+                }
+                catch (Exception exception)
+                {
+                    logger.LogWarning("Plugin {PluginId} logger initialization failed ({ExceptionType}).",
+                        plugin.Id, exception.GetType().Name);
+                }
+            }
+        }
+
         aiTextPlugins = plugins.ToArray();
         var aiText = new PluginAiTextGenerationApi(() => aiTextPlugins, logger);
         var ai = new PluginAiGenerationApi(() => aiTextPlugins, logger);
@@ -142,6 +168,7 @@ public sealed class PluginManager(
             }
         }
         PluginsChanged?.Invoke(this, EventArgs.Empty);
+        logger.LogInformation("Applied plugin discovery results with {EnabledCount} enabled plugins.", aiTextPlugins.Length);
     }
 
     /// <summary>Rebuilds the plugin set from the given folders in one pass.</summary>

@@ -1,4 +1,5 @@
 using SkyCD.Presentation.Operations;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Presentation.Scanning;
 
@@ -73,7 +74,7 @@ public sealed class RemoteScanOptions
         string location;
         try
         {
-            var parsed = RemoteLocation.Parse(Address);
+            var parsed = RemoteLocationParser.Parse(Address);
             protocol = parsed.Scheme.ToUpperInvariant();
             location = parsed.PublicUrl;
         }

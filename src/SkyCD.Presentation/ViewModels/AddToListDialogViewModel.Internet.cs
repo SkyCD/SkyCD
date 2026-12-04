@@ -4,10 +4,14 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Presentation.Scanning;
+using SkyCD.Presentation.Views;
+using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.UI.Localization;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -113,6 +117,22 @@ public partial class AddToListDialogViewModel
 
     public LoginDialogViewModel InternetCredentials { get; }
 
+    public (Control? Fields, Control? Actions) CreateInternetConnectionUi()
+    {
+        var context = new RemoteConnectionUiContext(InternetProtocol, InternetCredentials,
+            () => new RemoteConnectionCheck { DataContext = this })
+        {
+            Endpoint = InternetCredentials,
+        };
+        var plugin = InternetProviders.FindUi(InternetProtocol);
+        return plugin is null
+            ? (null, context.CreateStandardAction() as Control)
+            : (plugin.CreateConnectionFields(context) as Control, plugin.CreateConnectionActions(context) as Control);
+    }
+
+    public bool UsesBuiltInTlsFields => InternetCredentials.IsFtp &&
+        InternetProviders.FindUi(InternetProtocol) is null;
+
     [ObservableProperty] private string internetProtocol;
 
     [ObservableProperty] private string internetHost = string.Empty;
@@ -182,7 +202,7 @@ public partial class AddToListDialogViewModel
         RemoteLocation location;
         try
         {
-            location = RemoteLocation.Parse(address, InternetProviders);
+            location = RemoteLocationParser.Parse(address, InternetProviders);
         }
         catch (RemoteSchemeNotSupportedException)
         {
@@ -217,7 +237,7 @@ public partial class AddToListDialogViewModel
             ? location.Port.ToString(CultureInfo.InvariantCulture)
             : string.Empty;
         InternetPath = location.Path;
-        var hasCredentials = RemoteLocation.TryReadUserInfo(address, out var username, out var password);
+        var hasCredentials = RemoteLocationParser.TryReadUserInfo(address, out var username, out var password);
         InternetCredentials.AuthMethodIndex = 0;
         InternetCredentials.KeyFilePath = string.Empty;
         InternetCredentials.KeyFilePassphrase = string.Empty;
@@ -237,6 +257,7 @@ public partial class AddToListDialogViewModel
         OnPropertyChanged(nameof(SelectedInternetSource));
         OnPropertyChanged(nameof(SuggestedInternetPort));
         OnPropertyChanged(nameof(IsSmbInternetProtocol));
+        OnPropertyChanged(nameof(UsesBuiltInTlsFields));
         UpdateInternetLocation();
     }
 
@@ -265,28 +286,8 @@ public partial class AddToListDialogViewModel
         RecomputeValidation();
     }
 
-    [RelayCommand]
-    private async Task CheckInternetHostKeyAsync()
-    {
-        if (!IsSourceInternet || !InternetCredentials.IsSftp)
-        {
-            return;
-        }
-
-        ValidationTarget[] endpointFields = [ValidationTarget.InternetAddress, ValidationTarget.InternetPort];
-        var failures = GetInternetValidationFailures()
-            .Where(failure => endpointFields.Contains(failure.Target)).ToArray();
-        RefreshValidationMessages(failures, endpointFields);
-
-        var check = InternetCredentials.CheckHostKeyCommand;
-        if (failures.Length == 0 && check.CanExecute(null))
-        {
-            await check.ExecuteAsync(null);
-        }
-    }
-
     private bool CanCheckInternetConnection() =>
-        IsSourceInternet && InternetProtocol != "sftp";
+        IsSourceInternet;
 
     [RelayCommand(CanExecute = nameof(CanCheckInternetConnection))]
     private async Task CheckInternetConnectionAsync(CancellationToken cancellationToken)
@@ -313,7 +314,7 @@ public partial class AddToListDialogViewModel
         {
             await Task.Run(() =>
             {
-                var location = RemoteLocation.Parse(options.Address, InternetProviders);
+                var location = RemoteLocationParser.Parse(options.Address, InternetProviders);
                 var connector = InternetProviders.Get(location.Scheme);
                 var credentials = new RemoteCredentials(options.Username, options.Password, options.Anonymous, domain: options.Domain);
                 using var session = connector.Connect(location, credentials, cancellationToken);
@@ -344,11 +345,11 @@ public partial class AddToListDialogViewModel
         if (InternetProviders.Find(InternetProtocol) is not null &&
             Uri.CheckHostName(host) != UriHostNameType.Unknown && TryGetInternetPort(out var port))
         {
-            var path = RemoteLocation.EscapePath(InternetPath.TrimStart('/'));
+            var path = RemoteLocationParser.EscapePath(InternetPath.TrimStart('/'));
             try
             {
                 var address = new UriBuilder(InternetProtocol, host, port, path).Uri.AbsoluteUri;
-                internetLocation = RemoteLocation.Parse(address, InternetProviders);
+                internetLocation = RemoteLocationParser.Parse(address, InternetProviders);
             }
             catch (Exception ex) when (ex is RemoteConnectionException or UriFormatException)
             {

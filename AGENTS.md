@@ -15,6 +15,10 @@
 12. If possible, everytime write integration tests for new functionality
 13. Prefer custom exception types over generic exceptions where practical. Custom exceptions must keep predefined message templates, allow only parameter differences, and be defined one class per file.
 14. When the user asks for a fix, look for an existing GitHub issue. If none covers the fix, create one before implementing the fix.
+15. Upload screenshots and other reference files directly as attachments to the GitHub issue or an issue comment. Do not create a branch, commit the files, or open a PR just to attach them.
+16. Route contracts and data shared between the SkyCD app and plugins through the published `SkyCD.SDK`. Define plugin-facing interfaces, callbacks, and data types in the SDK. Keep host implementation details, including discovery, in the app. Apply this rule to bundled plugins as well because they may move to separate repositories. A plugin-facing contract must be usable without referencing `SkyCD.Presentation` or another host implementation assembly. Keep code that only the app uses in the app, and code that only a plugin uses in that plugin.
+17. If an issue needs no code change, do not open a PR to store findings or documents. Record the analysis and decision directly in the issue (comment or body) and close it when resolved. PRs must contain actual code changes, not non-code artifacts.
+18. Attach screenshots, videos and other binary media to a pull request directly as GitHub attachments: upload the file through the GitHub web UI into the PR description or a PR comment editor, then reference the returned attachment URL. Never commit such files to the repository, including under `docs/screenshots/`, and never create a branch or commit only to carry them. Use the browser skill for the upload; fall back to the computer-use skill when browser automation is unavailable.
 
 ## Project Structure (SkyCD)
 - `src/`: active v3 application code.
@@ -75,6 +79,14 @@ Spacing, typography and control metrics come from
 - Dense legacy-parity dialogs use `Classes="compact"` instead of per-window font blocks.
 - Colors use theme brushes, not hex values.
 - Run `tools/scripts/ci/check-design-tokens.ps1` before committing UI changes.
+- After a UI redesign, capture a screenshot of the running interface and include it in the final chat response.
+
+## Button Layout
+- In SkyCD and first-party plugins, match the Options Save button for text actions. Use `Classes="text-action"` for a 90-unit minimum and let longer localized labels determine the final width.
+- Match the Options Toolbar editor actions for icon-, emoji-, image- or glyph-only buttons. Use `Classes="icon-action"` for a 32-unit width and provide a localized accessible name.
+- Place field actions on the same row to the right of their input, or right-align them directly below it. Use a content-sized action column on a shared row. Right-align dialog actions.
+- Buttons inside data-grid cells retain their grid-specific sizing and alignment. An Avalonia layout Grid does not exempt form buttons.
+- Render and visually inspect changed views before opening a PR. Check field alignment, text and icon widths, and clipping at the smallest supported window size and with longer localized labels.
 
 ## Build, Test, and PR Validation
 - Restore: `dotnet restore SkyCD.slnx`

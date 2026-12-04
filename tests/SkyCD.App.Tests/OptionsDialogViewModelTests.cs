@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using SkyCD.App.Icons;
 using SkyCD.Documents;
+using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Plugins;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
@@ -417,6 +418,71 @@ public class OptionsDialogViewModelTests
 
         Assert.False(vm.DialogAccepted);
         Assert.True(vm.ShowCustomPropertyAlert);
+    }
+
+    [Fact]
+    public void EditableFieldChoicesMergeCustomPropertiesAndDropScanOwnedNames()
+    {
+        var choices = RequiredFieldRules.EditableFieldChoices([" Owner ", "genre", "FullName", "Status", " "]);
+
+        Assert.Equal(
+            ["Album", "Artist", "Author", "Comments", "Description", "Genre", "Owner", "Rating", "Tags", "Title"],
+            choices);
+    }
+
+    [Fact]
+    public void RequiredFieldRules_RoundTripTheSelectionMadeInTheDropdown()
+    {
+        using var vm = new OptionsDialogViewModel(["English"]);
+        vm.SetRequiredFieldRules(
+        [
+            new RequiredFieldRuleDocument { FileType = " image/* ", Fields = ["Title", "Description", "Owner"] }
+        ]);
+        vm.RestoreSettingCategory("required-fields", 0);
+
+        var row = Assert.Single(vm.RequiredFieldRows);
+        Assert.Equal(["Description", "Owner", "Title"], row.SelectedFieldNames);
+
+        var rule = Assert.Single(vm.GetRequiredFieldRules());
+        Assert.Equal("image/*", rule.FileType);
+        Assert.Equal(["Description", "Owner", "Title"], rule.Fields);
+    }
+
+    [Fact]
+    public void CustomPropertiesAddedWhileTheDialogIsOpenBecomeRequiredFieldChoices()
+    {
+        using var vm = new OptionsDialogViewModel(["English"]);
+        vm.SetRequiredFieldRules(null);
+        vm.RestoreSettingCategory("custom-properties", 0);
+        vm.SetCustomProperties([new CustomPropertyDocument { Name = "Series" }]);
+        vm.RestoreSettingCategory("required-fields", 0);
+
+        var fallback = vm.RequiredFieldRows.Single(row => row.FileType == "*/*");
+        Assert.Contains("Series", fallback.FieldOptions.Select(static option => option.Label));
+        Assert.DoesNotContain(fallback.FieldOptions, static option => option.Label == "Series" && option.IsSelected);
+    }
+
+    [Fact]
+    public void ScanOwnedSavedNamesStaySelectedUntilTheUserRemovesThem()
+    {
+        using var vm = new OptionsDialogViewModel(["English"]);
+        vm.SetRequiredFieldRules(
+        [
+            new RequiredFieldRuleDocument { FileType = "*/*", Fields = ["Size", "Title"] }
+        ]);
+        vm.RestoreSettingCategory("required-fields", 0);
+
+        var row = Assert.Single(vm.RequiredFieldRows);
+        Assert.Equal(["Size", "Title"], row.SelectedFieldNames);
+
+        vm.ConfirmCommand.Execute(null);
+        Assert.False(vm.DialogAccepted);
+        Assert.False(string.IsNullOrEmpty(row.FieldNamesValidationMessage));
+
+        row.FieldOptions.Single(static option => option.Label == "Size").IsSelected = false;
+        vm.ConfirmCommand.Execute(null);
+        Assert.True(vm.DialogAccepted);
+        Assert.Equal(["Title"], vm.GetRequiredFieldRules().Single().Fields);
     }
 
     [Fact]

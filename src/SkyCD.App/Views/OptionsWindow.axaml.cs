@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
@@ -27,6 +28,7 @@ public partial class OptionsWindow : Window
     private const double TargetHeight = 768;
     private const double ScreenUsageFactor = 0.9;
     private bool hasOpened;
+    private OptionsDialogViewModel? observedViewModel;
     private readonly Dictionary<string, Control> settingPages = new(StringComparer.Ordinal);
     private readonly HashSet<Control> outlinedSettings = [];
 
@@ -58,7 +60,7 @@ public partial class OptionsWindow : Window
     private void OnRequiredFieldNamesLostFocus(object? sender, RoutedEventArgs e)
     {
         if (DataContext is OptionsDialogViewModel { ShowRequiredFieldsSection: true } vm &&
-            sender is TextBox { DataContext: RequiredFieldRuleRow row })
+            sender is Control { DataContext: RequiredFieldRuleRow row })
         {
             vm.ValidateRequiredFieldNames(row);
         }
@@ -117,11 +119,9 @@ public partial class OptionsWindow : Window
         Opened += OnLoadPages;
         Closed += (_, _) =>
         {
-            if (DataContext is OptionsDialogViewModel vm)
-            {
-                vm.PropertyChanged -= OnViewModelPropertyChanged;
-                vm.Dispose();
-            }
+            var vm = observedViewModel;
+            DetachViewModel();
+            vm?.Dispose();
         };
     }
 
@@ -132,14 +132,39 @@ public partial class OptionsWindow : Window
             return;
         }
 
+        DetachViewModel();
         if (window.DataContext is OptionsDialogViewModel vm)
         {
-            vm.PropertyChanged -= OnViewModelPropertyChanged;
+            observedViewModel = vm;
             vm.PropertyChanged += OnViewModelPropertyChanged;
+            vm.PluginEnableRejected += OnPluginEnableRejected;
             vm.ConfirmMarketplaceInstallAsync = ConfirmMarketplaceInstallAsync;
             vm.CollectionsPage?.WatchCatalogChanges(action => Dispatcher.UIThread.Post(action));
             vm.SetSettingLabelSearch(MatchesSettingLabel);
         }
+    }
+
+    private void DetachViewModel()
+    {
+        if (observedViewModel is { } vm)
+        {
+            vm.PropertyChanged -= OnViewModelPropertyChanged;
+            vm.PluginEnableRejected -= OnPluginEnableRejected;
+            observedViewModel = null;
+        }
+    }
+
+    private void OnPluginEnableRejected(object? sender, string message)
+    {
+        // Let the switch binding finish rolling back before opening its modal dialog.
+        Dispatcher.UIThread.Post(async () =>
+        {
+            if (IsVisible && ReferenceEquals(sender, observedViewModel))
+            {
+                var title = LocalizationService.Current.Get(UiKeys.Plugins);
+                await QuestionDialog.AskAsync(this, new QuestionRequest(title, message, QuestionButtons.Ok));
+            }
+        }, DispatcherPriority.Background);
     }
 
     private bool MatchesSettingLabel(string pageId, string query) =>
@@ -240,6 +265,24 @@ public partial class OptionsWindow : Window
             // Leaving the field commits the typed folder; typing itself never scans.
             vm.RescanPluginPathCommand.Execute(null);
         }
+    }
+
+    private void OnInstalledPluginCheckedChanged(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleSwitch toggle)
+        {
+            return;
+        }
+
+        // A dependency rejection can roll back IsEnabled while the binding is writing to it.
+        // Re-read the current row after that write completes, even if the control was reused.
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (toggle.DataContext is OptionsPluginItem plugin && toggle.IsChecked != plugin.IsEnabled)
+            {
+                BindingOperations.GetBindingExpressionBase(toggle, ToggleButton.IsCheckedProperty)?.UpdateTarget();
+            }
+        });
     }
 
     private void OnInstalledPluginsSelectionChanged(object? sender, SelectionChangedEventArgs e)

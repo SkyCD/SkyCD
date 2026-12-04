@@ -214,10 +214,13 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
             var scanGroup = LocalizationService.Current.Get(UiKeys.ScanExclusions);
             categories.AddRange(
             [
-                new(ScanCategoryId, LocalizationService.Current.Get(UiKeys.ScanSettings), ScanCategoryIndex,
-                    Group: scanGroup),
+                new(ScanCategoryId, LocalizationService.Current.Get(UiKeys.ScanSettings), ScanCategoryIndex),
+                new(ScanExclusionsCategoryId, LocalizationService.Current.Get(UiKeys.ExclusionByAttributes),
+                    ScanExclusionsCategoryIndex, Group: scanGroup),
                 new(ScanRulesCategoryId, LocalizationService.Current.Get(UiKeys.ExclusionByScanName),
                     ScanRulesCategoryIndex, Group: scanGroup),
+                new(ScanPerformanceCategoryId, LocalizationService.Current.Get(UiKeys.ScanConcurrencyHeader),
+                    ScanPerformanceCategoryIndex),
                 new(ScanCompletionCategoryId, LocalizationService.Current.Get(UiKeys.ScanCompletionPage),
                     ScanCompletionCategoryIndex, Group: LocalizationService.Current.Get(UiKeys.EventsGroup)),
                 new("details-columns", LocalizationService.Current.Get(UiKeys.DetailsColumns), 7,
@@ -326,7 +329,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         ShowLanguageSection ||
         ShowMcpSection ||
         ShowStatusesSection || ShowCustomPropertiesSection || ShowRequiredFieldsSection || ShowMimeTypesSection || ShowScanSection ||
-        ShowScanRulesSection || ShowScanCompletionSection ||
+        ShowScanExclusionsSection || ShowScanRulesSection || ShowScanCompletionSection || ShowScanPerformanceSection ||
         ShowDetailsColumnsSection || ShowToolbarSection ||
         ShowAiDescriptionSection || ShowMcpToolsSection ||
         ShowPluginSettingsSection || ShowPluginsSettingsSection ||
@@ -878,6 +881,11 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
             ClearCategoryValidation(oldValue?.Id);
         }
 
+        if (newValue.Id == RequiredFieldsCategoryId)
+        {
+            RefreshRequiredFieldOptions();
+        }
+
         var index = SettingCategories.ToList().FindIndex(category => category.Id == newValue.Id);
         if (index >= 0) SelectedTabIndex = index;
         SynchronizeSidebarSelection(newValue);
@@ -1058,10 +1066,14 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasVisibleCategoryContent));
         OnPropertyChanged(nameof(IsScanCategorySelected));
         OnPropertyChanged(nameof(ShowScanSection));
+        OnPropertyChanged(nameof(IsScanExclusionsCategorySelected));
+        OnPropertyChanged(nameof(ShowScanExclusionsSection));
         OnPropertyChanged(nameof(IsScanRulesCategorySelected));
         OnPropertyChanged(nameof(ShowScanRulesSection));
         OnPropertyChanged(nameof(IsScanCompletionCategorySelected));
         OnPropertyChanged(nameof(ShowScanCompletionSection));
+        OnPropertyChanged(nameof(IsScanPerformanceCategorySelected));
+        OnPropertyChanged(nameof(ShowScanPerformanceSection));
         OnPropertyChanged(nameof(IsAiDescriptionCategorySelected));
         OnPropertyChanged(nameof(ShowAiDescriptionSection));
         OnPropertyChanged(nameof(IsMcpToolsCategorySelected));

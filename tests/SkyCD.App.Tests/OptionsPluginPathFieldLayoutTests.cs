@@ -9,7 +9,8 @@ namespace SkyCD.App.Tests;
 
 /// <summary>
 /// Issue #1104/#1304: the Plugins → Settings folder field commits on Enter and lost focus only, and the
-/// inline hint replaces an error dialog for a folder that is missing.
+/// inline hint replaces an error dialog for a folder that is missing. Issue #2418: the scan busy state is a
+/// compact spinner at the start of the status text instead of a wide progress bar.
 /// </summary>
 public sealed class OptionsPluginPathFieldLayoutTests
 {
@@ -29,17 +30,40 @@ public sealed class OptionsPluginPathFieldLayoutTests
     }
 
     [Fact]
-    public void FolderField_ShowsTheBusyStateWhileTheCommittedScanRuns()
+    public void FolderField_ShowsACompactSpinnerBesideTheScanStatusInsteadOfAProgressBar()
     {
-        var busy = Assert.Single(GetFieldColumn().Elements(Avalonia + "TextBlock"),
-            textBlock => (string?)textBlock.Attribute("Text") ==
-                         "{i18n:Translate {x:Static i18n:UiKeys.PluginScanInProgress}}");
+        var busy = Assert.Single(GetFieldColumn().Elements(Avalonia + "StackPanel"),
+            stack => stack.Descendants(Avalonia + "TextBlock").Any(textBlock =>
+                (string?)textBlock.Attribute("Text") ==
+                "{i18n:Translate {x:Static i18n:UiKeys.PluginScanInProgress}}"));
 
+        Assert.Equal("Horizontal", (string?)busy.Attribute("Orientation"));
         Assert.Equal("{Binding IsPluginPathScanning}", (string?)busy.Attribute("IsVisible"));
+        Assert.Equal("Polite", (string?)busy.Attribute("AutomationProperties.LiveSetting"));
 
-        var progress = Assert.Single(GetFieldColumn().Elements(Avalonia + "ProgressBar"));
-        Assert.Equal("True", (string?)progress.Attribute("IsIndeterminate"));
-        Assert.Equal("{Binding IsPluginPathScanning}", (string?)progress.Attribute("IsVisible"));
+        var status = Assert.Single(busy.Elements(Avalonia + "TextBlock"));
+        Assert.Equal("caption", (string?)status.Attribute("Classes"));
+        Assert.Equal("Wrap", (string?)status.Attribute("TextWrapping"));
+
+        var spinner = Assert.Single(busy.Elements(Avalonia + "PathIcon"));
+        Assert.Equal("spinner", (string?)spinner.Attribute("Classes"));
+        Assert.Equal("{DynamicResource SkySpaceLg}", (string?)spinner.Attribute("Width"));
+        Assert.Equal("{DynamicResource SkySpaceLg}", (string?)spinner.Attribute("Height"));
+        Assert.Equal("Center", (string?)spinner.Attribute("VerticalAlignment"));
+
+        Assert.Empty(GetFieldColumn().Descendants(Avalonia + "ProgressBar"));
+    }
+
+    [Fact]
+    public void FolderField_SpinnerRotatesThroughTheSharedSpinnerStyle()
+    {
+        var document = XDocument.Parse(ReadRepoFile("src", "SkyCD.App", "Views", "OptionsWindow.axaml"));
+        var style = Assert.Single(document.Descendants(Avalonia + "Style"),
+            element => (string?)element.Attribute("Selector") == "PathIcon.spinner");
+
+        Assert.Contains(style.Descendants(Avalonia + "Setter"),
+            setter => (string?)setter.Attribute("Property") == "RotateTransform.Angle" &&
+                      (string?)setter.Attribute("Value") == "360");
     }
 
     [Fact]

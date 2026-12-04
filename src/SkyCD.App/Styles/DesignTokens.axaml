@@ -18,6 +18,7 @@
     <Thickness x:Key="SkyCaptureUrlPadding">8,4,24,4</Thickness>
     <x:Double x:Key="SkyCaptureUrlDropDownHeight">200</x:Double>
     <SolidColorBrush x:Key="SkyCapturePreviewBackground" Color="Black" />
+    <x:Double x:Key="SkyTextActionMinWidth">90</x:Double>
     <x:Double x:Key="SkyQuestionButtonMinWidth">110</x:Double>
     <Thickness x:Key="SkyQuestionDialogInset">16</Thickness>
 
@@ -164,6 +165,8 @@
     <GridLength x:Key="SkyAcpAgentIconColumnWidth">34</GridLength>
     <GridLength x:Key="SkyGridCheckboxColumnWidth">40</GridLength>
     <GridLength x:Key="SkyGridActionColumnWidth">40</GridLength>
+    <!-- Holds the two glyph buttons of a per-row Actions column (issue #2428). -->
+    <GridLength x:Key="SkyGridActionsColumnWidth">72</GridLength>
     <GridLength x:Key="SkyGridReorderColumnWidth">80</GridLength>
     <GridLength x:Key="SkyCollectionRenameColumnWidth">52</GridLength>
     <GridLength x:Key="SkyPluginRepositoryStatusColumnWidth">180</GridLength>
@@ -179,10 +182,10 @@
     <GridLength x:Key="SkyContactsLabelWidth">200</GridLength>
     <GridLength x:Key="SkyGenDescTemplateTreeWidth">220</GridLength>
     <GridLength x:Key="SkyWizardBrandColumnWidth">124</GridLength>
+    <GridLength x:Key="SkySplitWizardArtWidth">136</GridLength>
     <x:Double x:Key="SkyWizardCompactWidth">400</x:Double>
     <x:Double x:Key="SkyWizardBrandIconSize">48</x:Double>
     <x:Double x:Key="SkyWizardButtonMinWidth">90</x:Double>
-    <Thickness x:Key="SkyGenDescLanguageIndentAdjustment">-8,0,0,0</Thickness>
 
     <!--
         Fixed alert, status and chrome colors (issue #1206). These stay invariant across
@@ -213,6 +216,8 @@
             <Color x:Key="SkyWizardBrandHighlight">#C9DAF4</Color>
             <Color x:Key="SkyWizardBrandShadow">#E8EFFA</Color>
             <SolidColorBrush x:Key="SkyErrorForeground" Color="#B91C1C" />
+            <SolidColorBrush x:Key="SkyWarningForeground" Color="#854D0E" />
+            <SolidColorBrush x:Key="SkyValidationWarningBackground" Color="#FFFBEB" />
             <SolidColorBrush x:Key="SkyValidationCalloutBackground" Color="#FFF1F2" />
             <SolidColorBrush x:Key="SkyDetailsRowHoverBackground" Color="#EDF2FA" />
             <SolidColorBrush x:Key="SkyTextSelectionBackground" Color="#D4E2FF" />
@@ -222,6 +227,8 @@
             <Color x:Key="SkyWizardBrandHighlight">#345079</Color>
             <Color x:Key="SkyWizardBrandShadow">#1D293B</Color>
             <SolidColorBrush x:Key="SkyErrorForeground" Color="#FCA5A5" />
+            <SolidColorBrush x:Key="SkyWarningForeground" Color="#FCD34D" />
+            <SolidColorBrush x:Key="SkyValidationWarningBackground" Color="#3D321C" />
             <SolidColorBrush x:Key="SkyValidationCalloutBackground" Color="#48272D" />
             <SolidColorBrush x:Key="SkyDetailsRowHoverBackground" Color="#393F48" />
             <SolidColorBrush x:Key="SkyTextSelectionBackground" Color="#2A4371" />
@@ -231,6 +238,8 @@
             <Color x:Key="SkyWizardBrandHighlight">#345079</Color>
             <Color x:Key="SkyWizardBrandShadow">#1D293B</Color>
             <SolidColorBrush x:Key="SkyErrorForeground" Color="#FCA5A5" />
+            <SolidColorBrush x:Key="SkyWarningForeground" Color="#FCD34D" />
+            <SolidColorBrush x:Key="SkyValidationWarningBackground" Color="#3D321C" />
             <SolidColorBrush x:Key="SkyValidationCalloutBackground" Color="#48272D" />
             <SolidColorBrush x:Key="SkyDetailsRowHoverBackground" Color="#393F48" />
             <SolidColorBrush x:Key="SkyTextSelectionBackground" Color="#2A4371" />

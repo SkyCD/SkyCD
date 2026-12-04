@@ -78,7 +78,7 @@ public class OptionsWindowLayoutTests
         Assert.Single(buttons);
         Assert.All(buttons, button =>
         {
-            Assert.Equal("34", (string?)button.Attribute("Width"));
+            Assert.Equal("icon-action", (string?)button.Attribute("Classes"));
             Assert.Equal("28", (string?)button.Attribute("Height"));
             Assert.Equal("{DynamicResource SkyFontSubtitle}", (string?)button.Attribute("FontSize"));
         });
@@ -159,11 +159,11 @@ public class OptionsWindowLayoutTests
         Assert.Equal(
         [
             "{Binding Toolbar.AddCommand}",
+            "{Binding Toolbar.RemoveCommand}",
             "{Binding Toolbar.AddSeparatorCommand}",
             "{Binding Toolbar.MoveUpCommand}",
             "{Binding Toolbar.MoveDownCommand}",
-            "{Binding Toolbar.ResetCommand}",
-            "{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).Toolbar.RemoveCommand}"
+            "{Binding Toolbar.ResetCommand}"
         ], commands);
         Assert.Contains("Toolbar.AvailableCommands", section.ToString(), StringComparison.Ordinal);
         Assert.Contains("Toolbar.SelectedItems", section.ToString(), StringComparison.Ordinal);
@@ -215,8 +215,7 @@ public class OptionsWindowLayoutTests
             // The icon owns the first column; the label (or the separator line) sits beside it in the second.
             var row = Assert.IsType<XElement>(icon.Parent);
             Assert.Equal("Grid", row.Name.LocalName);
-            Assert.Equal(ReferenceEquals(list, lists[0]) ? "Auto,*" : "Auto,*,Auto",
-                (string?)row.Attribute("ColumnDefinitions"));
+            Assert.Equal("Auto,*", (string?)row.Attribute("ColumnDefinitions"));
             Assert.Null(icon.Attribute("Grid.Column"));
             string ColumnOf(XElement element) => element.AncestorsAndSelf()
                 .Select(node => (string?)node.Attribute("Grid.Column"))
@@ -307,16 +306,75 @@ public class OptionsWindowLayoutTests
         var settings = Assert.Single(viewer.Elements(Avalonia + "StackPanel"));
         var settingsMarkup = settings.ToString();
         Assert.Contains("UiKeys.ScanSettings", settingsMarkup, StringComparison.Ordinal);
+        Assert.Contains("UiKeys.IncludeExtendedInfo", settingsMarkup, StringComparison.Ordinal);
         Assert.Contains("UiKeys.ShowScanErrorsAfterScan", settingsMarkup, StringComparison.Ordinal);
         Assert.Contains("UiKeys.SaveScanErrorsToComments", settingsMarkup, StringComparison.Ordinal);
+        Assert.DoesNotContain("UiKeys.SkipSymbolicLinks", settingsMarkup, StringComparison.Ordinal);
+        Assert.DoesNotContain("UiKeys.HiddenSystemEntries", settingsMarkup, StringComparison.Ordinal);
         Assert.DoesNotContain("UiKeys.ScanCompletionHeader", settingsMarkup, StringComparison.Ordinal);
         Assert.DoesNotContain("UiKeys.EjectMediaAfterScan", settingsMarkup, StringComparison.Ordinal);
         Assert.DoesNotContain("UiKeys.ActivateMainWindowAfterScan", settingsMarkup, StringComparison.Ordinal);
         Assert.DoesNotContain("UiKeys.PlaySoundAfterScan", settingsMarkup, StringComparison.Ordinal);
         Assert.DoesNotContain("ResetScanExclusionRulesCommand", settingsMarkup, StringComparison.Ordinal);
+        Assert.DoesNotContain("ScanConcurrency", settingsMarkup, StringComparison.Ordinal);
 
         Assert.DoesNotContain(section.Elements(Avalonia + "StackPanel"),
             panel => panel.ToString().Contains("UiKeys.ScanSettings", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ScanExclusionsSection_HostsOnlyTheAttributeSkips()
+    {
+        var section = GetSection("ShowScanExclusionsSection");
+
+        Assert.Equal("Grid", section.Name.LocalName);
+        Assert.Equal("*", (string?)section.Attribute("RowDefinitions"));
+
+        var viewer = Assert.Single(section.Elements(Avalonia + "ScrollViewer"));
+        Assert.Equal("ScanExclusionsScrollViewer", (string?)viewer.Attribute(Xaml2006 + "Name"));
+        Assert.Equal("Auto", (string?)viewer.Attribute("VerticalScrollBarVisibility"));
+        Assert.Equal("Disabled", (string?)viewer.Attribute("HorizontalScrollBarVisibility"));
+
+        var markup = Assert.Single(viewer.Elements(Avalonia + "StackPanel")).ToString();
+        Assert.Contains("UiKeys.ExclusionByAttributes", markup, StringComparison.Ordinal);
+        Assert.Contains("UiKeys.SkipSymbolicLinks", markup, StringComparison.Ordinal);
+        Assert.Contains("UiKeys.HiddenSystemEntries", markup, StringComparison.Ordinal);
+        Assert.Contains("UiKeys.SkipRecycleBins", markup, StringComparison.Ordinal);
+        Assert.Contains("UiKeys.SkipWellKnownSystemFolders", markup, StringComparison.Ordinal);
+        Assert.Contains("UiKeys.SkipEmptyFolders", markup, StringComparison.Ordinal);
+        Assert.Contains("UiKeys.SkipOnlineOnlyCloudFiles", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("ScanExclusionRules", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("IncludeExtendedInfo", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("ShowScanErrorsAfterScan", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("SaveScanErrorsToComments", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("ScanConcurrency", markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ScanPerformanceSection_HostsOnlyTheWorkerAndCpuControls()
+    {
+        var section = GetSection("ShowScanPerformanceSection");
+
+        Assert.Equal("Grid", section.Name.LocalName);
+        Assert.Equal("*", (string?)section.Attribute("RowDefinitions"));
+
+        var viewer = Assert.Single(section.Elements(Avalonia + "ScrollViewer"));
+        Assert.Equal("ScanPerformanceScrollViewer", (string?)viewer.Attribute(Xaml2006 + "Name"));
+        Assert.Equal("Auto", (string?)viewer.Attribute("VerticalScrollBarVisibility"));
+        Assert.Equal("Disabled", (string?)viewer.Attribute("HorizontalScrollBarVisibility"));
+
+        var stack = Assert.Single(viewer.Elements(Avalonia + "StackPanel"));
+        var markup = stack.ToString();
+        Assert.Contains("UiKeys.ScanConcurrencyMode", markup, StringComparison.Ordinal);
+        Assert.Contains("UiKeys.ScanConcurrencyManualWorkers", markup, StringComparison.Ordinal);
+        Assert.Contains("UiKeys.ScanConcurrencyCpuShare", markup, StringComparison.Ordinal);
+        Assert.Contains("UiKeys.ScanConcurrencyLoadShrink", markup, StringComparison.Ordinal);
+        Assert.Contains("UiKeys.ScanConcurrencyLoadSuspend", markup, StringComparison.Ordinal);
+        Assert.Contains("UiKeys.ScanConcurrencyHint", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("UiKeys.SkipSymbolicLinks", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("ShowScanErrorsAfterScan", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("ResetScanExclusionRulesCommand", markup, StringComparison.Ordinal);
+        Assert.Equal(5, stack.Elements().Count(element => element.Name.LocalName == "Grid"));
     }
 
     [Fact]
@@ -411,7 +469,7 @@ public class OptionsWindowLayoutTests
         Assert.Equal(2, glyphs.Length);
         Assert.All(glyphs, glyph =>
         {
-            Assert.Equal("34", (string?)glyph.Attribute("Width"));
+            Assert.Equal("icon-action", (string?)glyph.Attribute("Classes"));
             Assert.Equal("28", (string?)glyph.Attribute("Height"));
             Assert.NotNull(glyph.Attribute("ToolTip.Tip"));
         });

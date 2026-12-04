@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using DryIoc;
 using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Logging;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Couchbase;
 using SkyCD.Documents;
@@ -18,12 +19,14 @@ using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Presentation.Catalog;
+using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.UI.Dialogs;
 using SkyCD.UI.Localization;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.App.Views;
 
@@ -123,6 +126,7 @@ public partial class MainWindow
 
     private sealed class CatalogFileActions(MainWindow window)
     {
+        private static readonly Lazy<TextWriter> exportErrorWriter = new(CliStdIo.CreateErrorWriter);
         private static readonly IStringLocalizer PickerLocalizer = new PropertyValueLocalizer();
 
         public Task? LoadTask { get; private set; }
@@ -239,14 +243,12 @@ public partial class MainWindow
                 return;
             }
 
-            var previousStatus = vm.StatusText;
             try
             {
                 await LoadAsync(localPath);
             }
             catch (OperationCanceledException)
             {
-                vm.StatusText = previousStatus;
                 return;
             }
             catch (UnsupportedFileFormatException)
@@ -301,7 +303,8 @@ public partial class MainWindow
         {
             var targetPath = saveAs ? null : vm.CurrentCatalogPath;
             var selectedFormatId = saveAs ? null : vm.CurrentCatalogFormatId;
-            if (string.IsNullOrWhiteSpace(targetPath))
+            var choosingDestination = string.IsNullOrWhiteSpace(targetPath);
+            if (choosingDestination)
             {
                 var options = CatalogSavePicker.Create(
                     ensureFileFormatManager: () =>
@@ -329,6 +332,7 @@ public partial class MainWindow
                 return false;
             }
 
+            window.logger.LogInformation("Saving catalog ({Extension}).", Path.GetExtension(targetPath));
             try
             {
                 var tags = ((TagDocumentRepository)window.repositoryManager.For<TagDocument>()).GetOrdered();
@@ -344,7 +348,7 @@ public partial class MainWindow
                     targetPath,
                     vm.GetAllCatalogEntries(),
                     scopeItems,
-                    saveAs
+                    choosingDestination
                         ? preview => ConfirmSaveDataLossAsync(window, preview)
                         : null,
                     retryElevatedOnAccessDenied: true,
@@ -353,15 +357,18 @@ public partial class MainWindow
                     locationDefinitions: locationDefinitions);
                 if (savedFormatId is null)
                 {
+                    window.logger.LogInformation("Catalog save was declined.");
                     return false;
                 }
 
                 if (saveAs) vm.CompleteSaveCatalogAs(targetPath, savedFormatId);
                 else vm.CompleteSaveCatalog(targetPath, savedFormatId);
+                window.logger.LogInformation("Saved catalog with format {FormatId}.", savedFormatId);
                 return true;
             }
             catch (CatalogSaveStagingException ex)
             {
+                window.logger.LogError("Catalog save failed: {Details}", SecretSanitizer.Sanitize(ex.ToString()));
                 await ShowSaveErrorAsync(LocalizationService.Current.Format(
                     TextKeys.FailedToSaveCatalogStaging, ex.DirectoryPath));
                 if (!saveAs)
@@ -373,6 +380,7 @@ public partial class MainWindow
             }
             catch (CatalogSaveIOException ex)
             {
+                window.logger.LogError("Catalog save failed: {Details}", SecretSanitizer.Sanitize(ex.ToString()));
                 await ShowSaveErrorAsync(LocalizationService.Current.Format(
                     OperatingSystem.IsWindows()
                         ? TextKeys.FailedToSaveCatalogAccessDenied
@@ -387,6 +395,7 @@ public partial class MainWindow
             }
             catch (Exception ex)
             {
+                window.logger.LogError("Catalog save failed: {Details}", SecretSanitizer.Sanitize(ex.ToString()));
                 await QuestionDialog.AskAsync(window, BuildSaveErrorRequest(ex));
                 return false;
             }
@@ -403,8 +412,9 @@ public partial class MainWindow
             var filters = manager.GetExportFilters(out var formats);
             if (filters.Count == 0)
             {
-                vm.StatusText = LocalizationService.Current.Get(
-                    TextKeys.FailedToExportCatalogNoExportFormatCheckPluginSettings);
+                window.logger.LogWarning("Catalog export is unavailable because no export format is registered.");
+                await ShowExportErrorAsync(LocalizationService.Current.Get(
+                    TextKeys.FailedToExportCatalogNoExportFormatCheckPluginSettings));
                 return;
             }
 
@@ -423,35 +433,87 @@ public partial class MainWindow
                 return;
             }
 
+            window.logger.LogInformation("Exporting catalog ({Extension}).", Path.GetExtension(targetPath));
             try
             {
                 var selectedIndex = result.SelectedFileType is { } fileType ? filters.IndexOf(fileType) : -1;
+                var tags = ((TagDocumentRepository)window.repositoryManager.For<TagDocument>()).GetOrdered();
+                var locations = window.repositoryManager.For<LocationDocument>().GetAll();
                 var scopeItems = CatalogScopeDataService.Collect(
                     window.virtualCollectionRepository.GetOrdered(),
                     window.statusVariantRepository.GetOrdered(),
-                    ((TagDocumentRepository)window.repositoryManager.For<TagDocument>()).GetOrdered(),
+                    tags,
                     window.aiScanExclusionRepository.GetOrdered(),
-                    window.repositoryManager.For<LocationDocument>().GetAll(),
+                    locations,
                     window.pluginManager.GetCapabilities<ICatalogAuxiliaryDataProvider>());
                 await new CatalogSaveService(manager).ExportWithElevatedRetryAsync(
                     targetPath,
                     selectedIndex >= 0 ? formats[selectedIndex].FormatId : null,
                     vm.GetAllCatalogEntries(),
                     scopeItems,
-                    ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null);
+                    ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null,
+                    tagDefinitions: tags,
+                    locationDefinitions: locations);
 
-                vm.StatusText = LocalizationService.Current.Format(TextKeys.ExportedCatalogTo,
-                    Path.GetFileName(targetPath));
+                window.logger.LogInformation("Exported catalog ({Extension}).", Path.GetExtension(targetPath));
+                vm.ShowTransientStatus(LocalizationService.Current.Format(TextKeys.ExportedCatalogTo,
+                    Path.GetFileName(targetPath)));
+            }
+            catch (CatalogSaveStagingException ex) when (ex.DestinationError is { } destinationError)
+            {
+                window.logger.LogError(destinationError, "Catalog export could not write to {Destination}.", targetPath);
+                window.logger.LogError(ex, "Catalog export could not stage an administrator retry for {Destination}.",
+                    targetPath);
+                var message = FormatExportWriteError(targetPath, destinationError);
+                var retry = LocalizationService.Current.Format(TextKeys.FailedToExportCatalogStagingDetails,
+                    ex.DirectoryPath, ex.GetBaseException().Message);
+                await ShowExportErrorAsync($"{message}{Environment.NewLine}{Environment.NewLine}{retry}",
+                    destinationError, ex);
             }
             catch (CatalogSaveIOException ex)
             {
-                vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToExportCatalogAccessDenied,
-                    ex.DirectoryPath);
+                window.logger.LogError(ex, "Catalog export could not write to {Destination}.", targetPath);
+                await ShowExportErrorAsync(FormatExportWriteError(targetPath, ex), ex);
             }
             catch (Exception ex)
             {
-                vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToExportCatalog, ex.Message);
+                window.logger.LogError(ex, "Catalog export failed for {Destination}.", targetPath);
+                await ShowExportErrorAsync(LocalizationService.Current.Format(TextKeys.FailedToExportCatalog,
+                    CatalogWriteErrorText.Describe(ex)), ex);
             }
+        }
+
+        private static string FormatExportWriteError(string targetPath, IOException error)
+        {
+            var cause = error.GetBaseException();
+            var localization = LocalizationService.Current;
+            var message = localization.Format(TextKeys.FailedToExportCatalogWriteDetails, targetPath, cause.Message);
+            if (cause is UnauthorizedAccessException && OperatingSystem.IsWindows() &&
+                WindowsProcessIntegrity.IsBelowMedium())
+            {
+                message += Environment.NewLine + Environment.NewLine +
+                           localization.Get(TextKeys.FailedToExportCatalogLowIntegrity);
+            }
+
+            return message;
+        }
+
+        private Task ShowExportErrorAsync(string message, params Exception[] failures)
+        {
+            try
+            {
+                var stderr = exportErrorWriter.Value;
+                stderr.WriteLine(message);
+                foreach (var failure in failures)
+                    stderr.WriteLine(failure);
+            }
+            catch (IOException)
+            {
+                // A disconnected console or redirected pipe must not suppress the dialog.
+            }
+
+            return QuestionDialog.AskAsync(window, new QuestionRequest(
+                LocalizationService.Current.Get(TextKeys.ExportCatalog), message, QuestionButtons.Ok));
         }
 
         private static async Task<bool> ConfirmSaveDataLossAsync(Window owner, CatalogSavePreview preview)
@@ -482,7 +544,9 @@ public partial class MainWindow
         private async Task LoadCatalogAsync(string localPath)
         {
             if (window.DataContext is not MainWindowViewModel vm) return;
-            vm.BeginCatalogLoad();
+            var extension = Path.GetExtension(localPath);
+            window.logger.LogInformation("Opening catalog ({Extension}).", extension);
+            var previousStatus = vm.BeginCatalogLoad();
             var progress = new Progress<int>(vm.ReportCatalogLoadProgress);
             MainWindowViewModel? reloadedViewModel = null;
             IReadOnlyList<string> importWarnings = [];
@@ -499,24 +563,8 @@ public partial class MainWindow
                 reloadedViewModel = await CatalogScopeLifecycle.LoadAndResetForDifferentCatalogAsync(
                     () => new CatalogLoadService(window.fileFormatManager).LoadWithFormatAsync(localPath, (payload, formatId, importProgress) =>
                     {
-                        var entries = ExtractCatalogEntriesForFormat(payload, formatId,
-                            () => nativeJsonPropertyFallbackCount++,
-                            formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase)
-                                ? window.statusVariantRepository.GetOrdered()
-                                : null);
-                        var tagDefinitions = ExtractTagDefinitions(payload);
-                        var locationDefinitions = CatalogLocationDefinitionRestoreService.Extract(payload);
-                        DatabaseGate.InBatch(window.catalogRepository.Collection.Database, () =>
-                        {
-                            if (locationDefinitions is not null)
-                            {
-                                CatalogLocationDefinitionRestoreService.Replace(
-                                    window.repositoryManager.For<LocationDocument>(), locationDefinitions);
-                            }
-
-                            ReplaceCatalogContent(entries, importProgress, canonicalizeLocations: locationDefinitions is null);
-                            ReplaceTagDefinitions(tagDefinitions);
-                        });
+                        var entries = CatalogImport.ReplaceContents(window.repositoryManager, payload, formatId,
+                            () => nativeJsonPropertyFallbackCount++, importProgress);
 
                         // The plugin sees the entries after they are written, so its own storage and warnings stay
                         // a plugin concern; the host only folds the warnings into the status line.
@@ -556,6 +604,8 @@ public partial class MainWindow
                 window.DataContext = reloadedViewModel;
                 reloadedViewModel = null; // Ownership passes to the window.
                 loaded = true;
+                window.logger.LogInformation("Opened catalog ({Extension}) with {ImportWarningCount} plugin import warnings and {FallbackCount} property fallbacks.",
+                    extension, importWarnings.Count, nativeJsonPropertyFallbackCount);
                 if (nativeJsonPropertyFallbackCount > 0)
                 {
                     var localization = LocalizationService.Current;
@@ -564,6 +614,18 @@ public partial class MainWindow
                         localization.Format(UiKeys.NativeJsonPropertiesImportedAsText, nativeJsonPropertyFallbackCount),
                         QuestionButtons.Ok));
                 }
+            }
+            catch (OperationCanceledException)
+            {
+                vm.StatusText = previousStatus;
+                window.logger.LogInformation("Catalog open was canceled ({Extension}).", extension);
+                throw;
+            }
+            catch (Exception exception)
+            {
+                window.logger.LogError("Catalog open failed ({Extension}): {Details}",
+                    extension, SecretSanitizer.Sanitize(exception.ToString()));
+                throw;
             }
             finally
             {
@@ -574,72 +636,6 @@ public partial class MainWindow
 
                 reloadedViewModel?.Dispose();
                 vm.EndCatalogLoad();
-            }
-        }
-
-        private void ReplaceCatalogContent(IReadOnlyList<CatalogDocument> entries, IProgress<int>? progress = null,
-            bool canonicalizeLocations = true)
-        {
-            var existingEntries = window.catalogRepository.GetAll();
-            var total = Math.Max(1, existingEntries.Count + entries.Count);
-            var processed = 0;
-            foreach (var existing in existingEntries)
-            {
-                using var document = window.catalogRepository.Collection.GetDocument(existing.Id);
-                if (document is not null)
-                {
-                    window.catalogRepository.Collection.Delete(document);
-                }
-                progress?.Report(++processed * 90 / total);
-            }
-            window.catalogRepository.InvalidateSnapshot();
-
-            foreach (var entry in entries)
-            {
-                window.catalogRepository.Save(entry.Id, entry);
-                progress?.Report(++processed * 90 / total);
-            }
-
-            // Imported rows may carry source-specific location data (PhysicalLocation, ZdcStorageLocation);
-            // canonicalize it into the location model now that the entries are persisted. The raw source
-            // keys stay in Properties so export round-trips remain lossless.
-            if (canonicalizeLocations && CreateLocationService() is { } locationService)
-            {
-                foreach (var entry in entries)
-                {
-                    locationService.CanonicalizeImportedLocation(entry);
-                }
-            }
-        }
-
-        private void ReplaceTagDefinitions(IReadOnlyList<TagDocument> definitions)
-        {
-            if (window.repositoryManager.For<TagDocument>() is not TagDocumentRepository repository)
-            {
-                throw new InvalidOperationException("Tag repository must be TagDocumentRepository.");
-            }
-
-            CatalogTagDefinitionRestoreService.Replace(repository, definitions);
-        }
-
-        /// <summary>
-        /// Builds a location service on the catalog database for import canonicalization without
-        /// changing the window constructor surface.
-        /// </summary>
-        private SkyCD.Presentation.Locations.CatalogLocationService? CreateLocationService()
-        {
-            try
-            {
-                if (window.repositoryManager.For<LocationDocument>() is not LocationDocumentRepository locationRepository)
-                {
-                    return null;
-                }
-
-                return new SkyCD.Presentation.Locations.CatalogLocationService(window.catalogRepository, locationRepository);
-            }
-            catch
-            {
-                return null;
             }
         }
     }
