@@ -243,14 +243,12 @@ public partial class MainWindow
                 return;
             }
 
-            var previousStatus = vm.StatusText;
             try
             {
                 await LoadAsync(localPath);
             }
             catch (OperationCanceledException)
             {
-                vm.StatusText = previousStatus;
                 return;
             }
             catch (UnsupportedFileFormatException)
@@ -453,8 +451,8 @@ public partial class MainWindow
                     ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null);
 
                 window.logger.LogInformation("Exported catalog ({Extension}).", Path.GetExtension(targetPath));
-                vm.StatusText = LocalizationService.Current.Format(TextKeys.ExportedCatalogTo,
-                    Path.GetFileName(targetPath));
+                vm.ShowTransientStatus(LocalizationService.Current.Format(TextKeys.ExportedCatalogTo,
+                    Path.GetFileName(targetPath)));
             }
             catch (CatalogSaveStagingException ex) when (ex.DestinationError is { } destinationError)
             {
@@ -543,7 +541,7 @@ public partial class MainWindow
             if (window.DataContext is not MainWindowViewModel vm) return;
             var extension = Path.GetExtension(localPath);
             window.logger.LogInformation("Opening catalog ({Extension}).", extension);
-            vm.BeginCatalogLoad();
+            var previousStatus = vm.BeginCatalogLoad();
             var progress = new Progress<int>(vm.ReportCatalogLoadProgress);
             MainWindowViewModel? reloadedViewModel = null;
             IReadOnlyList<string> importWarnings = [];
@@ -630,6 +628,7 @@ public partial class MainWindow
             }
             catch (OperationCanceledException)
             {
+                vm.StatusText = previousStatus;
                 window.logger.LogInformation("Catalog open was canceled ({Extension}).", extension);
                 throw;
             }
