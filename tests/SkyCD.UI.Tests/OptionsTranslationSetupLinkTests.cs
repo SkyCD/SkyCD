@@ -47,10 +47,12 @@ public sealed class OptionsTranslationSetupLinkTests
         }
     }
 
-    [AvaloniaFact]
-    public async Task KeylessAiBackendHidesTheCredentialLink()
+    [AvaloniaTheory]
+    [InlineData("ai:provider/model")]
+    [InlineData("google-web")]
+    public async Task KeylessBackendHidesTheCredentialLink(string backend)
     {
-        var (window, link) = await ShowLinkAsync("ai:provider/model");
+        var (window, link) = await ShowLinkAsync(backend);
         try
         {
             Assert.False(link.IsEffectivelyVisible);

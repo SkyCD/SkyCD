@@ -83,7 +83,12 @@
                       IsProgressVisible="{Binding IsProgressVisible}"
                       ProgressValue="{Binding ProgressValue}" />
 
-        <ct:ToolbarDockPanel x:Name="BottomToolbarDock" DockPanel.Dock="Bottom" />
+        <Border x:Name="BottomToolbarDivider"
+                DockPanel.Dock="Bottom"
+                BorderBrush="{DynamicResource ThemeBorderLowBrush}"
+                BorderThickness="0">
+            <ct:ToolbarDockPanel x:Name="BottomToolbarDock" />
+        </Border>
 
         <Grid x:Name="MainLayoutGrid" RowDefinitions="*" IsEnabled="{Binding IsCatalogInteractionEnabled}">
             <Grid.ColumnDefinitions>

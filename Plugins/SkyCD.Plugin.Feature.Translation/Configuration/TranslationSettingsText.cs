@@ -13,6 +13,7 @@ internal static class TranslationSettingsText
     public const string Region = Prefix + "Region";
     public const string GoogleSetup = Prefix + "GoogleSetup";
     public const string GoogleSetupLink = Prefix + "GoogleSetupLink";
+    public const string GoogleWebSetup = Prefix + "GoogleWebSetup";
     public const string DeepLFreeSetup = Prefix + "DeepLFreeSetup";
     public const string DeepLProSetup = Prefix + "DeepLProSetup";
     public const string DeepLSetupLink = Prefix + "DeepLSetupLink";
@@ -24,6 +25,7 @@ internal static class TranslationSettingsText
     public const string TestProvider = Prefix + "TestProvider";
     public const string TestUsage = Prefix + "TestUsage";
     public const string TestRunning = Prefix + "TestRunning";
+    public const string TestResultTitle = Prefix + "TestResultTitle";
     public const string TestSucceeded = Prefix + "TestSucceeded";
     public const string TestMissingKey = Prefix + "TestMissingKey";
     public const string TestRejected = Prefix + "TestRejected";
@@ -42,6 +44,7 @@ internal static class TranslationSettingsText
             ui.Region: Region
             ui.GoogleSetup: Create a Google Cloud project, enable the Cloud Translation API and a billing account, then create an API key in the Google Cloud console. Google applies a free monthly translation allowance; usage beyond it is billed.
             ui.GoogleSetupLink: Open Google Cloud API credentials
+            ui.GoogleWebSetup: Uses the unofficial Google Translate web endpoint, which needs no API key. Google does not support it publicly; it has no guaranteed availability, stability, or published quota and may change or be blocked at any time.
             ui.DeepLFreeSetup: Create a free DeepL account, then copy your API key from the DeepL API keys page in your account. The Free plan has a monthly character limit and needs no billing details.
             ui.DeepLProSetup: Subscribe to DeepL API Pro, a paid plan billed per character, then copy your API key from the DeepL API keys page in your account.
             ui.DeepLSetupLink: Open DeepL API keys
@@ -52,6 +55,7 @@ internal static class TranslationSettingsText
             ui.TestProvider: Test
             ui.TestUsage: The test sends a short sample translation request, which may use your provider quota or incur charges.
             ui.TestRunning: Testing the translation provider…
+            ui.TestResultTitle: Translation test
             ui.TestSucceeded: The provider translated the sample successfully.
             ui.TestMissingKey: Enter an API key to test this provider.
             ui.TestRejected: The provider rejected the request. Check the API key, account permissions, and region if required.
@@ -68,6 +72,7 @@ internal static class TranslationSettingsText
             ui.Region: Regionas
             ui.GoogleSetup: Sukurkite „Google Cloud“ projektą, įjunkite „Cloud Translation“ API ir atsiskaitymo paskyrą, tada „Google Cloud“ konsolėje sukurkite API raktą. „Google“ taiko nemokamą mėnesio vertimo limitą, o už naudojimą virš jo imamas mokestis.
             ui.GoogleSetupLink: Atidaryti „Google Cloud“ API kredencialus
+            ui.GoogleWebSetup: Naudojama neoficiali „Google Translate“ žiniatinklio sąsaja, kuriai nereikia API rakto. „Google“ viešai jos nepalaiko; nėra garantuoto prieinamumo, stabilumo ar paskelbtos kvotos, ji bet kada gali pasikeisti ar būti užblokuota.
             ui.DeepLFreeSetup: Sukurkite nemokamą „DeepL“ paskyrą ir savo paskyros „DeepL API“ raktų puslapyje nusikopijuokite API raktą. Nemokamas planas turi mėnesio simbolių limitą ir nereikalauja atsiskaitymo duomenų.
             ui.DeepLProSetup: Prenumeruokite „DeepL API Pro“ – mokamą planą, atsiskaitomą už simbolius, tada savo paskyros „DeepL API“ raktų puslapyje nusikopijuokite API raktą.
             ui.DeepLSetupLink: Atidaryti „DeepL API“ raktus
@@ -78,6 +83,7 @@ internal static class TranslationSettingsText
             ui.TestProvider: Išbandyti
             ui.TestUsage: Bandymas siunčia trumpą vertimo užklausą, kuri gali sumažinti teikėjo kvotą arba būti apmokestinta.
             ui.TestRunning: Bandomas vertimo teikėjas…
+            ui.TestResultTitle: Vertimo bandymas
             ui.TestSucceeded: Teikėjas sėkmingai išvertė bandomąjį tekstą.
             ui.TestMissingKey: Norėdami išbandyti šį teikėją, įveskite API raktą.
             ui.TestRejected: Teikėjas atmetė užklausą. Patikrinkite API raktą, paskyros leidimus ir regioną, jei jo reikia.

@@ -1,8 +1,12 @@
 using System;
+using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -113,6 +117,59 @@ public sealed class OptionsPluginsSettingsPageLayoutTests : IDisposable
         }
         finally
         {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ScanStatus_ShowsACompactSpinnerAlignedBeforeTheStatusText()
+    {
+        var folder = Path.Combine(sandbox.Root, "plugins");
+        Directory.CreateDirectory(folder);
+        var scanStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var viewModel = new OptionsDialogViewModel(["English"]);
+        viewModel.SetPluginPathScanner(async (_, token) =>
+        {
+            scanStarted.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, token);
+        });
+        viewModel.SelectedSettingCategory = viewModel.SettingCategories
+            .Single(category => category.Id == "plugins-settings");
+        var window = new OptionsWindow { DataContext = viewModel };
+        window.Show();
+        window.Width = 780;
+        window.Height = 620;
+        Dispatcher.UIThread.RunJobs();
+
+        viewModel.PluginPath = folder;
+        var scan = viewModel.RescanPluginPathCommand.ExecuteAsync(null);
+        await scanStarted.Task;
+        Dispatcher.UIThread.RunJobs();
+
+        try
+        {
+            var status = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(),
+                text => text.Text == LocalizationService.Current.Get(UiKeys.PluginScanInProgress));
+            Assert.True(status.IsEffectivelyVisible);
+
+            var row = Assert.IsType<StackPanel>(status.Parent);
+            Assert.Equal(Orientation.Horizontal, row.Orientation);
+            Assert.True(row.IsEffectivelyVisible);
+
+            var spinner = Assert.Single(row.Children.OfType<PathIcon>());
+            Assert.True(spinner.IsEffectivelyVisible);
+            Assert.Same(spinner, row.Children[0]);
+            Assert.Same(status, row.Children[1]);
+            Assert.InRange(spinner.Bounds.Height, status.Bounds.Height * 0.7, status.Bounds.Height * 1.6);
+            Assert.InRange(Math.Abs(spinner.Bounds.Center.Y - status.Bounds.Center.Y), 0, 1.5);
+
+            var fieldColumn = Assert.IsType<StackPanel>(row.Parent);
+            Assert.Empty(fieldColumn.Children.OfType<ProgressBar>());
+        }
+        finally
+        {
+            viewModel.PluginPath = string.Empty;
+            await scan;
             window.Close();
         }
     }

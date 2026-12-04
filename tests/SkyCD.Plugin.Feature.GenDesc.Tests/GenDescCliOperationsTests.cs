@@ -1,7 +1,10 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using CommandDotNet;
+using SkyCD.Translation.Contracts;
 using SkyCD.Plugin.Feature.GenDesc.Cli;
 using SkyCD.TestSupport;
 using Xunit;
@@ -10,6 +13,8 @@ namespace SkyCD.Plugin.Feature.GenDesc.Tests;
 
 public class GenDescCliOperationsTests
 {
+    private static GenDescCliOperations Operations => new();
+
     [Theory]
     [InlineData("description")]
     [InlineData("nfo")]
@@ -31,7 +36,7 @@ public class GenDescCliOperationsTests
         var stdout = new StringWriter();
         var stderr = new StringWriter();
 
-        var exit = await GenDescCliOperations.GenerateNfoAsync(source, null, null, "en", null, null, false, false,
+        var exit = await Operations.GenerateNfoAsync(source, null, null, "en", null, null, false, false,
             stdout, stderr, Templates(workspace));
 
         Assert.Equal(GenDescCliExitCodes.Success, exit);
@@ -49,7 +54,7 @@ public class GenDescCliOperationsTests
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath(Path.Combine("nested", "out", "Movie.nfo"));
 
-        var exit = await GenDescCliOperations.GenerateNfoAsync(Source(workspace), target, null, "en", null, null,
+        var exit = await Operations.GenerateNfoAsync(Source(workspace), target, null, "en", null, null,
             false, false, new StringWriter(), new StringWriter(), Templates(workspace));
 
         Assert.Equal(GenDescCliExitCodes.Success, exit);
@@ -67,7 +72,7 @@ public class GenDescCliOperationsTests
         await File.WriteAllTextAsync(source, "handwritten NFO");
         var stderr = new StringWriter();
 
-        var exit = await GenDescCliOperations.GenerateNfoAsync(source, null, null, "en", null, null,
+        var exit = await Operations.GenerateNfoAsync(source, null, null, "en", null, null,
             force, false, new StringWriter(), stderr, Templates(workspace));
 
         Assert.Equal(GenDescCliExitCodes.CommandFailed, exit);
@@ -84,7 +89,7 @@ public class GenDescCliOperationsTests
         var target = workspace.GetPath("Generated.nfo");
         await File.WriteAllTextAsync(source, "handwritten NFO");
 
-        var exit = await GenDescCliOperations.GenerateNfoAsync(source, target, null, "en", null, null,
+        var exit = await Operations.GenerateNfoAsync(source, target, null, "en", null, null,
             false, false, new StringWriter(), new StringWriter(), Templates(workspace));
 
         Assert.Equal(GenDescCliExitCodes.Success, exit);
@@ -101,14 +106,14 @@ public class GenDescCliOperationsTests
         await File.WriteAllTextAsync(target, "old");
         var stderr = new StringWriter();
 
-        var refused = await GenDescCliOperations.GenerateNfoAsync(source, null, null, "en", null, null, false,
+        var refused = await Operations.GenerateNfoAsync(source, null, null, "en", null, null, false,
             false, new StringWriter(), stderr, Templates(workspace));
 
         Assert.Equal(GenDescCliExitCodes.CommandFailed, refused);
         Assert.Contains("--force", stderr.ToString());
         Assert.Equal("old", await File.ReadAllTextAsync(target));
 
-        var forced = await GenDescCliOperations.GenerateNfoAsync(source, null, null, "en", null, null, true, false,
+        var forced = await Operations.GenerateNfoAsync(source, null, null, "en", null, null, true, false,
             new StringWriter(), new StringWriter(), Templates(workspace));
 
         Assert.Equal(GenDescCliExitCodes.Success, forced);
@@ -122,7 +127,7 @@ public class GenDescCliOperationsTests
         var source = Source(workspace);
         var stdout = new StringWriter();
 
-        var exit = await GenDescCliOperations.GenerateNfoAsync(source, "-", null, "en", null, null, false, false,
+        var exit = await Operations.GenerateNfoAsync(source, "-", null, "en", null, null, false, false,
             stdout, new StringWriter(), Templates(workspace));
 
         Assert.Equal(GenDescCliExitCodes.Success, exit);
@@ -136,7 +141,7 @@ public class GenDescCliOperationsTests
         using var workspace = new TestWorkspace();
         var stdout = new StringWriter();
 
-        var exit = await GenDescCliOperations.GenerateNfoAsync(Source(workspace), "-", null, "en", null, null, false,
+        var exit = await Operations.GenerateNfoAsync(Source(workspace), "-", null, "en", null, null, false,
             true, stdout, new StringWriter(), Templates(workspace));
 
         Assert.Equal(GenDescCliExitCodes.Success, exit);
@@ -157,7 +162,7 @@ public class GenDescCliOperationsTests
         using var workspace = new TestWorkspace();
         var stdout = new StringWriter();
 
-        var exit = await GenDescCliOperations.GenerateDescriptionAsync(Source(workspace), null, "en", null, null,
+        var exit = await Operations.GenerateDescriptionAsync(Source(workspace), null, "en", null, null,
             false, stdout, new StringWriter(), Templates(workspace));
 
         Assert.Equal(GenDescCliExitCodes.Success, exit);
@@ -177,7 +182,7 @@ public class GenDescCliOperationsTests
         using var workspace = new TestWorkspace();
         var stdout = new StringWriter();
 
-        var exit = await GenDescCliOperations.GenerateDescriptionAsync(Source(workspace, fileName), null, "en", null,
+        var exit = await Operations.GenerateDescriptionAsync(Source(workspace, fileName), null, "en", null,
             null, true, stdout, new StringWriter(), Templates(workspace));
 
         Assert.Equal(GenDescCliExitCodes.Success, exit);
@@ -193,7 +198,7 @@ public class GenDescCliOperationsTests
         using var workspace = new TestWorkspace();
         var stdout = new StringWriter();
 
-        var exit = await GenDescCliOperations.GenerateDescriptionAsync(Source(workspace), null, "en", null, null,
+        var exit = await Operations.GenerateDescriptionAsync(Source(workspace), null, "en", null, null,
             true, stdout, new StringWriter(), Templates(workspace));
 
         Assert.Equal(GenDescCliExitCodes.Success, exit);
@@ -214,7 +219,7 @@ public class GenDescCliOperationsTests
             "## id=custom\n## kind=description\n## category=movie\n## lang=en\n## ext=.mkv\n{{ Title }} secret");
         var stdout = new StringWriter();
 
-        var exit = await GenDescCliOperations.GenerateDescriptionAsync(Source(workspace), "custom", "en", null, null,
+        var exit = await Operations.GenerateDescriptionAsync(Source(workspace), "custom", "en", null, null,
             false, stdout, new StringWriter(), directory);
 
         Assert.Equal(GenDescCliExitCodes.Success, exit);
@@ -230,7 +235,7 @@ public class GenDescCliOperationsTests
         using var stdout = new StringWriter();
         using var stderr = new StringWriter();
 
-        var exit = await GenDescCliOperations.GenerateDescriptionAsync(Source(workspace), pin, "en", null, null,
+        var exit = await Operations.GenerateDescriptionAsync(Source(workspace), pin, "en", null, null,
             true, stdout, stderr, Templates(workspace));
 
         Assert.Equal(GenDescCliExitCodes.InvalidArguments, exit);
@@ -248,7 +253,7 @@ public class GenDescCliOperationsTests
         using var stderr = new StringWriter();
         var target = workspace.GetPath("result.nfo");
 
-        var exit = await GenDescCliOperations.GenerateNfoAsync(Source(workspace), target, pin, "en", null, null,
+        var exit = await Operations.GenerateNfoAsync(Source(workspace), target, pin, "en", null, null,
             false, true, stdout, stderr, Templates(workspace));
 
         Assert.Equal(GenDescCliExitCodes.InvalidArguments, exit);
@@ -263,7 +268,7 @@ public class GenDescCliOperationsTests
         using var workspace = new TestWorkspace();
         var stdout = new StringWriter();
 
-        var exit = await GenDescCliOperations.GenerateDescriptionAsync(Source(workspace), null, "en", null,
+        var exit = await Operations.GenerateDescriptionAsync(Source(workspace), null, "en", null,
             ["Title=Renamed", "Year=1999"], false, stdout, new StringWriter(), Templates(workspace));
 
         Assert.Equal(GenDescCliExitCodes.Success, exit);
@@ -277,7 +282,7 @@ public class GenDescCliOperationsTests
         var source = Source(workspace, "clip.xyz");
         var stdout = new StringWriter();
 
-        var exit = await GenDescCliOperations.GenerateDescriptionAsync(source, null, "en", "video/mp4", null, true,
+        var exit = await Operations.GenerateDescriptionAsync(source, null, "en", "video/mp4", null, true,
             stdout, new StringWriter(), Templates(workspace));
 
         Assert.Equal(GenDescCliExitCodes.Success, exit);
@@ -291,7 +296,7 @@ public class GenDescCliOperationsTests
         using var workspace = new TestWorkspace();
         var stderr = new StringWriter();
 
-        var exit = await GenDescCliOperations.GenerateDescriptionAsync(Source(workspace), null, "en", null,
+        var exit = await Operations.GenerateDescriptionAsync(Source(workspace), null, "en", null,
             ["missing-equals"], false, new StringWriter(), stderr, Templates(workspace));
 
         Assert.Equal(GenDescCliExitCodes.InvalidArguments, exit);
@@ -304,7 +309,7 @@ public class GenDescCliOperationsTests
         using var workspace = new TestWorkspace();
         var stderr = new StringWriter();
 
-        var exit = await GenDescCliOperations.GenerateNfoAsync(workspace.GetPath("absent.mkv"), null, null, "en",
+        var exit = await Operations.GenerateNfoAsync(workspace.GetPath("absent.mkv"), null, null, "en",
             null, null, false, false, new StringWriter(), stderr, Templates(workspace));
 
         Assert.Equal(GenDescCliExitCodes.CommandFailed, exit);
@@ -317,10 +322,55 @@ public class GenDescCliOperationsTests
         using var workspace = new TestWorkspace();
         var stderr = new StringWriter();
 
-        var exit = await GenDescCliOperations.GenerateNfoAsync(" ", null, null, "en", null, null, false, false,
+        var exit = await Operations.GenerateNfoAsync(" ", null, null, "en", null, null, false, false,
             new StringWriter(), stderr, Templates(workspace));
 
         Assert.Equal(GenDescCliExitCodes.InvalidArguments, exit);
         Assert.NotEqual(string.Empty, stderr.ToString());
+    }
+
+    [Fact]
+    public async Task TranslationIsAppliedThroughTheInjectedTranslator()
+    {
+        using var workspace = new TestWorkspace();
+        var directory = Templates(workspace);
+        Directory.CreateDirectory(directory);
+        await File.WriteAllTextAsync(Path.Combine(directory, "translated.tpl"),
+            "## id=translated\n## kind=description\n## category=movie\n## lang=en\n## ext=.mkv\n{{ Plot | translate }}");
+        var stdout = new StringWriter();
+
+        var exit = await new GenDescCliOperations(new RecordingTranslator()).GenerateDescriptionAsync(
+            Source(workspace), "translated", "en", null, ["Plot=A short plot."], false, stdout, new StringWriter(),
+            directory);
+
+        Assert.Equal(GenDescCliExitCodes.Success, exit);
+        Assert.Equal("Trumpas siužetas.", stdout.ToString().Trim());
+    }
+
+    [Fact]
+    public async Task TranslationRequirementFailsWhenNoTranslatorIsAvailable()
+    {
+        using var workspace = new TestWorkspace();
+        var directory = Templates(workspace);
+        Directory.CreateDirectory(directory);
+        await File.WriteAllTextAsync(Path.Combine(directory, "translated.tpl"),
+            "## id=translated\n## kind=description\n## category=movie\n## lang=en\n## ext=.mkv\n{{ Plot | translate }}");
+        var stderr = new StringWriter();
+
+        var exit = await Operations.GenerateDescriptionAsync(Source(workspace), "translated", "en", null,
+            ["Plot=A short plot."], false, new StringWriter(), stderr, directory);
+
+        Assert.Equal(GenDescCliExitCodes.CommandFailed, exit);
+        Assert.Contains("requires an enabled Translation plugin", stderr.ToString());
+    }
+
+    private sealed class RecordingTranslator : ITranslator
+    {
+        public Task<IReadOnlyList<string>> TranslateAsync(IReadOnlyList<string> values, string language,
+            CancellationToken cancellationToken)
+        {
+            Assert.Equal("A short plot.", Assert.Single(values));
+            return Task.FromResult<IReadOnlyList<string>>(["Trumpas siužetas."]);
+        }
     }
 }
