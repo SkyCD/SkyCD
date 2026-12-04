@@ -11,6 +11,8 @@ public sealed partial class MainMenuItemViewModel : ObservableObject
 
     [ObservableProperty] private string header = string.Empty;
 
+    public string? Description { get; init; }
+
     public string? HotKey { get; init; }
 
     public string? InputGesture { get; init; }

@@ -115,6 +115,7 @@ public partial class MainWindow
                 Command = descriptor.Command,
                 CommandParameter = descriptor.CommandParameter,
                 Text = descriptor.Label,
+                Description = descriptor.Description,
                 ImageSrc = LoadToolbarIcon(descriptor.IconPath),
                 IsToggle = descriptor.IsToggle,
                 IsChecked = descriptor.IsChecked
