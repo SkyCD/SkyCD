@@ -28,6 +28,7 @@ public partial class OptionsWindow : Window
     private const double TargetHeight = 768;
     private const double ScreenUsageFactor = 0.9;
     private bool hasOpened;
+    private OptionsDialogViewModel? observedViewModel;
     private readonly Dictionary<string, Control> settingPages = new(StringComparer.Ordinal);
     private readonly HashSet<Control> outlinedSettings = [];
 
@@ -118,11 +119,9 @@ public partial class OptionsWindow : Window
         Opened += OnLoadPages;
         Closed += (_, _) =>
         {
-            if (DataContext is OptionsDialogViewModel vm)
-            {
-                vm.PropertyChanged -= OnViewModelPropertyChanged;
-                vm.Dispose();
-            }
+            var vm = observedViewModel;
+            DetachViewModel();
+            vm?.Dispose();
         };
     }
 
@@ -133,14 +132,39 @@ public partial class OptionsWindow : Window
             return;
         }
 
+        DetachViewModel();
         if (window.DataContext is OptionsDialogViewModel vm)
         {
-            vm.PropertyChanged -= OnViewModelPropertyChanged;
+            observedViewModel = vm;
             vm.PropertyChanged += OnViewModelPropertyChanged;
+            vm.PluginEnableRejected += OnPluginEnableRejected;
             vm.ConfirmMarketplaceInstallAsync = ConfirmMarketplaceInstallAsync;
             vm.CollectionsPage?.WatchCatalogChanges(action => Dispatcher.UIThread.Post(action));
             vm.SetSettingLabelSearch(MatchesSettingLabel);
         }
+    }
+
+    private void DetachViewModel()
+    {
+        if (observedViewModel is { } vm)
+        {
+            vm.PropertyChanged -= OnViewModelPropertyChanged;
+            vm.PluginEnableRejected -= OnPluginEnableRejected;
+            observedViewModel = null;
+        }
+    }
+
+    private void OnPluginEnableRejected(object? sender, string message)
+    {
+        // Let the switch binding finish rolling back before opening its modal dialog.
+        Dispatcher.UIThread.Post(async () =>
+        {
+            if (IsVisible && ReferenceEquals(sender, observedViewModel))
+            {
+                var title = LocalizationService.Current.Get(UiKeys.Plugins);
+                await QuestionDialog.AskAsync(this, new QuestionRequest(title, message, QuestionButtons.Ok));
+            }
+        }, DispatcherPriority.Background);
     }
 
     private bool MatchesSettingLabel(string pageId, string query) =>

@@ -50,6 +50,8 @@ public partial class OptionsDialogViewModel
     private readonly HashSet<OptionsPluginItem> pendingPluginDependencyPrompts = [];
     private bool applyingPluginDependencies;
 
+    public event EventHandler<string>? PluginEnableRejected;
+
     public void SetPluginDependencyPrompt(Func<string, string, Task<bool>> prompt) =>
         pluginDependencyPrompt = prompt;
 
@@ -91,7 +93,7 @@ public partial class OptionsDialogViewModel
         var localization = LocalizationService.Current;
         if (unavailable is not null)
         {
-            PluginActionAlertMessage = localization.Format(TextKeys.PluginDependencyUnavailable, plugin.Name, unavailable);
+            ReportPluginEnableRejection(plugin, unavailable);
             return;
         }
 
@@ -118,7 +120,7 @@ public partial class OptionsDialogViewModel
         unavailable = CollectPluginDependencies(plugin, dependencies, new(StringComparer.OrdinalIgnoreCase));
         if (unavailable is not null)
         {
-            PluginActionAlertMessage = localization.Format(TextKeys.PluginDependencyUnavailable, plugin.Name, unavailable);
+            ReportPluginEnableRejection(plugin, unavailable);
             return;
         }
 
@@ -143,6 +145,13 @@ public partial class OptionsDialogViewModel
         {
             applyingPluginDependencies = false;
         }
+    }
+
+    private void ReportPluginEnableRejection(OptionsPluginItem plugin, string dependency)
+    {
+        var message = LocalizationService.Current.Format(TextKeys.PluginDependencyUnavailable, plugin.Name, dependency);
+        PluginActionAlertMessage = message;
+        PluginEnableRejected?.Invoke(this, message);
     }
 
     private string? CollectPluginDependencies(OptionsPluginItem plugin, List<OptionsPluginItem> dependencies,

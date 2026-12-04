@@ -76,6 +76,14 @@ public sealed class PluginOptionsTests : IDisposable
             Assert.False(magix.IsEnabled);
             Assert.False(toggle.IsChecked);
 
+            var popup = Assert.IsType<SkyCD.UI.Dialogs.QuestionDialog>(Assert.Single(window.OwnedWindows));
+            Assert.Equal(vm.PluginActionAlertMessage, popup.FindControl<TextBlock>("QuestionText")!.Text);
+            var ok = Assert.Single(popup.GetVisualDescendants().OfType<Button>(), button => button.IsDefault);
+            Assert.Equal(LocalizationService.Current.Get(UiKeys.Ok), ok.Content);
+            popup.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Empty(window.OwnedWindows);
+
             scroll.Offset = new Vector(0, scroll.Extent.Height - scroll.Viewport.Height);
             Dispatcher.UIThread.RunJobs();
             Assert.True(scroll.Offset.Y > 0);
