@@ -45,6 +45,7 @@ public static class LocationsKeys
     public const string Floor = Prefix + "Floor";
     public const string Unit = Prefix + "Unit";
     public const string SearchNoMatches = Prefix + "SearchNoMatches";
+    public const string SearchStreetOnly = Prefix + "SearchStreetOnly";
     public const string SearchUnavailable = Prefix + "SearchUnavailable";
     public const string PinHelp = Prefix + "PinHelp";
     public const string OsmAttribution = Prefix + "OsmAttribution";

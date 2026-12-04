@@ -18,6 +18,7 @@ using Mapsui.Layers;
 using Mapsui.Projections;
 using Mapsui.Styles;
 using Mapsui.Tiling.Layers;
+using SkyCD.Plugin.Feature.Locations.Exceptions;
 using SkyCD.Plugin.Feature.Locations.Models;
 using SkyCD.Plugin.Feature.Locations.Sources;
 using SkyCD.UI.Configuration;
@@ -39,6 +40,11 @@ public partial class LocationEditorWindow : Window
     private CancellationTokenSource? addressRequest;
     private (string? Address, string? City, string? Country) lastAddressInput;
     private bool matchedAddress;
+
+    /// <summary>Set once the user places the pin or types coordinates, which outrank a provider guess.</summary>
+    private bool manualPlacement;
+
+    private bool applyingMatch;
     private bool closed;
 
     public LocationEditorWindow() : this(null, null, null)
@@ -239,13 +245,23 @@ public partial class LocationEditorWindow : Window
         var (x, y) = LocationMap.Map.Navigator.Viewport.ScreenToWorldXY(point.X, point.Y);
         var (longitude, latitude) = SphericalMercator.ToLonLat(
             Math.Clamp(x, WorldExtent.MinX, WorldExtent.MaxX), Math.Clamp(y, WorldExtent.MinY, WorldExtent.MaxY));
+        manualPlacement = true;
         SetCoordinates(latitude, Math.Clamp(longitude, -180, 180));
     }
 
     private void SetCoordinates(double latitude, double longitude)
     {
-        LatitudeInput.Text = latitude.ToString("R", CultureInfo.CurrentCulture);
-        LongitudeInput.Text = longitude.ToString("R", CultureInfo.CurrentCulture);
+        applyingMatch = true;
+        try
+        {
+            LatitudeInput.Text = latitude.ToString("R", CultureInfo.CurrentCulture);
+            LongitudeInput.Text = longitude.ToString("R", CultureInfo.CurrentCulture);
+        }
+        finally
+        {
+            applyingMatch = false;
+        }
+
         RefreshMap();
     }
 
@@ -270,6 +286,11 @@ public partial class LocationEditorWindow : Window
 
     private void OnCoordinatesChanged(object? sender, TextChangedEventArgs e)
     {
+        if (!applyingMatch)
+        {
+            manualPlacement = true;
+        }
+
         RefreshMap();
         if (!closed && (LatitudeErrorCallout.IsVisible || LongitudeErrorCallout.IsVisible))
         {
@@ -352,8 +373,6 @@ public partial class LocationEditorWindow : Window
 
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         addressRequest = request;
-        var originalLatitude = LatitudeInput.Text;
-        var originalLongitude = LongitudeInput.Text;
         try
         {
             await Task.Delay(TimeSpan.FromMilliseconds(500), request.Token);
@@ -363,28 +382,37 @@ public partial class LocationEditorWindow : Window
                 return;
             }
 
-            var match = results.FirstOrDefault(candidate => candidate.Matches(country, city, address));
-            if (match is null)
+            var (match, rank) = LocationSearchResult.Best(results, country, city, address);
+            if (match is null || rank == AddressMatch.None)
             {
-                ShowAddressWarning(LocationsKeys.SearchNoMatches);
+                // The provider answered the request, so this is a place it does not have rather than a lookup
+                // that failed.
+                ShowAddressSuggestion(LocationsKeys.SearchNoMatches);
+                return;
             }
-            else if (originalLatitude == LatitudeInput.Text && originalLongitude == LongitudeInput.Text)
+
+            matchedAddress = true;
+            if (!manualPlacement)
             {
-                matchedAddress = true;
                 SetCoordinates(match.Latitude, match.Longitude);
                 CenterOnPin();
             }
+
+            // Only the street was confirmed: the pin needs moving before the location is trusted.
+            ShowAddressSuggestion(rank == AddressMatch.Street ? LocationsKeys.SearchStreetOnly : null);
+            RefreshMap();
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
             // A newer address, a manual pin placement or closing the dialog canceled this lookup.
         }
-        catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException
-            or JsonException or InvalidOperationException or System.Collections.Generic.KeyNotFoundException or FormatException)
+        catch (Exception exception) when (exception is LocationLookupUnavailableException or HttpRequestException
+            or IOException or OperationCanceledException or JsonException or InvalidOperationException
+            or System.Collections.Generic.KeyNotFoundException or FormatException)
         {
             if (!request.IsCancellationRequested && (address, city, country) == ReadAddressInput())
             {
-                ShowAddressWarning(LocationsKeys.SearchUnavailable);
+                ShowAddressSuggestion(LocationsKeys.SearchUnavailable);
             }
         }
         finally
@@ -399,6 +427,9 @@ public partial class LocationEditorWindow : Window
     private void ShowAddressWarning(string? key) =>
         SetFieldFeedback(AddressInput, AddressWarningCallout, AddressWarning, "warning",
             key is null ? null : Translate(key));
+
+    /// <summary>Address advisories only speak while the pin is still the one the provider placed.</summary>
+    private void ShowAddressSuggestion(string? key) => ShowAddressWarning(manualPlacement ? null : key);
 
     private static void SetFieldFeedback(TextBox field, Border callout, TextBlock text, string fieldClass, string? message)
     {
