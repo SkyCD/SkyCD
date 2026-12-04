@@ -704,45 +704,22 @@ public class AddToListDialogViewModelTests
     }
 
     [Fact]
-    public async Task InternetSource_HostKeyActionReportsEndpointErrorsWithoutRequiringCredentials()
-    {
-        using var vm = new AddToListDialogViewModel(new FakeDriveProvider([]), AddToListSourceMode.Internet)
-        {
-            InternetProtocol = "sftp",
-            InternetPort = "65536",
-        };
-
-        await vm.CheckInternetHostKeyCommand.ExecuteAsync(null);
-
-        Assert.NotNull(vm.InternetAddressValidationMessage);
-        Assert.NotNull(vm.InternetPortValidationMessage);
-        Assert.Null(vm.InternetCredentialsValidationMessage);
-    }
-
-    [Fact]
-    public void InternetSource_SftpHostKeyCheckRequiresValidEndpoint()
+    public void InternetSource_SftpProtocolUpdatesSuggestedPortAndParsesIpv6Address()
     {
         using var vm = new AddToListDialogViewModel(new FakeDriveProvider([]), AddToListSourceMode.Internet);
         Assert.Equal("21", vm.SuggestedInternetPort);
         vm.InternetProtocol = "sftp";
         Assert.Equal("22", vm.SuggestedInternetPort);
-        var check = vm.InternetCredentials.CheckHostKeyCommand;
-        Assert.False(check.CanExecute(null));
-        Assert.False(vm.InternetCredentials.IsHostKeyTrustAvailable);
 
         vm.InternetHost = "example.com";
-        Assert.True(check.CanExecute(null));
         vm.InternetPort = "65536";
-        Assert.False(check.CanExecute(null));
         Assert.Equal(LocalizationService.Current.Get(UiKeys.InvalidInternetPort), vm.ValidationMessage);
 
         Assert.Null(vm.FillInternetFromUrl("sftp://alice:secret@[::1]:2222/folder"));
         Assert.Equal("2222", vm.InternetPort);
         Assert.Equal(2222, RemoteLocationParser.Parse(vm.CreateInternetScanOptions(null).Address).Port);
-        Assert.True(check.CanExecute(null));
 
         vm.InternetHost = string.Empty;
-        Assert.False(check.CanExecute(null));
         vm.InternetProtocol = "ftps";
         Assert.Equal("990", vm.SuggestedInternetPort);
     }

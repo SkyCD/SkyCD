@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 
-namespace SkyCD.Presentation.Scanning;
+namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 
-public enum SftpHostKeyState
+internal enum SftpHostKeyState
 {
     Unknown = 0,
 
@@ -14,18 +14,18 @@ public enum SftpHostKeyState
     Changed = 2,
 }
 
-public sealed record SftpHostKeyInfo(string Fingerprint, string KeyName)
+internal sealed record SftpHostKeyInfo(string Fingerprint, string KeyName)
 {
     public static string FormatFingerprint(string fingerPrintSha256) => "SHA256:" + fingerPrintSha256;
 }
 
-public sealed record SftpHostKeyRecord(string Host, int Port, string Fingerprint, string KeyName, DateTime TrustedUtc);
+internal sealed record SftpHostKeyRecord(string Host, int Port, string Fingerprint, string KeyName, DateTime TrustedUtc);
 
 /// <summary>
 /// File-backed store of explicitly confirmed SFTP host keys. A host key is trusted only when it
 /// has an entry here; entries are created exclusively by explicit user confirmation.
 /// </summary>
-public sealed class SftpHostKeyStore
+internal sealed class SftpHostKeyStore
 {
     private const string AppDirectoryName = "SkyCD";
 

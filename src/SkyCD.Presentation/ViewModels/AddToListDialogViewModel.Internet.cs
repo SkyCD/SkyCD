@@ -119,9 +119,11 @@ public partial class AddToListDialogViewModel
 
     public (Control? Fields, Control? Actions) CreateInternetConnectionUi()
     {
-        var connector = InternetProviders.Find(InternetProtocol);
         var context = new RemoteConnectionUiContext(InternetProtocol, InternetCredentials,
-            () => connector is ISftpHostKeyProvider or null ? null : new RemoteConnectionCheck { DataContext = this });
+            () => new RemoteConnectionCheck { DataContext = this })
+        {
+            Endpoint = InternetCredentials,
+        };
         var plugin = InternetProviders.FindUi(InternetProtocol);
         return plugin is null
             ? (null, context.CreateStandardAction() as Control)
@@ -282,26 +284,6 @@ public partial class AddToListDialogViewModel
         InternetCheckStatus = null;
         CheckInternetConnectionCommand.NotifyCanExecuteChanged();
         RecomputeValidation();
-    }
-
-    [RelayCommand]
-    private async Task CheckInternetHostKeyAsync()
-    {
-        if (!IsSourceInternet || !InternetCredentials.IsSftp)
-        {
-            return;
-        }
-
-        ValidationTarget[] endpointFields = [ValidationTarget.InternetAddress, ValidationTarget.InternetPort];
-        var failures = GetInternetValidationFailures()
-            .Where(failure => endpointFields.Contains(failure.Target)).ToArray();
-        RefreshValidationMessages(failures, endpointFields);
-
-        var check = InternetCredentials.CheckHostKeyCommand;
-        if (failures.Length == 0 && check.CanExecute(null))
-        {
-            await check.ExecuteAsync(null);
-        }
     }
 
     private bool CanCheckInternetConnection() =>

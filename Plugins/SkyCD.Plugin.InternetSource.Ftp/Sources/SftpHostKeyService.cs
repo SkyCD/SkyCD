@@ -1,13 +1,13 @@
 using System;
 using System.Threading;
 
-namespace SkyCD.Presentation.Scanning;
+namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 
 /// <summary>
 /// Host-key trust decisions for SFTP connections. Keys are verified against
 /// <see cref="SftpHostKeyStore"/>; an unknown or changed key is never trusted implicitly.
 /// </summary>
-public sealed class SftpHostKeyService
+internal sealed class SftpHostKeyService
 {
     private readonly SftpHostKeyStore store;
     private readonly Func<string, int, CancellationToken, SftpHostKeyInfo> probe;

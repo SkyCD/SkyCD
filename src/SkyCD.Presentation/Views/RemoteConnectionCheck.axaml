@@ -8,7 +8,7 @@
              x:CompileBindings="True">
     <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
         <Button HorizontalAlignment="Right" Classes="text-action source-field"
-                Content="{i18n:Translate {x:Static i18n:UiKeys.CheckHostKey}}"
+                Content="{i18n:Translate {x:Static i18n:UiKeys.CheckConnection}}"
                 Command="{Binding CheckInternetConnectionCommand}" />
         <TextBlock Text="{Binding InternetCheckStatus}" TextWrapping="Wrap"
                    IsVisible="{Binding InternetCheckStatus, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />

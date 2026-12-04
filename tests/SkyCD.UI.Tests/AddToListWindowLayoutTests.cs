@@ -691,7 +691,8 @@ public sealed class AddToListWindowLayoutTests
         Assert.IsType<RemoteConnectionCheck>(actions.Content);
 
         fixture.ViewModel.InternetProtocol = "sftp";
-        Assert.Null(actions.Content);
+        Assert.IsType<SkyCD.Plugin.InternetSource.Ftp.Views.SftpHostKeyFields>(host.Content);
+        Assert.IsType<RemoteConnectionCheck>(actions.Content);
     }
 
     private sealed class CustomConnectionUi : IRemoteConnectionUiCapability
@@ -730,7 +731,7 @@ public sealed class AddToListWindowLayoutTests
         Assert.Equal(4, credentialFields.Length);
 
         var check = fixture.Root.GetVisualDescendants().OfType<Button>().Single(button =>
-            button.IsEffectivelyVisible && Equals(button.Content, LocalizationService.Current.Get(UiKeys.CheckHostKey)));
+            button.IsEffectivelyVisible && Equals(button.Content, LocalizationService.Current.Get(UiKeys.CheckConnection)));
         var rows = new[] { BoundsRelativeTo(path, fixture.Root) }
             .Concat(credentialFields)
             .Append(BoundsRelativeTo(check, fixture.Root))

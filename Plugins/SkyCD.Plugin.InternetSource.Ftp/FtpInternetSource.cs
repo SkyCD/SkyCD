@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using SkyCD.Plugin.InternetSource.Ftp.Sources;
 using SkyCD.Plugin.InternetSource.Ftp.Views;
-using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
@@ -20,13 +20,17 @@ public sealed class FtpInternetSource : IRemoteCatalogConnectorProvider, IRemote
     public IReadOnlyCollection<string> Schemes { get; } = ["ftp", "ftps", "sftp"];
 
 
-    public object? CreateConnectionFields(RemoteConnectionUiContext context) =>
-        string.Equals(context.Scheme, "sftp", StringComparison.OrdinalIgnoreCase)
-            ? null
-            : new FtpConnectionFields { DataContext = context.TlsSettings };
+    public object? CreateConnectionFields(RemoteConnectionUiContext context)
+    {
+        if (!string.Equals(context.Scheme, "sftp", StringComparison.OrdinalIgnoreCase))
+        {
+            return new FtpConnectionFields { DataContext = context.TlsSettings };
+        }
 
-    public object? CreateConnectionActions(RemoteConnectionUiContext context) =>
-        string.Equals(context.Scheme, "sftp", StringComparison.OrdinalIgnoreCase)
+        return context.Endpoint is not { } endpoint || Connectors.OfType<SftpCatalogConnector>().FirstOrDefault() is not { } sftp
             ? null
-            : context.CreateStandardAction();
+            : new SftpHostKeyFields { DataContext = new SftpHostKeyFieldsViewModel(endpoint, sftp.HostKeys) };
+    }
+
+    public object? CreateConnectionActions(RemoteConnectionUiContext context) => context.CreateStandardAction();
 }

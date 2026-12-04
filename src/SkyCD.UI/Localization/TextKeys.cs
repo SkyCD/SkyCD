@@ -240,11 +240,6 @@ public static class TextKeys
     public const string FtpListingNotSupported = "core.text.FtpListingNotSupported";
     public const string RemoteHostKeyUnknown = "core.text.RemoteHostKeyUnknown";
     public const string RemoteHostKeyChanged = "core.text.RemoteHostKeyChanged";
-    public const string HostKeyChecking = "core.text.HostKeyChecking";
-    public const string HostKeyCheckFailed = "core.text.HostKeyCheckFailed";
-    public const string HostKeyStatusUnknown = "core.text.HostKeyStatusUnknown";
-    public const string HostKeyStatusTrusted = "core.text.HostKeyStatusTrusted";
-    public const string HostKeyStatusChanged = "core.text.HostKeyStatusChanged";
     public const string RemoteCertificateValidationFailed = "core.text.RemoteCertificateValidationFailed";
     public const string RemoteTlsHandshakeFailed = "core.text.RemoteTlsHandshakeFailed";
     public const string RemoteTlsUpgradeRejected = "core.text.RemoteTlsUpgradeRejected";

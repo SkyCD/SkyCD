@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using SkyCD.Plugin.InternetSource.Ftp.Sources;
+using SkyCD.Plugin.InternetSource.Ftp.Views;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
@@ -160,11 +161,9 @@ public sealed class SftpCatalogProviderTests : IDisposable
     }
 
     [Fact]
-    public void LoginDialog_SftpScheme_ExposesKeyAndHostKeyFlow()
+    public void LoginDialog_SftpScheme_ExposesKeyAuthenticationFlow()
     {
-        var presented = new SftpHostKeyInfo("SHA256:probe", "ssh-ed25519");
-        var service = new SftpHostKeyService(new SftpHostKeyStore(storePath), (_, _, _) => presented);
-        var viewModel = LoginDialogViewModel.FromAddress("sftp://example.com:2222/pub", hostKeys: service);
+        var viewModel = LoginDialogViewModel.FromAddress("sftp://example.com:2222/pub");
 
         Assert.True(viewModel.IsSftp);
         Assert.False(viewModel.IsAnonymousAvailable);
@@ -186,44 +185,65 @@ public sealed class SftpCatalogProviderTests : IDisposable
     }
 
     [Fact]
-    public async System.Threading.Tasks.Task LoginDialog_HostKeyConfirmation_IsExplicitAndPersistent()
+    public async System.Threading.Tasks.Task SftpHostKeyFields_CheckAndTrust_IsExplicitAndPersistent()
     {
         var service = new SftpHostKeyService(new SftpHostKeyStore(storePath), (_, _, _) =>
             new SftpHostKeyInfo("SHA256:probe", "ssh-ed25519"));
-        var viewModel = LoginDialogViewModel.FromAddress("sftp://example.com/pub", hostKeys: service);
+        var login = LoginDialogViewModel.FromAddress("sftp://example.com/pub");
+        using var fields = new SftpHostKeyFieldsViewModel(login, service);
 
-        Assert.False(viewModel.TrustHostKeyCommand.CanExecute(null));
+        Assert.False(fields.TrustHostKeyCommand.CanExecute(null));
+        Assert.True(fields.CheckHostKeyCommand.CanExecute(null));
 
-        await viewModel.CheckHostKeyCommand.ExecuteAsync(null);
-        Assert.Equal("SHA256:probe", viewModel.HostKeyFingerprint);
-        Assert.False(viewModel.HostKeyIsTrusted);
-        Assert.True(viewModel.TrustHostKeyCommand.CanExecute(null));
+        await fields.CheckHostKeyCommand.ExecuteAsync(null);
+        Assert.Equal("SHA256:probe", fields.HostKeyFingerprint);
+        Assert.False(fields.HostKeyIsTrusted);
+        Assert.True(fields.TrustHostKeyCommand.CanExecute(null));
 
-        viewModel.TrustHostKeyCommand.Execute(null);
-        Assert.True(viewModel.HostKeyIsTrusted);
-        Assert.False(viewModel.TrustHostKeyCommand.CanExecute(null));
+        fields.TrustHostKeyCommand.Execute(null);
+        Assert.True(fields.HostKeyIsTrusted);
+        Assert.False(fields.TrustHostKeyCommand.CanExecute(null));
         Assert.Equal(SftpHostKeyState.Trusted, service.Evaluate("example.com", 22, "SHA256:probe"));
 
-        var reopened = LoginDialogViewModel.FromAddress("sftp://example.com/pub", hostKeys: service);
+        var reopenedLogin = LoginDialogViewModel.FromAddress("sftp://example.com/pub");
+        using var reopened = new SftpHostKeyFieldsViewModel(reopenedLogin, service);
         Assert.True(reopened.HostKeyIsTrusted);
         Assert.Equal("SHA256:probe", reopened.HostKeyFingerprint);
     }
 
     [Fact]
-    public async System.Threading.Tasks.Task LoginDialog_ChangedHostKey_OffersReplacement()
+    public async System.Threading.Tasks.Task SftpHostKeyFields_ChangedHostKey_OffersReplacement()
     {
         var service = new SftpHostKeyService(new SftpHostKeyStore(storePath), (_, _, _) =>
             new SftpHostKeyInfo("SHA256:new", "ssh-ed25519"));
         service.Trust("example.com", 22, new SftpHostKeyInfo("SHA256:old", "ssh-rsa"));
 
-        var viewModel = LoginDialogViewModel.FromAddress("sftp://example.com/pub", hostKeys: service);
-        await viewModel.CheckHostKeyCommand.ExecuteAsync(null);
+        var login = LoginDialogViewModel.FromAddress("sftp://example.com/pub");
+        using var fields = new SftpHostKeyFieldsViewModel(login, service);
+        Assert.Equal("SHA256:old", fields.HostKeyFingerprint);
+        Assert.True(fields.HostKeyIsTrusted);
 
-        Assert.False(viewModel.HostKeyIsTrusted);
-        Assert.Equal("SHA256:new", viewModel.HostKeyFingerprint);
+        await fields.CheckHostKeyCommand.ExecuteAsync(null);
+        Assert.False(fields.HostKeyIsTrusted);
+        Assert.Equal("SHA256:new", fields.HostKeyFingerprint);
+        Assert.Equal("Replace", fields.HostKeyTrustButtonLabel);
 
-        viewModel.TrustHostKeyCommand.Execute(null);
+        fields.TrustHostKeyCommand.Execute(null);
         Assert.Equal(SftpHostKeyState.Trusted, service.Evaluate("example.com", 22, "SHA256:new"));
+    }
+
+    [Fact]
+    public void SftpHostKeyFields_EndpointChangeResetsThePresentedKey()
+    {
+        var service = new SftpHostKeyService(new SftpHostKeyStore(storePath), (_, _, _) =>
+            new SftpHostKeyInfo("SHA256:probe", "ssh-ed25519"));
+        var login = LoginDialogViewModel.FromAddress("sftp://example.com/pub");
+        using var fields = new SftpHostKeyFieldsViewModel(login, service);
+
+        login.Port = 2222;
+
+        Assert.False(fields.HostKeyIsTrusted);
+        Assert.Equal(string.Empty, fields.HostKeyFingerprint);
     }
 
     public void Dispose()
