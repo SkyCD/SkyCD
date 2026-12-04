@@ -22,6 +22,7 @@ internal static class TranslationSettingsText
     public const string TestProvider = Prefix + "TestProvider";
     public const string TestUsage = Prefix + "TestUsage";
     public const string TestRunning = Prefix + "TestRunning";
+    public const string TestResultTitle = Prefix + "TestResultTitle";
     public const string TestSucceeded = Prefix + "TestSucceeded";
     public const string TestMissingKey = Prefix + "TestMissingKey";
     public const string TestRejected = Prefix + "TestRejected";
@@ -48,6 +49,7 @@ internal static class TranslationSettingsText
             ui.TestProvider: Test
             ui.TestUsage: The test sends a short sample translation request, which may use your provider quota or incur charges.
             ui.TestRunning: Testing the translation provider…
+            ui.TestResultTitle: Translation test
             ui.TestSucceeded: The provider translated the sample successfully.
             ui.TestMissingKey: Enter an API key to test this provider.
             ui.TestRejected: The provider rejected the request. Check the API key, account permissions, and region if required.
@@ -72,6 +74,7 @@ internal static class TranslationSettingsText
             ui.TestProvider: Išbandyti
             ui.TestUsage: Bandymas siunčia trumpą vertimo užklausą, kuri gali sumažinti teikėjo kvotą arba būti apmokestinta.
             ui.TestRunning: Bandomas vertimo teikėjas…
+            ui.TestResultTitle: Vertimo bandymas
             ui.TestSucceeded: Teikėjas sėkmingai išvertė bandomąjį tekstą.
             ui.TestMissingKey: Norėdami išbandyti šį teikėją, įveskite API raktą.
             ui.TestRejected: Teikėjas atmetė užklausą. Patikrinkite API raktą, paskyros leidimus ir regioną, jei jo reikia.
