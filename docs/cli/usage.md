@@ -9,8 +9,12 @@ command to finish, run one of these examples from the app directory.
 ```
 
 ```batch
-start "" /b /wait SkyCD.App.exe --help
+start "" /b /wait "SkyCD.App.exe" /?
 ```
+
+The help aliases `/?` and `/h` are equivalent to `--help`. If you are running
+a framework-dependent build and have .NET on your PATH, you can also run
+`dotnet SkyCD.App.dll /?` from either shell.
 
 ## Commands
 

@@ -368,7 +368,7 @@ public sealed class CliHost(
         var normalized = new string[args.Count];
         for (var index = 0; index < args.Count; index++)
         {
-            normalized[index] = args[index].Equals("/?", StringComparison.OrdinalIgnoreCase)
+            normalized[index] = IsSlashHelpToken(args[index])
                 ? "--help"
                 : args[index];
         }
@@ -532,8 +532,11 @@ public sealed class CliHost(
     {
         return token.Equals("--help", StringComparison.OrdinalIgnoreCase)
                || token.Equals("-h", StringComparison.OrdinalIgnoreCase)
-               || token.Equals("/?", StringComparison.OrdinalIgnoreCase);
+               || IsSlashHelpToken(token);
     }
+
+    private static bool IsSlashHelpToken(string token) =>
+        token == "/?" || token.Equals("/h", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsVersionToken(string token)
     {

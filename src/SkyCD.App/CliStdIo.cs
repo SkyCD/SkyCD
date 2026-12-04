@@ -2,15 +2,12 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
-using Microsoft.Win32.SafeHandles;
 
 namespace SkyCD.App;
 
 internal static class CliStdIo
 {
     private const uint AttachParentProcess = 0xFFFFFFFF;
-    private static readonly TextWriter fallbackOut = TextWriter.Null;
-    private static readonly TextWriter fallbackError = TextWriter.Null;
 
     public static bool TryAttachWindowsConsole()
     {
@@ -21,35 +18,25 @@ internal static class CliStdIo
     }
 
     public static TextWriter CreateOutputWriter() => OperatingSystem.IsWindows()
-        ? CreateWriter(StandardHandle.Output, fallbackOut)
+        ? CreateWriter(Console.OpenStandardOutput(), Console.IsOutputRedirected)
         : Console.Out;
 
     public static TextWriter CreateErrorWriter() => OperatingSystem.IsWindows()
-        ? CreateWriter(StandardHandle.Error, fallbackError)
+        ? CreateWriter(Console.OpenStandardError(), Console.IsErrorRedirected)
         : Console.Error;
 
-    private static TextWriter CreateWriter(StandardHandle handle, TextWriter fallback)
+    private static TextWriter CreateWriter(Stream stream, bool redirected)
     {
-        var stdHandle = GetStdHandle((int)handle);
-        if (stdHandle == IntPtr.Zero || stdHandle == InvalidHandleValue)
+        if (stream == Stream.Null)
         {
-            return fallback;
+            return TextWriter.Null;
         }
 
-        try
+        var encoding = redirected ? new UTF8Encoding(encoderShouldEmitUTF8Identifier: false) : Console.OutputEncoding;
+        return TextWriter.Synchronized(new StreamWriter(stream, encoding)
         {
-            var safeHandle = new SafeFileHandle(stdHandle, ownsHandle: false);
-            var stream = new FileStream(safeHandle, FileAccess.Write);
-            return TextWriter.Synchronized(
-                new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false))
-                {
-                    AutoFlush = true
-                });
-        }
-        catch
-        {
-            return fallback;
-        }
+            AutoFlush = true
+        });
     }
 
     private static bool HasUsableStdHandle(StandardHandle handle)

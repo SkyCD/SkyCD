@@ -21,6 +21,8 @@ public sealed class StartupSubsystemTests
 
     [Theory]
     [InlineData("--version", 0, "SkyCD ")]
+    [InlineData("/?", 0, "Usage")]
+    [InlineData("/h", 0, "Usage")]
     [InlineData("unknown-skycd-command", 2, "Unknown command 'unknown-skycd-command'")]
     public async Task WindowsDesktopExecutableHandlesTerminalCommands(string argument, int exitCode, string expectedText)
     {
