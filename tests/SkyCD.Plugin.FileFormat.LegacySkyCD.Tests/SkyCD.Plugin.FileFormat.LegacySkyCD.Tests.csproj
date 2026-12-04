@@ -36,17 +36,5 @@
         <None Include="..\..\legacy\SkyCD\Samples\ftpz.ascd" Link="fixtures\ftpz.ascd" Condition="Exists('..\..\legacy\SkyCD\Samples\ftpz.ascd')">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
-        <None Include="..\..\samples\My Documents.ascd" Link="fixtures\my-documents.ascd" Condition="Exists('..\..\samples\My Documents.ascd')">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        </None>
-        <None Include="..\..\samples\ftpz.ascd" Link="fixtures\ftpz.ascd" Condition="Exists('..\..\samples\ftpz.ascd')">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        </None>
-        <None Include="..\..\samples\My Documents.ascd" Link="fixtures\my-documents.ascd">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        </None>
-        <None Include="..\..\samples\ftpz.ascd" Link="fixtures\ftpz.ascd">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        </None>
     </ItemGroup>
 </Project>

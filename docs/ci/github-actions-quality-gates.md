@@ -29,7 +29,7 @@ pull requests never start a run.
   `.github/dependabot.yml` and `.run/**`.
 - Any other changed path runs the full gate. This includes `LICENSE`, `NOTICE`, plain `.txt` files
   and markdown outside `docs/`, so license-related edits are always validated; `src/`, `tests/`,
-  `Plugins/`, `tools/`, `samples/`, project and solution files, workflow changes, `.editorconfig`,
+  `Plugins/`, `tools/`, project and solution files, workflow changes, `.editorconfig`,
   `NuGet.Config`, `trivy.yaml`, lock files and assets such as images, `.axaml` and `.resx` files also
   run.
 - `schedule` and `workflow_dispatch` runs are not path-filtered.
