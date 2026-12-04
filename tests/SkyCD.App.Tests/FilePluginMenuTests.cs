@@ -30,7 +30,9 @@ public class FilePluginMenuTests
         Assert.True(first > 1);
         Assert.Equal(first + 1, second);
         Assert.Equal("Generate .nfo...", items[first].Header);
+        Assert.Equal("Write an NFO file for the selected item", items[first].Description);
         Assert.Equal("Generate description...", items[second].Header);
+        Assert.Null(items[second].Description);
         Assert.Equal("-", items[first - 1].Header);
         Assert.NotEqual("-", items[first - 2].Header);
         Assert.Equal("-", items[second + 1].Header);
@@ -180,7 +182,10 @@ public class FilePluginMenuTests
 
         public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
         [
-            new MenuContribution(commandPrefix + ".nfo", "Generate .nfo...", "File", 10, requiresLocalFile),
+            new MenuContribution(commandPrefix + ".nfo", "Generate .nfo...", "File", 10, requiresLocalFile)
+            {
+                Description = "Write an NFO file for the selected item"
+            },
             new MenuContribution(commandPrefix + ".description", "Generate description...", "File", 20, requiresLocalFile)
         ];
 

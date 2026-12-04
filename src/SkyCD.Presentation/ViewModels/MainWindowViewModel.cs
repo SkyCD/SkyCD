@@ -5378,6 +5378,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 Key = FilePluginMenuKey(commandId),
                 Header = contribution.Title,
+                Description = contribution.Description,
                 Command = new RelayCommand(() => _ = ExecutePluginMenuCommandAsync(commandId)),
                 IsEnabled = CanExecuteFilePluginContribution(contribution)
             });
@@ -5439,6 +5440,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 {
                     Key = contribution.CommandId,
                     Header = contribution.Title,
+                    Description = contribution.Description,
                     Command = new RelayCommand(() => _ = ExecutePluginMenuCommandAsync(contribution.CommandId))
                 });
             }
@@ -5901,6 +5903,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 Key = commandId,
                 Header = command.Title,
+                Description = command.Description,
                 IsEnabled = CanExecuteFeatureCommand(command),
                 Command = new AsyncRelayCommand(() => ExecuteFeatureEntryCommandAsync(commandId))
             });
@@ -5988,6 +5991,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     {
                         Key = contribution.CommandId,
                         Header = contribution.Title,
+                        Description = contribution.Description,
                         IsEnabled = IsPluginMenuEntryCommandEnabled(contribution.CommandId),
                         Command = new RelayCommand(() => _ = ExecutePluginMenuCommandAsync(contribution.CommandId))
                     })

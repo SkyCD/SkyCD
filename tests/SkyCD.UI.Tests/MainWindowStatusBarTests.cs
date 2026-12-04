@@ -37,7 +37,12 @@ public sealed class MainWindowStatusBarTests
                     Items =
                     [
                         new MainMenuItemViewModel { Header = "Other action", Command = new RelayCommand(() => { }) },
-                        new MainMenuItemViewModel { Header = "_Look up metadata", Command = new RelayCommand(() => { }) }
+                        new MainMenuItemViewModel
+                        {
+                            Header = "_Look up metadata",
+                            Description = "Find metadata for the selected item",
+                            Command = new RelayCommand(() => { })
+                        }
                     ]
                 }
             }
@@ -78,7 +83,7 @@ public sealed class MainWindowStatusBarTests
             var item = Assert.IsType<MenuItem>(group.ContainerFromIndex(1));
             Assert.True(item.Focus(NavigationMethod.Directional));
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal("Look up metadata", statusText.Text);
+            Assert.Equal("Find metadata for the selected item", statusText.Text);
 
             contextMenu.Close();
             Dispatcher.UIThread.RunJobs();

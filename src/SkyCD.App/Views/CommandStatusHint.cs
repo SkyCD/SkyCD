@@ -108,10 +108,10 @@ public sealed class CommandStatusHint : AvaloniaObject
 
         var description = control switch
         {
-            MenuItem { Command: { } command, Header: string label } =>
-                viewModel.DescribeCommand(command, RemoveMnemonic(label)),
-            ClassicToolbarButton { Command: { } command, Text: { } label } =>
-                viewModel.DescribeCommand(command, RemoveMnemonic(label)),
+            MenuItem { Command: { } command, Header: string label } menuItem =>
+                viewModel.DescribeCommand(command, RemoveMnemonic(label), (menuItem.DataContext as MainMenuItemViewModel)?.Description),
+            ClassicToolbarButton { Command: { } command, Text: { } label } button =>
+                viewModel.DescribeCommand(command, RemoveMnemonic(label), button.Description),
             _ => null
         };
         if (!string.IsNullOrWhiteSpace(description))

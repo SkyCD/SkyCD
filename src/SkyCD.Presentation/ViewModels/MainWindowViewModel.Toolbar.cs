@@ -276,6 +276,7 @@ public partial class MainWindowViewModel
                     Id = contribution.CommandId,
                     Category = toolbar.Title,
                     Label = string.IsNullOrWhiteSpace(button.Label) ? contribution.Title : button.Label,
+                    Description = string.IsNullOrWhiteSpace(button.Description) ? contribution.Description : button.Description,
                     IconPath = button.IconKey,
                     Command = command
                 };

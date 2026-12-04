@@ -5,8 +5,13 @@ namespace SkyCD.Presentation.ViewModels;
 
 public partial class MainWindowViewModel
 {
-    public string DescribeCommand(ICommand command, string label)
+    public string DescribeCommand(ICommand command, string label, string? description = null)
     {
+        if (!string.IsNullOrWhiteSpace(description))
+        {
+            return description;
+        }
+
         var localization = LocalizationService.Current;
         return command switch
         {

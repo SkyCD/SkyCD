@@ -13,6 +13,7 @@ public sealed class ToolbarCommandDescriptor
     public required string Category { get; init; }
 
     public required string Label { get; init; }
+    public string? Description { get; init; }
 
     /// <summary>
     /// Icon reference: a key of the toolbar artwork (<c>ToolbarIcon.Undo</c>, colored Twemoji first and the
