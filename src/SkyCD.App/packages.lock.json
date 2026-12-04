@@ -160,6 +160,36 @@
           "ModelContextProtocol": "[2.4.0]"
         }
       },
+      "SkyCD.Plugin.InternetSource.Ftp": {
+        "type": "Direct",
+        "requested": "[0.1.1, 0.1.1]",
+        "resolved": "0.1.1",
+        "contentHash": "0RsVj+04WNp3IqNj2IvJOfG5WiBTRPGl/MhaBUYFe+2JbX5EZ0KrhaCUgK1FFCPDI0DtEPn1tWcLur6WKU8b9g==",
+        "dependencies": {
+          "Avalonia": "12.1.6",
+          "CommunityToolkit.Mvvm": "8.4.2",
+          "FluentFTP": "55.1.0",
+          "SSH.NET": "2026.0.1"
+        }
+      },
+      "SkyCD.Plugin.InternetSource.Smb": {
+        "type": "Direct",
+        "requested": "[0.1.0, 0.1.0]",
+        "resolved": "0.1.0",
+        "contentHash": "/XwJTZSOZOyCrNHkpJuQRVDDzl5ZOo5RQrloAZnuMcnaELGCs5LVPzoxTSfikqz/00PADRTksLY90qZEQmpNPw==",
+        "dependencies": {
+          "Vanara.PInvoke.Mpr": "5.0.8"
+        }
+      },
+      "SkyCD.Plugin.InternetSource.WebDav": {
+        "type": "Direct",
+        "requested": "[0.1.0, 0.1.0]",
+        "resolved": "0.1.0",
+        "contentHash": "Kk2NPcCcFceeYjExT4lkxVnfcZzSMQ0MJ4ODQwI8ISXSfmI4PpeZ//DddbvXONho2IEzrEda7MZSQB3tL3bbxg==",
+        "dependencies": {
+          "WebDav.Client": "2.9.0"
+        }
+      },
       "SkyCD.Resource.Icons.LlmBackends": {
         "type": "Direct",
         "requested": "[0.2.0, )",
@@ -1493,39 +1523,12 @@
           "SkyCD.SDK": "[3.0.0-alpha.12, 3.0.0-alpha.12]"
         }
       },
-      "skycd.plugin.internetsource.ftp": {
-        "type": "Project",
-        "dependencies": {
-          "Avalonia": "[12.1.6, )",
-          "CommunityToolkit.Mvvm": "[8.4.2, )",
-          "FluentFTP": "[55.1.0, )",
-          "SSH.NET": "[2026.0.1, )",
-          "SkyCD.Presentation": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.12, 3.0.0-alpha.12]"
-        }
-      },
       "skycd.plugin.internetsource.magix": {
         "type": "Project",
         "dependencies": {
           "AngleSharp": "[1.10.4, )",
           "SkyCD.Core": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.12, 3.0.0-alpha.12]"
-        }
-      },
-      "skycd.plugin.internetsource.smb": {
-        "type": "Project",
-        "dependencies": {
-          "SkyCD.Presentation": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.12, 3.0.0-alpha.12]",
-          "Vanara.PInvoke.Mpr": "[5.0.8, )"
-        }
-      },
-      "skycd.plugin.internetsource.webdav": {
-        "type": "Project",
-        "dependencies": {
-          "SkyCD.Presentation": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.12, 3.0.0-alpha.12]",
-          "WebDav.Client": "[2.9.0, )"
         }
       },
       "skycd.plugin.runtime": {
