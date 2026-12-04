@@ -67,7 +67,7 @@ public sealed class SplitEditorLayoutTests
         Assert.Single(buttons, button => (string?)button.Attribute("Command") == "{Binding BackCommand}");
         var next = Assert.Single(buttons, button =>
             (string?)button.Attribute("Command") == "{Binding NextCommand}");
-        Assert.Equal("True", next.Attribute("IsDefault")?.Value);
+        Assert.Equal("{Binding CanNext}", next.Attribute("IsDefault")?.Value);
         var cancel = Assert.Single(buttons, button =>
             (string?)button.Attribute("IsCancel") == "True");
         Assert.Equal("OnCancelClicked", cancel.Attribute("Click")?.Value);
