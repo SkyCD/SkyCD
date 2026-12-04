@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Avalonia;
 using Avalonia.Media;
 using SkyCD.App.Icons;
 using SkyCD.Documents;
@@ -53,7 +54,13 @@ public partial class MainWindow
         BottomToolbarDock.Children.Clear();
         PopulateToolbarDock(TopToolbarDock, viewModel, bottom: false);
         PopulateToolbarDock(BottomToolbarDock, viewModel, bottom: true);
+        UpdateBottomToolbarDivider();
     }
+
+    private void UpdateBottomToolbarDivider() =>
+        BottomToolbarDivider.BorderThickness = BottomToolbarDock.Children.Count > 0
+            ? new Thickness(0, 1, 0, 0)
+            : default;
 
     private void PopulateToolbarDock(ToolbarDockPanel dock, MainWindowViewModel viewModel, bool bottom)
     {
@@ -80,6 +87,8 @@ public partial class MainWindow
         {
             viewModel.MoveToolbar(id, dock == BottomToolbarDock, before?.Tag as string, toolbar.DockRow, toolbar.DockOffset);
         }
+
+        UpdateBottomToolbarDivider();
     }
 
     private void PopulateToolbar(ClassicToolbar toolbar, MainWindowViewModel viewModel, string id)
