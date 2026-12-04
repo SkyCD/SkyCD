@@ -338,7 +338,8 @@
                                             <!-- Issue #2440: a compact spinner with its own wording, matching the #2418 scan status. -->
                                             <StackPanel Orientation="Horizontal"
                                                         Spacing="{DynamicResource SkySpaceXs}"
-                                                        Margin="{DynamicResource SkyInsetSm}"
+                                                        Margin="{DynamicResource SkyGapTopSm}"
+                                                        HorizontalAlignment="Center"
                                                         IsVisible="{Binding IsMarketplaceLoading}"
                                                         AutomationProperties.LiveSetting="Polite">
                                                 <PathIcon Classes="spinner"
