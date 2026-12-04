@@ -1,0 +1,65 @@
+using System;
+using System.IO;
+using Xunit;
+
+namespace SkyCD.App.Tests;
+
+public class MainWindowToolbarDividerTests
+{
+    [Fact]
+    public void MainWindow_TopToolbarDivider_SpansTheWholeWidthBelowTheDock()
+    {
+        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.axaml").Replace("\r\n", "\n");
+
+        Assert.Contains(
+            "</ct:ToolbarDockPanel>\n\n        <Border DockPanel.Dock=\"Top\"\n                Height=\"1\"\n                Background=\"{DynamicResource ThemeBorderLowBrush}\" />",
+            xaml,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MainWindow_BottomToolbarDock_UsesAFullWidthDividerOnlyWhenItHostsToolbars()
+    {
+        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.axaml");
+        var code = ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.Toolbar.cs");
+
+        Assert.Contains("<Border x:Name=\"BottomToolbarDivider\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("BorderBrush=\"{DynamicResource ThemeBorderLowBrush}\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("BorderThickness=\"0\">", xaml, StringComparison.Ordinal);
+        Assert.Contains("<ct:ToolbarDockPanel x:Name=\"BottomToolbarDock\" />", xaml, StringComparison.Ordinal);
+        Assert.Contains("new Thickness(0, 1, 0, 0)", code, StringComparison.Ordinal);
+        Assert.Contains("UpdateBottomToolbarDivider();", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ClassicToolbar_DoesNotPaintItsOwnEdgeLine()
+    {
+        var xaml = ReadRepoFile("src", "SkyCD.UI", "Controls", "Toolbars", "ClassicToolbar.axaml");
+
+        Assert.DoesNotContain("BorderThickness", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("BorderBrush", xaml, StringComparison.Ordinal);
+    }
+
+    private static string ReadRepoFile(params string[] parts)
+    {
+        var root = FindRepoRoot();
+        var fullPath = Path.Combine([root, .. parts]);
+        return File.ReadAllText(fullPath);
+    }
+
+    private static string FindRepoRoot()
+    {
+        var current = new DirectoryInfo(AppContext.BaseDirectory);
+        while (current is not null)
+        {
+            if (File.Exists(Path.Combine(current.FullName, "SkyCD.slnx")))
+            {
+                return current.FullName;
+            }
+
+            current = current.Parent;
+        }
+
+        throw new InvalidOperationException("Could not locate repository root.");
+    }
+}

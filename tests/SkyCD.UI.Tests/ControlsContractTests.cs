@@ -650,7 +650,8 @@ public class ControlsContractTests
             Assert.Equal(25, toolbar.MinHeight);
 
             var border = Assert.IsType<Border>(toolbar.Content);
-            Assert.Equal(new Avalonia.Thickness(0, 0, 0, 1), border.BorderThickness);
+            // The dock panel owns the single full-width divider, so a docked toolbar never paints a duplicate edge.
+            Assert.Equal(default, border.BorderThickness);
             Assert.Equal(new Avalonia.Thickness(2, 1), border.Padding);
             Assert.Equal(25, border.Height);
 
