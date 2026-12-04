@@ -13,6 +13,7 @@ public sealed class TranslationBackendBrandTests
 {
     [Theory]
     [InlineData("google", "googlecloud")]
+    [InlineData("google-web", "google")]
     [InlineData("deepl-free", "deepl")]
     [InlineData("deepl-pro", "deepl")]
     [InlineData("azure", "microsoft")]

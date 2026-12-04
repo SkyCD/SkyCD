@@ -14,7 +14,7 @@ using SkyCD.SDK.Capabilities.Media;
 namespace SkyCD.Plugin.Feature.GenDesc.Cli;
 
 /// <summary>Host-independent implementation behind the GenDesc CLI commands.</summary>
-internal static class GenDescCliOperations
+internal sealed class GenDescCliOperations
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -24,7 +24,11 @@ internal static class GenDescCliOperations
 
     private static readonly UTF8Encoding Utf8NoBom = new(false);
 
-    public static async Task<int> GenerateNfoAsync(
+    private readonly ITranslator? translator;
+
+    public GenDescCliOperations(ITranslator? translator = null) => this.translator = translator;
+
+    public async Task<int> GenerateNfoAsync(
         string file,
         string? output,
         string? templateId,
@@ -35,10 +39,10 @@ internal static class GenDescCliOperations
         bool jsonOutput,
         TextWriter stdout,
         TextWriter stderr,
-        string? templateDirectory = null, ITranslator? translator = null)
+        string? templateDirectory = null)
     {
         var attempt = await RenderAsync(file, TemplateInfo.NfoKind, templateId, language, mimeType, facts,
-            stderr, templateDirectory, translator);
+            stderr, templateDirectory);
         if (attempt.ExitCode != GenDescCliExitCodes.Success)
         {
             return attempt.ExitCode;
@@ -97,7 +101,7 @@ internal static class GenDescCliOperations
         return GenDescCliExitCodes.Success;
     }
 
-    public static async Task<int> GenerateDescriptionAsync(
+    public async Task<int> GenerateDescriptionAsync(
         string file,
         string? templateId,
         string? language,
@@ -106,10 +110,10 @@ internal static class GenDescCliOperations
         bool jsonOutput,
         TextWriter stdout,
         TextWriter stderr,
-        string? templateDirectory = null, ITranslator? translator = null)
+        string? templateDirectory = null)
     {
         var attempt = await RenderAsync(file, TemplateInfo.DescriptionKind, templateId, language, mimeType, facts,
-            stderr, templateDirectory, translator);
+            stderr, templateDirectory);
         if (attempt.ExitCode != GenDescCliExitCodes.Success)
         {
             return attempt.ExitCode;
@@ -136,7 +140,7 @@ internal static class GenDescCliOperations
         return GenDescCliExitCodes.Success;
     }
 
-    private static async Task<RenderAttempt> RenderAsync(
+    private async Task<RenderAttempt> RenderAsync(
         string file,
         string kind,
         string? templateId,
@@ -144,7 +148,7 @@ internal static class GenDescCliOperations
         string? mimeType,
         IReadOnlyList<string>? facts,
         TextWriter stderr,
-        string? templateDirectory, ITranslator? translator)
+        string? templateDirectory)
     {
         if (string.IsNullOrWhiteSpace(file))
         {
@@ -214,8 +218,8 @@ internal static class GenDescCliOperations
                 }
             }
 
-            var rendered = await GenDescRenderer.RenderAsync(store, mergedContext, kind, language, templateId,
-                translator);
+            var renderer = new GenDescRenderer(store, translator);
+            var rendered = await renderer.RenderAsync(mergedContext, kind, language, templateId);
             return new RenderAttempt(sourcePath, rendered.Text, rendered, GenDescCliExitCodes.Success);
         }
         catch (Exception exception) when (exception is GenDescGenerationException or TemplateSyntaxException

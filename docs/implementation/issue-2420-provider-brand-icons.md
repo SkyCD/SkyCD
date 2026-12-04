@@ -33,8 +33,9 @@ The package is resolved from the SkyCD GitHub Packages feed and exposes `LobeIco
   `d033d055d381518936ae9d9b31af59d5a77542bc` for 0.2.1).
 - Upstream artwork: https://github.com/lobehub/lobe-icons, MIT, with the upstream license shipped in
   the package under `licenses/lobe-icons/LICENSE`.
-- Keys used: `svg/googlecloud-color.svg`, `svg/deepl-color.svg`, and `svg/microsoft-color.svg`.
-  DeepL also uses its monochrome `svg/deepl.svg` on dark surfaces.
+- Keys used: `svg/googlecloud-color.svg`, `svg/google-color.svg` (the unofficial Google Translate
+  entry), `svg/deepl-color.svg`, and `svg/microsoft-color.svg`. DeepL also uses its monochrome
+  `svg/deepl.svg` on dark surfaces.
 - MIT passes the Trivy gate in `docs/legal/dependency-policy.md`.
 - The artwork is a trademark of its owner. It is used only to identify the corresponding service;
   the notice states that this does not imply endorsement.
@@ -71,9 +72,9 @@ repository.
 `SkyCD.UI.Icons.ProviderBrandIcons` opens the package streams and converts them through the same
 flat-geometry approach as the Twemoji pipeline:
 
-- A small brand-to-key map (`googlecloud` → `googlecloud-color.svg`, `deepl` → `deepl-color.svg`
-  plus `deepl.svg` for dark themes, `microsoft` → `microsoft-color.svg`) keeps the picker independent
-  of the package key layout.
+- A small brand-to-key map (`google` → `google-color.svg`, `googlecloud` →
+  `googlecloud-color.svg`, `deepl` → `deepl-color.svg` plus `deepl.svg` for dark themes, `microsoft`
+  → `microsoft-color.svg`) keeps the picker independent of the package key layout.
 - Colors come from the artwork, not a theme brush, so the icons read on both themes; the transparent
   canvas keeps their relative size at the picker's `SkyIconSize` (16 px).
 - Inherited `fill`/`fill-rule` from the root `<svg>` is honored, which is how the monochrome marks
@@ -81,8 +82,9 @@ flat-geometry approach as the Twemoji pipeline:
 - Unknown ids, a missing package key, unreadable XML, unsupported elements, or non-solid fills return
   `null` instead of throwing. `TranslationBackend` keeps its Lucide glyph, and the picker renders
   that as the fallback.
-- `TranslationBackend` maps `google` to `googlecloud`, both DeepL plans to `deepl`, and `azure` to
-  `microsoft`; plugin-supplied AI targets keep the neutral `Bot` glyph.
+- `TranslationBackend` maps `google` to `googlecloud`, the unofficial Google Translate entry to
+  `google`, both DeepL plans to `deepl`, and `azure` to `microsoft`; plugin-supplied AI targets keep
+  the neutral `Bot` glyph.
 
 ## Tests
 

@@ -86,7 +86,7 @@ public partial class MainWindow
                 progress.ReportFinished();
             }
 
-            vm.StatusText = LocalizationService.Current.Format(TextKeys.Added, updatedPlan.FolderName);
+            vm.ShowTransientStatus(LocalizationService.Current.Format(TextKeys.Added, updatedPlan.FolderName));
         }
         finally
         {
@@ -433,7 +433,7 @@ public partial class MainWindow
                 {
                     var documents = AccountCatalogBuilder.BuildDocuments(account.Plan, targetParentId);
                     await vm.AddImportedDocumentsAsync(documents, CancellationToken.None);
-                    vm.StatusText = LocalizationService.Current.Format(TextKeys.Added, account.Plan.FolderName);
+                    vm.ShowTransientStatus(LocalizationService.Current.Format(TextKeys.Added, account.Plan.FolderName));
                 }
             }
             catch (Exception ex)

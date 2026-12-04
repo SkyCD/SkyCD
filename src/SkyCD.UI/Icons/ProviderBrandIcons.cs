@@ -31,6 +31,7 @@ public static class ProviderBrandIcons
     private static readonly IReadOnlyDictionary<string, BrandArtwork> BrandResources =
         new Dictionary<string, BrandArtwork>(StringComparer.OrdinalIgnoreCase)
         {
+            ["google"] = new("svg/google-color.svg", null),
             ["googlecloud"] = new("svg/googlecloud-color.svg", null),
             ["deepl"] = new("svg/deepl-color.svg", "svg/deepl.svg"),
             ["microsoft"] = new("svg/microsoft-color.svg", null)

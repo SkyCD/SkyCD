@@ -78,11 +78,7 @@
                 <TextBlock Classes="validation-message" Text="{Binding ErrorText}"
                            TextWrapping="Wrap" />
             </Border>
-            <TextBlock Classes="caption"
-                       Foreground="{DynamicResource ThemeForegroundLowBrush}"
-                       Text="{Binding StatusText}"
-                       TextWrapping="Wrap"
-                       IsVisible="{Binding HasStatus}" />
+
         </StackPanel>
     </Grid>
 </UserControl>

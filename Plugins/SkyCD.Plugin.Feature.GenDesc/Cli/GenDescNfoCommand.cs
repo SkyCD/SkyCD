@@ -29,6 +29,6 @@ public sealed class GenDescNfoCommand : ICliPluginCapability, ISupportsJsonOutpu
         string[]? facts = null,
         [Option("force", Description = "Overwrite an existing output file.")]
         bool force = false) =>
-        GenDescCliOperations.GenerateNfoAsync(file, output, template, language, mime, facts, force, JsonOutput,
-            Console.Out, Console.Error, translator: translator);
+        new GenDescCliOperations(translator).GenerateNfoAsync(file, output, template, language, mime, facts, force,
+            JsonOutput, Console.Out, Console.Error);
 }

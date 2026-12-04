@@ -14,6 +14,7 @@ public sealed class TranslationProviderFailureTests
 {
     [Theory]
     [InlineData("google")]
+    [InlineData("google-web")]
     [InlineData("azure")]
     [InlineData("deepl-free")]
     [InlineData("deepl-pro")]
@@ -31,6 +32,7 @@ public sealed class TranslationProviderFailureTests
 
     [Theory]
     [InlineData("google")]
+    [InlineData("google-web")]
     [InlineData("azure")]
     [InlineData("deepl-free")]
     [InlineData("deepl-pro")]
@@ -47,6 +49,7 @@ public sealed class TranslationProviderFailureTests
 
     [Theory]
     [InlineData("google")]
+    [InlineData("google-web")]
     [InlineData("azure")]
     [InlineData("deepl-free")]
     [InlineData("deepl-pro")]

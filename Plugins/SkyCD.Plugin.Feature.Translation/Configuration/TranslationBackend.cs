@@ -11,11 +11,14 @@ internal sealed record TranslationBackend(string Id, string Name, PackIconLucide
     public const string Setting = "backend";
     public const string RegionSetting = "azure.region";
     public const string AiPrefix = "ai:";
+    public const string GoogleWebId = "google-web";
 
     public static IReadOnlyList<TranslationBackend> All { get; } =
     [
         new("google", "Google Cloud Translation", PackIconLucideKind.Cloud,
             "", "google.apiKey", TranslationSettingsText.GoogleSetup, Brand: "googlecloud"),
+        new(GoogleWebId, "Google Translate (unofficial, no key)", PackIconLucideKind.Globe,
+            "", SetupKey: TranslationSettingsText.GoogleWebSetup, Brand: "google"),
         new("deepl-free", "DeepL API Free", PackIconLucideKind.Languages, "", "deepl-free.apiKey",
             TranslationSettingsText.DeepLFreeSetup, Brand: "deepl"),
         new("deepl-pro", "DeepL API Pro", PackIconLucideKind.Languages, "", "deepl-pro.apiKey",

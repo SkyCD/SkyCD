@@ -18,27 +18,30 @@ namespace SkyCD.Plugin.Feature.GenDesc.Rendering;
 public sealed record GenDescResult(string Text, TemplateInfo Template, string Category, string CategoryTitle);
 
 /// <summary>Fills a template with the host facts and the locally computed category.</summary>
-public static class GenDescRenderer
+public sealed class GenDescRenderer
 {
     private const int MaxTranslationBatches = 16;
+    private readonly TemplateStore store;
+    private readonly ITranslator? translator;
 
-    public static GenDescResult Render(
-        TemplateStore store,
-        DescriptionEntryFacts context,
-        string kind,
-        string? language = null,
-        string? templateId = null) => RenderCore(store, context, kind, language, templateId, null);
+    public GenDescRenderer(TemplateStore store, ITranslator? translator = null)
+    {
+        this.store = store ?? throw new ArgumentNullException(nameof(store));
+        this.translator = translator;
+    }
 
-    public static async Task<GenDescResult> RenderAsync(TemplateStore store, DescriptionEntryFacts context,
-        string kind, string? language, string? templateId, ITranslator? translator,
-        CancellationToken cancellationToken = default)
+    public GenDescResult Render(DescriptionEntryFacts context, string kind, string? language = null,
+        string? templateId = null) => RenderCore(context, kind, language, templateId, null);
+
+    public async Task<GenDescResult> RenderAsync(DescriptionEntryFacts context, string kind, string? language,
+        string? templateId, CancellationToken cancellationToken = default)
     {
         var translated = new Dictionary<string, string>(StringComparer.Ordinal);
         for (var batch = 0; ; batch++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var pending = new HashSet<string>(StringComparer.Ordinal);
-            var draft = RenderCore(store, context, kind, language, templateId, value =>
+            var draft = RenderCore(context, kind, language, templateId, value =>
             {
                 if (string.IsNullOrWhiteSpace(value))
                 {
@@ -95,10 +98,9 @@ public static class GenDescRenderer
         }
     }
 
-    private static GenDescResult RenderCore(TemplateStore store, DescriptionEntryFacts context, string kind,
+    private GenDescResult RenderCore(DescriptionEntryFacts context, string kind,
         string? language, string? templateId, Func<string, string>? translate, bool allowEmpty = false)
     {
-        ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(context);
 
         var facts = new DescriptionFacts();

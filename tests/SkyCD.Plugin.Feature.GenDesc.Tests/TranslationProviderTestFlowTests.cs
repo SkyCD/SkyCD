@@ -44,6 +44,31 @@ public sealed class TranslationProviderTestFlowTests
     }
 
     [Fact]
+    public async Task KeylessWebProviderTestSendsOneUnauthenticatedSample()
+    {
+        using var handler = new StubHandler((request, _) =>
+        {
+            Assert.Equal(HttpMethod.Get, request.Method);
+            Assert.Equal("translate.googleapis.com", request.RequestUri!.Host);
+            Assert.Equal("/translate_a/single", request.RequestUri.AbsolutePath);
+            Assert.Contains("tl=de", request.RequestUri.Query);
+            Assert.Contains("q=Hello", request.RequestUri.Query);
+            Assert.False(request.Headers.Contains("x-goog-api-key"));
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""[[["Hallo Welt","Hello world"]]]""")
+            });
+        });
+        using var client = new HttpClient(handler);
+
+        Assert.Equal(TranslationSettingsText.TestSucceeded,
+            await TranslationProviderTest.RunAsync(new Dictionary<string, string?> { ["backend"] = "google-web" },
+                null, CancellationToken.None, client));
+        Assert.Equal(1, handler.RequestCount);
+    }
+
+    [Fact]
     public async Task MissingKeySkipsTheRequest()
     {
         using var handler = new StubHandler((_, _) => throw new InvalidOperationException());

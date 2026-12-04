@@ -12,6 +12,7 @@ internal static class TranslationSettingsText
     public const string ApiKey = Prefix + "ApiKey";
     public const string Region = Prefix + "Region";
     public const string GoogleSetup = Prefix + "GoogleSetup";
+    public const string GoogleWebSetup = Prefix + "GoogleWebSetup";
     public const string DeepLFreeSetup = Prefix + "DeepLFreeSetup";
     public const string DeepLProSetup = Prefix + "DeepLProSetup";
     public const string AzureSetup = Prefix + "AzureSetup";
@@ -21,6 +22,7 @@ internal static class TranslationSettingsText
     public const string TestProvider = Prefix + "TestProvider";
     public const string TestUsage = Prefix + "TestUsage";
     public const string TestRunning = Prefix + "TestRunning";
+    public const string TestResultTitle = Prefix + "TestResultTitle";
     public const string TestSucceeded = Prefix + "TestSucceeded";
     public const string TestMissingKey = Prefix + "TestMissingKey";
     public const string TestRejected = Prefix + "TestRejected";
@@ -38,6 +40,7 @@ internal static class TranslationSettingsText
             ui.ApiKey: API key
             ui.Region: Region
             ui.GoogleSetup: Google applies its free monthly allowance and paid usage to the same Cloud project.
+            ui.GoogleWebSetup: Uses the unofficial Google Translate web endpoint, which needs no API key. Google does not support it publicly; it has no guaranteed availability, stability, or published quota and may change or be blocked at any time.
             ui.DeepLFreeSetup: Use a DeepL API Free key.
             ui.DeepLProSetup: Use a DeepL API Pro key.
             ui.AzureSetup: Use a Translator resource key. Enter the region if required by your resource.
@@ -46,6 +49,7 @@ internal static class TranslationSettingsText
             ui.TestProvider: Test
             ui.TestUsage: The test sends a short sample translation request, which may use your provider quota or incur charges.
             ui.TestRunning: Testing the translation provider…
+            ui.TestResultTitle: Translation test
             ui.TestSucceeded: The provider translated the sample successfully.
             ui.TestMissingKey: Enter an API key to test this provider.
             ui.TestRejected: The provider rejected the request. Check the API key, account permissions, and region if required.
@@ -61,6 +65,7 @@ internal static class TranslationSettingsText
             ui.ApiKey: API raktas
             ui.Region: Regionas
             ui.GoogleSetup: Nemokamas mėnesio limitas ir mokamas naudojimas skaičiuojami tame pačiame „Google Cloud“ projekte.
+            ui.GoogleWebSetup: Naudojama neoficiali „Google Translate“ žiniatinklio sąsaja, kuriai nereikia API rakto. „Google“ viešai jos nepalaiko; nėra garantuoto prieinamumo, stabilumo ar paskelbtos kvotos, ji bet kada gali pasikeisti ar būti užblokuota.
             ui.DeepLFreeSetup: Naudokite „DeepL API Free“ raktą.
             ui.DeepLProSetup: Naudokite „DeepL API Pro“ raktą.
             ui.AzureSetup: Naudokite „Translator“ ištekliaus raktą. Jei ištekliui reikia regiono, jį įveskite.
@@ -69,6 +74,7 @@ internal static class TranslationSettingsText
             ui.TestProvider: Išbandyti
             ui.TestUsage: Bandymas siunčia trumpą vertimo užklausą, kuri gali sumažinti teikėjo kvotą arba būti apmokestinta.
             ui.TestRunning: Bandomas vertimo teikėjas…
+            ui.TestResultTitle: Vertimo bandymas
             ui.TestSucceeded: Teikėjas sėkmingai išvertė bandomąjį tekstą.
             ui.TestMissingKey: Norėdami išbandyti šį teikėją, įveskite API raktą.
             ui.TestRejected: Teikėjas atmetė užklausą. Patikrinkite API raktą, paskyros leidimus ir regioną, jei jo reikia.

@@ -6,13 +6,16 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
 using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using IconPacks.Avalonia;
 using IconPacks.Avalonia.Lucide;
 using SkyCD.SDK.Capabilities.AiText;
 using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Localization;
 using SkyCD.UI.Icons;
 using SkyCD.UI.Localization;
@@ -20,11 +23,14 @@ using SkyCD.UI.Localization;
 namespace SkyCD.Plugin.Feature.Translation.Configuration;
 
 public sealed class TranslationsPage : IPluginConfigurationCapability, IAiTextGenerationConsumer,
-    ILocalizationPluginCapability
+    IHostDialogConsumer, ILocalizationPluginCapability
 {
     private IAiTextGenerationApi? aiText;
+    private IHostDialogApi? dialogApi;
 
     public void InitializeAiTextGeneration(IAiTextGenerationApi api) => aiText = api;
+
+    public void InitializeDialogApi(IHostDialogApi api) => dialogApi = api;
 
     public IReadOnlyList<PluginConfigurationDescriptor> Configurations =>
         [new("translations", LocalizationService.Current.Get(TranslationSettingsText.Title))];
@@ -89,10 +95,28 @@ public sealed class TranslationsPage : IPluginConfigurationCapability, IAiTextGe
             AutomationProperties.SetLabeledBy(region, regionLabel);
             var test = new Button
             {
+                Name = "TranslationTestButton",
                 Classes = { "text-action" },
                 VerticalAlignment = VerticalAlignment.Center
             };
-            test.Bind(ContentControl.ContentProperty, TranslateExtension.CreateBinding(TranslationSettingsText.TestProvider));
+            IDisposable? testContentBinding = null;
+            IDisposable? testNameBinding = null;
+            void BindTestContent(string key)
+            {
+                testContentBinding?.Dispose();
+                testContentBinding = test.Bind(ContentControl.ContentProperty,
+                    TranslateExtension.CreateBinding(key));
+            }
+
+            void BindTestName(string key)
+            {
+                testNameBinding?.Dispose();
+                testNameBinding = test.Bind(AutomationProperties.NameProperty,
+                    TranslateExtension.CreateBinding(key));
+            }
+
+            BindTestContent(TranslationSettingsText.TestProvider);
+            BindTestName(TranslationSettingsText.TestProvider);
             var keyRow = new Grid
             {
                 ColumnDefinitions = new ColumnDefinitions("*,Auto"),
@@ -106,9 +130,27 @@ public sealed class TranslationsPage : IPluginConfigurationCapability, IAiTextGe
             usage.TextWrapping = TextWrapping.Wrap;
             var status = new TextBlock { TextWrapping = TextWrapping.Wrap, IsVisible = false };
             AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
+            var spinnerAngle = new RotateTransform();
+            var spinner = new Arc
+            {
+                Name = "TranslationTestSpinner",
+                StartAngle = 0,
+                SweepAngle = 270,
+                StrokeThickness = 2,
+                StrokeLineCap = PenLineCap.Round,
+                RenderTransform = spinnerAngle,
+                RenderTransformOrigin = RelativePoint.Center,
+                IsHitTestVisible = false
+            };
+            spinner.Bind(Shape.StrokeProperty, spinner.GetResourceObservable("ThemeForegroundBrush"));
+            spinner.Bind(Layoutable.WidthProperty, spinner.GetResourceObservable("SkyIconSize"));
+            spinner.Bind(Layoutable.HeightProperty, spinner.GetResourceObservable("SkyIconSize"));
+            var spinnerTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
+            spinnerTimer.Tick += (_, _) => spinnerAngle.Angle = (spinnerAngle.Angle + 30) % 360;
             IDisposable? statusBinding = null;
             IDisposable? detailsBinding = null;
             CancellationTokenSource? activeTest = null;
+            var pageClosed = false;
 
             void ShowStatus(string? textKey)
             {
@@ -118,8 +160,47 @@ public sealed class TranslationsPage : IPluginConfigurationCapability, IAiTextGe
                     status.Bind(TextBlock.TextProperty, TranslateExtension.CreateBinding(textKey));
             }
 
-            void SetTesting(bool testing) =>
+            void SetTesting(bool testing)
+            {
                 test.IsEnabled = picker.IsEnabled = key.IsEnabled = region.IsEnabled = !testing;
+                spinnerTimer.Stop();
+                if (testing)
+                {
+                    testContentBinding?.Dispose();
+                    testContentBinding = null;
+                    test.Content = spinner;
+                    BindTestName(TranslationSettingsText.TestRunning);
+                    spinnerTimer.Start();
+                    return;
+                }
+
+                test.Content = null;
+                BindTestContent(TranslationSettingsText.TestProvider);
+                BindTestName(TranslationSettingsText.TestProvider);
+            }
+
+            async Task ShowResultAsync(string resultKey)
+            {
+                ShowStatus(null);
+                if (dialogApi is null)
+                {
+                    ShowStatus(resultKey);
+                    return;
+                }
+
+                try
+                {
+                    await dialogApi.AskAsync(new QuestionRequest(
+                        LocalizationService.Current.Get(TranslationSettingsText.TestResultTitle),
+                        LocalizationService.Current.Get(resultKey),
+                        QuestionButtons.Ok));
+                }
+                catch (Exception)
+                {
+                    // A host that cannot show the dialog still gets the inline message.
+                    ShowStatus(resultKey);
+                }
+            }
 
             void UpdateFields()
             {
@@ -180,22 +261,23 @@ public sealed class TranslationsPage : IPluginConfigurationCapability, IAiTextGe
                 using var lifetime = new CancellationTokenSource();
                 activeTest = lifetime;
                 SetTesting(true);
-                ShowStatus(TranslationSettingsText.TestRunning);
+                ShowStatus(null);
+                string? resultKey = null;
                 try
                 {
-                    var result = await TranslationProviderTest.RunAsync(snapshot, aiText, lifetime.Token);
-                    if (!lifetime.IsCancellationRequested)
-                        ShowStatus(result);
+                    resultKey = await TranslationProviderTest.RunAsync(snapshot, aiText, lifetime.Token);
                 }
                 catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
                 {
-                    ShowStatus(null);
                 }
                 finally
                 {
                     activeTest = null;
                     SetTesting(false);
                 }
+
+                if (resultKey is not null && !lifetime.IsCancellationRequested && !pageClosed)
+                    await ShowResultAsync(resultKey);
             };
 
             UpdateFields();
@@ -204,7 +286,12 @@ public sealed class TranslationsPage : IPluginConfigurationCapability, IAiTextGe
             {
                 Children = { Field(providerLabel, picker), details, keyField, Field(regionLabel, region), usage, status }
             };
-            panel.DetachedFromVisualTree += (_, _) => activeTest?.Cancel();
+            panel.DetachedFromVisualTree += (_, _) =>
+            {
+                pageClosed = true;
+                spinnerTimer.Stop();
+                activeTest?.Cancel();
+            };
             panel.Bind(StackPanel.SpacingProperty, panel.GetResourceObservable("SkySpaceSm"));
             return panel;
         }, token =>
