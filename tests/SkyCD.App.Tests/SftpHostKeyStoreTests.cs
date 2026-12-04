@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using SkyCD.Plugin.InternetSource.Ftp.Sources;
-using SkyCD.Presentation.Scanning;
 using SkyCD.TestSupport;
 using Xunit;
 

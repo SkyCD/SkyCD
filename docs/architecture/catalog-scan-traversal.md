@@ -131,10 +131,11 @@ The SFTP provider uses [SSH.NET](https://www.nuget.org/packages/SSH.NET) (MIT):
   rules as the FTP mapper, and resolves symlinked entries to their target path for the visited
   identity.
 - **Host keys are verified against `SftpHostKeyStore`** (a per-user JSON file, default
-  `%APPDATA%/SkyCD/sftp-known-hosts.json`). Trust is only created by explicit user confirmation
-  from the login dialog's host-key panel; there is no implicit trust path. An unknown key or a
-  changed fingerprint fails the connection with the typed `RemoteHostKeyException` (localized,
-  carrying the target and the `SHA256:` fingerprint) until the user confirms or replaces the entry.
+  `%APPDATA%/SkyCD/sftp-known-hosts.json`) owned by the FTP plugin. Trust is only created by
+  explicit user confirmation from the host-key panel that the plugin contributes to the
+  connection form; there is no implicit trust path. An unknown key or a changed fingerprint
+  fails the connection with the typed `RemoteHostKeyException` (localized, carrying the target
+  and the `SHA256:` fingerprint) until the user confirms or replaces the entry.
 - SFTP failures map to the neutral exceptions (`RemoteAuthenticationException`,
   `RemoteConnectionException`, `RemoteDirectoryNotFoundException`,
   `RemoteListingNotSupportedException`); timeouts map to the transient

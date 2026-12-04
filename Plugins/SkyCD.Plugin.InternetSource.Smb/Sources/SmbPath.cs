@@ -1,6 +1,5 @@
 using System;
 
-using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Plugin.InternetSource.Smb.Sources;

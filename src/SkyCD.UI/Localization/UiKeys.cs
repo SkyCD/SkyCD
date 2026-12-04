@@ -20,10 +20,7 @@ public static class UiKeys
     public const string TlsImplicit = "core.ui.TlsImplicit";
     public const string KeyFile = "core.ui.KeyFile";
     public const string KeyPassphrase = "core.ui.KeyPassphrase";
-    public const string HostKey = "core.ui.HostKey";
-    public const string CheckHostKey = "core.ui.CheckHostKey";
-    public const string TrustHostKey = "core.ui.TrustHostKey";
-    public const string ReplaceHostKey = "core.ui.ReplaceHostKey";
+    public const string CheckConnection = "core.ui.CheckConnection";
     public const string Ok = "core.ui.Ok";
     public const string Cancel = "core.ui.Cancel";
     public const string Yes = "core.ui.Yes";

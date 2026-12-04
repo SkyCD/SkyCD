@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using SkyCD.Plugin.InternetSource.WebDav.Sources;
-using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 

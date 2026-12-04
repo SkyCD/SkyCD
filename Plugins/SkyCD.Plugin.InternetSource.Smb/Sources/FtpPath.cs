@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace SkyCD.Presentation.Scanning;
+namespace SkyCD.Plugin.InternetSource.Smb.Sources;
 
 internal static class FtpPath
 {
