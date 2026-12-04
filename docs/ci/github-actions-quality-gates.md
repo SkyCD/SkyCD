@@ -19,6 +19,26 @@ For `main`, branch protection currently requires only:
 
 The `Build & Test (...)` checks report the remaining gates but are not individually required.
 
+## Change Detection
+The `ci` workflow filters runs at the trigger with `paths-ignore`, so documentation-only pushes and
+pull requests never start a run.
+
+- Ignored paths: `docs/**`, the root `AGENTS.md`, `README.md`, `CONTRIBUTING.md`,
+  `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CHANGELOG.md`, `.gitignore`, `.gitattributes`, `.mailmap`,
+  `.github/ISSUE_TEMPLATE/**`, `.github/PULL_REQUEST_TEMPLATE*`, `.github/agents/**`,
+  `.github/dependabot.yml` and `.run/**`.
+- Any other changed path runs the full gate. This includes `LICENSE`, `NOTICE`, plain `.txt` files
+  and markdown outside `docs/`, so license-related edits are always validated; `src/`, `tests/`,
+  `Plugins/`, `tools/`, project and solution files, workflow changes, `.editorconfig`,
+  `NuGet.Config`, `trivy.yaml`, lock files and assets such as images, `.axaml` and `.resx` files also
+  run.
+- `schedule` and `workflow_dispatch` runs are not path-filtered.
+
+Note: GitHub leaves the checks of a path-filtered workflow pending, so a pull request that only
+touches ignored paths reports no `ci` checks. While `License Compliance` is a required check on
+`main`, those pull requests cannot merge until another workflow reports that check or the check is
+removed from the required list.
+
 ## Test Results and Artifacts
 - CI publishes per-OS TRX results under `artifacts/test-results/<os>/`.
 - The per-OS artifacts are named `test-results-<os>`.
