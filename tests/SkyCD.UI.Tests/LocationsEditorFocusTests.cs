@@ -92,13 +92,12 @@ public sealed class LocationsEditorFocusTests
             ? new LocationGeography("Vilnius", 54.6872, 25.2797)
             : new LocationGeography("Vilnius", null, null);
         LocationGeography? saved = null;
+        // Stubbed so the editor never depends on the address service being reachable to save.
         var dialog = new LocationEditorWindow("Archive", original, (_, details) =>
         {
             saved = details;
             return null;
-        }, () => mapAvailable ? LoadWorldMap() : null,
-            // Stubbed so the editor never depends on the address service being reachable to save.
-            (_, _, _, _) => Task.FromResult<LocationSearchResult[]>([]));
+        }, () => mapAvailable ? LoadWorldMap() : null, (_, _, _, _) => Task.FromResult<LocationSearchResult[]>([]));
 
         try
         {
@@ -132,13 +131,13 @@ public sealed class LocationsEditorFocusTests
             Unit = "B2"
         };
         LocationGeography? saved = null;
+        // A result that matches the stored address: the pin the user drags has to outrank it.
+        var storedAddress = new[] { new LocationSearchResult("GB", "Oxford", "High Street 1", 51.7543, -1.2574) };
         var dialog = new LocationEditorWindow("Archive", original, (_, details) =>
         {
             saved = details;
             return null;
-        }, LoadWorldMap, (_, _, _, _) => Task.FromResult(
-            // A result that matches the stored address: the pin the user drags has to outrank it.
-            new[] { new LocationSearchResult("GB", "Oxford", "High Street 1", 51.7543, -1.2574) }));
+        }, LoadWorldMap, (_, _, _, _) => Task.FromResult(storedAddress));
         dialog.Show();
         try
         {
