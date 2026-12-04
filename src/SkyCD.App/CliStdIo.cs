@@ -1,4 +1,6 @@
 using System;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -20,7 +22,29 @@ internal static class CliStdIo
         return GetConsoleOutputCP() != 0
             || GetFileType(GetStdHandle((int)StandardHandle.Output)) != 0
             || GetFileType(GetStdHandle((int)StandardHandle.Error)) != 0
-            || AttachConsole(AttachParentProcess);
+            || AttachConsole(AttachParentProcess)
+            || TryAttachConEmuConsole();
+    }
+
+    private static bool TryAttachConEmuConsole()
+    {
+        // ConEmu supplies the console server PID even when the immediate parent cannot be attached.
+        if (!int.TryParse(Environment.GetEnvironmentVariable("ConEmuServerPID"), out var serverPid) || serverPid <= 0)
+        {
+            return false;
+        }
+
+        try
+        {
+            using var server = Process.GetProcessById(serverPid);
+            return (server.ProcessName.Equals("ConEmuC", StringComparison.OrdinalIgnoreCase)
+                    || server.ProcessName.Equals("ConEmuC64", StringComparison.OrdinalIgnoreCase))
+                && AttachConsole((uint)serverPid);
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or Win32Exception)
+        {
+            return false;
+        }
     }
 
     public static TextWriter CreateOutputWriter() => OperatingSystem.IsWindows()
