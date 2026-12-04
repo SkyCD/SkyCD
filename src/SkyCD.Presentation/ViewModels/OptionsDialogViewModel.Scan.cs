@@ -86,6 +86,11 @@ public partial class OptionsDialogViewModel
 
     public const int ScanCompletionCategoryIndex = 15;
 
+    /// <summary>Worker and CPU controls are performance limits, not exclusion rules.</summary>
+    public const string ScanPerformanceCategoryId = "scan-performance";
+
+    public const int ScanPerformanceCategoryIndex = 16;
+
     public bool IsScanCategorySelected => SelectedBuiltInIndex == ScanCategoryIndex;
 
     public bool ShowScanSection => IsScanCategorySelected && IsCurrentCategoryVisibleInSearch;
@@ -97,6 +102,10 @@ public partial class OptionsDialogViewModel
     public bool IsScanCompletionCategorySelected => SelectedBuiltInIndex == ScanCompletionCategoryIndex;
 
     public bool ShowScanCompletionSection => IsScanCompletionCategorySelected && IsCurrentCategoryVisibleInSearch;
+
+    public bool IsScanPerformanceCategorySelected => SelectedBuiltInIndex == ScanPerformanceCategoryIndex;
+
+    public bool ShowScanPerformanceSection => IsScanPerformanceCategorySelected && IsCurrentCategoryVisibleInSearch;
 
     /// <summary>The blank-pattern alert lives on the rules page, so Save reveals that page.</summary>
     public void RevealScanRulesPage()
