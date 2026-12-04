@@ -4,6 +4,12 @@ SkyCD is a program for indexing your files in CDs and CDs also. All indexing inf
 
 License: BSD-2-Clause.
 
+## Catalogs and exports
+
+Use `*.ascd` to save SkyCD catalogs. JSON, TOML, XML, YAML, and CSV are available through **File → Export**. Dedicated third-party catalog plugins continue to open their own schemas.
+
+Conversion opens the source in a temporary catalog repository, then exports from that repository using the destination writer. For existing SkyCD JSON, TOML, XML, YAML, or CSV catalogs, open them with the SkyCD version that wrote them and save an ASCD copy. Review any data-loss warnings in that version.
+
 ## Development
 New development is done in the main stack only.
 

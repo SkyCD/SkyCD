@@ -1,7 +1,7 @@
 # SkyCD JSON Catalog (`skycd-json`)
 
-The native JSON catalog is the lossless format for SkyCD 3.0. It stores every entry field and the
-catalog-scope data that feature plugins contribute, so saving to it raises no data-loss warning.
+SkyCD writes this schema through JSON export. Use ASCD for regular catalog saves.
+Open older SkyCD JSON catalogs in the SkyCD version that wrote them to save an ASCD copy.
 
 ## Envelope
 
@@ -20,6 +20,8 @@ catalog-scope data that feature plugins contribute, so saving to it raises no da
   Feature plugins supply these groups through `ICatalogAuxiliaryDataProvider`; the host serializes them
   with the entry payload so the saved file records the same data the preflight assessment reported.
 
-Other writable formats declare which entry fields and catalog-scope items they cannot represent. Saving
-to them shows a confirmation dialog listing the losses; the native JSON format reports none. See
+ASCD can carry tag and location definitions alongside the entries.
+ASCD stores catalog metadata in a `# skycd.metadata ` comment followed by a JSON object with string
+keys. Readers that predate this metadata still read the entry records. Keep the source file and
+review any other reported losses. See
 [sdk-contracts.md](sdk-contracts.md#catalog-data-loss-preflight-sdk-30).

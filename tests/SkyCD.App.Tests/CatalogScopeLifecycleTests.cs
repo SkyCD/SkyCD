@@ -1,3 +1,5 @@
+using SkyCD.Presentation.Catalog;
+using System.Collections.Generic;
 using System;
 using System.IO;
 using System.Linq;
@@ -6,7 +8,7 @@ using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
-using SkyCD.Plugin.FileFormat.Json;
+using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.TestSupport;
 using Xunit;
@@ -61,10 +63,10 @@ public sealed class CatalogScopeLifecycleTests
         var collections = CreateCollectionsRepository(databaseManager);
         SeedCollections(collections);
 
-        var path = workspace.GetPath("incoming.json");
-        await File.WriteAllTextAsync(path,
-            "{\"schemaVersion\":\"skycd.catalog.v1\",\"payload\":[]}");
-        var loader = new CatalogLoadService(new FileFormatManager([new JsonCatalogPlugin()]));
+        var path = workspace.GetPath("incoming.ascd");
+        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        await formats.WriteFileAsync("legacy-ascd", path, new List<Dictionary<string, object?>>());
+        var loader = new CatalogLoadService(formats);
 
         await Assert.ThrowsAsync<InvalidDataException>(() =>
             CatalogScopeLifecycle.LoadAndResetForDifferentCatalogAsync(

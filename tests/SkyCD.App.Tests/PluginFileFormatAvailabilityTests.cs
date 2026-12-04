@@ -28,7 +28,7 @@ namespace SkyCD.App.Tests;
 /// </summary>
 public sealed class PluginFileFormatAvailabilityTests : IDisposable
 {
-    private const string PluginAssemblyFileName = "SkyCD.Plugin.FileFormat.Json.dll";
+    private const string PluginAssemblyFileName = "SkyCD.Plugin.FileFormat.LegacySkyCD.dll";
 
     private readonly TestWorkspace workspace = new();
     private readonly DatabaseManager databaseManager = new();
@@ -77,7 +77,7 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
             Directory.SetCurrentDirectory(workspace.Root);
             CreateSynchronizer().DiscoverPlugins(Path.Combine(pluginFolder, "missing"));
 
-            Assert.Contains(pluginManager.AvailablePlugins, plugin => plugin.Id == "SkyCD.Plugin.Json");
+            Assert.Contains(pluginManager.AvailablePlugins, plugin => plugin.Id == "SkyCD.Plugin.Legacy.Scd");
         }
         finally
         {
@@ -252,7 +252,7 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
             return Task.FromResult<IReadOnlyList<PluginInstallResult>>(
                 [PluginInstallResult.Success(new PluginInstallState
                 {
-                    PluginId = "SkyCD.Plugin.Json",
+                    PluginId = "SkyCD.Plugin.Legacy.Scd",
                     Status = PluginInstallOperationStatus.Installed
                 })]);
         }

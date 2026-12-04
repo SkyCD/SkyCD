@@ -32,7 +32,10 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
     }
 
     public IReadOnlyList<FileFormatDescriptor> GetCatalogSaveFormats() =>
-        GetSaveFormats().Where(static format => format.CanRead || IsLegacyBinarySaveFormat(format)).ToList();
+        GetSaveFormats()
+            .Where(static format => format.CanRead || IsLegacyBinarySaveFormat(format))
+            .OrderByDescending(static format => format.FormatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase))
+            .ToList();
 
     public string ResolveCatalogSaveFormatId(string path, string? selectedFormatId)
     {
@@ -239,7 +242,7 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
 
     public string GetPreferredSaveExtension(string fallback = "scd")
     {
-        return GetSaveFormats()
+        return GetCatalogSaveFormats()
                    .SelectMany(static format => format.Extensions)
                    .Select(static extension => extension.Trim().TrimStart('.'))
                    .FirstOrDefault(static extension => !string.IsNullOrWhiteSpace(extension))
@@ -262,7 +265,8 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
 
         if (!string.IsNullOrWhiteSpace(explicitFormatId))
         {
-            return formats.Any(format => format.FormatId.Equals(explicitFormatId, StringComparison.OrdinalIgnoreCase))
+            return formats.Any(format =>
+                format.FormatId.Equals(explicitFormatId, StringComparison.OrdinalIgnoreCase))
                 ? explicitFormatId
                 : throw new FileFormatHandlerResolutionException();
         }
@@ -274,7 +278,7 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
             {
                 try
                 {
-                    var detected = GetInstanceFor(path);
+                    var detected = GetReaderFor(path, contentStream: null);
                     if (detected.SupportedFormat.CanRead)
                     {
                         return detected.SupportedFormat.FormatId;
@@ -293,7 +297,7 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         {
             try
             {
-                var detected = GetInstanceFor(path);
+                var detected = GetReaderFor(path, contentStream: null);
                 if (detected.SupportedFormat.CanRead)
                 {
                     return detected.SupportedFormat.FormatId;
@@ -360,7 +364,9 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
     public async Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
         CancellationToken cancellationToken = default)
     {
-        var formatHandler = ResolveHandler(request.FormatId, request.FileName, request.Source);
+        var formatHandler = string.IsNullOrWhiteSpace(request.FormatId) && !string.IsNullOrWhiteSpace(request.FileName)
+            ? GetReaderFor(request.FileName, request.Source)
+            : ResolveHandler(request.FormatId, request.FileName, request.Source);
         if (!formatHandler.SupportedFormat.CanRead)
         {
             throw new FileFormatNotReadableException(formatHandler.SupportedFormat.FormatId);

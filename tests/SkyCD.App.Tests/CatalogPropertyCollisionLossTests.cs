@@ -14,8 +14,8 @@ using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Feature.Split.Models;
 using SkyCD.Plugin.Feature.Split.Parsing;
-using SkyCD.Plugin.FileFormat.Csv;
-using SkyCD.Plugin.FileFormat.Json;
+using SkyCD.Plugin.FileFormat.LegacySkyCD;
+using SkyCD.Plugin.FileFormat.Json.Export;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
@@ -138,14 +138,14 @@ public sealed class CatalogPropertyCollisionLossTests
                     [dotlessI] = "dotless"
                 })
             };
-            var formats = new FileFormatManager([new JsonCatalogPlugin()]);
-            var savePath = workspace.GetPath("catalog.json");
+            var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+            var savePath = workspace.GetPath("catalog.ascd");
             var saveWarnings = 0;
             Assert.True(await new CatalogSaveService(formats).SaveAsync(savePath, [document], [], preview =>
             {
                 saveWarnings++;
                 return Confirm(preview.Items);
-            }, selectedFormatId: "skycd-json"));
+            }, selectedFormatId: "legacy-ascd"));
             Assert.Equal(1, saveWarnings);
 
             using var database = new DatabaseManager();
@@ -163,10 +163,10 @@ public sealed class CatalogPropertyCollisionLossTests
             var splitWarnings = 0;
             var split = await new SplitPlanner(host).SplitAsync(entries, new SplitRequest
             {
-                FormatId = "skycd-json",
+                FormatId = "legacy-ascd",
                 SourceName = "catalog",
                 OutputFolder = workspace.GetPath("parts"),
-                FileNamePattern = "part {n}.json",
+                FileNamePattern = "part {n}.ascd",
                 MaxEntriesPerPart = 1
             }, preview =>
             {
@@ -178,7 +178,7 @@ public sealed class CatalogPropertyCollisionLossTests
             foreach (var path in new[] { savePath, Assert.Single(split.Parts).Path })
             {
                 var documents = await new CatalogLoadService(formats).LoadWithFormatAsync(path,
-                    (payload, resolved, _) => Views.MainWindow.ExtractCatalogEntriesForFormat(payload, resolved,
+                    (payload, resolved, _) => CatalogImport.ExtractCatalogEntriesForFormat(payload, resolved,
                         () => throw new InvalidOperationException("The exact writer should preserve both values.")),
                     new Progress<int>());
                 var reopened = Assert.Single(documents).Properties;
@@ -271,44 +271,11 @@ public sealed class CatalogPropertyCollisionLossTests
         }
     }
 
-    [Fact]
-    public async Task SaveAs_CsvReportsNameCollisionsAlongsideItsExistingPropertyLossWarning()
-    {
-        using var workspace = new TestWorkspace();
-        var previousCulture = CultureInfo.CurrentCulture;
-        try
-        {
-            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("tr-TR");
-            var path = workspace.GetPath("catalog.csv");
-            var formats = new FileFormatManager([new CsvCatalogPlugin()]);
-            var warnings = 0;
-            var saved = await new CatalogSaveService(formats).SaveAsync(path, [MakeDocument("one")], [], preview =>
-            {
-                warnings++;
-                Assert.Equal(2, preview.Items.Count);
-                var collision = Assert.Single(preview.Items, item => item.Name == CatalogPropertyCollisionLoss.Field);
-                Assert.Equal(1, collision.AffectedCount);
-                var propertyLoss = Assert.Single(preview.Items, item =>
-                    item.Name.StartsWith(FileFormatDataLossFields.PropertyKeyPrefix, StringComparison.Ordinal));
-                Assert.Equal(1, propertyLoss.AffectedCount);
-                return Task.FromResult(false);
-            }, selectedFormatId: "skycd-csv");
-
-            Assert.False(saved);
-            Assert.Equal(1, warnings);
-            Assert.False(File.Exists(path));
-        }
-        finally
-        {
-            CultureInfo.CurrentCulture = previousCulture;
-        }
-    }
-
     private sealed class AlternateJsonWriter : IFileFormatPluginCapability, IDataLossAwareFileFormatCapability
     {
         private readonly JsonCatalogPlugin writer = new();
 
-        public FileFormatDescriptor SupportedFormat => writer.SupportedFormat;
+        public FileFormatDescriptor SupportedFormat => writer.SupportedFormat with { CanRead = true };
 
         public bool PreservesCatalogScope => writer.PreservesCatalogScope;
 

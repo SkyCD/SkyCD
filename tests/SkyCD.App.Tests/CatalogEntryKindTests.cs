@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Catalog;
 using System.Collections.Generic;
 using SkyCD.App.Views;
 using SkyCD.Documents.Enum;
@@ -10,7 +11,7 @@ public sealed class CatalogEntryKindTests
     private static IReadOnlyList<Documents.CatalogDocument> ExtractRows(
         IEnumerable<Dictionary<string, object?>> rows)
     {
-        var method = typeof(MainWindow).GetMethod("ExtractCatalogEntries",
+        var method = typeof(CatalogImport).GetMethod("ExtractCatalogEntries",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
         return Assert.IsAssignableFrom<IReadOnlyList<Documents.CatalogDocument>>(
             method.Invoke(null, [new List<Dictionary<string, object?>>(rows)]));

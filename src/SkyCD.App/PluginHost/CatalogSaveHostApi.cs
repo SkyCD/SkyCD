@@ -106,10 +106,10 @@ public sealed class CatalogSaveHostApi(
         var sourceIndex = GetRunSourceIndex(catalogScopeItems);
         var documents = ResolveDocuments(entries, sourceIndex);
         var manager = GetRunFormats(catalogScopeItems);
-        var preserveExactProperties = CatalogSaveService.SupportsExactProperties(manager, formatId, fileName);
+        var preserveExactProperties = CatalogWritePreparation.SupportsExactProperties(manager, formatId, fileName);
         return [.. manager.AssessDataLoss(
             formatId, fileName, CatalogSaveSnapshot.BuildEntries(documents),
-            CatalogSaveService.GetLossScopeItems(formatId, catalogScopeItems, ReadTags(catalogScopeItems),
+            CatalogWritePreparation.GetLossScopeItems(formatId, catalogScopeItems, ReadTags(catalogScopeItems),
                 ReadLocations(catalogScopeItems))),
             .. LegacyAscdPropertyLoss.Assess(formatId, documents),
             .. CatalogPropertyCollisionLoss.Assess(documents, preserveExactProperties)];
@@ -291,9 +291,9 @@ public sealed class CatalogSaveHostApi(
         IReadOnlyDictionary<string, CatalogDocument> sourceIndex)
     {
         var locations = ReadLocations(catalogScopeItems);
-        var preserveExactProperties = CatalogSaveService.SupportsExactProperties(manager, formatId, fileName);
+        var preserveExactProperties = CatalogWritePreparation.SupportsExactProperties(manager, formatId, fileName);
         var rows = CatalogSaveSnapshot.BuildStandaloneRows(formatId, documents, entries, sourceIndex, preserveExactProperties);
-        return CatalogSaveService.BuildPayload(formatId, rows,
+        return CatalogWritePreparation.BuildPayload(formatId, rows,
             ReadTags(catalogScopeItems), locations.Count > 0 ? locations : null);
     }
 

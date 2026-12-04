@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
-using SkyCD.Plugin.FileFormat.Json;
+using SkyCD.Plugin.FileFormat.Json.Export;
 using SkyCD.Presentation.Accounts;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Scanning;
@@ -60,10 +60,9 @@ public sealed class InternetSourceRefreshTests
         Assert.True(write.Success, write.Error);
 
         target.Position = 0;
-        var read = await plugin.ReadAsync(new FileFormatReadRequest { FormatId = "skycd-json", Source = target });
-        Assert.True(read.Success, read.Error);
+        var payload = await CatalogImportTests.ReadExportedJsonPayloadAsync(target);
 
-        var reopened = Assert.Single(CatalogImportTests.Extract(read.Payload!));
+        var reopened = Assert.Single(CatalogImportTests.Extract(payload));
         Assert.True(Assert.IsType<bool>(reopened.Properties[InternetSourceRefreshSettings.EnabledKey]));
         Assert.True(InternetSourceRefreshSettings.IsDue(reopened, DateTimeOffset.UtcNow));
     }
@@ -91,14 +90,8 @@ public sealed class InternetSourceRefreshTests
                 }}
             ]}
             """));
-        var read = await new JsonCatalogPlugin().ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = "skycd-json",
-            Source = catalog
-        });
-
-        Assert.True(read.Success, read.Error);
-        var reopened = Assert.Single(CatalogImportTests.Extract(read.Payload!));
+        var payload = await CatalogImportTests.ReadExportedJsonPayloadAsync(catalog);
+        var reopened = Assert.Single(CatalogImportTests.Extract(payload));
         Assert.Equal("true", Assert.IsType<string>(reopened.Properties[InternetSourceRefreshSettings.AnonymousKey]));
         Assert.True(InternetSourceRefreshSettings.IsAnonymous(reopened));
     }
