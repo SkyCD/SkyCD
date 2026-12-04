@@ -17,6 +17,9 @@ $hostFilters = @{
     'SkyCD.Plugin.FileFormat.Markdown.Export' = 'MarkdownCatalogExportPluginTests'
     'SkyCD.Plugin.FileFormat.PlainText.Export' = 'PlainTextListExportTests'
     'SkyCD.Plugin.FileFormat.Xml.Export' = 'XmlExportTests'
+    'SkyCD.Plugin.InternetSource.Ftp' = 'FtpCatalogTransportTests|FullyQualifiedName~FtpsCatalogTransportTests|FullyQualifiedName~FtpTraversalResilienceTests|FullyQualifiedName~FtpRemoteListingMapperTests|FullyQualifiedName~SftpCatalogProviderTests|FullyQualifiedName~SftpCatalogTransportTests|FullyQualifiedName~SftpHostKeyStoreTests|FullyQualifiedName~RemoteCatalogProviderTests'
+    'SkyCD.Plugin.InternetSource.Smb' = 'RemoteCatalogProviderTests'
+    'SkyCD.Plugin.InternetSource.WebDav' = 'WebDavCatalogTransportTests|FullyQualifiedName~WebDavRemoteListingMapperTests|FullyQualifiedName~RemoteCatalogProviderTests'
 }
 
 if (-not $hostFilters.ContainsKey($pluginId) -or [IO.Path]::GetExtension($pluginPath) -ne '.csproj') {
@@ -35,6 +38,9 @@ if ($pluginId.StartsWith('SkyCD.Plugin.FileFormat.')) {
 }
 if ($pluginId -eq 'SkyCD.Plugin.Sample.Config') {
     $testProjects['SkyCD.UI.Tests'] = 'PluginOptionsTests'
+}
+if ($pluginId -eq 'SkyCD.Plugin.InternetSource.Ftp') {
+    $testProjects['SkyCD.UI.Tests'] = 'SelectingProtocolAddsTheFieldsFromItsConnector'
 }
 
 foreach ($test in $testProjects.GetEnumerator()) {
