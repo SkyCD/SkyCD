@@ -165,7 +165,7 @@ public partial class SplitEditor : UserControl
                     { IsLimitsStep: true } => EntriesInput,
                     { IsOutputStep: true } => FormatPicker,
                     { IsProgressStep: true } => ProgressHeading,
-                    { RequiresCleanupAcknowledgment: true } => FeedbackMessage,
+                    { RequiresCleanupAcknowledgment: true } => ResultMessage,
                     _ => SummaryHeading
                 };
                 target.Focus();

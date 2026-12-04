@@ -78,10 +78,10 @@ public sealed partial class SplitDialogViewModel : ObservableObject
     [ObservableProperty] private bool isPlanning;
     [ObservableProperty] private int progressPercent;
     [ObservableProperty] private string statusText = string.Empty;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(FeedbackText))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(FeedbackText), nameof(ShowFeedback))]
     private string errorText = string.Empty;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(FeedbackText))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(FeedbackText), nameof(ShowFeedback))]
     private string cleanupWarning = string.Empty;
 
     public string FeedbackText
@@ -111,7 +111,8 @@ public sealed partial class SplitDialogViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsWelcomeStep), nameof(IsLimitsStep), nameof(IsOutputStep),
-        nameof(IsProgressStep), nameof(IsSummaryStep), nameof(ShowNext), nameof(CanGoBack))]
+        nameof(IsProgressStep), nameof(IsSummaryStep), nameof(ShowNext), nameof(CanNext), nameof(CanGoBack),
+        nameof(ShowFeedback))]
     [NotifyCanExecuteChangedFor(nameof(BackCommand), nameof(NextCommand), nameof(SplitCommand))]
     private WizardPage page;
 
@@ -120,19 +121,29 @@ public sealed partial class SplitDialogViewModel : ObservableObject
     public bool IsOutputStep => Page == WizardPage.Output;
     public bool IsProgressStep => Page == WizardPage.Progress;
     public bool IsSummaryStep => Page == WizardPage.Summary;
-    public bool ShowNext => IsWelcomeStep || IsLimitsStep;
-    public bool CanGoBack => IsLimitsStep || IsOutputStep ||
-        (IsSummaryStep && !Succeeded);
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(FeedbackText))]
+    /// <summary>Gets whether the forward button stays in the layout on this step.</summary>
+    public bool ShowNext => IsWelcomeStep || IsLimitsStep || IsSummaryStep;
+
+    /// <summary>Gets whether the forward button can advance; the results step shows it disabled.</summary>
+    public bool CanNext => IsWelcomeStep || IsLimitsStep;
+
+    /// <summary>Gets whether Back can leave the current step; the results step keeps it disabled.</summary>
+    public bool CanGoBack => IsLimitsStep || IsOutputStep;
+
+    /// <summary>Gets whether the inline feedback panel below the page content is shown; the results
+    /// step shows its feedback inside the result counts instead.</summary>
+    public bool ShowFeedback => !IsSummaryStep && FeedbackText.Length > 0;
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(FeedbackText), nameof(ShowFeedback))]
     private bool requiresCleanupAcknowledgment;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(FeedbackText))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(FeedbackText), nameof(ShowFeedback))]
     private bool succeeded;
     [ObservableProperty] private string generatedSummary = string.Empty;
     [ObservableProperty] private string missingSummary = string.Empty;
 
-    [RelayCommand(CanExecute = nameof(ShowNext))]
+    [RelayCommand(CanExecute = nameof(CanNext))]
     private void Next()
     {
         if (IsWelcomeStep)

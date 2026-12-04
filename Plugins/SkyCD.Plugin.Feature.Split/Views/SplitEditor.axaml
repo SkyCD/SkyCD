@@ -134,13 +134,20 @@
                                 <TextBlock Text="{Binding GeneratedSummary}" TextWrapping="Wrap" />
                                 <TextBlock Text="{Binding MissingSummary}" TextWrapping="Wrap"
                                            IsVisible="{Binding MissingSummary, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
+                                <SelectableTextBlock Name="ResultMessage" Text="{Binding FeedbackText}" TextWrapping="Wrap"
+                                                     Focusable="True"
+                                                     IsVisible="{Binding FeedbackText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
+                                                     AutomationProperties.LiveSetting="Assertive"
+                                                     AutomationProperties.Name="{i18n:Translate {x:Static loc:SplitKeys.SplitFeedback}}"
+                                                     SelectionBrush="{DynamicResource SkyTextSelectionBackground}"
+                                                     SelectionForegroundBrush="{DynamicResource SkyTextSelectionForeground}" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>
             <StackPanel Grid.Row="1" Grid.Column="1"
-                        IsVisible="{Binding FeedbackText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
+                        IsVisible="{Binding ShowFeedback}"
                         Margin="{DynamicResource SkyInsetSm}" Spacing="{DynamicResource SkySpaceXs}">
                 <ScrollViewer Name="FeedbackScroll"
                               MaxHeight="{DynamicResource SkyWizardErrorMaxHeight}"
@@ -161,7 +168,7 @@
                 <Button Content="{i18n:Translate {x:Static loc:SplitKeys.Back}}"
                         Command="{Binding BackCommand}" IsEnabled="{Binding CanGoBack}" MinWidth="{DynamicResource SkyWizardButtonMinWidth}" />
                 <Button Content="{i18n:Translate {x:Static loc:SplitKeys.Next}}"
-                        IsVisible="{Binding ShowNext}" IsDefault="True"
+                        IsVisible="{Binding ShowNext}" IsDefault="{Binding CanNext}" IsEnabled="{Binding CanNext}"
                         Command="{Binding NextCommand}" MinWidth="{DynamicResource SkyWizardButtonMinWidth}" />
                 <Button Content="{i18n:Translate {x:Static loc:SplitKeys.Action}}"
                         IsVisible="{Binding IsOutputStep}" IsDefault="True"

@@ -494,11 +494,15 @@ public class SplitDialogViewModelTests
         Assert.Equal("Files generated: 0", viewModel.GeneratedSummary);
         Assert.Equal("Planned files not generated: 3", viewModel.MissingSummary);
         Assert.Equal("boom", viewModel.ErrorText);
+        Assert.Contains("boom", viewModel.FeedbackText);
         Assert.Contains("failed", viewModel.StatusText);
         Assert.Null(viewModel.OutcomeMessage);
         Assert.False(viewModel.IsBusy);
+        Assert.True(viewModel.ShowNext);
+        Assert.False(viewModel.NextCommand.CanExecute(null));
+        Assert.False(viewModel.BackCommand.CanExecute(null));
         viewModel.BackCommand.Execute(null);
-        Assert.True(viewModel.IsOutputStep);
+        Assert.True(viewModel.IsSummaryStep);
     }
 
     [Fact]

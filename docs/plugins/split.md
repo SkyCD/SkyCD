@@ -24,7 +24,9 @@ back.
 The welcome page shows the current catalog and its entry count. Set the limits on the next page,
 then choose the destination and select **Split**. The progress page shows preparation and writing
 activity. The results page reports generated files, missing planned files when the total is known,
-and any errors. Select **Back** from a failed or cancelled run to adjust the output and retry.
+and any errors below those counts inside the result area. It is the last step: Back and the forward
+button stay visible but disabled so the layout does not shift, and **Close** dismisses the wizard.
+Reopen File > Split... to change the options and try again.
 
 The dialog collects the output folder (the source folder by default), the part file name pattern,
 the maximum entries per part and an optional maximum part size as a secondary cap. It also asks for
