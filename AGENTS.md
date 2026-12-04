@@ -18,6 +18,7 @@
 15. Upload screenshots and other reference files directly as attachments to the GitHub issue or an issue comment. Do not create a branch, commit the files, or open a PR just to attach them.
 16. Route contracts and data shared between the SkyCD app and plugins through the published `SkyCD.SDK`. Define plugin-facing interfaces, callbacks, and data types in the SDK. Keep host implementation details, including discovery, in the app. Apply this rule to bundled plugins as well because they may move to separate repositories. A plugin-facing contract must be usable without referencing `SkyCD.Presentation` or another host implementation assembly. Keep code that only the app uses in the app, and code that only a plugin uses in that plugin.
 17. If an issue needs no code change, do not open a PR to store findings or documents. Record the analysis and decision directly in the issue (comment or body) and close it when resolved. PRs must contain actual code changes, not non-code artifacts.
+18. Attach screenshots, videos and other binary media to a pull request directly as GitHub attachments: upload the file through the GitHub web UI into the PR description or a PR comment editor, then reference the returned attachment URL. Never commit such files to the repository, including under `docs/screenshots/`, and never create a branch or commit only to carry them. Use the browser skill for the upload; fall back to the computer-use skill when browser automation is unavailable.
 
 ## Project Structure (SkyCD)
 - `src/`: active v3 application code.
