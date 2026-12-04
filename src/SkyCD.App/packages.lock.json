@@ -1436,6 +1436,7 @@
           "SkyCD.Core": "[1.0.0, )",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.Plugin.Runtime": "[1.0.0, )",
+          "SkyCD.Presentation": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.14, 3.0.0-alpha.14]"
         }
       },

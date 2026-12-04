@@ -8,12 +8,9 @@ using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Feature.Split.Models;
 using SkyCD.Plugin.Feature.Split.Parsing;
-using SkyCD.Plugin.FileFormat.Csv;
+using SkyCD.Plugin.FileFormat.Csv.Export;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
-using SkyCD.Plugin.FileFormat.Toml;
-using SkyCD.Plugin.FileFormat.Xml;
-using SkyCD.Plugin.FileFormat.Yaml;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.TestSupport;
@@ -24,16 +21,11 @@ namespace SkyCD.Plugin.Feature.Split.Tests;
 public sealed class SplitHierarchyRoundTripTests
 {
     [Theory]
-    [InlineData("skycd-csv")]
-    [InlineData("skycd-toml")]
-    [InlineData("skycd-xml")]
-    [InlineData("skycd-yaml")]
     [InlineData("legacy-ascd")]
     public async Task Split_PreservesLocalParentLinksAndReportsTheDetachedFolder(string formatId)
     {
         using var workspace = new TestWorkspace();
         var manager = new FileFormatManager([
-            new CsvCatalogPlugin(), new TomlCatalogPlugin(), new XmlCatalogPlugin(), new YamlCatalogPlugin(),
             new LegacyAscdPlugin()
         ]);
         var catalog = CreateCatalog(manager);

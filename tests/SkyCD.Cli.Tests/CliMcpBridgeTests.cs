@@ -90,22 +90,14 @@ public sealed class CliMcpBridgeTests
     {
         using var workspace = new TestWorkspace();
         var tempDirectory = workspace.Root;
-        var inputPath = Path.Combine(tempDirectory, "catalog.json");
-        await File.WriteAllTextAsync(
-            inputPath,
-            """
-            {
-              "schemaVersion": "skycd.catalog.v1",
-              "payload": []
-            }
-            """,
-            Encoding.UTF8);
+        var inputPath = Path.Combine(tempDirectory, "catalog.ascd");
+        await CliHostTests.WriteAscdFixtureAsync(inputPath);
 
         var bridge = new CliMcpBridge();
         var result = await bridge.InvokeToolAsync("skycd.open", new Dictionary<string, JsonNode?>
         {
             ["file"] = inputPath,
-            ["format"] = "skycd-json"
+            ["format"] = "legacy-ascd"
         });
 
         Assert.True(result.Success);

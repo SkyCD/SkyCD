@@ -2,10 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
-using SkyCD.Plugin.FileFormat.Json;
+using SkyCD.Plugin.FileFormat.Json.Export;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Feature.Split.Localization;
@@ -34,7 +35,7 @@ internal sealed class TestCatalog
     {
         Documents = documents;
         byId = documents.ToDictionary(static document => document.Id, StringComparer.Ordinal);
-        Manager = manager ?? new FileFormatManager([new LegacyScdPlugin(), new JsonCatalogPlugin()]);
+        Manager = manager ?? new FileFormatManager([new LegacyScdPlugin(), new TestJsonFormat()]);
         Api = new TestCatalogApi(this);
         SaveHost = new TestSaveHost(this);
     }
@@ -77,6 +78,26 @@ internal sealed class TestCatalog
         }
 
         return documents;
+    }
+
+    private sealed class TestJsonFormat : IFileFormatPluginCapability, IDataLossAwareFileFormatCapability
+    {
+        private readonly JsonCatalogPlugin plugin = new();
+
+        public FileFormatDescriptor SupportedFormat => plugin.SupportedFormat with { CanRead = true };
+        public bool PreservesCatalogScope => plugin.PreservesCatalogScope;
+
+        public FileFormatDataLossAssessment AssessDataLoss(FileFormatDataLossRequest request) =>
+            plugin.AssessDataLoss(request);
+
+        public async Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request, CancellationToken cancellationToken = default)
+        {
+            using var json = await JsonDocument.ParseAsync(request.Source, cancellationToken: cancellationToken);
+            return new FileFormatReadResult { Success = true, Payload = json.RootElement.GetProperty("payload").Clone() };
+        }
+
+        public Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request, CancellationToken cancellationToken = default) =>
+            plugin.WriteAsync(request, cancellationToken);
     }
 
     private sealed class TestCatalogApi(TestCatalog catalog) : ICatalogApi

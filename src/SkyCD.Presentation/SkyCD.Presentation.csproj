@@ -1,5 +1,22 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <ItemGroup>
+        <Compile Include="..\..\Plugins\Shared\FileFormatLoss\DuplicateLegacyAscdPropertyException.cs" Link="Shared/FileFormatLoss/DuplicateLegacyAscdPropertyException.cs" />
+        <Compile Include="..\..\Plugins\Shared\FileFormatLoss\UnsupportedHistoricalAscdPropertyException.cs" Link="Shared/FileFormatLoss/UnsupportedHistoricalAscdPropertyException.cs" />
+        <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyAscdPropertyValueCodec.cs" Link="Shared/FileFormatLoss/LegacyAscdPropertyValueCodec.cs" />
+        <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyImportPathIdentity.cs" Link="Shared/FileFormatLoss/LegacyImportPathIdentity.cs" />
+        <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyCatalogLossNames.cs" Link="Shared/FileFormatLoss/LegacyCatalogLossNames.cs" />
+        <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyCaseLossNames.cs" Link="Shared/FileFormatLoss/LegacyCaseLossNames.cs" />
+        <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyPathCaseCollisions.cs" Link="Shared/FileFormatLoss/LegacyPathCaseCollisions.cs" />
+        <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacySizeNameLoss.cs" Link="Shared/FileFormatLoss/LegacySizeNameLoss.cs" />
+        <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyDecodedPaths.cs" Link="Shared/FileFormatLoss/LegacyDecodedPaths.cs" />
+        <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyScdBinaryPaths.cs" Link="Shared/FileFormatLoss/LegacyScdBinaryPaths.cs" />
+        <Compile Include="..\..\Plugins\Shared\EncodingProfiles\LegacyEncoding.cs" Link="Shared/FileFormatLoss/LegacyEncoding.cs" />
+        <Compile Include="..\..\Plugins\SkyCD.Plugin.FileFormat.LegacySkyCD\Exceptions\InvalidLegacyScdBinaryException.cs" Link="Shared/FileFormatLoss/InvalidLegacyScdBinaryException.cs" />
+        <Compile Include="..\..\Plugins\SkyCD.Plugin.FileFormat.LegacySkyCD\Exceptions\LegacyCommentPathException.cs" Link="Shared/FileFormatLoss/LegacyCommentPathException.cs" />
+        <Compile Include="..\..\Plugins\SkyCD.Plugin.FileFormat.LegacySkyCD\Exceptions\LegacyNullPathException.cs" Link="Shared/FileFormatLoss/LegacyNullPathException.cs" />
+        <Compile Include="..\..\Plugins\SkyCD.Plugin.FileFormat.LegacySkyCD\Models\LegacyScdSize.cs" Link="Shared/FileFormatLoss/LegacyScdSize.cs" />
+        <Compile Include="..\..\Plugins\SkyCD.Plugin.FileFormat.LegacySkyCD\Parsing\LegacyCatalogLine.cs" Link="Shared/FileFormatLoss/LegacyCatalogLine.cs" />
+        <Compile Include="..\..\Plugins\SkyCD.Plugin.FileFormat.LegacySkyCD\Parsing\LegacyRowPaths.cs" Link="Shared/FileFormatLoss/LegacyRowPaths.cs" />
         <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyWriteErrorData.cs" Link="Shared/FileFormatLoss/LegacyWriteErrorData.cs" />
         <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyHttpsPaths.cs" Link="Shared/FileFormatLoss/LegacyHttpsPaths.cs" />
         <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyHttpsDotSegmentException.cs" Link="Shared/FileFormatLoss/LegacyHttpsDotSegmentException.cs" />
@@ -32,6 +49,9 @@
     </ItemGroup>
     <ItemGroup>
         <InternalsVisibleTo Include="SkyCD.App.Tests" />
+        <InternalsVisibleTo Include="SkyCD.UI.Tests" />
+        <InternalsVisibleTo Include="SkyCD.App" />
+        <InternalsVisibleTo Include="SkyCD.Cli" />
         <InternalsVisibleTo Include="SkyCD.Plugin.InternetSource.Ftp" />
         <InternalsVisibleTo Include="SkyCD.Plugin.InternetSource.Smb" />
         <InternalsVisibleTo Include="SkyCD.Plugin.InternetSource.WebDav" />

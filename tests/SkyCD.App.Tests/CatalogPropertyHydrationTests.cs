@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.PluginHost;
 using SkyCD.Plugin.Feature.Split.Models;
 using SkyCD.Plugin.Feature.Split.Parsing;
-using SkyCD.Plugin.FileFormat.Json;
+using SkyCD.Plugin.FileFormat.Json.Export;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
@@ -31,7 +31,6 @@ namespace SkyCD.App.Tests;
 public sealed class CatalogPropertyHydrationTests
 {
     [Theory]
-    [InlineData("skycd-json", ".json")]
     [InlineData("legacy-ascd", ".ascd")]
     public async Task SaveAsAndSplitReopenExactPropertyNamesAndClearedRating(string formatId, string extension)
     {
@@ -109,7 +108,7 @@ public sealed class CatalogPropertyHydrationTests
         foreach (var path in new[] { savePath, Assert.Single(split.Parts).Path })
         {
             var documents = await new CatalogLoadService(formats).LoadWithFormatAsync(path,
-                (payload, resolved, _) => Views.MainWindow.ExtractCatalogEntriesForFormat(payload, resolved,
+                (payload, resolved, _) => CatalogImport.ExtractCatalogEntriesForFormat(payload, resolved,
                     () => throw new InvalidOperationException("The exact property fixture should not lose values.")),
                 new Progress<int>());
             var reopened = Assert.Single(documents);

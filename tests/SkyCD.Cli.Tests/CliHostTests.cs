@@ -80,9 +80,9 @@ public sealed class CliHostTests
     public async Task CatalogCommand_WritesExactlyOneJsonDocumentToStream(string command)
     {
         using var workspace = new TestWorkspace();
-        var inputPath = Path.Combine(workspace.Root, "catalog.json");
+        var inputPath = Path.Combine(workspace.Root, "catalog.ascd");
         var outputPath = Path.Combine(workspace.Root, "catalog.csv");
-        await File.WriteAllTextAsync(inputPath, """
+        await WriteAscdFixtureAsync(inputPath, """
             { "schemaVersion": "skycd.catalog.v1", "payload": [] }
             """);
         using var stream = new MemoryStream();
@@ -90,8 +90,8 @@ public sealed class CliHostTests
         using var error = new StringWriter();
         var host = new CliHost(output, error);
         string[] args = command == "open"
-            ? ["open", inputPath, "--format", "skycd-json", "--json"]
-            : ["convert", "--in", inputPath, "--out", outputPath, "--in-format", "skycd-json",
+            ? ["open", inputPath, "--format", "legacy-ascd", "--json"]
+            : ["convert", "--in", inputPath, "--out", outputPath, "--in-format", "legacy-ascd",
                 "--format", "skycd-csv", "--json"];
 
         var result = await host.TryRunAsync(args);
@@ -105,7 +105,7 @@ public sealed class CliHostTests
         Assert.Equal(inputPath, root.GetProperty(command == "open" ? "file" : "inputPath").GetString());
         if (command == "open")
         {
-            Assert.Equal("skycd-json", root.GetProperty("formatId").GetString());
+            Assert.Equal("legacy-ascd", root.GetProperty("formatId").GetString());
         }
         else
         {
@@ -504,57 +504,22 @@ public sealed class CliHostTests
     }
 
     [Theory]
-    [InlineData("[]")]
-    [InlineData("""{"entries":[{"path":"[Disk]\\Test.txt","sizeBytes":42,"isDirectory":false}]}""")]
-    public async Task Open_ValidJsonFile_ReturnsSuccess(string payload)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Open_RejectsJsonCatalogsEvenWhenFormatIsExplicit(bool explicitFormat)
     {
         using var workspace = new TestWorkspace();
-        var tempDirectory = workspace.Root;
-        var inputPath = Path.Combine(tempDirectory, "catalog.json");
-        await File.WriteAllTextAsync(
-            inputPath,
-            $$"""
-            {
-              "schemaVersion": "skycd.catalog.v1",
-              "payload": {{payload}}
-            }
-            """,
-            Encoding.UTF8);
-
-        var output = new StringWriter();
-        var error = new StringWriter();
-        var host = new CliHost(output, error);
-
-        var result = await host.TryRunAsync(["open", inputPath, "--format", "skycd-json"]);
-
-        Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.Success, result.ExitCode);
-        Assert.Contains("Opened", output.ToString(), StringComparison.Ordinal);
-        Assert.Equal(string.Empty, error.ToString());
-    }
-
-    [Theory]
-    [InlineData("42")]
-    [InlineData("[42]")]
-    [InlineData("{}")]
-    [InlineData("""{"entries":[{}]}""")]
-    public async Task Open_InvalidJsonCatalogPayload_ReturnsFailure(string payload)
-    {
-        using var workspace = new TestWorkspace();
-        var inputPath = Path.Combine(workspace.Root, "catalog.json");
-        await File.WriteAllTextAsync(inputPath, $$"""
-                                                 {"schemaVersion":"skycd.catalog.v1","payload":{{payload}}}
-                                                 """);
+        var inputPath = workspace.GetPath("catalog.json");
+        await File.WriteAllTextAsync(inputPath, """{"schemaVersion":"skycd.catalog.v1","payload":[]}""");
         using var output = new StringWriter();
         using var error = new StringWriter();
-        var host = new CliHost(output, error);
+        var args = explicitFormat ? new[] { "open", inputPath, "--format", "skycd-json" } : ["open", inputPath];
 
-        var result = await host.TryRunAsync(["open", inputPath]);
+        var result = await new CliHost(output, error).TryRunAsync(args);
 
         Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.CommandFailed, result.ExitCode);
+        Assert.NotEqual(CliExitCodes.Success, result.ExitCode);
         Assert.DoesNotContain("Opened", output.ToString(), StringComparison.Ordinal);
-        Assert.Contains("Invalid JSON catalog payload", error.ToString(), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -565,14 +530,14 @@ public sealed class CliHostTests
         using var workspace = new TestWorkspace();
         const string fileName = "--json";
         var file = Path.Combine(workspace.Root, fileName);
-        await File.WriteAllTextAsync(file, """{"schemaVersion":"skycd.catalog.v1","payload":[]}""");
+        await WriteAscdFixtureAsync(file);
 
         using var output = new StringWriter();
         using var error = new StringWriter();
         var host = new CliHost(output, error);
         string[] args = jsonOutput
-            ? ["open", "--format", "skycd-json", "--json", "--", fileName]
-            : ["open", "--format", "skycd-json", "--", fileName];
+            ? ["open", "--format", "legacy-ascd", "--json", "--", fileName]
+            : ["open", "--format", "legacy-ascd", "--", fileName];
 
         var originalDirectory = Directory.GetCurrentDirectory();
         try
@@ -606,14 +571,14 @@ public sealed class CliHostTests
     public async Task Convert_OnlyReplacesAnExistingOutputWithOverwritePermission()
     {
         using var workspace = new TestWorkspace();
-        var inputPath = workspace.GetPath("catalog.json");
+        var inputPath = workspace.GetPath("catalog.ascd");
         var outputPath = workspace.GetPath("catalog.csv");
-        await File.WriteAllTextAsync(inputPath, """{"schemaVersion":"skycd.catalog.v1","payload":[]}""");
+        await WriteAscdFixtureAsync(inputPath, """{"schemaVersion":"skycd.catalog.v1","payload":[]}""");
         await File.WriteAllTextAsync(outputPath, "existing output");
         using var output = new StringWriter();
         using var error = new StringWriter();
         var host = new CliHost(output, error);
-        string[] command = ["convert", "--in", inputPath, "--out", outputPath, "--format", "skycd-csv"];
+        string[] command = ["convert", "--in", inputPath, "--out", outputPath, "--in-format", "legacy-ascd", "--format", "skycd-csv"];
 
         var protectedResult = await host.TryRunAsync(command);
 
@@ -629,14 +594,13 @@ public sealed class CliHostTests
     }
 
     [Fact]
-    public async Task Convert_JsonToCsv_PreservesHierarchyAcrossPropertyCasings()
+    public async Task Convert_AscdToCsv_PreservesHierarchyAcrossPropertyCasings()
     {
         using var workspace = new TestWorkspace();
         var tempDirectory = workspace.Root;
-        var inputPath = Path.Combine(tempDirectory, "catalog.json");
+        var inputPath = Path.Combine(tempDirectory, "catalog.ascd");
         var outputPath = Path.Combine(tempDirectory, "catalog.csv");
-        await File.WriteAllTextAsync(
-            inputPath,
+        await WriteAscdFixtureAsync(inputPath,
             """
             {
               "schemaVersion": "skycd.catalog.v1",
@@ -665,7 +629,7 @@ public sealed class CliHostTests
         var host = new CliHost(output, error);
 
         var result = await host.TryRunAsync([
-            "convert", "--in", inputPath, "--out", outputPath, "--in-format", "skycd-json", "--format", "skycd-csv"
+            "convert", "--in", inputPath, "--out", outputPath, "--in-format", "legacy-ascd", "--format", "skycd-csv"
         ]);
 
         Assert.True(result.Handled);
@@ -673,8 +637,8 @@ public sealed class CliHostTests
         Assert.True(File.Exists(outputPath));
         var converted = await File.ReadAllTextAsync(outputPath, Encoding.UTF8);
         Assert.Contains("NodeId,ParentId,Kind,Name,SizeBytes", converted, StringComparison.Ordinal);
-        Assert.Contains("library,,Folder,Library,0", converted, StringComparison.Ordinal);
-        Assert.Contains("track,library,File,Track A.mp3,1234", converted, StringComparison.Ordinal);
+        Assert.Contains("library,,folder,Library,0", converted, StringComparison.Ordinal);
+        Assert.Contains("track,library,file,Track A.mp3,1234", converted, StringComparison.Ordinal);
         Assert.DoesNotContain("Command failed", error.ToString(), StringComparison.OrdinalIgnoreCase);
     }
 
@@ -682,27 +646,21 @@ public sealed class CliHostTests
     public async Task Convert_InferredCsvUsesCatalogFormatAndExplicitCsvListStillExports()
     {
         using var workspace = new TestWorkspace();
-        var inputPath = Path.Combine(workspace.Root, "catalog.xml");
+        var inputPath = Path.Combine(workspace.Root, "catalog.ascd");
         var csvPath = Path.Combine(workspace.Root, "catalog.csv");
-        var reopenedPath = Path.Combine(workspace.Root, "reopened.xml");
         var listPath = Path.Combine(workspace.Root, "list.csv");
-        await File.WriteAllTextAsync(inputPath, """
-            <skycd:catalog schemaVersion="1.0" xmlns:skycd="urn:skycd:catalog">
-              <skycd:node nodeId="1" parentId="" kind="folder" name="Movies" sizeBytes="" />
-            </skycd:catalog>
+        await WriteAscdFixtureAsync(inputPath, """
+            {"schemaVersion":"skycd.catalog.v1","payload":[{"nodeId":"1","kind":"folder","name":"Movies"}]}
             """);
 
         using var output = new StringWriter();
         using var error = new StringWriter();
         var host = new CliHost(output, error);
 
-        await ConvertAsync(["convert", "--in", inputPath, "--out", csvPath]);
+        await ConvertAsync(["convert", "--in", inputPath, "--out", csvPath, "--in-format", "legacy-ascd"]);
         Assert.StartsWith("NodeId,ParentId,Kind,Name,SizeBytes", await File.ReadAllTextAsync(csvPath));
 
-        await ConvertAsync(["convert", "--in", csvPath, "--out", reopenedPath]);
-        Assert.Contains("name=\"Movies\"", await File.ReadAllTextAsync(reopenedPath));
-
-        await ConvertAsync(["convert", "--in", inputPath, "--out", listPath, "--format", "skycd-csv-list"]);
+        await ConvertAsync(["convert", "--in", inputPath, "--out", listPath, "--in-format", "legacy-ascd", "--format", "skycd-csv-list"]);
         Assert.StartsWith("Name,Path,Kind,SizeBytes,Modified,Description,Disk", await File.ReadAllTextAsync(listPath));
 
         async Task ConvertAsync(string[] args)
@@ -716,14 +674,14 @@ public sealed class CliHostTests
     [Theory]
     [InlineData("skycd-toml", "catalog.toml", "[[nodes]]\nnodeId = \"track-a\"")]
     [InlineData("skycd-yaml", "catalog.yaml", "kind: file")]
-    public async Task Convert_NativeJsonCatalog_ToTableFormats_RoundTripsRows(
+    [InlineData("skycd-xml", "catalog.xml", "name=\"A.mp3\"")]
+    public async Task Convert_Ascd_ToStructuredExports_WritesRows(
         string formatId, string fileName, string expectedMarker)
     {
         using var workspace = new TestWorkspace();
-        var inputPath = workspace.GetPath("catalog.json");
+        var inputPath = workspace.GetPath("catalog.ascd");
         var tablePath = workspace.GetPath(fileName);
-        var roundTripPath = workspace.GetPath("round-trip.json");
-        await File.WriteAllTextAsync(inputPath, """
+        await WriteAscdFixtureAsync(inputPath, """
             {
               "schemaVersion": "skycd.catalog.v1",
               "payload": [
@@ -737,31 +695,84 @@ public sealed class CliHostTests
         var host = new CliHost(output, error);
 
         var converted = await host.TryRunAsync([
-            "convert", "--in", inputPath, "--out", tablePath, "--in-format", "skycd-json", "--format", formatId
+            "convert", "--in", inputPath, "--out", tablePath, "--in-format", "legacy-ascd", "--format", formatId
         ]);
         Assert.Equal(CliExitCodes.Success, converted.ExitCode);
         var tableText = await File.ReadAllTextAsync(tablePath, Encoding.UTF8);
-        Assert.Contains(formatId == "skycd-toml" ? "version = \"skycd.catalog.v1\"" : "schemaVersion: skycd.catalog.v1",
-            tableText, StringComparison.Ordinal);
+        Assert.Contains(".mp3", tableText, StringComparison.Ordinal);
         Assert.Contains(expectedMarker, tableText, StringComparison.Ordinal);
         Assert.True(tableText.IndexOf("track-a", StringComparison.Ordinal) <
                     tableText.IndexOf("track-b", StringComparison.Ordinal),
             $"Expected node ordering by nodeId, but got:{Environment.NewLine}{tableText}");
 
-        var roundTrip = await host.TryRunAsync([
-            "convert", "--in", tablePath, "--out", roundTripPath, "--in-format", formatId, "--format", "skycd-json"
-        ]);
-        Assert.Equal(CliExitCodes.Success, roundTrip.ExitCode);
-        using var document = JsonDocument.Parse(await File.ReadAllTextAsync(roundTripPath, Encoding.UTF8));
-        var rows = document.RootElement.GetProperty("payload").EnumerateArray().ToArray();
-        Assert.Equal(new[] { "track-a", "track-b" },
-            rows.Select(row => row.GetProperty("nodeId").GetString()).ToArray());
-        Assert.Equal("1", rows[0].GetProperty("sizeBytes").GetString());
-        Assert.Equal("A.mp3", rows[0].GetProperty("name").GetString());
+
     }
 
     [Fact]
-    public async Task Convert_CsvToAscd_PreservesHierarchyAndFolderKinds()
+    public async Task Convert_InfersLegacySourceAndExportsItsCatalogHierarchy()
+    {
+        using var workspace = new TestWorkspace();
+        const string listing = """
+            # SkyCD Text Format (SCD)
+            [1MB] [Disk]\Games\Doom.exe
+            """;
+        var inputPath = workspace.GetPath("catalog.scd");
+        var outputPath = workspace.GetPath("catalog.csv");
+        await File.WriteAllTextAsync(inputPath, listing);
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var converted = await new CliHost(output, error).TryRunAsync([
+            "convert", "--in", inputPath, "--out", outputPath
+        ]);
+
+        Assert.True(converted.ExitCode == CliExitCodes.Success, error.ToString());
+        var rows = (await File.ReadAllLinesAsync(outputPath)).Skip(1).Select(line => line.Split(',')).ToArray();
+        var folder = Assert.Single(rows, row => row[3] == "Games");
+        var file = Assert.Single(rows, row => row[3] == "Doom.exe");
+        Assert.Equal(folder[0], file[1]);
+        Assert.Equal(listing, await File.ReadAllTextAsync(inputPath));
+    }
+
+    [Fact]
+    public async Task Convert_AscdThroughAscd_PreservesCatalogMetadata()
+    {
+        using var workspace = new TestWorkspace();
+        var inputPath = workspace.GetPath("catalog.ascd");
+        var outputPath = workspace.GetPath("converted.ascd");
+        await WriteAscdFixtureAsync(inputPath, """
+            {"schemaVersion":"skycd.catalog.v1","payload":{
+                "nodes":[{"id":"folder","name":"Root","type":"Folder"}],
+                "tagDefinitions":[{"id":"favorite","name":"Favorite"}],
+                "locationDefinitions":[{"id":"shelf","name":"Shelf"}]
+            }}
+            """);
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var host = new CliHost(output, error);
+
+        var converted = await host.TryRunAsync([
+            "convert", "--in", inputPath, "--in-format", "legacy-ascd",
+            "--out", outputPath, "--format", "legacy-ascd"
+        ]);
+
+        Assert.True(converted.ExitCode == CliExitCodes.Success, error.ToString());
+        Assert.DoesNotContain("tagDefinitions", error.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("locationDefinitions", error.ToString(), StringComparison.Ordinal);
+        Assert.Equal(CliExitCodes.Success, (await host.TryRunAsync(["open", outputPath])).ExitCode);
+
+        var roundTripPath = workspace.GetPath("round-trip.json");
+        var exported = await host.TryRunAsync(["convert", "--in", outputPath, "--out", roundTripPath]);
+        Assert.True(exported.ExitCode == CliExitCodes.Success, error.ToString());
+        using var roundTrip = JsonDocument.Parse(await File.ReadAllTextAsync(roundTripPath));
+        var payload = roundTrip.RootElement.GetProperty("payload");
+        Assert.Equal("Favorite", payload.GetProperty("tagDefinitions")[0].GetProperty("name").GetString());
+        Assert.Equal("Shelf", payload.GetProperty("locationDefinitions")[0].GetProperty("name").GetString());
+        Assert.Equal("Root", payload.GetProperty("nodes")[0].GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public async Task Convert_SkyCdCsvInput_IsRejected()
     {
         using var workspace = new TestWorkspace();
         var inputPath = Path.Combine(workspace.Root, "catalog.csv");
@@ -781,33 +792,17 @@ public sealed class CliHostTests
         ]);
 
         Assert.True(result.Handled);
-        Assert.True(result.ExitCode == CliExitCodes.Success, error.ToString());
-        await using var saved = File.OpenRead(outputPath);
-        await using var compressed = new DeflateStream(saved, CompressionMode.Decompress);
-        using var reader = new StreamReader(compressed);
-        Assert.StartsWith("# format: skycd-nf", await reader.ReadLineAsync());
-        await AssertEntryAsync("1", null, "Folder");
-        await AssertEntryAsync("2", "1", "Folder");
-        await AssertEntryAsync("3", "2", "File");
-        Assert.Null(await reader.ReadLineAsync());
-
-        async Task AssertEntryAsync(string id, string? parentId, string type)
-        {
-            var line = Assert.IsType<string>(await reader.ReadLineAsync());
-            using var document = JsonDocument.Parse(line);
-            Assert.Equal(id, document.RootElement.GetProperty("id").GetString());
-            Assert.Equal(parentId, document.RootElement.GetProperty("parentId").GetString());
-            Assert.Equal(type, document.RootElement.GetProperty("type").GetString());
-        }
+        Assert.NotEqual(CliExitCodes.Success, result.ExitCode);
+        Assert.False(File.Exists(outputPath));
     }
 
     [Fact]
-    public async Task Convert_TaggedJsonToCsv_UnwrapsNodesAndWarnsAboutTagDefinitions()
+    public async Task Convert_TaggedAscdToCsv_ReportsTagDefinitions()
     {
         using var workspace = new TestWorkspace();
-        var inputPath = workspace.GetPath("tagged.json");
+        var inputPath = workspace.GetPath("tagged.ascd");
         var outputPath = workspace.GetPath("tagged.csv");
-        await File.WriteAllTextAsync(inputPath, """
+        await WriteAscdFixtureAsync(inputPath, """
             {
               "schemaVersion": "skycd.catalog.v1",
               "payload": {
@@ -821,22 +816,22 @@ public sealed class CliHostTests
         var host = new CliHost(output, error);
 
         var result = await host.TryRunAsync([
-            "convert", "--in", inputPath, "--out", outputPath, "--in-format", "skycd-json", "--format", "skycd-csv"
+            "convert", "--in", inputPath, "--out", outputPath, "--in-format", "legacy-ascd", "--format", "skycd-csv"
         ]);
 
         Assert.Equal(CliExitCodes.Success, result.ExitCode);
         var converted = await File.ReadAllTextAsync(outputPath);
-        Assert.Contains("track,library,File,Track.mp3,12", converted, StringComparison.Ordinal);
+        Assert.Contains("track,library,file,Track.mp3,12", converted, StringComparison.Ordinal);
         Assert.Contains("cannot preserve catalog scope 'tagDefinitions' (1)", error.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task Convert_TaggedJsonToJson_PreservesTheTagWrapper()
+    public async Task Convert_TaggedAscdToJson_PreservesTagDefinitions()
     {
         using var workspace = new TestWorkspace();
-        var inputPath = workspace.GetPath("tagged-input.json");
+        var inputPath = workspace.GetPath("tagged-input.ascd");
         var outputPath = workspace.GetPath("tagged-output.json");
-        await File.WriteAllTextAsync(inputPath, """
+        await WriteAscdFixtureAsync(inputPath, """
             {"schemaVersion":"skycd.catalog.v1","payload":{"nodes":[],"tagDefinitions":[{"id":"tag-favorites","name":"Favorites"}]}}
             """);
         using var output = new StringWriter();
@@ -844,7 +839,7 @@ public sealed class CliHostTests
         var host = new CliHost(output, error);
 
         var result = await host.TryRunAsync([
-            "convert", "--in", inputPath, "--out", outputPath, "--in-format", "skycd-json", "--format", "skycd-json"
+            "convert", "--in", inputPath, "--out", outputPath, "--in-format", "legacy-ascd", "--format", "skycd-json"
         ]);
 
         Assert.Equal(CliExitCodes.Success, result.ExitCode);
@@ -857,12 +852,12 @@ public sealed class CliHostTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Convert_JsonToCsv_ReportsDroppedCustomProperty(bool json)
+    public async Task Convert_AscdToCsv_ReportsDroppedCustomProperty(bool json)
     {
         using var workspace = new TestWorkspace();
-        var inputPath = Path.Combine(workspace.Root, "catalog.json");
+        var inputPath = Path.Combine(workspace.Root, "catalog.ascd");
         var outputPath = Path.Combine(workspace.Root, "catalog.csv");
-        await File.WriteAllTextAsync(inputPath,
+        await WriteAscdFixtureAsync(inputPath,
             """
             {"schemaVersion":"skycd.catalog.v1","payload":[
                 {"nodeId":"file","parentId":"","kind":"file","name":"File.txt","sizeBytes":42,
@@ -875,7 +870,7 @@ public sealed class CliHostTests
         var host = new CliHost(output, error);
         var args = new List<string>
         {
-            "convert", "--in", inputPath, "--out", outputPath, "--format", "skycd-csv"
+            "convert", "--in", inputPath, "--out", outputPath, "--in-format", "legacy-ascd", "--format", "skycd-csv"
         };
         if (json)
         {
@@ -903,19 +898,19 @@ public sealed class CliHostTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Convert_JsonPayloadWithNodes_ToCsvPreservesRowsAndReportsLoss(bool jsonOutput)
+    public async Task Convert_AscdToCsv_PreservesRowsAndReportsCatalogLoss(bool jsonOutput)
     {
         using var workspace = new TestWorkspace();
-        var inputPath = Path.Combine(workspace.Root, "catalog.json");
+        var inputPath = Path.Combine(workspace.Root, "catalog.ascd");
         var outputPath = Path.Combine(workspace.Root, "catalog.csv");
-        await File.WriteAllTextAsync(inputPath,
+        await WriteAscdFixtureAsync(inputPath,
             """
             {
               "schemaVersion":"skycd.catalog.v1",
               "payload":{
                 "nodes":[
-                  {"NodeId":"1","Kind":"folder","Name":"Žąsis","SizeBytes":0},
-                  {"NodeId":"2","ParentId":"1","Kind":"file","Name":"日本語","SizeBytes":9007199254740993,"Properties":{"Description":"synthetic"}}
+                  {"NodeId":"1","Kind":"folder","Name":"Å½Ä…sis","SizeBytes":0},
+                  {"NodeId":"2","ParentId":"1","Kind":"file","Name":"æ—¥æœ¬èªž","SizeBytes":9007199254740993,"Properties":{"Description":"synthetic"}}
                 ],
                 "customFields":[{"id":"qa","name":"QA","type":"text"}],
                 "virtualCollections":[{"id":"qa-set","name":"QA Set","nodeIds":["2"]}]
@@ -928,7 +923,7 @@ public sealed class CliHostTests
         var host = new CliHost(output, error);
 
         string[] args = [
-            "convert", "--in", inputPath, "--out", outputPath, "--in-format", "skycd-json", "--format", "skycd-csv"
+            "convert", "--in", inputPath, "--out", outputPath, "--in-format", "legacy-ascd", "--format", "skycd-csv"
         ];
         if (jsonOutput)
         {
@@ -940,8 +935,8 @@ public sealed class CliHostTests
         Assert.True(result.Handled);
         Assert.True(result.ExitCode == CliExitCodes.Success, error.ToString());
         var converted = await File.ReadAllTextAsync(outputPath, Encoding.UTF8);
-        Assert.Contains("1,,folder,Žąsis,0", converted, StringComparison.Ordinal);
-        Assert.Contains("2,1,file,日本語,9007199254740993", converted, StringComparison.Ordinal);
+        Assert.Contains("1,,folder,Å½Ä…sis,0", converted, StringComparison.Ordinal);
+        Assert.Contains("2,1,file,æ—¥æœ¬èªž,9007199254740993", converted, StringComparison.Ordinal);
         Assert.DoesNotContain("customFields", converted, StringComparison.Ordinal);
         Assert.DoesNotContain("virtualCollections", converted, StringComparison.Ordinal);
         if (jsonOutput)
@@ -968,20 +963,19 @@ public sealed class CliHostTests
     public async Task RelativePathArgumentsPreserveLeadingSpaces(bool convert)
     {
         using var workspace = new TestWorkspace();
-        const string inputName = " spaced.json";
+        const string inputName = " spaced.ascd";
         const string outputName = " spaced-copy.csv";
         const string trimmedOutputName = "spaced-copy.csv";
-        await File.WriteAllTextAsync(Path.Combine(workspace.Root, inputName),
-            """{"schemaVersion":"skycd.catalog.v1","payload":[]}""");
-        await File.WriteAllTextAsync(Path.Combine(workspace.Root, "spaced.json"), "invalid catalog");
+        await WriteAscdFixtureAsync(Path.Combine(workspace.Root, inputName));
+        await File.WriteAllTextAsync(Path.Combine(workspace.Root, "spaced.ascd"), "invalid catalog");
         await File.WriteAllTextAsync(Path.Combine(workspace.Root, trimmedOutputName), "leave this file alone");
 
         using var output = new StringWriter();
         using var error = new StringWriter();
         var host = new CliHost(output, error);
         string[] args = convert
-            ? ["convert", "--in", inputName, "--out", outputName, "--in-format", "skycd-json", "--format", "skycd-csv"]
-            : ["open", inputName, "--format", "skycd-json"];
+            ? ["convert", "--in", inputName, "--out", outputName, "--in-format", "legacy-ascd", "--format", "skycd-csv"]
+            : ["open", inputName, "--format", "legacy-ascd"];
 
         var originalDirectory = Directory.GetCurrentDirectory();
         try
@@ -1007,20 +1001,20 @@ public sealed class CliHostTests
     }
 
     [Fact]
-    public async Task Convert_JsonToJson_WarnsWhenTheWriterDropsCatalogScope()
+    public async Task Convert_AscdToJson_WarnsWhenTheWriterDropsCatalogScope()
     {
         using var workspace = new TestWorkspace();
-        var inputPath = Path.Combine(workspace.Root, "input.json");
+        var inputPath = Path.Combine(workspace.Root, "input.ascd");
         var outputPath = Path.Combine(workspace.Root, "output.json");
         const string input = """
                              {"schemaVersion":"skycd.catalog.v1","payload":[],"catalogScope":[{"category":"collections","name":"virtualCollections","affectedCount":4,"sample":"Collection 1, Collection 2, Collection 3"}]}
                              """;
-        await File.WriteAllTextAsync(inputPath, input);
+        await WriteAscdFixtureAsync(inputPath, input);
         using var output = new StringWriter();
         using var error = new StringWriter();
         var host = new CliHost(output, error);
 
-        var result = await host.TryRunAsync(["convert", "--in", inputPath, "--out", outputPath]);
+        var result = await host.TryRunAsync(["convert", "--in", inputPath, "--out", outputPath, "--in-format", "legacy-ascd"]);
 
         Assert.Equal(CliExitCodes.Success, result.ExitCode);
         using var actual = JsonDocument.Parse(await File.ReadAllTextAsync(outputPath));
@@ -1093,5 +1087,44 @@ public sealed class CliHostTests
         Assert.Equal(CliExitCodes.Success, result.ExitCode);
         Assert.Equal(JsonValueKind.Array, json.RootElement.ValueKind);
         Assert.Empty(consoleOutput.ToString());
+    }
+    internal static async Task WriteAscdFixtureAsync(string path, string json = "[]", Encoding? encoding = null)
+    {
+        using var fixture = JsonDocument.Parse(json);
+        var root = fixture.RootElement;
+        var payload = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("payload", out var wrapped)
+            ? wrapped : root;
+        var metadata = new Dictionary<string, JsonElement>();
+        if (payload.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var field in payload.EnumerateObject())
+            {
+                if (field.Name != "nodes")
+                {
+                    metadata.Add(field.Name, field.Value);
+                }
+            }
+
+            payload = payload.GetProperty("nodes");
+        }
+
+        if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("catalogScope", out var scope))
+        {
+            metadata["catalogScope"] = scope;
+        }
+
+        await using var target = File.Create(path);
+        await using var compressed = new DeflateStream(target, CompressionMode.Compress);
+        await using var writer = new StreamWriter(compressed, encoding ?? Encoding.UTF8);
+        await writer.WriteLineAsync("# format: skycd-nf 1.0");
+        if (metadata.Count > 0)
+        {
+            await writer.WriteLineAsync("# skycd.metadata " + JsonSerializer.Serialize(metadata));
+        }
+
+        foreach (var row in payload.EnumerateArray())
+        {
+            await writer.WriteLineAsync(JsonSerializer.Serialize(row));
+        }
     }
 }

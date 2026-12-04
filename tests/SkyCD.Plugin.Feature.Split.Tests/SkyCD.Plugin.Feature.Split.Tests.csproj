@@ -16,12 +16,12 @@
         <ProjectReference Include="..\..\src\SkyCD.Presentation\SkyCD.Presentation.csproj"/>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Feature.Split\SkyCD.Plugin.Feature.Split.csproj"/>
-        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.Csv\SkyCD.Plugin.FileFormat.Csv.csproj"/>
-        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.Json\SkyCD.Plugin.FileFormat.Json.csproj"/>
+        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.Csv.Export\SkyCD.Plugin.FileFormat.Csv.Export.csproj"/>
+        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.Json.Export\SkyCD.Plugin.FileFormat.Json.Export.csproj"/>
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.LegacySkyCD\SkyCD.Plugin.FileFormat.LegacySkyCD.csproj"/>
-        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.Toml\SkyCD.Plugin.FileFormat.Toml.csproj"/>
-        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.Xml\SkyCD.Plugin.FileFormat.Xml.csproj"/>
-        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.Yaml\SkyCD.Plugin.FileFormat.Yaml.csproj"/>
+        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.Toml.Export\SkyCD.Plugin.FileFormat.Toml.Export.csproj"/>
+        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.XmlCatalog.Export\SkyCD.Plugin.FileFormat.XmlCatalog.Export.csproj"/>
+        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.Yaml.Export\SkyCD.Plugin.FileFormat.Yaml.Export.csproj"/>
         <ProjectReference Include="..\SkyCD.TestSupport\SkyCD.TestSupport.csproj"/>
     </ItemGroup>
 </Project>

@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Plugin.Runtime.Factories;
@@ -18,7 +19,7 @@ public sealed class PluginPathDiscoveryTests
         var appSourcePlugins = workspace.CreateDirectory(Path.Combine("src", "SkyCD.App", "Plugins"));
         File.WriteAllText(Path.Combine(appSourcePlugins, "PluginRuntimeSynchronizer.cs"), "// App source");
         var buildDirectory = workspace.CreateDirectory(Path.Combine("src", "SkyCD.App", "bin", "Release", "net10.0"));
-        const string pluginProject = "SkyCD.Plugin.FileFormat.Json";
+        const string pluginProject = "SkyCD.Plugin.FileFormat.Json.Export";
         var project = workspace.CreateDirectory(Path.Combine("Plugins", pluginProject));
         File.WriteAllText(Path.Combine(project, pluginProject + ".csproj"), "<Project />");
         var output = workspace.CreateDirectory(Path.Combine("Plugins", pluginProject, "bin", "Release", "net10.0"));
@@ -37,8 +38,9 @@ public sealed class PluginPathDiscoveryTests
         try
         {
             var plugin = new DiscoveredPluginFactory().BuildFromAssembly(discoveredAssembly);
-            var format = Assert.Single(plugin.Capabilities, capability => capability is IFileFormatPluginCapability);
-            Assert.Equal("skycd-json", Assert.IsAssignableFrom<IFileFormatPluginCapability>(format).SupportedFormat.FormatId);
+            var formats = plugin.Capabilities.OfType<IFileFormatPluginCapability>()
+                .Select(capability => capability.SupportedFormat).ToArray();
+            Assert.Contains(formats, format => format.FormatId == "skycd-json" && !format.CanRead && format.CanWrite);
         }
         finally
         {

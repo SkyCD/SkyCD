@@ -26,11 +26,7 @@ internal static class CatalogSavePicker
             return null;
         }
 
-        var defaultExtension = saveFormats.Any(format => format.FormatId == "skycd-json")
-            ? "json"
-            : saveFormats.SelectMany(format => format.Extensions)
-                .Select(extension => extension.Trim().TrimStart('.'))
-                .FirstOrDefault(extension => !string.IsNullOrWhiteSpace(extension)) ?? "scd";
+        var defaultExtension = manager.GetPreferredSaveExtension();
 
         return new FilePickerSaveOptions
         {

@@ -59,7 +59,7 @@ public sealed class LegacyAscdTypedPropertiesTests
 
         Task<IReadOnlyList<CatalogDocument>> Load(string path, IReadOnlyList<StatusVariantDocument> variants) =>
             new CatalogLoadService(formats).LoadWithFormatAsync(path, (payload, formatId, _) =>
-                Views.MainWindow.ExtractCatalogEntriesForFormat(payload, formatId, () => { }, variants),
+                CatalogImport.ExtractCatalogEntriesForFormat(payload, formatId, () => { }, variants),
                 new Progress<int>(_ => { }));
 
         var unresolved = Assert.Single(await Load(original, []));

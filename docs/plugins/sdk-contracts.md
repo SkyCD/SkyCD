@@ -282,6 +282,6 @@ The script substitutes a project reference for that plugin's NuGet package in th
 It also runs the Options tests for Sample Configuration. Ordinary SkyCD test runs continue to
 use the published packages.
 
-- `Plugins/SkyCD.Plugin.FileFormat.Json` compiles against the `SkyCD.SDK` package and demonstrates `IFileFormatPluginCapability`.
+- `Plugins/SkyCD.Plugin.FileFormat.Json.Export` compiles against the `SkyCD.SDK` package and demonstrates `IFileFormatPluginCapability`.
 - [Sample Modal](https://github.com/SkyCD/SkyCD.Plugin.Sample.Modal) demonstrates modal registration and typed request/response payload contracts (`IModalPluginCapability`).
 - [Sample Configuration](https://github.com/SkyCD/SkyCD.Plugin.Sample.Config) demonstrates embedded Options drafts (see above).

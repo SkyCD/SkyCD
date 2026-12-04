@@ -8,13 +8,10 @@ using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Feature.Split.Models;
 using SkyCD.Plugin.Feature.Split.Parsing;
-using SkyCD.Plugin.FileFormat.Csv;
-using SkyCD.Plugin.FileFormat.Json;
+using SkyCD.Plugin.FileFormat.Csv.Export;
+using SkyCD.Plugin.FileFormat.Json.Export;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
-using SkyCD.Plugin.FileFormat.Toml;
-using SkyCD.Plugin.FileFormat.Xml;
-using SkyCD.Plugin.FileFormat.Yaml;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.TestSupport;
@@ -25,12 +22,6 @@ namespace SkyCD.Plugin.Feature.Split.Tests;
 public sealed class SplitFormatRoundTripTests
 {
     [Theory]
-    [InlineData("skycd-csv", ".csv")]
-    [InlineData("skycd-json", ".json")]
-    [InlineData("skycd-toml", ".toml")]
-    [InlineData("skycd-xml", ".xml")]
-    [InlineData("skycd-yaml", ".yaml")]
-    [InlineData("skycd-yaml", ".yml")]
     [InlineData("legacy-ascd", ".ascd")]
     [InlineData("legacy-cscd", ".cscd")]
     [InlineData("legacy-scd", ".scd")]
@@ -47,7 +38,6 @@ public sealed class SplitFormatRoundTripTests
         }).ToArray();
         var manager = new FileFormatManager([
             new CsvCatalogPlugin(), new CsvListExportPlugin(), new JsonCatalogPlugin(),
-            new TomlCatalogPlugin(), new XmlCatalogPlugin(), new YamlCatalogPlugin(),
             new LegacyAscdPlugin(), new LegacyCscdPlugin(), new LegacyScdPlugin(), new LegacyScdBinaryPlugin()
         ]);
         var catalog = new TestCatalog(documents, manager);
@@ -95,8 +85,6 @@ public sealed class SplitFormatRoundTripTests
     }
 
     [Theory]
-    [InlineData("skycd-json", ".json", 1, 0)]
-    [InlineData("skycd-json", ".json", 3, 1)]
     [InlineData("legacy-ascd", ".ascd", 1, 0)]
     [InlineData("legacy-ascd", ".ascd", 3, 1)]
     public async Task Split_ArchiveChildCountReflectsOnlyDirectChildrenInThePart(
