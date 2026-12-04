@@ -12,16 +12,12 @@ internal static class CliStdIo
     private static readonly TextWriter fallbackOut = TextWriter.Null;
     private static readonly TextWriter fallbackError = TextWriter.Null;
 
-    public static void EnsureConsoleAttached()
+    public static bool TryAttachWindowsConsole()
     {
-        if (!OperatingSystem.IsWindows()
-            || HasUsableStdHandle(StandardHandle.Output)
-            || HasUsableStdHandle(StandardHandle.Error))
-        {
-            return;
-        }
-
-        AttachConsole(AttachParentProcess);
+        return OperatingSystem.IsWindows()
+            && (HasUsableStdHandle(StandardHandle.Output)
+                || HasUsableStdHandle(StandardHandle.Error)
+                || AttachConsole(AttachParentProcess));
     }
 
     public static TextWriter CreateOutputWriter() => OperatingSystem.IsWindows()

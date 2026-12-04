@@ -31,7 +31,7 @@ sealed class Program
             return;
         }
 
-        CliStdIo.EnsureConsoleAttached();
+        var windowsConsoleAvailable = args.Length > 0 && CliStdIo.TryAttachWindowsConsole();
 
         if (!TryParseLogLevel(args, out args, out var minimumLogLevel))
         {
@@ -55,6 +55,13 @@ sealed class Program
         if (cliResult is { Handled: true })
         {
             Environment.ExitCode = (int)cliResult.ExitCode;
+            return;
+        }
+
+        if (windowsConsoleAvailable && args.Length > 0)
+        {
+            CliStdIo.CreateErrorWriter().WriteLine($"Unknown command '{args[0]}'. Run skycd --help for available commands.");
+            Environment.ExitCode = (int)CliExitCodes.InvalidArguments;
             return;
         }
 
