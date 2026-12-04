@@ -7,22 +7,82 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using System.Xml;
 using System.Xml.Linq;
+using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.FileFormats;
+using SkyCD.Presentation.Locations;
 using SkyCD.UI.Localization;
-using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.ViewModels;
 
-namespace SkyCD.App.Views;
+namespace SkyCD.Presentation.Catalog;
 
-public partial class MainWindow
+internal static class CatalogImport
 {
-    private static IReadOnlyList<CatalogDocument> ExtractCatalogEntries(object? payload) =>
+    internal static IReadOnlyList<CatalogDocument> ReplaceContents(RepositoryManager repositories,
+        object? payload, string formatId, Action reportPropertyFallback, IProgress<int>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        var statuses = formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase)
+            ? ((StatusVariantDocumentRepository)repositories.For<StatusVariantDocument>()).GetOrdered()
+            : null;
+        var entries = ExtractCatalogEntriesForFormat(payload, formatId, reportPropertyFallback, statuses);
+        var tags = ExtractTagDefinitions(payload);
+        var locations = CatalogLocationDefinitionRestoreService.Extract(payload);
+        var catalog = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
+        var locationRepository = (LocationDocumentRepository)repositories.For<LocationDocument>();
+        var tagRepository = (TagDocumentRepository)repositories.For<TagDocument>();
+        DatabaseGate.InBatch(catalog.Collection.Database, () =>
+        {
+            if (locations is not null)
+            {
+                CatalogLocationDefinitionRestoreService.Replace(locationRepository, locations);
+            }
+
+            var existing = catalog.GetAll();
+            var total = Math.Max(1, existing.Count + entries.Count);
+            var processed = 0;
+            foreach (var entry in existing)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                using var document = catalog.Collection.GetDocument(entry.Id);
+                if (document is not null)
+                {
+                    catalog.Collection.Delete(document);
+                }
+
+                progress?.Report(++processed * 90 / total);
+            }
+            catalog.InvalidateSnapshot();
+
+            foreach (var entry in entries)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                catalog.Save(entry.Id, entry);
+                progress?.Report(++processed * 90 / total);
+            }
+
+            if (locations is null)
+            {
+                var locationService = new CatalogLocationService(catalog, locationRepository);
+                foreach (var entry in entries)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    locationService.CanonicalizeImportedLocation(entry);
+                }
+            }
+
+            CatalogTagDefinitionRestoreService.Replace(tagRepository, tags);
+        });
+        return entries;
+    }
+
+    internal static IReadOnlyList<CatalogDocument> ExtractCatalogEntries(object? payload) =>
         ExtractCatalogEntriesCore(payload, nativeJsonPropertyFallback: null);
 
     internal static IReadOnlyList<CatalogDocument> ExtractCatalogEntriesForFormat(
@@ -83,7 +143,7 @@ public partial class MainWindow
         throw new InvalidCatalogPayloadException();
     }
 
-    private static IReadOnlyList<TagDocument> ExtractTagDefinitions(object? payload)
+    internal static IReadOnlyList<TagDocument> ExtractTagDefinitions(object? payload)
     {
         if (!CatalogPayloadMetadata.TryGetValue(payload, CatalogScopeDataService.TagDefinitionsName, out var definitions))
         {

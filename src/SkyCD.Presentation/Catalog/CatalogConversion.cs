@@ -1,0 +1,70 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using SkyCD.Couchbase;
+using SkyCD.Documents;
+using SkyCD.Documents.Repository;
+using SkyCD.Plugin.Runtime.Managers;
+using SkyCD.SDK.Capabilities.FileFormats;
+
+namespace SkyCD.Presentation.Catalog;
+
+internal sealed class CatalogConversion(FileFormatManager formats)
+{
+    internal async Task<(string InputFormatId, string OutputFormatId, IReadOnlyList<FileFormatDataLossItem> Loss)>
+        ConvertAsync(string inputPath, string destination, string? inputFormat, string? outputFormat, bool overwrite,
+            CancellationToken cancellationToken)
+    {
+        var destinationFormat = formats.ResolveFormatId(outputFormat, destination, forWrite: true);
+        var directory = Directory.CreateTempSubdirectory("skycd-convert-");
+        try
+        {
+            using var databases = new DatabaseManager();
+            databases.Connect("default", directory.FullName);
+            var repositories = new RepositoryManager(databases);
+            var (sourceFormat, unrestoredScope) = await new CatalogLoadService(formats).LoadWithFormatAsync(inputPath,
+                (payload, formatId, progress) =>
+                {
+                    var scope = CatalogPayloadMetadata.GetUnrestoredScope(payload);
+                    var propertyFallbacks = 0;
+                    CatalogImport.ReplaceContents(repositories, payload, formatId,
+                        () => propertyFallbacks++, progress, cancellationToken);
+                    if (propertyFallbacks > 0)
+                    {
+                        scope.Add(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
+                            "jsonPropertyTypes", propertyFallbacks));
+                    }
+
+                    return (formatId, scope);
+                }, new Progress<int>(), cancellationToken, inputFormat);
+
+            var documents = repositories.For<CatalogDocument>().GetAll();
+            var tags = ((TagDocumentRepository)repositories.For<TagDocument>()).GetOrdered();
+            var locations = ((LocationDocumentRepository)repositories.For<LocationDocument>()).GetOrdered();
+            var catalogScope = CatalogScopeDataService.Collect([], [], tags, [], locations, []);
+            var lossScope = CatalogWritePreparation.GetLossScopeItems(destinationFormat, catalogScope, tags, locations);
+            var preserveExactProperties = CatalogWritePreparation.SupportsExactProperties(formats, destinationFormat, destination);
+            var rows = CatalogWritePreparation.BuildRows(destinationFormat, documents, preserveExactProperties, forExport: true);
+            var loss = CatalogWritePreparation.Assess(formats, destinationFormat, destination, documents, rows, lossScope,
+                CatalogPropertyCollisionLoss.Assess(documents, preserveExactProperties), cancellationToken);
+            var payload = CatalogWritePreparation.BuildPayload(destinationFormat, rows, tags,
+                locations.Count > 0 ? locations : null);
+            await formats.WriteFileAsync(destinationFormat, destination, payload, overwrite, preserveInputOrder: false,
+                cancellationToken: cancellationToken, catalogScopeItems: catalogScope, allowInPlaceFallback: false);
+            return (sourceFormat, destinationFormat, [.. unrestoredScope, .. loss]);
+        }
+        finally
+        {
+            // Conversion owns this directory. Cleanup failure must not mask conversion or write errors.
+            try
+            {
+                directory.Delete(recursive: true);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+}

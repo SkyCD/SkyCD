@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.Runtime.Managers;
 
-namespace SkyCD.App;
+namespace SkyCD.Presentation.Catalog;
 
 public sealed class CatalogLoadService(FileFormatManager formats)
 {
@@ -15,7 +15,7 @@ public sealed class CatalogLoadService(FileFormatManager formats)
             progress, cancellationToken);
 
     internal Task<T> LoadWithFormatAsync<T>(string path, Func<object?, string, IProgress<int>, T> import,
-        IProgress<int> progress, CancellationToken cancellationToken = default)
+        IProgress<int> progress, CancellationToken cancellationToken = default, string? selectedFormatId = null)
     {
         // Some legacy readers and database/tree operations are synchronous. Keep
         // the entire pipeline off the dispatcher, not just its file reads.
@@ -33,7 +33,9 @@ public sealed class CatalogLoadService(FileFormatManager formats)
             await using (source)
             {
                 var stream = source ?? Stream.Null;
-                var format = formats.GetReaderFor(path, source).SupportedFormat;
+                var formatId = string.IsNullOrWhiteSpace(selectedFormatId)
+                    ? formats.GetReaderFor(path, source).SupportedFormat.FormatId
+                    : formats.ResolveFormatId(selectedFormatId, path, forWrite: false);
                 if (source is not null && source.CanSeek)
                 {
                     source.Position = 0;
@@ -41,7 +43,7 @@ public sealed class CatalogLoadService(FileFormatManager formats)
 
                 var result = await formats.ReadAsync(new FileFormatReadRequest
                 {
-                    FormatId = format.FormatId,
+                    FormatId = formatId,
                     Source = stream,
                     FileName = Path.GetFileName(path),
                     SourcePath = path,
@@ -50,7 +52,7 @@ public sealed class CatalogLoadService(FileFormatManager formats)
                 readProgress.Report(100);
                 cancellationToken.ThrowIfCancellationRequested();
                 var importProgress = new StageProgress(progress, 50, 100);
-                var catalog = import(result.Payload, format.FormatId, importProgress);
+                var catalog = import(result.Payload, formatId, importProgress);
                 importProgress.Report(100);
                 return catalog;
             }

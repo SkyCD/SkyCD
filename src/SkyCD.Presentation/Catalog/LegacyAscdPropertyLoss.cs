@@ -7,7 +7,7 @@ using SkyCD.Documents;
 using SkyCD.FileFormats;
 using SkyCD.SDK.Capabilities.FileFormats;
 
-namespace SkyCD.App;
+namespace SkyCD.Presentation.Catalog;
 
 internal static class LegacyAscdPropertyLoss
 {

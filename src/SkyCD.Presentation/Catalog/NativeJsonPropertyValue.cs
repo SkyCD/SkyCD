@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json;
 
-namespace SkyCD.App;
+namespace SkyCD.Presentation.Catalog;
 
 internal static class NativeJsonPropertyValue
 {

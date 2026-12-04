@@ -306,7 +306,7 @@ public sealed class CatalogImportTests
 
     internal static IReadOnlyList<CatalogDocument> Extract(object payload)
     {
-        var method = typeof(MainWindow).GetMethod("ExtractCatalogEntries", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var method = typeof(CatalogImport).GetMethod("ExtractCatalogEntries", BindingFlags.NonPublic | BindingFlags.Static)!;
         return Assert.IsAssignableFrom<IReadOnlyList<CatalogDocument>>(method.Invoke(null, [payload]));
     }
 

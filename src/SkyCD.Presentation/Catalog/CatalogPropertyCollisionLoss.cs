@@ -5,7 +5,7 @@ using System.Linq;
 using SkyCD.Documents;
 using SkyCD.SDK.Capabilities.FileFormats;
 
-namespace SkyCD.App;
+namespace SkyCD.Presentation.Catalog;
 
 internal static class CatalogPropertyCollisionLoss
 {

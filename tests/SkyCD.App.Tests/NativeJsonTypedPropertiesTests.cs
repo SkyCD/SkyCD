@@ -41,7 +41,7 @@ public sealed class NativeJsonTypedPropertiesTests
             """);
         var formats = new FileFormatManager([new JsonCatalogPlugin()]);
         var reopened = await LoadExplicitJsonAsync(formats, path,
-            (payload, resolved, _) => Views.MainWindow.ExtractCatalogEntriesForFormat(payload, resolved,
+            (payload, resolved, _) => CatalogImport.ExtractCatalogEntriesForFormat(payload, resolved,
                 () => throw new InvalidOperationException("The fixture should not lose values.")), new Progress<int>());
         var archive = Assert.Single(reopened, row => row.Id == "archive");
         Assert.Equal("Real.zip", archive.Name);
@@ -78,7 +78,7 @@ public sealed class NativeJsonTypedPropertiesTests
         var formats = new FileFormatManager([new JsonCatalogPlugin()]);
         await Assert.ThrowsAsync<UnrepresentableNativeJsonPathException>(() =>
             LoadExplicitJsonAsync(formats, path,
-                (payload, resolved, _) => Views.MainWindow.ExtractCatalogEntriesForFormat(payload, resolved, () => { }),
+                (payload, resolved, _) => CatalogImport.ExtractCatalogEntriesForFormat(payload, resolved, () => { }),
                 new Progress<int>()));
     }
 
@@ -99,7 +99,7 @@ public sealed class NativeJsonTypedPropertiesTests
         await Assert.ThrowsAsync<UnrepresentableNativeJsonPathException>(() =>
             LoadExplicitJsonAsync(formats, path, (payload, resolved, _) =>
             {
-                var entries = Views.MainWindow.ExtractCatalogEntriesForFormat(payload, resolved, () => { });
+                var entries = CatalogImport.ExtractCatalogEntriesForFormat(payload, resolved, () => { });
                 finishedExtraction = true;
                 return entries;
             }, new Progress<int>()));
@@ -119,7 +119,7 @@ public sealed class NativeJsonTypedPropertiesTests
             """);
         var formats = new FileFormatManager([new JsonCatalogPlugin()]);
         var reopened = await LoadExplicitJsonAsync(formats, path,
-            (payload, resolved, _) => Views.MainWindow.ExtractCatalogEntriesForFormat(payload, resolved,
+            (payload, resolved, _) => CatalogImport.ExtractCatalogEntriesForFormat(payload, resolved,
                 () => throw new InvalidOperationException("The fixture should not lose values.")), new Progress<int>());
         var branch = Assert.Single(reopened, row => row.Name == "Branch");
         var file = Assert.Single(reopened, row => row.Name == "asset.txt");
@@ -146,7 +146,7 @@ public sealed class NativeJsonTypedPropertiesTests
         var formats = new FileFormatManager([new JsonCatalogPlugin()]);
         await Assert.ThrowsAsync<DuplicateNativeJsonPathException>(() =>
             LoadExplicitJsonAsync(formats, path,
-                (payload, resolved, _) => Views.MainWindow.ExtractCatalogEntriesForFormat(payload, resolved, () => { }),
+                (payload, resolved, _) => CatalogImport.ExtractCatalogEntriesForFormat(payload, resolved, () => { }),
                 new Progress<int>()));
     }
 
@@ -171,7 +171,7 @@ public sealed class NativeJsonTypedPropertiesTests
         var warnings = 0;
         var formats = new FileFormatManager([new JsonCatalogPlugin()]);
         var entry = Assert.Single(await LoadExplicitJsonAsync(formats, path,
-            (payload, formatId, _) => Views.MainWindow.ExtractCatalogEntriesForFormat(payload, formatId,
+            (payload, formatId, _) => CatalogImport.ExtractCatalogEntriesForFormat(payload, formatId,
                 () => warnings++), new Progress<int>()));
 
         Assert.Equal(3, warnings);
@@ -199,7 +199,7 @@ public sealed class NativeJsonTypedPropertiesTests
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(cultureName);
             await Assert.ThrowsAsync<DuplicateNativeJsonPropertyException>(() =>
                 LoadExplicitJsonAsync(formats, path,
-                    (payload, formatId, _) => Views.MainWindow.ExtractCatalogEntriesForFormat(payload, formatId,
+                    (payload, formatId, _) => CatalogImport.ExtractCatalogEntriesForFormat(payload, formatId,
                         () => throw new InvalidOperationException("The import must fail instead of substituting text.")),
                     new Progress<int>()));
         }
@@ -229,7 +229,7 @@ public sealed class NativeJsonTypedPropertiesTests
         var warnings = 0;
         var formats = new FileFormatManager([new JsonCatalogPlugin()]);
         var entry = Assert.Single(await LoadExplicitJsonAsync(formats, path,
-            (payload, formatId, _) => Views.MainWindow.ExtractCatalogEntriesForFormat(payload, formatId,
+            (payload, formatId, _) => CatalogImport.ExtractCatalogEntriesForFormat(payload, formatId,
                 () => warnings++), new Progress<int>()));
 
         Assert.Equal(2, warnings);
@@ -257,7 +257,7 @@ public sealed class NativeJsonTypedPropertiesTests
         using var document = JsonDocument.Parse("""
             [{"id":"entry","name":"Entry","properties":{"Year":2026,"Items":[1],"Missing":null}}]
             """);
-        var entry = Assert.Single(Views.MainWindow.ExtractCatalogEntriesForFormat(document.RootElement,
+        var entry = Assert.Single(CatalogImport.ExtractCatalogEntriesForFormat(document.RootElement,
             "third-party", () => throw new InvalidOperationException("The native conversion must not run.")));
 
         Assert.Equal("2026", entry.Properties["Year"]);

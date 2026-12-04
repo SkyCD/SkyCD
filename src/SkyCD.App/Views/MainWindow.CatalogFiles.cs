@@ -563,24 +563,8 @@ public partial class MainWindow
                 reloadedViewModel = await CatalogScopeLifecycle.LoadAndResetForDifferentCatalogAsync(
                     () => new CatalogLoadService(window.fileFormatManager).LoadWithFormatAsync(localPath, (payload, formatId, importProgress) =>
                     {
-                        var entries = ExtractCatalogEntriesForFormat(payload, formatId,
-                            () => nativeJsonPropertyFallbackCount++,
-                            formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase)
-                                ? window.statusVariantRepository.GetOrdered()
-                                : null);
-                        var tagDefinitions = ExtractTagDefinitions(payload);
-                        var locationDefinitions = CatalogLocationDefinitionRestoreService.Extract(payload);
-                        DatabaseGate.InBatch(window.catalogRepository.Collection.Database, () =>
-                        {
-                            if (locationDefinitions is not null)
-                            {
-                                CatalogLocationDefinitionRestoreService.Replace(
-                                    window.repositoryManager.For<LocationDocument>(), locationDefinitions);
-                            }
-
-                            ReplaceCatalogContent(entries, importProgress, canonicalizeLocations: locationDefinitions is null);
-                            ReplaceTagDefinitions(tagDefinitions);
-                        });
+                        var entries = CatalogImport.ReplaceContents(window.repositoryManager, payload, formatId,
+                            () => nativeJsonPropertyFallbackCount++, importProgress);
 
                         // The plugin sees the entries after they are written, so its own storage and warnings stay
                         // a plugin concern; the host only folds the warnings into the status line.
@@ -652,72 +636,6 @@ public partial class MainWindow
 
                 reloadedViewModel?.Dispose();
                 vm.EndCatalogLoad();
-            }
-        }
-
-        private void ReplaceCatalogContent(IReadOnlyList<CatalogDocument> entries, IProgress<int>? progress = null,
-            bool canonicalizeLocations = true)
-        {
-            var existingEntries = window.catalogRepository.GetAll();
-            var total = Math.Max(1, existingEntries.Count + entries.Count);
-            var processed = 0;
-            foreach (var existing in existingEntries)
-            {
-                using var document = window.catalogRepository.Collection.GetDocument(existing.Id);
-                if (document is not null)
-                {
-                    window.catalogRepository.Collection.Delete(document);
-                }
-                progress?.Report(++processed * 90 / total);
-            }
-            window.catalogRepository.InvalidateSnapshot();
-
-            foreach (var entry in entries)
-            {
-                window.catalogRepository.Save(entry.Id, entry);
-                progress?.Report(++processed * 90 / total);
-            }
-
-            // Imported rows may carry source-specific location data (PhysicalLocation, ZdcStorageLocation);
-            // canonicalize it into the location model now that the entries are persisted. The raw source
-            // keys stay in Properties so export round-trips remain lossless.
-            if (canonicalizeLocations && CreateLocationService() is { } locationService)
-            {
-                foreach (var entry in entries)
-                {
-                    locationService.CanonicalizeImportedLocation(entry);
-                }
-            }
-        }
-
-        private void ReplaceTagDefinitions(IReadOnlyList<TagDocument> definitions)
-        {
-            if (window.repositoryManager.For<TagDocument>() is not TagDocumentRepository repository)
-            {
-                throw new InvalidOperationException("Tag repository must be TagDocumentRepository.");
-            }
-
-            CatalogTagDefinitionRestoreService.Replace(repository, definitions);
-        }
-
-        /// <summary>
-        /// Builds a location service on the catalog database for import canonicalization without
-        /// changing the window constructor surface.
-        /// </summary>
-        private SkyCD.Presentation.Locations.CatalogLocationService? CreateLocationService()
-        {
-            try
-            {
-                if (window.repositoryManager.For<LocationDocument>() is not LocationDocumentRepository locationRepository)
-                {
-                    return null;
-                }
-
-                return new SkyCD.Presentation.Locations.CatalogLocationService(window.catalogRepository, locationRepository);
-            }
-            catch
-            {
-                return null;
             }
         }
     }

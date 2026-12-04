@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 
-namespace SkyCD.App;
+namespace SkyCD.Presentation.Catalog;
 
 internal static class CatalogTagDefinitionRestoreService
 {

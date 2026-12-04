@@ -5,7 +5,7 @@ using SkyCD.Documents;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 
-namespace SkyCD.App;
+namespace SkyCD.Presentation.Catalog;
 
 /// <summary>
 /// Collects catalog-scope data present in the open catalog that file formats may not be able to store.

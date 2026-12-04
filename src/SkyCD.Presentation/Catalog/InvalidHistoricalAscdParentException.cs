@@ -1,6 +1,6 @@
 using System;
 
-namespace SkyCD.App;
+namespace SkyCD.Presentation.Catalog;
 
 internal sealed class InvalidHistoricalAscdParentException(string entryId, string parentId, string reason)
     : Exception($"Historical ASCD entry '{entryId}' cannot use parent '{parentId}': {reason}.")

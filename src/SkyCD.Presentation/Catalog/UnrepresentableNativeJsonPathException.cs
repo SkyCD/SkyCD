@@ -1,7 +1,7 @@
 using System;
 using SkyCD.UI.Localization;
 
-namespace SkyCD.App;
+namespace SkyCD.Presentation.Catalog;
 
 internal sealed class UnrepresentableNativeJsonPathException(string path, string reasonKey)
     : Exception(LocalizationService.Current.Format(UiKeys.UnrepresentableNativeJsonPath, path,

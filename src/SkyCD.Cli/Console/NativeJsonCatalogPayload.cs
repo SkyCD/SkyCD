@@ -1,58 +1,9 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Text.Json;
-using SkyCD.SDK.Capabilities.FileFormats;
 
 namespace SkyCD.Cli.Console;
 
 internal static class NativeJsonCatalogPayload
 {
-    public static object NormalizeForOutput(object payload, string outputFormatId,
-        ICollection<FileFormatDataLossItem> catalogScopeItems)
-    {
-        if (payload is not JsonElement { ValueKind: JsonValueKind.Object } json ||
-            !json.TryGetProperty("nodes", out var nodes) || nodes.ValueKind != JsonValueKind.Array)
-        {
-            return payload;
-        }
-
-        if (outputFormatId.Equals("skycd-json", StringComparison.OrdinalIgnoreCase) ||
-            outputFormatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase))
-        {
-            return payload;
-        }
-
-        ReportDefinitionsLoss(json, "tagDefinitions", catalogScopeItems);
-        ReportDefinitionsLoss(json, "locationDefinitions", catalogScopeItems);
-        return nodes.EnumerateArray()
-            .Select(static node => node.EnumerateObject().ToDictionary(
-                static property => property.Name,
-                static property => (object?)property.Value.Clone(),
-                StringComparer.OrdinalIgnoreCase))
-            .ToList();
-    }
-
-    private static void ReportDefinitionsLoss(JsonElement json, string name, ICollection<FileFormatDataLossItem> catalogScopeItems)
-    {
-        if (json.TryGetProperty(name, out var definitions) && definitions.ValueKind == JsonValueKind.Array &&
-            definitions.GetArrayLength() > 0)
-        {
-            var sample = definitions.EnumerateArray()
-                .Where(static tag => tag.ValueKind == JsonValueKind.Object &&
-                    tag.TryGetProperty("name", out var name) && name.ValueKind == JsonValueKind.String)
-                .Select(static tag => tag.GetProperty("name").GetString())
-                .Where(static name => !string.IsNullOrWhiteSpace(name))
-                .Take(3)
-                .ToArray();
-            catalogScopeItems.Add(new FileFormatDataLossItem(
-                "catalogMetadata",
-                name,
-                definitions.GetArrayLength(),
-                sample.Length == 0 ? null : string.Join(", ", sample)));
-        }
-    }
-
     public static bool HasCatalogRows(JsonElement payload)
     {
         var requiresPath = false;

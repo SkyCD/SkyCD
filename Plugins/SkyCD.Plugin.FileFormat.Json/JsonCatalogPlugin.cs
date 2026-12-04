@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -91,7 +92,7 @@ public sealed class JsonCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
             return new FileFormatReadResult
             {
                 Success = true,
-                Payload = payloadElement.Clone()
+                Payload = ReadPayload(root, payloadElement)
             };
         }
         catch (DecoderFallbackException)
@@ -110,6 +111,28 @@ public sealed class JsonCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
                 Error = exception.Message
             };
         }
+    }
+
+    private static JsonElement ReadPayload(JsonElement envelope, JsonElement payload)
+    {
+        if (!envelope.TryGetProperty("catalogScope", out var scope))
+        {
+            return payload.Clone();
+        }
+
+        var fields = payload.ValueKind switch
+        {
+            JsonValueKind.Array => new Dictionary<string, JsonElement> { ["nodes"] = payload },
+            JsonValueKind.Object => payload.EnumerateObject().ToDictionary(property => property.Name, property => property.Value),
+            _ => null
+        };
+        if (fields is null)
+        {
+            return payload.Clone();
+        }
+
+        fields["catalogScope"] = scope;
+        return JsonSerializer.SerializeToElement(fields);
     }
 
     public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,

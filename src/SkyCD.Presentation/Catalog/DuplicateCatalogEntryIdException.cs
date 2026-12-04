@@ -1,6 +1,6 @@
 using System;
 
-namespace SkyCD.App;
+namespace SkyCD.Presentation.Catalog;
 
 internal sealed class DuplicateCatalogEntryIdException(string id)
     : InvalidOperationException($"The catalog contains more than one entry with ID '{id}'.")

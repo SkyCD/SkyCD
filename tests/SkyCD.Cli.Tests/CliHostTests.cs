@@ -673,8 +673,8 @@ public sealed class CliHostTests
         Assert.True(File.Exists(outputPath));
         var converted = await File.ReadAllTextAsync(outputPath, Encoding.UTF8);
         Assert.Contains("NodeId,ParentId,Kind,Name,SizeBytes", converted, StringComparison.Ordinal);
-        Assert.Contains("library,,Folder,Library,0", converted, StringComparison.Ordinal);
-        Assert.Contains("track,library,File,Track A.mp3,1234", converted, StringComparison.Ordinal);
+        Assert.Contains("library,,folder,Library,0", converted, StringComparison.Ordinal);
+        Assert.Contains("track,library,file,Track A.mp3,1234", converted, StringComparison.Ordinal);
         Assert.DoesNotContain("Command failed", error.ToString(), StringComparison.OrdinalIgnoreCase);
     }
 
@@ -742,6 +742,59 @@ public sealed class CliHostTests
             $"Expected node ordering by nodeId, but got:{Environment.NewLine}{tableText}");
 
 
+    }
+
+    [Fact]
+    public async Task Convert_InfersLegacySourceAndExportsItsCatalogHierarchy()
+    {
+        using var workspace = new TestWorkspace();
+        const string listing = """
+            # SkyCD Text Format (SCD)
+            [1MB] [Disk]\Games\Doom.exe
+            """;
+        var inputPath = workspace.GetPath("catalog.scd");
+        var outputPath = workspace.GetPath("catalog.csv");
+        await File.WriteAllTextAsync(inputPath, listing);
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var converted = await new CliHost(output, error).TryRunAsync([
+            "convert", "--in", inputPath, "--out", outputPath
+        ]);
+
+        Assert.True(converted.ExitCode == CliExitCodes.Success, error.ToString());
+        var rows = (await File.ReadAllLinesAsync(outputPath)).Skip(1).Select(line => line.Split(',')).ToArray();
+        var folder = Assert.Single(rows, row => row[3] == "Games");
+        var file = Assert.Single(rows, row => row[3] == "Doom.exe");
+        Assert.Equal(folder[0], file[1]);
+        Assert.Equal(listing, await File.ReadAllTextAsync(inputPath));
+    }
+
+    [Fact]
+    public async Task Convert_PathOnlyCatalog_ExportsTheImportedTree()
+    {
+        using var workspace = new TestWorkspace();
+        var inputPath = workspace.GetPath("catalog.json");
+        var outputPath = workspace.GetPath("catalog.csv");
+        await File.WriteAllTextAsync(inputPath, """
+            {"schemaVersion":"skycd.catalog.v1","payload":{"entries":[
+                {"path":"Pictures/Trip/Photo.jpg","sizeBytes":42}
+            ]}}
+            """);
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var host = new CliHost(output, error);
+
+        var converted = await host.TryRunAsync([
+            "convert", "--in", inputPath, "--in-format", "skycd-json", "--out", outputPath
+        ]);
+
+        Assert.True(converted.ExitCode == CliExitCodes.Success, error.ToString());
+        var rows = (await File.ReadAllLinesAsync(outputPath)).Skip(1).Select(line => line.Split(',')).ToArray();
+        var parent = Assert.Single(rows, row => row[3] == "Trip");
+        var photo = Assert.Single(rows, row => row[3] == "Photo.jpg");
+        Assert.Equal(parent[0], photo[1]);
+        Assert.Equal("42", photo[4]);
     }
 
     [Fact]
@@ -831,7 +884,7 @@ public sealed class CliHostTests
 
         Assert.Equal(CliExitCodes.Success, result.ExitCode);
         var converted = await File.ReadAllTextAsync(outputPath);
-        Assert.Contains("track,library,File,Track.mp3,12", converted, StringComparison.Ordinal);
+        Assert.Contains("track,library,file,Track.mp3,12", converted, StringComparison.Ordinal);
         Assert.Contains("cannot preserve catalog scope 'tagDefinitions' (1)", error.ToString(), StringComparison.Ordinal);
     }
 
@@ -919,8 +972,8 @@ public sealed class CliHostTests
               "schemaVersion":"skycd.catalog.v1",
               "payload":{
                 "nodes":[
-                  {"NodeId":"1","Kind":"folder","Name":"Žąsis","SizeBytes":0},
-                  {"NodeId":"2","ParentId":"1","Kind":"file","Name":"日本語","SizeBytes":9007199254740993,"Properties":{"Description":"synthetic"}}
+                  {"NodeId":"1","Kind":"folder","Name":"Å½Ä…sis","SizeBytes":0},
+                  {"NodeId":"2","ParentId":"1","Kind":"file","Name":"æ—¥æœ¬èªž","SizeBytes":9007199254740993,"Properties":{"Description":"synthetic"}}
                 ],
                 "customFields":[{"id":"qa","name":"QA","type":"text"}],
                 "virtualCollections":[{"id":"qa-set","name":"QA Set","nodeIds":["2"]}]
@@ -945,8 +998,8 @@ public sealed class CliHostTests
         Assert.True(result.Handled);
         Assert.True(result.ExitCode == CliExitCodes.Success, error.ToString());
         var converted = await File.ReadAllTextAsync(outputPath, Encoding.UTF8);
-        Assert.Contains("1,,folder,Žąsis,0", converted, StringComparison.Ordinal);
-        Assert.Contains("2,1,file,日本語,9007199254740993", converted, StringComparison.Ordinal);
+        Assert.Contains("1,,folder,Å½Ä…sis,0", converted, StringComparison.Ordinal);
+        Assert.Contains("2,1,file,æ—¥æœ¬èªž,9007199254740993", converted, StringComparison.Ordinal);
         Assert.DoesNotContain("customFields", converted, StringComparison.Ordinal);
         Assert.DoesNotContain("virtualCollections", converted, StringComparison.Ordinal);
         if (jsonOutput)

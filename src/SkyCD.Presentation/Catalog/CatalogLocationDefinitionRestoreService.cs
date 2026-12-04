@@ -6,7 +6,7 @@ using SkyCD.Couchbase.Repository;
 using SkyCD.Documents;
 using SkyCD.UI.Configuration;
 
-namespace SkyCD.App;
+namespace SkyCD.Presentation.Catalog;
 
 internal static class CatalogLocationDefinitionRestoreService
 {

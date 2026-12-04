@@ -108,7 +108,7 @@ public sealed class CatalogPropertyHydrationTests
         foreach (var path in new[] { savePath, Assert.Single(split.Parts).Path })
         {
             var documents = await new CatalogLoadService(formats).LoadWithFormatAsync(path,
-                (payload, resolved, _) => Views.MainWindow.ExtractCatalogEntriesForFormat(payload, resolved,
+                (payload, resolved, _) => CatalogImport.ExtractCatalogEntriesForFormat(payload, resolved,
                     () => throw new InvalidOperationException("The exact property fixture should not lose values.")),
                 new Progress<int>());
             var reopened = Assert.Single(documents);

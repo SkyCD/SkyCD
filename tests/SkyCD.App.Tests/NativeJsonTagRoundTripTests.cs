@@ -130,6 +130,6 @@ public sealed class NativeJsonTagRoundTripTests
         (IReadOnlyList<TagDocument>)InvokeImporter("ExtractTagDefinitions", payload);
 
     private static object InvokeImporter(string methodName, object? payload) =>
-        typeof(MainWindow).GetMethod(methodName, BindingFlags.NonPublic | BindingFlags.Static)!
+        typeof(CatalogImport).GetMethod(methodName, BindingFlags.NonPublic | BindingFlags.Static)!
             .Invoke(null, [payload])!;
 }
