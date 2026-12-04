@@ -165,6 +165,8 @@
     <GridLength x:Key="SkyAcpAgentIconColumnWidth">34</GridLength>
     <GridLength x:Key="SkyGridCheckboxColumnWidth">40</GridLength>
     <GridLength x:Key="SkyGridActionColumnWidth">40</GridLength>
+    <!-- Holds the two glyph buttons of a per-row Actions column (issue #2428). -->
+    <GridLength x:Key="SkyGridActionsColumnWidth">72</GridLength>
     <GridLength x:Key="SkyGridReorderColumnWidth">80</GridLength>
     <GridLength x:Key="SkyCollectionRenameColumnWidth">52</GridLength>
     <GridLength x:Key="SkyPluginRepositoryStatusColumnWidth">180</GridLength>

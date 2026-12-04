@@ -134,7 +134,6 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
 
     private static readonly Dictionary<string, string> English = new()
     {
-        ["ui.Edit"] = "Edit",
         ["ui.NewLocation"] = "New location",
         ["ui.EditLocation"] = "Edit location",
         ["ui.Save"] = "Save",
@@ -160,16 +159,11 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
         ["ui.ManageHint"] = "Locations are stored in the catalog. An entry without its own location inherits the location of its parent.",
         ["ui.LocationColumn"] = "Location",
         ["ui.LocationName"] = "Location name",
-        ["ui.Delete"] = "Delete",
-        ["ui.MergeInto"] = "Merge into",
-        ["ui.Merge"] = "Merge",
-        ["ui.MergeLocations"] = "Merge locations",
-        ["ui.MergeSummary"] = "Merge {0} into the selected location. Its {1} entries move with it.",
         ["ui.Cancel"] = "Cancel",
         ["ui.UsageCount"] = "{0} item(s)",
         ["ui.UsageColumn"] = "Usage",
         ["ui.AddLocationTooltip"] = "Add location",
-        ["ui.DeleteLocationTooltip"] = "Delete selected location",
+        ["ui.DeleteLocationTooltip"] = "Delete location",
         ["ui.LocationNameRequired"] = "Enter a location name.",
         ["ui.LocationSaveFailed"] = "Could not save the location changes.",
         ["ui.LocationNameDuplicate"] = "Another location already uses the name \"{0}\".",
@@ -177,13 +171,11 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
         ["ui.CatalogUnavailable"] = "Open a catalog before managing locations.",
         ["ui.LocationCreated"] = "Location \"{0}\" created.",
         ["ui.LocationDeleted"] = "Location \"{0}\" deleted.",
-        ["ui.LocationDeletedInUse"] = "Location \"{0}\" deleted; assignments for {1} item(s) were cleared.",
-        ["ui.LocationMerged"] = "Location \"{0}\" merged into \"{1}\"."
+        ["ui.LocationDeletedInUse"] = "Location \"{0}\" deleted; assignments for {1} item(s) were cleared."
     };
 
     private static readonly Dictionary<string, string> Lithuanian = new()
     {
-        ["ui.Edit"] = "Redaguoti",
         ["ui.NewLocation"] = "Nauja vieta",
         ["ui.EditLocation"] = "Redaguoti vietą",
         ["ui.Save"] = "Išsaugoti",
@@ -209,16 +201,11 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
         ["ui.ManageHint"] = "Vietos saugomos kataloge. Elementas be savo vietos paveldi tėvinio elemento vietą.",
         ["ui.LocationColumn"] = "Vieta",
         ["ui.LocationName"] = "Vietos pavadinimas",
-        ["ui.Delete"] = "Pašalinti",
-        ["ui.MergeInto"] = "Sujungti su",
-        ["ui.Merge"] = "Sujungti",
-        ["ui.MergeLocations"] = "Sujungti vietas",
-        ["ui.MergeSummary"] = "Sujungti {0} su pasirinkta vieta. Kartu bus perkelti {1} įrašai.",
         ["ui.Cancel"] = "Atšaukti",
         ["ui.UsageCount"] = "Elementų: {0}",
         ["ui.UsageColumn"] = "Naudojimas",
         ["ui.AddLocationTooltip"] = "Pridėti vietą",
-        ["ui.DeleteLocationTooltip"] = "Pašalinti pasirinktą vietą",
+        ["ui.DeleteLocationTooltip"] = "Pašalinti vietą",
         ["ui.LocationNameRequired"] = "Įveskite vietos pavadinimą.",
         ["ui.LocationSaveFailed"] = "Nepavyko išsaugoti vietų pakeitimų.",
         ["ui.LocationNameDuplicate"] = "Kita vieta jau naudoja pavadinimą „{0}“.",
@@ -226,8 +213,7 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
         ["ui.CatalogUnavailable"] = "Prieš tvarkydami vietas atverkite katalogą.",
         ["ui.LocationCreated"] = "Vieta „{0}“ sukurta.",
         ["ui.LocationDeleted"] = "Vieta „{0}“ pašalinta.",
-        ["ui.LocationDeletedInUse"] = "Vieta „{0}“ pašalinta; {1} elementų priskyrimai išvalyti.",
-        ["ui.LocationMerged"] = "Vieta „{0}“ sujungta su „{1}“."
+        ["ui.LocationDeletedInUse"] = "Vieta „{0}“ pašalinta; {1} elementų priskyrimai išvalyti."
     };
 
     private static readonly IReadOnlyDictionary<string, string> Translations = new Dictionary<string, string>

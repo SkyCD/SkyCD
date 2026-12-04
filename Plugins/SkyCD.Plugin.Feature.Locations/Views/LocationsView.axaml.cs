@@ -2,7 +2,6 @@ using System;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.Plugin.Feature.Locations.Models;
 using SkyCD.UI.Configuration;
@@ -32,14 +31,12 @@ public partial class LocationsView : UserControl, IDeferredPluginSettings
 
         if (boundViewModel is not null)
         {
-            boundViewModel.MergeLocationsRequested -= OnMergeLocationsRequested;
             boundViewModel.LocationEditorRequested -= OnLocationEditorRequested;
         }
 
         boundViewModel = DataContext as LocationsManagerViewModel;
         if (boundViewModel is not null)
         {
-            boundViewModel.MergeLocationsRequested += OnMergeLocationsRequested;
             boundViewModel.LocationEditorRequested += OnLocationEditorRequested;
         }
     }
@@ -54,16 +51,21 @@ public partial class LocationsView : UserControl, IDeferredPluginSettings
 
         viewModel.SelectedLocation = row;
         e.Handled = true;
-        viewModel.EditLocationCommand.Execute(null);
+        viewModel.EditLocationCommand.Execute(row);
     }
 
     private void OnLocationsListKeyDown(object? sender, KeyEventArgs e)
     {
-        if (boundViewModel is { } viewModel && e.KeyModifiers == KeyModifiers.None &&
-            e.Key is Key.F2 or Key.Enter && viewModel.EditLocationCommand.CanExecute(null))
+        if (boundViewModel is not { } viewModel || e.KeyModifiers != KeyModifiers.None ||
+            e.Key is not (Key.F2 or Key.Enter) || viewModel.SelectedLocation is not { } selected)
+        {
+            return;
+        }
+
+        if (viewModel.EditLocationCommand.CanExecute(selected))
         {
             e.Handled = true;
-            viewModel.EditLocationCommand.Execute(null);
+            viewModel.EditLocationCommand.Execute(selected);
         }
     }
 
@@ -78,32 +80,6 @@ public partial class LocationsView : UserControl, IDeferredPluginSettings
             (name, geography) => viewModel.SaveLocation(row, name, geography));
         await dialog.ShowDialog(owner);
     }
-
-    private async void OnMergeLocationsRequested(object? sender, EventArgs e)
-    {
-        if (boundViewModel is not { } viewModel ||
-            viewModel.SelectedLocation is not { } source)
-        {
-            return;
-        }
-
-        var destinations = viewModel.GetMergeDestinations(source);
-        if (destinations.Count == 0 || TopLevel.GetTopLevel(this) is not Window owner)
-        {
-            return;
-        }
-
-        var dialog = new MergeLocationsWindow(new MergeLocationsDialogViewModel(source, destinations));
-        if (await dialog.ShowDialog<LocationRow?>(owner) is { } target)
-        {
-            viewModel.ConfirmMergeLocations(source, target);
-        }
-
-        FocusLocationsList();
-    }
-
-    private void FocusLocationsList() =>
-        Dispatcher.UIThread.Post(() => LocationsList.Focus(), DispatcherPriority.Input);
 
     private static LocationRow? FindLocationRow(Visual? source)
     {
