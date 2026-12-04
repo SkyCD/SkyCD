@@ -78,6 +78,14 @@ public sealed class TranslationsPage : IPluginConfigurationCapability, IAiTextGe
             AutomationProperties.SetLabeledBy(picker, providerLabel);
 
             var details = new TextBlock { TextWrapping = TextWrapping.Wrap };
+            var setupLinkText = new TextBlock { TextDecorations = TextDecorations.Underline };
+            setupLinkText.Bind(TextBlock.ForegroundProperty, setupLinkText.GetResourceObservable("ThemeForegroundBrush"));
+            var setupLink = new HyperlinkButton
+            {
+                IsVisible = false,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Content = setupLinkText
+            };
             var keyLabel = LocalizedLabel(TranslationSettingsText.ApiKey);
             var key = new TextBox { PasswordChar = '●' };
             AutomationProperties.SetLabeledBy(key, keyLabel);
@@ -105,6 +113,8 @@ public sealed class TranslationsPage : IPluginConfigurationCapability, IAiTextGe
             AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
             IDisposable? statusBinding = null;
             IDisposable? detailsBinding = null;
+            IDisposable? setupLinkBinding = null;
+            IDisposable? setupLinkNameBinding = null;
             CancellationTokenSource? activeTest = null;
 
             void ShowStatus(string? textKey)
@@ -126,6 +136,26 @@ public sealed class TranslationsPage : IPluginConfigurationCapability, IAiTextGe
                 if (selected.SetupKey is { } setupKey)
                     detailsBinding = details.Bind(TextBlock.TextProperty, TranslateExtension.CreateBinding(setupKey));
                 details.IsVisible = selected.SetupKey is not null || !string.IsNullOrWhiteSpace(selected.Setup);
+
+                setupLinkBinding?.Dispose();
+                setupLinkBinding = null;
+                setupLinkNameBinding?.Dispose();
+                setupLinkNameBinding = null;
+                setupLink.NavigateUri = selected.SetupUrl is { } setupUrl ? new Uri(setupUrl) : null;
+                setupLink.IsVisible = selected.SetupLinkKey is not null;
+                if (selected.SetupLinkKey is { } setupLinkKey)
+                {
+                    setupLinkBinding = setupLinkText.Bind(TextBlock.TextProperty,
+                        TranslateExtension.CreateBinding(setupLinkKey));
+                    setupLinkNameBinding = setupLink.Bind(AutomationProperties.NameProperty,
+                        TranslateExtension.CreateBinding(setupLinkKey));
+                }
+                else
+                {
+                    setupLinkText.Text = null;
+                    AutomationProperties.SetName(setupLink, null);
+                }
+
                 keyLabel.IsVisible = key.IsVisible = selected.ApiKeySetting is not null;
                 key.Text = selected.ApiKeySetting is { } setting ? settings.GetValueOrDefault(setting) : null;
                 regionLabel.IsVisible = region.IsVisible = selected.Id == "azure";
@@ -199,7 +229,7 @@ public sealed class TranslationsPage : IPluginConfigurationCapability, IAiTextGe
             saveFields = SaveFields;
             var panel = new StackPanel
             {
-                Children = { Field(providerLabel, picker), details, keyField, Field(regionLabel, region), usage, status }
+                Children = { Field(providerLabel, picker), details, setupLink, keyField, Field(regionLabel, region), usage, status }
             };
             panel.DetachedFromVisualTree += (_, _) => activeTest?.Cancel();
             panel.Bind(StackPanel.SpacingProperty, panel.GetResourceObservable("SkySpaceSm"));

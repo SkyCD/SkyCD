@@ -6,7 +6,8 @@ using IconPacks.Avalonia.Lucide;
 namespace SkyCD.Plugin.Feature.Translation.Configuration;
 
 internal sealed record TranslationBackend(string Id, string Name, PackIconLucideKind Icon, string Setup,
-    string? ApiKeySetting = null, string? SetupKey = null, string? NameKey = null)
+    string? ApiKeySetting = null, string? SetupKey = null, string? SetupUrl = null, string? SetupLinkKey = null,
+    string? NameKey = null)
 {
     public const string Setting = "backend";
     public const string RegionSetting = "azure.region";
@@ -15,13 +16,18 @@ internal sealed record TranslationBackend(string Id, string Name, PackIconLucide
     public static IReadOnlyList<TranslationBackend> All { get; } =
     [
         new("google", "Google Cloud Translation", PackIconLucideKind.Cloud,
-            "", "google.apiKey", TranslationSettingsText.GoogleSetup),
+            "", "google.apiKey", TranslationSettingsText.GoogleSetup,
+            "https://console.cloud.google.com/apis/credentials", TranslationSettingsText.GoogleSetupLink),
         new("deepl-free", "DeepL API Free", PackIconLucideKind.Languages, "", "deepl-free.apiKey",
-            TranslationSettingsText.DeepLFreeSetup),
+            TranslationSettingsText.DeepLFreeSetup, "https://www.deepl.com/en/your-account/keys",
+            TranslationSettingsText.DeepLSetupLink),
         new("deepl-pro", "DeepL API Pro", PackIconLucideKind.Languages, "", "deepl-pro.apiKey",
-            TranslationSettingsText.DeepLProSetup),
+            TranslationSettingsText.DeepLProSetup, "https://www.deepl.com/en/your-account/keys",
+            TranslationSettingsText.DeepLSetupLink),
         new("azure", "Microsoft Translator", PackIconLucideKind.LayoutGrid,
-            "", "azure.apiKey", TranslationSettingsText.AzureSetup)
+            "", "azure.apiKey", TranslationSettingsText.AzureSetup,
+            "https://portal.azure.com/#create/Microsoft.CognitiveServicesTextTranslation",
+            TranslationSettingsText.AzureSetupLink)
     ];
 
     public static TranslationBackend FromSettings(IReadOnlyDictionary<string, string?> settings) =>

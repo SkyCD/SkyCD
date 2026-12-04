@@ -48,7 +48,52 @@ public sealed class TranslationIntegrationTests
             var key = Assert.IsType<string>(backend.SetupKey);
             Assert.NotEqual(key, service.Get(key, english));
             Assert.NotEqual(service.Get(key, english), service.Get(key, lithuanian));
+            var linkKey = Assert.IsType<string>(backend.SetupLinkKey);
+            Assert.NotEqual(linkKey, service.Get(linkKey, english));
+            Assert.NotEqual(service.Get(linkKey, english), service.Get(linkKey, lithuanian));
         }
+    }
+
+    [Theory]
+    [InlineData("google", "https://console.cloud.google.com/apis/credentials")]
+    [InlineData("deepl-free", "https://www.deepl.com/en/your-account/keys")]
+    [InlineData("deepl-pro", "https://www.deepl.com/en/your-account/keys")]
+    [InlineData("azure", "https://portal.azure.com/#create/Microsoft.CognitiveServicesTextTranslation")]
+    public void SetupLinksPointAtOfficialCredentialPages(string backendId, string expectedUrl)
+    {
+        var backend = Assert.Single(TranslationBackend.All, candidate => candidate.Id == backendId);
+
+        Assert.Equal(expectedUrl, backend.SetupUrl);
+        Assert.True(Uri.TryCreate(backend.SetupUrl, UriKind.Absolute, out var uri));
+        Assert.Equal(Uri.UriSchemeHttps, uri!.Scheme);
+    }
+
+    [Theory]
+    [InlineData("google", "billing")]
+    [InlineData("deepl-free", "Free plan")]
+    [InlineData("deepl-pro", "paid plan")]
+    [InlineData("azure", "region")]
+    public void SetupTextExplainsProviderRequirements(string backendId, string expectedText)
+    {
+        var service = new LocalizationService();
+        service.Register("plugins." + ITranslator.ProviderId, new TranslationsPage());
+        var backend = Assert.Single(TranslationBackend.All, candidate => candidate.Id == backendId);
+
+        Assert.Contains(expectedText, service.Get(Assert.IsType<string>(backend.SetupKey),
+            CultureInfo.GetCultureInfo("en")), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void KeylessAiBackendHasNoSetupLinkOrKey()
+    {
+        var backend = TranslationBackend.FromSettings(new Dictionary<string, string?>
+        {
+            ["backend"] = "ai:provider/model"
+        });
+
+        Assert.Null(backend.ApiKeySetting);
+        Assert.Null(backend.SetupUrl);
+        Assert.Null(backend.SetupLinkKey);
     }
 
     [Fact]
