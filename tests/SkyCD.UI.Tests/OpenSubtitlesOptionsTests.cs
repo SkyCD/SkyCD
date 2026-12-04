@@ -24,6 +24,26 @@ public sealed class OpenSubtitlesOptionsTests
     private const string LocalizationNamespace = "plugins.skycd.metadata-opensubtitles";
 
     [AvaloniaFact]
+    public void KeySetupShowsLocalizedStepsAndAnOfficialLink()
+    {
+        using var host = ShowPage(new RecordingDialogApi(), (_, _) => Task.FromResult(OpenSubtitlesSettingsText.TestSucceeded));
+
+        var localization = LocalizationService.Current;
+        var instructions = localization.Get(OpenSubtitlesSettingsText.Instructions);
+        var text = Assert.Single(host.Window.GetVisualDescendants().OfType<TextBlock>(),
+            candidate => candidate.Text == instructions);
+        Assert.True(text.IsEffectivelyVisible);
+        Assert.Equal(4, instructions.Split('\n').Length);
+
+        var link = Assert.Single(host.Window.GetVisualDescendants().OfType<HyperlinkButton>());
+        Assert.True(link.IsEffectivelyVisible);
+        Assert.True(link.Focusable);
+        Assert.Equal(localization.Get(OpenSubtitlesSettingsText.ApiConsumers), link.Content);
+        Assert.Equal(link.Content, Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(link).GetName());
+        Assert.Equal(new Uri("https://www.opensubtitles.com/en/consumers"), link.NavigateUri);
+    }
+
+    [AvaloniaFact]
     public void TestUsesTheEnteredKeyAndShowsASpinnerUntilTheResultDialogAppears()
     {
         var completion = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -135,11 +155,13 @@ public sealed class OpenSubtitlesOptionsTests
 
     private sealed class PageHost(Window window, Button button, TextBox keyBox) : IDisposable
     {
+        public Window Window { get; } = window;
+
         public Button Button { get; } = button;
 
         public TextBox KeyBox { get; } = keyBox;
 
-        public void Dispose() => window.Close();
+        public void Dispose() => Window.Close();
     }
 
     private static void PumpUntil(Func<bool> condition, string message)

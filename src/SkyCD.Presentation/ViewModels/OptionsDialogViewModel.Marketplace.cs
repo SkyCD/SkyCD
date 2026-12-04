@@ -603,7 +603,11 @@ public partial class OptionsDialogViewModel
 
     partial void OnIsMarketplaceBrowseSelectedChanged(bool value) => NotifyMarketplaceVisibilityChanged();
 
-    partial void OnIsMarketplaceLoadingChanged(bool value) => NotifyMarketplacePaneStateChanged();
+    partial void OnIsMarketplaceLoadingChanged(bool value)
+    {
+        OnPropertyChanged(nameof(MarketplacePluginsHeader));
+        NotifyMarketplacePaneStateChanged();
+    }
 
     partial void OnMarketplaceStatusMessageChanged(string value) =>
         OnPropertyChanged(nameof(ShowMarketplaceStatusMessage));

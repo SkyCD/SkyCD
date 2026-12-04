@@ -30,13 +30,16 @@ public partial class OptionsDialogViewModel
 
     [ObservableProperty] private string pluginPathHint = string.Empty;
 
-    /// <summary>True while a discovery pass runs; the folder field shows the localized busy state.</summary>
+    /// <summary>True while a discovery pass runs; the folder field and the installed list show the busy state.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowPluginScanCount))]
+    [NotifyPropertyChangedFor(nameof(InstalledPluginsHeader))]
+    [NotifyPropertyChangedFor(nameof(ShowInstalledPluginsEmptyState))]
     private bool isPluginPathScanning;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowPluginScanCount))]
+    [NotifyPropertyChangedFor(nameof(ShowInstalledPluginsEmptyState))]
     private bool pluginScanFailed;
 
     public bool ShowPluginScanCount => !IsPluginPathScanning && !PluginScanFailed;

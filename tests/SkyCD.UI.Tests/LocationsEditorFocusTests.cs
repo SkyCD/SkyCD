@@ -14,11 +14,13 @@ using Avalonia.VisualTree;
 using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
+using SkyCD.Plugin.Feature.Locations.Exceptions;
 using SkyCD.Plugin.Feature.Locations.Models;
 using SkyCD.Plugin.Feature.Locations.Views;
 using SkyCD.Presentation.Catalog;
 using SkyCD.TestSupport;
 using SkyCD.UI.Configuration;
+using SkyCD.UI.Localization;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -90,11 +92,12 @@ public sealed class LocationsEditorFocusTests
             ? new LocationGeography("Vilnius", 54.6872, 25.2797)
             : new LocationGeography("Vilnius", null, null);
         LocationGeography? saved = null;
+        // Stubbed so the editor never depends on the address service being reachable to save.
         var dialog = new LocationEditorWindow("Archive", original, (_, details) =>
         {
             saved = details;
             return null;
-        }, () => mapAvailable ? LoadWorldMap() : null);
+        }, () => mapAvailable ? LoadWorldMap() : null, (_, _, _, _) => Task.FromResult<LocationSearchResult[]>([]));
 
         try
         {
@@ -128,11 +131,13 @@ public sealed class LocationsEditorFocusTests
             Unit = "B2"
         };
         LocationGeography? saved = null;
+        // A result that matches the stored address: the pin the user drags has to outrank it.
+        var storedAddress = new[] { new LocationSearchResult("GB", "Oxford", "High Street 1", 51.7543, -1.2574) };
         var dialog = new LocationEditorWindow("Archive", original, (_, details) =>
         {
             saved = details;
             return null;
-        }, LoadWorldMap);
+        }, LoadWorldMap, (_, _, _, _) => Task.FromResult(storedAddress));
         dialog.Show();
         try
         {
@@ -255,6 +260,150 @@ public sealed class LocationsEditorFocusTests
             dialog.Close();
         }
     }
+
+    [AvaloniaTheory]
+    [InlineData("Geležinio Vilko gatvė 14", "Geležinio Vilko g. 14")]
+    [InlineData("Geležinio Vilko g. 14", "Geležinio Vilko gatvės 14")]
+    [InlineData("Geležinio Vilko 14", "Geležinio Vilko g. 14")]
+    [InlineData("Gedimino prospektas 9", "Gedimino pr. 9")]
+    public async Task MatchesAStreetAddressWhoseTypeTheProviderSpellsDifferently(string typed, string returned)
+    {
+        var (dialog, answered, asked) = GeographicEditor(() =>
+            [new LocationSearchResult("LT", "Vilnius", returned, 54.684922, 25.2600448)]);
+        dialog.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            dialog.FindControl<TextBox>("AddressInput")!.Text = typed;
+            await answered;
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(typed, asked[0]);
+            Assert.Equal("Vilnius", asked[1]);
+            Assert.Equal("LT", asked[2]);
+            Assert.False(dialog.FindControl<Border>("AddressWarningCallout")!.IsVisible);
+            Assert.True(dialog.FindControl<Control>("MapMarker")!.IsVisible);
+            var latitude = dialog.FindControl<TextBox>("LatitudeInput")!;
+            var longitude = dialog.FindControl<TextBox>("LongitudeInput")!;
+            Assert.Equal(54.684922, double.Parse(latitude.Text!, CultureInfo.CurrentCulture), 6);
+            Assert.Equal(25.2600448, double.Parse(longitude.Text!, CultureInfo.CurrentCulture), 6);
+        }
+        finally
+        {
+            dialog.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task OffersTheStreetAndAsksForTheBuildingWhenNoHouseNumberIsMapped()
+    {
+        var (dialog, answered, _) = GeographicEditor(() =>
+            [new LocationSearchResult("LT", "Vilnius", "Gedimino pr.", 54.6870, 25.2850)]);
+        dialog.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            dialog.FindControl<TextBox>("AddressInput")!.Text = "Gedimino pr. 9";
+            await answered;
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(dialog.FindControl<Border>("AddressWarningCallout")!.IsVisible);
+            Assert.Equal(Translate(LocationsKeys.SearchStreetOnly),
+                dialog.FindControl<TextBlock>("AddressWarning")!.Text);
+            Assert.True(dialog.FindControl<Control>("MapMarker")!.IsVisible);
+        }
+        finally
+        {
+            dialog.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TellsALookupThatFailedApartFromAnAddressThatIsNotFound(bool serviceFailed)
+    {
+        var (dialog, answered, _) = GeographicEditor(() =>
+        {
+            if (serviceFailed)
+            {
+                throw LocationLookupUnavailableException.ForStatus(429);
+            }
+
+            return [];
+        });
+        dialog.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            dialog.FindControl<TextBox>("AddressInput")!.Text = "Nežinoma g. 7";
+            await answered;
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(dialog.FindControl<Border>("AddressWarningCallout")!.IsVisible);
+            Assert.Equal(
+                Translate(serviceFailed ? LocationsKeys.SearchUnavailable : LocationsKeys.SearchNoMatches),
+                dialog.FindControl<TextBlock>("AddressWarning")!.Text);
+            Assert.NotEqual(Translate(LocationsKeys.SearchUnavailable), Translate(LocationsKeys.SearchNoMatches));
+            Assert.False(dialog.FindControl<Control>("MapMarker")!.IsVisible);
+        }
+        finally
+        {
+            dialog.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task CoordinatesTypedByHandOutrankAnAddressThatMatches()
+    {
+        var (dialog, answered, _) = GeographicEditor(() =>
+            [new LocationSearchResult("LT", "Vilnius", "Geležinio Vilko g. 14", 54.684922, 25.2600448)]);
+        dialog.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            dialog.FindControl<TextBox>("AddressInput")!.Text = "Geležinio Vilko g. 14";
+            var latitude = dialog.FindControl<TextBox>("LatitudeInput")!;
+            var longitude = dialog.FindControl<TextBox>("LongitudeInput")!;
+            latitude.Text = "54.9000";
+            longitude.Text = "23.9000";
+            await answered;
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal("54.9000", latitude.Text);
+            Assert.Equal("23.9000", longitude.Text);
+            Assert.False(dialog.FindControl<Border>("AddressWarningCallout")!.IsVisible);
+        }
+        finally
+        {
+            dialog.Close();
+        }
+    }
+
+    /// <summary>
+    /// Opens the editor on a Lithuanian geographic location with the address lookup replaced, so a test can answer
+    /// with the spelling the provider really returns. The array is the query the editor sent, in order.
+    /// </summary>
+    private static (LocationEditorWindow Dialog, Task Answered, string[] Asked) GeographicEditor(
+        Func<LocationSearchResult[]> results)
+    {
+        var answered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var asked = new string[3];
+        var dialog = new LocationEditorWindow("Depot",
+            new LocationGeography(null, null, null) { CountryCode = "LT", City = "Vilnius" },
+            null, LoadWorldMap,
+            (address, city, country, _) =>
+            {
+                asked[0] = address;
+                asked[1] = city;
+                asked[2] = country;
+                answered.TrySetResult();
+                return Task.FromResult(results());
+            });
+        return (dialog, answered.Task, asked);
+    }
+
+    private static string Translate(string key) => LocalizationService.Current.Get(key);
 
     [AvaloniaFact]
     public void InvalidNameAndCoordinatesShowFieldCalloutsUntilCorrected()

@@ -1,6 +1,7 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:converters="clr-namespace:SkyCD.App.Converters"
+        xmlns:views="using:SkyCD.App.Views"
         xmlns:conv="clr-namespace:Avalonia.Controls.Converters;assembly=Avalonia.Controls"
         xmlns:system="clr-namespace:System;assembly=System.Runtime">
 
@@ -20,6 +21,7 @@
         <ControlTheme x:Key="AppMenuItemTheme"
                       TargetType="MenuItem"
                       BasedOn="{StaticResource {x:Type MenuItem}}">
+            <Setter Property="views:CommandStatusHint.Enabled" Value="True" />
             <Setter Property="Padding" Value="{DynamicResource SkyMenuItemPadding}" />
             <Setter Property="MinHeight" Value="{DynamicResource SkyMenuItemMinHeight}" />
             <Setter Property="Header"

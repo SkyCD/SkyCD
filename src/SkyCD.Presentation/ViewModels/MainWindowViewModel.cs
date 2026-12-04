@@ -1719,6 +1719,37 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private static readonly TimeSpan TransientStatusDuration = TimeSpan.FromSeconds(4);
     private IDisposable? transientStatusTimer;
     private string statusText = DefaultStatusText;
+    private object? commandHintOwner;
+    private string? commandHint;
+
+    public string DisplayStatusText => commandHint ?? StatusText;
+
+    public void ShowCommandHint(object owner, string description)
+    {
+        if (isDisposed || IsProgressVisible || pluginCommandCancellation is not null)
+        {
+            return;
+        }
+
+        commandHintOwner = owner;
+        commandHint = description;
+        OnPropertyChanged(nameof(DisplayStatusText));
+    }
+
+    public void ClearCommandHint(object owner)
+    {
+        if (ReferenceEquals(commandHintOwner, owner))
+        {
+            ResetCommandHint();
+            OnPropertyChanged(nameof(DisplayStatusText));
+        }
+    }
+
+    private void ResetCommandHint()
+    {
+        commandHintOwner = null;
+        commandHint = null;
+    }
 
     public string StatusText
     {
@@ -1726,7 +1757,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         set
         {
             StopTransientStatusTimer();
-            SetProperty(ref statusText, value);
+            PublishStatusText(value);
         }
     }
 
@@ -1738,8 +1769,20 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         StopTransientStatusTimer();
-        transientStatusTimer = DispatcherTimer.RunOnce(() => StatusText = DefaultStatusText, TransientStatusDuration);
-        SetProperty(ref statusText, message, nameof(StatusText));
+        transientStatusTimer = DispatcherTimer.RunOnce(() =>
+        {
+            StopTransientStatusTimer();
+            SetProperty(ref statusText, DefaultStatusText, nameof(StatusText));
+            OnPropertyChanged(nameof(DisplayStatusText));
+        }, TransientStatusDuration);
+        PublishStatusText(message);
+    }
+
+    private void PublishStatusText(string value)
+    {
+        ResetCommandHint();
+        SetProperty(ref statusText, value, nameof(StatusText));
+        OnPropertyChanged(nameof(DisplayStatusText));
     }
 
     private void StopTransientStatusTimer()
@@ -4948,6 +4991,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     partial void OnIsProgressVisibleChanged(bool value)
     {
+        if (value && commandHintOwner is { } owner)
+        {
+            ClearCommandHint(owner);
+        }
+
         if (value && transientStatusTimer is not null)
         {
             StatusText = DefaultStatusText;
@@ -5237,7 +5285,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Redo), HotKey = redoGesture, InputGesture = redoGesture, Command = RedoCommand },
                     Separator(),
                     new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Add), HotKey = "F2", InputGesture = "F2", Command = AddItemCommand },
-                    new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Delete), HotKey = "Delete", InputGesture = "Delete", Command = DeleteItemCommand },
+                    new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Delete), InputGesture = "Delete", Command = DeleteItemCommand },
                     new MainMenuItemViewModel
                     {
                         Key = "edit_status",
@@ -5330,6 +5378,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 Key = FilePluginMenuKey(commandId),
                 Header = contribution.Title,
+                Description = contribution.Description,
                 Command = new RelayCommand(() => _ = ExecutePluginMenuCommandAsync(commandId)),
                 IsEnabled = CanExecuteFilePluginContribution(contribution)
             });
@@ -5391,6 +5440,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 {
                     Key = contribution.CommandId,
                     Header = contribution.Title,
+                    Description = contribution.Description,
                     Command = new RelayCommand(() => _ = ExecutePluginMenuCommandAsync(contribution.CommandId))
                 });
             }
@@ -5764,7 +5814,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             Separator(),
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Add), HotKey = "F2", InputGesture = "F2", Command = AddItemCommand },
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Rename), Command = RenameItemCommand, CommandParameter = "list" },
-            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Delete), HotKey = "Delete", InputGesture = "Delete", Command = DeleteItemCommand, CommandParameter = "list" },
+            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Delete), InputGesture = "Delete", Command = DeleteItemCommand, CommandParameter = "list" },
             Separator(),
             ..BuildFeatureMenuGroups(),
             Separator(),
@@ -5853,6 +5903,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 Key = commandId,
                 Header = command.Title,
+                Description = command.Description,
                 IsEnabled = CanExecuteFeatureCommand(command),
                 Command = new AsyncRelayCommand(() => ExecuteFeatureEntryCommandAsync(commandId))
             });
@@ -5940,6 +5991,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     {
                         Key = contribution.CommandId,
                         Header = contribution.Title,
+                        Description = contribution.Description,
                         IsEnabled = IsPluginMenuEntryCommandEnabled(contribution.CommandId),
                         Command = new RelayCommand(() => _ = ExecutePluginMenuCommandAsync(contribution.CommandId))
                     })
@@ -6003,7 +6055,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             Separator(),
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Add), HotKey = "F2", InputGesture = "F2", Command = AddItemCommand },
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Rename), Command = RenameItemCommand, CommandParameter = "tree" },
-            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Delete), HotKey = "Delete", InputGesture = "Delete", Command = DeleteItemCommand, CommandParameter = "tree" },
+            new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Delete), InputGesture = "Delete", Command = DeleteItemCommand, CommandParameter = "tree" },
             Separator(),
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Copy), InputGesture = "Ctrl+C", Command = CopyCommand, CommandParameter = "tree" },
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Paste), InputGesture = "Ctrl+V", Command = PasteCommand },

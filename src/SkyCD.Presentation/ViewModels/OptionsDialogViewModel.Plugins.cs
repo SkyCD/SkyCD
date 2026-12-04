@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -32,21 +33,29 @@ public partial class OptionsDialogViewModel
 
     private bool marketplaceHasBrowseItems;
 
+    /// <summary>Holds a section's parenthetical count open while that section is still filling its list.</summary>
+    private const string PendingCount = "…";
+
     public bool ShowInstalledPluginSection => PluginSectionFilter != PluginSectionFilter.Marketplace;
 
     public bool ShowMarketplacePluginSection => PluginSectionFilter != PluginSectionFilter.Installed;
 
     public string InstalledPluginsHeader =>
-        LocalizationService.Current.Format(UiKeys.PluginInstalledSectionHeader, FilteredPlugins.Count);
+        FormatSectionHeader(UiKeys.PluginInstalledSectionHeader, InstalledPluginsCount, IsPluginPathScanning);
 
     public string MarketplacePluginsHeader =>
-        LocalizationService.Current.Format(UiKeys.PluginMarketplaceSectionHeader, FilteredMarketplacePlugins.Count);
+        FormatSectionHeader(UiKeys.PluginMarketplaceSectionHeader, MarketplacePluginsCount, IsMarketplaceLoading);
 
     public int InstalledPluginsCount => FilteredPlugins.Count;
 
     public int MarketplacePluginsCount => FilteredMarketplacePlugins.Count;
 
-    public bool ShowInstalledPluginsEmptyState => FilteredPlugins.Count == 0;
+    /// <summary>
+    /// Suppressed while a scan runs and after one fails: the placeholder blames the filter, which neither
+    /// state has earned yet. Issue #2440.
+    /// </summary>
+    public bool ShowInstalledPluginsEmptyState =>
+        !IsPluginPathScanning && !PluginScanFailed && FilteredPlugins.Count == 0;
 
     public string MarketplaceSectionToggleText =>
         LocalizationService.Current.Get(IsMarketplaceSectionExpanded ? UiKeys.PluginShowLess : UiKeys.PluginShowMore);
@@ -171,12 +180,17 @@ public partial class OptionsDialogViewModel
         OnPropertyChanged(nameof(ShowMarketplacePaneList));
     }
 
+    private static string FormatSectionHeader(string key, int count, bool isPending) =>
+        LocalizationService.Current.Format(
+            key, isPending ? PendingCount : count.ToString(CultureInfo.CurrentCulture));
+
     private void NotifyPluginsPageChanged()
     {
         OnPropertyChanged(nameof(InstalledPluginsHeader));
         OnPropertyChanged(nameof(MarketplacePluginsHeader));
         OnPropertyChanged(nameof(InstalledPluginsCount));
         OnPropertyChanged(nameof(MarketplacePluginsCount));
+        OnPropertyChanged(nameof(ShowInstalledPluginsEmptyState));
         OnPropertyChanged(nameof(ShowMarketplacePaneEmptyState));
         OnPropertyChanged(nameof(ShowMarketplacePaneFilterEmptyState));
         OnPropertyChanged(nameof(ShowMarketplacePaneList));

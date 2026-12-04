@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -40,8 +39,7 @@ public sealed partial class LocationsManagerViewModel : ObservableObject
 
     public bool HasError => !string.IsNullOrEmpty(ErrorText);
 
-    /// <summary>Raised when the merge action runs; the view answers by showing the destination picker.</summary>
-    public event EventHandler? MergeLocationsRequested;
+    /// <summary>Raised when Add or a row's Edit action runs; the view answers with the location editor.</summary>
     internal event Action<LocationRow?>? LocationEditorRequested;
 
     partial void OnIsCatalogOpenChanged(bool value)
@@ -54,33 +52,33 @@ public sealed partial class LocationsManagerViewModel : ObservableObject
 
     partial void OnErrorTextChanged(string value) => OnPropertyChanged(nameof(HasError));
 
-    partial void OnSelectedLocationChanged(LocationRow? value) => NotifyCommands();
-
     [RelayCommand(CanExecute = nameof(CanAddLocation))]
     private void AddLocation() => LocationEditorRequested?.Invoke(null);
 
     private bool CanAddLocation() => IsCatalogOpen;
 
-    [RelayCommand(CanExecute = nameof(CanDeleteLocation))]
-    private void EditLocation() => LocationEditorRequested?.Invoke(SelectedLocation);
+    [RelayCommand(CanExecute = nameof(CanEditLocation))]
+    private void EditLocation(LocationRow row) => LocationEditorRequested?.Invoke(row);
+
+    private bool CanEditLocation(LocationRow row) => IsCatalogOpen && Locations.Contains(row);
 
     [RelayCommand(CanExecute = nameof(CanDeleteLocation))]
-    private void DeleteLocation()
+    private void DeleteLocation(LocationRow row)
     {
         ErrorText = string.Empty;
-        if (SelectedLocation is not { } selected)
+        if (!Locations.Contains(row))
         {
             return;
         }
 
-        var usageCount = selected.UsageCount;
+        var usageCount = row.UsageCount;
         try
         {
-            api.DeleteLocation(selected.Id);
+            api.DeleteLocation(row.Id);
             Reload();
             StatusText = usageCount > 0
-                ? LocalizationService.Current.Format(LocationsKeys.LocationDeletedInUse, selected.Name, usageCount)
-                : LocalizationService.Current.Format(LocationsKeys.LocationDeleted, selected.Name);
+                ? LocalizationService.Current.Format(LocationsKeys.LocationDeletedInUse, row.Name, usageCount)
+                : LocalizationService.Current.Format(LocationsKeys.LocationDeleted, row.Name);
             onChanged?.Invoke();
         }
         catch (LocationApiException exception)
@@ -89,12 +87,7 @@ public sealed partial class LocationsManagerViewModel : ObservableObject
         }
     }
 
-    private bool CanDeleteLocation() => SelectedLocation is not null;
-
-    [RelayCommand(CanExecute = nameof(CanMergeLocations))]
-    private void MergeLocations() => MergeLocationsRequested?.Invoke(this, EventArgs.Empty);
-
-    private bool CanMergeLocations() => SelectedLocation is not null && Locations.Count > 1;
+    private bool CanDeleteLocation(LocationRow row) => IsCatalogOpen && Locations.Contains(row);
 
     internal LocationGeography? GetGeography(LocationRow? row) =>
         row is null ? null : (api as ILocationGeographyApi)?.GetGeography(row.Id);
@@ -151,34 +144,6 @@ public sealed partial class LocationsManagerViewModel : ObservableObject
         }
     }
 
-    /// <summary>Rows the merge dialog may offer as a destination.</summary>
-    public IReadOnlyList<LocationRow> GetMergeDestinations(LocationRow source) =>
-        Locations.Where(location => !string.Equals(location.Id, source.Id, StringComparison.Ordinal)).ToArray();
-
-    /// <summary>Merges the source into the destination chosen in the merge dialog.</summary>
-    public void ConfirmMergeLocations(LocationRow source, LocationRow target)
-    {
-        ErrorText = string.Empty;
-        if (string.Equals(source.Id, target.Id, StringComparison.Ordinal) ||
-            !Locations.Contains(source) ||
-            !Locations.Contains(target))
-        {
-            return;
-        }
-
-        try
-        {
-            api.MergeLocations(source.Id, target.Id);
-            Reload(target.Id);
-            StatusText = LocalizationService.Current.Format(LocationsKeys.LocationMerged, source.Name, target.Name);
-            onChanged?.Invoke();
-        }
-        catch (LocationApiException exception)
-        {
-            ErrorText = Describe(exception);
-        }
-    }
-
     internal string? ApplyPreparedLocationEdits(Action apply)
     {
         try
@@ -222,7 +187,6 @@ public sealed partial class LocationsManagerViewModel : ObservableObject
         AddLocationCommand.NotifyCanExecuteChanged();
         EditLocationCommand.NotifyCanExecuteChanged();
         DeleteLocationCommand.NotifyCanExecuteChanged();
-        MergeLocationsCommand.NotifyCanExecuteChanged();
     }
 
     private static string Describe(LocationApiException exception) => exception switch

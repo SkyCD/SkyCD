@@ -41,6 +41,22 @@ namespace SkyCD.UI.Tests;
 
 public sealed class SplitWindowTests
 {
+    private static void AssertStepArtwork(SplitEditor editor, string expectedName)
+    {
+        editor.UpdateLayout();
+        var column = editor.FindControl<Grid>("BrandColumn")!;
+        var navigation = editor.FindControl<Border>("NavigationBar")!;
+        var artwork = Assert.Single(column.GetVisualDescendants().OfType<Image>(), image => image.IsEffectivelyVisible);
+
+        Assert.Equal(expectedName, artwork.Name);
+        Assert.NotNull(artwork.Source);
+        Assert.Equal(AccessibilityView.Raw, AutomationProperties.GetAccessibilityView(artwork));
+        Assert.False(artwork.IsHitTestVisible);
+        var bottom = column.TranslatePoint(new Point(0, column.Bounds.Height), editor)!.Value.Y;
+        var separator = navigation.TranslatePoint(default, editor)!.Value.Y;
+        Assert.Equal(separator, bottom, 1);
+    }
+
     [AvaloniaTheory]
     [InlineData("en", "Bytes")]
     [InlineData("lt", "Baitai")]
@@ -311,7 +327,8 @@ public sealed class SplitWindowTests
 
             Assert.Equal(scaling, window.RenderScaling);
             var branding = editor.FindControl<Grid>("BrandColumn")!;
-            Assert.True(branding.Bounds.Width > 0);
+            Assert.Equal(136, branding.Bounds.Width);
+            AssertStepArtwork(editor, "WelcomeArt");
             var cancel = Assert.Single(editor.GetVisualDescendants().OfType<Button>(), button =>
                 button.IsCancel && button.IsEffectivelyVisible);
             var firstCancelPosition = cancel.TranslatePoint(default, window);
@@ -328,6 +345,7 @@ public sealed class SplitWindowTests
             Assert.True(firstAction.Focus());
             PressEnter(window);
             Assert.True(viewModel.IsLimitsStep);
+            AssertStepArtwork(editor, "LimitsArt");
             var entries = editor.FindControl<TextBox>("EntriesInput")!;
             var format = editor.FindControl<ComboBox>("FormatPicker")!;
             var size = Assert.Single(editor.GetVisualDescendants().OfType<TextBox>(), control =>
@@ -353,6 +371,7 @@ public sealed class SplitWindowTests
             var error = Assert.Single(editor.GetVisualDescendants().OfType<TextBlock>(), control =>
                 control.IsEffectivelyVisible && control.Text == viewModel.ErrorText);
             Assert.Equal(AutomationLiveSetting.Assertive, AutomationProperties.GetLiveSetting(error));
+            AssertStepArtwork(editor, "LimitsArt");
 
             entries.Text = "5";
             Assert.Empty(viewModel.ErrorText);
@@ -371,6 +390,7 @@ public sealed class SplitWindowTests
             PressEnter(window);
             Dispatcher.UIThread.RunJobs();
             Assert.True(viewModel.IsOutputStep);
+            AssertStepArtwork(editor, "OutputArt");
             Assert.Same(format, window.FocusManager?.GetFocusedElement());
             Assert.Equal(firstCancelPosition, cancel.TranslatePoint(default, window));
             var visibleActions = editor.GetVisualDescendants().OfType<Button>()
@@ -1294,6 +1314,7 @@ public sealed class SplitWindowTests
 
                 var bar = Assert.Single(editor.GetVisualDescendants().OfType<ProgressBar>());
                 Assert.True(bar.IsEffectivelyVisible);
+                AssertStepArtwork(editor, "ProgressArt");
                 Assert.False(bar.IsIndeterminate);
                 Assert.Equal(0, bar.Value);
                 var status = Assert.Single(editor.GetVisualDescendants().OfType<TextBlock>(),
@@ -1333,6 +1354,7 @@ public sealed class SplitWindowTests
 
             Assert.True(window.IsVisible);
             Assert.True(viewModel.IsSummaryStep);
+            AssertStepArtwork(editor, "SummaryArt");
             Assert.Contains("success", counts.Classes);
             Assert.Contains(counts.GetVisualDescendants().OfType<TextBlock>(), block =>
                 block.IsEffectivelyVisible && block.Text == localization.Format(SplitKeys.GeneratedCount, 1));
@@ -1430,6 +1452,59 @@ public sealed class SplitWindowTests
         }
         finally
         {
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task HostWindowDisablesMinimizeFromWelcomeThroughTheResultsStep()
+    {
+        const string localizationNamespace = "plugins.SkyCD.Plugin.Feature.Split";
+        using var workspace = new TestWorkspace();
+        var viewModel = new SplitDialogViewModel("catalog", 12, workspace.Root,
+            [new SplitFormatOption("json", "JSON", "json", [".json"])], "json",
+            (_, _, _) => Task.FromResult(new SplitResult([], 0)));
+        var editor = new SplitEditor { DataContext = viewModel };
+        var attached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        editor.AttachedToVisualTree += (_, _) => attached.TrySetResult();
+        var owner = new Window();
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        localization.Register(localizationNamespace, new SplitPlugin());
+        owner.Show();
+        try
+        {
+            localization.SetCulture(CultureInfo.GetCultureInfo("en"));
+            var host = new AvaloniaHostDialogApi(() => owner);
+            var showing = host.ShowAsync(new HostWindowRequest("Split", 480, 340, () => editor));
+            await attached.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var window = Assert.IsType<Window>(TopLevel.GetTopLevel(editor));
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(viewModel.IsWelcomeStep);
+            Assert.False(window.CanMinimize);
+            Assert.False(window.CanResize);
+
+            viewModel.NextCommand.Execute(null);
+            viewModel.NextCommand.Execute(null);
+            await viewModel.SplitCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(5));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(viewModel.IsSummaryStep);
+            Assert.Same(window, TopLevel.GetTopLevel(editor));
+            Assert.False(window.CanMinimize);
+            Assert.False(window.CanResize);
+
+            var dismiss = editor.FindControl<Button>("DismissButton")!;
+            Assert.True(dismiss.IsDefault);
+            Assert.True(dismiss.IsCancel);
+            Assert.True(dismiss.Focus());
+            PressEnter(window);
+            await showing.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        finally
+        {
+            localization.SetCulture(previousCulture);
+            localization.Unregister(localizationNamespace);
             owner.Close();
         }
     }

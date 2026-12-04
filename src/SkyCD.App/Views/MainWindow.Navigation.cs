@@ -413,22 +413,19 @@ public partial class MainWindow
 
             if (e.Key == Key.Delete && e.KeyModifiers == KeyModifiers.None)
             {
-                var focused = window.GetFocusedElement();
-                if (focused is TextBox || FindAncestor<TextBox>(focused as Visual) is not null ||
-                    e.Source is TextBox || FindAncestor<TextBox>(e.Source as Visual) is not null)
+                var focused = window.GetFocusedElement() ?? e.Source as IInputElement;
+                if (FindAncestor<TextBox>(focused as Visual) is not null ||
+                    FindAncestor<TextBox>(e.Source as Visual) is not null ||
+                    window.subscribedViewModel is not { } viewModel ||
+                    window.GetPaneFromFocusedElement(focused) is not { } pane)
                 {
                     return;
                 }
 
-                if (window.subscribedViewModel is not null)
+                e.Handled = true;
+                if (viewModel.DeleteItemCommand.CanExecute(pane))
                 {
-                    window.UpdateActivePaneFromFocusedElement(focused);
-
-                    if (window.subscribedViewModel.DeleteItemCommand.CanExecute(null))
-                    {
-                        window.subscribedViewModel.DeleteItemCommand.Execute(null);
-                        e.Handled = true;
-                    }
+                    viewModel.DeleteItemCommand.Execute(pane);
                 }
             }
             else if ((e.Key == Key.Back || e.Key == Key.BrowserBack) && e.KeyModifiers == KeyModifiers.None)
