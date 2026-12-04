@@ -13,10 +13,14 @@ $hostFilters = @{
     'SkyCD.Plugin.Sample.Modal' = 'SampleModalPluginTests'
     'SkyCD.Plugin.Feature.WebBrowser' = 'WebBrowserMenuPluginTests'
     'SkyCD.Plugin.FileFormat.Access.Export' = 'AccessListExportTests|FullyQualifiedName~ExportFormatTests'
+    'SkyCD.Plugin.FileFormat.Csv.Export' = 'ExportFormatTests|FullyQualifiedName~CsvContentsStateRoundTripTests'
     'SkyCD.Plugin.FileFormat.Html.Export' = 'HtmlCatalogExportPluginTests'
+    'SkyCD.Plugin.FileFormat.Json.Export' = 'ExportFormatTests|FullyQualifiedName~FileFormatCompatibilityTests|FullyQualifiedName~NativeJson'
     'SkyCD.Plugin.FileFormat.Markdown.Export' = 'MarkdownCatalogExportPluginTests'
     'SkyCD.Plugin.FileFormat.PlainText.Export' = 'PlainTextListExportTests'
+    'SkyCD.Plugin.FileFormat.Toml.Export' = 'ExportFormatTests'
     'SkyCD.Plugin.FileFormat.Xml.Export' = 'XmlExportTests'
+    'SkyCD.Plugin.FileFormat.Yaml.Export' = 'ExportFormatTests'
     'SkyCD.Plugin.InternetSource.Ftp' = 'FtpCatalogTransportTests|FullyQualifiedName~FtpsCatalogTransportTests|FullyQualifiedName~FtpTraversalResilienceTests|FullyQualifiedName~FtpRemoteListingMapperTests|FullyQualifiedName~SftpCatalogProviderTests|FullyQualifiedName~SftpCatalogTransportTests|FullyQualifiedName~SftpHostKeyStoreTests|FullyQualifiedName~RemoteCatalogProviderTests'
     'SkyCD.Plugin.InternetSource.Smb' = 'RemoteCatalogProviderTests'
     'SkyCD.Plugin.InternetSource.WebDav' = 'WebDavCatalogTransportTests|FullyQualifiedName~WebDavRemoteListingMapperTests|FullyQualifiedName~RemoteCatalogProviderTests'
@@ -33,7 +37,14 @@ $testProjects = [ordered]@{
 }
 if ($pluginId.StartsWith('SkyCD.Plugin.FileFormat.')) {
     $testProjects.Clear()
-    $testProject = if ($pluginId -eq 'SkyCD.Plugin.FileFormat.Access.Export') { 'SkyCD.App.Tests' } else { "$pluginId.Tests" }
+    $appTestPlugins = @(
+        'SkyCD.Plugin.FileFormat.Access.Export'
+        'SkyCD.Plugin.FileFormat.Csv.Export'
+        'SkyCD.Plugin.FileFormat.Json.Export'
+        'SkyCD.Plugin.FileFormat.Toml.Export'
+        'SkyCD.Plugin.FileFormat.Yaml.Export'
+    )
+    $testProject = if ($pluginId -in $appTestPlugins) { 'SkyCD.App.Tests' } else { "$pluginId.Tests" }
     $testProjects[$testProject] = $hostFilters[$pluginId]
 }
 if ($pluginId -eq 'SkyCD.Plugin.Sample.Config') {

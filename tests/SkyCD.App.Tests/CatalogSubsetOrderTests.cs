@@ -6,7 +6,6 @@ using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.FileFormat.Toml.Export;
-using SkyCD.Plugin.FileFormat.XmlCatalog.Export;
 using SkyCD.Plugin.FileFormat.Yaml.Export;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.FileFormats;
@@ -18,7 +17,6 @@ namespace SkyCD.App.Tests;
 public sealed class CatalogSubsetOrderTests
 {
     [Theory]
-    [InlineData("skycd-xml", ".xml", "2", "10")]
     [InlineData("skycd-toml", ".toml", "10", "2")]
     [InlineData("skycd-yaml", ".yaml", "10", "2")]
     public async Task ExportKeepsCanonicalOrderAndCatalogSplitOmitsExportFormats(
@@ -33,7 +31,6 @@ public sealed class CatalogSubsetOrderTests
         ];
         IFileFormatPluginCapability plugin = formatId switch
         {
-            "skycd-xml" => new XmlCatalogPlugin(),
             "skycd-toml" => new TomlCatalogPlugin(),
             _ => new YamlCatalogPlugin()
         };

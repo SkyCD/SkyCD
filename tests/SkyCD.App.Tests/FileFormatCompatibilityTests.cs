@@ -173,7 +173,6 @@ public sealed class FileFormatCompatibilityTests
     [InlineData("skycd-md", "catalog.md")]
     [InlineData("skycd-json", "catalog.json")]
     [InlineData("skycd-toml", "catalog.toml")]
-    [InlineData("skycd-xml", "catalog.xml")]
     [InlineData("skycd-yaml", "catalog.yaml")]
     [InlineData("skycd-yaml", "catalog.yml")]
     public async Task ExportOnlyFormats_StillExportAndRejectReading(string format, string name)
@@ -265,7 +264,6 @@ public sealed class FileFormatCompatibilityTests
         new SkyCD.Plugin.FileFormat.Csv.Export.CsvCatalogPlugin(),
         new SkyCD.Plugin.FileFormat.WinCatalog.Csv.WinCatalogCsvPlugin(),
         new SkyCD.Plugin.FileFormat.Katalog.CsvIdx.KatalogCsvIdxPlugin(),
-        new SkyCD.Plugin.FileFormat.XmlCatalog.Export.XmlCatalogPlugin(),
         new SkyCD.Plugin.FileFormat.Yaml.Export.YamlCatalogPlugin(),
         new SkyCD.Plugin.FileFormat.Toml.Export.TomlCatalogPlugin(),
         new SkyCD.Plugin.FileFormat.Playlist.M3u.M3uCatalogPlugin(),

@@ -4,8 +4,7 @@ Export-only capabilities in [SkyCD.Plugin.FileFormat.Xml.Export](https://github.
 catalog selection or result set as UTF-8 XML 1.0. They never read:
 `ReadAsync` reports write-only. Routing uses the explicit format ids
 (for example `convert --format skycd-xml-catalog`); the `.xml` extension is
-shared with the `skycd-xml` round-trip format, which keeps its own
-`urn:skycd:catalog` schema.
+used by both profiles.
 
 ## Request
 

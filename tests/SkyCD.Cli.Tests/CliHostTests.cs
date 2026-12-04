@@ -674,7 +674,6 @@ public sealed class CliHostTests
     [Theory]
     [InlineData("skycd-toml", "catalog.toml", "[[nodes]]\nnodeId = \"track-a\"")]
     [InlineData("skycd-yaml", "catalog.yaml", "kind: file")]
-    [InlineData("skycd-xml", "catalog.xml", "name=\"A.mp3\"")]
     public async Task Convert_Ascd_ToStructuredExports_WritesRows(
         string formatId, string fileName, string expectedMarker)
     {
