@@ -36,9 +36,15 @@ public partial class OptionsDialogViewModel
     /// <summary>Holds a section's parenthetical count open while that section is still filling its list.</summary>
     private const string PendingCount = "…";
 
-    public bool ShowInstalledPluginSection => PluginSectionFilter != PluginSectionFilter.Marketplace;
+    /// <summary>
+    /// Issue #2493: a running scan owns the list area, so both section headers and their lists stay
+    /// hidden until the pass settles instead of framing the spinner with empty sections.
+    /// </summary>
+    public bool ShowInstalledPluginSection =>
+        PluginSectionFilter != PluginSectionFilter.Marketplace && !IsPluginPathScanning;
 
-    public bool ShowMarketplacePluginSection => PluginSectionFilter != PluginSectionFilter.Installed;
+    public bool ShowMarketplacePluginSection =>
+        PluginSectionFilter != PluginSectionFilter.Installed && !IsPluginPathScanning;
 
     public string InstalledPluginsHeader =>
         FormatSectionHeader(UiKeys.PluginInstalledSectionHeader, InstalledPluginsCount, IsPluginPathScanning);

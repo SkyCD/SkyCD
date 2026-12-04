@@ -184,6 +184,8 @@ public sealed class OptionsPluginsPageTests
 
         Assert.True(vm.IsPluginPathScanning);
         Assert.False(vm.ShowInstalledPluginsEmptyState);
+        Assert.False(vm.ShowInstalledPluginSection);
+        Assert.False(vm.ShowMarketplacePluginSection);
         Assert.Contains("…", vm.InstalledPluginsHeader);
         Assert.DoesNotContain("0", vm.InstalledPluginsHeader);
 
@@ -191,10 +193,14 @@ public sealed class OptionsPluginsPageTests
         await scan;
 
         Assert.False(vm.IsPluginPathScanning);
+        Assert.True(vm.ShowInstalledPluginSection);
+        Assert.True(vm.ShowMarketplacePluginSection);
         Assert.Contains("1", vm.InstalledPluginsHeader);
         Assert.DoesNotContain("…", vm.InstalledPluginsHeader);
         Assert.Contains(nameof(vm.InstalledPluginsHeader), raised);
         Assert.Contains(nameof(vm.ShowInstalledPluginsEmptyState), raised);
+        Assert.Contains(nameof(vm.ShowInstalledPluginSection), raised);
+        Assert.Contains(nameof(vm.ShowMarketplacePluginSection), raised);
     }
 
     [Fact]
