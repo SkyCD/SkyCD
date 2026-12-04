@@ -11,6 +11,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Mapsui.Extensions;
 using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
@@ -117,6 +118,37 @@ public sealed class LocationsEditorFocusTests
         finally
         {
             owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void EmptyGeographicLocationShowsTheWholeWorldWithoutAMarker()
+    {
+        var dialog = new LocationEditorWindow("Archive", new LocationGeography(null, null, null), null, LoadWorldMap);
+        dialog.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var map = dialog.FindControl<Mapsui.UI.Avalonia.MapControl>("LocationMap")!;
+            var raster = Assert.IsType<Mapsui.Layers.RasterFeature>(Assert.Single(
+                Assert.IsType<Mapsui.Layers.MemoryLayer>(
+                    Assert.Single(map.Map.Layers, layer => layer is Mapsui.Layers.MemoryLayer)).Features));
+            Assert.Equal(-20037508.342789244, raster.Extent!.MinX, 3);
+            Assert.Equal(20037508.342789244, raster.Extent.MaxY, 3);
+            Assert.NotEmpty(raster.Raster!.Data);
+            Assert.False(dialog.FindControl<Control>("MapMarker")!.IsVisible);
+
+            var viewport = map.Map.Navigator.Viewport;
+            var (left, top) = viewport.WorldToScreenXY(raster.Extent.MinX, raster.Extent.MaxY);
+            var (right, bottom) = viewport.WorldToScreenXY(raster.Extent.MaxX, raster.Extent.MinY);
+            Assert.InRange(left, -1, viewport.Width + 1);
+            Assert.InRange(top, -1, viewport.Height + 1);
+            Assert.InRange(right, -1, viewport.Width + 1);
+            Assert.InRange(bottom, -1, viewport.Height + 1);
+        }
+        finally
+        {
+            dialog.Close();
         }
     }
 

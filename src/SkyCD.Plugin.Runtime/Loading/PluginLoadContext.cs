@@ -39,6 +39,11 @@ public sealed class PluginLoadContext : AssemblyLoadContext
         "Avalonia.Controls",
         "Avalonia.Markup",
         "Avalonia.Markup.Xaml",
+        // Mapsui leases the host renderer through Avalonia.Skia's ISkiaSharpApiLeaseFeature. A second
+        // copy would define a different feature type, so TryGetFeature returns null and the map stays blank.
+        "Avalonia.Skia",
+        "SkiaSharp",
+        "HarfBuzzSharp",
         // Icon controls are styled by the host PackIconControl control theme in App.axaml.
         // Sharing them keeps plugin views on the host type and theme instead of the packaged
         // theme, which targets an older Avalonia binding API.
