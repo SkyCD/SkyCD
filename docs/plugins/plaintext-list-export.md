@@ -45,12 +45,3 @@ rows stream through with bounded memory, progress and cancellation. File targets
 are written to a temporary sibling and atomically replaced after success; when
 the host already holds the destination open, the completed temp file is streamed
 through instead and the temp file is still cleaned up.
-
-## Tests
-
-`tests/SkyCD.App.Tests/PlainTextListExportTests.cs` covers
-registration as export-only, golden layout assertions (Unicode, long/multiline
-values, empty fields, >4 GiB sizes, both layouts, all encodings, display
-cultures), exact column and result ordering, grouping, JSON payloads, header
-opt-out, atomic file replacement without temp leftovers, large streaming
-exports with progress, and cancellation.

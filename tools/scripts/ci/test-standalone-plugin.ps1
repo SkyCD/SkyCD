@@ -14,12 +14,8 @@ $hostFilters = @{
     'SkyCD.Plugin.Feature.WebBrowser' = 'WebBrowserMenuPluginTests'
     'SkyCD.Plugin.FileFormat.Access.Export' = 'AccessListExportTests|FullyQualifiedName~ExportFormatTests'
     'SkyCD.Plugin.FileFormat.Csv.Export' = 'ExportFormatTests|FullyQualifiedName~CsvContentsStateRoundTripTests'
-    'SkyCD.Plugin.FileFormat.Html.Export' = 'HtmlCatalogExportPluginTests'
     'SkyCD.Plugin.FileFormat.Json.Export' = 'ExportFormatTests|FullyQualifiedName~FileFormatCompatibilityTests|FullyQualifiedName~NativeJson'
-    'SkyCD.Plugin.FileFormat.Markdown.Export' = 'MarkdownCatalogExportPluginTests'
-    'SkyCD.Plugin.FileFormat.PlainText.Export' = 'PlainTextListExportTests'
     'SkyCD.Plugin.FileFormat.Toml.Export' = 'ExportFormatTests'
-    'SkyCD.Plugin.FileFormat.Xml.Export' = 'XmlExportTests'
     'SkyCD.Plugin.FileFormat.Yaml.Export' = 'ExportFormatTests'
     'SkyCD.Plugin.InternetSource.Ftp' = 'FtpCatalogTransportTests|FullyQualifiedName~FtpsCatalogTransportTests|FullyQualifiedName~FtpTraversalResilienceTests|FullyQualifiedName~FtpRemoteListingMapperTests|FullyQualifiedName~SftpCatalogProviderTests|FullyQualifiedName~SftpCatalogTransportTests|FullyQualifiedName~SftpHostKeyStoreTests|FullyQualifiedName~RemoteCatalogProviderTests'
     'SkyCD.Plugin.InternetSource.Smb' = 'RemoteCatalogProviderTests'
@@ -40,12 +36,8 @@ if ($pluginId.StartsWith('SkyCD.Plugin.FileFormat.')) {
     $appTestPlugins = @(
         'SkyCD.Plugin.FileFormat.Access.Export'
         'SkyCD.Plugin.FileFormat.Csv.Export'
-        'SkyCD.Plugin.FileFormat.Html.Export'
         'SkyCD.Plugin.FileFormat.Json.Export'
-        'SkyCD.Plugin.FileFormat.Markdown.Export'
-        'SkyCD.Plugin.FileFormat.PlainText.Export'
         'SkyCD.Plugin.FileFormat.Toml.Export'
-        'SkyCD.Plugin.FileFormat.Xml.Export'
         'SkyCD.Plugin.FileFormat.Yaml.Export'
     )
     $testProject = if ($pluginId -in $appTestPlugins) { 'SkyCD.App.Tests' } else { "$pluginId.Tests" }
