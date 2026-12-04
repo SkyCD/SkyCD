@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using Microsoft.Win32.SafeHandles;
 
 namespace SkyCD.App;
 
@@ -11,10 +12,15 @@ internal static class CliStdIo
 
     public static bool TryAttachWindowsConsole()
     {
-        return OperatingSystem.IsWindows()
-            && (GetFileType(GetStdHandle((int)StandardHandle.Output)) != 0
-                || GetFileType(GetStdHandle((int)StandardHandle.Error)) != 0
-                || AttachConsole(AttachParentProcess));
+        if (!OperatingSystem.IsWindows())
+        {
+            return false;
+        }
+
+        return GetConsoleOutputCP() != 0
+            || GetFileType(GetStdHandle((int)StandardHandle.Output)) != 0
+            || GetFileType(GetStdHandle((int)StandardHandle.Error)) != 0
+            || AttachConsole(AttachParentProcess);
     }
 
     public static TextWriter CreateOutputWriter() => OperatingSystem.IsWindows()
@@ -30,13 +36,20 @@ internal static class CliStdIo
         var standardHandle = GetStdHandle((int)handle);
         if (GetConsoleMode(standardHandle, out _))
         {
-            return TextWriter.Synchronized(new WindowsConsoleWriter(standardHandle));
+            return TextWriter.Synchronized(new WindowsConsoleWriter(new SafeFileHandle(standardHandle, ownsHandle: false)));
         }
 
         var stream = openRedirectedStream();
         if (stream == Stream.Null)
         {
-            return TextWriter.Null;
+            var consoleHandle = OpenConsoleOutput("CONOUT$", 0xc0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
+            if (consoleHandle.IsInvalid)
+            {
+                consoleHandle.Dispose();
+                return TextWriter.Null;
+            }
+
+            return TextWriter.Synchronized(new WindowsConsoleWriter(consoleHandle));
         }
 
         return TextWriter.Synchronized(new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false))
@@ -45,11 +58,21 @@ internal static class CliStdIo
         });
     }
 
-    private sealed class WindowsConsoleWriter(IntPtr handle) : TextWriter
+    private sealed class WindowsConsoleWriter(SafeFileHandle handle) : TextWriter
     {
         public override Encoding Encoding => Encoding.Unicode;
 
         public override void Write(char value) => Write(value.ToString());
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                handle.Dispose();
+            }
+
+            base.Dispose(disposing);
+        }
 
         public override void Write(string? value)
         {
@@ -82,7 +105,14 @@ internal static class CliStdIo
     private static extern bool GetConsoleMode(IntPtr handle, out uint mode);
 
     [DllImport("kernel32.dll", EntryPoint = "WriteConsoleW", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern bool WriteConsole(IntPtr handle, string buffer, int length, out int charsWritten, IntPtr reserved);
+    private static extern bool WriteConsole(SafeFileHandle handle, string buffer, int length, out int charsWritten, IntPtr reserved);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetConsoleOutputCP();
+
+    [DllImport("kernel32.dll", EntryPoint = "CreateFileW", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern SafeFileHandle OpenConsoleOutput(string fileName, uint access, uint shareMode,
+        IntPtr securityAttributes, uint creationDisposition, uint flags, IntPtr template);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool AttachConsole(uint dwProcessId);
