@@ -1,0 +1,34 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
+        xmlns:views="using:SkyCD.App.Views"
+        x:Class="SkyCD.App.Views.CliOutputWindow"
+        Title="SkyCD command output"
+        Width="680" Height="460" MinWidth="360" MinHeight="280"
+        WindowStartupLocation="CenterScreen">
+    <Grid RowDefinitions="Auto,*,Auto"
+          Margin="{DynamicResource SkyWindowPadding}"
+          RowSpacing="{DynamicResource SkySpaceMd}">
+        <TextBlock TextWrapping="Wrap">
+            <Run Text="SkyCD couldn’t write to the terminal. The command output is shown below. " />
+            <InlineUIContainer>
+                <TextBlock Text="ⓘ" Focusable="True" Cursor="Hand"
+                           AutomationProperties.Name="Command Prompt redirection hint"
+                           AutomationProperties.HelpText="{x:Static views:CliOutputWindow.RedirectHint}"
+                           ToolTip.Placement="BottomEdgeAlignedRight"
+                           ToolTip.Tip="{x:Static views:CliOutputWindow.RedirectHint}"
+                           GotFocus="OnRedirectHintGotFocus" LostFocus="OnRedirectHintLostFocus"
+                           PointerPressed="OnRedirectHintPressed" />
+            </InlineUIContainer>
+        </TextBlock>
+        <TextBox Grid.Row="1" x:Name="CommandOutput"
+                 IsReadOnly="True" AcceptsReturn="True" FontFamily="{DynamicResource SkyFontFamilyMono}"
+                 TextWrapping="NoWrap"
+                 ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                 AutomationProperties.Name="Command output" />
+        <Button Grid.Row="2" Classes="text-action" HorizontalAlignment="Right"
+                Content="{i18n:Translate {x:Static i18n:UiKeys.Close}}"
+                IsCancel="True" Click="OnCloseClicked" />
+    </Grid>
+</Window>

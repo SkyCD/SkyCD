@@ -6,6 +6,7 @@ using Avalonia;
 using Microsoft.Extensions.Logging;
 using SkyCD.Cli;
 using SkyCD.Cli.Enum;
+using SkyCD.App.Views;
 using SkyCD.Logging;
 using SkyCD.Presentation.Operations;
 using SkyCD.Plugin.InternetSource.Ftp;
@@ -47,10 +48,14 @@ sealed class Program
         {
             var stdout = CliStdIo.CreateOutputWriter();
             var stderr = CliStdIo.CreateErrorWriter();
+            using var output = OperatingSystem.IsWindows() && stdout == TextWriter.Null && stderr == TextWriter.Null
+                ? new StringWriter()
+                : null;
+            using var capturedWriter = output is null ? null : TextWriter.Synchronized(output);
             var cliResult = CliEntryPoint.TryRun(
                 args,
-                stdout,
-                stderr,
+                capturedWriter ?? stdout,
+                capturedWriter ?? stderr,
                 bundledAssemblies:
                 [
                     typeof(FtpInternetSource).Assembly,
@@ -59,9 +64,9 @@ sealed class Program
                 ]);
             if (cliResult.Handled)
             {
-                if (OperatingSystem.IsWindows() && stdout == TextWriter.Null && stderr == TextWriter.Null)
+                if (output is not null)
                 {
-                    CliStdIo.ShowConsoleUnavailable();
+                    CliOutputWindow.ShowOutput(output.ToString());
                 }
 
                 Environment.ExitCode = (int)cliResult.ExitCode;

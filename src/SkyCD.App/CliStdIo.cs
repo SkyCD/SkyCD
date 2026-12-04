@@ -55,16 +55,6 @@ internal static class CliStdIo
         ? CreateWriter(StandardHandle.Error, Console.OpenStandardError)
         : Console.Error;
 
-    public static void ShowConsoleUnavailable()
-    {
-        const uint errorIcon = 0x10;
-        MessageBox(
-            IntPtr.Zero,
-            "SkyCD processed the command, but could not display its output. Run it from a terminal that allows SkyCD to attach, or pipe the output to another command, such as more.",
-            "SkyCD command output unavailable",
-            errorIcon);
-    }
-
     private static TextWriter CreateWriter(StandardHandle handle, Func<Stream> openRedirectedStream)
     {
         var standardHandle = GetStdHandle((int)handle);
@@ -151,6 +141,4 @@ internal static class CliStdIo
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool AttachConsole(uint dwProcessId);
 
-    [DllImport("user32.dll", EntryPoint = "MessageBoxW", CharSet = CharSet.Unicode)]
-    private static extern int MessageBox(IntPtr owner, string text, string caption, uint type);
 }
