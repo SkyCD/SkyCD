@@ -1,5 +1,9 @@
+using System;
+using System.Diagnostics;
 using System.IO;
 using System.Reflection.PortableExecutable;
+using System.Threading;
+using System.Threading.Tasks;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -13,5 +17,52 @@ public sealed class StartupSubsystemTests
         using var reader = new PEReader(assembly);
 
         Assert.Equal(Subsystem.WindowsGui, reader.PEHeaders.PEHeader?.Subsystem);
+    }
+
+    [Theory]
+    [InlineData("--version", 0, "SkyCD ")]
+    [InlineData("unknown-skycd-command", 2, "Unknown command 'unknown-skycd-command'")]
+    public async Task WindowsDesktopExecutableHandlesTerminalCommands(string argument, int exitCode, string expectedText)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var databaseDirectory = Directory.CreateTempSubdirectory("skycd-cli-");
+        try
+        {
+            var startInfo = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "SkyCD.App.exe"))
+            {
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            startInfo.ArgumentList.Add(argument);
+            startInfo.Environment["SKYCD_DATABASE_DIRECTORY"] = databaseDirectory.FullName;
+
+            using var process = Process.Start(startInfo)!;
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var stdout = process.StandardOutput.ReadToEndAsync(timeout.Token);
+            var stderr = process.StandardError.ReadToEndAsync(timeout.Token);
+            try
+            {
+                await process.WaitForExitAsync(timeout.Token);
+                Assert.Equal(exitCode, process.ExitCode);
+                Assert.Contains(expectedText, exitCode == 0 ? await stdout : await stderr);
+            }
+            finally
+            {
+                if (!process.HasExited)
+                {
+                    process.Kill();
+                    await process.WaitForExitAsync();
+                }
+            }
+        }
+        finally
+        {
+            databaseDirectory.Delete(recursive: true);
+        }
     }
 }
