@@ -745,7 +745,7 @@ public sealed class CliHostTests
     }
 
     [Fact]
-    public async Task Convert_ExistingJsonToAscd_ReportsCatalogMetadataLoss()
+    public async Task Convert_ExistingJsonThroughAscd_PreservesCatalogMetadata()
     {
         using var workspace = new TestWorkspace();
         var inputPath = workspace.GetPath("catalog.json");
@@ -767,9 +767,18 @@ public sealed class CliHostTests
         ]);
 
         Assert.True(converted.ExitCode == CliExitCodes.Success, error.ToString());
-        Assert.Contains("tagDefinitions", error.ToString(), StringComparison.Ordinal);
-        Assert.Contains("locationDefinitions", error.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("tagDefinitions", error.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("locationDefinitions", error.ToString(), StringComparison.Ordinal);
         Assert.Equal(CliExitCodes.Success, (await host.TryRunAsync(["open", outputPath])).ExitCode);
+
+        var roundTripPath = workspace.GetPath("round-trip.json");
+        var exported = await host.TryRunAsync(["convert", "--in", outputPath, "--out", roundTripPath]);
+        Assert.True(exported.ExitCode == CliExitCodes.Success, error.ToString());
+        using var roundTrip = JsonDocument.Parse(await File.ReadAllTextAsync(roundTripPath));
+        var payload = roundTrip.RootElement.GetProperty("payload");
+        Assert.Equal("Favorite", payload.GetProperty("tagDefinitions")[0].GetProperty("name").GetString());
+        Assert.Equal("Shelf", payload.GetProperty("locationDefinitions")[0].GetProperty("name").GetString());
+        Assert.Equal("Root", payload.GetProperty("nodes")[0].GetProperty("name").GetString());
     }
 
     [Fact]

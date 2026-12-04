@@ -20,6 +20,8 @@ explicitly selecting `skycd-json` in the CLI. Use ASCD for regular catalog saves
   Feature plugins supply these groups through `ICatalogAuxiliaryDataProvider`; the host serializes them
   with the entry payload so the saved file records the same data the preflight assessment reported.
 
-When converting a JSON catalog to ASCD, keep the source file and review the reported data loss.
-See
+When converting a JSON catalog to ASCD, tag and location definitions travel with the entries.
+ASCD stores catalog metadata in a `# skycd.metadata ` comment followed by a JSON object with string
+keys. Readers that predate this metadata still read the entry records. Keep the source file and
+review any other reported losses. See
 [sdk-contracts.md](sdk-contracts.md#catalog-data-loss-preflight-sdk-30).

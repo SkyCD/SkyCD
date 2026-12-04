@@ -17,8 +17,7 @@ internal static class CatalogLocationDefinitionRestoreService
 
     public static IReadOnlyList<LocationDocument>? Extract(object? payload)
     {
-        if (payload is not JsonElement { ValueKind: JsonValueKind.Object } json ||
-            !json.TryGetProperty(CatalogScopeDataService.LocationDefinitionsName, out var definitions))
+        if (!CatalogPayloadMetadata.TryGetValue(payload, CatalogScopeDataService.LocationDefinitionsName, out var definitions))
         {
             return null;
         }

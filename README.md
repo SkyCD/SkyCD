@@ -14,7 +14,7 @@ To migrate a catalog previously saved by SkyCD as JSON, keep the original and ru
 skycd convert --in old-catalog.json --in-format skycd-json --out new-catalog.ascd --format legacy-ascd
 ```
 
-Review the conversion warnings before relying on the ASCD copy. Some information, including catalog-wide tag and location definitions, cannot be carried into ASCD. For older SkyCD TOML, XML, YAML, or CSV catalogs, open them with the SkyCD version that wrote them and save an ASCD copy.
+Review the conversion warnings before relying on the ASCD copy. ASCD carries tag and location definitions along with the catalog entries. For older SkyCD TOML, XML, YAML, or CSV catalogs, open them with the SkyCD version that wrote them and save an ASCD copy.
 
 ## Development
 New development is done in the main stack only.

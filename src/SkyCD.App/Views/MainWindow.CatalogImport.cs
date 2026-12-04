@@ -85,8 +85,7 @@ public partial class MainWindow
 
     private static IReadOnlyList<TagDocument> ExtractTagDefinitions(object? payload)
     {
-        if (payload is not JsonElement { ValueKind: JsonValueKind.Object } json ||
-            !json.TryGetProperty("tagDefinitions", out var definitions))
+        if (!CatalogPayloadMetadata.TryGetValue(payload, CatalogScopeDataService.TagDefinitionsName, out var definitions))
         {
             return [];
         }
@@ -136,6 +135,11 @@ public partial class MainWindow
                     property => property.Name, property => (object?)property.Value.Clone(), StringComparer.OrdinalIgnoreCase)).ToArray();
                 return true;
             }
+        }
+
+        if (payload is IReadOnlyDictionary<string, object?> fields && fields.TryGetValue("nodes", out var nodesPayload))
+        {
+            payload = nodesPayload;
         }
 
         if (payload is IEnumerable<Dictionary<string, object?>> typedRows)

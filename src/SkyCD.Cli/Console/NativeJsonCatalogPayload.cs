@@ -17,21 +17,20 @@ internal static class NativeJsonCatalogPayload
             return payload;
         }
 
-        if (string.Equals(outputFormatId, "skycd-json", StringComparison.OrdinalIgnoreCase))
+        if (outputFormatId.Equals("skycd-json", StringComparison.OrdinalIgnoreCase) ||
+            outputFormatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase))
         {
             return payload;
         }
 
         ReportDefinitionsLoss(json, "tagDefinitions", catalogScopeItems);
         ReportDefinitionsLoss(json, "locationDefinitions", catalogScopeItems);
-        return outputFormatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase)
-            ? nodes
-            : nodes.EnumerateArray()
-                .Select(static node => node.EnumerateObject().ToDictionary(
-                    static property => property.Name,
-                    static property => (object?)property.Value.Clone(),
-                    StringComparer.OrdinalIgnoreCase))
-                .ToList();
+        return nodes.EnumerateArray()
+            .Select(static node => node.EnumerateObject().ToDictionary(
+                static property => property.Name,
+                static property => (object?)property.Value.Clone(),
+                StringComparer.OrdinalIgnoreCase))
+            .ToList();
     }
 
     private static void ReportDefinitionsLoss(JsonElement json, string name, ICollection<FileFormatDataLossItem> catalogScopeItems)

@@ -114,12 +114,15 @@ public sealed class SaveDataLossTests
         }
     }
 
-    [Fact]
-    public async Task JsonExportAndExplicitReadPreservesLocationDefinitionsAndAssignments()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CatalogMetadata_PreservesLocationDefinitionsAndAssignments(bool ascd)
     {
         using var workspace = new TestWorkspace();
-        var target = workspace.GetPath("catalog.json");
-        var manager = new FileFormatManager([new JsonCatalogPlugin()]);
+        var target = workspace.GetPath(ascd ? "catalog.ascd" : "catalog.json");
+        var formatId = ascd ? "legacy-ascd" : "skycd-json";
+        var manager = new FileFormatManager([new JsonCatalogPlugin(), new LegacyAscdPlugin()]);
         var service = new CatalogSaveService(manager);
         LocationDocument[] locations =
         [
@@ -143,13 +146,21 @@ public sealed class SaveDataLossTests
         ];
         var scope = CatalogScopeDataService.Collect([], [], [], [], locations, []);
 
-        await service.ExportAsync(target, "skycd-json", entries, scope, locationDefinitions: locations);
+        if (ascd)
+        {
+            Assert.True(await service.SaveAsync(target, entries, scope, _ => Task.FromResult(false),
+                locationDefinitions: locations));
+        }
+        else
+        {
+            await service.ExportAsync(target, formatId, entries, scope, locationDefinitions: locations);
+        }
 
         await using var stream = File.OpenRead(target);
         var read = await manager.ReadAsync(new FileFormatReadRequest
         {
-            FormatId = "skycd-json",
-            FileName = "catalog.json",
+            FormatId = formatId,
+            FileName = Path.GetFileName(target),
             Source = stream
         });
         Assert.True(read.Success, read.Error);

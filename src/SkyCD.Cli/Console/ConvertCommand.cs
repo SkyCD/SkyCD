@@ -92,6 +92,11 @@ internal sealed class ConvertCommand : ICliPluginCapability
 
         var payload = readResult.Payload
                       ?? throw new CliSourcePayloadMissingException();
+        if (payload is IReadOnlyDictionary<string, object?> metadata)
+        {
+            payload = JsonSerializer.SerializeToElement(metadata);
+        }
+
         var entryLoss = fileFormatManager.AssessDataLoss(
             resolvedOutputFormat, Path.GetFileName(fullOutputPath), BuildLossEntries(payload), []);
         var wrappedPayloadLoss = CsvCatalogPayloadLossInspector.Assess(
@@ -115,10 +120,9 @@ internal sealed class ConvertCommand : ICliPluginCapability
                     PropertyNameCaseInsensitive = true
                 }) ?? []);
             }
-
-            payload = NativeJsonCatalogPayload.NormalizeForOutput(payload, resolvedOutputFormat, catalogScopeItems);
         }
 
+        payload = NativeJsonCatalogPayload.NormalizeForOutput(payload, resolvedOutputFormat, catalogScopeItems);
         var scopeLoss = catalogScopeItems.Count == 0
             ? []
             : fileFormatManager.AssessDataLoss(resolvedOutputFormat, Path.GetFileName(fullOutputPath), [],

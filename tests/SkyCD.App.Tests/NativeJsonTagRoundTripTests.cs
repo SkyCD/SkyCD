@@ -27,9 +27,11 @@ namespace SkyCD.App.Tests;
 public sealed class NativeJsonTagRoundTripTests
 {
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task JsonExportAndExplicitRead_PreservesTagDefinitionsAndAssignments(bool legacyStringArray)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task CatalogMetadata_PreservesTagDefinitionsAndAssignments(bool legacyStringArray, bool ascd)
     {
         using var workspace = new TestWorkspace();
         var sourcePath = workspace.GetPath("source-profile");
@@ -46,23 +48,39 @@ public sealed class NativeJsonTagRoundTripTests
             Type = CatalogDocumentType.Media,
             Properties = new PropertiesCollection { ["Tags"] = assigned }
         });
-        var tag = new TagDocument { Id = "tag-favorites", Name = "Favorites" };
+        var tag = new TagDocument { Id = "tag-favorites", Name = "Favorites VALUES (2026)" };
         sourceTags.Save(tag.Id, tag);
 
-        var target = workspace.GetPath("catalog.json");
-        var formats = new FileFormatManager([new JsonCatalogPlugin()]);
+        var target = workspace.GetPath(ascd ? "catalog.ascd" : "catalog.json");
+        var formatId = ascd ? "legacy-ascd" : "skycd-json";
+        var formats = new FileFormatManager([new JsonCatalogPlugin(), new LegacyAscdPlugin()]);
+        var save = new CatalogSaveService(formats);
         var tagScope = Assert.Single(CatalogScopeDataService.Collect([], [], sourceTags.GetOrdered(), [], [], []));
-        await new CatalogSaveService(formats).ExportAsync(target, "skycd-json", sourceCatalog.GetAll(), [tagScope],
-            tagDefinitions: sourceTags.GetOrdered());
-        using (var json = JsonDocument.Parse(await File.ReadAllTextAsync(target)))
+        if (ascd)
         {
+            Assert.True(await save.SaveAsync(target, sourceCatalog.GetAll(), [tagScope],
+                _ => Task.FromResult(false), tagDefinitions: sourceTags.GetOrdered()));
+            await using var saved = File.OpenRead(target);
+            using var compressed = new System.IO.Compression.DeflateStream(saved, System.IO.Compression.CompressionMode.Decompress);
+            using var reader = new StreamReader(compressed);
+            Assert.StartsWith("# format: skycd-nf", await reader.ReadLineAsync());
+            var comment = await reader.ReadLineAsync();
+            Assert.StartsWith("# skycd.metadata ", comment);
+            Assert.DoesNotContain("(", comment);
+            Assert.StartsWith("{", await reader.ReadLineAsync());
+        }
+        else
+        {
+            await save.ExportAsync(target, formatId, sourceCatalog.GetAll(), [tagScope],
+                tagDefinitions: sourceTags.GetOrdered());
+            using var json = JsonDocument.Parse(await File.ReadAllTextAsync(target));
             var payload = json.RootElement.GetProperty("payload");
             Assert.Equal(1, payload.GetProperty("nodes").GetArrayLength());
             Assert.Equal("tag-favorites", payload.GetProperty("tagDefinitions")[0].GetProperty("id").GetString());
         }
 
         await using var stream = File.OpenRead(target);
-        var read = await formats.ReadAsync(new FileFormatReadRequest { FormatId = "skycd-json", Source = stream });
+        var read = await formats.ReadAsync(new FileFormatReadRequest { FormatId = formatId, Source = stream });
         var loaded = (Entries: ExtractEntries(read.Payload), Tags: ExtractTags(read.Payload));
 
         var freshPath = workspace.GetPath("fresh-profile");
@@ -82,7 +100,7 @@ public sealed class NativeJsonTagRoundTripTests
         });
 
         var service = new CatalogTagService(freshCatalog, freshTags);
-        Assert.Equal("Favorites", Assert.Single(service.GetTags()).Name);
+        Assert.Equal(tag.Name, Assert.Single(service.GetTags()).Name);
         Assert.Null(freshTags.Get("tag-stale"));
         Assert.Equal([tag.Id], service.GetEntryTagIds("track-1"));
     }
@@ -94,13 +112,13 @@ public sealed class NativeJsonTagRoundTripTests
         var tag = new TagDocument { Id = "tag-favorites", Name = "Favorites" };
         var scope = Assert.Single(CatalogScopeDataService.Collect([], [], [tag], [], [], []));
         CatalogSavePreview? preview = null;
-        var service = new CatalogSaveService(new FileFormatManager([new LegacyAscdPlugin()]));
+        var service = new CatalogSaveService(new FileFormatManager([new LegacyScdPlugin()]));
 
-        await service.SaveAsync(workspace.GetPath("catalog.ascd"), [], [scope], candidate =>
+        await service.SaveAsync(workspace.GetPath("catalog.scd"), [], [scope], candidate =>
         {
             preview = candidate;
             return Task.FromResult(true);
-        }, selectedFormatId: "legacy-ascd", tagDefinitions: [tag]);
+        }, selectedFormatId: "legacy-scd", tagDefinitions: [tag]);
 
         Assert.Contains(preview!.Items, item => item.Category == "tags" && item.Name == "tagDefinitions");
     }

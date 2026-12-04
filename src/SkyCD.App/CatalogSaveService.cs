@@ -196,11 +196,11 @@ public sealed class CatalogSaveService(FileFormatManager formats)
     {
         if (IsAscd(formatId))
         {
-            return catalogScopeItems.Where(item => item.Category != FileFormatDataLossCategories.Statuses ||
+            catalogScopeItems = catalogScopeItems.Where(item => item.Category != FileFormatDataLossCategories.Statuses ||
                 item.Name != "statusDefinitions").ToArray();
         }
 
-        if (!IsNativeJson(formatId))
+        if (!IsNativeJson(formatId) && !IsAscd(formatId))
         {
             return catalogScopeItems;
         }
@@ -227,12 +227,14 @@ public sealed class CatalogSaveService(FileFormatManager formats)
                 textFormat: !formatId.Equals("legacy-scd-binary", StringComparison.OrdinalIgnoreCase));
         }
 
-        if (!IsNativeJson(formatId) || (tagDefinitions is not { Count: > 0 } && locationDefinitions is null))
+        var preparedRows = LegacyAscdPropertyLoss.PrepareRows(formatId, rows);
+        if ((!IsNativeJson(formatId) && !IsAscd(formatId)) ||
+            (tagDefinitions is not { Count: > 0 } && locationDefinitions is null))
         {
-            return LegacyAscdPropertyLoss.PrepareRows(formatId, rows);
+            return preparedRows;
         }
 
-        var payload = new Dictionary<string, object?> { ["nodes"] = rows };
+        var payload = new Dictionary<string, object?> { ["nodes"] = preparedRows };
         if (tagDefinitions is { Count: > 0 })
         {
             payload["tagDefinitions"] = tagDefinitions.Select(static tag => new { tag.Id, tag.Name }).ToArray();
