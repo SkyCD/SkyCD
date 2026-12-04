@@ -4,9 +4,14 @@
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
         xmlns:converters="using:Avalonia.Data.Converters"
         xmlns:models="clr-namespace:SkyCD.Plugin.Feature.Locations.Models"
+        xmlns:g="using:System.Globalization"
+        xmlns:views="using:SkyCD.Plugin.Feature.Locations.Views"
         x:Class="SkyCD.Plugin.Feature.Locations.Views.LocationEditorWindow"
         Width="800" Height="450" CanResize="False" Classes="compact"
         ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <Window.Resources>
+        <views:CountryFlagConverter x:Key="CountryFlag" />
+    </Window.Resources>
     <Grid RowDefinitions="*,Auto" Margin="{DynamicResource SkyInsetLg}" RowSpacing="{DynamicResource SkySpaceSm}">
         <ScrollViewer>
             <StackPanel Spacing="{DynamicResource SkySpaceSm}">
@@ -22,7 +27,21 @@
                       ColumnSpacing="{DynamicResource SkySpaceLg}" RowSpacing="{DynamicResource SkySpaceXs}">
                     <StackPanel x:Name="LocationInputs" Spacing="{DynamicResource SkySpaceXs}">
                         <Label Target="{Binding #CountryInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Country}}" />
-                        <ComboBox x:Name="CountryInput" HorizontalAlignment="Stretch" />
+                        <ComboBox x:Name="CountryInput" HorizontalAlignment="Stretch">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="g:RegionInfo">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceXs}"
+                                          AutomationProperties.Name="{Binding DisplayName}">
+                                        <Panel Width="21" Height="15" VerticalAlignment="Center">
+                                            <Image Width="21" Height="15" Stretch="UniformToFill"
+                                                   Source="{Binding TwoLetterISORegionName, Converter={StaticResource CountryFlag}}"
+                                                   RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                        </Panel>
+                                        <TextBlock Grid.Column="1" Text="{Binding DisplayName}" VerticalAlignment="Center" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
                         <Label Target="{Binding #CityInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.City}}" />
                         <TextBox x:Name="CityInput" />
                         <Label Target="{Binding #AddressInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Address}}" />

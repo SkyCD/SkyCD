@@ -316,6 +316,12 @@ SkyCD.Resource.Icons.LlmBackends and bundled artwork
 https://github.com/SkyCD/SkyCD.Resource.Icons.LlmBackends
 Colibrì, Jan, llama.cpp, Ollama, and vLLM artwork is resized proportionally and encoded as multi-frame ICO.
 
+Country flag artwork (Locations plugin)
+Source: https://github.com/madebybowtie/FlagKit
+Copyright (c) 2016 Bowtie AB
+License: MIT (full text above)
+Flags are resized into Plugins/SkyCD.Plugin.Feature.Locations/Assets/flags.png.
+
 SkyCD.Resource.Icons.LlmBackends library license
 MIT License
 

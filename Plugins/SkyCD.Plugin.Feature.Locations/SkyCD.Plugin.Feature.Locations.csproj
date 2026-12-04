@@ -19,6 +19,7 @@
     </ItemGroup>
     <ItemGroup>
         <AvaloniaResource Include="Assets/world-land-mercator.png"/>
+        <AvaloniaResource Include="Assets/flags.png"/>
         <InternalsVisibleTo Include="SkyCD.Plugin.Feature.Locations.Tests"/>
         <InternalsVisibleTo Include="SkyCD.UI.Tests"/>
     </ItemGroup>
