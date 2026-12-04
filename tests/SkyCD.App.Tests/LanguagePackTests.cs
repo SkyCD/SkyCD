@@ -157,6 +157,22 @@ public sealed class LanguagePackTests : IDisposable
     }
 
     [Theory]
+    [InlineData("en")]
+    [InlineData("lt")]
+    public void PluginLoadingStateKeys_ResolveToAProgressSentence(string cultureCode)
+    {
+        var culture = CultureInfo.GetCultureInfo(cultureCode);
+        var service = new LocalizationService();
+
+        var loading = service.Get(UiKeys.PluginMarketplaceListLoading, culture);
+        Assert.NotEqual(UiKeys.PluginMarketplaceListLoading, loading);
+        Assert.DoesNotContain("{0}", loading, StringComparison.Ordinal);
+
+        // A scan and a catalog fetch are different waits, so the two lines must not collapse into one.
+        Assert.NotEqual(service.Get(UiKeys.PluginScanInProgress, culture), loading);
+    }
+
+    [Theory]
     [InlineData(false, "en")]
     [InlineData(true, "fr")]
     public void Options_AppliesImmediatelyAndRevertsOnlyOnCancel(bool accepted, string expectedCulture)

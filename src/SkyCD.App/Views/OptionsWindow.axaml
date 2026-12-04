@@ -283,6 +283,30 @@
                                                 </DataTemplate>
                                             </ListBox.ItemTemplate>
                                         </ListBox>
+                                        <!-- Issue #2440: the list area reports work in progress instead of an empty list. -->
+                                        <StackPanel Orientation="Horizontal"
+                                                    Spacing="{DynamicResource SkySpaceXs}"
+                                                    Margin="{DynamicResource SkyInsetSm}"
+                                                    IsVisible="{Binding IsPluginPathScanning}"
+                                                    AutomationProperties.LiveSetting="Polite">
+                                            <PathIcon Classes="spinner"
+                                                      Width="{DynamicResource SkySpaceLg}"
+                                                      Height="{DynamicResource SkySpaceLg}"
+                                                      VerticalAlignment="Center"
+                                                      Foreground="{DynamicResource ThemeAccentBrush}"
+                                                      Data="M 8,0 A 8,8 0 1 1 0,8 L 2,8 A 6,6 0 1 0 8,2 Z" />
+                                            <TextBlock Classes="caption"
+                                                       Text="{i18n:Translate {x:Static i18n:UiKeys.PluginScanInProgress}}"
+                                                       TextWrapping="Wrap"
+                                                       VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.PluginScanFailed}}"
+                                                   Classes="caption"
+                                                   Foreground="{DynamicResource SkyErrorForeground}"
+                                                   Padding="{DynamicResource SkyInsetSm}"
+                                                   TextWrapping="Wrap"
+                                                   IsHitTestVisible="False"
+                                                   IsVisible="{Binding PluginScanFailed}" />
                                         <TextBlock Text="{i18n:Translate {x:Static i18n:TextKeys.PluginFilterNoMatches}}"
                                                    Classes="caption"
                                                    Foreground="{DynamicResource ThemeForegroundLowBrush}"
@@ -309,9 +333,23 @@
                                         </Grid>
                                         <StackPanel IsVisible="{Binding ShowMarketplaceSectionContent}"
                                                     Spacing="{DynamicResource SkySpaceXs}">
-                                            <ProgressBar Height="3"
-                                                         IsIndeterminate="True"
-                                                         IsVisible="{Binding IsMarketplaceLoading}" />
+                                            <!-- Issue #2440: a compact spinner with its own wording, matching the #2418 scan status. -->
+                                            <StackPanel Orientation="Horizontal"
+                                                        Spacing="{DynamicResource SkySpaceXs}"
+                                                        Margin="{DynamicResource SkyInsetSm}"
+                                                        IsVisible="{Binding IsMarketplaceLoading}"
+                                                        AutomationProperties.LiveSetting="Polite">
+                                                <PathIcon Classes="spinner"
+                                                          Width="{DynamicResource SkySpaceLg}"
+                                                          Height="{DynamicResource SkySpaceLg}"
+                                                          VerticalAlignment="Center"
+                                                          Foreground="{DynamicResource ThemeAccentBrush}"
+                                                          Data="M 8,0 A 8,8 0 1 1 0,8 L 2,8 A 6,6 0 1 0 8,2 Z" />
+                                                <TextBlock Classes="caption"
+                                                           Text="{i18n:Translate {x:Static i18n:UiKeys.PluginMarketplaceListLoading}}"
+                                                           TextWrapping="Wrap"
+                                                           VerticalAlignment="Center" />
+                                            </StackPanel>
                                             <TextBlock Text="{i18n:Translate {x:Static i18n:TextKeys.MarketplaceNetworkOffline}}"
                                                        Classes="caption"
                                                        Foreground="{DynamicResource ThemeForegroundLowBrush}"
