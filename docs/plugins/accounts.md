@@ -10,12 +10,11 @@ of human-readable text.
 ## Account provider plugins
 
 `SkyCD.Plugin.InternetSource.Core` supplies the shared CLI and store. Providers are separate
-assemblies, such as `SkyCD.Plugin.InternetSource.JetBrains` and
-`SkyCD.Plugin.InternetSource.Microsoft365`. Enabled account sessions appear in
-**Add to list → From Internet** alongside the built-in protocols. The renamed
-assemblies retain their original plugin IDs. Install the shared plugin and the desired
-provider assemblies in the configured plugin directory. Disabled or unavailable
-plugins do not participate in sync.
+assemblies that implement `IAccountSyncProvider`; no provider ships in the core repository.
+Enabled account sessions appear in
+**Add to list → From Internet** alongside the built-in protocols. Install the shared plugin
+and the desired provider assemblies in the configured plugin directory. Disabled or
+unavailable plugins do not participate in sync.
 
 For a manual upgrade, replace the old Accounts plugin assemblies with the
 InternetSource assemblies.
@@ -59,7 +58,6 @@ file written atomically, so it stays usable by scripts and editable by hand.
 
 ```bash
 skycd sync <provider-id> [--from <records.json>] [--store <accounts.json>]
-skycd sync microsoft365 [--from <records.json>] [--store <accounts.json>]
 skycd list licenses [--store <accounts.json>]
 skycd list subscriptions [--store <accounts.json>]
 skycd export inventory [--store <accounts.json>] [--out <inventory.json>]
@@ -71,7 +69,7 @@ Append the global `--json` flag to `sync` and `list` for machine-readable output
 ## Sync semantics
 
 `sync <provider>` reconciles that provider's records: imported rows are
-normalized (JetBrains product codes and Microsoft 365 SKU part numbers map to
+normalized (known product codes map to
 display names; unknown values pass through), deduped by deterministic IDs, and
 merged into the store with per-record add/update counts. Imported records replace existing records with the same ID; records with other
 IDs remain in the store. Statuses are derived at
@@ -84,8 +82,8 @@ failures fail with exit code 3.
 
 ## Covered by this plugin
 
-- The JetBrains provider manages licenses; the Microsoft 365 provider manages
-  subscriptions. Each is installed and enabled separately.
+- Each provider manages licenses, subscriptions, or both, and is installed and
+  enabled separately.
 - `list licenses` / `list subscriptions` print tables or `--json` arrays with
   derived statuses.
 - `export inventory` writes `{ version, exportedAtUtc, licenses, subscriptions }`.
@@ -111,14 +109,3 @@ that sign-in is required. Reconnect to the same MAGIX account to resume
 refresh. A different account receives a separate source identity.
 
 The CLI file import providers continue to sync against local records.
-
-## JetBrains file import
-
-Import JetBrains license records from a local JSON file with
-`skycd sync jetbrains --from <records.json>`. Live JetBrains sign-in is
-unavailable.
-
-## Microsoft 365 file import
-
-Import subscription records from a local JSON file with
-`skycd sync microsoft365 --from <records.json>`.
