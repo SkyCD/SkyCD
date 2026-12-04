@@ -1,6 +1,6 @@
+using System;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.SDK.Capabilities.FileFormats;
@@ -23,11 +23,9 @@ public sealed class PluginPathDiscoveryTests
         var project = workspace.CreateDirectory(Path.Combine("Plugins", pluginProject));
         File.WriteAllText(Path.Combine(project, pluginProject + ".csproj"), "<Project />");
         var output = workspace.CreateDirectory(Path.Combine("Plugins", pluginProject, "bin", "Release", "net10.0"));
-        var sourcePlugins = CliHost.TryReadPluginPathFromAppSettings()!;
-        var configuration = typeof(PluginPathDiscoveryTests).Assembly
-            .GetCustomAttribute<AssemblyConfigurationAttribute>()!.Configuration;
+        var installedPlugins = Path.Combine(AppContext.BaseDirectory, "Plugins");
         var assembly = pluginProject + ".dll";
-        File.Copy(Path.Combine(sourcePlugins, pluginProject, "bin", configuration, "net10.0", assembly),
+        File.Copy(Path.Combine(installedPlugins, pluginProject, assembly),
             Path.Combine(output, assembly));
 
         var pluginPath = CliHost.ResolveInstalledPluginPath(buildDirectory);
