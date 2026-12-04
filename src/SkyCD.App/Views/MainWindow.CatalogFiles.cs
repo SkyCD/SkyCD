@@ -26,6 +26,7 @@ using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.UI.Dialogs;
 using SkyCD.UI.Localization;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.App.Views;
 

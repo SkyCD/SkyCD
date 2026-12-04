@@ -14,6 +14,7 @@ using SkyCD.Plugin.InternetSource.WebDav.Sources;
 using SkyCD.Presentation.Scanning;
 using SkyCD.UI.Localization;
 using Xunit;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.App.Tests;
 
@@ -30,7 +31,7 @@ public sealed class WebDavCatalogTransportTests
     // ------------------------------------------------------------------ helpers
 
     private static RemoteLocation Location(int port, string path = "/pub/docs") =>
-        RemoteLocation.Parse($"webdav://127.0.0.1:{port}{path}");
+        RemoteLocationParser.Parse($"webdav://127.0.0.1:{port}{path}");
 
     private static RemoteCredentials Credentials(string? password = Password, bool anonymous = false) =>
         new(Username, password, anonymous);
@@ -565,7 +566,7 @@ public sealed class WebDavCatalogTransportTests
         var connector = new WebDavCatalogConnector("webdavs", 443, handler);
 
         using var session = connector.Connect(
-            RemoteLocation.Parse("webdavs://127.0.0.1/pub/docs"), Credentials(), CancellationToken.None);
+            RemoteLocationParser.Parse("webdavs://127.0.0.1/pub/docs"), Credentials(), CancellationToken.None);
         Assert.NotNull(session);
         Assert.Contains("https://127.0.0.1/pub/docs/", handler.RequestLines[0], StringComparison.Ordinal);
     }

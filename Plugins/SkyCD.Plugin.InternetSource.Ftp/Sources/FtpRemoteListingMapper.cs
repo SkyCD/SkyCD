@@ -4,6 +4,7 @@ using System.Globalization;
 using FluentFTP;
 
 using SkyCD.Presentation.Scanning;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 

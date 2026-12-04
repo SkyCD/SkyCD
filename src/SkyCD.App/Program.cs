@@ -10,6 +10,7 @@ using SkyCD.Presentation.Operations;
 using SkyCD.Plugin.InternetSource.Ftp;
 using SkyCD.Plugin.InternetSource.Smb;
 using SkyCD.Plugin.InternetSource.WebDav;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.App;
 

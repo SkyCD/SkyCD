@@ -28,6 +28,7 @@ using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Capture;
 using SkyCD.UI.Localization;
 using Xunit;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.UI.Tests;
 

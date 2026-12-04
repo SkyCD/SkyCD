@@ -10,6 +10,7 @@ using Renci.SshNet.Sftp;
 using SkyCD.Presentation.Operations;
 
 using SkyCD.Presentation.Scanning;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 

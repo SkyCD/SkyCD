@@ -1154,8 +1154,8 @@
       },
       "SkyCD.SDK": {
         "type": "Transitive",
-        "resolved": "3.0.0-alpha.9",
-        "contentHash": "Rk5GzGWOIQ62ity7mPrrFLobArHeubeo3ybjOuYHTiociNgvPrSZShXRVG/x2MlrHwj1gvvgg7XJj+wn//NvoA=="
+        "resolved": "3.0.0-alpha.10",
+        "contentHash": "RLz+g4CqzwWaYhgY3BUAb+YNJtDYlwp0flOOLUGHzqM+EqrShPgTorRBfqmbu7pIf6yCL9kf0kRljJm9ijzxpA=="
       },
       "SmartFormat": {
         "type": "Transitive",
@@ -1401,7 +1401,7 @@
           "SkyCD.Core": "[1.0.0, )",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.Plugin.Runtime": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.9, 3.0.0-alpha.9]"
+          "SkyCD.SDK": "[3.0.0-alpha.10, 3.0.0-alpha.10]"
         }
       },
       "skycd.core": {
@@ -1471,7 +1471,7 @@
           "SkyCD.Couchbase": "[1.0.0, )",
           "SkyCD.Documents": "[1.0.0, )",
           "SkyCD.Presentation": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.9, 3.0.0-alpha.9]",
+          "SkyCD.SDK": "[3.0.0-alpha.10, 3.0.0-alpha.10]",
           "SkyCD.UI": "[1.0.0, )",
           "vCardLib.dll": "[6.3.2, )"
         }
@@ -1482,7 +1482,7 @@
           "Avalonia": "[12.1.6, )",
           "CommunityToolkit.Mvvm": "[8.4.2, )",
           "Mapsui.Avalonia12": "[5.2.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.9, 3.0.0-alpha.9]",
+          "SkyCD.SDK": "[3.0.0-alpha.10, 3.0.0-alpha.10]",
           "SkyCD.UI": "[1.0.0, )"
         }
       },
@@ -1490,7 +1490,7 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.9, 3.0.0-alpha.9]"
+          "SkyCD.SDK": "[3.0.0-alpha.10, 3.0.0-alpha.10]"
         }
       },
       "skycd.plugin.internetsource.ftp": {
@@ -1499,7 +1499,7 @@
           "FluentFTP": "[55.1.0, )",
           "SSH.NET": "[2026.0.1, )",
           "SkyCD.Presentation": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.9, 3.0.0-alpha.9]"
+          "SkyCD.SDK": "[3.0.0-alpha.10, 3.0.0-alpha.10]"
         }
       },
       "skycd.plugin.internetsource.magix": {
@@ -1507,14 +1507,14 @@
         "dependencies": {
           "AngleSharp": "[1.10.4, )",
           "SkyCD.Core": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.9, 3.0.0-alpha.9]"
+          "SkyCD.SDK": "[3.0.0-alpha.10, 3.0.0-alpha.10]"
         }
       },
       "skycd.plugin.internetsource.smb": {
         "type": "Project",
         "dependencies": {
           "SkyCD.Presentation": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.9, 3.0.0-alpha.9]",
+          "SkyCD.SDK": "[3.0.0-alpha.10, 3.0.0-alpha.10]",
           "Vanara.PInvoke.Mpr": "[5.0.8, )"
         }
       },
@@ -1522,7 +1522,7 @@
         "type": "Project",
         "dependencies": {
           "SkyCD.Presentation": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.9, 3.0.0-alpha.9]",
+          "SkyCD.SDK": "[3.0.0-alpha.10, 3.0.0-alpha.10]",
           "WebDav.Client": "[2.9.0, )"
         }
       },
@@ -1542,7 +1542,7 @@
           "SkyCD.Documents": "[1.0.0, )",
           "SkyCD.Logging": "[1.0.0, )",
           "SkyCD.Plugin.Host": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.9, 3.0.0-alpha.9]",
+          "SkyCD.SDK": "[3.0.0-alpha.10, 3.0.0-alpha.10]",
           "SkyCD.Translation.Contracts": "[1.0.0, )",
           "System.Reflection.MetadataLoadContext": "[10.0.15, )"
         }
@@ -1560,7 +1560,7 @@
           "SkyCD.Formatting": "[1.0.0, )",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.Plugin.Runtime": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.9, 3.0.0-alpha.9]",
+          "SkyCD.SDK": "[3.0.0-alpha.10, 3.0.0-alpha.10]",
           "SkyCD.UI": "[1.0.0, )"
         }
       },
@@ -1574,7 +1574,7 @@
           "IconPacks.Avalonia": "[2.0.0, )",
           "IconPacks.Avalonia.Lucide": "[2.0.0, )",
           "SkyCD.Formatting": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.9, 3.0.0-alpha.9]",
+          "SkyCD.SDK": "[3.0.0-alpha.10, 3.0.0-alpha.10]",
           "SmartFormat": "[3.6.2, )",
           "YamlDotNet": "[18.1.0, )"
         }

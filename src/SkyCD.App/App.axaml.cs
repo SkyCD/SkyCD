@@ -51,6 +51,7 @@ using SkyCD.Plugin.InternetSource.Magix;
 using SkyCD.Plugin.InternetSource.WebDav;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.UI.Localization;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.App;
 
@@ -87,6 +88,7 @@ public partial class App : Avalonia.Application
                     options.PluginRepositorySources);
                 lastOpenedCatalogPath = options.LastOpenedCatalogPath;
                 LocalizationService.Current.SetLanguage(options.Language);
+                RemoteCatalogMessages.Provider = new LocalizationRemoteCatalogMessageProvider();
                 StatusIconCatalog.RegisterKeys(StatusIconResolver.GetAllKeys());
                 InitializePlugins(appServiceProvider.Resolve<RepositoryManager>());
                 InitializeDefaultStatuses(appServiceProvider.Resolve<RepositoryManager>());

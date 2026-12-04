@@ -19,6 +19,7 @@ using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.TestSupport;
 using Xunit;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.App.Tests;
 
@@ -43,7 +44,7 @@ public sealed class RemoteCatalogProviderTests
     {
         var registry = RemoteCatalogProviderRegistry.ForEnabledProviders([new SmbInternetSource(), new WebDavInternetSource()]);
         Assert.Equal(["smb", "webdav", "webdavs"], registry.Schemes);
-        Assert.Throws<RemoteSchemeNotSupportedException>(() => RemoteLocation.Parse("sftp://example.test", registry));
+        Assert.Throws<RemoteSchemeNotSupportedException>(() => RemoteLocationParser.Parse("sftp://example.test", registry));
 
         var webDavOnly = RemoteCatalogProviderRegistry.ForEnabledProviders([new WebDavInternetSource()]);
         Assert.Equal(["webdav", "webdavs"], webDavOnly.Schemes);
@@ -67,7 +68,7 @@ public sealed class RemoteCatalogProviderTests
     [InlineData("ftp://example.com:2121/a%20b/", 2121, "/a b")]
     public void Parse_FtpDefaultsAndNormalizesPath(string address, int port, string path)
     {
-        var location = RemoteLocation.Parse(address);
+        var location = RemoteLocationParser.Parse(address);
         Assert.Equal("ftp", location.Scheme);
         Assert.Equal(port, location.Port);
         Assert.Equal(path, location.Path);
@@ -79,7 +80,7 @@ public sealed class RemoteCatalogProviderTests
     [InlineData("webdav://example.com:8080/a%20b/", "webdav", 8080, "/a b")]
     public void Parse_WebDavSchemesAndNormalizesPath(string address, string scheme, int port, string path)
     {
-        var location = RemoteLocation.Parse(address);
+        var location = RemoteLocationParser.Parse(address);
         Assert.Equal(scheme, location.Scheme);
         Assert.Equal(port, location.Port);
         Assert.Equal(path, location.Path);
@@ -115,7 +116,7 @@ public sealed class RemoteCatalogProviderTests
     [InlineData("smb://server/share/a%23b", "/share/a#b")]
     public void Parse_UncAndSmbAddresses_ResolveToOneLocationModel(string address, string expectedPath)
     {
-        var location = RemoteLocation.Parse(address);
+        var location = RemoteLocationParser.Parse(address);
         Assert.Equal("smb", location.Scheme);
         Assert.Equal("server", location.Host);
         Assert.Equal(445, location.Port);
@@ -141,13 +142,13 @@ public sealed class RemoteCatalogProviderTests
     {
         var provider = new TestProvider();
         var registry = new RemoteCatalogProviderRegistry([new FtpCatalogConnector(), provider]);
-        var location = RemoteLocation.Parse("TEST://alice:secret@example.com/root/", registry);
+        var location = RemoteLocationParser.Parse("TEST://alice:secret@example.com/root/", registry);
         Assert.Equal("test", location.Scheme);
         Assert.Equal(4321, location.Port);
         Assert.Equal("/ROOT", location.Path);
         Assert.DoesNotContain("alice", location.PublicUrl, StringComparison.Ordinal);
         Assert.DoesNotContain("secret", location.PublicUrl, StringComparison.Ordinal);
-        Assert.Equal(9876, RemoteLocation.Parse("test://example.com:9876/root", registry).Port);
+        Assert.Equal(9876, RemoteLocationParser.Parse("test://example.com:9876/root", registry).Port);
         Assert.Same(provider, registry.Get("TEST"));
 
         var login = LoginDialogViewModel.FromAddress("test://alice:secret@example.com/root/", registry);

@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using SkyCD.UI.Localization;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Presentation.Operations;
 

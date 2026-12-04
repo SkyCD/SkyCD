@@ -7,6 +7,7 @@ using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
 using Xunit;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.App.Tests;
 
@@ -81,7 +82,7 @@ public sealed class SftpCatalogProviderTests : IDisposable
     public void ConnectionFailed_IsLocalizedTypedAndSecretSafe()
     {
         var connector = new SftpCatalogConnector(new SftpHostKeyService(new SftpHostKeyStore(storePath), SftpCatalogConnector.ProbeServer));
-        var location = RemoteLocation.Parse("sftp://example.com:2222/pub");
+        var location = RemoteLocationParser.Parse("sftp://example.com:2222/pub");
 
         var exception = connector.ConnectionFailed(location, detail: "boom");
 
