@@ -98,6 +98,62 @@ public class CatalogVirtualizationTests
     }
 
     [AvaloniaFact]
+    public void DetailsRowsStartBelowHeaderAfterSwitchingFolders()
+    {
+        var largeFolder = Enumerable.Range(0, 1000)
+            .Select(i => new BrowserViewModesTests.TestBrowserItem { Id = $"file-{i}", Name = $"File {i}" })
+            .ToArray();
+        var library = new[] { "Movies", "Music", "Projects" }
+            .Select(name => new BrowserViewModesTests.TestBrowserItem { Id = name, Name = name })
+            .ToArray();
+        var view = new BrowserItemsView
+        {
+            ViewMode = BrowserViewMode.Details,
+            ItemsSource = library,
+            DetailsColumns = [new BrowserDetailsColumn { Header = "Name", ValuePath = "Name" }]
+        };
+        var window = new Window { Width = 720, Height = 420, Content = view };
+        window.Show();
+        try
+        {
+            Layout(window);
+            var list = window.GetVisualDescendants().OfType<ListBox>().Single(x => x.Name == "InnerListBox");
+            var header = window.GetVisualDescendants().OfType<Grid>().Single(x => x.Name == "HeaderRowGrid");
+            var initialGap = GetFirstRowGap();
+            Assert.InRange(initialGap, 0, 4);
+
+            var scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
+            foreach (var offset in new[] { 24, 48, 72, 96, 150, 300, 600, 12000 })
+            {
+                view.ItemsSource = largeFolder;
+                Layout(window);
+                scroll.Offset = new Vector(0, offset);
+                Layout(window);
+
+                view.ItemsSource = library;
+                view.SelectedItem = library[0];
+                Layout(window);
+
+                Assert.True(scroll.Offset.Y == 0, $"Previous offset: {offset}, current offset: {scroll.Offset.Y}");
+                Assert.Equal(initialGap, GetFirstRowGap());
+                Assert.Same(library[0], list.ContainerFromIndex(0)?.DataContext);
+            }
+
+            double GetFirstRowGap()
+            {
+                var row = Assert.IsType<ListBoxItem>(list.ContainerFromIndex(0));
+                var rowTop = row.TranslatePoint(default, view)!.Value.Y;
+                var headerBottom = header.TranslatePoint(new Point(0, header.Bounds.Height), view)!.Value.Y;
+                return rowTop - headerBottom;
+            }
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void ExpandedTreeVirtualizesRowsAndSupportsKeyboardAndAutomationExpansion()
     {
         var leaves = Enumerable.Range(0, 10_000)

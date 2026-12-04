@@ -13,6 +13,7 @@ using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.UI.Controls.Preview;
 using SkyCD.UI.Localization;
@@ -321,7 +322,7 @@ public partial class BrowserItemsView : UserControl
                     SyncSelectionToControl(active, SelectedItem, SelectedItems);
                     if (revealSelectedItem)
                     {
-                        RevealSelectedItem(active, SelectedItem);
+                        RevealChangedSelection(active, SelectedItem);
                     }
                 });
             }
@@ -402,6 +403,27 @@ public partial class BrowserItemsView : UserControl
         var (selectedItem, selectedItems) = ListBoxSelectionSynchronization.Read(listBox);
         SelectedItem = selectedItem;
         SelectedItems = selectedItems;
+    }
+
+    private void RevealChangedSelection(Control control, object? item)
+    {
+        if (control is not DetailsListView details || item is null)
+        {
+            RevealSelectedItem(control, item);
+            return;
+        }
+
+        // Realize the new rows before asking Avalonia to scroll to one. ScrollIntoView
+        // can otherwise anchor the virtualizing panel to a temporary row's bounds.
+        var source = ItemsSource;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (ReferenceEquals(source, ItemsSource) && ReferenceEquals(item, SelectedItem) &&
+                ReferenceEquals(control, GetActiveControl()))
+            {
+                details.ScrollIntoView(item);
+            }
+        }, DispatcherPriority.Loaded);
     }
 
     private static void RevealSelectedItem(Control? control, object? item)
