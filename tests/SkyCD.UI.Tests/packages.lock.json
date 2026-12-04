@@ -1815,6 +1815,14 @@
           "SkyCD.UI": "[1.0.0, )"
         }
       },
+      "skycd.plugin.feature.translation": {
+        "type": "Project",
+        "dependencies": {
+          "SkyCD.SDK": "[3.0.0-alpha.12, 3.0.0-alpha.12]",
+          "SkyCD.Translation.Contracts": "[1.0.0, )",
+          "SkyCD.UI": "[1.0.0, )"
+        }
+      },
       "skycd.plugin.host": {
         "type": "Project",
         "dependencies": {
