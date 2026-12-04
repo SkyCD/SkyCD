@@ -218,6 +218,8 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
                     Group: scanGroup),
                 new(ScanRulesCategoryId, LocalizationService.Current.Get(UiKeys.ExclusionByScanName),
                     ScanRulesCategoryIndex, Group: scanGroup),
+                new(ScanPerformanceCategoryId, LocalizationService.Current.Get(UiKeys.ScanConcurrencyHeader),
+                    ScanPerformanceCategoryIndex),
                 new(ScanCompletionCategoryId, LocalizationService.Current.Get(UiKeys.ScanCompletionPage),
                     ScanCompletionCategoryIndex, Group: LocalizationService.Current.Get(UiKeys.EventsGroup)),
                 new("details-columns", LocalizationService.Current.Get(UiKeys.DetailsColumns), 7,
@@ -326,7 +328,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         ShowLanguageSection ||
         ShowMcpSection ||
         ShowStatusesSection || ShowCustomPropertiesSection || ShowRequiredFieldsSection || ShowMimeTypesSection || ShowScanSection ||
-        ShowScanRulesSection || ShowScanCompletionSection ||
+        ShowScanRulesSection || ShowScanCompletionSection || ShowScanPerformanceSection ||
         ShowDetailsColumnsSection || ShowToolbarSection ||
         ShowAiDescriptionSection || ShowMcpToolsSection ||
         ShowPluginSettingsSection || ShowPluginsSettingsSection ||
@@ -1067,6 +1069,8 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ShowScanRulesSection));
         OnPropertyChanged(nameof(IsScanCompletionCategorySelected));
         OnPropertyChanged(nameof(ShowScanCompletionSection));
+        OnPropertyChanged(nameof(IsScanPerformanceCategorySelected));
+        OnPropertyChanged(nameof(ShowScanPerformanceSection));
         OnPropertyChanged(nameof(IsAiDescriptionCategorySelected));
         OnPropertyChanged(nameof(ShowAiDescriptionSection));
         OnPropertyChanged(nameof(IsMcpToolsCategorySelected));

@@ -95,13 +95,15 @@ public sealed class OptionsDialogViewModelScanPagesTests
         Assert.True(vm.ShowScanSection);
         Assert.False(vm.ShowScanRulesSection);
         Assert.False(vm.ShowScanCompletionSection);
+        Assert.False(vm.ShowScanPerformanceSection);
     }
 
     [Theory]
-    [InlineData(OptionsDialogViewModel.ScanCategoryId, true, false, false)]
-    [InlineData(OptionsDialogViewModel.ScanRulesCategoryId, false, true, false)]
-    [InlineData(OptionsDialogViewModel.ScanCompletionCategoryId, false, false, true)]
-    public void EachScanPage_ShowsOnlyItsSection(string id, bool settings, bool rules, bool completion)
+    [InlineData(OptionsDialogViewModel.ScanCategoryId, true, false, false, false)]
+    [InlineData(OptionsDialogViewModel.ScanRulesCategoryId, false, true, false, false)]
+    [InlineData(OptionsDialogViewModel.ScanCompletionCategoryId, false, false, true, false)]
+    [InlineData(OptionsDialogViewModel.ScanPerformanceCategoryId, false, false, false, true)]
+    public void EachScanPage_ShowsOnlyItsSection(string id, bool settings, bool rules, bool completion, bool performance)
     {
         var vm = new OptionsDialogViewModel(["English"]);
         vm.SelectedSettingCategory = vm.SettingCategories.Single(category => category.Id == id);
@@ -109,7 +111,52 @@ public sealed class OptionsDialogViewModelScanPagesTests
         Assert.Equal(settings, vm.ShowScanSection);
         Assert.Equal(rules, vm.ShowScanRulesSection);
         Assert.Equal(completion, vm.ShowScanCompletionSection);
+        Assert.Equal(performance, vm.ShowScanPerformanceSection);
         Assert.True(vm.HasVisibleCategoryContent);
+    }
+
+    [Fact]
+    public void ScanPerformance_IsTopLevelAndKeepsWorkerAndCpuSettings()
+    {
+        var vm = new OptionsDialogViewModel(["English"]);
+        var performance = vm.SettingCategories.Single(category =>
+            category.Id == OptionsDialogViewModel.ScanPerformanceCategoryId);
+
+        Assert.Equal(OptionsDialogViewModel.ScanPerformanceCategoryIndex, performance.BuiltInIndex);
+        Assert.Null(performance.Group);
+        Assert.Equal(LocalizationService.Current.Get(UiKeys.ScanConcurrencyHeader), performance.Title);
+
+        vm.SelectedSettingCategory = performance;
+
+        Assert.Equal(performance.Title, vm.CurrentCategoryPath);
+        Assert.True(vm.ShowScanPerformanceSection);
+        Assert.Equal(2, vm.ScanConcurrencyModeOptions.Count);
+        Assert.Equal(80, vm.ScanConcurrencyCpuSharePercent);
+        Assert.Equal(70, vm.ScanConcurrencyLoadShrinkPercent);
+        Assert.Equal(85, vm.ScanConcurrencyLoadSuspendPercent);
+    }
+
+    [Fact]
+    public void ScanPerformance_ValuesRoundTripThroughEveryScanPage()
+    {
+        var vm = new OptionsDialogViewModel(["English"]);
+        vm.SelectedSettingCategory = vm.SettingCategories.Single(category =>
+            category.Id == OptionsDialogViewModel.ScanPerformanceCategoryId);
+        vm.SelectedScanConcurrencyModeIndex = 1;
+        vm.ScanConcurrencyManualWorkers = 6;
+        vm.ScanConcurrencyCpuSharePercent = 45;
+        vm.ScanConcurrencyLoadShrinkPercent = 50;
+        vm.ScanConcurrencyLoadSuspendPercent = 65;
+
+        vm.SelectedSettingCategory = vm.SettingCategories.Single(category =>
+            category.Id == OptionsDialogViewModel.ScanCategoryId);
+
+        var options = vm.GetScanOptions();
+        Assert.Equal("Manual", options.ScanConcurrencyMode);
+        Assert.Equal(6, options.ScanConcurrencyManualWorkers);
+        Assert.Equal(45, options.ScanConcurrencyCpuSharePercent);
+        Assert.Equal(50, options.ScanConcurrencyLoadShrinkPercent);
+        Assert.Equal(65, options.ScanConcurrencyLoadSuspendPercent);
     }
 
     [Fact]
@@ -124,6 +171,7 @@ public sealed class OptionsDialogViewModelScanPagesTests
         Assert.False(vm.ShowScanSection);
         Assert.False(vm.ShowScanRulesSection);
         Assert.False(vm.ShowScanCompletionSection);
+        Assert.False(vm.ShowScanPerformanceSection);
         Assert.False(vm.HasVisibleCategoryContent);
     }
 

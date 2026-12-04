@@ -25,9 +25,9 @@ public sealed class OptionsScanExclusionsLayoutTests : IDisposable
     [AvaloniaFact]
     public void ScanSettings_ScrollWithinThePageAndKeepTheFooterClear()
     {
-        // The settings stack fits a 520px dialog after the completion block moved
-        // to its own page. A shorter window is what makes this page scroll.
-        var window = ShowScanWindow(out var viewModel, height: 420);
+        // The settings stack fits a 520px dialog after the completion and performance
+        // blocks moved to their own pages. A shorter window is what makes this page scroll.
+        var window = ShowScanWindow(out var viewModel, height: 300);
         try
         {
             Select(viewModel, OptionsDialogViewModel.ScanCategoryId);
@@ -120,6 +120,35 @@ public sealed class OptionsScanExclusionsLayoutTests : IDisposable
         }
     }
 
+    [AvaloniaFact]
+    public void ScanPerformance_ShowsOnlyTheWorkerAndCpuControlsAboveTheFooter()
+    {
+        var window = ShowScanWindow(out var viewModel);
+        try
+        {
+            Select(viewModel, OptionsDialogViewModel.ScanPerformanceCategoryId);
+
+            var scroll = FindPerformanceScroll(window);
+            var saveButton = window.GetVisualDescendants().OfType<Button>()
+                .Single(control => control.IsDefault);
+            var visibleNumericInputs = scroll.GetVisualDescendants().OfType<NumericUpDown>()
+                .Where(input => input.IsEffectivelyVisible)
+                .ToArray();
+
+            Assert.True(scroll.IsEffectivelyVisible);
+            Assert.Equal(3, visibleNumericInputs.Length);
+            Assert.False(FindSettingsScroll(window).IsEffectivelyVisible);
+            Assert.False(FindRulesGrid(window).IsEffectivelyVisible);
+            Assert.False(FindCompletionScroll(window).IsEffectivelyVisible);
+            Assert.All(visibleNumericInputs, input =>
+                Assert.True(TranslateBottom(input, window) <= saveButton.TranslatePoint(default, window)!.Value.Y));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     private static OptionsWindow ShowScanWindow(out OptionsDialogViewModel viewModel, double height = 520)
     {
         viewModel = new OptionsDialogViewModel(["English"]);
@@ -145,6 +174,9 @@ public sealed class OptionsScanExclusionsLayoutTests : IDisposable
 
     private static ScrollViewer FindSettingsScroll(OptionsWindow window) =>
         window.GetVisualDescendants().OfType<ScrollViewer>().Single(control => control.Name == "ScanSettingsScrollViewer");
+
+    private static ScrollViewer FindPerformanceScroll(OptionsWindow window) =>
+        window.GetVisualDescendants().OfType<ScrollViewer>().Single(control => control.Name == "ScanPerformanceScrollViewer");
 
     private static ScrollViewer FindCompletionScroll(OptionsWindow window) =>
         window.GetVisualDescendants().OfType<ScrollViewer>().Single(control => control.Name == "ScanCompletionScrollViewer");

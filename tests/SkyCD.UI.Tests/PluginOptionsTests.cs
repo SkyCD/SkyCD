@@ -237,10 +237,11 @@ public sealed class PluginOptionsTests : IDisposable
         Assert.Equal(1, vm.SettingCategories.Count(c => c.Title == "Plugins"));
         var builtIns = vm.SettingCategories.Where(entry => entry.BuiltInIndex >= 0).ToArray();
         Assert.All(builtIns, entry => Assert.Null(entry.PluginPage));
-        Assert.Equal("scan-completion", builtIns[6].Id);
-        Assert.Equal("toolbar", builtIns[8].Id);
-        Assert.Equal("mcp", builtIns[9].Id);
-        Assert.Equal("mcp-tools", builtIns[10].Id);
+        Assert.Equal("scan-performance", builtIns[6].Id);
+        Assert.Equal("scan-completion", builtIns[7].Id);
+        Assert.Equal("toolbar", builtIns[9].Id);
+        Assert.Equal("mcp", builtIns[10].Id);
+        Assert.Equal("mcp-tools", builtIns[11].Id);
         vm.SelectedSettingCategory = category;
         Assert.False(vm.ShowPluginListSection);
         Assert.True(vm.ShowPluginSettingsSection);
@@ -269,22 +270,22 @@ public sealed class PluginOptionsTests : IDisposable
     {
         using var vm = CreateViewModel();
         var withoutAi = vm.SettingCategories.ToList();
-        Assert.Equal([0, 1, 3, 4, -1, 6, 14, 15, 7, 9, 2, 12],
-            withoutAi.Take(12).Select(category => category.BuiltInIndex));
+        Assert.Equal([0, 1, 3, 4, -1, 6, 14, 16, 15, 7, 9, 2, 12],
+            withoutAi.Take(13).Select(category => category.BuiltInIndex));
         Assert.Equal(["plugins", "language", "statuses", "custom-properties", "required-fields", "scan",
-            "scan-rules", "scan-completion", "details-columns", "toolbar", "mcp", "mcp-tools"],
-            withoutAi.Take(12).Select(category => category.Id));
-        Assert.All(withoutAi.Skip(12), category => Assert.Equal(-1, category.BuiltInIndex));
+            "scan-rules", "scan-performance", "scan-completion", "details-columns", "toolbar", "mcp", "mcp-tools"],
+            withoutAi.Take(13).Select(category => category.Id));
+        Assert.All(withoutAi.Skip(13), category => Assert.Equal(-1, category.BuiltInIndex));
 
         vm.SetAiDescriptionAvailable(true);
         var categories = vm.SettingCategories.ToList();
-        Assert.Equal([0, 1, 3, 4, -1, 6, 14, 15, 7, 9, 10, 2, 12],
-            categories.Take(13).Select(category => category.BuiltInIndex));
-        Assert.Equal("toolbar", categories[9].Id);
-        Assert.Equal("ai-description", categories[10].Id);
-        Assert.Equal((2, "mcp"), (categories[11].BuiltInIndex, categories[11].Id));
-        Assert.Equal((12, "mcp-tools"), (categories[12].BuiltInIndex, categories[12].Id));
-        Assert.All(categories.Skip(13).Where(category => category.Id != "plugins-settings"), category =>
+        Assert.Equal([0, 1, 3, 4, -1, 6, 14, 16, 15, 7, 9, 10, 2, 12],
+            categories.Take(14).Select(category => category.BuiltInIndex));
+        Assert.Equal("toolbar", categories[10].Id);
+        Assert.Equal("ai-description", categories[11].Id);
+        Assert.Equal((2, "mcp"), (categories[12].BuiltInIndex, categories[12].Id));
+        Assert.Equal((12, "mcp-tools"), (categories[13].BuiltInIndex, categories[13].Id));
+        Assert.All(categories.Skip(14).Where(category => category.Id != "plugins-settings"), category =>
         {
             Assert.Equal(-1, category.BuiltInIndex);
             Assert.NotNull(category.PluginPage);

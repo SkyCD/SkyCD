@@ -314,9 +314,37 @@ public class OptionsWindowLayoutTests
         Assert.DoesNotContain("UiKeys.ActivateMainWindowAfterScan", settingsMarkup, StringComparison.Ordinal);
         Assert.DoesNotContain("UiKeys.PlaySoundAfterScan", settingsMarkup, StringComparison.Ordinal);
         Assert.DoesNotContain("ResetScanExclusionRulesCommand", settingsMarkup, StringComparison.Ordinal);
+        Assert.DoesNotContain("ScanConcurrency", settingsMarkup, StringComparison.Ordinal);
 
         Assert.DoesNotContain(section.Elements(Avalonia + "StackPanel"),
             panel => panel.ToString().Contains("UiKeys.ScanSettings", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ScanPerformanceSection_HostsOnlyTheWorkerAndCpuControls()
+    {
+        var section = GetSection("ShowScanPerformanceSection");
+
+        Assert.Equal("Grid", section.Name.LocalName);
+        Assert.Equal("*", (string?)section.Attribute("RowDefinitions"));
+
+        var viewer = Assert.Single(section.Elements(Avalonia + "ScrollViewer"));
+        Assert.Equal("ScanPerformanceScrollViewer", (string?)viewer.Attribute(Xaml2006 + "Name"));
+        Assert.Equal("Auto", (string?)viewer.Attribute("VerticalScrollBarVisibility"));
+        Assert.Equal("Disabled", (string?)viewer.Attribute("HorizontalScrollBarVisibility"));
+
+        var stack = Assert.Single(viewer.Elements(Avalonia + "StackPanel"));
+        var markup = stack.ToString();
+        Assert.Contains("UiKeys.ScanConcurrencyMode", markup, StringComparison.Ordinal);
+        Assert.Contains("UiKeys.ScanConcurrencyManualWorkers", markup, StringComparison.Ordinal);
+        Assert.Contains("UiKeys.ScanConcurrencyCpuShare", markup, StringComparison.Ordinal);
+        Assert.Contains("UiKeys.ScanConcurrencyLoadShrink", markup, StringComparison.Ordinal);
+        Assert.Contains("UiKeys.ScanConcurrencyLoadSuspend", markup, StringComparison.Ordinal);
+        Assert.Contains("UiKeys.ScanConcurrencyHint", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("UiKeys.SkipSymbolicLinks", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("ShowScanErrorsAfterScan", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("ResetScanExclusionRulesCommand", markup, StringComparison.Ordinal);
+        Assert.Equal(5, stack.Elements().Count(element => element.Name.LocalName == "Grid"));
     }
 
     [Fact]
