@@ -2218,6 +2218,20 @@
                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AddToolbarButton}}">
                                     <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Plus}" />
                                 </Button>
+                                <Button Classes="icon-action" Command="{Binding Toolbar.RemoveCommand}"
+                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.RemoveToolbarButton}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.RemoveToolbarButton}}">
+                                    <!-- Lucide's Minus glyph is flat and top-anchored by the icon renderer;
+                                         draw the dash in a fixed icon slot so it centers like the square glyphs. -->
+                                    <Panel Width="{DynamicResource SkyIconSize}"
+                                           Height="{DynamicResource SkyIconSize}">
+                                        <Rectangle Width="{DynamicResource SkyIconSize}"
+                                                   Height="{DynamicResource SkySpaceXxs}"
+                                                   Fill="{DynamicResource ThemeForegroundBrush}"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center" />
+                                    </Panel>
+                                </Button>
                                 <Button Classes="icon-action" Command="{Binding Toolbar.AddSeparatorCommand}"
                                         ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddSeparator}}"
                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AddSeparator}}">
@@ -2256,7 +2270,7 @@
                                         <ListBox.ItemTemplate>
                                             <DataTemplate x:DataType="vm:ToolbarEntryViewModel">
                                                 <Grid Margin="{DynamicResource SkyInsetXxs}"
-                                                      ColumnDefinitions="Auto,*,Auto"
+                                                      ColumnDefinitions="Auto,*"
                                                       ColumnSpacing="{DynamicResource SkySpaceXs}">
                                                     <!-- A separator keeps its plain line: its IconPath is null, so no image resolves and the line spans the row. -->
                                                     <Image Width="{DynamicResource SkyIconSize}"
@@ -2275,17 +2289,6 @@
                                                             Background="{DynamicResource ThemeBorderMidBrush}"
                                                             IsVisible="{Binding IsSeparator}"
                                                             VerticalAlignment="Center" />
-                                                    <Border Grid.Column="2" Classes="grid-cell last editor">
-                                                        <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
-                                                                AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.RemoveToolbarButton}}"
-                                                                ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.RemoveToolbarButton}}"
-                                                                Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).Toolbar.RemoveCommand}"
-                                                                CommandParameter="{Binding}">
-                                                            <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Minus}"
-                                                                                      Width="{DynamicResource SkyIconSize}"
-                                                                                      Height="{DynamicResource SkyIconSize}" />
-                                                        </Button>
-                                                    </Border>
                                                 </Grid>
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>

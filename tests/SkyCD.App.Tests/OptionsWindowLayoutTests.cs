@@ -159,11 +159,11 @@ public class OptionsWindowLayoutTests
         Assert.Equal(
         [
             "{Binding Toolbar.AddCommand}",
+            "{Binding Toolbar.RemoveCommand}",
             "{Binding Toolbar.AddSeparatorCommand}",
             "{Binding Toolbar.MoveUpCommand}",
             "{Binding Toolbar.MoveDownCommand}",
-            "{Binding Toolbar.ResetCommand}",
-            "{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).Toolbar.RemoveCommand}"
+            "{Binding Toolbar.ResetCommand}"
         ], commands);
         Assert.Contains("Toolbar.AvailableCommands", section.ToString(), StringComparison.Ordinal);
         Assert.Contains("Toolbar.SelectedItems", section.ToString(), StringComparison.Ordinal);
@@ -215,8 +215,7 @@ public class OptionsWindowLayoutTests
             // The icon owns the first column; the label (or the separator line) sits beside it in the second.
             var row = Assert.IsType<XElement>(icon.Parent);
             Assert.Equal("Grid", row.Name.LocalName);
-            Assert.Equal(ReferenceEquals(list, lists[0]) ? "Auto,*" : "Auto,*,Auto",
-                (string?)row.Attribute("ColumnDefinitions"));
+            Assert.Equal("Auto,*", (string?)row.Attribute("ColumnDefinitions"));
             Assert.Null(icon.Attribute("Grid.Column"));
             string ColumnOf(XElement element) => element.AncestorsAndSelf()
                 .Select(node => (string?)node.Attribute("Grid.Column"))
