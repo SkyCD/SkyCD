@@ -13,7 +13,7 @@ using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
 using Xunit;
 using SkyCD.Plugin.FileFormat.Csv.Export.Models;
-using SkyCD.Plugin.FileFormat.Csv.Export.Parsing;
+
 
 namespace SkyCD.Plugin.Host.Tests;
 
@@ -291,7 +291,7 @@ public class CsvListExportTests
     }
 
     [Fact]
-    public async Task UnicodeAndMultiline_RoundTripThroughCsvParser()
+    public async Task UnicodeAndMultiline_AreExportedWithCsvQuoting()
     {
         var service = CreateService();
         var rows = new List<Dictionary<string, object?>>
@@ -301,15 +301,8 @@ public class CsvListExportTests
         var text = await ExportToStringAsync(service,
             new CsvListExportRequest { Rows = rows });
 
-        using var reader = new StringReader(text.TrimStart('\uFEFF'));
-        var parsed = await CsvParser.ReadCsvAsync(reader);
-
-        Assert.Equal(',', parsed.Delimiter);
-        Assert.Equal(CsvListExportPlugin.DefaultColumns, parsed.Rows[0]);
-        var row = Assert.Single(parsed.Rows.Skip(1));
-        Assert.Equal(
-            new[] { "夏祭り.mp3", "祭 / 夏祭り.mp3", "file", "4500000", "2024-07-01T10:00:00.0000000+00:00", "Expósito\nlínea 2", "祭" },
-            row);
+        Assert.StartsWith(string.Join(',', CsvListExportPlugin.DefaultColumns), text.TrimStart('﻿'));
+        Assert.Contains("夏祭り.mp3,祭 / 夏祭り.mp3,file,4500000,2024-07-01T10:00:00.0000000+00:00,\"Expósito\nlínea 2\",祭", text);
     }
 
     [Fact]

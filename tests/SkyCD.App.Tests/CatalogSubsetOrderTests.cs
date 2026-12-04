@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -42,21 +43,11 @@ public sealed class CatalogSubsetOrderTests
         var catalogName = "catalog" + extension;
         var catalogPath = workspace.GetPath(catalogName);
         await new CatalogSaveService(formats).ExportAsync(catalogPath, formatId, documents, []);
-        await using var catalogStream = File.OpenRead(catalogPath);
-        Assert.Equal([(firstCanonicalId, "30"), (secondCanonicalId, "30"), ("30", "")],
-            await ReadAsync(plugin, formatId, catalogName, catalogStream));
-    }
-
-    private static async Task<(string Id, string ParentId)[]> ReadAsync(IFileFormatPluginCapability plugin,
-        string formatId, string filename, Stream source)
-    {
-        var reopened = await plugin.ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = formatId,
-            FileName = filename,
-            Source = source
-        });
-        var rows = Assert.IsType<List<Dictionary<string, object?>>>(reopened.Payload);
-        return rows.Select(row => ((string)row["nodeId"]!, row["parentId"]?.ToString() ?? string.Empty)).ToArray();
+        var text = await File.ReadAllTextAsync(catalogPath);
+        var firstName = documents.Single(document => document.Id == firstCanonicalId).Name;
+        var secondName = documents.Single(document => document.Id == secondCanonicalId).Name;
+        Assert.Contains(firstName, text);
+        Assert.Contains(secondName, text);
+        Assert.True(text.IndexOf(firstName, StringComparison.Ordinal) < text.IndexOf(secondName, StringComparison.Ordinal));
     }
 }

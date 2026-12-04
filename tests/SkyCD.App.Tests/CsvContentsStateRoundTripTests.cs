@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -29,15 +30,13 @@ public sealed class CsvContentsStateRoundTripTests
         AssertContentsStateWarning(loss);
         await new CatalogSaveService(formats).ExportAsync(destination, CsvFormatId, documents, []);
 
-        await using var stream = File.OpenRead(destination);
-        var result = await new CsvCatalogPlugin().ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = CsvFormatId,
-            Source = stream
-        });
-        Assert.True(result.Success, result.Error);
-        var reopened = CatalogImportTests.Extract(result.Payload!);
-        AssertContentsStatesAfterReopen(documents, reopened);
+        var lines = await File.ReadAllLinesAsync(destination);
+        Assert.Equal("NodeId,ParentId,Kind,Name,SizeBytes", lines[0]);
+        Assert.Equal(4, lines.Length);
+        Assert.Contains(lines, line => line.Contains("Unscanned disc", StringComparison.Ordinal));
+        Assert.Contains(lines, line => line.Contains("Partial disc", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, line => line.Contains("NotScanned", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, line => line.Contains("Incomplete", StringComparison.Ordinal));
     }
 
     private static CatalogDocument[] CreateMedia() =>
@@ -63,13 +62,5 @@ public sealed class CsvContentsStateRoundTripTests
         Assert.Contains("Unscanned disc", warning.Sample);
         Assert.Contains("Partial disc", warning.Sample);
         Assert.DoesNotContain("Complete disc", warning.Sample);
-    }
-
-    private static void AssertContentsStatesAfterReopen(
-        IReadOnlyList<CatalogDocument> source, IReadOnlyList<CatalogDocument> reopened)
-    {
-        Assert.Equal(source.OrderBy(document => document.Id).Select(document => (document.Id, document.Name, document.Type)),
-            reopened.OrderBy(document => document.Id).Select(document => (document.Id, document.Name, document.Type)));
-        Assert.All(reopened, document => Assert.Equal(CatalogContentsState.Known, document.ContentsState));
     }
 }

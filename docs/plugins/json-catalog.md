@@ -1,7 +1,7 @@
 # SkyCD JSON Catalog (`skycd-json`)
 
-SkyCD writes this schema through the JSON export. Existing SkyCD JSON catalogs can be read by
-explicitly selecting `skycd-json` in the CLI. Use ASCD for regular catalog saves.
+SkyCD writes this schema through JSON export. Use ASCD for regular catalog saves.
+Open older SkyCD JSON catalogs in the SkyCD version that wrote them to save an ASCD copy.
 
 ## Envelope
 
@@ -20,7 +20,7 @@ explicitly selecting `skycd-json` in the CLI. Use ASCD for regular catalog saves
   Feature plugins supply these groups through `ICatalogAuxiliaryDataProvider`; the host serializes them
   with the entry payload so the saved file records the same data the preflight assessment reported.
 
-When converting a JSON catalog to ASCD, tag and location definitions travel with the entries.
+ASCD can carry tag and location definitions alongside the entries.
 ASCD stores catalog metadata in a `# skycd.metadata ` comment followed by a JSON object with string
 keys. Readers that predate this metadata still read the entry records. Keep the source file and
 review any other reported losses. See

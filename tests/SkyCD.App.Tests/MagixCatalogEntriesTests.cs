@@ -86,9 +86,8 @@ public sealed class MagixCatalogEntriesTests
         });
         Assert.True(write.Success, write.Error);
         catalog.Position = 0;
-        var read = await format.ReadAsync(new FileFormatReadRequest { FormatId = "skycd-json", Source = catalog });
-        Assert.True(read.Success, read.Error);
-        var reopenedEntries = CatalogImportTests.Extract(read.Payload!);
+        var payload = await CatalogImportTests.ReadExportedJsonPayloadAsync(catalog);
+        var reopenedEntries = CatalogImportTests.Extract(payload);
         var reopenedRoot = Assert.Single(reopenedEntries, entry => entry.Name == "MAGIX");
         Assert.Equal(encrypted, reopenedRoot.Properties[InternetSourceRefreshSettings.EncryptedConnectionKey]);
         Assert.DoesNotContain(legacyConnectionKey, reopenedRoot.Properties.Keys);

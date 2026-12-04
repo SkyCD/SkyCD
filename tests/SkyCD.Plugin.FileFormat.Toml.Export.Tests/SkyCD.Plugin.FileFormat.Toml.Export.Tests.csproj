@@ -18,9 +18,4 @@
         <ProjectReference Include="..\..\src\SkyCD.Couchbase\SkyCD.Couchbase.csproj"/>
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.Toml.Export\SkyCD.Plugin.FileFormat.Toml.Export.csproj"/>
     </ItemGroup>
-    <ItemGroup>
-        <None Update="Fixtures\Toml\catalog-v1.toml">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        </None>
-    </ItemGroup>
 </Project>

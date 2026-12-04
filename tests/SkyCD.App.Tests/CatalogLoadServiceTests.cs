@@ -96,12 +96,12 @@ public sealed class CatalogLoadServiceTests
             ]}
             """);
         await using var source = File.OpenRead(path);
-        var read = await new JsonCatalogPlugin().ReadAsync(new FileFormatReadRequest { FormatId = "skycd-json", Source = source });
+        var payload = await CatalogImportTests.ReadExportedJsonPayloadAsync(source);
         var replaced = false;
 
         var error = Assert.Throws<System.Reflection.TargetInvocationException>(() =>
         {
-            _ = CatalogImportTests.Extract(read.Payload!);
+            _ = CatalogImportTests.Extract(payload);
             replaced = true;
         });
 

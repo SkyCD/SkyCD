@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Xml.Linq;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -26,65 +28,43 @@ public class XmlCatalogPluginTests
     }
 
     [Fact]
-    public async Task ReadAndWriteAsync_RoundTripsFixturePayload_WithStableOrdering()
+    public async Task ReadAsync_RejectsInput()
     {
-        var service = CreateService();
-        var fixturePath = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Xml", "catalog-v1.xml");
-
-        await using var source = File.OpenRead(fixturePath);
-        var readResult = await new XmlCatalogPlugin().ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = "skycd-xml",
-            Source = source
-        });
-
-        Assert.True(readResult.Success);
-        var rows = Assert.IsType<List<Dictionary<string, object?>>>(readResult.Payload);
-        Assert.Equal(3, rows.Count);
-
-        await using var target = new MemoryStream();
-        var writeResult = await service.WriteAsync(new FileFormatWriteRequest
-        {
-            FormatId = "skycd-xml",
-            Target = target,
-            Payload = rows
-        });
-
-        Assert.True(writeResult.Success);
-        var xmlText = Encoding.UTF8.GetString(target.ToArray());
-        Assert.Contains("xmlns:skycd=\"urn:skycd:catalog\"", xmlText);
-        Assert.Contains("schemaVersion=\"1.0\"", xmlText);
-
-        var rootIndex = xmlText.IndexOf("nodeId=\"1\"", StringComparison.Ordinal);
-        var childIndex = xmlText.IndexOf("nodeId=\"2\"", StringComparison.Ordinal);
-        var fileIndex = xmlText.IndexOf("nodeId=\"3\"", StringComparison.Ordinal);
-
-        Assert.True(rootIndex < childIndex && childIndex < fileIndex);
-    }
-
-    [Fact]
-    public async Task ReadAsync_RejectsXxePayloads()
-    {
-        const string xxePayload = """
-                                  <?xml version="1.0"?>
-                                  <!DOCTYPE foo [ <!ENTITY xxe SYSTEM "file:///etc/passwd"> ]>
-                                  <skycd:catalog xmlns:skycd="urn:skycd:catalog" schemaVersion="1.0">
-                                    <skycd:node nodeId="1" parentId="" kind="file" name="&xxe;" sizeBytes="1" />
-                                  </skycd:catalog>
-                                  """;
-        await using var source = new MemoryStream(Encoding.UTF8.GetBytes(xxePayload));
-
         var result = await new XmlCatalogPlugin().ReadAsync(new FileFormatReadRequest
         {
             FormatId = "skycd-xml",
-            Source = source
+            Source = Stream.Null
         });
+
         Assert.False(result.Success);
-        Assert.Contains("DTD", result.Error, StringComparison.OrdinalIgnoreCase);
+        Assert.Null(result.Payload);
     }
 
-    private static FileFormatManager CreateService()
+    [Fact]
+    public async Task WriteAsync_PreservesHierarchyAndStableOrdering()
     {
-        return new FileFormatManager([new XmlCatalogPlugin()]);
+        await using var target = new MemoryStream();
+        var write = await CreateService().WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "skycd-xml",
+            Target = target,
+            Payload = new List<Dictionary<string, object?>>
+            {
+                new() { ["NodeId"] = "2", ["ParentId"] = "1", ["Kind"] = "File", ["Name"] = "Rock & Roll" },
+                new() { ["NodeId"] = "1", ["Kind"] = "Folder", ["Name"] = "Music" }
+            }
+        });
+        Assert.True(write.Success, write.Error);
+
+        target.Position = 0;
+        var root = XDocument.Load(target).Root!;
+        Assert.Equal(XName.Get("catalog", "urn:skycd:catalog"), root.Name);
+        Assert.Equal("1.0", (string?)root.Attribute("schemaVersion"));
+        var rows = root.Elements().ToArray();
+        Assert.Equal(new[] { "1", "2" }, rows.Select(row => (string?)row.Attribute("nodeId")));
+        Assert.Equal("1", (string?)rows[1].Attribute("parentId"));
+        Assert.Equal("Rock & Roll", (string?)rows[1].Attribute("name"));
     }
+
+    private static FileFormatManager CreateService() => new([new XmlCatalogPlugin()]);
 }

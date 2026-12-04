@@ -13,59 +13,6 @@ namespace SkyCD.Plugin.Host.Tests;
 
 public class JsonCatalogPluginTests
 {
-    [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    public async Task ReadAsync_DistinguishesInvalidUtf8FromLiteralReplacementCharacter(bool withBom, bool validUtf8)
-    {
-        var name = validUtf8 ? "Invoice Caf\uFFFD.pdf" : "Invoice Café.pdf";
-        var json = $$"""
-                     {"schemaVersion":"skycd.catalog.v1","payload":[{"nodeId":"1","kind":"file","name":"{{name}}"}]}
-                     """;
-        var encoding = validUtf8 ? Encoding.UTF8 : Encoding.Latin1;
-        var bytes = (withBom ? Encoding.UTF8.GetPreamble() : []).Concat(encoding.GetBytes(json)).ToArray();
-        await using var source = new MemoryStream(bytes);
-
-        var result = await new JsonCatalogPlugin().ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = "skycd-json",
-            Source = source
-        });
-
-        if (validUtf8)
-        {
-            Assert.True(result.Success, result.Error);
-            var payload = Assert.IsType<JsonElement>(result.Payload);
-            Assert.Equal(name, payload[0].GetProperty("name").GetString());
-        }
-        else
-        {
-            Assert.False(result.Success);
-            Assert.Contains("invalid UTF-8", result.Error, StringComparison.Ordinal);
-            Assert.Null(result.Payload);
-        }
-    }
-
-    [Theory]
-    [InlineData("""{"schemaVersion":"skycd.catalog.v1","payload":[1],"payload":[2]}""", "payload")]
-    [InlineData("""{"schemaVersion":"skycd.catalog.v1","schemaVersion":"skycd.catalog.v1","payload":[]}""", "schemaVersion")]
-    public async Task ReadAsync_RejectsDuplicateEnvelopeProperties(string json, string propertyName)
-    {
-        await using var source = new MemoryStream(Encoding.UTF8.GetBytes(json));
-
-        var result = await new JsonCatalogPlugin().ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = "skycd-json",
-            Source = source
-        });
-
-        Assert.False(result.Success);
-        Assert.Equal($"JSON catalog envelope contains duplicate property '{propertyName}'.", result.Error);
-        Assert.Null(result.Payload);
-    }
-
     [Fact]
     public void GetExportFormats_ExposesJsonPluginMetadata()
     {
@@ -79,67 +26,39 @@ public class JsonCatalogPluginTests
     }
 
     [Fact]
-    public async Task WriteAndReadAsync_RoundTripsFixturePayload_WithSchemaEnvelope()
+    public async Task ReadAsync_RejectsInput()
     {
-        var service = CreateService();
-        var fixturePath = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Json", "catalog-v1.json");
-
-        await using var fixtureStream = File.OpenRead(fixturePath);
-        var fixtureRead = await service.ReadAsync(new FileFormatReadRequest
+        var result = await new JsonCatalogPlugin().ReadAsync(new FileFormatReadRequest
         {
             FormatId = "skycd-json",
-            Source = fixtureStream
+            Source = Stream.Null
         });
 
-        Assert.True(fixtureRead.Success);
-
-        await using var writeStream = new MemoryStream();
-        var readPayload = Assert.IsType<JsonElement>(fixtureRead.Payload);
-        var writeResult = await service.WriteAsync(new FileFormatWriteRequest
-        {
-            FormatId = "skycd-json",
-            Target = writeStream,
-            Payload = readPayload
-        });
-
-        Assert.True(writeResult.Success);
-
-        var writtenText = Encoding.UTF8.GetString(writeStream.ToArray());
-        Assert.Contains("\"schemaVersion\":\"skycd.catalog.v1\"", writtenText);
-        using var writtenDocument = JsonDocument.Parse(writtenText);
-        var writtenPayload = writtenDocument.RootElement.GetProperty("payload");
-        Assert.Equal("Žalias katalogas", writtenPayload.GetProperty("title").GetString());
-
-        writeStream.Position = 0;
-        var roundTrip = await service.ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = "skycd-json",
-            Source = writeStream
-        });
-
-        Assert.True(roundTrip.Success);
-        var payload = Assert.IsType<JsonElement>(roundTrip.Payload);
-        Assert.Equal("Žalias katalogas", payload.GetProperty("title").GetString());
+        Assert.False(result.Success);
+        Assert.Null(result.Payload);
     }
 
     [Fact]
-    public async Task ReadAsync_ReturnsFailure_WhenSchemaVersionMissingOrUnknown()
+    public async Task WriteAsync_PreservesTheSchemaAndPayload()
     {
-        var service = CreateService();
-        await using var stream = new MemoryStream(Encoding.UTF8.GetBytes("{\"payload\":{\"title\":\"x\"}}"));
+        await using var target = new MemoryStream();
+        var rows = new[] { new { Id = "123", Name = "Music �.mp3" } };
+        var write = await CreateService().WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "skycd-json",
+            Target = target,
+            Payload = rows
+        });
+        Assert.True(write.Success, write.Error);
 
-        var exception = await Assert.ThrowsAnyAsync<InvalidOperationException>(() =>
-            service.ReadAsync(new FileFormatReadRequest
-            {
-                FormatId = "skycd-json",
-                Source = stream
-            }));
-
-        Assert.Contains("schemaVersion", exception.Message, StringComparison.OrdinalIgnoreCase);
+        target.Position = 0;
+        using var document = await JsonDocument.ParseAsync(target);
+        var root = document.RootElement;
+        Assert.Equal("skycd.catalog.v1", root.GetProperty("schemaVersion").GetString());
+        var row = Assert.Single(root.GetProperty("payload").EnumerateArray());
+        Assert.Equal("123", row.GetProperty("id").GetString());
+        Assert.Equal("Music �.mp3", row.GetProperty("name").GetString());
     }
 
-    private static FileFormatManager CreateService()
-    {
-        return new FileFormatManager([new JsonCatalogPlugin()]);
-    }
+    private static FileFormatManager CreateService() => new([new JsonCatalogPlugin()]);
 }

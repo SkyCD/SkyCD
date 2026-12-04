@@ -9,12 +9,9 @@ using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
-using SkyCD.Plugin.FileFormat.Json.Export;
-using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
-using SkyCD.SDK.Capabilities.FileFormats;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -39,8 +36,7 @@ public sealed class NativeJsonTypedPropertiesTests
               {"id":"independent","fullPath":"Needed/standalone.txt","kind":"File","properties":{"Null":null}}
             ]}
             """);
-        var formats = new FileFormatManager([new JsonCatalogPlugin()]);
-        var reopened = await LoadExplicitJsonAsync(formats, path,
+        var reopened = await ExtractJsonFixtureAsync(path,
             (payload, resolved, _) => CatalogImport.ExtractCatalogEntriesForFormat(payload, resolved,
                 () => throw new InvalidOperationException("The fixture should not lose values.")), new Progress<int>());
         var archive = Assert.Single(reopened, row => row.Id == "archive");
@@ -75,9 +71,8 @@ public sealed class NativeJsonTypedPropertiesTests
               {"id":"outside","name":"Outside"}
             ]}
             """);
-        var formats = new FileFormatManager([new JsonCatalogPlugin()]);
         await Assert.ThrowsAsync<UnrepresentableNativeJsonPathException>(() =>
-            LoadExplicitJsonAsync(formats, path,
+            ExtractJsonFixtureAsync(path,
                 (payload, resolved, _) => CatalogImport.ExtractCatalogEntriesForFormat(payload, resolved, () => { }),
                 new Progress<int>()));
     }
@@ -94,10 +89,9 @@ public sealed class NativeJsonTypedPropertiesTests
         var path = workspace.CreateFile("ambiguous.json", $$$"""
             {"schemaVersion":"skycd.catalog.v1","payload":[{{{first}}},{{{second}}}]}
             """);
-        var formats = new FileFormatManager([new JsonCatalogPlugin()]);
         var finishedExtraction = false;
         await Assert.ThrowsAsync<UnrepresentableNativeJsonPathException>(() =>
-            LoadExplicitJsonAsync(formats, path, (payload, resolved, _) =>
+            ExtractJsonFixtureAsync(path, (payload, resolved, _) =>
             {
                 var entries = CatalogImport.ExtractCatalogEntriesForFormat(payload, resolved, () => { });
                 finishedExtraction = true;
@@ -117,8 +111,7 @@ public sealed class NativeJsonTypedPropertiesTests
               {"fullPath":"Branch","kind":"Folder","properties":{"Tag":true}}
             ]}
             """);
-        var formats = new FileFormatManager([new JsonCatalogPlugin()]);
-        var reopened = await LoadExplicitJsonAsync(formats, path,
+        var reopened = await ExtractJsonFixtureAsync(path,
             (payload, resolved, _) => CatalogImport.ExtractCatalogEntriesForFormat(payload, resolved,
                 () => throw new InvalidOperationException("The fixture should not lose values.")), new Progress<int>());
         var branch = Assert.Single(reopened, row => row.Name == "Branch");
@@ -143,9 +136,8 @@ public sealed class NativeJsonTypedPropertiesTests
               {"fullPath":"branch/asset.txt","kind":"File","properties":{"Tag":true}}
             ]}
             """);
-        var formats = new FileFormatManager([new JsonCatalogPlugin()]);
         await Assert.ThrowsAsync<DuplicateNativeJsonPathException>(() =>
-            LoadExplicitJsonAsync(formats, path,
+            ExtractJsonFixtureAsync(path,
                 (payload, resolved, _) => CatalogImport.ExtractCatalogEntriesForFormat(payload, resolved, () => { }),
                 new Progress<int>()));
     }
@@ -169,8 +161,7 @@ public sealed class NativeJsonTypedPropertiesTests
             }
             """);
         var warnings = 0;
-        var formats = new FileFormatManager([new JsonCatalogPlugin()]);
-        var entry = Assert.Single(await LoadExplicitJsonAsync(formats, path,
+        var entry = Assert.Single(await ExtractJsonFixtureAsync(path,
             (payload, formatId, _) => CatalogImport.ExtractCatalogEntriesForFormat(payload, formatId,
                 () => warnings++), new Progress<int>()));
 
@@ -192,13 +183,12 @@ public sealed class NativeJsonTypedPropertiesTests
               {"id":"entry","name":"Entry","properties":{"{{{first}}}":"first","{{{second}}}":"second"}}
             ]}
             """);
-        var formats = new FileFormatManager([new JsonCatalogPlugin()]);
         var previousCulture = CultureInfo.CurrentCulture;
         try
         {
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(cultureName);
             await Assert.ThrowsAsync<DuplicateNativeJsonPropertyException>(() =>
-                LoadExplicitJsonAsync(formats, path,
+                ExtractJsonFixtureAsync(path,
                     (payload, formatId, _) => CatalogImport.ExtractCatalogEntriesForFormat(payload, formatId,
                         () => throw new InvalidOperationException("The import must fail instead of substituting text.")),
                     new Progress<int>()));
@@ -227,8 +217,7 @@ public sealed class NativeJsonTypedPropertiesTests
             ]}
             """);
         var warnings = 0;
-        var formats = new FileFormatManager([new JsonCatalogPlugin()]);
-        var entry = Assert.Single(await LoadExplicitJsonAsync(formats, path,
+        var entry = Assert.Single(await ExtractJsonFixtureAsync(path,
             (payload, formatId, _) => CatalogImport.ExtractCatalogEntriesForFormat(payload, formatId,
                 () => warnings++), new Progress<int>()));
 
@@ -302,11 +291,10 @@ public sealed class NativeJsonTypedPropertiesTests
         Assert.Equal(value.ToString(), projected.Properties["Numbers"]);
     }
 
-    private static async Task<T> LoadExplicitJsonAsync<T>(FileFormatManager formats, string path,
+    private static async Task<T> ExtractJsonFixtureAsync<T>(string path,
         Func<object?, string, IProgress<int>, T> import, IProgress<int> progress)
     {
         await using var source = File.OpenRead(path);
-        var result = await formats.ReadAsync(new FileFormatReadRequest { FormatId = FormatId, Source = source });
-        return import(result.Payload, FormatId, progress);
+        return import(await CatalogImportTests.ReadExportedJsonPayloadAsync(source), FormatId, progress);
     }
 }

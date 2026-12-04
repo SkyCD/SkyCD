@@ -72,7 +72,7 @@ public sealed class FileFormatCompatibilityTests
     }
 
     [Fact]
-    public async Task ExistingJsonCatalog_RequiresExplicitFormat()
+    public async Task ExistingJsonCatalog_IsExportOnlyEvenWhenTheReaderIsSelectedExplicitly()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "FormatFixtures", "catalog-v1.json");
         var manager = new FileFormatManager(CreateProviders());
@@ -80,29 +80,29 @@ public sealed class FileFormatCompatibilityTests
         Assert.Throws<UnsupportedFileFormatException>(() => manager.GetReaderFor(path, null));
 
         await using var source = File.OpenRead(path);
-        var read = await manager.ReadAsync(new FileFormatReadRequest { FormatId = "skycd-json", Source = source });
-        Assert.NotEmpty(CatalogImportTests.Extract(read.Payload!));
+        await Assert.ThrowsAsync<FileFormatNotReadableException>(() =>
+            manager.ReadAsync(new FileFormatReadRequest { FormatId = "skycd-json", Source = source }));
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ConvertJsonThroughAscd_PreservesItemProperties(bool convertBackToJson)
+    public async Task ExportAscdToJson_PreservesItemProperties(bool convertBackToJson)
     {
         using var workspace = new TestWorkspace();
         var manager = new FileFormatManager(CreateProviders());
         var folder = new CatalogDocument { Id = "capture", Name = "Street", Type = CatalogDocumentType.Folder };
         folder.Properties["CapturePaused"] = true;
         folder.Properties["SkyCD.Capture.SourceId"] = "street & 1";
-        var sourcePath = workspace.GetPath("source.json");
-        await new CatalogSaveService(manager).ExportAsync(sourcePath, "skycd-json", [folder], []);
+        var sourcePath = workspace.GetPath("source.ascd");
+        Assert.True(await new CatalogSaveService(manager).SaveAsync(sourcePath, [folder], [], _ => Task.FromResult(true)));
 
         async Task<object> ReadAsync(string path)
         {
             await using var source = File.OpenRead(path);
             var result = await manager.ReadAsync(new FileFormatReadRequest
             {
-                FormatId = Path.GetExtension(path) == ".json" ? "skycd-json" : string.Empty,
+                FormatId = string.Empty,
                 Source = source,
                 FileName = Path.GetFileName(path)
             });
@@ -117,7 +117,8 @@ public sealed class FileFormatCompatibilityTests
         {
             var jsonPath = workspace.GetPath("reopened.json");
             await manager.WriteFileAsync("skycd-json", jsonPath, payload);
-            payload = await ReadAsync(jsonPath);
+            await using var jsonStream = File.OpenRead(jsonPath);
+            payload = await CatalogImportTests.ReadExportedJsonPayloadAsync(jsonStream);
         }
 
         var reopened = Assert.Single(CatalogImportTests.Extract(payload));

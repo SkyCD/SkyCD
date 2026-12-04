@@ -146,15 +146,9 @@ public sealed class TitleOnlyMediaIntegrationTests : IDisposable
         Assert.True(write.Success, write.Error);
 
         stream.Position = 0;
-        var read = await new JsonCatalogPlugin().ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = "skycd-json",
-            FileName = "title-only.json",
-            Source = stream
-        });
-        Assert.True(read.Success, read.Error);
+        var payload = await CatalogImportTests.ReadExportedJsonPayloadAsync(stream);
 
-        var imported = CatalogImportTests.Extract(read.Payload!);
+        var imported = CatalogImportTests.Extract(payload);
         var importedMedia = Assert.Single(imported);
         Assert.Equal("Shelf Copy", importedMedia.Name);
         Assert.Equal(CatalogDocumentType.Media, importedMedia.Type);

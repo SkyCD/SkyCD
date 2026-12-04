@@ -265,9 +265,7 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
 
         if (!string.IsNullOrWhiteSpace(explicitFormatId))
         {
-            var canReadLegacyJson = !forWrite && IsLegacyJsonImport(explicitFormatId) &&
-                fileFormatProviders.Any(provider => IsLegacyJsonImport(provider.SupportedFormat.FormatId));
-            return canReadLegacyJson || formats.Any(format =>
+            return formats.Any(format =>
                 format.FormatId.Equals(explicitFormatId, StringComparison.OrdinalIgnoreCase))
                 ? explicitFormatId
                 : throw new FileFormatHandlerResolutionException();
@@ -363,18 +361,13 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         }
     }
 
-    private static bool IsLegacyJsonImport(string? formatId) =>
-        string.Equals(formatId, "skycd-json", StringComparison.OrdinalIgnoreCase);
-
     public async Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
         CancellationToken cancellationToken = default)
     {
         var formatHandler = string.IsNullOrWhiteSpace(request.FormatId) && !string.IsNullOrWhiteSpace(request.FileName)
             ? GetReaderFor(request.FileName, request.Source)
             : ResolveHandler(request.FormatId, request.FileName, request.Source);
-        // Explicit format IDs keep the CLI migration path for schema-validated older catalogs.
-        if (!formatHandler.SupportedFormat.CanRead &&
-            !(IsLegacyJsonImport(request.FormatId) && IsLegacyJsonImport(formatHandler.SupportedFormat.FormatId)))
+        if (!formatHandler.SupportedFormat.CanRead)
         {
             throw new FileFormatNotReadableException(formatHandler.SupportedFormat.FormatId);
         }

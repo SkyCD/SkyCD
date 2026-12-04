@@ -74,14 +74,16 @@ public sealed class NativeJsonTagRoundTripTests
             await save.ExportAsync(target, formatId, sourceCatalog.GetAll(), [tagScope],
                 tagDefinitions: sourceTags.GetOrdered());
             using var json = JsonDocument.Parse(await File.ReadAllTextAsync(target));
-            var payload = json.RootElement.GetProperty("payload");
-            Assert.Equal(1, payload.GetProperty("nodes").GetArrayLength());
-            Assert.Equal("tag-favorites", payload.GetProperty("tagDefinitions")[0].GetProperty("id").GetString());
+            var exported = json.RootElement.GetProperty("payload");
+            Assert.Equal(1, exported.GetProperty("nodes").GetArrayLength());
+            Assert.Equal("tag-favorites", exported.GetProperty("tagDefinitions")[0].GetProperty("id").GetString());
         }
 
         await using var stream = File.OpenRead(target);
-        var read = await formats.ReadAsync(new FileFormatReadRequest { FormatId = formatId, Source = stream });
-        var loaded = (Entries: ExtractEntries(read.Payload), Tags: ExtractTags(read.Payload));
+        object? payload = ascd
+            ? (await formats.ReadAsync(new FileFormatReadRequest { FormatId = formatId, Source = stream })).Payload
+            : await CatalogImportTests.ReadExportedJsonPayloadAsync(stream);
+        var loaded = (Entries: ExtractEntries(payload), Tags: ExtractTags(payload));
 
         var freshPath = workspace.GetPath("fresh-profile");
         using var freshManager = new DatabaseManager();

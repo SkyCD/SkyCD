@@ -6,18 +6,13 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using CsvHelper;
 using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.Plugin.FileFormat.Csv.Export.Parsing;
 
 namespace SkyCD.Plugin.FileFormat.Csv.Export;
 
 public sealed class CsvCatalogPlugin : IFileFormatPluginCapability, IDataLossAwareFileFormatCapability
 {
     private static readonly string[] HeaderColumns = ["NodeId", "ParentId", "Kind", "Name", "SizeBytes"];
-    private static readonly Encoding StrictUtf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true,
-        throwOnInvalidBytes: true);
-
     public FileFormatDescriptor SupportedFormat =>
         new(
             FormatId: "skycd-csv",
@@ -52,97 +47,9 @@ public sealed class CsvCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
         ]);
     }
 
-    public async Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
-        CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            using var reader = new StreamReader(request.Source, StrictUtf8, detectEncodingFromByteOrderMarks: true,
-                leaveOpen: true);
-            using var csv = CsvReader.Create(reader, new CsvReaderOptions
-            {
-                Separator = ',',
-                HasHeader = false,
-                SkipEmptyLines = true,
-                MalformedData = CsvMalformedDataHandling.Throw,
-                AllowLineBreaksInQuotes = true,
-                Mode = CsvMode.Rfc4180
-            }, leaveOpen: true);
-
-            var rows = new List<Dictionary<string, object?>>();
-            bool hasHeader;
-            do
-            {
-                hasHeader = await csv.ReadAsync(cancellationToken);
-            } while (hasHeader && csv.FieldCount == 1 && string.IsNullOrWhiteSpace(csv.GetString(0)));
-
-            if (!hasHeader)
-            {
-                return new FileFormatReadResult { Success = true, Payload = rows };
-            }
-
-            var actualHeader = Enumerable.Range(0, csv.FieldCount).Select(index => csv.GetString(index));
-            if (!HeaderColumns.SequenceEqual(actualHeader, StringComparer.OrdinalIgnoreCase))
-            {
-                return new FileFormatReadResult
-                {
-                    Success = false,
-                    Error = "CSV header must match: NodeId,ParentId,Kind,Name,SizeBytes."
-                };
-            }
-
-            while (await csv.ReadAsync(cancellationToken))
-            {
-                if (csv.FieldCount != HeaderColumns.Length)
-                {
-                    return new FileFormatReadResult
-                    {
-                        Success = false,
-                        Error = $"CSV record {csv.RowNumber} has {csv.FieldCount} fields, expected {HeaderColumns.Length}."
-                    };
-                }
-
-                rows.Add(new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
-                {
-                    ["NodeId"] = csv.GetString(0),
-                    ["ParentId"] = csv.GetString(1),
-                    ["Kind"] = csv.GetString(2),
-                    ["Name"] = csv.GetString(3),
-                    ["SizeBytes"] = csv.GetString(4)
-                });
-            }
-
-            return new FileFormatReadResult
-            {
-                Success = true,
-                Payload = rows
-            };
-        }
-        catch (CsvFormatException exception)
-        {
-            return new FileFormatReadResult
-            {
-                Success = false,
-                Error = $"CSV record {exception.RecordNumber}: {exception.Message}"
-            };
-        }
-        catch (DecoderFallbackException)
-        {
-            return new FileFormatReadResult
-            {
-                Success = false,
-                Error = "CSV contains invalid UTF-8. Convert the source file to UTF-8 before importing."
-            };
-        }
-        catch (Exception exception)
-        {
-            return new FileFormatReadResult
-            {
-                Success = false,
-                Error = exception.Message
-            };
-        }
-    }
+    public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(new FileFormatReadResult { Success = false, Error = "This format is export-only." });
 
     public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
         CancellationToken cancellationToken = default)
@@ -242,5 +149,16 @@ public sealed class CsvCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
         return false;
     }
 
-    private static string EscapeCsv(string? value) => CsvParser.Escape(value, ',');
+    private static string EscapeCsv(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return string.Empty;
+        }
+
+        var escaped = value.Replace("\"", "\"\"", StringComparison.Ordinal);
+        return escaped.Contains(',') || escaped.Contains('"') || escaped.Contains('\n') || escaped.Contains('\r')
+            ? $"\"{escaped}\""
+            : escaped;
+    }
 }

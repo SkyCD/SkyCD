@@ -61,19 +61,13 @@ internal sealed class OpenCommand : ICliPluginCapability
 
         var resolvedFormat = fileFormatManager.ResolveFormatId(formatId, fullPath, forWrite: false);
         await using var source = File.OpenRead(fullPath);
-        var result = await fileFormatManager.ReadAsync(new FileFormatReadRequest
+        await fileFormatManager.ReadAsync(new FileFormatReadRequest
         {
             FormatId = resolvedFormat,
             Source = source,
             FileName = Path.GetFileName(fullPath),
             SourcePath = fullPath
         }, cancellationToken);
-
-        if (string.Equals(resolvedFormat, "skycd-json", StringComparison.OrdinalIgnoreCase) &&
-            (result.Payload is not JsonElement payload || !NativeJsonCatalogPayload.HasCatalogRows(payload)))
-        {
-            throw new CliInvalidJsonCatalogPayloadException();
-        }
 
         if (jsonOutput)
         {

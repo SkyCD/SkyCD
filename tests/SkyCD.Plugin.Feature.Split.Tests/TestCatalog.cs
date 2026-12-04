@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
@@ -89,8 +90,11 @@ internal sealed class TestCatalog
         public FileFormatDataLossAssessment AssessDataLoss(FileFormatDataLossRequest request) =>
             plugin.AssessDataLoss(request);
 
-        public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request, CancellationToken cancellationToken = default) =>
-            plugin.ReadAsync(request, cancellationToken);
+        public async Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request, CancellationToken cancellationToken = default)
+        {
+            using var json = await JsonDocument.ParseAsync(request.Source, cancellationToken: cancellationToken);
+            return new FileFormatReadResult { Success = true, Payload = json.RootElement.GetProperty("payload").Clone() };
+        }
 
         public Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request, CancellationToken cancellationToken = default) =>
             plugin.WriteAsync(request, cancellationToken);

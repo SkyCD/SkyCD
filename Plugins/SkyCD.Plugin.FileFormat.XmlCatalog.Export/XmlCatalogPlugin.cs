@@ -33,72 +33,8 @@ public sealed class XmlCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
             FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Size));
 
     public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
-        CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            var settings = new XmlReaderSettings
-            {
-                DtdProcessing = DtdProcessing.Prohibit,
-                XmlResolver = null
-            };
-
-            using var reader = XmlReader.Create(request.Source, settings);
-            var document = new XmlDocument
-            {
-                XmlResolver = null
-            };
-            document.Load(reader);
-
-            var root = document.DocumentElement;
-            if (root is null || root.LocalName != "catalog" || root.NamespaceURI != NamespaceUri)
-            {
-                return Task.FromResult(new FileFormatReadResult
-                {
-                    Success = false,
-                    Error = "Invalid XML root element. Expected skycd:catalog."
-                });
-            }
-
-            var version = root.GetAttribute("schemaVersion");
-            if (!version.Equals(SchemaVersion, StringComparison.Ordinal))
-            {
-                return Task.FromResult(new FileFormatReadResult
-                {
-                    Success = false,
-                    Error = $"Unsupported schema version '{version}'."
-                });
-            }
-
-            var rows = new List<Dictionary<string, object?>>();
-            foreach (XmlElement nodeElement in root.GetElementsByTagName("node", NamespaceUri))
-            {
-                rows.Add(new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
-                {
-                    ["NodeId"] = nodeElement.GetAttribute("nodeId"),
-                    ["ParentId"] = nodeElement.GetAttribute("parentId"),
-                    ["Kind"] = nodeElement.GetAttribute("kind"),
-                    ["Name"] = nodeElement.GetAttribute("name"),
-                    ["SizeBytes"] = nodeElement.GetAttribute("sizeBytes"),
-                    ["ContentsState"] = nodeElement.GetAttribute("contentsState")
-                });
-            }
-
-            return Task.FromResult(new FileFormatReadResult
-            {
-                Success = true,
-                Payload = rows
-            });
-        }
-        catch (Exception exception)
-        {
-            return Task.FromResult(new FileFormatReadResult
-            {
-                Success = false,
-                Error = exception.Message
-            });
-        }
-    }
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(new FileFormatReadResult { Success = false, Error = "This format is export-only." });
 
     public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
         CancellationToken cancellationToken = default)

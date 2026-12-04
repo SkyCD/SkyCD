@@ -18,9 +18,4 @@
         <ProjectReference Include="..\..\src\SkyCD.Couchbase\SkyCD.Couchbase.csproj"/>
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.XmlCatalog.Export\SkyCD.Plugin.FileFormat.XmlCatalog.Export.csproj"/>
     </ItemGroup>
-    <ItemGroup>
-        <None Update="Fixtures\Xml\catalog-v1.xml">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        </None>
-    </ItemGroup>
 </Project>

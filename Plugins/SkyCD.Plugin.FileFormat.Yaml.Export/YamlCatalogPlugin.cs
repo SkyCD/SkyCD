@@ -8,8 +8,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.CatalogExport;
 using SkyCD.SDK.Capabilities.FileFormats;
-using YamlDotNet.Core;
-using YamlDotNet.Core.Events;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
 using SkyCD.Plugin.FileFormat.Yaml.Export.Models;
@@ -18,14 +16,6 @@ namespace SkyCD.Plugin.FileFormat.Yaml.Export;
 
 public sealed class YamlCatalogPlugin : IFileFormatPluginCapability, IDataLossAwareFileFormatCapability
 {
-    private static readonly Encoding StrictUtf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true,
-        throwOnInvalidBytes: true);
-
-    private static readonly IDeserializer Deserializer = new DeserializerBuilder()
-        .WithNamingConvention(CamelCaseNamingConvention.Instance)
-        .WithDuplicateKeyChecking()
-        .Build();
-
     public FileFormatDescriptor SupportedFormat =>
         new(
             FormatId: "skycd-yaml",
@@ -42,108 +32,9 @@ public sealed class YamlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
             FileFormatEntryFieldSupport.Id | FileFormatEntryFieldSupport.ParentId |
             FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Size));
 
-    public async Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
-        CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            using var reader = new StreamReader(request.Source, StrictUtf8, detectEncodingFromByteOrderMarks: true,
-                leaveOpen: true);
-            var yaml = await reader.ReadToEndAsync(cancellationToken);
-
-            if (ContainsUnsupportedConstruct(yaml))
-            {
-                return new FileFormatReadResult
-                {
-                    Success = false,
-                    Error = "YAML_UNSUPPORTED_CONSTRUCT: aliases and merge keys are not supported in strict mode."
-                };
-            }
-
-            var document = Deserializer.Deserialize<YamlCatalogDocument>(yaml);
-            if (document is null ||
-                !CatalogExportSchema.Version.Equals(document.SchemaVersion, StringComparison.Ordinal))
-            {
-                return new FileFormatReadResult
-                {
-                    Success = false,
-                    Error = "YAML_SCHEMA_ERROR: missing or unsupported schemaVersion."
-                };
-            }
-
-            var rows = (document.Payload ?? [])
-                .Select(row => row.ToDictionary(
-                    pair => pair.Key,
-                    pair => (object?)pair.Value,
-                    StringComparer.OrdinalIgnoreCase))
-                .ToList();
-
-            return new FileFormatReadResult
-            {
-                Success = true,
-                Payload = rows
-            };
-        }
-        catch (DecoderFallbackException)
-        {
-            return new FileFormatReadResult
-            {
-                Success = false,
-                Error = "YAML contains invalid UTF-8. Convert the source file to UTF-8 before importing."
-            };
-        }
-        catch (Exception exception)
-        {
-            return new FileFormatReadResult
-            {
-                Success = false,
-                Error = exception.Message
-            };
-        }
-    }
-
-    private static bool ContainsUnsupportedConstruct(string yaml)
-    {
-        var parser = new Parser(new StringReader(yaml));
-        // A null frame represents a sequence. A mapping starts by expecting a key.
-        var expectingKeys = new Stack<bool?>();
-        while (parser.MoveNext())
-        {
-            switch (parser.Current)
-            {
-                case AnchorAlias:
-                    return true;
-                case Scalar { Style: ScalarStyle.Plain, Value: "<<" }
-                    when expectingKeys.TryPeek(out var expectingKey) && expectingKey == true:
-                    return true;
-                case Scalar:
-                    AdvanceMapping();
-                    break;
-                case MappingStart:
-                    AdvanceMapping();
-                    expectingKeys.Push(true);
-                    break;
-                case SequenceStart:
-                    AdvanceMapping();
-                    expectingKeys.Push(null);
-                    break;
-                case MappingEnd or SequenceEnd:
-                    expectingKeys.Pop();
-                    break;
-            }
-        }
-
-        return false;
-
-        void AdvanceMapping()
-        {
-            if (expectingKeys.TryPeek(out var expectingKey) && expectingKey is bool isKey)
-            {
-                expectingKeys.Pop();
-                expectingKeys.Push(!isKey);
-            }
-        }
-    }
+    public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(new FileFormatReadResult { Success = false, Error = "This format is export-only." });
 
     public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
         CancellationToken cancellationToken = default)
