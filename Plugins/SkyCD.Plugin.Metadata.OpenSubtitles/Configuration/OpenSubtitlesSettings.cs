@@ -5,8 +5,14 @@ namespace SkyCD.Plugin.Metadata.OpenSubtitles.Configuration;
 
 internal sealed class OpenSubtitlesSettings
 {
-    private readonly string path = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SkyCD", "opensubtitles.key");
+    private readonly string path;
+
+    internal OpenSubtitlesSettings() : this(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SkyCD", "opensubtitles.key"))
+    {
+    }
+
+    internal OpenSubtitlesSettings(string path) => this.path = path;
 
     internal string? ReadKey()
     {
