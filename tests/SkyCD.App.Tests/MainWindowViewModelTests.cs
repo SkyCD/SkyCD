@@ -1722,10 +1722,15 @@ public class MainWindowViewModelTests
         Assert.Null(treeCopy.HotKey);
         Assert.Null(treePaste.HotKey);
 
-        // The window routes these two clipboard shortcuts according to focus.
+        // The window routes clipboard and catalog Delete shortcuts according to focus.
         Assert.All(shortcutItems, item =>
         {
-            if (!ReferenceEquals(item, treeCopy) && !ReferenceEquals(item, treePaste))
+            if (ReferenceEquals(item, treeCopy) || ReferenceEquals(item, treePaste) ||
+                ReferenceEquals(item.Command, vm.DeleteItemCommand))
+            {
+                Assert.Null(item.HotKey);
+            }
+            else
             {
                 Assert.Equal(item.InputGesture, item.HotKey);
             }
@@ -2044,7 +2049,44 @@ public class MainWindowViewModelTests
         var delete = Assert.Single(vm.TreeContextMenuItems, item => ReferenceEquals(item.Command, vm.DeleteItemCommand));
 
         Assert.Equal("F2", add.HotKey);
-        Assert.Equal("Delete", delete.HotKey);
+        Assert.Equal("Delete", delete.InputGesture);
+        Assert.Null(delete.HotKey);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DeleteContextMenu_UsesItsOwnPaneWithMultipleBrowserItemsSelected(bool tree)
+    {
+        using var vm = CreateViewModel();
+        var library = vm.TreeNodes.Single();
+        var target = library.Children.Single(node => node.Key == "music");
+        vm.SelectedTreeNode = target;
+        var selected = vm.BrowserItems.Take(2).ToList();
+        Assert.Equal(2, selected.Count);
+        vm.SelectedBrowserItems = selected;
+        vm.ActivePane = tree ? ActivePane.Browser : ActivePane.Tree;
+
+        var menu = tree ? vm.TreeContextMenuItems : vm.BrowserContextMenuItems;
+        var delete = Assert.Single(menu, item => ReferenceEquals(item.Command, vm.DeleteItemCommand));
+        Assert.Null(delete.HotKey);
+        Assert.Equal("Delete", delete.InputGesture);
+        Assert.Null(Assert.Single(vm.EditMenuItems, item => ReferenceEquals(item.Command, vm.DeleteItemCommand)).HotKey);
+        Assert.True(delete.Command!.CanExecute(delete.CommandParameter));
+
+        delete.Command.Execute(delete.CommandParameter);
+        await vm.DeleteItemCommand.ExecutionTask!;
+
+        if (tree)
+        {
+            Assert.DoesNotContain(library.Children, node => node.Key == target.Key);
+            Assert.Equal($"Deleted {target.Title}.", vm.StatusText);
+        }
+        else
+        {
+            Assert.Same(target, vm.SelectedTreeNode);
+            Assert.DoesNotContain(vm.BrowserItems, selected.Contains);
+        }
     }
 
     private static IEnumerable<MainMenuItemViewModel> AllMenuItems(MainWindowViewModel vm)
