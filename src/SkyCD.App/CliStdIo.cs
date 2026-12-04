@@ -12,40 +12,59 @@ internal static class CliStdIo
     public static bool TryAttachWindowsConsole()
     {
         return OperatingSystem.IsWindows()
-            && (HasUsableStdHandle(StandardHandle.Output)
-                || HasUsableStdHandle(StandardHandle.Error)
+            && (GetFileType(GetStdHandle((int)StandardHandle.Output)) != 0
+                || GetFileType(GetStdHandle((int)StandardHandle.Error)) != 0
                 || AttachConsole(AttachParentProcess));
     }
 
     public static TextWriter CreateOutputWriter() => OperatingSystem.IsWindows()
-        ? CreateWriter(Console.OpenStandardOutput(), Console.IsOutputRedirected)
+        ? CreateWriter(StandardHandle.Output, Console.OpenStandardOutput)
         : Console.Out;
 
     public static TextWriter CreateErrorWriter() => OperatingSystem.IsWindows()
-        ? CreateWriter(Console.OpenStandardError(), Console.IsErrorRedirected)
+        ? CreateWriter(StandardHandle.Error, Console.OpenStandardError)
         : Console.Error;
 
-    private static TextWriter CreateWriter(Stream stream, bool redirected)
+    private static TextWriter CreateWriter(StandardHandle handle, Func<Stream> openRedirectedStream)
     {
+        var standardHandle = GetStdHandle((int)handle);
+        if (GetConsoleMode(standardHandle, out _))
+        {
+            return TextWriter.Synchronized(new WindowsConsoleWriter(standardHandle));
+        }
+
+        var stream = openRedirectedStream();
         if (stream == Stream.Null)
         {
             return TextWriter.Null;
         }
 
-        var encoding = redirected ? new UTF8Encoding(encoderShouldEmitUTF8Identifier: false) : Console.OutputEncoding;
-        return TextWriter.Synchronized(new StreamWriter(stream, encoding)
+        return TextWriter.Synchronized(new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false))
         {
             AutoFlush = true
         });
     }
 
-    private static bool HasUsableStdHandle(StandardHandle handle)
+    private sealed class WindowsConsoleWriter(IntPtr handle) : TextWriter
     {
-        var stdHandle = GetStdHandle((int)handle);
-        return stdHandle != IntPtr.Zero && stdHandle != InvalidHandleValue;
-    }
+        public override Encoding Encoding => Encoding.Unicode;
 
-    private static readonly IntPtr InvalidHandleValue = new(-1);
+        public override void Write(char value) => Write(value.ToString());
+
+        public override void Write(string? value)
+        {
+            while (!string.IsNullOrEmpty(value))
+            {
+                var chunk = value.Length > 8192 ? value[..8192] : value;
+                if (!WriteConsole(handle, chunk, chunk.Length, out var written, IntPtr.Zero) || written == 0)
+                {
+                    throw new IOException("Unable to write to the Windows console.", Marshal.GetHRForLastWin32Error());
+                }
+
+                value = value[written..];
+            }
+        }
+    }
 
     private enum StandardHandle
     {
@@ -55,6 +74,15 @@ internal static class CliStdIo
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern IntPtr GetStdHandle(int nStdHandle);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetFileType(IntPtr handle);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool GetConsoleMode(IntPtr handle, out uint mode);
+
+    [DllImport("kernel32.dll", EntryPoint = "WriteConsoleW", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool WriteConsole(IntPtr handle, string buffer, int length, out int charsWritten, IntPtr reserved);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool AttachConsole(uint dwProcessId);
