@@ -18,6 +18,11 @@
             <Setter Property="Padding" Value="{DynamicResource SkyControlPadding}" />
             <Setter Property="MinHeight" Value="0" />
         </Style>
+        <!-- Validation marks the field with the same error outline the text inputs of a grid cell use. -->
+        <Style Selector="multiSelect|MultiSelectDropdown.invalid Border.dropdown-field">
+            <Setter Property="BorderBrush" Value="{DynamicResource SkyErrorForeground}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
         <Style Selector="TextBox#InlineSearchTextBox">
             <Setter Property="Padding" Value="{DynamicResource SkyInputPadding}" />
         </Style>

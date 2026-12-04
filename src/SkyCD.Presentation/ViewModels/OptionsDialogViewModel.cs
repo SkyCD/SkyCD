@@ -878,6 +878,11 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
             ClearCategoryValidation(oldValue?.Id);
         }
 
+        if (newValue.Id == RequiredFieldsCategoryId)
+        {
+            RefreshRequiredFieldOptions();
+        }
+
         var index = SettingCategories.ToList().FindIndex(category => category.Id == newValue.Id);
         if (index >= 0) SelectedTabIndex = index;
         SynchronizeSidebarSelection(newValue);

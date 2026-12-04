@@ -60,7 +60,7 @@ public partial class OptionsWindow : Window
     private void OnRequiredFieldNamesLostFocus(object? sender, RoutedEventArgs e)
     {
         if (DataContext is OptionsDialogViewModel { ShowRequiredFieldsSection: true } vm &&
-            sender is TextBox { DataContext: RequiredFieldRuleRow row })
+            sender is Control { DataContext: RequiredFieldRuleRow row })
         {
             vm.ValidateRequiredFieldNames(row);
         }
