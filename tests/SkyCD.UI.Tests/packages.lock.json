@@ -37,6 +37,16 @@
           "Microsoft.TestPlatform.TestHost": "18.11.0"
         }
       },
+      "SkyCD.Plugin.Feature.Split": {
+        "type": "Direct",
+        "requested": "[0.1.0, 0.1.0]",
+        "resolved": "0.1.0",
+        "contentHash": "LjJGAuetoZ8KT2yAo2sTycL27yZ+bQ9if6aq//dqScvn7Ad5VW6cuo6zCvXg5eI7yAFe9ezrleo9r17G8cqfng==",
+        "dependencies": {
+          "Avalonia": "12.1.6",
+          "CommunityToolkit.Mvvm": "8.4.2"
+        }
+      },
       "SkyCD.Plugin.Feature.Translation": {
         "type": "Direct",
         "requested": "[0.1.0, 0.1.0]",
@@ -1866,15 +1876,6 @@
           "CommunityToolkit.Mvvm": "[8.4.2, )",
           "Flags.Icons.Avalonia": "[3.4.3, )",
           "Mapsui.Avalonia12": "[5.2.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.14, 3.0.0-alpha.14]",
-          "SkyCD.UI": "[1.0.0, )"
-        }
-      },
-      "skycd.plugin.feature.split": {
-        "type": "Project",
-        "dependencies": {
-          "Avalonia": "[12.1.6, )",
-          "CommunityToolkit.Mvvm": "[8.4.2, )",
           "SkyCD.SDK": "[3.0.0-alpha.14, 3.0.0-alpha.14]",
           "SkyCD.UI": "[1.0.0, )"
         }

@@ -3,13 +3,14 @@
 File > Split... cuts the entries of the currently open catalog into part catalogs at entry
 boundaries. It works on any catalog the app can open — legacy text, the JSON/XML catalog formats
 and the database — because it splits the entries of the open catalog, not the bytes of one file
-format. Split is a feature plugin, `SkyCD.Plugin.Feature.Split` with the stable plugin id
-`SkyCD.Plugin.Feature.Split` (the id is persisted in the plugin settings, so renames keep it), and
-owns its menu entry, dialog and split service. The host no longer carries a Split command.
+format. Split is a standalone feature plugin in
+[SkyCD.Plugin.Feature.Split](https://github.com/SkyCD/SkyCD.Plugin.Feature.Split) with the stable
+plugin id `SkyCD.Plugin.Feature.Split` (the id is persisted in the plugin settings, so renames keep
+it), and owns its menu entry, dialog and split service. The host no longer carries a Split command.
 
 ## Install and availability
 
-Split ships as a normal first-party plugin in the host `Plugins` folder and is installed, enabled and
+Split is published to GitHub Packages and the SkyCD marketplace, and is installed, enabled and
 removed through Options > Plugins like any other plugin. Discovery reads the plugin assembly alone:
 there is no `plugin.json`. The plugin contributes the File > Split... entry through
 `IMenuPluginCapability.GetMenuContributions` only while it is loaded, so a host without the plugin
