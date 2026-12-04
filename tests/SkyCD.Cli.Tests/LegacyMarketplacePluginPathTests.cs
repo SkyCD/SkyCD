@@ -17,7 +17,7 @@ public sealed class LegacyMarketplacePluginPathTests
         using var workspace = new TestWorkspace();
         var installedPath = workspace.CreateDirectory("InstalledPlugins");
         var legacyRoot = workspace.CreateDirectory(Path.Combine("state", "plugins"));
-        const string pluginProject = "SkyCD.Plugin.FileFormat.Json.Export";
+        const string pluginProject = "SkyCD.Plugin.FileFormat.LegacySkyCD";
         var legacyPlugin = workspace.CreateDirectory(Path.Combine("state", "plugins", pluginProject));
         var sourcePlugins = CliHost.TryReadPluginPathFromAppSettings()!;
         var configuration = typeof(LegacyMarketplacePluginPathTests).Assembly
@@ -37,7 +37,7 @@ public sealed class LegacyMarketplacePluginPathTests
             var plugin = new DiscoveredPluginFactory().BuildFromAssembly(discoveredAssembly);
             var formats = plugin.Capabilities.OfType<IFileFormatPluginCapability>()
                 .Select(capability => capability.SupportedFormat).ToArray();
-            Assert.Contains(formats, format => format.FormatId == "skycd-json" && !format.CanRead && format.CanWrite);
+            Assert.Contains(formats, format => format.FormatId == "legacy-scd-binary" && !format.CanRead && format.CanWrite);
         }
         finally
         {

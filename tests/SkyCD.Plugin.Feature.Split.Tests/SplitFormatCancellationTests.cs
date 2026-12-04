@@ -6,7 +6,6 @@ using System.Threading.Tasks;
 using SkyCD.Plugin.FileFormat.Csv.Export;
 using SkyCD.Plugin.FileFormat.Json.Export;
 using SkyCD.Plugin.FileFormat.Toml.Export;
-using SkyCD.Plugin.FileFormat.XmlCatalog.Export;
 using SkyCD.Plugin.FileFormat.Yaml.Export;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.FileFormats;
@@ -20,13 +19,12 @@ public sealed class SplitFormatCancellationTests
     [InlineData("skycd-csv")]
     [InlineData("skycd-json")]
     [InlineData("skycd-toml")]
-    [InlineData("skycd-xml")]
     [InlineData("skycd-yaml")]
     public async Task StructuredCatalogWriters_PropagateCancellationDuringAStreamWrite(string formatId)
     {
         var manager = new FileFormatManager([
             new CsvCatalogPlugin(), new JsonCatalogPlugin(), new TomlCatalogPlugin(),
-            new XmlCatalogPlugin(), new YamlCatalogPlugin()
+            new YamlCatalogPlugin()
         ]);
         using var cancellation = new CancellationTokenSource();
         await using var target = new CancelOnWriteStream(cancellation);

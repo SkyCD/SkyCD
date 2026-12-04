@@ -20,7 +20,6 @@ using SkyCD.Plugin.FileFormat.Playlist.M3u;
 using SkyCD.Plugin.FileFormat.Playlist.Pls;
 using SkyCD.Plugin.FileFormat.Playlist.Xspf;
 using SkyCD.Plugin.FileFormat.Toml.Export;
-using SkyCD.Plugin.FileFormat.XmlCatalog.Export;
 using SkyCD.Plugin.FileFormat.Xml.Export;
 using SkyCD.Plugin.FileFormat.Yaml.Export;
 using SkyCD.Plugin.Runtime.Managers;
@@ -46,7 +45,6 @@ public sealed class SaveDataLossTests
     [InlineData("legacy-cscd", ".cscd", "id|parentId|status|property:custom-property|property:Path", false)]
     [InlineData("legacy-ascd", ".ascd", "", false)]
     [InlineData("skycd-csv", ".csv", "status|property:custom-property|property:Path", false)]
-    [InlineData("skycd-xml", ".xml", "status|property:custom-property|property:Path", false)]
     [InlineData("skycd-yaml", ".yaml", "status|property:custom-property|property:Path", false)]
     [InlineData("skycd-toml", ".toml", "status|property:custom-property|property:Path", false)]
     [InlineData("skycd-m3u", ".m3u",
@@ -528,7 +526,6 @@ public sealed class SaveDataLossTests
         new LegacyAscdPlugin(),
         new JsonCatalogPlugin(),
         new CsvCatalogPlugin(),
-        new XmlCatalogPlugin(),
         new YamlCatalogPlugin(),
         new TomlCatalogPlugin(),
         new M3uCatalogPlugin(),
