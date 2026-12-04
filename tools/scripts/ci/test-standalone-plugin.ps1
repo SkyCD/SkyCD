@@ -40,8 +40,12 @@ if ($pluginId.StartsWith('SkyCD.Plugin.FileFormat.')) {
     $appTestPlugins = @(
         'SkyCD.Plugin.FileFormat.Access.Export'
         'SkyCD.Plugin.FileFormat.Csv.Export'
+        'SkyCD.Plugin.FileFormat.Html.Export'
         'SkyCD.Plugin.FileFormat.Json.Export'
+        'SkyCD.Plugin.FileFormat.Markdown.Export'
+        'SkyCD.Plugin.FileFormat.PlainText.Export'
         'SkyCD.Plugin.FileFormat.Toml.Export'
+        'SkyCD.Plugin.FileFormat.Xml.Export'
         'SkyCD.Plugin.FileFormat.Yaml.Export'
     )
     $testProject = if ($pluginId -in $appTestPlugins) { 'SkyCD.App.Tests' } else { "$pluginId.Tests" }

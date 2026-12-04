@@ -9,7 +9,7 @@ using SkyCD.Plugin.FileFormat.Html.Export;
 using SkyCD.Plugin.Runtime.Managers;
 using Xunit;
 
-namespace SkyCD.Plugin.Host.Tests;
+namespace SkyCD.App.Tests;
 
 public class HtmlCatalogExportPluginTests
 {

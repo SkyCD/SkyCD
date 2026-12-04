@@ -16,7 +16,7 @@ using SkyCD.Plugin.FileFormat.Xml.Export;
 using Xunit;
 using SkyCD.Plugin.FileFormat.Xml.Export.Models;
 
-namespace SkyCD.Plugin.Host.Tests;
+namespace SkyCD.App.Tests;
 
 public class XmlExportTests
 {

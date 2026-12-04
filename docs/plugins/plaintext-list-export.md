@@ -48,7 +48,7 @@ through instead and the temp file is still cleaned up.
 
 ## Tests
 
-`tests/SkyCD.Plugin.FileFormat.PlainText.Export.Tests/PlainTextListExportTests.cs` covers
+`tests/SkyCD.App.Tests/PlainTextListExportTests.cs` covers
 registration as export-only, golden layout assertions (Unicode, long/multiline
 values, empty fields, >4 GiB sizes, both layouts, all encodings, display
 cultures), exact column and result ordering, grouping, JSON payloads, header

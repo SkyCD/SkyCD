@@ -14,7 +14,7 @@ using SkyCD.TestSupport;
 using Xunit;
 using SkyCD.Plugin.FileFormat.PlainText.Export.Models;
 
-namespace SkyCD.Plugin.Host.Tests;
+namespace SkyCD.App.Tests;
 
 public class PlainTextListExportTests
 {

@@ -98,7 +98,7 @@ propagates instead of becoming a failure result).
 
 ## Tests
 
-`tests/SkyCD.Plugin.FileFormat.Xml.Export.Tests/XmlExportTests.cs` covers registration as
+`tests/SkyCD.App.Tests/XmlExportTests.cs` covers registration as
 export-only, both golden files above, XSD validation of both profiles,
 ordering (child-before-parent, orphans as roots), empty outputs, Unicode and
 escaping, metadata-rich rows, sizes beyond 4 GiB, unknown kinds and columns,

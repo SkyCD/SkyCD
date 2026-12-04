@@ -10,7 +10,7 @@ using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
 using Xunit;
 
-namespace SkyCD.Plugin.Host.Tests;
+namespace SkyCD.App.Tests;
 
 public class MarkdownCatalogExportPluginTests
 {
