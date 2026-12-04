@@ -12,6 +12,7 @@ $hostFilters = @{
     'SkyCD.Plugin.Sample.Menu' = 'SampleMenuPluginTests'
     'SkyCD.Plugin.Sample.Modal' = 'SampleModalPluginTests'
     'SkyCD.Plugin.Feature.WebBrowser' = 'WebBrowserMenuPluginTests'
+    'SkyCD.Plugin.Feature.Split' = 'SplitWindowTests|FullyQualifiedName~SplitPickerLifecycleTests'
     'SkyCD.Plugin.FileFormat.Access.Export' = 'AccessListExportTests|FullyQualifiedName~ExportFormatTests'
     'SkyCD.Plugin.FileFormat.Csv.Export' = 'ExportFormatTests|FullyQualifiedName~CsvContentsStateRoundTripTests'
     'SkyCD.Plugin.FileFormat.Html.Export' = 'HtmlCatalogExportPluginTests'
@@ -52,6 +53,11 @@ if ($pluginId -eq 'SkyCD.Plugin.Sample.Config') {
 }
 if ($pluginId -eq 'SkyCD.Plugin.InternetSource.Ftp') {
     $testProjects['SkyCD.UI.Tests'] = 'SelectingProtocolAddsTheFieldsFromItsConnector'
+}
+if ($pluginId -eq 'SkyCD.Plugin.Feature.Split') {
+    $testProjects.Clear()
+    $testProjects['SkyCD.App.Tests'] = 'LegacyNetworkSplitTests|FullyQualifiedName~SplitLegacyPathCaseCollisionTests|FullyQualifiedName~ElevatedSplitPublicationTests'
+    $testProjects['SkyCD.UI.Tests'] = $hostFilters[$pluginId]
 }
 
 foreach ($test in $testProjects.GetEnumerator()) {
