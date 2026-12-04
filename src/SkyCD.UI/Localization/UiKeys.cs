@@ -209,6 +209,7 @@ public static class UiKeys
     public const string PluginPathDirectoryMissing = "core.ui.PluginPathDirectoryMissing";
     public const string PluginScanInProgress = "core.ui.PluginScanInProgress";
     public const string PluginScanFailed = "core.ui.PluginScanFailed";
+    public const string PluginMarketplaceListLoading = "core.ui.PluginMarketplaceListLoading";
     public const string Browse = "core.ui.Browse";
     public const string BrowseFolder = "core.ui.BrowseFolder";
     public const string BrowseCatalog = "core.ui.BrowseCatalog";

@@ -168,6 +168,75 @@ public sealed class OptionsPluginsPageTests
     }
 
     [Fact]
+    public async Task InstalledList_WhileScanning_HoldsItsCountOpenAndHidesTheNoMatchState()
+    {
+        using var vm = CreateViewModel(new FakeMarketplaceService());
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm.SetPluginPathScanner(async (_, _) =>
+        {
+            await release.Task;
+            vm.SetPlugins([new OptionsPluginItem("Sample", "Author", "sample v1.0")]);
+        });
+        var raised = new List<string>();
+        vm.PropertyChanged += (_, args) => raised.Add(args.PropertyName ?? string.Empty);
+
+        var scan = vm.ReloadPluginsAsync();
+
+        Assert.True(vm.IsPluginPathScanning);
+        Assert.False(vm.ShowInstalledPluginsEmptyState);
+        Assert.Contains("…", vm.InstalledPluginsHeader);
+        Assert.DoesNotContain("0", vm.InstalledPluginsHeader);
+
+        release.SetResult();
+        await scan;
+
+        Assert.False(vm.IsPluginPathScanning);
+        Assert.Contains("1", vm.InstalledPluginsHeader);
+        Assert.DoesNotContain("…", vm.InstalledPluginsHeader);
+        Assert.Contains(nameof(vm.InstalledPluginsHeader), raised);
+        Assert.Contains(nameof(vm.ShowInstalledPluginsEmptyState), raised);
+    }
+
+    [Fact]
+    public async Task InstalledList_AFailedScanReportsTheFailureInsteadOfTheFilterMismatch()
+    {
+        using var vm = CreateViewModel(new FakeMarketplaceService());
+        vm.SetPluginPathScanner((_, _) => Task.FromException(new InvalidOperationException("unreadable folder")));
+
+        await vm.ReloadPluginsAsync();
+
+        Assert.True(vm.PluginScanFailed);
+        Assert.False(vm.ShowInstalledPluginsEmptyState);
+        Assert.Equal(0, vm.InstalledPluginsCount);
+        Assert.Contains("0", vm.InstalledPluginsHeader);
+    }
+
+    [Fact]
+    public async Task MarketplaceHeader_HoldsItsCountOpenUntilTheCatalogArrives()
+    {
+        var service = new FakeMarketplaceService { Snapshot = SnapshotAt(Package("acme.xml", "1.0.0")) };
+        var pending = new TaskCompletionSource<PluginCatalogSnapshot>(TaskCreationOptions.RunContinuationsAsynchronously);
+        service.Load = _ => pending.Task;
+        using var vm = CreateViewModel(service);
+        vm.IsMarketplaceSectionExpanded = true;
+
+        var load = vm.LoadMarketplaceAsync(forceRefresh: false);
+
+        Assert.True(vm.IsMarketplaceLoading);
+        Assert.Contains("…", vm.MarketplacePluginsHeader);
+        Assert.False(vm.ShowMarketplacePaneEmptyState);
+        Assert.False(vm.ShowMarketplacePaneFilterEmptyState);
+        Assert.False(vm.ShowMarketplacePaneList);
+
+        pending.SetResult(service.Snapshot);
+        await load;
+
+        Assert.False(vm.IsMarketplaceLoading);
+        Assert.Contains("1", vm.MarketplacePluginsHeader);
+        Assert.True(vm.ShowMarketplacePaneList);
+    }
+
+    [Fact]
     public async Task ClosingOptionsWhileCatalogLoads_DoesNotShowAFailure()
     {
         var pendingLoad = new TaskCompletionSource<PluginCatalogSnapshot>();
