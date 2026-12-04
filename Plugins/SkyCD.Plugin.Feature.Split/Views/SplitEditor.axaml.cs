@@ -104,6 +104,7 @@ public partial class SplitEditor : UserControl
         if (hostWindow is not null)
         {
             hostWindow.CanResize = false;
+            hostWindow.CanMinimize = false;
             hostWindow.Closing += OnHostWindowClosing;
         }
     }

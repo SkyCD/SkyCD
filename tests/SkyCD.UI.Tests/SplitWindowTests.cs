@@ -1455,4 +1455,57 @@ public sealed class SplitWindowTests
             owner.Close();
         }
     }
+
+    [AvaloniaFact]
+    public async Task HostWindowDisablesMinimizeFromWelcomeThroughTheResultsStep()
+    {
+        const string localizationNamespace = "plugins.SkyCD.Plugin.Feature.Split";
+        using var workspace = new TestWorkspace();
+        var viewModel = new SplitDialogViewModel("catalog", 12, workspace.Root,
+            [new SplitFormatOption("json", "JSON", "json", [".json"])], "json",
+            (_, _, _) => Task.FromResult(new SplitResult([], 0)));
+        var editor = new SplitEditor { DataContext = viewModel };
+        var attached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        editor.AttachedToVisualTree += (_, _) => attached.TrySetResult();
+        var owner = new Window();
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        localization.Register(localizationNamespace, new SplitPlugin());
+        owner.Show();
+        try
+        {
+            localization.SetCulture(CultureInfo.GetCultureInfo("en"));
+            var host = new AvaloniaHostDialogApi(() => owner);
+            var showing = host.ShowAsync(new HostWindowRequest("Split", 480, 340, () => editor));
+            await attached.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var window = Assert.IsType<Window>(TopLevel.GetTopLevel(editor));
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(viewModel.IsWelcomeStep);
+            Assert.False(window.CanMinimize);
+            Assert.False(window.CanResize);
+
+            viewModel.NextCommand.Execute(null);
+            viewModel.NextCommand.Execute(null);
+            await viewModel.SplitCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(5));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(viewModel.IsSummaryStep);
+            Assert.Same(window, TopLevel.GetTopLevel(editor));
+            Assert.False(window.CanMinimize);
+            Assert.False(window.CanResize);
+
+            var dismiss = editor.FindControl<Button>("DismissButton")!;
+            Assert.True(dismiss.IsDefault);
+            Assert.True(dismiss.IsCancel);
+            Assert.True(dismiss.Focus());
+            PressEnter(window);
+            await showing.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        finally
+        {
+            localization.SetCulture(previousCulture);
+            localization.Unregister(localizationNamespace);
+            owner.Close();
+        }
+    }
 }
