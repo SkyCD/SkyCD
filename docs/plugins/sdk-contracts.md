@@ -14,7 +14,8 @@ The package contains only the plugin-authoring surface:
 
 - lifecycle and identity: `IPlugin`, `IPluginCapability`, `PluginIdAttribute`, `MinHostVersionAttribute`, `MaxHostVersionAttribute`;
 - the capability contracts under `Capabilities/**` and the host services plugins call back into
-  (`ICatalogApi`, `IHostCommandApi`, `IHostDialogApi`, `IPluginStorageApi` / `IPluginStorageConsumer`, `IOAuthService`);
+  (`ICatalogApi`, `IHostCommandApi`, `IHostDialogApi`, `IPluginStorageApi` / `IPluginStorageConsumer`,
+  `IPluginAppStorageApi` / `IPluginAppStorageConsumer`, `IOAuthService`);
   plugin translations use `ILocalizationPluginCapability`, while the host localizer lives in `SkyCD.UI.Localization`;
 - the request/result/descriptor models exchanged across those contracts.
 
@@ -108,6 +109,25 @@ was selected. An explicit selection takes precedence.
 When the setting is absent or invalid, file and media-target metadata use their
 capability descriptor's priority. Online metadata, work-item providers and description
 generators default to zero. Equal priorities keep each pipeline's existing tie-breaker.
+
+## Plugin storage scopes (SDK 3.0, #2442)
+
+The host gives plugins durable, database-neutral document storage through two sibling contracts. Both share
+`IPluginCollection` and `PluginDocumentRecord` and namespace every collection by the plugin id, so a plugin
+reuses its own data across releases and never collides with another plugin.
+
+- **Catalog scope** — `IPluginStorageApi` received through `IPluginStorageConsumer.InitializeStorage`.
+  Collections live in the currently open catalog database. The API throws when no catalog is open, and the data
+  travels with the catalog file, so it belongs with backup/export semantics and is removed when the catalog is.
+  Use it for records that describe entries of a specific catalog (loans, per-catalog notes).
+- **Application scope** — `IPluginAppStorageApi` received through `IPluginAppStorageConsumer.InitializeAppStorage`.
+  Collections live in the host's persistent application database, so they survive SkyCD restarts and stay
+  available whether or not a catalog is open, independent of which catalog is open. Use it for installation-wide
+  data such as trusted remote host keys.
+
+A capability can implement both consumer hooks; the host hands each a distinct namespaced view before its
+services are published. The contracts store opaque field maps only — decisions such as explicit host-key trust
+and changed-key verification stay in the plugin, never in the host storage layer.
 
 ## Embedded Options configuration (SDK 2.0 migration, #828)
 
