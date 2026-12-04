@@ -253,7 +253,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
                     page.Id,
                     page.Title,
                     PluginPage: page,
-                    Group: NormalizeGroup(page.Group))));
+                    Group: NormalizeGroup(page.Group) ?? (page.GroupUnderAi ? aiGroup : null))));
 
             // The settings page lives in the Plugins group; keeping it last keeps the legacy index mapping intact.
             categories.Add(new(PluginsSettingsCategoryId, LocalizationService.Current.Get(UiKeys.Settings),

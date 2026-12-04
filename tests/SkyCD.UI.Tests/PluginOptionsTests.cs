@@ -18,10 +18,13 @@ using SkyCD.App.Views;
 using SkyCD.Couchbase;
 using SkyCD.Couchbase.Repository;
 using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Plugin.Metadata.EBook;
 using SkyCD.Plugin.Metadata.EComic;
 using SkyCD.Plugin.Metadata.Fonts;
+using SkyCD.Plugin.Runtime.Collections;
 using SkyCD.Plugin.Runtime.Configuration;
+using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
@@ -134,6 +137,7 @@ public sealed class PluginOptionsTests : IDisposable
     private readonly PluginConfigurationStore store;
     private readonly PluginConfigurationManager manager;
     private static string TestPluginId => typeof(OptionsTestCapability).Assembly.GetName().Name!;
+    private const string AiPluginId = "SkyCD.Plugin.Test.Ai";
 
     private string directory => workspace.Root;
 
@@ -163,6 +167,43 @@ public sealed class PluginOptionsTests : IDisposable
 
     private static OptionsSettingCategory TestCategory(OptionsDialogViewModel vm) =>
         vm.SettingCategories.Single(category => category.PluginPage?.Registration.PluginId == TestPluginId);
+
+    [AvaloniaFact]
+    public void AiDescriptionProviderPage_IsNestedUnderAiGroupAndSearchable()
+    {
+        DiscoverAiOptionsPlugin();
+        using var vm = CreateViewModel();
+        var aiGroup = LocalizationService.Current.Get(UiKeys.AiGroup);
+        var category = vm.SettingCategories.Single(item =>
+            item.PluginPage?.Registration.PluginId == AiPluginId);
+        Assert.Equal(aiGroup, category.Group);
+
+        var header = Assert.Single(vm.SidebarEntries, entry => entry.IsGroupHeader && entry.Title == aiGroup);
+        var entry = Assert.Single(vm.SidebarEntries, item => item.Category?.Id == category.Id);
+        Assert.Same(header, entry.Parent);
+        Assert.Equal(1, entry.Depth);
+        Assert.True(header.IsExpanded);
+
+        vm.SettingsSearchText = "ACP";
+
+        Assert.Contains(vm.SidebarEntries, item => item.IsGroupHeader && item.Title == aiGroup);
+        Assert.Equal([category.Id], vm.FilteredSettingCategories.Select(item => item.Id));
+        Assert.True(vm.IsCurrentCategoryVisibleInSearch);
+    }
+
+    private void DiscoverAiOptionsPlugin()
+    {
+        var plugin = new DiscoveredPlugin
+        {
+            Id = AiPluginId,
+            Name = "AI Description Test",
+            Version = new Version(3, 0, 0),
+            MinHostVersion = new Version(3, 0, 0),
+            FileName = $"{AiPluginId}.dll",
+            Capabilities = [new AiOptionsTestCapability()]
+        };
+        plugins.ApplyDiscovery(new PluginDiscovery(new DiscoveredPluginCollection { plugin }, []));
+    }
 
     [AvaloniaFact]
     public async Task ReturningFromPluginSettingsShowsThePreviouslyOpenedPluginPage()
@@ -1037,4 +1078,26 @@ public sealed class OptionsTestCapability : IPluginConfigurationCapability, IPlu
     }
 
     public void ApplySettings(IReadOnlyDictionary<string, string?> settings) => Applied = settings;
+}
+
+internal sealed class AiOptionsTestCapability : IPluginConfigurationCapability, IDescriptionGeneratorCapability
+{
+    internal AiOptionsTestCapability()
+    {
+    }
+
+    public string ImplementationId => "test.ai";
+    public string ImplementationName => "Test AI";
+    public MediaMetadataSchema Schema => new("test.ai", 1, []);
+    public IReadOnlyList<PluginConfigurationDescriptor> Configurations =>
+        [new("options.ai", LocalizationService.Current.Get(UiKeys.AcpAgents))];
+
+    public Task<PluginConfigurationPage> CreatePageAsync(PluginConfigurationRequest request,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(new PluginConfigurationPage(
+            static () => new TextBlock(),
+            static _ => Task.FromResult(new PluginConfigurationResult { Success = true })));
+
+    public Task<GeneratedDescription> GenerateAsync(DescriptionContext context, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
 }

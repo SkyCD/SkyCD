@@ -46,6 +46,7 @@ public sealed partial class OptionsPluginPage(PluginConfigurationRegistration re
         $"plugin:{pluginId}/{configurationId}";
     public string Title => Registration.Descriptor.Title;
     public string? Group => Registration.Descriptor.Group;
+    public bool GroupUnderAi => Registration.GroupUnderAi;
     public int Order => Registration.Descriptor.Order;
     public bool IsVisited => visited;
     internal IReadOnlyDictionary<string, string?> InitialSettings { get; private set; } =
@@ -70,6 +71,7 @@ public sealed partial class OptionsPluginPage(PluginConfigurationRegistration re
         OnPropertyChanged(nameof(Registration));
         OnPropertyChanged(nameof(Title));
         OnPropertyChanged(nameof(Group));
+        OnPropertyChanged(nameof(GroupUnderAi));
         OnPropertyChanged(nameof(Order));
     }
 

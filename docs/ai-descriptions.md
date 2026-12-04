@@ -12,7 +12,7 @@ The plugin has no vendor API or model download, and plugin discovery uses
 assembly metadata.
 
 With the plugin enabled, choose **Use agent** for an installed agent in
-**Tools → Options → ACP agents** and save to activate it for generation.
+**Tools → Options → AI → ACP agents** and save to activate it for generation.
 Description settings live in **Tools → Options → AI → Description**, and the
 provider connection settings in **AI → Provider**.
 The provider picker shows a 16 px icon before each preset name in the closed
@@ -114,7 +114,7 @@ imported or user description or the entry's comments.
 
 ## ACP registry browsing
 
-Opening **Tools → Options → ACP agents** refreshes the official
+Opening **Tools → Options → AI → ACP agents** refreshes the official
 [ACP registry](https://agentclientprotocol.com/get-started/registry). SkyCD uses
 the cached catalog when offline. **Install** downloads the selected native agent
 or installs its pinned npm or uv package under `%APPDATA%/SkyCD/acp-agents`.

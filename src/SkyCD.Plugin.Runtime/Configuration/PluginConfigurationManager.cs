@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Plugin.Runtime.Managers;
 
 namespace SkyCD.Plugin.Runtime.Configuration;
@@ -35,10 +36,14 @@ public sealed class PluginConfigurationManager(PluginManager pluginManager, Plug
 
             try
             {
+                // Description providers are AI surfaces; their pages join the AI group unless the
+                // descriptor already names a group. Plugins still control their own grouping.
+                var groupUnderAi = plugin.Capabilities.OfType<IDescriptionGeneratorCapability>().Any();
                 var index = 0;
                 foreach (var descriptor in capability.Configurations)
                 {
-                    registrations.Add(new PluginConfigurationRegistration(plugin.Id, plugin.Name, descriptor, index++));
+                    registrations.Add(new PluginConfigurationRegistration(plugin.Id, plugin.Name, descriptor, index++,
+                        groupUnderAi && string.IsNullOrWhiteSpace(descriptor.Group)));
                 }
             }
             catch (Exception exception)
