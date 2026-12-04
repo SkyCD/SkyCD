@@ -41,7 +41,7 @@
         "type": "Direct",
         "requested": "[0.1.0, 0.1.0]",
         "resolved": "0.1.0",
-        "contentHash": "nUH77s/gqm8xOX3xqWlKUHWg4D4szuAmiKT7K1PfDZ20VoTkDUnv+k86UMlMbmD7Y3BwO+p55Lzv+eZ4cRnZsA=="
+        "contentHash": "rf5uWUHHkWB/rgCyvUV1s/bdIYtYisDDJcehhDQb6PtuVmVYhdhyYdP/9iJ0r0uZAKXGtHDMKKm/F8u88FSN2A=="
       },
       "SkyCD.Plugin.Metadata.Audio": {
         "type": "Direct",
