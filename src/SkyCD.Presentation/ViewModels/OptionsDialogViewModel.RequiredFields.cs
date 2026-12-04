@@ -33,11 +33,7 @@ public partial class OptionsDialogViewModel
         RequiredFieldRows.Clear();
         foreach (var rule in saved ?? RequiredFieldRules.CreateDefaults())
         {
-            RequiredFieldRows.Add(new RequiredFieldRuleRow
-            {
-                FileType = rule.FileType,
-                FieldNames = string.Join(Environment.NewLine, rule.Fields)
-            });
+            RequiredFieldRows.Add(CreateRequiredFieldRow(rule.FileType, rule.Fields));
         }
 
         SelectedRequiredFieldRow = RequiredFieldRows.FirstOrDefault();
@@ -48,13 +44,13 @@ public partial class OptionsDialogViewModel
         new RequiredFieldRuleDocument
         {
             FileType = RequiredFieldRules.NormalizeFileType(row.FileType) ?? row.FileType.Trim(),
-            Fields = SplitRequiredFieldNames(row.FieldNames).ToList()
+            Fields = [.. row.SelectedFieldNames]
         }).ToList();
 
     [RelayCommand]
     private void AddRequiredFieldRule()
     {
-        var row = new RequiredFieldRuleRow();
+        var row = CreateRequiredFieldRow(string.Empty, []);
         RequiredFieldRows.Add(row);
         SelectedRequiredFieldRow = row;
     }
@@ -64,6 +60,30 @@ public partial class OptionsDialogViewModel
 
     [RelayCommand]
     private void ResetRequiredFieldRules() => SetRequiredFieldRules(null);
+
+    /// <summary>
+    /// Names the editor offers: the property names the application knows plus the custom properties defined in
+    /// the dialog. Custom properties live on another page, so the choices are refreshed when this page opens.
+    /// </summary>
+    private IReadOnlyList<string> AvailableRequiredFieldNames =>
+        RequiredFieldRules.EditableFieldChoices(CustomProperties.Select(property => property.Name));
+
+    private RequiredFieldRuleRow CreateRequiredFieldRow(string fileType, IEnumerable<string> fields)
+    {
+        var row = new RequiredFieldRuleRow { FileType = fileType };
+        row.ConfigureFields(AvailableRequiredFieldNames, fields);
+        return row;
+    }
+
+    /// <summary>Rebuilds the choices of every rule, keeping the fields each rule already requires.</summary>
+    private void RefreshRequiredFieldOptions()
+    {
+        var available = AvailableRequiredFieldNames;
+        foreach (var row in RequiredFieldRows)
+        {
+            row.ConfigureFields(available, row.SelectedFieldNames);
+        }
+    }
 
     public void ValidateRequiredFieldType(RequiredFieldRuleRow row)
     {
@@ -77,7 +97,7 @@ public partial class OptionsDialogViewModel
 
     public void ValidateRequiredFieldNames(RequiredFieldRuleRow row) =>
         row.FieldNamesValidationMessage =
-            SplitRequiredFieldNames(row.FieldNames).Any(field => !RequiredFieldRules.IsEditableField(field))
+            row.SelectedFieldNames.Any(field => !RequiredFieldRules.IsEditableField(field))
                 ? LocalizationService.Current.Get(UiKeys.InvalidRequiredFieldNames)
                 : null;
 
@@ -106,8 +126,4 @@ public partial class OptionsDialogViewModel
             : LocalizationService.Current.Get(UiKeys.InvalidRequiredFields);
         return invalid;
     }
-
-    private static IEnumerable<string> SplitRequiredFieldNames(string value) =>
-        value.Split(['\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-            .Distinct(StringComparer.OrdinalIgnoreCase);
 }

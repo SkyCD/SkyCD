@@ -657,6 +657,7 @@ public static class UiKeys
     public const string FieldsByFileType = "core.ui.FieldsByFileType";
     public const string RequiredFields = "core.ui.RequiredFields";
     public const string RequiredFieldsDescription = "core.ui.RequiredFieldsDescription";
+    public const string SelectRequiredFields = "core.ui.SelectRequiredFields";
     public const string ResetRequiredFields = "core.ui.ResetRequiredFields";
     public const string InvalidRequiredFields = "core.ui.InvalidRequiredFields";
 }

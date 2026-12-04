@@ -1366,12 +1366,13 @@
                                         </Border>
                                         <Border Grid.Column="1" Classes="grid-cell editor">
                                             <StackPanel>
-                                                <TextBox Classes="grid-editor" AcceptsReturn="True" TextWrapping="Wrap"
-                                                         Text="{Binding FieldNames, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.RequiredFields}}"
-                                                         Classes.invalid="{Binding FieldNamesValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
-                                                         AutomationProperties.HelpText="{Binding FieldNamesValidationMessage}"
-                                                         LostFocus="OnRequiredFieldNamesLostFocus" />
+                                                <multiSelect:MultiSelectDropdown Classes="grid-editor"
+                                                                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.RequiredFields}}"
+                                                                                 ItemsSource="{Binding FieldOptions}"
+                                                                                 Classes.invalid="{Binding FieldNamesValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
+                                                                                 AutomationProperties.HelpText="{Binding FieldNamesValidationMessage}"
+                                                                                 LostFocus="OnRequiredFieldNamesLostFocus"
+                                                                                 PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.SelectRequiredFields}}" />
                                                 <Border Classes="validation-callout" IsVisible="{Binding FieldNamesValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
                                                     <TextBlock Classes="validation-message" Text="{Binding FieldNamesValidationMessage}" />
                                                 </Border>
