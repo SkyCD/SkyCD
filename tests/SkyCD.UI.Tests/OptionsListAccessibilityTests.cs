@@ -1,6 +1,7 @@
 using System.Linq;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -155,7 +156,9 @@ public sealed class OptionsListAccessibilityTests
             var remove = Assert.Single(row.GetVisualDescendants().OfType<Button>(),
                 button => button.Command == toolbar.RemoveCommand);
             var removeLabel = LocalizationService.Current.Get(UiKeys.RemoveToolbarButton);
-            Assert.Equal(PackIconLucideKind.Minus, Assert.IsType<PackIconControl>(remove.Content).Kind);
+            var removeIcon = Assert.IsType<Panel>(remove.Content);
+            var removeDash = Assert.Single(removeIcon.Children.OfType<Rectangle>());
+            Assert.True(removeDash.Bounds.Width > removeDash.Bounds.Height, "the remove icon should render as a flat dash");
             Assert.Equal(removeLabel, ReadName(remove));
             Assert.Equal(removeLabel, ToolTip.GetTip(remove));
             Assert.True(remove.Focus());
