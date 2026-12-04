@@ -306,8 +306,11 @@ public class OptionsWindowLayoutTests
         var settings = Assert.Single(viewer.Elements(Avalonia + "StackPanel"));
         var settingsMarkup = settings.ToString();
         Assert.Contains("UiKeys.ScanSettings", settingsMarkup, StringComparison.Ordinal);
+        Assert.Contains("UiKeys.IncludeExtendedInfo", settingsMarkup, StringComparison.Ordinal);
         Assert.Contains("UiKeys.ShowScanErrorsAfterScan", settingsMarkup, StringComparison.Ordinal);
         Assert.Contains("UiKeys.SaveScanErrorsToComments", settingsMarkup, StringComparison.Ordinal);
+        Assert.DoesNotContain("UiKeys.SkipSymbolicLinks", settingsMarkup, StringComparison.Ordinal);
+        Assert.DoesNotContain("UiKeys.HiddenSystemEntries", settingsMarkup, StringComparison.Ordinal);
         Assert.DoesNotContain("UiKeys.ScanCompletionHeader", settingsMarkup, StringComparison.Ordinal);
         Assert.DoesNotContain("UiKeys.EjectMediaAfterScan", settingsMarkup, StringComparison.Ordinal);
         Assert.DoesNotContain("UiKeys.ActivateMainWindowAfterScan", settingsMarkup, StringComparison.Ordinal);
@@ -317,6 +320,34 @@ public class OptionsWindowLayoutTests
 
         Assert.DoesNotContain(section.Elements(Avalonia + "StackPanel"),
             panel => panel.ToString().Contains("UiKeys.ScanSettings", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ScanExclusionsSection_HostsOnlyTheAttributeSkips()
+    {
+        var section = GetSection("ShowScanExclusionsSection");
+
+        Assert.Equal("Grid", section.Name.LocalName);
+        Assert.Equal("*", (string?)section.Attribute("RowDefinitions"));
+
+        var viewer = Assert.Single(section.Elements(Avalonia + "ScrollViewer"));
+        Assert.Equal("ScanExclusionsScrollViewer", (string?)viewer.Attribute(Xaml2006 + "Name"));
+        Assert.Equal("Auto", (string?)viewer.Attribute("VerticalScrollBarVisibility"));
+        Assert.Equal("Disabled", (string?)viewer.Attribute("HorizontalScrollBarVisibility"));
+
+        var markup = Assert.Single(viewer.Elements(Avalonia + "StackPanel")).ToString();
+        Assert.Contains("UiKeys.ExclusionByAttributes", markup, StringComparison.Ordinal);
+        Assert.Contains("UiKeys.SkipSymbolicLinks", markup, StringComparison.Ordinal);
+        Assert.Contains("UiKeys.HiddenSystemEntries", markup, StringComparison.Ordinal);
+        Assert.Contains("UiKeys.SkipRecycleBins", markup, StringComparison.Ordinal);
+        Assert.Contains("UiKeys.SkipWellKnownSystemFolders", markup, StringComparison.Ordinal);
+        Assert.Contains("UiKeys.SkipEmptyFolders", markup, StringComparison.Ordinal);
+        Assert.Contains("UiKeys.SkipOnlineOnlyCloudFiles", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("ScanExclusionRules", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("IncludeExtendedInfo", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("ShowScanErrorsAfterScan", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("SaveScanErrorsToComments", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("ScanConcurrency", markup, StringComparison.Ordinal);
     }
 
     [Fact]

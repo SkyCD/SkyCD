@@ -558,6 +558,7 @@ public static class UiKeys
     public const string ScanExclusions = "core.ui.ScanExclusions";
     public const string ScanSettings = "core.ui.ScanSettings";
     public const string ExclusionByScanName = "core.ui.ExclusionByScanName";
+    public const string ExclusionByAttributes = "core.ui.ExclusionByAttributes";
     public const string ExclusionRules = "core.ui.ExclusionRules";
     public const string Pattern = "core.ui.Pattern";
     public const string EntryType = "core.ui.EntryType";

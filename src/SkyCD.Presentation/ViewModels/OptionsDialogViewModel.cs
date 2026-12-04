@@ -214,8 +214,9 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
             var scanGroup = LocalizationService.Current.Get(UiKeys.ScanExclusions);
             categories.AddRange(
             [
-                new(ScanCategoryId, LocalizationService.Current.Get(UiKeys.ScanSettings), ScanCategoryIndex,
-                    Group: scanGroup),
+                new(ScanCategoryId, LocalizationService.Current.Get(UiKeys.ScanSettings), ScanCategoryIndex),
+                new(ScanExclusionsCategoryId, LocalizationService.Current.Get(UiKeys.ExclusionByAttributes),
+                    ScanExclusionsCategoryIndex, Group: scanGroup),
                 new(ScanRulesCategoryId, LocalizationService.Current.Get(UiKeys.ExclusionByScanName),
                     ScanRulesCategoryIndex, Group: scanGroup),
                 new(ScanPerformanceCategoryId, LocalizationService.Current.Get(UiKeys.ScanConcurrencyHeader),
@@ -328,7 +329,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         ShowLanguageSection ||
         ShowMcpSection ||
         ShowStatusesSection || ShowCustomPropertiesSection || ShowRequiredFieldsSection || ShowMimeTypesSection || ShowScanSection ||
-        ShowScanRulesSection || ShowScanCompletionSection || ShowScanPerformanceSection ||
+        ShowScanExclusionsSection || ShowScanRulesSection || ShowScanCompletionSection || ShowScanPerformanceSection ||
         ShowDetailsColumnsSection || ShowToolbarSection ||
         ShowAiDescriptionSection || ShowMcpToolsSection ||
         ShowPluginSettingsSection || ShowPluginsSettingsSection ||
@@ -1065,6 +1066,8 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasVisibleCategoryContent));
         OnPropertyChanged(nameof(IsScanCategorySelected));
         OnPropertyChanged(nameof(ShowScanSection));
+        OnPropertyChanged(nameof(IsScanExclusionsCategorySelected));
+        OnPropertyChanged(nameof(ShowScanExclusionsSection));
         OnPropertyChanged(nameof(IsScanRulesCategorySelected));
         OnPropertyChanged(nameof(ShowScanRulesSection));
         OnPropertyChanged(nameof(IsScanCompletionCategorySelected));

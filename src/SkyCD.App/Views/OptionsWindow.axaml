@@ -1812,6 +1812,23 @@
                                       HorizontalScrollBarVisibility="Disabled">
                             <StackPanel Spacing="{DynamicResource SkySpaceSm}">
                                 <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.ScanSettings}}" FontWeight="SemiBold" />
+                                <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.IncludeExtendedInfo}}"
+                                          IsChecked="{Binding IncludeExtendedInfo}" />
+                                <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.ShowScanErrorsAfterScan}}"
+                                          IsChecked="{Binding ShowScanErrorsAfterScan}" />
+                                <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.SaveScanErrorsToComments}}"
+                                          IsChecked="{Binding SaveScanErrorsToComments}" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                    <Grid
+                          Tag="options:scan-exclusions" IsVisible="{Binding ShowScanExclusionsSection}"
+                          RowDefinitions="*">
+                        <ScrollViewer x:Name="ScanExclusionsScrollViewer"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Spacing="{DynamicResource SkySpaceSm}">
+                                <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.ExclusionByAttributes}}" FontWeight="SemiBold" />
                                 <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.SkipSymbolicLinks}}"
                                           IsChecked="{Binding SkipSymbolicLinks}" />
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
@@ -1832,12 +1849,6 @@
                                 <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.SkipOnlineOnlyCloudFiles}}"
                                           IsChecked="{Binding SkipOnlineOnlyCloudFiles}"
                                           IsVisible="{Binding IsOnlineOnlyCloudFilesOptionVisible}" />
-                                <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.IncludeExtendedInfo}}"
-                                          IsChecked="{Binding IncludeExtendedInfo}" />
-                                <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.ShowScanErrorsAfterScan}}"
-                                          IsChecked="{Binding ShowScanErrorsAfterScan}" />
-                                <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.SaveScanErrorsToComments}}"
-                                          IsChecked="{Binding SaveScanErrorsToComments}" />
                             </StackPanel>
                         </ScrollViewer>
                     </Grid>
