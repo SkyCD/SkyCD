@@ -7,6 +7,7 @@ using SkyCD.Presentation.Operations;
 using SkyCD.Plugin.InternetSource.Ftp.Sources;
 using SkyCD.Presentation.Scanning;
 using Xunit;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.App.Tests;
 
@@ -312,7 +313,7 @@ public sealed class FtpCatalogTransportTests
     public void Connect_LineBreakInCredentials_IsRejectedBeforeAnyConnection()
     {
         using var server = Server();
-        var location = RemoteLocation.Parse($"ftp://127.0.0.1:{server.Port}/");
+        var location = RemoteLocationParser.Parse($"ftp://127.0.0.1:{server.Port}/");
 
         Assert.Throws<RemoteAuthenticationException>(() =>
             new FtpCatalogConnector().Connect(

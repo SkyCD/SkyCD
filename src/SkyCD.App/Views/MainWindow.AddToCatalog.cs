@@ -24,6 +24,7 @@ using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Accounts;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.UI.Localization;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.App.Views;
 

@@ -16,6 +16,7 @@ using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Plugins;
 using SkyCD.UI.Localization;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Presentation.ViewModels;
 

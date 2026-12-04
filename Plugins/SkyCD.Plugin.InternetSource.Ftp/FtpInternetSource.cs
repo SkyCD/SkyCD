@@ -4,6 +4,7 @@ using SkyCD.Plugin.InternetSource.Ftp.Sources;
 using SkyCD.Plugin.InternetSource.Ftp.Views;
 using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Plugin.InternetSource.Ftp;
 

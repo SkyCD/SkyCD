@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Threading;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Presentation.Scanning;
 

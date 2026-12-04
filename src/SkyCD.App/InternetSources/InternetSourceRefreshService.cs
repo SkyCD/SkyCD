@@ -26,6 +26,7 @@ using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Accounts;
 using SkyCD.UI.Localization;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.App.InternetSources;
 
@@ -267,7 +268,7 @@ public sealed class InternetSourceRefreshService(
         }
 
         var providers = RemoteCatalogProviderRegistry.Default;
-        var location = RemoteLocation.Parse(file.Address, providers);
+        var location = RemoteLocationParser.Parse(file.Address, providers);
         var credentials = await ReadInternetSourceCredentialsAsync(file.Source, owner, file.Address,
             InternetSourceRefreshSettings.IsAnonymous(file.Source), cancellationToken).ConfigureAwait(false)
             ?? throw new RemoteAuthenticationException(location.Scheme);
@@ -338,7 +339,7 @@ public sealed class InternetSourceRefreshService(
         RemoteScanOptions options, CancellationToken cancellationToken)
     {
         var root = documents[0];
-        var location = RemoteLocation.Parse(options.Address);
+        var location = RemoteLocationParser.Parse(options.Address);
         var tls = location.TlsMode.ToString().ToLowerInvariant();
         var address = location.Scheme is "ftp" or "ftps" ? $"{location.PublicUrl}?tls={tls}" : location.PublicUrl;
         root.Properties[InternetSourceRefreshSettings.AddressKey] = address;

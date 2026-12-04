@@ -8,6 +8,7 @@ using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.UI.Localization;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -107,7 +108,7 @@ public partial class LoginDialogViewModel : ObservableObject, IRemoteConnectionT
                 return string.Empty;
             }
 
-            var address = new UriBuilder(location.Scheme, location.Host, Port, RemoteLocation.EscapePath(location.Path)).Uri.GetComponents(
+            var address = new UriBuilder(location.Scheme, location.Host, Port, RemoteLocationParser.EscapePath(location.Path)).Uri.GetComponents(
                 UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.UriEscaped);
             return TlsMode == provider.DefaultTlsMode
                 ? address
@@ -154,14 +155,14 @@ public partial class LoginDialogViewModel : ObservableObject, IRemoteConnectionT
         SftpHostKeyService? hostKeys = null)
     {
         registry ??= RemoteCatalogProviderRegistry.Default;
-        var location = RemoteLocation.Parse(address, registry);
+        var location = RemoteLocationParser.Parse(address, registry);
         var viewModel = new LoginDialogViewModel(registry.Get(location.Scheme), hostKeys)
         {
             location = location,
             Port = location.Port,
             TlsModeIndex = (int)location.TlsMode,
         };
-        if (RemoteLocation.TryReadUserInfo(address, out var username, out var password))
+        if (RemoteLocationParser.TryReadUserInfo(address, out var username, out var password))
         {
             viewModel.Username = username;
             viewModel.Password = password;

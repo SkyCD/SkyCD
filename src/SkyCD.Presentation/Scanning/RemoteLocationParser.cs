@@ -1,17 +1,12 @@
 using System;
 using System.Linq;
-using SkyCD.Presentation.Operations;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.Scanning;
 
-public sealed record RemoteLocation(
-    string Scheme,
-    string Host,
-    int Port,
-    string Path,
-    string PublicUrl,
-    RemoteTlsMode TlsMode = RemoteTlsMode.Off)
+/// <summary>Parses remote catalog addresses into <see cref="RemoteLocation"/> values.</summary>
+public static class RemoteLocationParser
 {
     public static RemoteLocation Parse(string? address, RemoteCatalogProviderRegistry? registry = null)
     {
@@ -60,7 +55,7 @@ public sealed record RemoteLocation(
         return username.Length > 0 || password.Length > 0;
     }
 
-    internal static string EscapePath(string path) =>
+    public static string EscapePath(string path) =>
         string.Join('/', path.Split('/').Select(Uri.EscapeDataString));
 
     private static string WithDefaultScheme(string address)

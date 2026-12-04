@@ -6,6 +6,7 @@ using SkyCD.Plugin.InternetSource.Ftp.Sources;
 using SkyCD.Presentation.Scanning;
 using SkyCD.TestSupport;
 using Xunit;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.App.Tests;
 
@@ -23,7 +24,7 @@ public sealed class SftpCatalogTransportTests
     // ------------------------------------------------------------------ helpers
 
     private static RemoteLocation Location(int port, string path = "/nested") =>
-        RemoteLocation.Parse($"sftp://127.0.0.1:{port}{path}");
+        RemoteLocationParser.Parse($"sftp://127.0.0.1:{port}{path}");
 
     private static RemoteCredentials Credentials(string? password = Password) =>
         new(Username, password, anonymous: false);

@@ -8,6 +8,7 @@ using SkyCD.Plugin.InternetSource.Smb.Sources;
 using SkyCD.Presentation.Scanning;
 using SkyCD.UI.Localization;
 using Xunit;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.App.Tests;
 
@@ -28,7 +29,7 @@ public sealed class SmbCatalogTransportTests
 
     // ------------------------------------------------------------------ helpers
 
-    private static RemoteLocation LocationFor(string uncPath) => RemoteLocation.Parse(uncPath);
+    private static RemoteLocation LocationFor(string uncPath) => RemoteLocationParser.Parse(uncPath);
 
     private static RemoteCredentials Guest() => new(null, null, anonymous: true);
 
@@ -85,8 +86,8 @@ public sealed class SmbCatalogTransportTests
         SeedShare(fileSystem);
         var connector = new SmbCatalogConnector(fileSystem, () => true);
 
-        var uncLocation = RemoteLocation.Parse($@"\\{Host}\share\docs");
-        var smbLocation = RemoteLocation.Parse(smbAddress);
+        var uncLocation = RemoteLocationParser.Parse($@"\\{Host}\share\docs");
+        var smbLocation = RemoteLocationParser.Parse(smbAddress);
         Assert.Equal(uncLocation.Scheme, smbLocation.Scheme);
         Assert.Equal(uncLocation.Host, smbLocation.Host);
         Assert.Equal(uncLocation.Path, smbLocation.Path);
@@ -330,7 +331,7 @@ public sealed class SmbCatalogTransportTests
     [InlineData(unchecked((int)0x8007274C), typeof(RemoteConnectionException))]
     public void TranslateException_MapsWin32Failures(int hresult, Type expected)
     {
-        var location = RemoteLocation.Parse($@"\\{Host}\share\docs");
+        var location = RemoteLocationParser.Parse($@"\\{Host}\share\docs");
         var translated = SmbCatalogConnector.TranslateException(
             new IOException("boom", hresult), $@"\\{Host}\share", location, isListing: false);
 

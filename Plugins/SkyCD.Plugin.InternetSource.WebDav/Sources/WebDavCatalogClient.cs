@@ -10,6 +10,7 @@ using SkyCD.Presentation.Operations;
 using global::WebDav;
 
 using SkyCD.Presentation.Scanning;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Plugin.InternetSource.WebDav.Sources;
 
@@ -100,7 +101,7 @@ public sealed class WebDavCatalogConnector : IRemoteCatalogConnector
             location.Host,
             location.Port)
         {
-            Path = RemoteLocation.EscapePath(normalized) + (isDirectory && normalized != "/" ? "/" : string.Empty),
+            Path = RemoteLocationParser.EscapePath(normalized) + (isDirectory && normalized != "/" ? "/" : string.Empty),
         };
         return builder.Uri;
     }

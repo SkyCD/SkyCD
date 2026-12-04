@@ -9,6 +9,7 @@ using SkyCD.Presentation.Operations;
 
 using SkyCD.Presentation.Scanning;
 using Vanara.PInvoke;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Plugin.InternetSource.Smb.Sources;
 

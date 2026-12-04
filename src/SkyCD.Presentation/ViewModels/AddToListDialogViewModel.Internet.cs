@@ -11,6 +11,7 @@ using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.Views;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.UI.Localization;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -199,7 +200,7 @@ public partial class AddToListDialogViewModel
         RemoteLocation location;
         try
         {
-            location = RemoteLocation.Parse(address, InternetProviders);
+            location = RemoteLocationParser.Parse(address, InternetProviders);
         }
         catch (RemoteSchemeNotSupportedException)
         {
@@ -234,7 +235,7 @@ public partial class AddToListDialogViewModel
             ? location.Port.ToString(CultureInfo.InvariantCulture)
             : string.Empty;
         InternetPath = location.Path;
-        var hasCredentials = RemoteLocation.TryReadUserInfo(address, out var username, out var password);
+        var hasCredentials = RemoteLocationParser.TryReadUserInfo(address, out var username, out var password);
         InternetCredentials.AuthMethodIndex = 0;
         InternetCredentials.KeyFilePath = string.Empty;
         InternetCredentials.KeyFilePassphrase = string.Empty;
@@ -331,7 +332,7 @@ public partial class AddToListDialogViewModel
         {
             await Task.Run(() =>
             {
-                var location = RemoteLocation.Parse(options.Address, InternetProviders);
+                var location = RemoteLocationParser.Parse(options.Address, InternetProviders);
                 var connector = InternetProviders.Get(location.Scheme);
                 var credentials = new RemoteCredentials(options.Username, options.Password, options.Anonymous, domain: options.Domain);
                 using var session = connector.Connect(location, credentials, cancellationToken);
@@ -362,11 +363,11 @@ public partial class AddToListDialogViewModel
         if (InternetProviders.Find(InternetProtocol) is not null &&
             Uri.CheckHostName(host) != UriHostNameType.Unknown && TryGetInternetPort(out var port))
         {
-            var path = RemoteLocation.EscapePath(InternetPath.TrimStart('/'));
+            var path = RemoteLocationParser.EscapePath(InternetPath.TrimStart('/'));
             try
             {
                 var address = new UriBuilder(InternetProtocol, host, port, path).Uri.AbsoluteUri;
-                internetLocation = RemoteLocation.Parse(address, InternetProviders);
+                internetLocation = RemoteLocationParser.Parse(address, InternetProviders);
             }
             catch (Exception ex) when (ex is RemoteConnectionException or UriFormatException)
             {
