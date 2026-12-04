@@ -97,8 +97,8 @@ public sealed class GenDescPlugin : IMenuPluginCapability, IDescriptionEntryFact
         GenDescResult result;
         try
         {
-            result = await GenDescRenderer.RenderAsync(GenDescTemplatePaths.LoadAndSeed(TemplateDirectory), entry,
-                kind, null, null, translator, cancellationToken);
+            var renderer = new GenDescRenderer(GenDescTemplatePaths.LoadAndSeed(TemplateDirectory), translator);
+            result = await renderer.RenderAsync(entry, kind, null, null, cancellationToken);
         }
         catch (Exception exception) when (exception is GenDescGenerationException or TemplateSyntaxException
                                               or IOException or UnauthorizedAccessException)

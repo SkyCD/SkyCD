@@ -24,10 +24,10 @@ public class GenDescRendererTests
         var context = MovieContext(("Plot", "A short plot."));
         var provider = new RecordingTranslator();
 
-        Assert.Contains("A short plot.", GenDescRenderer.Render(Store(template), context, template.Kind, "lt").Text);
+        Assert.Contains("A short plot.", new GenDescRenderer(Store(template)).Render(context, template.Kind, "lt").Text);
         Assert.Empty(provider.Values);
 
-        var result = await GenDescRenderer.RenderAsync(Store(template), context, template.Kind, "lt", null, provider);
+        var result = await new GenDescRenderer(Store(template), provider).RenderAsync(context, template.Kind, "lt", null);
         Assert.Equal("Example Movie\nTrumpas siužetas.\nTrumpas siužetas.", result.Text);
         Assert.Equal("A short plot.", Assert.Single(provider.Values));
         Assert.Equal("lt", provider.Language);
@@ -46,7 +46,7 @@ public class GenDescRendererTests
         var context = MovieContext(("Genre", "Science Fiction"), ("Plot", "A short plot."));
         var provider = new RecordingTranslator();
 
-        var result = await GenDescRenderer.RenderAsync(Store(template), context, template.Kind, "lt", null, provider);
+        var result = await new GenDescRenderer(Store(template), provider).RenderAsync(context, template.Kind, "lt", null);
 
         Assert.Equal("Mokslinė fantastika: Trumpas siužetas.", result.Text.Trim());
         Assert.Equal(new[] { "Science Fiction", "A short plot." }, provider.Values);
@@ -98,7 +98,7 @@ public class GenDescRendererTests
     {
         var store = Store(Template("movie", TemplateInfo.DescriptionKind, "movie"));
 
-        var result = GenDescRenderer.Render(store, MovieContext(), TemplateInfo.DescriptionKind, "en");
+        var result = new GenDescRenderer(store).Render(MovieContext(), TemplateInfo.DescriptionKind, "en");
 
         Assert.Equal("Example Movie", result.Text);
         Assert.Equal("movie", result.Category);
@@ -117,9 +117,9 @@ public class GenDescRendererTests
         var store = Store(baseTemplate, child, standalone);
 
         Assert.Equal("╔ SITE ╗  \n\n\n  Base Example Movie\n  Child\n╚══════╝\n",
-            GenDescRenderer.Render(store, MovieContext(), TemplateInfo.NfoKind, "en", child.Id).Text);
+            new GenDescRenderer(store).Render(MovieContext(), TemplateInfo.NfoKind, "en", child.Id).Text);
         Assert.Equal("Standalone",
-            GenDescRenderer.Render(store, MovieContext(), TemplateInfo.NfoKind, "en", standalone.Id).Text);
+            new GenDescRenderer(store).Render(MovieContext(), TemplateInfo.NfoKind, "en", standalone.Id).Text);
     }
 
     [Theory]
@@ -145,7 +145,7 @@ public class GenDescRendererTests
     public void VersionComesFromFileMetadataRatherThanTheTemplateRevision()
     {
         var store = Store(Template("version", TemplateInfo.DescriptionKind, "movie", body: "{{ Version }}"));
-        var result = GenDescRenderer.Render(store, MovieContext(("Version", "5.4.3")), TemplateInfo.DescriptionKind, "en");
+        var result = new GenDescRenderer(store).Render(MovieContext(("Version", "5.4.3")), TemplateInfo.DescriptionKind, "en");
         Assert.Equal("5.4.3", result.Text);
         Assert.Equal("1", result.Template.Version);
     }
@@ -157,7 +157,7 @@ public class GenDescRendererTests
             body: "{{ Name }}|{{ FileName }}|{{ Extension }}|{{ MimeType }}|{{ Category }}|{{ CategoryTitle }}"));
         var context = MovieContext(("Name", "Wrong"), ("FileName", "Wrong.mkv"), ("Title", "Wrong"));
 
-        var result = GenDescRenderer.Render(store, context, TemplateInfo.DescriptionKind, "en");
+        var result = new GenDescRenderer(store).Render(context, TemplateInfo.DescriptionKind, "en");
 
         Assert.Equal("Example.Movie.2024.1080p|Example.Movie.2024.1080p.mkv|.mkv|video/x-matroska|movie|Movie",
             result.Text);
@@ -170,7 +170,7 @@ public class GenDescRendererTests
         var context = new DescriptionEntryFacts("Some.File.mkv", ".mkv", "video/x-matroska",
             new Dictionary<string, string>());
 
-        var result = GenDescRenderer.Render(store, context, TemplateInfo.DescriptionKind, "en");
+        var result = new GenDescRenderer(store).Render(context, TemplateInfo.DescriptionKind, "en");
 
         Assert.Equal("Some.File", result.Text);
     }
@@ -180,7 +180,7 @@ public class GenDescRendererTests
     {
         var store = Store(Template("tv", TemplateInfo.DescriptionKind, "tv"));
 
-        var result = GenDescRenderer.Render(store, MovieContext(("Season", "1"), ("Episode", "2")),
+        var result = new GenDescRenderer(store).Render(MovieContext(("Season", "1"), ("Episode", "2")),
             TemplateInfo.DescriptionKind, "en");
 
         Assert.Equal("tv", result.Category);
@@ -195,9 +195,9 @@ public class GenDescRendererTests
             Template("lithuanian", TemplateInfo.DescriptionKind, "movie", "lt"));
 
         Assert.Equal("lithuanian",
-            GenDescRenderer.Render(store, MovieContext(), TemplateInfo.DescriptionKind, "lt").Template.Id);
+            new GenDescRenderer(store).Render(MovieContext(), TemplateInfo.DescriptionKind, "lt").Template.Id);
         Assert.Equal("english",
-            GenDescRenderer.Render(store, MovieContext(), TemplateInfo.DescriptionKind, "en").Template.Id);
+            new GenDescRenderer(store).Render(MovieContext(), TemplateInfo.DescriptionKind, "en").Template.Id);
     }
 
     [Fact]
@@ -206,7 +206,7 @@ public class GenDescRendererTests
         var store = Store(Template("description", TemplateInfo.DescriptionKind, "movie"));
 
         var exception = Assert.Throws<GenDescGenerationException>(() =>
-            GenDescRenderer.Render(store, MovieContext(), TemplateInfo.NfoKind, "en"));
+            new GenDescRenderer(store).Render(MovieContext(), TemplateInfo.NfoKind, "en"));
 
         Assert.Contains("no nfo template", exception.Message);
     }
@@ -217,7 +217,7 @@ public class GenDescRendererTests
         var store = Store(Template("empty", TemplateInfo.DescriptionKind, "movie", body: "{{ Missing }}   "));
 
         var exception = Assert.Throws<GenDescGenerationException>(() =>
-            GenDescRenderer.Render(store, MovieContext(), TemplateInfo.DescriptionKind, "en"));
+            new GenDescRenderer(store).Render(MovieContext(), TemplateInfo.DescriptionKind, "en"));
 
         Assert.Contains("rendered no text", exception.Message);
     }
