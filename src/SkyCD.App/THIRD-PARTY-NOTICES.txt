@@ -253,7 +253,7 @@ terms apply to it.
 Svg.Skia and related SVG packages
 Source: https://github.com/wieslawsoltes/Svg.Skia
 Licenses: MIT and Microsoft Public License (Svg.Custom)
-https://www.nuget.org/packages/Svg.Skia/4.9.1
+https://www.nuget.org/packages/Svg.Skia/5.1.1
 https://opensource.org/license/ms-pl
 
 Magick.NET
@@ -317,10 +317,11 @@ https://github.com/SkyCD/SkyCD.Resource.Icons.LlmBackends
 Colibrì, Jan, llama.cpp, Ollama, and vLLM artwork is resized proportionally and encoded as multi-frame ICO.
 
 Country flag artwork (Locations plugin)
-Source: https://github.com/madebybowtie/FlagKit
-Copyright (c) 2016 Bowtie AB
+Source: https://www.nuget.org/packages/Flags.Icons.Avalonia/3.4.3
 License: MIT (full text above)
-Flags are resized into Plugins/SkyCD.Plugin.Feature.Locations/Assets/flags.png.
+The Locations plugin renders country flags with Flags.Icons.Avalonia, which embeds the FlagHub
+artwork set. FlagHub is a fork of FlagKit (https://github.com/madebybowtie/FlagKit,
+Copyright (c) 2016 Bowtie AB, MIT).
 
 SkyCD.Resource.Icons.LlmBackends library license
 MIT License

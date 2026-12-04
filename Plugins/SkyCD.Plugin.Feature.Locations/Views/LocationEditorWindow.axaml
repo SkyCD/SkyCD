@@ -5,6 +5,7 @@
         xmlns:converters="using:Avalonia.Data.Converters"
         xmlns:models="clr-namespace:SkyCD.Plugin.Feature.Locations.Models"
         xmlns:g="using:System.Globalization"
+        xmlns:flag="using:Flags.Icons.Avalonia"
         xmlns:views="using:SkyCD.Plugin.Feature.Locations.Views"
         x:Class="SkyCD.Plugin.Feature.Locations.Views.LocationEditorWindow"
         Width="800" Height="450" CanResize="False" Classes="compact"
@@ -12,6 +13,9 @@
     <Window.Resources>
         <views:CountryFlagConverter x:Key="CountryFlag" />
     </Window.Resources>
+    <Window.Styles>
+        <StyleInclude Source="avares://Flags.Icons.Avalonia/FlagIcon.xaml" />
+    </Window.Styles>
     <Grid RowDefinitions="*,Auto" Margin="{DynamicResource SkyInsetLg}" RowSpacing="{DynamicResource SkySpaceSm}">
         <ScrollViewer>
             <StackPanel Spacing="{DynamicResource SkySpaceSm}">
@@ -32,11 +36,8 @@
                                 <DataTemplate x:DataType="g:RegionInfo">
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceXs}"
                                           AutomationProperties.Name="{Binding DisplayName}">
-                                        <Panel Width="21" Height="15" VerticalAlignment="Center">
-                                            <Image Width="21" Height="15" Stretch="UniformToFill"
-                                                   Source="{Binding TwoLetterISORegionName, Converter={StaticResource CountryFlag}}"
-                                                   RenderOptions.BitmapInterpolationMode="HighQuality" />
-                                        </Panel>
+                                        <flag:FlagIcon Width="20" Height="15" VerticalAlignment="Center"
+                                                       FlagHub="{Binding TwoLetterISORegionName, Converter={StaticResource CountryFlag}}" />
                                         <TextBlock Grid.Column="1" Text="{Binding DisplayName}" VerticalAlignment="Center" />
                                     </Grid>
                                 </DataTemplate>
