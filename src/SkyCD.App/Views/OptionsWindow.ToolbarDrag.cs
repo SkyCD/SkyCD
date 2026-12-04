@@ -82,8 +82,13 @@ public partial class OptionsWindow
             }
 
             e.Pointer.Capture(this);
+            ShowSettingsDragPreview(
+                draggedToolbarEntry is null ? ToolbarCommandsList.Bounds.Width : ToolbarLayoutList.Bounds.Width,
+                draggedToolbarEntry?.Label ?? draggedToolbarCommand?.Label ?? string.Empty,
+                draggedToolbarEntry?.IconPath ?? draggedToolbarCommand?.IconPath);
         }
 
+        MoveSettingsDragPreview(e);
         var drop = GetToolbarDrop(e);
         ToolbarRemovalMarker.IsVisible = drop is { Remove: true };
         ToolbarInsertionMarker.IsVisible = drop is { Remove: false };
@@ -194,6 +199,7 @@ public partial class OptionsWindow
         draggedToolbarCommand = null;
         draggedToolbarEntry = null;
         ToolbarRemovalMarker.IsVisible = false;
+        HideSettingsDragPreview();
         ToolbarInsertionMarker.IsVisible = false;
         if (pointer?.Captured == this)
         {
