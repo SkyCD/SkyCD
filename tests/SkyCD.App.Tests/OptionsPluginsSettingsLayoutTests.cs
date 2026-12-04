@@ -70,7 +70,8 @@ public sealed class OptionsPluginsSettingsLayoutTests
 
         var error = Assert.Single(rows.Descendants(),
             element => (string?)element.Attribute("Text") == "{Binding Error}");
-        Assert.Null(error.Attribute("IsVisible"));
+        Assert.Equal("{Binding Error, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}",
+            (string?)error.Attribute("IsVisible"));
         Assert.Equal("validation-message", (string?)error.Attribute("Classes"));
         Assert.Equal("2", (string?)error.Attribute("Grid.ColumnSpan"));
     }

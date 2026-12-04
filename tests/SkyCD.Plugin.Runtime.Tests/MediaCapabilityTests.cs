@@ -336,23 +336,35 @@ public sealed class MediaCapabilityTests
     [InlineData(true)]
     public async Task FormatProbe_ThatOutlivesItsBudgetRetainsSlotUntilItExits(bool local)
     {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var calls = 0;
-        ValueTask<bool> Probe(CancellationToken token) =>
-            Interlocked.Increment(ref calls) == 1 ? new ValueTask<bool>(release.Task) : ValueTask.FromResult(true);
+        ValueTask<bool> Probe(CancellationToken token)
+        {
+            if (Interlocked.Increment(ref calls) != 1) return ValueTask.FromResult(true);
+            entered.TrySetResult();
+            return new ValueTask<bool>(release.Task);
+        }
 
         var capability = local
             ? (SkyCD.SDK.Capabilities.IPluginCapability)new ProbeLocalMetadataCapability { Probe = Probe }
             : new ScriptedProbeCapability((_, _, token) => Probe(token));
+        // The overall budget must dwarf the probe budget: on a busy runner the in-budget probe
+        // rejection has to resolve long before the request timeout, otherwise the run fails with
+        // an item timeout instead of retaining the slot. The queued request below uses its own
+        // short budget so it observes the retained slot without waiting out the generous default.
         var manager = Create(capability, new MediaExecutionLimits(
-            Concurrency: 1, TimeoutMilliseconds: 1000, ProbeTimeoutMilliseconds: 100));
-        Task<IReadOnlyList<MediaProviderResult>> Process() => manager.ProcessAsync(
-            ProbeItem(), OpenProbeSource, sourcePath: local ? Path.GetFullPath("probe.script") : null);
+            Concurrency: 1, TimeoutMilliseconds: 30_000, ProbeTimeoutMilliseconds: 100));
+        Task<IReadOnlyList<MediaProviderResult>> Process(MediaExecutionLimits? limits = null) => manager.ProcessAsync(
+            ProbeItem(), OpenProbeSource, limits: limits,
+            sourcePath: local ? Path.GetFullPath("probe.script") : null);
 
         try
         {
             Assert.Empty(await Process());
-            Assert.True(Assert.Single(await Process()).TimedOut);
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            Assert.True(Assert.Single(await Process(new MediaExecutionLimits(
+                Concurrency: 1, TimeoutMilliseconds: 250, ProbeTimeoutMilliseconds: 100))).TimedOut);
             Assert.Equal(1, calls);
         }
         finally

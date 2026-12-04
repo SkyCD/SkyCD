@@ -1083,7 +1083,8 @@
                                                     </StackPanel>
                                                 </Border>
                                                 <TextBlock Grid.Row="1" Grid.ColumnSpan="2"
-                                                           Classes="validation-message" Text="{Binding Error}" />
+                                                           Classes="validation-message" Text="{Binding Error}"
+                                                           IsVisible="{Binding Error, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />
                                                 <Border Grid.Column="2" Classes="grid-cell last editor">
                                                     <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
                                                             AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.RemovePluginRepositoryTooltip}}"
