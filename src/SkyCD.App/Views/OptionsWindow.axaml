@@ -220,7 +220,8 @@
                                     <!-- Issue #2493: a running scan owns the list area; both sections appear once it settles. -->
                                     <StackPanel Orientation="Horizontal"
                                                 Spacing="{DynamicResource SkySpaceXs}"
-                                                Margin="{DynamicResource SkyInsetSm}"
+                                                Margin="{DynamicResource SkyGapTopSm}"
+                                                HorizontalAlignment="Center"
                                                 IsVisible="{Binding IsPluginPathScanning}"
                                                 AutomationProperties.LiveSetting="Polite">
                                         <PathIcon Classes="spinner"

@@ -82,8 +82,17 @@ public sealed class OptionsPluginsPageLayoutTests
             Assert.Equal("Polite", (string?)busy.Attribute("AutomationProperties.LiveSetting"));
             Assert.Equal("{DynamicResource SkySpaceXs}", (string?)busy.Attribute("Spacing"));
 
-            // A panel carries no padding, so the block insets itself onto the same edge as the list rows.
-            Assert.Equal("{DynamicResource SkyInsetSm}", (string?)busy.Attribute("Margin"));
+            // Issue #2493: the scan status owns the whole list area, centered 8 units below its top edge.
+            // The marketplace block still insets itself onto the same edge as the list rows.
+            if (loadingFlag == "IsPluginPathScanning")
+            {
+                Assert.Equal("{DynamicResource SkyGapTopSm}", (string?)busy.Attribute("Margin"));
+                Assert.Equal("Center", (string?)busy.Attribute("HorizontalAlignment"));
+            }
+            else
+            {
+                Assert.Equal("{DynamicResource SkyInsetSm}", (string?)busy.Attribute("Margin"));
+            }
 
             var spinner = Assert.Single(busy.Elements(), element => element.Name.LocalName == "PathIcon");
             Assert.Equal("spinner", (string?)spinner.Attribute("Classes"));
