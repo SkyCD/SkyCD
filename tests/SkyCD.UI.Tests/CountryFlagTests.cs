@@ -17,23 +17,24 @@ namespace SkyCD.UI.Tests;
 public sealed class CountryFlagTests
 {
     [AvaloniaTheory]
-    [InlineData("US", FlagHubFlag.US)]
-    [InlineData("us", FlagHubFlag.US)]
-    [InlineData("GB", FlagHubFlag.GB)]
-    [InlineData("LT", FlagHubFlag.LT)]
-    [InlineData("BQ", FlagHubFlag.BQ)]
-    public void KnownIsoCodesMapToTheirFlagHubArtwork(string countryCode, FlagHubFlag expected) =>
+    [InlineData("US", TwemojiFlag.US)]
+    [InlineData("us", TwemojiFlag.US)]
+    [InlineData("GB", TwemojiFlag.GB)]
+    [InlineData("LT", TwemojiFlag.LT)]
+    [InlineData("BQ", TwemojiFlag.BQ)]
+    [InlineData("EA", TwemojiFlag.EA)]
+    public void KnownIsoCodesMapToTheirTwemojiArtwork(string countryCode, TwemojiFlag expected) =>
         Assert.Equal(expected, CountryFlagConverter.Resolve(countryCode));
 
     [AvaloniaTheory]
     [InlineData(null)]
     [InlineData("")]
-    [InlineData("EA")]
+    [InlineData("AN")]
     [InlineData("ZZ")]
     [InlineData("12")]
     [InlineData("USA")]
     public void CodesWithoutFlagArtworkResolveToNone(string? countryCode) =>
-        Assert.Equal(FlagHubFlag.None, CountryFlagConverter.Resolve(countryCode));
+        Assert.Equal(TwemojiFlag.None, CountryFlagConverter.Resolve(countryCode));
 
     [AvaloniaFact]
     public void SelectedCountryShowsMatchingFlagIconInTheClosedComboBox()
@@ -48,7 +49,7 @@ public sealed class CountryFlagTests
             Assert.IsType<RegionInfo>(combo.SelectedItem);
             var icon = combo.GetVisualDescendants().OfType<FlagIcon>().FirstOrDefault();
             Assert.NotNull(icon);
-            Assert.Equal(FlagHubFlag.US, icon!.FlagHub);
+            Assert.Equal(TwemojiFlag.US, icon!.Twemoji);
             Assert.NotNull(icon.Source);
         }
         finally
@@ -60,7 +61,12 @@ public sealed class CountryFlagTests
     [AvaloniaFact]
     public void CountryWithoutFlagArtworkStillShowsItsName()
     {
-        var dialog = NewDialog("EA");
+        if (unmappedRegionCode is null)
+        {
+            Assert.Skip("Every country this platform offers has Twemoji artwork.");
+        }
+
+        var dialog = NewDialog(unmappedRegionCode!);
         dialog.Show();
         try
         {
@@ -69,7 +75,7 @@ public sealed class CountryFlagTests
             var selected = Assert.IsType<RegionInfo>(combo.SelectedItem);
             var icon = combo.GetVisualDescendants().OfType<FlagIcon>().FirstOrDefault();
             Assert.NotNull(icon);
-            Assert.Equal(FlagHubFlag.None, icon!.FlagHub);
+            Assert.Equal(TwemojiFlag.None, icon!.Twemoji);
             Assert.Null(icon.Source);
             Assert.Contains(combo.GetVisualDescendants().OfType<TextBlock>(),
                 text => text.Text == selected.DisplayName);
@@ -79,6 +85,13 @@ public sealed class CountryFlagTests
             dialog.Close();
         }
     }
+
+    // The picker lists the regions of the running platform, and Twemoji covers every current ISO 3166-1
+    // code plus a few more, so only a platform that still offers a retired region reaches the fallback.
+    private static readonly string? unmappedRegionCode = CultureInfo.GetCultures(CultureTypes.SpecificCultures)
+        .Select(culture => new RegionInfo(culture.Name).TwoLetterISORegionName)
+        .Distinct()
+        .FirstOrDefault(code => CountryFlagConverter.Resolve(code) == TwemojiFlag.None);
 
     private static LocationEditorWindow NewDialog(string countryCode) =>
         new("Archive", new LocationGeography(null, null, null) { CountryCode = countryCode }, null, LoadWorldMap);

@@ -36,8 +36,10 @@
                                 <DataTemplate x:DataType="g:RegionInfo">
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceXs}"
                                           AutomationProperties.Name="{Binding DisplayName}">
-                                        <flag:FlagIcon Width="20" Height="15" VerticalAlignment="Center"
-                                                       FlagHub="{Binding TwoLetterISORegionName, Converter={StaticResource CountryFlag}}" />
+                                        <flag:FlagIcon Width="{DynamicResource SkyIconSize}"
+                                                       Height="{DynamicResource SkyIconSize}"
+                                                       VerticalAlignment="Center"
+                                                       Twemoji="{Binding TwoLetterISORegionName, Converter={StaticResource CountryFlag}}" />
                                         <TextBlock Grid.Column="1" Text="{Binding DisplayName}" VerticalAlignment="Center" />
                                     </Grid>
                                 </DataTemplate>

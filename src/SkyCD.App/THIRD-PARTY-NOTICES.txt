@@ -81,6 +81,7 @@ License: Creative Commons Attribution 4.0 International
 https://creativecommons.org/licenses/by/4.0/
 
 The language picker uses Twemoji SVG artwork distributed by IconifyBundle.Twemoji.
+The Locations country picker uses the Twemoji flag artwork distributed by Flags.Icons.Avalonia.
 The capture folder uses the Twemoji video camera artwork distributed by Twitter.
 https://github.com/twitter/twemoji/blob/master/assets/72x72/1f4f9.png
 https://www.nuget.org/packages/IconifyBundle.Twemoji/0.3.1
@@ -319,9 +320,9 @@ Colibrì, Jan, llama.cpp, Ollama, and vLLM artwork is resized proportionally and
 Country flag artwork (Locations plugin)
 Source: https://www.nuget.org/packages/Flags.Icons.Avalonia/3.4.3
 License: MIT (full text above)
-The Locations plugin renders country flags with Flags.Icons.Avalonia, which embeds the FlagHub
-artwork set. FlagHub is a fork of FlagKit (https://github.com/madebybowtie/FlagKit,
-Copyright (c) 2016 Bowtie AB, MIT).
+The Locations plugin renders country flags with Flags.Icons.Avalonia, which embeds the Twemoji
+flag artwork set (see the Twemoji artwork entry above). The package itself is MIT; the bundled
+Twemoji graphics stay CC BY 4.0 and are attributed to Twitter, Inc. and other contributors.
 
 SkyCD.Resource.Icons.LlmBackends library license
 MIT License
