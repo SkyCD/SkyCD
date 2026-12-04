@@ -26,8 +26,8 @@ public sealed class CatalogScopeLifecycleTests
 
         var result = await CatalogScopeLifecycle.LoadAndResetForDifferentCatalogAsync(
             () => Task.FromResult("loaded"),
-            workspace.GetPath("catalog-a.json"),
-            workspace.GetPath("catalog-b.json"),
+            workspace.GetPath("catalog-a.skycd"),
+            workspace.GetPath("catalog-b.skycd"),
             collections);
 
         Assert.Equal("loaded", result);
@@ -42,7 +42,7 @@ public sealed class CatalogScopeLifecycleTests
         using var database = databaseManager.Connect("default", workspace.CreateDirectory("state"));
         var collections = CreateCollectionsRepository(databaseManager);
         SeedCollections(collections);
-        var catalogPath = workspace.GetPath("catalog.json");
+        var catalogPath = workspace.GetPath("catalog.skycd");
         var relativePath = Path.GetRelativePath(Environment.CurrentDirectory, catalogPath);
 
         await CatalogScopeLifecycle.LoadAndResetForDifferentCatalogAsync(
@@ -61,7 +61,7 @@ public sealed class CatalogScopeLifecycleTests
         var collections = CreateCollectionsRepository(databaseManager);
         SeedCollections(collections);
 
-        var path = workspace.GetPath("incoming.json");
+        var path = workspace.GetPath("incoming.skycd");
         await File.WriteAllTextAsync(path,
             "{\"schemaVersion\":\"skycd.catalog.v1\",\"payload\":[]}");
         var loader = new CatalogLoadService(new FileFormatManager([new JsonCatalogPlugin()]));
@@ -71,7 +71,7 @@ public sealed class CatalogScopeLifecycleTests
                 () => loader.LoadAsync<object>(path,
                     (_, _) => throw new InvalidDataException("Synthetic import failure."),
                     new Progress<int>()),
-                workspace.GetPath("current.json"), path, collections));
+                workspace.GetPath("current.skycd"), path, collections));
 
         Assert.Equal(new[] { "search-a", "static-a" },
             collections.GetAll().Select(static collection => collection.Id).OrderBy(static id => id));

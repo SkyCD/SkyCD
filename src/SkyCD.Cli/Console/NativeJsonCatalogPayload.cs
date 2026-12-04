@@ -17,7 +17,8 @@ internal static class NativeJsonCatalogPayload
             return payload;
         }
 
-        if (!string.Equals(outputFormatId, "skycd-json", StringComparison.OrdinalIgnoreCase) &&
+        var preservesJsonPayload = outputFormatId.ToLowerInvariant() is "skycd-json" or "skycd-json-export";
+        if (!preservesJsonPayload &&
             json.TryGetProperty("tagDefinitions", out var tags) && tags.ValueKind == JsonValueKind.Array &&
             tags.GetArrayLength() > 0)
         {
@@ -35,7 +36,7 @@ internal static class NativeJsonCatalogPayload
                 sample.Length == 0 ? null : string.Join(", ", sample)));
         }
 
-        if (string.Equals(outputFormatId, "skycd-json", StringComparison.OrdinalIgnoreCase))
+        if (preservesJsonPayload)
         {
             return payload;
         }

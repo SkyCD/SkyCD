@@ -19,6 +19,7 @@ using SkyCD.Plugin.Feature.Split.Parsing;
 using SkyCD.Presentation.Tags;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Plugin.FileFormat.Csv;
+using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.FileFormat.Json;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
@@ -54,7 +55,7 @@ public sealed class NativeJsonTagRoundTripTests
         var tag = new TagDocument { Id = "tag-favorites", Name = "Favorites" };
         sourceTags.Save(tag.Id, tag);
 
-        var target = workspace.GetPath("catalog.json");
+        var target = workspace.GetPath("catalog.skycd");
         var formats = new FileFormatManager([new JsonCatalogPlugin()]);
         var tagScope = Assert.Single(CatalogScopeDataService.Collect([], [], sourceTags.GetOrdered(), [], [], []));
         var warningShown = false;
@@ -111,13 +112,13 @@ public sealed class NativeJsonTagRoundTripTests
         var tag = new TagDocument { Id = "tag-favorites", Name = "Favorites" };
         var scope = Assert.Single(CatalogScopeDataService.Collect([], [], [tag], [], [], []));
         CatalogSavePreview? preview = null;
-        var service = new CatalogSaveService(new FileFormatManager([new CsvCatalogPlugin()]));
+        var service = new CatalogSaveService(new FileFormatManager([new LegacyAscdPlugin()]));
 
-        await service.SaveAsync(workspace.GetPath("catalog.csv"), [], [scope], candidate =>
+        await service.SaveAsync(workspace.GetPath("catalog.ascd"), [], [scope], candidate =>
         {
             preview = candidate;
             return Task.FromResult(true);
-        }, selectedFormatId: "skycd-csv", tagDefinitions: [tag]);
+        }, selectedFormatId: "legacy-ascd", tagDefinitions: [tag]);
 
         Assert.Contains(preview!.Items, item => item.Category == "tags" && item.Name == "tagDefinitions");
     }
@@ -162,7 +163,7 @@ public sealed class NativeJsonTagRoundTripTests
         if (sizeLimited)
         {
             await using var measure = new MemoryStream();
-            await host.WriteAsync(jsonFormat, "part #1.json", measure, entries.Take(2).ToArray(),
+            await host.WriteAsync(jsonFormat, "part #1.skycd", measure, entries.Take(2).ToArray(),
                 host.CollectCatalogScopeItems());
             byteLimit = measure.Length;
         }
@@ -171,7 +172,7 @@ public sealed class NativeJsonTagRoundTripTests
         {
             SourceName = "source",
             FormatId = jsonFormat,
-            FileNamePattern = "part #N.json",
+            FileNamePattern = "part #N.skycd",
             OutputFolder = workspace.Root,
             MaxEntriesPerPart = sizeLimited ? 4 : 2,
             MaxPartSizeBytes = byteLimit

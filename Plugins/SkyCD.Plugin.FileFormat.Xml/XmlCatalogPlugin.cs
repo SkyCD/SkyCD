@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Xml;
@@ -18,10 +19,10 @@ public sealed class XmlCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
     public FileFormatDescriptor SupportedFormat =>
         new(
             FormatId: "skycd-xml",
-            DisplayName: "SkyCD XML",
+            DisplayName: "SkyCD XML catalog export",
             Extensions: [".xml"],
             MimeTypes: ["application/xml", "text/xml"],
-            CanRead: true,
+            CanRead: false,
             CanWrite: true);
 
     public bool PreservesCatalogScope => false;
@@ -160,15 +161,20 @@ public sealed class XmlCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
 
     private static List<Dictionary<string, object?>> ResolveRows(object? payload)
     {
-        return payload as List<Dictionary<string, object?>>
-               ?? throw new InvalidOperationException("XML payload must be a list of row dictionaries.");
+        var rows = payload is JsonElement { ValueKind: JsonValueKind.Array } jsonRows
+            ? jsonRows.Deserialize<List<Dictionary<string, object?>>>()
+            : payload as List<Dictionary<string, object?>>;
+        return rows ?? throw new InvalidOperationException("XML payload must be a row list or JSON array.");
     }
 
     private static string GetValue(IReadOnlyDictionary<string, object?> row, string key)
     {
-        return row.TryGetValue(key, out var value)
-            ? Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty
-            : string.Empty;
+        if (!row.TryGetValue(key, out var value))
+        {
+            value = row.FirstOrDefault(field => field.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).Value;
+        }
+
+        return Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
     }
 
     private static long ParseSortKey(IReadOnlyDictionary<string, object?> row, string key)

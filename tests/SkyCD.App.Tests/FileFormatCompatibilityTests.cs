@@ -7,6 +7,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.Runtime.Managers;
+using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -15,9 +16,6 @@ namespace SkyCD.App.Tests;
 public sealed class FileFormatCompatibilityTests
 {
     [Theory]
-    [InlineData("catalog.xml")]
-    [InlineData("catalog.yaml")]
-    [InlineData("catalog.toml")]
     [InlineData("catalog.ascd")]
     public async Task SaveAndReopen_PreservesEntryScanState(string fileName)
     {
@@ -54,7 +52,7 @@ public sealed class FileFormatCompatibilityTests
 
     [Theory]
     [InlineData("capture.ascd")]
-    [InlineData("capture.json")]
+    [InlineData("capture.skycd")]
     public async Task SaveAndReopen_PreservesCapturePauseAndSourceIdentity(string fileName)
     {
         using var workspace = new TestWorkspace();
@@ -73,6 +71,25 @@ public sealed class FileFormatCompatibilityTests
         Assert.Equal("street-1", reopened.Properties["SkyCD.Capture.SourceId"]?.ToString());
     }
 
+    [Fact]
+    public async Task ExistingJsonCatalog_CanBeOpenedWithNativeExtension()
+    {
+        using var workspace = new TestWorkspace();
+        var original = Path.Combine(AppContext.BaseDirectory, "FormatFixtures", "catalog-v1.json");
+        var migrated = workspace.GetPath("catalog.skycd");
+        File.Copy(original, migrated);
+
+        var manager = new FileFormatManager(CreateProviders());
+        Assert.DoesNotContain(manager.GetCatalogSaveFormats(), format => format.Extensions.Contains(".json"));
+        Assert.Throws<UnsupportedFileFormatException>(() => manager.GetReaderFor(original, null));
+        await new CatalogLoadService(manager).LoadAsync(migrated, (payload, _) =>
+        {
+            Assert.NotEmpty(CatalogImportTests.Extract(payload!));
+            return true;
+        }, new Progress<int>());
+        Assert.Equal(await File.ReadAllBytesAsync(original), await File.ReadAllBytesAsync(migrated));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -83,7 +100,7 @@ public sealed class FileFormatCompatibilityTests
         var folder = new CatalogDocument { Id = "capture", Name = "Street", Type = CatalogDocumentType.Folder };
         folder.Properties["CapturePaused"] = true;
         folder.Properties["SkyCD.Capture.SourceId"] = "street & 1";
-        var sourcePath = workspace.GetPath("source.json");
+        var sourcePath = workspace.GetPath("source.skycd");
         Assert.True(await new CatalogSaveService(manager).SaveAsync(sourcePath, [folder], [], _ => Task.FromResult(true)));
 
         async Task<object> ReadAsync(string path)
@@ -104,7 +121,7 @@ public sealed class FileFormatCompatibilityTests
         var payload = await ReadAsync(ascdPath);
         if (convertBackToJson)
         {
-            var jsonPath = workspace.GetPath("reopened.json");
+            var jsonPath = workspace.GetPath("reopened.skycd");
             await manager.WriteFileAsync("skycd-json", jsonPath, payload);
             payload = await ReadAsync(jsonPath);
         }
@@ -118,12 +135,7 @@ public sealed class FileFormatCompatibilityTests
     [InlineData("legacy-scd", "catalog-sample.scd", "catalog.scd")]
     [InlineData("legacy-cscd", "catalog-sample.cscd", "catalog.cscd")]
     [InlineData("legacy-ascd", "catalog-sample.ascd", "catalog.ascd")]
-    [InlineData("skycd-json", "catalog-v1.json", "catalog.json")]
-    [InlineData("skycd-csv", "catalog-hierarchy.csv", "catalog.csv")]
-    [InlineData("skycd-xml", "catalog-v1.xml", "catalog.xml")]
-    [InlineData("skycd-yaml", "catalog-v1.yaml", "catalog.yaml")]
-    [InlineData("skycd-yaml", "catalog-v1.yaml", "catalog.yml")]
-    [InlineData("skycd-toml", "catalog-v1.toml", "catalog.toml")]
+    [InlineData("skycd-json", "catalog-v1.json", "catalog.skycd")]
     [InlineData("skycd-m3u", "catalog-playlist.m3u8", "catalog.m3u8")]
     [InlineData("skycd-m3u", "catalog-playlist.m3u8", "catalog.m3u")]
     [InlineData("skycd-pls", "catalog-playlist.pls", "catalog.pls")]
@@ -145,12 +157,6 @@ public sealed class FileFormatCompatibilityTests
         Assert.All(entries.Where(entry => entry.ParentId is not null), entry => Assert.Contains(entries, parent => parent.Id == entry.ParentId));
         CatalogImportTests.Persist(entries);
 
-        if (format is "skycd-csv" or "skycd-xml" or "skycd-yaml" or "skycd-toml")
-        {
-            var leaf = entries.Single(entry => entry.Type == CatalogDocumentType.File);
-            Assert.NotNull(leaf.ParentId);
-            Assert.True(leaf.Size > 0);
-        }
         if (format is "skycd-tar")
         {
             Assert.Contains(entries, entry => entry.Type == CatalogDocumentType.Folder);
@@ -171,6 +177,11 @@ public sealed class FileFormatCompatibilityTests
     [Theory]
     [InlineData("skycd-html", "catalog.html")]
     [InlineData("skycd-md", "catalog.md")]
+    [InlineData("skycd-json-export", "catalog.json")]
+    [InlineData("skycd-toml", "catalog.toml")]
+    [InlineData("skycd-xml", "catalog.xml")]
+    [InlineData("skycd-yaml", "catalog.yaml")]
+    [InlineData("skycd-yaml", "catalog.yml")]
     public async Task ExportOnlyFormats_StillExportAndRejectReading(string format, string name)
     {
         var manager = new FileFormatManager(CreateProviders());
@@ -181,12 +192,29 @@ public sealed class FileFormatCompatibilityTests
         };
         Assert.Equal(format, manager.ResolveFormatId(null, name, forWrite: true));
         await using var target = new MemoryStream();
-        var write = await manager.WriteAsync(new FileFormatWriteRequest { FormatId = string.Empty, Target = target, FileName = name, Payload = payload });
+        var write = await manager.WriteAsync(new FileFormatWriteRequest { FormatId = format, Target = target, FileName = name, Payload = payload });
         Assert.True(write.Success, write.Error);
         var text = System.Text.Encoding.UTF8.GetString(target.ToArray());
         Assert.Contains("Root", text);
         Assert.Contains("Track.mp3", text);
-        await Assert.ThrowsAnyAsync<InvalidOperationException>(() => manager.ReadAsync(new FileFormatReadRequest { FormatId = string.Empty, Source = target, FileName = name }));
+        await Assert.ThrowsAsync<UnsupportedFileFormatException>(() => manager.ReadAsync(new FileFormatReadRequest { FormatId = string.Empty, Source = target, FileName = name }));
+    }
+
+    [Theory]
+    [InlineData("settings.json", "{\"theme\":\"dark\"}")]
+    [InlineData("settings.toml", "theme = 'dark'")]
+    [InlineData("settings.xml", "<settings><theme>dark</theme></settings>")]
+    [InlineData("settings.yaml", "theme: dark")]
+    [InlineData("settings.csv", "Key,Value\ntheme,dark")]
+    public async Task UnrelatedStructuredFiles_AreNotOpenedAsSkyCdCatalogs(string name, string content)
+    {
+        using var workspace = new TestWorkspace();
+        var path = workspace.CreateFile(name, content);
+        var service = new CatalogLoadService(new FileFormatManager(CreateProviders().Where(format =>
+            format.SupportedFormat.FormatId.StartsWith("skycd-", StringComparison.Ordinal))));
+
+        await Assert.ThrowsAsync<UnsupportedFileFormatException>(() =>
+            service.LoadAsync(path, (_, _) => true, new Progress<int>()));
     }
 
     [Theory]
@@ -240,6 +268,7 @@ public sealed class FileFormatCompatibilityTests
         new SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyCscdPlugin(),
         new SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyAscdPlugin(),
         new SkyCD.Plugin.FileFormat.Json.JsonCatalogPlugin(),
+        new SkyCD.Plugin.FileFormat.Json.JsonCatalogExportPlugin(),
         new SkyCD.Plugin.FileFormat.Csv.CsvCatalogPlugin(),
         new SkyCD.Plugin.FileFormat.WinCatalog.Csv.WinCatalogCsvPlugin(),
         new SkyCD.Plugin.FileFormat.Katalog.CsvIdx.KatalogCsvIdxPlugin(),

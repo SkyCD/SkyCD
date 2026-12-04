@@ -21,10 +21,10 @@ public sealed class CsvCatalogPlugin : IFileFormatPluginCapability, IDataLossAwa
     public FileFormatDescriptor SupportedFormat =>
         new(
             FormatId: "skycd-csv",
-            DisplayName: "SkyCD CSV",
+            DisplayName: "Catalog CSV export",
             Extensions: [".csv"],
             MimeTypes: ["text/csv"],
-            CanRead: true,
+            CanRead: false,
             CanWrite: true);
 
     public bool PreservesCatalogScope => false;

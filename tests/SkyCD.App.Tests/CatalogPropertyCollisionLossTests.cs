@@ -35,7 +35,7 @@ public sealed class CatalogPropertyCollisionLossTests
     public async Task SaveAs_CollisionWarningCanBeDeclinedAndAcceptedSaveKeepsTheOriginalPair(string saveCulture)
     {
         using var workspace = new TestWorkspace();
-        var path = workspace.CreateFile("catalog.json", "previous file");
+        var path = workspace.CreateFile("catalog.skycd", "previous file");
         var previousCulture = CultureInfo.CurrentCulture;
         try
         {
@@ -139,7 +139,7 @@ public sealed class CatalogPropertyCollisionLossTests
                 })
             };
             var formats = new FileFormatManager([new JsonCatalogPlugin()]);
-            var savePath = workspace.GetPath("catalog.json");
+            var savePath = workspace.GetPath("catalog.skycd");
             var saveWarnings = 0;
             Assert.True(await new CatalogSaveService(formats).SaveAsync(savePath, [document], [], preview =>
             {
@@ -166,7 +166,7 @@ public sealed class CatalogPropertyCollisionLossTests
                 FormatId = "skycd-json",
                 SourceName = "catalog",
                 OutputFolder = workspace.GetPath("parts"),
-                FileNamePattern = "part {n}.json",
+                FileNamePattern = "part {n}.skycd",
                 MaxEntriesPerPart = 1
             }, preview =>
             {
@@ -238,7 +238,7 @@ public sealed class CatalogPropertyCollisionLossTests
                 FormatId = "skycd-json",
                 SourceName = "catalog",
                 OutputFolder = workspace.GetPath("parts"),
-                FileNamePattern = "part {n}.json",
+                FileNamePattern = "part {n}.skycd",
                 MaxEntriesPerPart = 1,
                 MaxPartSizeBytes = 9999
             };
@@ -264,39 +264,6 @@ public sealed class CatalogPropertyCollisionLossTests
             }
 
             Assert.All(source.GetAll(), document => Assert.Equal(original[document.Id], document.Properties));
-        }
-        finally
-        {
-            CultureInfo.CurrentCulture = previousCulture;
-        }
-    }
-
-    [Fact]
-    public async Task SaveAs_CsvReportsNameCollisionsAlongsideItsExistingPropertyLossWarning()
-    {
-        using var workspace = new TestWorkspace();
-        var previousCulture = CultureInfo.CurrentCulture;
-        try
-        {
-            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("tr-TR");
-            var path = workspace.GetPath("catalog.csv");
-            var formats = new FileFormatManager([new CsvCatalogPlugin()]);
-            var warnings = 0;
-            var saved = await new CatalogSaveService(formats).SaveAsync(path, [MakeDocument("one")], [], preview =>
-            {
-                warnings++;
-                Assert.Equal(2, preview.Items.Count);
-                var collision = Assert.Single(preview.Items, item => item.Name == CatalogPropertyCollisionLoss.Field);
-                Assert.Equal(1, collision.AffectedCount);
-                var propertyLoss = Assert.Single(preview.Items, item =>
-                    item.Name.StartsWith(FileFormatDataLossFields.PropertyKeyPrefix, StringComparison.Ordinal));
-                Assert.Equal(1, propertyLoss.AffectedCount);
-                return Task.FromResult(false);
-            }, selectedFormatId: "skycd-csv");
-
-            Assert.False(saved);
-            Assert.Equal(1, warnings);
-            Assert.False(File.Exists(path));
         }
         finally
         {

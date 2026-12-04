@@ -168,7 +168,9 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         CancellationToken cancellationToken = default)
     {
         var formatId = formats.ResolveExportFormatId(path, selectedFormatId);
-        var rows = CatalogSaveSnapshot.BuildRows(documents, includeUnresolvedAscdStatuses: IsAscd(formatId));
+        var rows = CatalogSaveSnapshot.BuildRows(documents,
+            preserveExactProperties: SupportsExactProperties(formats, formatId, path),
+            includeUnresolvedAscdStatuses: IsAscd(formatId));
         foreach (var row in rows)
         {
             if (row["properties"] is Dictionary<string, object?> properties
@@ -243,6 +245,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         var expectedType = formatId.ToLowerInvariant() switch
         {
             "skycd-json" => "SkyCD.Plugin.FileFormat.Json.JsonCatalogPlugin",
+            "skycd-json-export" => "SkyCD.Plugin.FileFormat.Json.JsonCatalogExportPlugin",
             "legacy-ascd" => "SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyAscdPlugin",
             _ => null
         };

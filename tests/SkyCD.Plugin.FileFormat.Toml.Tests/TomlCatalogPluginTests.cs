@@ -75,15 +75,15 @@ public class TomlCatalogPluginTests
     }
 
     [Fact]
-    public void GetOpenAndSaveFormats_ExposesTomlMetadata()
+    public void GetExportFormats_ExposesTomlMetadata()
     {
         var service = CreateService();
 
         var openFormats = service.GetOpenFormats();
-        var saveFormats = service.GetSaveFormats();
+        var exportFormats = service.GetExportFormats();
 
-        Assert.Contains(openFormats, format => format.FormatId == "skycd-toml" && format.Extensions.Contains(".toml"));
-        Assert.Contains(saveFormats, format => format.FormatId == "skycd-toml" && format.Extensions.Contains(".toml"));
+        Assert.DoesNotContain(openFormats, format => format.FormatId == "skycd-toml" && format.Extensions.Contains(".toml"));
+        Assert.Contains(exportFormats, format => format.FormatId == "skycd-toml" && format.Extensions.Contains(".toml"));
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public class TomlCatalogPluginTests
         var fixturePath = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Toml", "catalog-v1.toml");
 
         await using var source = File.OpenRead(fixturePath);
-        var readResult = await service.ReadAsync(new FileFormatReadRequest
+        var readResult = await new TomlCatalogPlugin().ReadAsync(new FileFormatReadRequest
         {
             FormatId = "skycd-toml",
             Source = source
@@ -189,7 +189,7 @@ sizeBytes = 123
 
         Assert.True(write.Success, write.Error);
         target.Position = 0;
-        var read = await service.ReadAsync(new FileFormatReadRequest
+        var read = await new TomlCatalogPlugin().ReadAsync(new FileFormatReadRequest
         {
             FormatId = "skycd-toml",
             Source = target

@@ -29,10 +29,10 @@ public sealed class YamlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
     public FileFormatDescriptor SupportedFormat =>
         new(
             FormatId: "skycd-yaml",
-            DisplayName: "SkyCD YAML",
+            DisplayName: "SkyCD YAML catalog export",
             Extensions: [".yaml", ".yml"],
             MimeTypes: ["application/yaml", "text/yaml"],
-            CanRead: true,
+            CanRead: false,
             CanWrite: true);
 
     public bool PreservesCatalogScope => false;

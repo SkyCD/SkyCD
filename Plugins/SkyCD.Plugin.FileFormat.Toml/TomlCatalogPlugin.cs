@@ -20,10 +20,10 @@ public sealed class TomlCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
     public FileFormatDescriptor SupportedFormat =>
         new(
             FormatId: "skycd-toml",
-            DisplayName: "SkyCD TOML",
+            DisplayName: "SkyCD TOML catalog export",
             Extensions: [".toml"],
             MimeTypes: ["application/toml"],
-            CanRead: true,
+            CanRead: false,
             CanWrite: true);
 
     public bool PreservesCatalogScope => false;

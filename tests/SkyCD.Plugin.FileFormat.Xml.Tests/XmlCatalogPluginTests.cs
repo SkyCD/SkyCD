@@ -14,15 +14,15 @@ namespace SkyCD.Plugin.Host.Tests;
 public class XmlCatalogPluginTests
 {
     [Fact]
-    public void GetOpenAndSaveFormats_ExposesXmlPluginMetadata()
+    public void GetExportFormats_ExposesXmlPluginMetadata()
     {
         var service = CreateService();
 
         var openFormats = service.GetOpenFormats();
-        var saveFormats = service.GetSaveFormats();
+        var exportFormats = service.GetExportFormats();
 
-        Assert.Contains(openFormats, format => format.FormatId == "skycd-xml" && format.Extensions.Contains(".xml"));
-        Assert.Contains(saveFormats, format => format.FormatId == "skycd-xml" && format.Extensions.Contains(".xml"));
+        Assert.DoesNotContain(openFormats, format => format.FormatId == "skycd-xml" && format.Extensions.Contains(".xml"));
+        Assert.Contains(exportFormats, format => format.FormatId == "skycd-xml" && format.Extensions.Contains(".xml"));
     }
 
     [Fact]
@@ -32,7 +32,7 @@ public class XmlCatalogPluginTests
         var fixturePath = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Xml", "catalog-v1.xml");
 
         await using var source = File.OpenRead(fixturePath);
-        var readResult = await service.ReadAsync(new FileFormatReadRequest
+        var readResult = await new XmlCatalogPlugin().ReadAsync(new FileFormatReadRequest
         {
             FormatId = "skycd-xml",
             Source = source
@@ -72,17 +72,15 @@ public class XmlCatalogPluginTests
                                     <skycd:node nodeId="1" parentId="" kind="file" name="&xxe;" sizeBytes="1" />
                                   </skycd:catalog>
                                   """;
-        var service = CreateService();
         await using var source = new MemoryStream(Encoding.UTF8.GetBytes(xxePayload));
 
-        var exception = await Assert.ThrowsAnyAsync<InvalidOperationException>(() =>
-            service.ReadAsync(new FileFormatReadRequest
-            {
-                FormatId = "skycd-xml",
-                Source = source
-            }));
-
-        Assert.Contains("DTD", exception.Message, StringComparison.OrdinalIgnoreCase);
+        var result = await new XmlCatalogPlugin().ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "skycd-xml",
+            Source = source
+        });
+        Assert.False(result.Success);
+        Assert.Contains("DTD", result.Error, StringComparison.OrdinalIgnoreCase);
     }
 
     private static FileFormatManager CreateService()

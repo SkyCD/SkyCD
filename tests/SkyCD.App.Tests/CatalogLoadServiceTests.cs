@@ -86,7 +86,7 @@ public sealed class CatalogLoadServiceTests
     public async Task LoadAsync_RejectsDuplicateJsonIdsBeforeCatalogReplacement()
     {
         using var workspace = new TestWorkspace();
-        var path = workspace.GetPath("duplicate-ids.json");
+        var path = workspace.GetPath("duplicate-ids.skycd");
         await File.WriteAllTextAsync(path, """
             {"schemaVersion":"skycd.catalog.v1","payload":[
               {"nodeId":"library","kind":"folder","name":"Library"},
@@ -262,7 +262,7 @@ public sealed class CatalogLoadServiceTests
             Assert.Null(newCatalog.CurrentCatalogPath);
             Assert.False(newCatalog.IsDirtyDocument);
 
-            var newPath = workspace.GetPath("new-catalog.json");
+            var newPath = workspace.GetPath("new-catalog.skycd");
             var added = newCatalog.AddTitleOnlyMedia("New disk", parentId: null);
             await new CatalogSaveService(formats).SaveAsync(newPath, newCatalog.GetAllCatalogEntries(), [],
                 _ => Task.FromResult(true));

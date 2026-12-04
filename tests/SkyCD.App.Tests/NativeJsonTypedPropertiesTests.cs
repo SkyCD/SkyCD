@@ -33,7 +33,7 @@ public sealed class NativeJsonTypedPropertiesTests
     public async Task DesktopImportKeepsBothMixedNativePathAndStructuredRecords()
     {
         using var workspace = new TestWorkspace();
-        var path = workspace.CreateFile("mixed.json", """
+        var path = workspace.CreateFile("mixed.skycd", """
             {"schemaVersion":"skycd.catalog.v1","payload":[
               {"id":"archive","name":"Real.zip","kind":"File","fullPath":"Scaffold/Archive.zip",
                "properties":{"Source":"structured"}},
@@ -74,7 +74,7 @@ public sealed class NativeJsonTypedPropertiesTests
     public async Task DesktopImportRejectsACycleThroughAProjectedNativePathAnchor()
     {
         using var workspace = new TestWorkspace();
-        var path = workspace.CreateFile("cycle.json", """
+        var path = workspace.CreateFile("cycle.skycd", """
             {"schemaVersion":"skycd.catalog.v1","payload":[
               {"id":"folder","name":"Folder","parentId":"child","kind":"Folder","fullPath":"Folder"},
               {"id":"child","fullPath":"Folder/child.txt","kind":"File"},
@@ -97,7 +97,7 @@ public sealed class NativeJsonTypedPropertiesTests
         string first, string second)
     {
         using var workspace = new TestWorkspace();
-        var path = workspace.CreateFile("ambiguous.json", $$$"""
+        var path = workspace.CreateFile("ambiguous.skycd", $$$"""
             {"schemaVersion":"skycd.catalog.v1","payload":[{{{first}}},{{{second}}}]}
             """);
         var formats = new FileFormatManager([new JsonCatalogPlugin()]);
@@ -116,7 +116,7 @@ public sealed class NativeJsonTypedPropertiesTests
     public async Task DesktopImportKeepsExactPropertiesOnAllFullPathTerminals()
     {
         using var workspace = new TestWorkspace();
-        var path = workspace.CreateFile("path-catalog.json", """
+        var path = workspace.CreateFile("path-catalog.skycd", """
             {"schemaVersion":"skycd.catalog.v1","payload":[
               {"fullPath":" Branch /asset.txt","kind":"File","size":12,"status":"wrapper","icon":"wrapper icon",
                "properties":{"statusname":"alias","icon":"custom icon","Count":42}},
@@ -143,7 +143,7 @@ public sealed class NativeJsonTypedPropertiesTests
     public async Task DesktopImportRejectsPathAliasesThatCouldDropExactProperties()
     {
         using var workspace = new TestWorkspace();
-        var path = workspace.CreateFile("path-alias.json", """
+        var path = workspace.CreateFile("path-alias.skycd", """
             {"schemaVersion":"skycd.catalog.v1","payload":[
               {"fullPath":"Branch/asset.txt","kind":"File","size":12},
               {"fullPath":"branch/asset.txt","kind":"File","properties":{"Tag":true}}
@@ -200,7 +200,7 @@ public sealed class NativeJsonTypedPropertiesTests
             FormatId = FormatId,
             SourceName = "catalog",
             OutputFolder = workspace.GetPath("parts"),
-            FileNamePattern = "part {n}.json",
+            FileNamePattern = "part {n}.skycd",
             MaxEntriesPerPart = 1
         }, _ => throw new InvalidOperationException("The selected entry properties are representable."));
         Assert.Equal(2, result.Parts.Count);
@@ -228,7 +228,7 @@ public sealed class NativeJsonTypedPropertiesTests
     public async Task DesktopImport_ReportsUnrepresentableNativeJsonNumbersAndRetainsTheirText()
     {
         using var workspace = new TestWorkspace();
-        var path = workspace.CreateFile("catalog.json", """
+        var path = workspace.CreateFile("catalog.skycd", """
             {
               "schemaVersion": "skycd.catalog.v1",
               "payload": [{
@@ -261,7 +261,7 @@ public sealed class NativeJsonTypedPropertiesTests
         string cultureName, string first, string second)
     {
         using var workspace = new TestWorkspace();
-        var path = workspace.CreateFile("catalog.json", $$$"""
+        var path = workspace.CreateFile("catalog.skycd", $$$"""
             {"schemaVersion":"skycd.catalog.v1","payload":[
               {"id":"entry","name":"Entry","properties":{"{{{first}}}":"first","{{{second}}}":"second"}}
             ]}
@@ -287,7 +287,7 @@ public sealed class NativeJsonTypedPropertiesTests
     public async Task DesktopImport_PreservesNegativeZeroAndExactIntegralDecimalAndExponentTokens()
     {
         using var workspace = new TestWorkspace();
-        var path = workspace.CreateFile("catalog.json", """
+        var path = workspace.CreateFile("catalog.skycd", """
             {"schemaVersion":"skycd.catalog.v1","payload":[
               {"id":"entry","name":"Entry","properties":{
                 "Negative zero":-0,

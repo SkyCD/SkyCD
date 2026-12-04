@@ -31,7 +31,7 @@ namespace SkyCD.App.Tests;
 public sealed class CatalogPropertyHydrationTests
 {
     [Theory]
-    [InlineData("skycd-json", ".json")]
+    [InlineData("skycd-json", ".skycd")]
     [InlineData("legacy-ascd", ".ascd")]
     public async Task SaveAsAndSplitReopenExactPropertyNamesAndClearedRating(string formatId, string extension)
     {

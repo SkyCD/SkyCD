@@ -81,7 +81,7 @@ internal sealed class TestCatalog
 
     private sealed class TestCatalogApi(TestCatalog catalog) : ICatalogApi
     {
-        public string? OpenedCatalogPath { get; set; } = "catalog.json";
+        public string? OpenedCatalogPath { get; set; } = "catalog.skycd";
 
         public Task<IReadOnlyList<CatalogEntry>> GetEntriesAsync(CancellationToken cancellationToken = default)
         {

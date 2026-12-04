@@ -63,25 +63,24 @@ public class YamlCatalogPluginTests
             FormatId = "skycd-yaml",
             Source = source
         });
-
         Assert.False(result.Success);
         Assert.Contains("duplicate", result.Error, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(key, result.Error, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void GetOpenAndSaveFormats_ExposesYamlExtensions()
+    public void GetExportFormats_ExposesYamlExtensions()
     {
         var service = CreateService();
 
         var openFormats = service.GetOpenFormats();
-        var saveFormats = service.GetSaveFormats();
+        var exportFormats = service.GetExportFormats();
 
-        Assert.Contains(openFormats, format =>
+        Assert.DoesNotContain(openFormats, format =>
             format.FormatId == "skycd-yaml" &&
             format.Extensions.Contains(".yaml") &&
             format.Extensions.Contains(".yml"));
-        Assert.Contains(saveFormats, format => format.FormatId == "skycd-yaml");
+        Assert.Contains(exportFormats, format => format.FormatId == "skycd-yaml");
     }
 
     [Fact]
@@ -91,7 +90,7 @@ public class YamlCatalogPluginTests
         var fixturePath = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Yaml", "catalog-v1.yaml");
 
         await using var source = File.OpenRead(fixturePath);
-        var readResult = await service.ReadAsync(new FileFormatReadRequest
+        var readResult = await new YamlCatalogPlugin().ReadAsync(new FileFormatReadRequest
         {
             FormatId = "skycd-yaml",
             Source = source
@@ -138,7 +137,7 @@ public class YamlCatalogPluginTests
 
         Assert.True(write.Success, write.Error);
         target.Position = 0;
-        var read = await service.ReadAsync(new FileFormatReadRequest
+        var read = await new YamlCatalogPlugin().ReadAsync(new FileFormatReadRequest
         {
             FormatId = "skycd-yaml",
             Source = target
@@ -169,7 +168,7 @@ public class YamlCatalogPluginTests
 
         Assert.True(writeResult.Success);
         target.Position = 0;
-        var readResult = await service.ReadAsync(new FileFormatReadRequest
+        var readResult = await new YamlCatalogPlugin().ReadAsync(new FileFormatReadRequest
         {
             FormatId = "skycd-yaml",
             Source = target
@@ -190,17 +189,15 @@ public class YamlCatalogPluginTests
                            payload:
                              - {row}
                            """;
-        var service = CreateService();
         await using var source = new MemoryStream(Encoding.UTF8.GetBytes(unsupported));
 
-        var exception = await Assert.ThrowsAnyAsync<InvalidOperationException>(() =>
-            service.ReadAsync(new FileFormatReadRequest
-            {
-                FormatId = "skycd-yaml",
-                Source = source
-            }));
-
-        Assert.Contains("YAML_UNSUPPORTED_CONSTRUCT", exception.Message);
+        var result = await new YamlCatalogPlugin().ReadAsync(new FileFormatReadRequest
+        {
+            FormatId = "skycd-yaml",
+            Source = source
+        });
+        Assert.False(result.Success);
+        Assert.Contains("YAML_UNSUPPORTED_CONSTRUCT", result.Error);
     }
 
     [Theory]
@@ -224,7 +221,7 @@ public class YamlCatalogPluginTests
         });
 
         target.Position = 0;
-        var read = await service.ReadAsync(new FileFormatReadRequest
+        var read = await new YamlCatalogPlugin().ReadAsync(new FileFormatReadRequest
         {
             FormatId = "skycd-yaml",
             Source = target
@@ -251,7 +248,7 @@ public class YamlCatalogPluginTests
 
         Assert.True(write.Success, write.Error);
         target.Position = 0;
-        var read = await service.ReadAsync(new FileFormatReadRequest
+        var read = await new YamlCatalogPlugin().ReadAsync(new FileFormatReadRequest
         {
             FormatId = "skycd-yaml",
             Source = target

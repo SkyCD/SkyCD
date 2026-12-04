@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Plugin.Runtime.Factories;
@@ -37,8 +38,10 @@ public sealed class PluginPathDiscoveryTests
         try
         {
             var plugin = new DiscoveredPluginFactory().BuildFromAssembly(discoveredAssembly);
-            var format = Assert.Single(plugin.Capabilities, capability => capability is IFileFormatPluginCapability);
-            Assert.Equal("skycd-json", Assert.IsAssignableFrom<IFileFormatPluginCapability>(format).SupportedFormat.FormatId);
+            var formats = plugin.Capabilities.OfType<IFileFormatPluginCapability>()
+                .Select(capability => capability.SupportedFormat).ToArray();
+            Assert.Contains(formats, format => format.FormatId == "skycd-json" && format.CanRead);
+            Assert.Contains(formats, format => format.FormatId == "skycd-json-export" && !format.CanRead && format.CanWrite);
         }
         finally
         {

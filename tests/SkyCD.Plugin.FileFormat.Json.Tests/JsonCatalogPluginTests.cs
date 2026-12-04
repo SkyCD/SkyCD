@@ -74,8 +74,8 @@ public class JsonCatalogPluginTests
         var openFormats = service.GetOpenFormats();
         var saveFormats = service.GetSaveFormats();
 
-        Assert.Contains(openFormats, format => format.FormatId == "skycd-json" && format.Extensions.Contains(".json"));
-        Assert.Contains(saveFormats, format => format.FormatId == "skycd-json" && format.Extensions.Contains(".json"));
+        Assert.Contains(openFormats, format => format.FormatId == "skycd-json" && format.Extensions.Contains(".skycd"));
+        Assert.Contains(saveFormats, format => format.FormatId == "skycd-json" && format.Extensions.Contains(".skycd"));
     }
 
     [Fact]

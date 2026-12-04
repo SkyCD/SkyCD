@@ -81,25 +81,24 @@ public class CsvCatalogPluginTests
     }
 
     [Fact]
-    public void GetOpenAndSaveFormats_ExposesCsvPluginMetadata()
+    public void GetExportFormats_ExposesCsvPluginMetadata()
     {
         var service = CreateService();
 
         var openFormats = service.GetOpenFormats();
-        var saveFormats = service.GetSaveFormats();
+        var exportFormats = service.GetExportFormats();
 
-        Assert.Contains(openFormats, format => format.FormatId == "skycd-csv" && format.Extensions.Contains(".csv"));
-        Assert.Contains(saveFormats, format => format.FormatId == "skycd-csv" && format.Extensions.Contains(".csv"));
+        Assert.DoesNotContain(openFormats, format => format.FormatId == "skycd-csv" && format.Extensions.Contains(".csv"));
+        Assert.Contains(exportFormats, format => format.FormatId == "skycd-csv" && format.Extensions.Contains(".csv"));
     }
 
     [Fact]
     public async Task ReadAsync_SkipsBlankLinesBeforeHeader()
     {
-        var service = CreateService();
         const string text = "\r\n \t\r\nNodeId,ParentId,Kind,Name,SizeBytes\r\n1,,folder,Movies,\r\n";
         await using var source = new MemoryStream(Encoding.UTF8.GetBytes(text));
 
-        var result = await service.ReadAsync(new FileFormatReadRequest
+        var result = await new CsvCatalogPlugin().ReadAsync(new FileFormatReadRequest
         {
             FormatId = "skycd-csv",
             Source = source
@@ -117,7 +116,7 @@ public class CsvCatalogPluginTests
         var fixturePath = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Csv", "catalog-hierarchy.csv");
 
         await using var source = File.OpenRead(fixturePath);
-        var readResult = await service.ReadAsync(new FileFormatReadRequest
+        var readResult = await new CsvCatalogPlugin().ReadAsync(new FileFormatReadRequest
         {
             FormatId = "skycd-csv",
             Source = source
@@ -146,7 +145,7 @@ public class CsvCatalogPluginTests
         Assert.Contains("\"Track \"\"A\"\".mp3\"", written);
 
         target.Position = 0;
-        var roundTripRead = await service.ReadAsync(new FileFormatReadRequest
+        var roundTripRead = await new CsvCatalogPlugin().ReadAsync(new FileFormatReadRequest
         {
             FormatId = "skycd-csv",
             Source = target
@@ -176,7 +175,7 @@ public class CsvCatalogPluginTests
 
         Assert.True(writeResult.Success);
         target.Position = 0;
-        var readResult = await service.ReadAsync(new FileFormatReadRequest
+        var readResult = await new CsvCatalogPlugin().ReadAsync(new FileFormatReadRequest
         {
             FormatId = "skycd-csv",
             Source = target

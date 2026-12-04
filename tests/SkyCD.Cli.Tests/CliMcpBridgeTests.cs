@@ -90,7 +90,7 @@ public sealed class CliMcpBridgeTests
     {
         using var workspace = new TestWorkspace();
         var tempDirectory = workspace.Root;
-        var inputPath = Path.Combine(tempDirectory, "catalog.json");
+        var inputPath = Path.Combine(tempDirectory, "catalog.skycd");
         await File.WriteAllTextAsync(
             inputPath,
             """

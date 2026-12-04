@@ -41,7 +41,7 @@ public sealed class SaveDataLossTests
     private const string PropertyMarker = "property-marker";
 
     [Theory]
-    [InlineData("skycd-json", ".json", "", false)]
+    [InlineData("skycd-json", ".skycd", "", false)]
     [InlineData("legacy-scd", ".scd", "id|parentId|status|property:custom-property|property:Path", false)]
     [InlineData("legacy-cscd", ".cscd", "id|parentId|status|property:custom-property|property:Path", false)]
     [InlineData("legacy-ascd", ".ascd", "", false)]
@@ -118,7 +118,7 @@ public sealed class SaveDataLossTests
     public async Task NativeJsonSaveWarnsAboutLocationDefinitionLoss()
     {
         using var workspace = new TestWorkspace();
-        var target = workspace.GetPath("catalog.json");
+        var target = workspace.GetPath("catalog.skycd");
         var service = new CatalogSaveService(new FileFormatManager([new JsonCatalogPlugin()]));
         var locations = new[] { new LocationDocument { Id = "shelf", Name = "Shelf A" } };
         var scope = CatalogScopeDataService.Collect([], [], [], [], locations, []);
@@ -149,7 +149,7 @@ public sealed class SaveDataLossTests
     public async Task NativeJsonSaveAndReopenPreservesLocationDefinitionsAndAssignments()
     {
         using var workspace = new TestWorkspace();
-        var target = workspace.GetPath("catalog.json");
+        var target = workspace.GetPath("catalog.skycd");
         var manager = new FileFormatManager([new JsonCatalogPlugin()]);
         var service = new CatalogSaveService(manager);
         LocationDocument[] locations =
@@ -181,7 +181,7 @@ public sealed class SaveDataLossTests
         var read = await manager.ReadAsync(new FileFormatReadRequest
         {
             FormatId = "skycd-json",
-            FileName = "catalog.json",
+            FileName = "catalog.skycd",
             Source = stream
         });
         Assert.True(read.Success, read.Error);
@@ -304,56 +304,17 @@ public sealed class SaveDataLossTests
         Assert.All(lines, line => Assert.DoesNotContain('_', line));
     }
 
-    [Theory]
-    [InlineData(CatalogContentsState.Known, false)]
-    [InlineData(CatalogContentsState.NotScanned, true)]
-    [InlineData(CatalogContentsState.Incomplete, true)]
-    public async Task CsvSaveAs_ReportsOnlyNonDefaultScanStateAndKeepsExistingHeader(
-        CatalogContentsState contentsState, bool expectedWarning)
-    {
-        using var workspace = new TestWorkspace();
-        var service = new CatalogSaveService(new FileFormatManager([new CsvCatalogPlugin()]));
-        var target = workspace.GetPath("catalog.csv");
-        CatalogDocument[] documents =
-        [
-            new() { Id = "complete", Name = "Complete disc", Type = CatalogDocumentType.Media },
-            new() { Id = "other", Name = "Other disc", Type = CatalogDocumentType.Media, ContentsState = contentsState }
-        ];
-        CatalogSavePreview? notice = null;
-
-        var saved = await service.SaveAsync(target, documents, [], preview =>
-        {
-            notice = preview;
-            return Task.FromResult(true);
-        });
-
-        Assert.True(saved);
-        if (expectedWarning)
-        {
-            var item = Assert.Single(Assert.IsType<CatalogSavePreview>(notice).Items);
-            Assert.Equal(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
-                FileFormatDataLossFields.ContentsState, 1, "Other disc"), item);
-        }
-        else
-        {
-            Assert.Null(notice);
-        }
-
-        Assert.Equal("NodeId,ParentId,Kind,Name,SizeBytes", File.ReadLines(target).First());
-    }
-
     [Fact]
     public async Task DecliningConfirmation_DoesNotCreateOrTouchTheTarget()
     {
         using var workspace = new TestWorkspace();
         var service = new CatalogSaveService(new FileFormatManager(CreateProviders()));
-        var target = workspace.GetPath("catalog.csv");
+        var target = workspace.GetPath("catalog.scd");
 
         var confirmed = false;
         var saved = await service.SaveAsync(target, BuildDocuments(), [], preview =>
         {
             confirmed = true;
-            Assert.Equal("SkyCD CSV", preview.FormatDisplayName);
             Assert.NotEmpty(preview.Items);
             return Task.FromResult(false);
         });
@@ -372,12 +333,12 @@ public sealed class SaveDataLossTests
     {
         using var workspace = new TestWorkspace();
         var service = new CatalogSaveService(new FileFormatManager(CreateProviders()));
-        var target = workspace.GetPath("catalog.csv");
+        var target = workspace.GetPath("catalog.scd");
 
         var saved = await service.SaveAsync(target, BuildDocuments(), CatalogScope(), confirmLoss: null);
 
         Assert.True(saved);
-        Assert.Contains("Track.mp3", await File.ReadAllTextAsync(target));
+        Assert.Contains("Track.mp3", await ReadOutputAsync("legacy-scd", target));
     }
 
     [Fact]
@@ -385,7 +346,7 @@ public sealed class SaveDataLossTests
     {
         using var workspace = new TestWorkspace();
         var service = new CatalogSaveService(new FileFormatManager(CreateProviders()));
-        var target = workspace.GetPath("catalog.json");
+        var target = workspace.GetPath("catalog.skycd");
 
         var confirmed = false;
         var saved = await service.SaveAsync(target, [], [], _ =>
@@ -403,7 +364,7 @@ public sealed class SaveDataLossTests
     {
         using var workspace = new TestWorkspace();
         var service = new CatalogSaveService(new FileFormatManager(CreateProviders()));
-        var target = workspace.GetPath("catalog.json");
+        var target = workspace.GetPath("catalog.skycd");
         var scope = CatalogScope();
         var confirmed = false;
 
@@ -424,7 +385,7 @@ public sealed class SaveDataLossTests
     {
         using var workspace = new TestWorkspace();
         var service = new CatalogSaveService(new FileFormatManager(CreateProviders()));
-        var target = workspace.GetPath("catalog.csv");
+        var target = workspace.GetPath("catalog.scd");
 
         var scope = CatalogScope();
         var preview = default(CatalogSavePreview);
@@ -547,10 +508,6 @@ public sealed class SaveDataLossTests
 
     [Theory]
     [InlineData("legacy-ascd", ".ascd")]
-    [InlineData("skycd-csv", ".csv")]
-    [InlineData("skycd-toml", ".toml")]
-    [InlineData("skycd-xml", ".xml")]
-    [InlineData("skycd-yaml", ".yaml")]
     public async Task SplitPartCanReopenWhenItsParentWasWrittenToAnotherPart(string formatId, string extension)
     {
         var folder = new CatalogDocument { Id = "folder", Name = "Folder A", Type = CatalogDocumentType.Folder };

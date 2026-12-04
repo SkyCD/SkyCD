@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.App.Views;
 using SkyCD.Plugin.FileFormat.Csv;
+using SkyCD.Plugin.FileFormat.Json;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
@@ -158,13 +159,17 @@ public sealed class CatalogSavePickerTests
     }
 
     [Fact]
-    public void Create_OffersCatalogCsvAndLeavesListCsvInExport()
+    public void Create_DefaultsToNativeCatalogAndKeepsStructuredFormatsInExport()
     {
-        var manager = new FileFormatManager([new CsvListExportPlugin(), new CsvCatalogPlugin()]);
+        var manager = new FileFormatManager(
+            [new CsvListExportPlugin(), new CsvCatalogPlugin(), new JsonCatalogPlugin(),
+                new JsonCatalogExportPlugin(), new LegacyAscdPlugin()]);
         var options = CatalogSavePicker.Create(() => manager, "Save catalog", null, out var formats);
 
-        Assert.Single(options!.FileTypeChoices!);
-        Assert.Equal("skycd-csv", Assert.Single(formats).FormatId);
-        Assert.Equal("skycd-csv-list", Assert.Single(manager.GetExportFormats()).FormatId);
+        Assert.Equal(["skycd-json", "legacy-ascd"], formats.Select(format => format.FormatId));
+        Assert.Equal(["*.skycd"], options!.FileTypeChoices![0].Patterns);
+        Assert.Equal("catalog.skycd", options.SuggestedFileName);
+        Assert.Equal(["skycd-csv", "skycd-csv-list", "skycd-json-export"],
+            manager.GetExportFormats().Select(format => format.FormatId));
     }
 }

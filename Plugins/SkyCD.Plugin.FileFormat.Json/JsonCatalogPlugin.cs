@@ -18,9 +18,9 @@ public sealed class JsonCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
     public FileFormatDescriptor SupportedFormat =>
         new(
             FormatId: "skycd-json",
-            DisplayName: "SkyCD JSON",
-            Extensions: [".json"],
-            MimeTypes: ["application/json"],
+            DisplayName: "SkyCD catalog",
+            Extensions: [".skycd"],
+            MimeTypes: ["application/vnd.skycd.catalog+json"],
             CanRead: true,
             CanWrite: true);
 
@@ -112,8 +112,11 @@ public sealed class JsonCatalogPlugin : IFileFormatPluginCapability, IDataLossAw
         }
     }
 
-    public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
-        CancellationToken cancellationToken = default)
+    public Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
+        CancellationToken cancellationToken = default) => WriteCatalogAsync(request, cancellationToken);
+
+    internal static async Task<FileFormatWriteResult> WriteCatalogAsync(FileFormatWriteRequest request,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         try
