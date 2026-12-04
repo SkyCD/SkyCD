@@ -35,6 +35,8 @@ public partial class OptionsDialogViewModel
     [NotifyPropertyChangedFor(nameof(ShowPluginScanCount))]
     [NotifyPropertyChangedFor(nameof(InstalledPluginsHeader))]
     [NotifyPropertyChangedFor(nameof(ShowInstalledPluginsEmptyState))]
+    [NotifyPropertyChangedFor(nameof(ShowInstalledPluginSection))]
+    [NotifyPropertyChangedFor(nameof(ShowMarketplacePluginSection))]
     private bool isPluginPathScanning;
 
     [ObservableProperty]

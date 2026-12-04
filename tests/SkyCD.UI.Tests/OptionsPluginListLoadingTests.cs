@@ -16,7 +16,8 @@ namespace SkyCD.UI.Tests;
 /// <summary>
 /// Issue #2440: while the Options → Plug-ins installed list is still being populated, the list area shows
 /// a spinner and its own status line instead of a confirmed count and a "no matches" placeholder, which
-/// reads as an empty catalog. The placeholder and the real count appear only once the pass settles.
+/// reads as an empty catalog. Issue #2493: both section headers stay hidden until the pass settles, so the
+/// spinner is not framed by empty Installed and Marketplace sections.
 /// </summary>
 public sealed class OptionsPluginListLoadingTests
 {
@@ -45,6 +46,10 @@ public sealed class OptionsPluginListLoadingTests
             Assert.True(vm.ShowPluginListSection);
             Assert.DoesNotContain("0", vm.InstalledPluginsHeader);
 
+            // Issue #2493: the scan owns the list area, so neither section frames it while it runs.
+            Assert.False(vm.ShowInstalledPluginSection);
+            Assert.False(vm.ShowMarketplacePluginSection);
+
             // The Plugins → Settings page owns a second copy of this line; only the list page may show it here.
             var scanText = LocalizationService.Current.Get(UiKeys.PluginScanInProgress);
             var status = Assert.Single(
@@ -59,9 +64,16 @@ public sealed class OptionsPluginListLoadingTests
             Assert.InRange(spinner.Bounds.Height, status.Bounds.Height * 0.7, status.Bounds.Height * 1.6);
             Assert.InRange(Math.Abs(spinner.Bounds.Center.Y - status.Bounds.Center.Y), 0, 1.5);
 
-            // The placeholder shares the section's list area with the spinner, so it is read from there.
-            var section = Assert.IsType<StackPanel>(row.Parent);
-            var noMatches = Assert.Single(section.Children.OfType<TextBlock>(),
+            var installedHeader = Assert.Single(
+                window.GetVisualDescendants().OfType<TextBlock>(),
+                text => text.Text == vm.InstalledPluginsHeader);
+            Assert.False(installedHeader.IsEffectivelyVisible);
+            var marketplaceHeader = Assert.Single(
+                window.GetVisualDescendants().OfType<TextBlock>(),
+                text => text.Text == vm.MarketplacePluginsHeader);
+            Assert.False(marketplaceHeader.IsEffectivelyVisible);
+
+            var noMatches = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(),
                 text => text.Text == LocalizationService.Current.Get(TextKeys.PluginFilterNoMatches));
             Assert.False(noMatches.IsEffectivelyVisible);
 
@@ -71,7 +83,11 @@ public sealed class OptionsPluginListLoadingTests
             Dispatcher.UIThread.RunJobs();
 
             Assert.False(vm.IsPluginPathScanning);
+            Assert.True(vm.ShowInstalledPluginSection);
+            Assert.True(vm.ShowMarketplacePluginSection);
             Assert.False(row.IsEffectivelyVisible);
+            Assert.True(installedHeader.IsEffectivelyVisible);
+            Assert.True(marketplaceHeader.IsEffectivelyVisible);
             Assert.Contains("0", vm.InstalledPluginsHeader);
             Assert.True(noMatches.IsEffectivelyVisible);
         }
