@@ -24,13 +24,14 @@ pickers live in the separate AI plugin repositories.
 
 ## Artwork source
 
-The artwork comes from the SkyCD-owned `SkyCD.Resource.Icons.Lobe` 0.2.1 package, which embeds the
+The artwork comes from the SkyCD-owned `SkyCD.Resource.Icons.Lobe` 6.21.0 package, which embeds the
 complete [Lobe Icons](https://github.com/lobehub/lobe-icons) static collection for offline .NET use.
 The package is resolved from the SkyCD GitHub Packages feed and exposes `LobeIcons.Open(key)` plus
 `LobeIcons.Keys`.
 
-- Package source: https://github.com/SkyCD/SkyCD.Resource.Icons.Lobe (commit
-  `d033d055d381518936ae9d9b31af59d5a77542bc` for 0.2.1).
+- Package source: https://github.com/SkyCD/SkyCD.Resource.Icons.Lobe (tag `v6.21.0`, commit
+  `b7ea73ba6842b1b83da0018dfdc94c14d70e48d8`). The package version mirrors the synced upstream
+  release, here Lobe Icons `4ebfe28613454d2b6e71f7d40c44286d6624a155`.
 - Upstream artwork: https://github.com/lobehub/lobe-icons, MIT, with the upstream license shipped in
   the package under `licenses/lobe-icons/LICENSE`.
 - Keys used: `svg/googlecloud-color.svg`, `svg/google-color.svg` (the unofficial Google Translate

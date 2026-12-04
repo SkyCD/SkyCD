@@ -76,7 +76,7 @@ Usage guidelines: https://github.com/vllm-project/media-kit
 
 Translation provider brand icons
 
-SkyCD.Resource.Icons.Lobe 0.2.1
+SkyCD.Resource.Icons.Lobe 6.21.0
 Source: https://github.com/SkyCD/SkyCD.Resource.Icons.Lobe
 Upstream artwork: https://github.com/lobehub/lobe-icons
 Copyright (c) 2023 LobeHub

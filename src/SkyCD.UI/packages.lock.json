@@ -77,9 +77,9 @@
       },
       "SkyCD.Resource.Icons.Lobe": {
         "type": "Direct",
-        "requested": "[0.2.1, )",
-        "resolved": "0.2.1",
-        "contentHash": "teHmwPyqip6LEhI4CaM4N4fzkD89c/ghVwxxCfEeOOV/cJZ/CWIe7/AadrX3gQ8ep42mQGTSHQHiILox3/4mAw=="
+        "requested": "[6.21.0, )",
+        "resolved": "6.21.0",
+        "contentHash": "pm6ZCu1sBCo86G/BkxygdN7ZbmJatimVGi3lFdXVFx26o0XyJVr4N8MCaSsqwaeX8v4kDwhoh2ig0o588bAYIQ=="
       },
       "SkyCD.SDK": {
         "type": "Direct",
