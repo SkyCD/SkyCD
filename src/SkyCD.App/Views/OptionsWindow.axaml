@@ -28,7 +28,7 @@
     </Design.DataContext>
 
     <Window.Styles>
-        <Style Selector="PathIcon.marketplaceSpinner">
+        <Style Selector="PathIcon.spinner">
             <Style.Animations>
                 <Animation Duration="0:0:1" IterationCount="Infinite">
                     <KeyFrame Cue="0%">
@@ -385,7 +385,7 @@
                                                                                TextTrimming="CharacterEllipsis" />
                                                                 </StackPanel>
                                                                 <PathIcon Grid.Column="2"
-                                                                          Classes.marketplaceSpinner="{Binding IsBusy}"
+                                                                          Classes.spinner="{Binding IsBusy}"
                                                                           IsVisible="{Binding IsBusy}"
                                                                           Width="{DynamicResource SkySpaceLg}"
                                                                           Height="{DynamicResource SkySpaceLg}"
@@ -927,13 +927,21 @@
                                        IsVisible="{Binding ShowPluginScanCount}"
                                        Text="{Binding InfoMessage}"
                                        TextWrapping="Wrap" />
-                            <TextBlock Classes="caption"
-                                       IsVisible="{Binding IsPluginPathScanning}"
-                                       Text="{i18n:Translate {x:Static i18n:UiKeys.PluginScanInProgress}}"
-                                       TextWrapping="Wrap" />
-                            <ProgressBar IsIndeterminate="True"
-                                         Height="{DynamicResource SkySpaceXxs}"
-                                         IsVisible="{Binding IsPluginPathScanning}" />
+                            <StackPanel Orientation="Horizontal"
+                                        Spacing="{DynamicResource SkySpaceXs}"
+                                        IsVisible="{Binding IsPluginPathScanning}"
+                                        AutomationProperties.LiveSetting="Polite">
+                                <PathIcon Classes="spinner"
+                                          Width="{DynamicResource SkySpaceLg}"
+                                          Height="{DynamicResource SkySpaceLg}"
+                                          VerticalAlignment="Center"
+                                          Foreground="{DynamicResource ThemeAccentBrush}"
+                                          Data="M 8,0 A 8,8 0 1 1 0,8 L 2,8 A 6,6 0 1 0 8,2 Z" />
+                                <TextBlock Classes="caption"
+                                           Text="{i18n:Translate {x:Static i18n:UiKeys.PluginScanInProgress}}"
+                                           TextWrapping="Wrap"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
                             <TextBlock Foreground="{DynamicResource SkyErrorForeground}"
                                        IsVisible="{Binding PluginScanFailed}"
                                        Text="{i18n:Translate {x:Static i18n:UiKeys.PluginScanFailed}}"
