@@ -34,7 +34,7 @@
         "type": "Direct",
         "requested": "[0.1.0, 0.1.0]",
         "resolved": "0.1.0",
-        "contentHash": "INEvRzEA5YcmbMntbWu/Dk+ILFEikEWbSSw8dl2B3z6MhVxlxy03pgq/bbtPjnK2jm6mDl9efiFIWLHu2Rl80A==",
+        "contentHash": "LjJGAuetoZ8KT2yAo2sTycL27yZ+bQ9if6aq//dqScvn7Ad5VW6cuo6zCvXg5eI7yAFe9ezrleo9r17G8cqfng==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "CommunityToolkit.Mvvm": "8.4.2"
