@@ -83,6 +83,7 @@ public partial class OptionsWindow
 
             e.Pointer.Capture(this);
             ShowSettingsDragPreview(
+                draggedToolbarEntry is null ? ToolbarCommandsList.Bounds.Width : ToolbarLayoutList.Bounds.Width,
                 draggedToolbarEntry?.Label ?? draggedToolbarCommand?.Label ?? string.Empty,
                 draggedToolbarEntry?.IconPath ?? draggedToolbarCommand?.IconPath);
         }

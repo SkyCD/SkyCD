@@ -42,7 +42,7 @@ public sealed class OptionsDragPreviewTests
             MovePointer(window, start + new Vector(1, 0));
             Assert.False(Preview(window).IsVisible);
             MovePointer(window, drop);
-            AssertPreview(window, label);
+            AssertPreview(window, commands, label);
             Assert.True(marker.IsVisible);
             window.MouseUp(drop, MouseButton.Left);
             Assert.False(Preview(window).IsVisible);
@@ -54,7 +54,7 @@ public sealed class OptionsDragPreviewTests
             drop = RowPoint(layout, 1, 0.75);
             window.MouseDown(start, MouseButton.Left);
             MovePointer(window, drop);
-            AssertPreview(window, separator.Label);
+            AssertPreview(window, layout, separator.Label);
             Assert.True(marker.IsVisible);
             window.MouseUp(drop, MouseButton.Left);
             Assert.Same(separator, toolbar.SelectedItems[1]);
@@ -64,7 +64,7 @@ public sealed class OptionsDragPreviewTests
             drop = RowPoint(commands, 0, 0.5);
             window.MouseDown(start, MouseButton.Left);
             MovePointer(window, drop);
-            AssertPreview(window, label);
+            AssertPreview(window, layout, label);
             Assert.True(window.FindControl<Border>("ToolbarRemovalMarker")!.IsVisible);
             window.MouseUp(drop, MouseButton.Left);
             Assert.False(Preview(window).IsVisible);
@@ -94,7 +94,7 @@ public sealed class OptionsDragPreviewTests
 
             window.MouseDown(start, MouseButton.Left);
             MovePointer(window, drop);
-            AssertPreview(window, column.Header);
+            AssertPreview(window, list, column.Header);
             Assert.Contains("drop-after", dropRow.Classes);
             window.KeyPress(Key.Escape, RawInputModifiers.LeftMouseButton, PhysicalKey.Escape, null);
             window.MouseUp(drop, MouseButton.Left);
@@ -104,7 +104,7 @@ public sealed class OptionsDragPreviewTests
 
             window.MouseDown(start, MouseButton.Left);
             MovePointer(window, drop);
-            AssertPreview(window, column.Header);
+            AssertPreview(window, list, column.Header);
             window.MouseUp(drop, MouseButton.Left);
             Assert.False(Preview(window).IsVisible);
             Assert.Same(column, vm.DetailsColumns[2]);
@@ -144,10 +144,11 @@ public sealed class OptionsDragPreviewTests
 
     private static Border Preview(Window window) => window.FindControl<Border>("SettingsDragPreview")!;
 
-    private static void AssertPreview(Window window, string label)
+    private static void AssertPreview(Window window, ListBox source, string label)
     {
         var preview = Preview(window);
         Assert.True(preview.IsEffectivelyVisible);
+        Assert.Equal(source.Bounds.Width, preview.Bounds.Width);
         Assert.Equal(label, window.FindControl<TextBlock>("SettingsDragPreviewLabel")!.Text);
         Assert.NotNull(preview.Background);
         Assert.NotNull(preview.BorderBrush);

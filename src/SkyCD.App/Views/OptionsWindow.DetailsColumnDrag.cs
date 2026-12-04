@@ -70,7 +70,7 @@ public partial class OptionsWindow
             }
 
             e.Pointer.Capture(DetailsColumnsList);
-            ShowSettingsDragPreview(draggedDetailsColumn!.Header);
+            ShowSettingsDragPreview(DetailsColumnsList.Bounds.Width, draggedDetailsColumn!.Header);
         }
 
         MoveSettingsDragPreview(e);

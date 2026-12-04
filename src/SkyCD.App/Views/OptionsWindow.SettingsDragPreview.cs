@@ -10,8 +10,9 @@ public partial class OptionsWindow
 {
     private const double DragPreviewPointerOffset = 14;
 
-    private void ShowSettingsDragPreview(string label, string? iconPath = null)
+    private void ShowSettingsDragPreview(double width, string label, string? iconPath = null)
     {
+        SettingsDragPreview.Width = width;
         SettingsDragPreviewLabel.Text = label;
         SettingsDragPreviewIcon.Source = ToolbarIconResolver.Resolve(iconPath);
         SettingsDragPreviewIcon.IsVisible = SettingsDragPreviewIcon.Source is not null;
@@ -25,7 +26,7 @@ public partial class OptionsWindow
         SettingsDragPreview.MaxWidth = bounds.Width;
         SettingsDragPreview.Measure(bounds);
         var size = SettingsDragPreview.DesiredSize;
-        Canvas.SetLeft(SettingsDragPreview, GetDragPreviewCoordinate(position.X, size.Width, bounds.Width));
+        Canvas.SetLeft(SettingsDragPreview, Math.Clamp(position.X + DragPreviewPointerOffset, 0, Math.Max(0, bounds.Width - size.Width)));
         Canvas.SetTop(SettingsDragPreview, GetDragPreviewCoordinate(position.Y, size.Height, bounds.Height));
     }
 
