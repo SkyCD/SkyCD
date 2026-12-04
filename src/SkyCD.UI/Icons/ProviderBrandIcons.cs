@@ -12,9 +12,10 @@ namespace SkyCD.UI.Icons;
 
 /// <summary>
 /// Renders the service-provider brand artwork bundled by <see cref="LobeIcons"/> (issue #2420) as flat
-/// solid-filled geometry. The assets carry their own brand colors, so one drawing reads on both the
-/// light and dark themes. A missing or unreadable asset returns <see langword="null"/> so callers
-/// keep their neutral glyph fallback instead of showing a broken icon.
+/// solid-filled geometry. Most assets carry their own brand colors, so one drawing reads on both the
+/// light and dark themes; a brand whose mark is too dark for dark surfaces maps to its monochrome
+/// variant, tinted with <see cref="DarkMonochromeFill"/>. A missing or unreadable asset returns
+/// <see langword="null"/> so callers keep their neutral glyph fallback instead of showing a broken icon.
 /// </summary>
 public static class ProviderBrandIcons
 {
@@ -22,39 +23,68 @@ public static class ProviderBrandIcons
     private const string NonZeroFillRule = "F1 ";
     private const string EvenOddFillRule = "F0 ";
 
-    private static readonly IReadOnlyDictionary<string, string> BrandResources =
-        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    // Lobe monochrome marks use currentColor, so dark surfaces get a near-white brand mark.
+    private static readonly Color DarkMonochromeFill = Color.Parse("#F4F4F4");
+
+    private sealed record BrandArtwork(string ColorResource, string? MonochromeResource);
+
+    private static readonly IReadOnlyDictionary<string, BrandArtwork> BrandResources =
+        new Dictionary<string, BrandArtwork>(StringComparer.OrdinalIgnoreCase)
         {
-            ["googlecloud"] = "svg/googlecloud-color.svg",
-            ["deepl"] = "svg/deepl-color.svg",
-            ["microsoft"] = "svg/microsoft-color.svg"
+            ["googlecloud"] = new("svg/googlecloud-color.svg", null),
+            ["deepl"] = new("svg/deepl-color.svg", "svg/deepl.svg"),
+            ["microsoft"] = new("svg/microsoft-color.svg", null)
         };
 
-    private static readonly IReadOnlyDictionary<string, Lazy<DrawingImage?>> Artwork =
+    private static readonly IReadOnlyDictionary<string, (Lazy<DrawingImage?> Color, Lazy<DrawingImage?>? Dark)> Artwork =
         BrandResources.ToDictionary(
             pair => pair.Key,
-            pair => new Lazy<DrawingImage?>(() => ReadArtwork(pair.Value)),
+            pair => (
+                new Lazy<DrawingImage?>(() => ReadArtwork(pair.Value.ColorResource, null)),
+                pair.Value.MonochromeResource is { } monochromeResource
+                    ? new Lazy<DrawingImage?>(() => ReadArtwork(monochromeResource, DarkMonochromeFill))
+                    : null),
             StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The brand identifiers this resolver maps to Lobe artwork, such as <c>deepl</c>.</summary>
     public static IReadOnlyCollection<string> KnownBrands => BrandResources.Keys.ToArray();
 
-    /// <summary>
-    /// Returns the drawing for a brand identifier, or <see langword="null"/> when the brand is unknown
-    /// or its asset cannot be rendered.
-    /// </summary>
-    public static DrawingImage? TryCreate(string? brand) =>
-        !string.IsNullOrWhiteSpace(brand) && Artwork.TryGetValue(brand.Trim(), out var artwork)
-            ? artwork.Value
-            : null;
+    /// <summary>Whether the brand has mapped artwork, irrespective of whether the asset loads.</summary>
+    public static bool IsKnown(string? brand) =>
+        !string.IsNullOrWhiteSpace(brand) && BrandResources.ContainsKey(brand.Trim());
 
-    private static DrawingImage? ReadArtwork(string resourceKey)
+    /// <summary>
+    /// Returns the brand-colored drawing for a brand identifier, or <see langword="null"/> when the
+    /// brand is unknown or its asset cannot be rendered.
+    /// </summary>
+    public static DrawingImage? TryCreate(string? brand) => TryCreate(brand, darkTheme: false);
+
+    /// <summary>
+    /// Returns the drawing that reads on the requested theme. Brands marked as monochrome-on-dark
+    /// fall back to their color artwork when the monochrome asset cannot be rendered.
+    /// </summary>
+    public static DrawingImage? TryCreate(string? brand, bool darkTheme)
     {
-        using var stream = LobeIcons.Open(resourceKey);
-        return stream is null ? null : CreateDrawing(stream);
+        if (string.IsNullOrWhiteSpace(brand) || !Artwork.TryGetValue(brand.Trim(), out var artwork))
+        {
+            return null;
+        }
+
+        if (darkTheme && artwork.Dark?.Value is { } darkArtwork)
+        {
+            return darkArtwork;
+        }
+
+        return artwork.Color.Value;
     }
 
-    private static DrawingImage? CreateDrawing(System.IO.Stream stream)
+    private static DrawingImage? ReadArtwork(string resourceKey, Color? currentColor)
+    {
+        using var stream = LobeIcons.Open(resourceKey);
+        return stream is null ? null : CreateDrawing(stream, currentColor);
+    }
+
+    private static DrawingImage? CreateDrawing(System.IO.Stream stream, Color? currentColor)
     {
         try
         {
@@ -76,7 +106,9 @@ public static class ProviderBrandIcons
 
             foreach (var element in svg.Elements())
             {
-                if (!TryAddLayer(drawing, element))
+                // Lobe monochrome marks declare fill/fill-rule once on the root svg and let the paths inherit.
+                if (!TryAddLayer(drawing, element, currentColor, svg.Attribute("fill")?.Value,
+                        svg.Attribute("fill-rule")?.Value))
                 {
                     return null;
                 }
@@ -91,7 +123,8 @@ public static class ProviderBrandIcons
         }
     }
 
-    private static bool TryAddLayer(DrawingGroup drawing, XElement element)
+    private static bool TryAddLayer(DrawingGroup drawing, XElement element, Color? currentColor,
+        string? inheritedFill, string? inheritedFillRule)
     {
         var name = element.Name.LocalName;
         if (name is "title" or "desc" or "defs")
@@ -99,7 +132,14 @@ public static class ProviderBrandIcons
             return true;
         }
 
-        if (element.Attribute("fill")?.Value is not { Length: > 1 } fill || fill[0] != '#')
+        var fill = element.Attribute("fill")?.Value ?? inheritedFill;
+        var brush = fill switch
+        {
+            "currentColor" when currentColor is { } tint => new SolidColorBrush(tint),
+            { Length: > 1 } hex when hex[0] == '#' => new SolidColorBrush(Color.Parse(hex)),
+            _ => null
+        };
+        if (brush is null)
         {
             return false;
         }
@@ -116,14 +156,14 @@ public static class ProviderBrandIcons
             return false;
         }
 
-        var fillRule = string.Equals(element.Attribute("fill-rule")?.Value, "evenodd",
+        var fillRule = string.Equals(element.Attribute("fill-rule")?.Value ?? inheritedFillRule, "evenodd",
             StringComparison.OrdinalIgnoreCase)
             ? EvenOddFillRule
             : NonZeroFillRule;
 
         drawing.Children.Add(new GeometryDrawing
         {
-            Brush = new SolidColorBrush(Color.Parse(fill)),
+            Brush = brush,
             Geometry = StreamGeometry.Parse(fillRule + pathData)
         });
         return true;

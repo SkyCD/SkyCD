@@ -1,6 +1,9 @@
 using System.Linq;
+using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
+using Avalonia.Styling;
 using SkyCD.UI.Icons;
 using Xunit;
 
@@ -47,5 +50,49 @@ public sealed class ProviderBrandIconsTests
     public void BrandLookupIgnoresCase()
     {
         Assert.NotNull(ProviderBrandIcons.TryCreate("DeepL"));
+    }
+
+    [AvaloniaFact]
+    public void DarkThemeTintsBrandsThatLoseContrast()
+    {
+        var light = ProviderBrandIcons.TryCreate("deepl");
+        var dark = ProviderBrandIcons.TryCreate("deepl", darkTheme: true);
+
+        Assert.NotNull(dark);
+        Assert.NotSame(light, dark);
+        var layers = Assert.IsAssignableFrom<DrawingGroup>(dark!.Drawing)
+            .Children.OfType<GeometryDrawing>().Skip(1).ToArray();
+        Assert.NotEmpty(layers);
+        Assert.All(layers, layer =>
+        {
+            var color = Assert.IsType<SolidColorBrush>(layer.Brush).Color;
+            Assert.True(color.R > 0x80 && color.G > 0x80 && color.B > 0x80,
+                $"Expected a light monochrome tint, got {color}.");
+        });
+    }
+
+    [AvaloniaFact]
+    public void DarkThemeKeepsBrandsThatRead()
+    {
+        Assert.Same(ProviderBrandIcons.TryCreate("googlecloud"),
+            ProviderBrandIcons.TryCreate("googlecloud", darkTheme: true));
+        Assert.Same(ProviderBrandIcons.TryCreate("microsoft"),
+            ProviderBrandIcons.TryCreate("microsoft", darkTheme: true));
+    }
+
+    [AvaloniaFact]
+    public void IconFollowsThemeChanges()
+    {
+        var icon = new ProviderBrandIcon { Brand = "deepl" };
+        var scope = new ThemeVariantScope { RequestedThemeVariant = ThemeVariant.Light, Child = icon };
+        var window = new Window { Content = scope };
+        window.Show();
+        var light = icon.Source;
+        Assert.NotNull(light);
+
+        scope.RequestedThemeVariant = ThemeVariant.Dark;
+        Assert.NotSame(light, icon.Source);
+
+        window.Close();
     }
 }

@@ -33,7 +33,8 @@ The package is resolved from the SkyCD GitHub Packages feed and exposes `LobeIco
   `d033d055d381518936ae9d9b31af59d5a77542bc` for 0.2.1).
 - Upstream artwork: https://github.com/lobehub/lobe-icons, MIT, with the upstream license shipped in
   the package under `licenses/lobe-icons/LICENSE`.
-- Keys used: `svg/googlecloud-color.svg`, `svg/deepl-color.svg`, `svg/microsoft-color.svg`.
+- Keys used: `svg/googlecloud-color.svg`, `svg/deepl-color.svg`, and `svg/microsoft-color.svg`.
+  DeepL also uses its monochrome `svg/deepl.svg` on dark surfaces.
 - MIT passes the Trivy gate in `docs/legal/dependency-policy.md`.
 - The artwork is a trademark of its owner. It is used only to identify the corresponding service;
   the notice states that this does not imply endorsement.
@@ -41,6 +42,15 @@ The package is resolved from the SkyCD GitHub Packages feed and exposes `LobeIco
 The Azure wordmark artwork was rejected because it relies on gradients; `microsoft-color.svg` is the
 provider's own four-square mark and renders with flat fills. DeepL Free and Pro deliberately share
 the DeepL mark because they are plans of one provider; their labels distinguish them.
+
+### Theme variants
+
+The DeepL color mark is dark navy (`#0F2B46`), so it nearly disappears on a dark background.
+`ProviderBrandIcons.TryCreate(brand, darkTheme)` therefore swaps DeepL for its Lobe monochrome mark
+and tints the inherited `currentColor` fill to `#F4F4F4`. Google Cloud and Microsoft keep their
+brand colors on both themes. `ProviderBrandIcon` (an `Image` control) resolves the drawing for the
+active theme and reloads it on `ActualThemeVariantChanged`, so switching the app theme updates
+icons already on screen.
 
 ### Package selection
 
@@ -61,10 +71,13 @@ repository.
 `SkyCD.UI.Icons.ProviderBrandIcons` opens the package streams and converts them through the same
 flat-geometry approach as the Twemoji pipeline:
 
-- A small brand-to-key map (`googlecloud` → `googlecloud-color.svg`, `deepl` → `deepl-color.svg`,
-  `microsoft` → `microsoft-color.svg`) keeps the picker independent of the package key layout.
+- A small brand-to-key map (`googlecloud` → `googlecloud-color.svg`, `deepl` → `deepl-color.svg`
+  plus `deepl.svg` for dark themes, `microsoft` → `microsoft-color.svg`) keeps the picker independent
+  of the package key layout.
 - Colors come from the artwork, not a theme brush, so the icons read on both themes; the transparent
   canvas keeps their relative size at the picker's `SkyIconSize` (16 px).
+- Inherited `fill`/`fill-rule` from the root `<svg>` is honored, which is how the monochrome marks
+  declare `currentColor`.
 - Unknown ids, a missing package key, unreadable XML, unsupported elements, or non-solid fills return
   `null` instead of throwing. `TranslationBackend` keeps its Lucide glyph, and the picker renders
   that as the fallback.
@@ -74,7 +87,8 @@ flat-geometry approach as the Twemoji pipeline:
 ## Tests
 
 - `tests/SkyCD.UI.Tests/ProviderBrandIconsTests.cs` renders every mapped brand, checks the brand
-  colors are solid fills, and covers the unknown/empty fallback and case-insensitive lookup.
+  colors are solid fills, verifies the dark-theme monochrome swap and theme-change reload, and covers
+  the unknown/empty fallback and case-insensitive lookup.
 - `tests/SkyCD.Plugin.Feature.GenDesc.Tests/TranslationBackendBrandTests.cs` locks the provider to
   brand mapping and the AI fallback.
 
