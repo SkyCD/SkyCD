@@ -67,7 +67,6 @@ public partial class LocationEditorWindow : Window
             .OrderBy(region => region.DisplayName)
             .ToArray();
         CountryInput.ItemsSource = countries;
-        CountryInput.DisplayMemberBinding = new Avalonia.Data.Binding(nameof(RegionInfo.DisplayName));
         CountryInput.SelectedItem = countries.FirstOrDefault(region => region.TwoLetterISORegionName == geography?.CountryCode);
         CityInput.Text = geography?.City;
         AddressInput.Text = geography?.Address;

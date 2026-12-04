@@ -4,9 +4,18 @@
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
         xmlns:converters="using:Avalonia.Data.Converters"
         xmlns:models="clr-namespace:SkyCD.Plugin.Feature.Locations.Models"
+        xmlns:g="using:System.Globalization"
+        xmlns:flag="using:Flags.Icons.Avalonia"
+        xmlns:views="using:SkyCD.Plugin.Feature.Locations.Views"
         x:Class="SkyCD.Plugin.Feature.Locations.Views.LocationEditorWindow"
         Width="800" Height="450" CanResize="False" Classes="compact"
         ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <Window.Resources>
+        <views:CountryFlagConverter x:Key="CountryFlag" />
+    </Window.Resources>
+    <Window.Styles>
+        <StyleInclude Source="avares://Flags.Icons.Avalonia/FlagIcon.xaml" />
+    </Window.Styles>
     <Grid RowDefinitions="*,Auto" Margin="{DynamicResource SkyInsetLg}" RowSpacing="{DynamicResource SkySpaceSm}">
         <ScrollViewer>
             <StackPanel Spacing="{DynamicResource SkySpaceSm}">
@@ -22,7 +31,20 @@
                       ColumnSpacing="{DynamicResource SkySpaceLg}" RowSpacing="{DynamicResource SkySpaceXs}">
                     <StackPanel x:Name="LocationInputs" Spacing="{DynamicResource SkySpaceXs}">
                         <Label Target="{Binding #CountryInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Country}}" />
-                        <ComboBox x:Name="CountryInput" HorizontalAlignment="Stretch" />
+                        <ComboBox x:Name="CountryInput" HorizontalAlignment="Stretch">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="g:RegionInfo">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceXs}"
+                                          AutomationProperties.Name="{Binding DisplayName}">
+                                        <flag:FlagIcon Width="{DynamicResource SkyIconSize}"
+                                                       Height="{DynamicResource SkyIconSize}"
+                                                       VerticalAlignment="Center"
+                                                       Twemoji="{Binding TwoLetterISORegionName, Converter={StaticResource CountryFlag}}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding DisplayName}" VerticalAlignment="Center" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
                         <Label Target="{Binding #CityInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.City}}" />
                         <TextBox x:Name="CityInput" />
                         <Label Target="{Binding #AddressInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Address}}" />

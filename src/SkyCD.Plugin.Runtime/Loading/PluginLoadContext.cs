@@ -50,6 +50,21 @@ public sealed class PluginLoadContext : AssemblyLoadContext
         "IconPacks.Avalonia",
         "IconPacks.Avalonia.Core",
         "IconPacks.Avalonia.Lucide",
+        // The country flag artwork is drawn by SvgImage, whose Svg.Controls.Skia.Avalonia copy asks
+        // the renderer for Avalonia.Skia's ISkiaSharpApiLeaseFeature. A private Avalonia.Skia would
+        // make that feature lookup miss and draw nothing, so the whole SVG/Skia stack comes from the
+        // host. Mapsui renders through the same shared Svg.Skia and SkiaSharp.
+        "Avalonia.Skia",
+        "Flags.Icons",
+        "Flags.Icons.Avalonia",
+        "Svg.Controls.Skia.Avalonia",
+        "Svg.Skia",
+        "Svg.Custom",
+        "Svg.Model",
+        "Svg.Animation",
+        "Svg.SceneGraph",
+        "SkiaSharp",
+        "HarfBuzzSharp",
     };
 
     private AssemblyDependencyResolver? resolver;
