@@ -48,7 +48,64 @@ public sealed class TranslationIntegrationTests
             var key = Assert.IsType<string>(backend.SetupKey);
             Assert.NotEqual(key, service.Get(key, english));
             Assert.NotEqual(service.Get(key, english), service.Get(key, lithuanian));
+            if (backend.SetupLinkKey is not { } linkKey)
+            {
+                Assert.Null(backend.SetupUrl);
+                continue;
+            }
+
+            Assert.NotNull(backend.SetupUrl);
+            Assert.NotEqual(linkKey, service.Get(linkKey, english));
+            Assert.NotEqual(service.Get(linkKey, english), service.Get(linkKey, lithuanian));
         }
+    }
+
+    [Theory]
+    [InlineData("google", "https://console.cloud.google.com/apis/credentials")]
+    [InlineData("deepl-free", "https://www.deepl.com/en/your-account/keys")]
+    [InlineData("deepl-pro", "https://www.deepl.com/en/your-account/keys")]
+    [InlineData("azure", "https://portal.azure.com/#create/Microsoft.CognitiveServicesTextTranslation")]
+    public void SetupLinksPointAtOfficialCredentialPages(string backendId, string expectedUrl)
+    {
+        var backend = Assert.Single(TranslationBackend.All, candidate => candidate.Id == backendId);
+
+        Assert.Equal(expectedUrl, backend.SetupUrl);
+        Assert.True(Uri.TryCreate(backend.SetupUrl, UriKind.Absolute, out var uri));
+        Assert.Equal(Uri.UriSchemeHttps, uri!.Scheme);
+    }
+
+    [Theory]
+    [InlineData("google", "billing")]
+    [InlineData("deepl-free", "Free plan")]
+    [InlineData("deepl-pro", "paid plan")]
+    [InlineData("azure", "region")]
+    public void SetupTextExplainsProviderRequirements(string backendId, string expectedText)
+    {
+        var service = new LocalizationService();
+        service.Register("plugins." + ITranslator.ProviderId, new TranslationsPage());
+        var backend = Assert.Single(TranslationBackend.All, candidate => candidate.Id == backendId);
+
+        Assert.Contains(expectedText, service.Get(Assert.IsType<string>(backend.SetupKey),
+            CultureInfo.GetCultureInfo("en")), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("ai:provider/model")]
+    [InlineData("google-web")]
+    public void KeylessBackendHasSetupTextButNoLinkOrKey(string backendId)
+    {
+        var service = new LocalizationService();
+        service.Register("plugins." + ITranslator.ProviderId, new TranslationsPage());
+        var backend = TranslationBackend.FromSettings(new Dictionary<string, string?>
+        {
+            ["backend"] = backendId
+        });
+
+        Assert.Null(backend.ApiKeySetting);
+        Assert.Null(backend.SetupUrl);
+        Assert.Null(backend.SetupLinkKey);
+        var setupKey = Assert.IsType<string>(backend.SetupKey);
+        Assert.NotEqual(setupKey, service.Get(setupKey, CultureInfo.GetCultureInfo("en")));
     }
 
     [Fact]
