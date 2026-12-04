@@ -12,6 +12,7 @@ internal static class TranslationSettingsText
     public const string ApiKey = Prefix + "ApiKey";
     public const string Region = Prefix + "Region";
     public const string GoogleSetup = Prefix + "GoogleSetup";
+    public const string GoogleWebSetup = Prefix + "GoogleWebSetup";
     public const string DeepLFreeSetup = Prefix + "DeepLFreeSetup";
     public const string DeepLProSetup = Prefix + "DeepLProSetup";
     public const string AzureSetup = Prefix + "AzureSetup";
@@ -38,6 +39,7 @@ internal static class TranslationSettingsText
             ui.ApiKey: API key
             ui.Region: Region
             ui.GoogleSetup: Google applies its free monthly allowance and paid usage to the same Cloud project.
+            ui.GoogleWebSetup: Uses the unofficial Google Translate web endpoint, which needs no API key. Google does not support it publicly; it has no guaranteed availability, stability, or published quota and may change or be blocked at any time.
             ui.DeepLFreeSetup: Use a DeepL API Free key.
             ui.DeepLProSetup: Use a DeepL API Pro key.
             ui.AzureSetup: Use a Translator resource key. Enter the region if required by your resource.
@@ -61,6 +63,7 @@ internal static class TranslationSettingsText
             ui.ApiKey: API raktas
             ui.Region: Regionas
             ui.GoogleSetup: Nemokamas mėnesio limitas ir mokamas naudojimas skaičiuojami tame pačiame „Google Cloud“ projekte.
+            ui.GoogleWebSetup: Naudojama neoficiali „Google Translate“ žiniatinklio sąsaja, kuriai nereikia API rakto. „Google“ viešai jos nepalaiko; nėra garantuoto prieinamumo, stabilumo ar paskelbtos kvotos, ji bet kada gali pasikeisti ar būti užblokuota.
             ui.DeepLFreeSetup: Naudokite „DeepL API Free“ raktą.
             ui.DeepLProSetup: Naudokite „DeepL API Pro“ raktą.
             ui.AzureSetup: Naudokite „Translator“ ištekliaus raktą. Jei ištekliui reikia regiono, jį įveskite.

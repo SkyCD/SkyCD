@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
@@ -23,6 +25,10 @@ public sealed class TranslationPlugin : IPluginSettingsConsumer, ITranslator, IA
     private const int AzureCharacterLimit = 50_000;
     private const int GoogleBodyLimit = 100_000;
     private const int DeepLBodyLimit = 128 * 1024;
+    private const int GoogleWebValueLimit = 4_000;
+    private const int GoogleWebAttempts = 3;
+
+    private static readonly TimeSpan GoogleWebRetryDelay = TimeSpan.FromMilliseconds(400);
 
     private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(20) };
     private readonly HttpClient client;
@@ -57,8 +63,10 @@ public sealed class TranslationPlugin : IPluginSettingsConsumer, ITranslator, IA
                 cancellationToken).ConfigureAwait(false);
         }
 
-        var key = current.GetValueOrDefault(selected.ApiKeySetting!)?.Trim();
-        if (string.IsNullOrWhiteSpace(key))
+        var key = selected.ApiKeySetting is { } keySetting
+            ? current.GetValueOrDefault(keySetting)?.Trim() ?? string.Empty
+            : string.Empty;
+        if (selected.ApiKeySetting is not null && string.IsNullOrWhiteSpace(key))
         {
             throw new TranslationRequestException($"enter an API key for {selected.Name} in Options → Translations");
         }
@@ -67,6 +75,12 @@ public sealed class TranslationPlugin : IPluginSettingsConsumer, ITranslator, IA
         var region = current.GetValueOrDefault(TranslationBackend.RegionSetting)?.Trim();
         foreach (var batch in GetBatches(values, selected, language))
         {
+            if (selected.Id == TranslationBackend.GoogleWebId)
+            {
+                translated.Add(await TranslateWebAsync(batch[0], language, cancellationToken).ConfigureAwait(false));
+                continue;
+            }
+
             using var request = CreateRequest(selected, batch, language, key, region);
             try
             {
@@ -171,8 +185,22 @@ public sealed class TranslationPlugin : IPluginSettingsConsumer, ITranslator, IA
             "deepl-free" or "deepl-pro" => BatchBySize(values, backend.Name, DeepLBodyLimit,
                 JsonSerializer.SerializeToUtf8Bytes(new DeepLPayload([], language.ToUpperInvariant()), JsonSerializerOptions.Web).Length,
                 static value => JsonSerializer.SerializeToUtf8Bytes(value, JsonSerializerOptions.Web).Length, separatorSize: 1),
+            TranslationBackend.GoogleWebId => BatchWeb(values, backend.Name),
             _ => values.Chunk(BatchLimit)
         };
+
+    private static IEnumerable<string[]> BatchWeb(IReadOnlyList<string> values, string backendName)
+    {
+        foreach (var value in values)
+        {
+            if (value.Length > GoogleWebValueLimit)
+            {
+                throw new TranslationRequestException($"an individual value exceeds the {backendName} request limit");
+            }
+
+            yield return [value];
+        }
+    }
 
     private static IEnumerable<string[]> BatchBySize(
         IReadOnlyList<string> values, string backendName, int limit, int baseSize,
@@ -202,6 +230,106 @@ public sealed class TranslationPlugin : IPluginSettingsConsumer, ITranslator, IA
         }
 
         if (batch.Count > 0) yield return batch.ToArray();
+    }
+
+    private async Task<string> TranslateWebAsync(string value, string language, CancellationToken cancellationToken)
+    {
+        var uri = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&dt=t&tl=" +
+                  Uri.EscapeDataString(language) + "&q=" + Uri.EscapeDataString(value);
+        for (var attempt = 1; ; attempt++)
+        {
+            HttpResponseMessage response;
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+                response = await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                throw new TranslationRequestException("the service request timed out", exception);
+            }
+            catch (HttpRequestException exception)
+            {
+                throw new TranslationRequestException(
+                    "the unofficial Google Translate endpoint could not be reached; check the network connection",
+                    exception);
+            }
+
+            using (response)
+            {
+                if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable)
+                {
+                    if (attempt < GoogleWebAttempts)
+                    {
+                        await Task.Delay(GoogleWebRetryDelay * attempt, cancellationToken).ConfigureAwait(false);
+                        continue;
+                    }
+
+                    throw new TranslationRequestException(
+                        "the unofficial Google Translate endpoint is throttling requests; try again later",
+                        new HttpRequestException("The endpoint is throttling requests.", null, response.StatusCode));
+                }
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    var errorBody = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                    if (TranslationProviderErrorClassifier.IsUnsupportedTargetLanguage(response.StatusCode, errorBody))
+                    {
+                        throw new TranslationRequestException("the target language is not supported by the service");
+                    }
+
+                    throw new TranslationRequestException(
+                        "the unofficial Google Translate endpoint refused the request; it may be blocked or unavailable",
+                        new HttpRequestException("The endpoint refused the request.", null, response.StatusCode));
+                }
+
+                return await ParseWebResponseAsync(response, cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private static async Task<string> ParseWebResponseAsync(HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
+        JsonDocument? result;
+        try
+        {
+            result = await response.Content.ReadFromJsonAsync<JsonDocument>(cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (JsonException exception)
+        {
+            throw new TranslationRequestException(
+                "the unofficial Google Translate endpoint returned an unexpected response; it may have changed", exception);
+        }
+
+        using (result)
+        {
+            var root = result!.RootElement;
+            if (root.ValueKind != JsonValueKind.Array || root.GetArrayLength() == 0 ||
+                root[0].ValueKind != JsonValueKind.Array)
+            {
+                throw new TranslationRequestException(
+                    "the unofficial Google Translate endpoint returned an unexpected response; it may have changed");
+            }
+
+            var translated = new StringBuilder();
+            foreach (var segment in root[0].EnumerateArray())
+            {
+                if (segment.ValueKind == JsonValueKind.Array && segment.GetArrayLength() > 0 &&
+                    segment[0].ValueKind == JsonValueKind.String)
+                {
+                    translated.Append(segment[0].GetString());
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(translated.ToString()))
+            {
+                throw new TranslationRequestException("the service returned an empty result");
+            }
+
+            return translated.ToString();
+        }
     }
 
     private sealed record GooglePayload(string[] Q, string Target, string Format = "text");
