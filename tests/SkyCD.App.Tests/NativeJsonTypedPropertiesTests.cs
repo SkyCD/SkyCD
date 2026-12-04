@@ -9,7 +9,7 @@ using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
-using SkyCD.Plugin.FileFormat.Json;
+using SkyCD.Plugin.FileFormat.Json.Export;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.ViewModels;

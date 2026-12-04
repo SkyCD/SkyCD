@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.PluginHost;
 using SkyCD.Plugin.Feature.Split.Models;
 using SkyCD.Plugin.Feature.Split.Parsing;
-using SkyCD.Plugin.FileFormat.Json;
+using SkyCD.Plugin.FileFormat.Json.Export;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;

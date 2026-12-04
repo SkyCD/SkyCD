@@ -4,7 +4,7 @@ using System.IO;
 using System.Threading.Tasks;
 using SkyCD.App.InternetSources;
 using SkyCD.Documents;
-using SkyCD.Plugin.FileFormat.Json;
+using SkyCD.Plugin.FileFormat.Json.Export;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Presentation.Accounts;
 using SkyCD.Presentation.Catalog;

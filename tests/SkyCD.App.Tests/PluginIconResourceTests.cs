@@ -1,5 +1,5 @@
 using System.IO;
-using SkyCD.Plugin.FileFormat.Json;
+using SkyCD.Plugin.FileFormat.Json.Export;
 using Xunit;
 
 namespace SkyCD.App.Tests;

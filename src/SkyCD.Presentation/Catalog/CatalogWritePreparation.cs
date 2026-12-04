@@ -120,7 +120,7 @@ internal static class CatalogWritePreparation
     {
         var expectedType = formatId.ToLowerInvariant() switch
         {
-            "skycd-json" => "SkyCD.Plugin.FileFormat.Json.JsonCatalogPlugin",
+            "skycd-json" => "SkyCD.Plugin.FileFormat.Json.Export.JsonCatalogPlugin",
             "legacy-ascd" => "SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyAscdPlugin",
             _ => null
         };

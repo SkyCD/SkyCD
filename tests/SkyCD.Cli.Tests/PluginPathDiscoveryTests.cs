@@ -19,7 +19,7 @@ public sealed class PluginPathDiscoveryTests
         var appSourcePlugins = workspace.CreateDirectory(Path.Combine("src", "SkyCD.App", "Plugins"));
         File.WriteAllText(Path.Combine(appSourcePlugins, "PluginRuntimeSynchronizer.cs"), "// App source");
         var buildDirectory = workspace.CreateDirectory(Path.Combine("src", "SkyCD.App", "bin", "Release", "net10.0"));
-        const string pluginProject = "SkyCD.Plugin.FileFormat.Json";
+        const string pluginProject = "SkyCD.Plugin.FileFormat.Json.Export";
         var project = workspace.CreateDirectory(Path.Combine("Plugins", pluginProject));
         File.WriteAllText(Path.Combine(project, pluginProject + ".csproj"), "<Project />");
         var output = workspace.CreateDirectory(Path.Combine("Plugins", pluginProject, "bin", "Release", "net10.0"));

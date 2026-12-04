@@ -945,14 +945,14 @@
           "SkyCD.UI": "[1.0.0, )"
         }
       },
-      "skycd.plugin.fileformat.csv": {
+      "skycd.plugin.fileformat.csv.export": {
         "type": "Project",
         "dependencies": {
           "CsvHelper": "[34.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.12, 3.0.0-alpha.12]"
         }
       },
-      "skycd.plugin.fileformat.json": {
+      "skycd.plugin.fileformat.json.export": {
         "type": "Project",
         "dependencies": {
           "SkyCD.SDK": "[3.0.0-alpha.12, 3.0.0-alpha.12]"
@@ -964,20 +964,20 @@
           "SkyCD.SDK": "[3.0.0-alpha.12, 3.0.0-alpha.12]"
         }
       },
-      "skycd.plugin.fileformat.toml": {
+      "skycd.plugin.fileformat.toml.export": {
         "type": "Project",
         "dependencies": {
           "SkyCD.SDK": "[3.0.0-alpha.12, 3.0.0-alpha.12]",
           "Tomlyn": "[2.11.1, )"
         }
       },
-      "skycd.plugin.fileformat.xml": {
+      "skycd.plugin.fileformat.xmlcatalog.export": {
         "type": "Project",
         "dependencies": {
           "SkyCD.SDK": "[3.0.0-alpha.12, 3.0.0-alpha.12]"
         }
       },
-      "skycd.plugin.fileformat.yaml": {
+      "skycd.plugin.fileformat.yaml.export": {
         "type": "Project",
         "dependencies": {
           "SkyCD.SDK": "[3.0.0-alpha.12, 3.0.0-alpha.12]",
