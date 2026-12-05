@@ -12,6 +12,8 @@ using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Host.Media;
+using SkyCD.Plugin.Metadata.OpenSubtitles;
+using SkyCD.Plugin.Metadata.OpenSubtitles.Sources;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Descriptions;
 using SkyCD.Presentation.MediaCache;
@@ -695,25 +697,54 @@ public sealed class AiDescriptionTests : IDisposable
     {
         using var stack = new Stack();
         using var store = StoreOf(stack);
-        var entry = Entry("entry", "The.Office.S02E03.mkv");
-        entry.Properties["OpenSubtitlesHash"] = "0000000066919f93";
+        using var workspace = new TestWorkspace();
+        var path = Path.Combine(workspace.Root, "The.Office.S02E03.mkv");
+        var bytes = new byte[3 * 64 * 1024];
+        bytes[0] = 1;
+        bytes[64 * 1024] = 255; // The middle block does not contribute to the hash.
+        bytes[^8] = 2;
+        await File.WriteAllBytesAsync(path, bytes);
+        var entry = new CatalogDocument
+        {
+            Id = "entry",
+            Name = Path.GetFileName(path),
+            Type = CatalogDocumentType.File,
+            Size = bytes.Length
+        };
+        entry.Properties["FullName"] = path;
         stack.Catalog.Save("entry", entry);
         var order = new List<string>();
-        var online = new FakeOnlineMetadataService((requested, _) =>
+        var plugin = new OpenSubtitlesMetadataPlugin(() => "configured", (hash, _, _) =>
         {
-            var source = Assert.Single(requested);
-            order.Add(source);
-            return Task.FromResult(source == "opensubtitles"
-                ? RunOf(Ok(source, null, ("ImdbId", "665202"), ("SeriesImdbId", "386676"), ("Title", "The Office")))
-                : RunOf(Ok(source, null, ("Title", "Office Olympics"))));
-        }, "imdb", "opensubtitles");
+            Assert.Equal("0000000000030003", hash);
+            order.Add("opensubtitles");
+            return Task.FromResult<OpenSubtitlesVideoLookup.VideoMatch?>(
+                new(665202, 386676, "The Office", null));
+        });
+        var imdb = new RecordingImdbSource(order);
+        var online = new OnlineMetadataExtensionManager([new("opensubtitles", "1", plugin), new("imdb", "1", imdb)]);
         var service = new AiDescriptionService(stack.Catalog, store, new FakeCapability(), onlineMetadata: online);
 
         await service.GenerateAsync("entry", regenerate: false, CancellationToken.None);
 
         Assert.Equal(["opensubtitles", "imdb"], order);
-        Assert.Equal("https://www.imdb.com/title/tt0665202/", online.LastRequest!.Url);
+        Assert.Equal("https://www.imdb.com/title/tt0665202/", imdb.Url);
         Assert.Equal("Office Olympics", Fields(store, "entry")["Title"]);
+    }
+
+    private sealed class RecordingImdbSource(List<string> order) : IOnlineMetadataSourceCapability
+    {
+        public string SourceId => "imdb";
+        public string DisplayName => "IMDb";
+        public IReadOnlyList<string> KnownHosts => ["imdb.com"];
+        public string? Url { get; private set; }
+
+        public Task<OnlineMetadataResult> FetchAsync(OnlineMetadataRequest request, CancellationToken cancellationToken)
+        {
+            order.Add(SourceId);
+            Url = request.Url;
+            return Task.FromResult(Ok(SourceId, null, ("Title", "Office Olympics")));
+        }
     }
 
     [Theory]
