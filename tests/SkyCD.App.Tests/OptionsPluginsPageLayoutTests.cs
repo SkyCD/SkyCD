@@ -213,27 +213,35 @@ public sealed class OptionsPluginsPageLayoutTests
     public void PluginsPage_ReservesTheSameIconSlotOnEveryRowAndDetailHeader()
     {
         var page = GetPluginsPage();
+        const string detailsSlot = "{DynamicResource SkyPluginDetailsIconSize}";
 
         var slots = page.Descendants().OfType<XElement>()
             .Where(element => element.Name.LocalName == "Panel" &&
                               (string?)element.Attribute("Width") == (string?)element.Attribute("Height") &&
-                              (string?)element.Attribute("Width") is "24" or "32" or "48")
+                              (string?)element.Attribute("Width") is "24" or "32" or detailsSlot)
             .ToList();
         Assert.Equal(4, slots.Count);
 
         var bitmapSlots = slots.Where(ContainsPluginBitmap).ToList();
         Assert.Equal(2, bitmapSlots.Count);
         Assert.Contains(bitmapSlots, slot => (string?)slot.Attribute("Width") == "32");
-        Assert.Contains(bitmapSlots, slot => (string?)slot.Attribute("Width") == "48");
+        Assert.Contains(bitmapSlots, slot => (string?)slot.Attribute("Width") == detailsSlot);
 
         var glyphSlots = slots.Except(bitmapSlots).ToList();
         Assert.Equal(2, glyphSlots.Count);
-        Assert.All(glyphSlots, slot => Assert.Equal("24", (string?)slot.Attribute("Width")));
+        Assert.Contains(glyphSlots, slot => (string?)slot.Attribute("Width") == "24");
+        Assert.Contains(glyphSlots, slot => (string?)slot.Attribute("Width") == detailsSlot);
 
         foreach (var slot in slots)
         {
             var glyph = Assert.Single(slot.Descendants().OfType<XElement>(),
                 element => element.Name.LocalName == "PackIconControl");
+
+            if ((string?)slot.Attribute("Width") == detailsSlot)
+            {
+                Assert.Equal("{DynamicResource SkyPluginDetailsGlyphSize}", (string?)glyph.Attribute("Width"));
+                Assert.Equal("{DynamicResource SkyPluginDetailsGlyphSize}", (string?)glyph.Attribute("Height"));
+            }
 
             if (ContainsPluginBitmap(slot))
             {
