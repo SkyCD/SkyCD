@@ -24,7 +24,9 @@ public sealed partial class OptionsPluginItem : ObservableObject
         long? sizeBytes = null,
         PluginUpdateSource? updateSource = null,
         byte[]? icon = null,
-        byte[]? listIcon = null)
+        byte[]? listIcon = null,
+        bool canBeUninstalled = false,
+        string? pluginFolder = null)
     {
         Name = name;
         Type = type;
@@ -41,6 +43,8 @@ public sealed partial class OptionsPluginItem : ObservableObject
         UpdateSource = updateSource;
         Icon = icon is { Length: > 0 } ? icon : null;
         ListIcon = listIcon is { Length: > 0 } ? listIcon : Icon;
+        CanBeUninstalled = canBeUninstalled;
+        PluginFolder = string.IsNullOrWhiteSpace(pluginFolder) ? null : pluginFolder;
     }
 
     public string Id { get; }
@@ -49,6 +53,17 @@ public sealed partial class OptionsPluginItem : ObservableObject
     public string AvailabilityLabel => IsAvailable ? string.Empty : LocalizationService.Current.Get(
         IsHostIncompatible ? TextKeys.PluginIncompatible : TextKeys.PluginUnavailable);
     public IReadOnlyList<string> RequiredPluginIds { get; init; } = [];
+
+    /// <summary>
+    /// True when the catalog installer owns the plugin files and can delete them. Manual, bundled and
+    /// otherwise externally managed plugins stay removable only outside SkyCD.
+    /// </summary>
+    public bool CanBeUninstalled { get; }
+
+    /// <summary>Folder that held the plugin assembly when it was last seen; <c>null</c> when unknown.</summary>
+    public string? PluginFolder { get; }
+
+    public bool HasPluginFolder => !string.IsNullOrWhiteSpace(PluginFolder);
 
     public string Name { get; }
 
