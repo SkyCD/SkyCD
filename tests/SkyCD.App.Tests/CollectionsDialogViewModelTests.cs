@@ -244,7 +244,7 @@ public sealed class CollectionsDialogViewModelTests : IDisposable
         Assert.False(viewModel.IsCleanMissingEntriesConfirmationVisible);
         Assert.True(viewModel.HasMissingMembers);
         Assert.Equal(1, viewModel.UnavailableCount);
-        Assert.Equal(2, viewModel.Members.Count);
+        Assert.Equal("File A", Assert.Single(viewModel.Members).Name);
         Assert.Equal(["file-a", "missing-entry"], stack.Collections.GetOrdered().Single().EntryIds);
     }
 
