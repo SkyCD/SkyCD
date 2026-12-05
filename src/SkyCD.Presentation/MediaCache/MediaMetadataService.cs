@@ -7,6 +7,7 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
+using SkyCD.Documents.Enum;
 using SkyCD.SDK.Capabilities.Indexing;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Plugin.Host.Indexing;
@@ -142,6 +143,8 @@ public sealed class MediaMetadataService
                 failure ??= MediaMetadataOutcome.Skipped(entry.Id, MediaMetadataSkipReason.SourceUnavailable);
                 continue;
             }
+
+            ApplyDetectedMimeType(entry, outcome.Records);
 
             var failed = outcome.Records.FirstOrDefault(record => record.State == MediaCacheRecordState.Failed);
             if (failed is not null)
@@ -336,6 +339,52 @@ public sealed class MediaMetadataService
 
     private static string? ReadString(SkyCD.Documents.Collections.PropertiesCollection properties, string key) =>
         properties.TryGetValue(key, out var value) && value is not null ? value.ToString() : null;
+
+    /// <summary>
+    /// Replaces a content-neutral type with a type a detector published from the bytes. A specific stored type
+    /// is never overwritten, and disagreement between detectors keeps the original.
+    /// </summary>
+    internal static void ApplyDetectedMimeType(CatalogDocument entry, IReadOnlyList<MediaCacheRecord> records)
+    {
+        if (entry.Type != CatalogDocumentType.File || records.Count == 0)
+        {
+            return;
+        }
+
+        var detected = records
+            .Where(record => record.State == MediaCacheRecordState.Captured)
+            .Select(ReadDetectedMimeType)
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .ToArray();
+        if (detected.Length == 0 ||
+            MediaMimeType.SelectRefined(FileMimeTypeResolver.Resolve(entry), detected) is not { } mimeType)
+        {
+            return;
+        }
+
+        if (MediaMimeType.IsGeneric(ReadString(entry.Properties, "ContentType")))
+        {
+            entry.Properties["ContentType"] = mimeType;
+        }
+
+        entry.Properties[MediaMimeType.PropertyKey] = mimeType;
+    }
+
+    private static string? ReadDetectedMimeType(MediaCacheRecord record)
+    {
+        if (!record.SchemaFields.Any(field =>
+                field.Type == MediaMetadataType.Text &&
+                string.Equals(field.Key, MediaMimeType.SchemaFieldKey, StringComparison.OrdinalIgnoreCase)))
+        {
+            return null;
+        }
+
+        return record.Metadata
+            .Where(value => value.Type == MediaMetadataType.Text &&
+                            string.Equals(value.Key, MediaMimeType.SchemaFieldKey, StringComparison.OrdinalIgnoreCase))
+            .Select(value => value.Text)
+            .FirstOrDefault(text => !string.IsNullOrWhiteSpace(text));
+    }
 }
 
 public enum MediaMetadataSkipReason

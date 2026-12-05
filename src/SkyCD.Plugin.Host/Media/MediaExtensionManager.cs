@@ -75,6 +75,12 @@ public sealed class MediaExtensionManager
     /// it is available; providers that read OS-assigned metadata or sibling artwork need it and are skipped
     /// without it.
     /// </summary>
+    /// <remarks>
+    /// Providers that publish <see cref="MediaMimeType.SchemaFieldKey"/> run first when the source has no
+    /// specific MIME type. A single accepted detection replaces the type every later provider receives, and
+    /// providers that only match the refined type are added to the pass. Detection is best effort: its
+    /// failures never produce a failed record.
+    /// </remarks>
     public async Task<IReadOnlyList<MediaProviderResult>> ProcessAsync(MediaItem item,
         Func<CancellationToken, Task<Stream>> openSource, IProgress<MediaProgress>? progress = null,
         CancellationToken cancellationToken = default, MediaExecutionLimits? limits = null,
@@ -88,73 +94,134 @@ public sealed class MediaExtensionManager
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(effective.ProbeTimeoutMilliseconds);
         ApplySettings();
 
+        var resolved = ResolveProviders(item, selection, cancellationToken).ToArray();
+        var detectors = resolved.Where(candidate => IsContentTypeProvider(candidate.Provider, candidate.Descriptor))
+            .ToArray();
+        var collectors = resolved.Where(candidate => !IsContentTypeProvider(candidate.Provider, candidate.Descriptor))
+            .ToList();
         var results = new List<(int Priority, MediaProviderResult Result)>();
-        foreach (var (provider, descriptor) in ResolveProviders(item, selection, cancellationToken))
+
+        if (detectors.Length > 0)
+        {
+            var detections = new List<string?>(detectors.Length);
+            foreach (var (provider, descriptor) in detectors)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var executed = await ExecuteAsync(provider, descriptor, item, openSource, progress, cancellationToken,
+                    effective, selection, sourcePath, bestEffort: true);
+                if (executed is not { } detection)
+                {
+                    continue;
+                }
+
+                results.Add(detection);
+                detections.Add(MediaMimeType.ReadDetected(detection.Result.Schema, detection.Result.Metadata));
+            }
+
+            if (MediaMimeType.SelectRefined(item.ContentType, detections) is { } refined)
+            {
+                var refinedItem = item with { ContentType = refined };
+                var selected = resolved.Select(candidate => ProviderKey(candidate.Provider))
+                    .ToHashSet(StringComparer.Ordinal);
+                var extra = ResolveProviders(refinedItem, selection, cancellationToken)
+                    .Where(candidate => !IsContentTypeProvider(candidate.Provider, candidate.Descriptor) &&
+                                        selected.Add(ProviderKey(candidate.Provider)));
+                collectors = collectors.Concat(extra)
+                    .OrderByDescending(candidate => IsMetadataProvider(candidate.Provider)
+                        ? EffectivePriority(candidate.Provider, candidate.Descriptor)
+                        : 0)
+                    .ThenBy(static candidate => candidate.Provider.PluginId, StringComparer.Ordinal)
+                    .ThenBy(static candidate => candidate.Provider.Capability.GetType().FullName, StringComparer.Ordinal)
+                    .ToList();
+                item = refinedItem;
+            }
+        }
+
+        foreach (var (provider, descriptor) in collectors)
         {
             cancellationToken.ThrowIfCancellationRequested();
-
-            if (provider.Capability is IMediaPreviewAvailability { PreviewUnavailableReason: { } reason })
+            var executed = await ExecuteAsync(provider, descriptor, item, openSource, progress, cancellationToken,
+                effective, selection, sourcePath, bestEffort: false);
+            if (executed is { } result)
             {
-                // The decoder is known to be missing before any work starts: one clearly named
-                // warning per plugin (collapsed by fingerprint in the dialog) and no per-file
-                // error spam, while the entry outcome stays stored (issue #1202).
-                var itemName = sourcePath is null ? null : Path.GetFileName(sourcePath);
-                PluginFailure.Publish(provider.Capability.GetType(), "media",
-                    new PreviewDecoderUnavailableException(reason), provider.PluginId, reason, itemName,
-                    isWarning: true);
-                continue;
-            }
-
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(effective.TimeoutMilliseconds);
-            var schemaId = descriptor.Schema.Id;
-            if (logger?.IsEnabled(LogLevel.Debug) == true)
-            {
-                logger.LogDebug("Running media provider {PluginId} schema {SchemaId} for {Selection}.",
-                    provider.PluginId, schemaId, selection);
-            }
-
-            var operation = RunAsync(provider, descriptor, item, openSource, progress, timeout.Token, effective, selection,
-                sourcePath);
-
-            try
-            {
-                var result = await operation.WaitAsync(timeout.Token);
-                if (result is { } providerResult)
-                {
-                    results.Add(providerResult);
-                }
-
-                if (logger?.IsEnabled(LogLevel.Debug) == true)
-                {
-                    logger.LogDebug("Media provider {PluginId} schema {SchemaId} finished (returned result: {HasResult}).",
-                        provider.PluginId, schemaId, result.HasValue);
-                }
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                Observe(operation);
-                logger?.LogDebug("Media provider {PluginId} schema {SchemaId} was canceled.", provider.PluginId, schemaId);
-                throw;
-            }
-            catch (Exception exception)
-            {
-                Observe(operation);
-                logger?.LogWarning("Media provider {PluginId} schema {SchemaId} failed (timeout: {TimedOut}, exception: {ExceptionType}).",
-                    provider.PluginId, schemaId, timeout.IsCancellationRequested, exception.GetType().Name);
-                var itemName = sourcePath is null ? null : Path.GetFileName(sourcePath);
-                PluginFailure.Publish(provider.Capability.GetType(), "media", exception, provider.PluginId,
-                    FirstLine(exception.Message), itemName);
-                // Record the provider failure even for an optional preview. The cache treats a failed
-                // refresh as "keep the previous capture", and callers tell a timed-out poster from a
-                // stored one by this result. The dialog still collapses the published failure by
-                // fingerprint, so a missing poster does not spam one error line per file.
-                results.Add((int.MinValue, Failure(provider, timeout.IsCancellationRequested,
-                    FirstLine(exception.Message))));
+                results.Add(result);
             }
         }
 
         return results.OrderByDescending(r => r.Priority).Select(r => r.Result).ToArray();
+    }
+
+    private async Task<(int Priority, MediaProviderResult Result)?> ExecuteAsync(MediaProvider provider,
+        MediaDescriptor descriptor, MediaItem item, Func<CancellationToken, Task<Stream>> openSource,
+        IProgress<MediaProgress>? progress, CancellationToken cancellationToken, MediaExecutionLimits effective,
+        MediaProviderSelection selection, string? sourcePath, bool bestEffort)
+    {
+        if (provider.Capability is IMediaPreviewAvailability { PreviewUnavailableReason: { } reason })
+        {
+            // The decoder is known to be missing before any work starts: one clearly named
+            // warning per plugin (collapsed by fingerprint in the dialog) and no per-file
+            // error spam, while the entry outcome stays stored (issue #1202).
+            var itemName = sourcePath is null ? null : Path.GetFileName(sourcePath);
+            PluginFailure.Publish(provider.Capability.GetType(), "media",
+                new PreviewDecoderUnavailableException(reason), provider.PluginId, reason, itemName,
+                isWarning: true);
+            return null;
+        }
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(effective.TimeoutMilliseconds);
+        var schemaId = descriptor.Schema.Id;
+        if (logger?.IsEnabled(LogLevel.Debug) == true)
+        {
+            logger.LogDebug("Running media provider {PluginId} schema {SchemaId} for {Selection}.",
+                provider.PluginId, schemaId, selection);
+        }
+
+        var operation = RunAsync(provider, descriptor, item, openSource, progress, timeout.Token, effective, selection,
+            sourcePath);
+
+        try
+        {
+            var result = await operation.WaitAsync(timeout.Token);
+            if (logger?.IsEnabled(LogLevel.Debug) == true)
+            {
+                logger.LogDebug("Media provider {PluginId} schema {SchemaId} finished (returned result: {HasResult}).",
+                    provider.PluginId, schemaId, result.HasValue);
+            }
+
+            return result;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            Observe(operation);
+            logger?.LogDebug("Media provider {PluginId} schema {SchemaId} was canceled.", provider.PluginId, schemaId);
+            throw;
+        }
+        catch (Exception exception)
+        {
+            Observe(operation);
+            if (bestEffort)
+            {
+                // A detector that cannot read or parse the source is an expected outcome, not a failed
+                // entry: the existing type is kept and later collectors still run.
+                logger?.LogDebug(
+                    "Media MIME detector {PluginId} schema {SchemaId} gave no result (timeout: {TimedOut}, exception: {ExceptionType}).",
+                    provider.PluginId, schemaId, timeout.IsCancellationRequested, exception.GetType().Name);
+                return null;
+            }
+
+            logger?.LogWarning("Media provider {PluginId} schema {SchemaId} failed (timeout: {TimedOut}, exception: {ExceptionType}).",
+                provider.PluginId, schemaId, timeout.IsCancellationRequested, exception.GetType().Name);
+            var itemName = sourcePath is null ? null : Path.GetFileName(sourcePath);
+            PluginFailure.Publish(provider.Capability.GetType(), "media", exception, provider.PluginId,
+                FirstLine(exception.Message), itemName);
+            // Record the provider failure even for an optional preview. The cache treats a failed
+            // refresh as "keep the previous capture", and callers tell a timed-out poster from a
+            // stored one by this result. The dialog still collapses the published failure by
+            // fingerprint, so a missing poster does not spam one error line per file.
+            return (int.MinValue, Failure(provider, timeout.IsCancellationRequested,
+                FirstLine(exception.Message)));
+        }
     }
 
     /// <summary>
@@ -299,6 +366,13 @@ public sealed class MediaExtensionManager
     private static bool IsMetadataProvider(MediaProvider provider) =>
         provider.Capability is IMediaMetadataCapability or ILocalMediaMetadataCapability;
 
+    /// <summary>A metadata provider that can replace a generic source type before other collectors run.</summary>
+    private static bool IsContentTypeProvider(MediaProvider provider, MediaDescriptor descriptor) =>
+        IsMetadataProvider(provider) && MediaMimeType.DeclaresDetectionField(descriptor.Schema);
+
+    private static string ProviderKey(MediaProvider provider) =>
+        provider.PluginId + '\n' + provider.Capability.GetType().FullName;
+
     private async Task<(int Priority, MediaProviderResult Result)?> RunAsync(MediaProvider provider, MediaDescriptor descriptor,
         MediaItem item, Func<CancellationToken, Task<Stream>> openSource,
         IProgress<MediaProgress>? progress, CancellationToken token, MediaExecutionLimits limits,
@@ -408,6 +482,13 @@ public sealed class MediaExtensionManager
         MediaProviderSelection selection)
     {
         if (!Matches(descriptor, item))
+        {
+            return false;
+        }
+
+        // A known, specific type is never second-guessed by signature detection; that also keeps the
+        // detector's identity out of the cache for files that cannot be refined.
+        if (IsContentTypeProvider(provider, descriptor) && !MediaMimeType.IsGeneric(item.ContentType))
         {
             return false;
         }
