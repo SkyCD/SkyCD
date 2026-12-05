@@ -496,6 +496,8 @@ public class OptionsWindowLayoutTests
             "{Binding CollectionsPage.AddCollectionCommand}",
             "{Binding CollectionsPage.ConfirmDeleteCollectionCommand}",
             "{Binding CollectionsPage.CancelDeleteCollectionCommand}",
+            "{Binding CollectionsPage.ConfirmRemoveMissingEntriesCommand}",
+            "{Binding CollectionsPage.CancelRemoveMissingEntriesCommand}",
             "{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).CollectionsPage.BeginRenameCollectionCommand}",
             "{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).CollectionsPage.CommitRenameCollectionCommand}",
             "{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).CollectionsPage.CancelRenameCollectionCommand}",
