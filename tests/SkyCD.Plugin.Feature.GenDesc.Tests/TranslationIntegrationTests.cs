@@ -9,8 +9,10 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using CommandDotNet;
+using DryIoc;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Couchbase;
+using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Plugin.Feature.Translation;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
@@ -27,7 +29,7 @@ namespace SkyCD.Plugin.Feature.GenDesc.Tests;
 public sealed class TranslationIntegrationTests
 {
     [Fact]
-    public async Task HostSuppliesTranslationToAnIndependentPluginThatDeclaresTheDependency()
+    public async Task HostSuppliesTranslationToAnIndependentPluginThroughTheContractHook()
     {
         using var workspace = new TestWorkspace();
         using var database = new DatabaseManager();
@@ -48,14 +50,26 @@ public sealed class TranslationIntegrationTests
         ], []);
 
         manager.ApplyDiscovery(discovery);
+        DisposeAll(PluginServiceRegistrator.InitializeRequiredPluginConsumers(manager.Plugins.ToList()));
         Assert.Null(consumer.Translator);
-        // The typed hook itself requests the capability, so a plugin needs no declared provider id.
-        Assert.IsAssignableFrom<ITranslator>(hookOnly.Translator);
-        manager.SavePluginEnabledStates([("test.translation-consumer", true)]);
+        // The hook's provider id counts as a plugin requirement, so both consumers start disabled.
+        Assert.Null(hookOnly.Translator);
+        manager.SavePluginEnabledStates([("test.translation-consumer", true), ("test.hook-only-consumer", true)]);
         manager.ApplyDiscovery(discovery);
+        var containers = PluginServiceRegistrator.InitializeRequiredPluginConsumers(manager.Plugins.ToList());
 
         var translator = Assert.IsAssignableFrom<ITranslator>(consumer.Translator);
+        Assert.Same(translator, hookOnly.Translator);
         Assert.Equal("Istorija", Assert.Single(await translator.TranslateAsync(["Story"], "lt", CancellationToken.None)));
+        DisposeAll(containers);
+
+        static void DisposeAll(IReadOnlyList<IContainer> providerContainers)
+        {
+            foreach (var container in providerContainers)
+            {
+                container.Dispose();
+            }
+        }
 
         static DiscoveredPlugin Plugin(string id, IPluginCapability capability, string[]? dependencies = null) => new()
         {

@@ -58,16 +58,10 @@ public sealed class DiscoveredPluginCollection : List<DiscoveredPlugin>
             }
 
             result = candidate.RequiredPluginIds.All(CanActivate) &&
-                     candidate.RequiredCapabilityTypes.All(capabilityType => HasProvider(candidate, capabilityType));
+                     candidate.RequiredProviderIds.All(CanActivate);
             visiting.Remove(id);
             results[id] = result;
             return result;
         }
-
-        bool HasProvider(DiscoveredPlugin consumer, Type capabilityType) =>
-            enabled.Values.Any(provider =>
-                !string.Equals(provider.Id, consumer.Id, StringComparison.OrdinalIgnoreCase) &&
-                provider.ProvidesCapability(capabilityType) &&
-                CanActivate(provider.Id));
     }
 }

@@ -31,6 +31,7 @@ using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Core.OAuth;
 using SkyCD.SDK.OAuth;
 using SkyCD.SDK.Plugins;
+using SkyCD.SDK.Capabilities.Provisioning;
 
 namespace SkyCD.Core.DependencyInjection.Registrators;
 
@@ -114,6 +115,47 @@ public sealed class PluginServiceRegistrator
         return new PluginInstallLayout(
             Path.Combine(stateRoot, "plugins"),
             Path.Combine(stateRoot, "staging", hostVersion));
+    }
+
+    /// <summary>
+    /// Gives every enabled consumer the service container of the provider plugin its contract names. Each
+    /// container resolves only that plugin's registrations; the caller disposes them when the plugin set
+    /// is replaced, so the previous discovery's instances can unload.
+    /// </summary>
+    public static IReadOnlyList<IContainer> InitializeRequiredPluginConsumers(IReadOnlyList<DiscoveredPlugin> plugins)
+    {
+        ArgumentNullException.ThrowIfNull(plugins);
+        var containers = new Dictionary<string, IContainer>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var plugin in plugins.Where(static plugin => plugin is not null))
+        {
+            var container = new Container();
+            plugin.RegisterPluginServices(container);
+            containers[plugin.Id] = container;
+        }
+
+        foreach (var plugin in plugins.Where(static plugin => plugin is not null))
+        {
+            foreach (var consumer in plugin.Capabilities.OfType<IRequiredPluginConsumer>())
+            {
+                IContainer? provider = null;
+                if (!string.Equals(plugin.Id, consumer.ProviderId, StringComparison.OrdinalIgnoreCase))
+                {
+                    containers.TryGetValue(consumer.ProviderId, out provider);
+                }
+
+                consumer.InitializeRequiredPlugin(provider is null ? null : new PluginServiceContainer(provider));
+            }
+        }
+
+        return containers.Values.ToArray();
+    }
+
+    private sealed class PluginServiceContainer(IContainer container) : IPluginServiceContainer
+    {
+        public TService? GetService<TService>()
+            where TService : class =>
+            container.Resolve<TService>(IfUnresolved.ReturnDefault);
     }
 
     public static void RegisterServices(IRegistrator registrator, IReadOnlyList<DiscoveredPlugin> plugins, OAuthService oauthService,

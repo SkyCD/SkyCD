@@ -55,16 +55,6 @@ public sealed partial class OptionsPluginItem : ObservableObject
         IsHostIncompatible ? TextKeys.PluginIncompatible : TextKeys.PluginUnavailable);
     public IReadOnlyList<string> RequiredPluginIds { get; init; } = [];
 
-    /// <summary>Provider contracts this plugin requests from another plugin.</summary>
-    public IReadOnlyList<PluginCapabilityRequirement> RequiredCapabilities { get; init; } = [];
-
-    /// <summary>Contract identities this plugin publishes for other plugins.</summary>
-    public IReadOnlyList<string> ProvidedCapabilityTypes { get; init; } = [];
-
-    /// <summary>Stable identity of a capability contract; matches across collectible plugin contexts.</summary>
-    public static string GetCapabilityTypeId(Type capabilityType) =>
-        capabilityType.AssemblyQualifiedName ?? capabilityType.FullName ?? capabilityType.Name;
-
     /// <summary>
     /// True when the catalog installer owns the plugin files and can delete them. Manual, bundled and
     /// otherwise externally managed plugins stay removable only outside SkyCD.
@@ -122,9 +112,3 @@ public sealed partial class OptionsPluginItem : ObservableObject
 
     [ObservableProperty] private bool isEnabled;
 }
-
-/// <summary>One capability contract a plugin requests, with a display name for options messages.</summary>
-public sealed record PluginCapabilityRequirement(string Id, string DisplayName);
-
-/// <summary>A missing plugin or capability provider that blocks enabling a plugin.</summary>
-internal sealed record MissingPluginDependency(string Name, bool IsCapability);

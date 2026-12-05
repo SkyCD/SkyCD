@@ -385,6 +385,5 @@ text.PluginUninstallDependencyInUse: "Prieš pašalindami „{0}“, išjunkite 
 text.PluginFilterNoMatches: "Joks įskiepis neatitinka filtro."
 text.PluginMarketplaceFilterNoMatches: "Joks rinkos įskiepis neatitinka filtro."
 text.PluginDependencyUnavailable: "Nepavyko įjungti „{0}“. Reikalingas papildinys „{1}“ neįdiegtas, nesuderinamas arba turi ciklinę priklausomybę."
-text.PluginCapabilityUnavailable: "Nepavyko įjungti „{0}“. Nė vienas įjungtas papildinys neteikia reikalingos „{1}“ galimybės."
 text.PluginEnableDependencies: "„{0}“ reikalingas „{1}“. Įjungti juos kartu?"
 text.PluginDependencyInUse: "Prieš išjungdami „{0}“, išjunkite „{1}“."

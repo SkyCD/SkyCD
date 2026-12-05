@@ -26,7 +26,6 @@ using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Plugins;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.UI.Dialogs;
@@ -541,29 +540,14 @@ public partial class MainWindow
         {
             IsAvailable = discovered is not null,
             IsHostIncompatible = descriptor.IsHostIncompatible,
-            RequiredPluginIds = discovered?.RequiredPluginIds ?? [],
-            RequiredCapabilities = ResolveRequiredCapabilities(discovered),
-            ProvidedCapabilityTypes = ResolveProvidedCapabilityTypes(discovered)
+            RequiredPluginIds = discovered is null
+                ? []
+                : discovered.RequiredPluginIds
+                    .Concat(discovered.RequiredProviderIds)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToArray()
         };
     }
-
-    private static IReadOnlyList<PluginCapabilityRequirement> ResolveRequiredCapabilities(DiscoveredPlugin? plugin) =>
-        plugin is null
-            ? []
-            : plugin.RequiredCapabilityTypes
-                .Select(type => new PluginCapabilityRequirement(OptionsPluginItem.GetCapabilityTypeId(type), type.Name))
-                .ToArray();
-
-    private static IReadOnlyList<string> ResolveProvidedCapabilityTypes(DiscoveredPlugin? plugin) =>
-        plugin is null
-            ? []
-            : plugin.Capabilities
-                .SelectMany(capability => capability.GetType().GetInterfaces()
-                    .Prepend(capability.GetType())
-                    .Where(type => typeof(IPluginCapability).IsAssignableFrom(type)))
-                .Select(OptionsPluginItem.GetCapabilityTypeId)
-                .Distinct(StringComparer.Ordinal)
-                .ToArray();
 
     /// <summary>
     /// Folder that holds the plugin files. A loaded plugin reports its assembly location; a skipped or

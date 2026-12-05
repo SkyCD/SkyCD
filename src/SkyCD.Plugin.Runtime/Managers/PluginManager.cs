@@ -155,45 +155,8 @@ public sealed class PluginManager(
         {
             consumer.InitializeAiTextGeneration(aiText);
         }
-        InitializeRequiredPluginCapabilities();
         PluginsChanged?.Invoke(this, EventArgs.Empty);
         logger.LogInformation("Applied plugin discovery results with {EnabledCount} enabled plugins.", aiTextPlugins.Length);
-    }
-
-    /// <summary>
-    /// Hands each enabled consumer the capability published by another enabled plugin. The host knows only
-    /// the SDK provisioning hook and the requested contract type, so a second provider of the same contract
-    /// participates without host changes.
-    /// </summary>
-    private void InitializeRequiredPluginCapabilities()
-    {
-        var enabled = plugins.ToArray();
-        foreach (var consumerPlugin in enabled)
-        {
-            foreach (var capability in consumerPlugin.Capabilities)
-            {
-                foreach (var capabilityType in RequiredPluginCapabilities.GetRequirementTypes([capability]))
-                {
-                    var provider = RequiredPluginCapabilities.SelectProvider(consumerPlugin, capabilityType, enabled);
-                    try
-                    {
-                        RequiredPluginCapabilities.Initialize(capability, capabilityType, provider);
-                        if (provider is null)
-                        {
-                            logger.LogWarning(
-                                "Plugin {PluginId} requires {Capability} but no enabled plugin publishes it.",
-                                consumerPlugin.Id, capabilityType.FullName);
-                        }
-                    }
-                    catch (Exception exception)
-                    {
-                        logger.LogWarning(exception,
-                            "Plugin {PluginId} did not accept the provided {Capability}.",
-                            consumerPlugin.Id, capabilityType.FullName);
-                    }
-                }
-            }
-        }
     }
 
     /// <summary>Rebuilds the plugin set from the given folders in one pass.</summary>
