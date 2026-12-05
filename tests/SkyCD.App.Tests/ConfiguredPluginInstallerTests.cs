@@ -73,6 +73,36 @@ public sealed class ConfiguredPluginInstallerTests : IDisposable
     }
 
     [Fact]
+    public async Task ExternalFolderUninstallUsesTheConfiguredRootAndRefusesOtherFolders()
+    {
+        using var container = new Container();
+        new CouchbaseServiceRegistrator().RegisterServices(container);
+        var repository = (AppOptionsDocumentRepository)container.Resolve<RepositoryManager>()
+            .For<AppOptionsDocument>();
+        var pluginRoot = Path.Combine(sandbox.Root, "plugins");
+        var options = repository.GetOrCreateAppOptions();
+        options.PluginPath = pluginRoot;
+        repository.Save(AppOptionsDocument.DocumentId, options);
+        var installer = new ConfiguredPluginInstaller(repository, new HostVersionProvider(),
+            NullLogger<PluginInstallService>.Instance);
+        var folder = Path.Combine(pluginRoot, "abeMeda");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "Abe.dll"), "manual");
+        var outside = Directory.CreateDirectory(Path.Combine(sandbox.Root, "outside")).FullName;
+
+        Assert.Contains(pluginRoot, installer.GetPluginRoots());
+
+        var removed = await installer.UninstallExternalFolderAsync("skycd.plugin.abemeda", folder);
+        var refused = await installer.UninstallExternalFolderAsync("skycd.plugin.abemeda", outside);
+
+        Assert.True(removed.IsSuccess, removed.Message);
+        Assert.False(Directory.Exists(folder));
+        Assert.False(refused.IsSuccess);
+        Assert.Equal(PluginInstallFailureReason.UnsafeInstallPath, refused.FailureReason);
+        Assert.True(Directory.Exists(outside));
+    }
+
+    [Fact]
     public async Task ReorderedFoldersRetainInstallAndPendingOperationOwnership()
     {
         const string pluginId = "SkyCD.Plugin.Feature.Test";

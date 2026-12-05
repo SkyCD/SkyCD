@@ -15,4 +15,7 @@ public sealed record PluginDiscovery(
     IReadOnlyCollection<PluginLoadContext> LoadedContexts)
 {
     public IReadOnlyCollection<PluginDocument> IncompatiblePlugins { get; init; } = [];
+
+    /// <summary>Installed plugins dropped because an installed replacement serves all of their sources.</summary>
+    public IReadOnlyCollection<string> SupersededPluginIds { get; init; } = [];
 }

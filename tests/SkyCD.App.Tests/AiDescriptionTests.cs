@@ -718,6 +718,7 @@ public sealed class AiDescriptionTests : IDisposable
 
     [Theory]
     [InlineData("unknown.epub", "skycd.ebook.metadata", "openlibrary", "9780140328721")]
+    [InlineData("unknown.cbz", "skycd.ecomic.metadata", "openlibrary", "A Writer")]
     [InlineData("unknown.flac", "skycd.audio.metadata", "musicbrainz", "An Artist")]
     public async Task TaggedMedia_EnrichesAfterTheSourceFileIsGone(string filename, string schema, string source,
         string queryEvidence)
@@ -755,7 +756,11 @@ public sealed class AiDescriptionTests : IDisposable
             store.Save(new MediaCachePayload(record.WithRecalculatedSizes()));
         }
 
-        if (source == "openlibrary")
+        if (schema == "skycd.ecomic.metadata")
+        {
+            Capture("test.ecomic", new Dictionary<string, string> { ["Series"] = "A Comic", ["Writer"] = "A Writer" });
+        }
+        else if (source == "openlibrary")
         {
             Capture("test.ebook", new Dictionary<string, string> { ["Identifier"] = "urn:isbn:978-0-14-032872-1" });
             Capture("test.other-ebook", new Dictionary<string, string> { ["Identifier"] = "0140328726" });
@@ -774,6 +779,21 @@ public sealed class AiDescriptionTests : IDisposable
         Assert.Equal([source], online.LastSourceIds);
         Assert.Contains(queryEvidence, online.LastRequest!.Query);
         Assert.Equal("Matched title", Fields(store, entry.Id)["Title"]);
+    }
+
+    [Fact]
+    public async Task TaggedMedia_WithoutScannerMetadata_DoesNotAskTheLookupSource()
+    {
+        using var stack = new Stack();
+        using var store = StoreOf(stack);
+        var entry = Entry("entry", "unknown.flac");
+        stack.Catalog.Save(entry.Id, entry);
+        var online = new FakeOnlineMetadataService(RunOf(), "musicbrainz");
+        var service = new AiDescriptionService(stack.Catalog, store, new FakeCapability(), onlineMetadata: online);
+
+        await service.GenerateAsync(entry.Id, regenerate: false, CancellationToken.None);
+
+        Assert.Equal(0, online.Calls);
     }
 
     [Fact]

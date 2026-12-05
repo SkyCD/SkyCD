@@ -174,6 +174,131 @@ public sealed class AddToListWindowLayoutTests
         Assert.DoesNotContain(scrollBars, bar => bar.Orientation == Orientation.Vertical && bar.IsEffectivelyVisible);
     }
 
+    [AvaloniaTheory]
+    [InlineData(AddToListSourceMode.Media, "en")]
+    [InlineData(AddToListSourceMode.Media, "lt")]
+    [InlineData(AddToListSourceMode.Folder, "en")]
+    [InlineData(AddToListSourceMode.Folder, "lt")]
+    [InlineData(AddToListSourceMode.Internet, "en")]
+    [InlineData(AddToListSourceMode.Internet, "lt")]
+    [InlineData(AddToListSourceMode.TitleOnly, "en")]
+    [InlineData(AddToListSourceMode.TitleOnly, "lt")]
+    [InlineData(AddToListSourceMode.FromAccount, "en")]
+    [InlineData(AddToListSourceMode.FromAccount, "lt")]
+    [InlineData(AddToListSourceMode.CaptureSource, "en")]
+    [InlineData(AddToListSourceMode.CaptureSource, "lt")]
+    public void SourceForm_EndsFlushWithActionsUnlessTheScrollBarNeedsItsGutter(
+        AddToListSourceMode mode, string cultureName)
+    {
+        // Issue #2528: a permanent right margin kept the form short of the Cancel button even when
+        // nothing scrolled; the gutter must only exist while the vertical scrollbar is shown.
+        var previousCulture = LocalizationService.Current.CurrentCulture;
+        try
+        {
+            LocalizationService.Current.SetCulture(CultureInfo.GetCultureInfo(cultureName));
+            using var fixture = ShowWindow(mode);
+            var viewer = fixture.Window.FindControl<ScrollViewer>("SourceFieldsScrollViewer")!;
+            var form = fixture.Window.FindControl<Grid>("SourceFormGrid")!;
+            var cancel = FindButton(fixture.Root, UiKeys.Cancel);
+
+            var formBounds = BoundsRelativeTo(form, fixture.Root);
+            var cancelBounds = BoundsRelativeTo(cancel, fixture.Root);
+            var scrollBar = FindVisibleVerticalScrollBar(viewer);
+            if (scrollBar is null)
+            {
+                Assert.DoesNotContain("scroll-gutter", form.Classes);
+                Assert.Equal(cancelBounds.Right, formBounds.Right, 1);
+            }
+            else
+            {
+                Assert.Contains("scroll-gutter", form.Classes);
+                Assert.Equal(BoundsRelativeTo(scrollBar, fixture.Root).Left - 8, formBounds.Right, 1);
+            }
+
+            Assert.True(formBounds.Right <= cancelBounds.Right + 1,
+                $"{mode}/{cultureName}: the form overflows past the action buttons.");
+        }
+        finally
+        {
+            LocalizationService.Current.SetCulture(previousCulture);
+        }
+    }
+
+    [AvaloniaFact]
+    public void SourceForm_GainsAndDropsTheScrollBarGutterWithTheScrollBar()
+    {
+        using var fixture = ShowWindow(AddToListSourceMode.Internet);
+        var viewer = fixture.Window.FindControl<ScrollViewer>("SourceFieldsScrollViewer")!;
+        var form = fixture.Window.FindControl<Grid>("SourceFormGrid")!;
+        var cancel = FindButton(fixture.Root, UiKeys.Cancel);
+
+        Assert.Null(FindVisibleVerticalScrollBar(viewer));
+        Assert.DoesNotContain("scroll-gutter", form.Classes);
+        Assert.Equal(BoundsRelativeTo(cancel, fixture.Root).Right,
+            BoundsRelativeTo(form, fixture.Root).Right, 1);
+
+        viewer.Height = 160;
+        fixture.Window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        fixture.Window.UpdateLayout();
+
+        var scrollBar = Assert.IsAssignableFrom<ScrollBar>(FindVisibleVerticalScrollBar(viewer));
+        Assert.Contains("scroll-gutter", form.Classes);
+        Assert.Equal(BoundsRelativeTo(scrollBar, fixture.Root).Left - 8,
+            BoundsRelativeTo(form, fixture.Root).Right, 1);
+
+        viewer.Height = double.NaN;
+        fixture.Window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        fixture.Window.UpdateLayout();
+
+        Assert.Null(FindVisibleVerticalScrollBar(viewer));
+        Assert.DoesNotContain("scroll-gutter", form.Classes);
+        Assert.Equal(BoundsRelativeTo(cancel, fixture.Root).Right,
+            BoundsRelativeTo(form, fixture.Root).Right, 1);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en")]
+    [InlineData("lt")]
+    public void SourceForm_KeepsTheGutterAlignedAtHigherScaling(string cultureName)
+    {
+        var previousCulture = LocalizationService.Current.CurrentCulture;
+        try
+        {
+            LocalizationService.Current.SetCulture(CultureInfo.GetCultureInfo(cultureName));
+            using var fixture = ShowWindow(AddToListSourceMode.Internet);
+            var viewer = fixture.Window.FindControl<ScrollViewer>("SourceFieldsScrollViewer")!;
+            var form = fixture.Window.FindControl<Grid>("SourceFormGrid")!;
+            var cancel = FindButton(fixture.Root, UiKeys.Cancel);
+
+            fixture.Window.SetRenderScaling(1.5);
+            Dispatcher.UIThread.RunJobs();
+            fixture.Window.UpdateLayout();
+            Assert.Equal(1.5, fixture.Window.RenderScaling);
+
+            Assert.Equal(BoundsRelativeTo(cancel, fixture.Root).Right,
+                BoundsRelativeTo(form, fixture.Root).Right, 1);
+
+            viewer.Height = 160;
+            fixture.Window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            fixture.Window.UpdateLayout();
+
+            var scrollBar = Assert.IsAssignableFrom<ScrollBar>(FindVisibleVerticalScrollBar(viewer));
+            Assert.Equal(BoundsRelativeTo(scrollBar, fixture.Root).Left - 8,
+                BoundsRelativeTo(form, fixture.Root).Right, 1);
+        }
+        finally
+        {
+            LocalizationService.Current.SetCulture(previousCulture);
+        }
+    }
+
+    private static ScrollBar? FindVisibleVerticalScrollBar(ScrollViewer viewer) =>
+        viewer.GetVisualDescendants().OfType<ScrollBar>()
+            .SingleOrDefault(bar => bar.Orientation == Orientation.Vertical && bar.IsEffectivelyVisible);
+
     [AvaloniaFact]
     public void SwitchingSources_KeepsSizeAndAnchorsBottomControls()
     {

@@ -53,7 +53,7 @@ public partial class MainWindowViewModel
         folder.Properties[InternetSourceRefreshSettings.EncryptedConnectionKey] = string.Empty;
         InternetSourceRefreshSettings.NormalizeEncryptedConnection(folder.Properties);
         folder.Properties[CatalogAccountReader.ConnectedKey] = false;
-        PersistAccountDocument(folder);
+        PersistCatalogDocument(folder);
         MarkCatalogEdited(isUndoRecorded: false);
         RefreshFeatureContextMenus();
     }
@@ -67,7 +67,7 @@ public partial class MainWindowViewModel
         }
 
         folder.Properties[InternetSourceRefreshSettings.EnabledKey] = !InternetSourceRefreshSettings.IsEnabled(folder);
-        PersistAccountDocument(folder);
+        PersistCatalogDocument(folder);
         MarkCatalogEdited(isUndoRecorded: false);
         RefreshFeatureContextMenus();
     }
@@ -133,7 +133,7 @@ public partial class MainWindowViewModel
                 folder.Properties[InternetSourceRefreshSettings.ErrorKey] = error;
             }
 
-            PersistAccountDocument(folder);
+            PersistCatalogDocument(folder);
         }
 
         if (repository is null)
@@ -212,7 +212,7 @@ public partial class MainWindowViewModel
                     .FirstOrDefault(candidate => candidate.Type == item.Type && !retained.Contains(candidate.Id));
                 var childId = match?.Id ?? (existingIds.Add(item.Id) ? item.Id : Guid.NewGuid().ToString("N"));
                 retained.Add(childId);
-                PersistAccountDocument(CopyInternetSourceDocument(item, match, childId, currentParent));
+                PersistCatalogDocument(CopyInternetSourceDocument(item, match, childId, currentParent));
                 UpdateChildren(item.Id, childId);
             }
 

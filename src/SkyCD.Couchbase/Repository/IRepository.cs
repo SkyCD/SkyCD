@@ -24,5 +24,7 @@ public interface IRepository<TDocument>
 
     void Save(string id, TDocument value);
 
+    bool Delete(string id);
+
     IReadOnlyList<TDocument> GetAll();
 }

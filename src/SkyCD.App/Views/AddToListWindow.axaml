@@ -79,6 +79,13 @@
             <Setter Property="Padding" Value="{DynamicResource SkyCaptureUrlPadding}" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
+        <!--
+            Issue #2528: only reserve the scrollbar gutter while the vertical scrollbar is actually
+            shown, so the form ends flush with the action buttons when it fits without scrolling.
+        -->
+        <Style Selector="Grid#SourceFormGrid.scroll-gutter">
+            <Setter Property="Margin" Value="{DynamicResource SkyGapRightSm}" />
+        </Style>
     </Window.Styles>
 
     <Grid x:Name="RootGrid"
@@ -170,8 +177,8 @@
                           Margin="{DynamicResource SkyGapBottomSm}"
                           VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled">
-                <Grid RowDefinitions="Auto,Auto,Auto"
-                      Margin="{DynamicResource SkyGapRightSm}"
+                <Grid x:Name="SourceFormGrid"
+                      RowDefinitions="Auto,Auto,Auto"
                       VerticalAlignment="Top">
                     <StackPanel x:Name="NameLocationBlock"
                                 IsVisible="{Binding IsNameEntryVisible}"

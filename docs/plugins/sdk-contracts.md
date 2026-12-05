@@ -145,6 +145,20 @@ When the setting is absent or invalid, file and media-target metadata use their
 capability descriptor's priority. Online metadata, work-item providers and description
 generators default to zero. Equal priorities keep each pipeline's existing tie-breaker.
 
+## Plugin replacement
+
+A plugin that splits or supersedes another plugin declares the old plugin IDs as assembly metadata:
+
+```csharp
+[assembly: AssemblyMetadata("SkyCD.Plugin.Replaces", "skycd.old-plugin-id")]
+```
+
+Discovery suppresses the replaced plugin only when installed replacements serve every online
+metadata source the replaced plugin provides; a partial install keeps the old plugin active so no
+provider is lost. The saved enabled state of the replaced plugin is carried over to replacements
+that have no explicit choice, and the replaced plugin is hidden from Options while a replacement
+stays installed. Removing the replacement makes the old plugin visible and available again.
+
 ## Plugin storage scopes (SDK 3.0, #2442)
 
 The host gives plugins durable, database-neutral document storage through two sibling contracts. Both share

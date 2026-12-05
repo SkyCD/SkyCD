@@ -4,16 +4,21 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Plugin.Metadata.MediaLookup.Parsing;
-using SkyCD.Plugin.Metadata.MediaLookup.Sources;
+using SkyCD.Plugin.Metadata.MusicBrainz.Configuration;
+using SkyCD.Plugin.Metadata.MusicBrainz.Views;
 using SkyCD.Plugin.OnlineMetadata.Models;
+using SkyCD.Plugin.OnlineMetadata.Parsing;
 using SkyCD.Plugin.OnlineMetadata.Sources;
+using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Localization;
 
-namespace SkyCD.Plugin.Metadata.MediaLookup;
+namespace SkyCD.Plugin.Metadata.MusicBrainz;
 
-public sealed class MusicBrainzMetadataPlugin : IOnlineMetadataSourceCapability
+public sealed class MusicBrainzMetadataPlugin : IOnlineMetadataSourceCapability, IPluginConfigurationCapability,
+    ILocalizationPluginCapability
 {
+    private const string Id = "musicbrainz";
     private static readonly IWebFetcher DefaultFetcher = new RateLimitedWebFetcher(new HttpWebFetcher());
     private readonly IWebFetcher fetcher;
 
@@ -21,9 +26,35 @@ public sealed class MusicBrainzMetadataPlugin : IOnlineMetadataSourceCapability
 
     internal MusicBrainzMetadataPlugin(IWebFetcher fetcher) => this.fetcher = fetcher;
 
-    public string SourceId => "musicbrainz";
+    public string SourceId => Id;
     public string DisplayName => "MusicBrainz";
     public IReadOnlyList<string> KnownHosts => ["musicbrainz.org"];
+    public IReadOnlyList<PluginConfigurationDescriptor> Configurations => [new(Id, DisplayName)];
+
+    public IReadOnlyDictionary<string, string> GetTranslations() => MusicBrainzSettingsText.Catalogs;
+
+    public Task<PluginConfigurationPage> CreatePageAsync(PluginConfigurationRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!string.Equals(request.ConfigurationId, Id, StringComparison.Ordinal))
+        {
+            throw new ArgumentException("Unknown MusicBrainz configuration page.", nameof(request));
+        }
+
+        return Task.FromResult(new PluginConfigurationPage(
+            () => new MusicBrainzSettingsView(),
+            token =>
+            {
+                token.ThrowIfCancellationRequested();
+                return Task.FromResult(new PluginConfigurationResult
+                {
+                    Success = true,
+                    Settings = request.CurrentSettings
+                });
+            }));
+    }
 
     public async Task<OnlineMetadataResult> FetchAsync(OnlineMetadataRequest request, CancellationToken cancellationToken)
     {
