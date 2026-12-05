@@ -73,6 +73,13 @@ it depends on.
 Only the necessary public lookup terms are sent. Both plugins are rate-limited to one
 request per second. The source file can be disconnected once its metadata is cached.
 
+Both plugins are distributed from their own repositories, installed from
+**Options → Plugins → Browse** and versioned through their marketplace feeds:
+[SkyCD.Plugin.Metadata.MusicBrainz](https://github.com/SkyCD/SkyCD.Plugin.Metadata.MusicBrainz)
+and
+[SkyCD.Plugin.Metadata.OpenLibrary](https://github.com/SkyCD/SkyCD.Plugin.Metadata.OpenLibrary).
+This repository keeps only the host integration tests that render their Options pages.
+
 ## Source plugins
 
 | Plugin | Source id | Hosts | Facts |
