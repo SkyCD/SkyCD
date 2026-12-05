@@ -27,7 +27,8 @@ public sealed partial class OptionsPluginItem : ObservableObject
         byte[]? icon = null,
         byte[]? listIcon = null,
         bool canBeUninstalled = false,
-        string? pluginFolder = null)
+        string? pluginFolder = null,
+        bool isExternalInstall = false)
     {
         Name = name;
         Type = type;
@@ -45,6 +46,7 @@ public sealed partial class OptionsPluginItem : ObservableObject
         Icon = icon is { Length: > 0 } ? icon : null;
         ListIcon = listIcon is { Length: > 0 } ? listIcon : Icon;
         CanBeUninstalled = canBeUninstalled;
+        IsExternalInstall = isExternalInstall;
         PluginFolder = string.IsNullOrWhiteSpace(pluginFolder) ? null : pluginFolder;
     }
 
@@ -60,6 +62,12 @@ public sealed partial class OptionsPluginItem : ObservableObject
     /// otherwise externally managed plugins stay removable only outside SkyCD.
     /// </summary>
     public bool CanBeUninstalled { get; }
+
+    /// <summary>
+    /// True when the plugin lives below a plugin scan root but has no catalog installation receipt, so the
+    /// external removal path owns it.
+    /// </summary>
+    public bool IsExternalInstall { get; }
 
     /// <summary>Folder that held the plugin assembly when it was last seen; <c>null</c> when unknown.</summary>
     public string? PluginFolder { get; }

@@ -102,6 +102,24 @@ public abstract class RepositoryBase<TDocument> : RepositoryBase, IRepository<TD
         });
     }
 
+    /// <summary>Deletes a document by id and reports whether it existed.</summary>
+    public virtual bool Delete(string id)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+
+        return DatabaseGate.Run(Collection.Database, () =>
+        {
+            using var document = Collection.GetDocument(id);
+            if (document is null)
+            {
+                return false;
+            }
+
+            Collection.Delete(document);
+            return true;
+        });
+    }
+
     public virtual IReadOnlyList<TDocument> GetAll()
     {
         return DatabaseGate.Run(Collection.Database, () =>
