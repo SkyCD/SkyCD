@@ -1326,8 +1326,18 @@
                           RowDefinitions="Auto,Auto,*" RowSpacing="{DynamicResource SkySpaceXs}">
                         <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.RequiredFieldsDescription}}" TextWrapping="Wrap" />
                         <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource SkySpaceSm}">
-                            <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.AddRule}}" Command="{Binding AddRequiredFieldRuleCommand}" />
-                            <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.ResetRequiredFields}}" Command="{Binding ResetRequiredFieldRulesCommand}" />
+                            <Button Classes="icon-action" Content="↺"
+                                    FontSize="{DynamicResource SkyFontSubtitle}"
+                                    Height="28"
+                                    AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.ResetRequiredFields}}"
+                                    ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.ResetRequiredFields}}}"
+                                    Command="{Binding ResetRequiredFieldRulesCommand}" />
+                            <Button Classes="icon-action" Content="+"
+                                    FontSize="{DynamicResource SkyFontSubtitle}"
+                                    Height="28"
+                                    AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AddRule}}"
+                                    ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddRule}}"
+                                    Command="{Binding AddRequiredFieldRuleCommand}" />
                         </StackPanel>
                         <sg:SkyGrid Grid.Row="2" ItemsSource="{Binding RequiredFieldRows}"
                                     SelectedItem="{Binding SelectedRequiredFieldRow}" AutoScrollToSelectedItem="True">
