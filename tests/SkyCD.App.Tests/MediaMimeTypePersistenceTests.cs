@@ -107,7 +107,7 @@ public sealed class MediaMimeTypePersistenceTests
         EntryId = "entry",
         PluginId = "skycd.metadata-mime-type",
         PluginVersion = "1.0.0",
-        Capability = "SkyCD.Plugin.Metadata.MimeType.MimeTypeMetadataPlugin",
+        Capability = "SkyCD.Plugin.Metadata.MimeTypeDetect.MimeTypeMetadataPlugin",
         SchemaId = "skycd.file.mime-type",
         SchemaVersion = 1,
         State = MediaCacheRecordState.Captured,
