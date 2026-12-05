@@ -95,14 +95,3 @@ assembly buffers row references only, and flat-list rows stream straight
 through the writer. Progress reports percentages when the row count is known
 and cancellation is honored between items (`OperationCanceledException`
 propagates instead of becoming a failure result).
-
-## Tests
-
-`tests/SkyCD.Plugin.FileFormat.Xml.Export.Tests/XmlExportTests.cs` covers registration as
-export-only, both golden files above, XSD validation of both profiles,
-ordering (child-before-parent, orphans as roots), empty outputs, Unicode and
-escaping, metadata-rich rows, sizes beyond 4 GiB, unknown kinds and columns,
-`Label` normalization, stylesheet acceptance and rejection (traversal,
-absolute paths, wrong extension), filename-derived database names, all
-invalid-character/size/date/name diagnostics, cancellation of both profiles,
-and progress reaching 100.

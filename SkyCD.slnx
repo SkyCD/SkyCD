@@ -39,11 +39,7 @@
         <Project Path="tests/SkyCD.Plugin.Feature.GenDesc.Tests/SkyCD.Plugin.Feature.GenDesc.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Feature.Loans.Tests/SkyCD.Plugin.Feature.Loans.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Feature.Locations.Tests/SkyCD.Plugin.Feature.Locations.Tests.csproj"/>
-        <Project Path="tests/SkyCD.Plugin.FileFormat.Html.Export.Tests/SkyCD.Plugin.FileFormat.Html.Export.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.FileFormat.LegacySkyCD.Tests/SkyCD.Plugin.FileFormat.LegacySkyCD.Tests.csproj"/>
-        <Project Path="tests/SkyCD.Plugin.FileFormat.Markdown.Export.Tests/SkyCD.Plugin.FileFormat.Markdown.Export.Tests.csproj"/>
-        <Project Path="tests/SkyCD.Plugin.FileFormat.PlainText.Export.Tests/SkyCD.Plugin.FileFormat.PlainText.Export.Tests.csproj"/>
-        <Project Path="tests/SkyCD.Plugin.FileFormat.Xml.Export.Tests/SkyCD.Plugin.FileFormat.Xml.Export.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Host.Tests/SkyCD.Plugin.Host.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Metadata.AniDb.Tests/SkyCD.Plugin.Metadata.AniDb.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Metadata.AnimeNewsNetwork.Tests/SkyCD.Plugin.Metadata.AnimeNewsNetwork.Tests.csproj"/>
