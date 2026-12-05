@@ -160,16 +160,22 @@ public sealed class CapabilityProvisioningTests
     {
     }
 
-    // Optional parameters keep the factory's parameterless-constructor filter from treating these
+    // Non-public constructors keep the factory's parameterless-constructor filter from treating these
     // test doubles as capabilities of the runtime test assembly itself.
-    private sealed class ProviderCapability(string marker, int unused = 0) : IProviderCapability
+    private sealed class ProviderCapability : IProviderCapability
     {
-        public string Marker { get; } = marker;
+        internal ProviderCapability(string marker) => Marker = marker;
+
+        public string Marker { get; }
     }
 
-    private sealed class ConsumerCapability(int unused = 0) : IPluginCapability,
+    private sealed class ConsumerCapability : IPluginCapability,
         IRequiredPluginCapabilityConsumer<IProviderCapability>
     {
+        internal ConsumerCapability()
+        {
+        }
+
         public IProviderCapability? Received { get; private set; }
 
         public int Initializations { get; private set; }
@@ -181,31 +187,47 @@ public sealed class CapabilityProvisioningTests
         }
     }
 
-    private sealed class BothConsumerCapability(int unused = 0) : IPluginCapability,
+    private sealed class BothConsumerCapability : IPluginCapability,
         IRequiredPluginCapabilityConsumer<IProviderCapability>
     {
+        internal BothConsumerCapability()
+        {
+        }
+
         public void InitializeRequiredCapability(IProviderCapability? capability)
         {
         }
     }
 
-    private sealed class SelfProvidingConsumerCapability(int unused = 0) : IProviderCapability,
+    private sealed class SelfProvidingConsumerCapability : IProviderCapability,
         IRequiredPluginCapabilityConsumer<IProviderCapability>
     {
+        internal SelfProvidingConsumerCapability()
+        {
+        }
+
         public void InitializeRequiredCapability(IProviderCapability? capability)
         {
         }
     }
 
-    private sealed class FirstCapability(int unused = 0) : IProviderCapability, IRequiredPluginCapabilityConsumer<IOtherCapability>
+    private sealed class FirstCapability : IProviderCapability, IRequiredPluginCapabilityConsumer<IOtherCapability>
     {
+        internal FirstCapability()
+        {
+        }
+
         public void InitializeRequiredCapability(IOtherCapability? capability)
         {
         }
     }
 
-    private sealed class SecondCapability(int unused = 0) : IOtherCapability, IRequiredPluginCapabilityConsumer<IProviderCapability>
+    private sealed class SecondCapability : IOtherCapability, IRequiredPluginCapabilityConsumer<IProviderCapability>
     {
+        internal SecondCapability()
+        {
+        }
+
         public void InitializeRequiredCapability(IProviderCapability? capability)
         {
         }
