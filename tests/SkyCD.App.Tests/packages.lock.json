@@ -1945,12 +1945,6 @@
           "SkyCD.SDK": "[3.0.0-alpha.19, 3.0.0-alpha.19]"
         }
       },
-      "skycd.plugin.metadata.medialookup": {
-        "type": "Project",
-        "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.19, 3.0.0-alpha.19]"
-        }
-      },
       "skycd.plugin.metadata.opensubtitles": {
         "type": "Project",
         "dependencies": {
