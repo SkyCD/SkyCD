@@ -156,7 +156,7 @@ public sealed class CatalogEntryMerger
             {
                 // Scan evidence is refreshed with the source, including when it is no longer available.
                 if (string.Equals(key, CatalogDocument.SizeKnownPropertyKey, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(key, SkyCD.Presentation.MediaCache.VideoScanEvidence.HashProperty,
+                    string.Equals(key, "OpenSubtitlesHash",
                         StringComparison.OrdinalIgnoreCase) ||
                     key.Equals(SkyCD.Presentation.MediaCache.FileMimeTypeResolver.PropertyKey,
                         StringComparison.OrdinalIgnoreCase) ||

@@ -205,8 +205,8 @@ public sealed class AiDescriptionService
             ? TaggedMediaLookup.Resolve(store, entry, context.SourceFingerprint, contentType)
             : null;
         var hasEpisodeNumber = VideoIdentityCache.IsEpisode(entry.Name);
-        var match = isVideo
-            ? await VideoIdentityCache.ResolveAsync(store, entry, context.SourceFingerprint, sources,
+        var match = entry.Type == CatalogDocumentType.File
+            ? await VideoIdentityCache.ResolveAsync(store, entry, context.SourceFingerprint, contentType, sources,
                 onlineMetadataTimeout, cancellationToken)
                 .ConfigureAwait(false)
             : null;

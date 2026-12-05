@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -24,20 +25,26 @@ internal static class VideoIdentityCache
     internal static bool IsEpisode(string title) => EpisodePattern.IsMatch(title);
 
     internal static async Task<VideoMatch?> ResolveAsync(IMediaCacheStore store,
-        CatalogDocument entry, string fingerprint, IOnlineMetadataService sources, TimeSpan timeout,
+        CatalogDocument entry, string fingerprint, string? contentType, IOnlineMetadataService sources, TimeSpan timeout,
         CancellationToken cancellationToken)
     {
         var existing = ReadMatch(store.GetRecord(RecordId(fingerprint)));
         if (existing is not null) return existing;
 
         if (!sources.SourceIds.Contains(IdentitySourceId, StringComparer.OrdinalIgnoreCase) ||
-            !entry.Properties.TryGetValue(VideoScanEvidence.HashProperty, out var hash) ||
-            hash?.ToString() is not { Length: 16 } releaseHash)
+            !entry.Properties.TryGetValue(MediaMetadataService.SourcePathPropertyKey, out var sourcePath) ||
+            sourcePath?.ToString() is not { } path || !Path.IsPathFullyQualified(path))
         {
             return null;
         }
-        var run = await sources.FetchAsync([IdentitySourceId], new OnlineMetadataRequest(releaseHash, null, "en"),
-            timeout, cancellationToken).ConfigureAwait(false);
+
+        using var file = new OnlineMetadataFileSource(path, entry.Size);
+        var request = new OnlineMetadataRequest(null, null, "en")
+        {
+            File = new OnlineMetadataFile(contentType, file)
+        };
+        var run = await sources.FetchAsync([IdentitySourceId], request, timeout, cancellationToken)
+            .ConfigureAwait(false);
         if (ReadId(run.Facts, "ImdbId") is not { } episodeOrMovieId ||
             !run.Facts.TryGetValue("Title", out var title) || string.IsNullOrWhiteSpace(title))
         {
