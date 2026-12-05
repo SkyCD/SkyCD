@@ -121,6 +121,12 @@ public sealed class GenDescPlugin : IMenuPluginCapability, IDescriptionEntryFact
     /// <inheritdoc />
     public IReadOnlyDictionary<string, string> GetTranslations() => GenDescLocalization.Translations;
 
+    /// <summary>Cultures with an embedded catalog. Implements the SDK#38 contract once released.</summary>
+    public IReadOnlySet<string> GetSupportedCultures() => GenDescLocalization.GetSupportedCultures();
+
+    /// <summary>One embedded YAML catalog, or null so the host falls back to English.</summary>
+    public string? GetCatalog(string cultureName) => GenDescLocalization.GetCatalog(cultureName);
+
     private async Task SaveNfoAsync(MenuCommandContext context, DescriptionEntryFacts entry, GenDescResult result,
         CancellationToken cancellationToken)
     {
