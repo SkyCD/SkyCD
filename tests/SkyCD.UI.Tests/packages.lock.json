@@ -121,6 +121,24 @@
           "SkyCD.SDK": "[3.0.0-alpha.2]"
         }
       },
+      "SkyCD.Plugin.Metadata.MusicBrainz": {
+        "type": "Direct",
+        "requested": "[0.1.1, 0.1.1]",
+        "resolved": "0.1.1",
+        "contentHash": "hfFBLAJbMdkEPvOMKZnPnVEihDWR75zjRBR/TJBasievEUUqnWEOg3t6tYVPJZr1T0c+ip+yZzZpmvCK7gMimg==",
+        "dependencies": {
+          "Avalonia": "12.1.6"
+        }
+      },
+      "SkyCD.Plugin.Metadata.OpenLibrary": {
+        "type": "Direct",
+        "requested": "[0.1.1, 0.1.1]",
+        "resolved": "0.1.1",
+        "contentHash": "t/UFTCKGESm4ms6oSiO/hMR5zq8AtwOl3j7ImAL1SaUE9mijf5n4BJOSJVV0oX2Hl1cwkn72JSjSGoQgr9uCtA==",
+        "dependencies": {
+          "Avalonia": "12.1.6"
+        }
+      },
       "SkyCD.Plugin.Sample.Config": {
         "type": "Direct",
         "requested": "[1.0.0, 1.0.0]",
@@ -1899,20 +1917,6 @@
           "AngleSharp": "[1.10.4, )",
           "SkyCD.Core": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.19, 3.0.0-alpha.19]"
-        }
-      },
-      "skycd.plugin.metadata.musicbrainz": {
-        "type": "Project",
-        "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.19, 3.0.0-alpha.19]",
-          "SkyCD.UI": "[1.0.0, )"
-        }
-      },
-      "skycd.plugin.metadata.openlibrary": {
-        "type": "Project",
-        "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.19, 3.0.0-alpha.19]",
-          "SkyCD.UI": "[1.0.0, )"
         }
       },
       "skycd.plugin.metadata.opensubtitles": {
