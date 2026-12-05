@@ -84,7 +84,9 @@ dependencies and publish to the SkyCD GitHub Packages feed.
 - `skycd-ref` overrides the host revision used across integration, build, pack and
   verification. With the gate enabled, it defaults to the resolved reusable workflow commit.
   Pin the workflow to a reviewed commit for reproducible runs. The standalone
-  `plugin-host-tests.yml` workflow uses the same default when called directly.
+  `plugin-host-tests.yml` workflow uses the same default when called directly. An override
+  must contain the test traits and substitution targets. The runner always comes from
+  the reusable workflow commit.
 - `test-script` names a repository-relative `.ps1` invoked from the plugin root on all
   three operating systems with `-Configuration Release` after the standard tests.
 - `native-package-check` opts a plugin with native libraries into the separately maintained
@@ -126,7 +128,7 @@ Each discovered test project must resolve the standalone source and report passi
 under the trait filter. Missing coverage, broken source substitution, build errors and
 test failures stop the release. A manual mirror runs host tests against the requested plugin
 tag. If the combination is incompatible, supply a compatible reviewed host SHA containing
-the trait-based runner and required tests.
+the substitution targets and required tests.
 
 To run the same gate from a SkyCD checkout:
 

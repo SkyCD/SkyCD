@@ -36,6 +36,15 @@ jobs:
           ref: ${{ inputs.skycd-ref || job.workflow_sha }}
           path: plugin/.host/SkyCD
           persist-credentials: false
+      # Keep the fail-closed runner at the workflow revision even when testing an older host.
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: host-tools
+          sparse-checkout: tools/scripts/ci/test-standalone-plugin.ps1
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: plugin/.host/SkyCD/global.json
@@ -53,4 +62,4 @@ jobs:
               Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
           }
           if (-not $project) { throw "Plugin project not found for '$pluginId'." }
-          ./.host/SkyCD/tools/scripts/ci/test-standalone-plugin.ps1 -PluginProject $project
+          ../host-tools/tools/scripts/ci/test-standalone-plugin.ps1 -PluginProject $project -HostRoot .host/SkyCD

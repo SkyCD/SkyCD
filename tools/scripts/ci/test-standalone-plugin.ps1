@@ -1,7 +1,9 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [string] $PluginProject
+    [string] $PluginProject,
+
+    [string] $HostRoot = (Join-Path $PSScriptRoot '../../..')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -11,11 +13,11 @@ if ([IO.Path]::GetExtension($pluginPath) -ne '.csproj' -or $pluginId -notmatch '
     throw "Expected a SkyCD plugin project, got '$pluginPath'."
 }
 
-$hostRoot = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
+$hostPath = (Resolve-Path -LiteralPath $HostRoot).Path
 # Test authors opt a class or method in with one literal xUnit trait. Discover the
 # owning projects without building unrelated host suites, then let VSTest filter.
 $trait = '[Trait("HostPlugin", "{0}")]' -f $pluginId
-$sources = @(git -C $hostRoot grep --untracked -l -F $trait -- 'tests/**/*.cs')
+$sources = @(git -C $hostPath grep --untracked -l -F $trait -- 'tests/**/*.cs')
 if ($LASTEXITCODE -eq 1) {
     throw "No SkyCD host integration tests declare $trait."
 }
@@ -25,7 +27,7 @@ $suites = @($sources | ForEach-Object { ($_ -split '/')[1] } | Sort-Object -Uniq
 $properties = @(
     "-p:SkyCdStandalonePluginId=$pluginId"
     "-p:SkyCdStandalonePluginProject=$pluginPath"
-    "-p:SkyCDHostRoot=$hostRoot"
+    "-p:SkyCDHostRoot=$hostPath"
     "-p:NuGetLockFilePath=obj/standalone-plugin.packages.lock.json"
 )
 $contractsId = "$pluginId.Contracts"
@@ -47,10 +49,10 @@ function Assert-SourceReference($assets, $suiteDirectory, $id, $expectedPath) {
 }
 
 $results = Join-Path ([IO.Path]::GetTempPath()) "skycd-host-tests-$([Guid]::NewGuid())"
-Push-Location $hostRoot
+Push-Location $hostPath
 try {
     foreach ($suite in $suites) {
-        $suiteDirectory = Join-Path $hostRoot "tests/$suite"
+        $suiteDirectory = Join-Path $hostPath "tests/$suite"
         $project = Join-Path $suiteDirectory "$suite.csproj"
         dotnet restore $project @properties --force-evaluate
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

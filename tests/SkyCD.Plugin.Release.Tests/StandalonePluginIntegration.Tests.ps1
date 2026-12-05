@@ -29,8 +29,8 @@ public class HostTests
 '@
 
 function Invoke-Gate($expectedMessage) {
-    $runner = Join-Path $hostRoot 'tools/scripts/ci/test-standalone-plugin.ps1'
-    $output = & pwsh -NoProfile -File $runner -PluginProject $project 2>&1 | Out-String
+    $runner = Join-Path $PSScriptRoot '../../tools/scripts/ci/test-standalone-plugin.ps1'
+    $output = & pwsh -NoProfile -File $runner -PluginProject $project -HostRoot $hostRoot 2>&1 | Out-String
     if ($expectedMessage) {
         if ($LASTEXITCODE -eq 0 -or $output -notlike "*$expectedMessage*") { throw $output }
     } elseif ($LASTEXITCODE -ne 0) {
@@ -40,9 +40,7 @@ function Invoke-Gate($expectedMessage) {
 
 try {
     $bundled = Join-Path $hostRoot "Plugins/$pluginId"
-    $runnerDirectory = Join-Path $hostRoot 'tools/scripts/ci'
-    New-Item -ItemType Directory -Force $suite, $bundled, $plugin, $runnerDirectory | Out-Null
-    Copy-Item "$PSScriptRoot/../../tools/scripts/ci/test-standalone-plugin.ps1" $runnerDirectory
+    New-Item -ItemType Directory -Force $suite, $bundled, $plugin | Out-Null
     Copy-Item "$PSScriptRoot/../StandalonePluginReference.targets" "$hostRoot/tests"
     Copy-Item "$PSScriptRoot/../../Directory.Build.targets" $hostRoot
     git -C $hostRoot init --quiet
@@ -76,3 +74,6 @@ try {
 finally {
     if (Test-Path -LiteralPath $root) { Remove-Item -Recurse -Force -LiteralPath $root }
 }
+
+# The final probe intentionally returns a native failure code.
+exit 0
