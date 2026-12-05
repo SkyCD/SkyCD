@@ -12,6 +12,7 @@ using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Catalog.Locations;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.Plugin.Feature.Locations.Models;
 using SkyCD.Plugin.Feature.Locations.Views;
 using SkyCD.Plugin.Host.Catalog;
@@ -396,6 +397,104 @@ public sealed class LocationsPluginTests
     }
 
     [Fact]
+    public async Task DeleteLocationAsksForConfirmationAndDeletesOnYes()
+    {
+        const string translationNamespace = "plugins.skycd.locations";
+        LocalizationService.Current.Register(translationNamespace, new LocationsPlugin());
+        try
+        {
+            using var stack = new Stack();
+            var garage = stack.Api.CreateLocation("Garage");
+            stack.Api.SetEntryLocation("media", garage.Id);
+            var dialogs = new RecordingDialogApi(QuestionResult.Yes);
+            var viewModel = new LocationsManagerViewModel(stack.Api, null, dialogs);
+            var garageRow = viewModel.Locations.Single(location => location.Id == garage.Id);
+            Assert.True(garageRow.UsageCount > 0);
+
+            await viewModel.DeleteLocationCommand.ExecuteAsync(garageRow);
+
+            var question = Assert.Single(dialogs.Questions);
+            Assert.Equal(
+                LocalizationService.Current.Get(LocationsKeys.DeleteLocationTitle),
+                question.Title);
+            Assert.Contains(garage.Name, question.Question, StringComparison.Ordinal);
+            Assert.Contains(garageRow.UsageCount.ToString(), question.Question, StringComparison.Ordinal);
+            Assert.Empty(viewModel.Locations);
+            Assert.Null(stack.Api.GetEffectiveLocationName("media"));
+            Assert.Equal(
+                LocalizationService.Current.Format(
+                    LocationsKeys.LocationDeletedInUse, garage.Name, garageRow.UsageCount),
+                viewModel.StatusText);
+        }
+        finally
+        {
+            LocalizationService.Current.Unregister(translationNamespace);
+        }
+    }
+
+    [Theory]
+    [InlineData(QuestionResult.No)]
+    [InlineData(QuestionResult.Cancel)]
+    public async Task DeleteLocationKeepsDataWhenConfirmationDeclines(QuestionResult answer)
+    {
+        const string translationNamespace = "plugins.skycd.locations";
+        LocalizationService.Current.Register(translationNamespace, new LocationsPlugin());
+        try
+        {
+            using var stack = new Stack();
+            var attic = stack.Api.CreateLocation("Attic");
+            var garage = stack.Api.CreateLocation("Garage");
+            var dialogs = new RecordingDialogApi(answer);
+            var viewModel = new LocationsManagerViewModel(stack.Api, null, dialogs);
+            var garageRow = viewModel.Locations.Single(location => location.Id == garage.Id);
+
+            await viewModel.DeleteLocationCommand.ExecuteAsync(garageRow);
+
+            var question = Assert.Single(dialogs.Questions);
+            Assert.Contains(garage.Name, question.Question, StringComparison.Ordinal);
+            Assert.Equal(
+                LocalizationService.Current.Format(LocationsKeys.DeleteLocationConfirm, garage.Name),
+                question.Question);
+            Assert.Equal([attic.Id, garage.Id], viewModel.Locations.Select(location => location.Id));
+            Assert.Equal([attic.Id, garage.Id], stack.Api.GetLocations().Select(location => location.Id));
+            Assert.Equal(string.Empty, viewModel.StatusText);
+            Assert.False(viewModel.HasError);
+        }
+        finally
+        {
+            LocalizationService.Current.Unregister(translationNamespace);
+        }
+    }
+
+    [Fact]
+    public async Task ConfigurationPageForwardsDialogApiToDeleteConfirmation()
+    {
+        using var stack = new Stack();
+        var garage = stack.Api.CreateLocation("Garage");
+        var plugin = stack.CreatePlugin();
+        var dialogs = new RecordingDialogApi(QuestionResult.Yes);
+        plugin.InitializeDialogApi(dialogs);
+        using var page = await plugin.CreatePageAsync(new PluginConfigurationRequest
+        {
+            ConfigurationId = "locations"
+        });
+        var manager =
+            Assert.IsType<LocationsManagerViewModel>(Assert.IsType<LocationsView>(page.Content).DataContext);
+
+        await manager.DeleteLocationCommand.ExecuteAsync(
+            manager.Locations.Single(location => location.Id == garage.Id));
+
+        Assert.Single(dialogs.Questions);
+        Assert.Empty(manager.Locations);
+
+        // The options page stages edits in a draft: the catalog keeps the location until Accept + Commit.
+        Assert.Equal(garage.Id, Assert.Single(stack.Api.GetLocations()).Id);
+        Assert.True((await page.AcceptAsync()).Success);
+        Assert.Null(Assert.IsType<LocationsView>(page.Content).CommitPreparedSettings());
+        Assert.Empty(stack.Api.GetLocations());
+    }
+
+    [Fact]
     public void ManagerReportsCatalogUnavailableWithoutAnOpenCatalog()
     {
         var state = new OpenCatalogState();
@@ -474,6 +573,19 @@ public sealed class LocationsPluginTests
             Size = 0,
             Properties = new PropertiesCollection()
         };
+
+    private sealed class RecordingDialogApi(QuestionResult answer) : IHostDialogApi
+    {
+        public List<QuestionRequest> Questions { get; } = new();
+
+        public Task<QuestionResult> AskAsync(QuestionRequest request)
+        {
+            Questions.Add(request);
+            return Task.FromResult(answer);
+        }
+
+        public Task ShowAsync(HostWindowRequest request) => Task.CompletedTask;
+    }
 
     private sealed class Stack : IDisposable
     {

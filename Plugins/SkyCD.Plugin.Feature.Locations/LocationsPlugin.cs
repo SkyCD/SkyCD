@@ -8,6 +8,7 @@ using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Catalog.Locations;
 using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Localization;
 using SkyCD.Plugin.Feature.Locations.Configuration;
 using SkyCD.Plugin.Feature.Locations.Models;
@@ -23,12 +24,13 @@ namespace SkyCD.Plugin.Feature.Locations;
 /// lives in the host's Options dialog as a contributed page rather than a floating window.
 /// </summary>
 public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, ICatalogFeaturePluginCapability,
-    IPluginConfigurationCapability, ILocalizationPluginCapability
+    IPluginConfigurationCapability, ILocalizationPluginCapability, IHostDialogConsumer
 {
     private const string OptionsPageId = "locations";
     private const string ColumnKey = "location";
 
     private ILocationApi? locationApi;
+    private IHostDialogApi? dialogApi;
 
     /// <inheritdoc />
     public event EventHandler? DataChanged;
@@ -45,6 +47,10 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
         locationApi = api;
         api.Changed += OnLocationsChanged;
     }
+
+    /// <inheritdoc />
+    public void InitializeDialogApi(IHostDialogApi api) =>
+        dialogApi = api ?? throw new ArgumentNullException(nameof(api));
 
     /// <inheritdoc />
     public IReadOnlyList<PluginConfigurationDescriptor> Configurations =>
@@ -74,7 +80,7 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
         var api = locationApi
             ?? throw new InvalidOperationException("The locations page requires the host location API.");
         var draft = new LocationOptionsDraft(api);
-        var viewModel = new LocationsManagerViewModel(draft);
+        var viewModel = new LocationsManagerViewModel(draft, null, dialogApi);
         var view = new LocationsView { DataContext = viewModel, ApplyLocationEdits = draft.Apply };
         return Task.FromResult(new PluginConfigurationPage(
             () => view,
@@ -165,6 +171,9 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
         ["ui.UsageColumn"] = "Usage",
         ["ui.AddLocationTooltip"] = "Add location",
         ["ui.DeleteLocationTooltip"] = "Delete location",
+        ["ui.DeleteLocationTitle"] = "Delete location",
+        ["ui.DeleteLocationConfirm"] = "Delete location “{0}”?",
+        ["ui.DeleteLocationInUseConfirm"] = "Location “{0}” is assigned to {1} item(s). Delete it and clear those assignments?",
         ["ui.LocationNameRequired"] = "Enter a location name.",
         ["ui.LocationSaveFailed"] = "Could not save the location changes.",
         ["ui.LocationNameDuplicate"] = "Another location already uses the name \"{0}\".",
@@ -208,6 +217,9 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
         ["ui.UsageColumn"] = "Naudojimas",
         ["ui.AddLocationTooltip"] = "Pridėti vietą",
         ["ui.DeleteLocationTooltip"] = "Pašalinti vietą",
+        ["ui.DeleteLocationTitle"] = "Pašalinti vietą",
+        ["ui.DeleteLocationConfirm"] = "Pašalinti vietą „{0}“?",
+        ["ui.DeleteLocationInUseConfirm"] = "Vieta „{0}“ priskirta {1} elementams. Pašalinti ją ir išvalyti priskyrimus?",
         ["ui.LocationNameRequired"] = "Įveskite vietos pavadinimą.",
         ["ui.LocationSaveFailed"] = "Nepavyko išsaugoti vietų pakeitimų.",
         ["ui.LocationNameDuplicate"] = "Kita vieta jau naudoja pavadinimą „{0}“.",

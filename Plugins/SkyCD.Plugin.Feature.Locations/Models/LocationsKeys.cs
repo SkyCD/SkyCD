@@ -14,6 +14,9 @@ public static class LocationsKeys
     public const string UsageColumn = Prefix + "UsageColumn";
     public const string AddLocationTooltip = Prefix + "AddLocationTooltip";
     public const string DeleteLocationTooltip = Prefix + "DeleteLocationTooltip";
+    public const string DeleteLocationTitle = Prefix + "DeleteLocationTitle";
+    public const string DeleteLocationConfirm = Prefix + "DeleteLocationConfirm";
+    public const string DeleteLocationInUseConfirm = Prefix + "DeleteLocationInUseConfirm";
     public const string LocationNameRequired = Prefix + "LocationNameRequired";
     public const string LocationNameDuplicate = Prefix + "LocationNameDuplicate";
     public const string LocationNotFound = Prefix + "LocationNotFound";
