@@ -158,9 +158,18 @@ jobs:
           if-no-files-found: error
           include-hidden-files: true
 
+  host-package:
+    needs: pack
+    # Companion contracts are libraries. The plugin's own release job installs the plugin.
+    if: inputs.package-id != format('{0}.Contracts', github.event.repository.name)
+    uses: ./.github/workflows/plugin-package-host.yml
+    with:
+      artifact: plugin-release-${{ inputs.package-id || github.event.repository.name }}
+
   verify:
     name: Selected package (${{ matrix.os }})
-    needs: pack
+    needs: [pack, host-package]
+    if: ${{ !cancelled() && needs.pack.result == 'success' && (needs.host-package.result == 'success' || inputs.package-id == format('{0}.Contracts', github.event.repository.name)) }}
     strategy:
       fail-fast: false
       matrix:

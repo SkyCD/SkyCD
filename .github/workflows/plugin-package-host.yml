@@ -1,0 +1,69 @@
+name: Packaged plugin host tests
+
+on:
+  workflow_call:
+    inputs:
+      artifact:
+        description: Workflow artifact containing the selected plugin package
+        type: string
+        default: ''
+      release-tag:
+        description: Published release tag to test when there is no workflow artifact
+        type: string
+        default: ''
+      package-id:
+        description: Package ID for a published release asset
+        type: string
+        default: ''
+    outputs:
+      digest:
+        description: SHA-256 digest of the package tested on the host
+        value: ${{ jobs.install.outputs.digest }}
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      digest: ${{ steps.test.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: host
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: host/global.json
+      - uses: actions/download-artifact@v8
+        if: inputs.artifact != ''
+        with:
+          name: ${{ inputs.artifact }}
+          path: packages
+      - name: Download the published package to test
+        if: inputs.artifact == ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release-tag }}
+          PACKAGE_ID: ${{ inputs.package-id }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          [[ "$PACKAGE_ID" =~ ^SkyCD\.Plugin\.[A-Za-z0-9.]+$ ]]
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern "$PACKAGE_ID.${RELEASE_TAG#v}.nupkg" --dir packages
+      - name: Install the selected plugin package in the host
+        id: test
+        shell: pwsh
+        env:
+          NuGetPackageSourceCredentials_skycd: Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic
+        run: |
+          ./host/tools/scripts/ci/test-plugin-package-install.ps1 -PackageDirectory packages
+          $digest = (Get-FileHash (Get-Item packages/*.nupkg).FullName).Hash.ToLowerInvariant()
+          "digest=$digest" >> $env:GITHUB_OUTPUT

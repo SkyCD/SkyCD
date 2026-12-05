@@ -1,7 +1,8 @@
 # Shared standalone plugin release workflow
 
 `.github/workflows/plugin-release.yml` validates and publishes standard `dotnet pack`
-packages. MotionDetector’s native aggregation uses its own pipeline.
+packages. Every plugin package goes through the reusable `plugin-package-host.yml`
+gate. MotionDetector calls the same gate after its native aggregation and for manual mirrors.
 
 ## Validation and publication
 
@@ -13,9 +14,13 @@ The dependency chain is:
    host integration tests before packing.
 2. Pack on Linux. For release requests, require the exact tag commit to be on `origin/main`
    and require `v<PackageVersion>` to match the tag. Reuse an existing release asset when present.
-3. Check the selected package's identity, integrity and marketplace size limits on all three
+3. Install the exact selected package using the SkyCD host installer at the reusable
+   workflow revision. The test uses an in-memory feed, so an initial package can be checked
+   before it exists on GitHub Packages. Companion contracts are libraries and follow
+   the package integrity checks without a plugin installation.
+4. Check the selected package's identity, integrity and marketplace size limits on all three
    operating systems, then run the repository's optional native/package validator.
-4. Publish only after every preceding job succeeds and publication is explicitly enabled.
+5. Publish only after every preceding job succeeds and publication is explicitly enabled.
 
 `publish` defaults to `false`. Even with `publish: true`, publication is restricted to tag
 pushes or a manual dispatch with an explicit `version`. PRs, merge groups, workflow-run

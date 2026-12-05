@@ -6,6 +6,9 @@ on:
     paths:
       - '.github/workflows/plugin-release*.yml'
       - '.github/workflows/plugin-host-tests.yml'
+      - '.github/workflows/plugin-package-host.yml'
+      - 'tools/scripts/ci/test-plugin-package-install.ps1'
+      - 'tests/SkyCD.Plugin.Runtime.Tests/Installation/StandalonePackageTests.cs'
       - 'Directory.Build.targets'
       - 'tests/StandalonePluginReference.targets'
       - 'tools/scripts/ci/test-standalone-plugin.ps1'
@@ -17,6 +20,9 @@ on:
     paths:
       - '.github/workflows/plugin-release*.yml'
       - '.github/workflows/plugin-host-tests.yml'
+      - '.github/workflows/plugin-package-host.yml'
+      - 'tools/scripts/ci/test-plugin-package-install.ps1'
+      - 'tests/SkyCD.Plugin.Runtime.Tests/Installation/StandalonePackageTests.cs'
       - 'Directory.Build.targets'
       - 'tests/StandalonePluginReference.targets'
       - 'tools/scripts/ci/test-standalone-plugin.ps1'
