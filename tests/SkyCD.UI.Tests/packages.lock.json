@@ -51,13 +51,13 @@
         "type": "Direct",
         "requested": "[0.2.0, 0.2.0]",
         "resolved": "0.2.0",
-        "contentHash": "HdaznhD2YDWv3KF0W7EJmMd7bHp3nFe4v/B2KTPl634trRDuFu1sfsDHqBWokYAHNpy9V+k1arYdmzLr7CDMzA=="
+        "contentHash": "g1gypmmUP60GHNJoTm89or4OMbbGbEzSYusXPJr3+VVUuJp5rYq1AhV+p1/aEx0Z5ECdiefKo6GwP0wwcbvrqw=="
       },
       "SkyCD.Plugin.Feature.Translation.Contracts": {
         "type": "Direct",
         "requested": "[0.2.0, 0.2.0]",
         "resolved": "0.2.0",
-        "contentHash": "pijZvVV86Otv4LCLVdv/bKq4gSgipKZRWSIbID0E2MHOL8YtE/jkEi541wuA3tMDz5DmZgY1Gj8+jPOx7lFs+w=="
+        "contentHash": "Li+3w5IKjYFbmQjKTJQhoJokHn72Rz0d34it0JydUZfbxA4flk29b972CyNEOd/46K04SL/R5xxpFF8FtHFzOg=="
       },
       "SkyCD.Plugin.Metadata.Audio": {
         "type": "Direct",
