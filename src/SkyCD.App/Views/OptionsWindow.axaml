@@ -1824,8 +1824,6 @@
                                       HorizontalScrollBarVisibility="Disabled">
                             <StackPanel Spacing="{DynamicResource SkySpaceSm}">
                                 <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.ScanSettings}}" FontWeight="SemiBold" />
-                                <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.IncludeExtendedInfo}}"
-                                          IsChecked="{Binding IncludeExtendedInfo}" />
                                 <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.ShowScanErrorsAfterScan}}"
                                           IsChecked="{Binding ShowScanErrorsAfterScan}" />
                                 <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.SaveScanErrorsToComments}}"
@@ -1980,6 +1978,19 @@
                                           IsChecked="{Binding ActivateMainWindowAfterScan}" />
                                 <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.PlaySoundAfterScan}}"
                                           IsChecked="{Binding PlaySoundAfterScan}" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                    <Grid
+                          Tag="options:scan-new-item" IsVisible="{Binding ShowScanNewItemSection}"
+                          RowDefinitions="*">
+                        <ScrollViewer x:Name="ScanNewItemScrollViewer"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Spacing="{DynamicResource SkySpaceSm}">
+                                <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.ScanNewItemPage}}" FontWeight="SemiBold" />
+                                <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.IncludeMetadata}}"
+                                          IsChecked="{Binding IncludeMetadata}" />
                             </StackPanel>
                         </ScrollViewer>
                     </Grid>

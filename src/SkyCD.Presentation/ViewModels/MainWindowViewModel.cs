@@ -2652,7 +2652,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return document;
     }
 
-    public async Task<ScanPublishResult?> PublishStagedScanAsync(IStagingStore store, string sessionId, ScanPublishOptions? options = null)
+    public async Task<ScanPublishResult?> PublishStagedScanAsync(IStagingStore store, string sessionId, ScanPublishOptions? options = null,
+        bool includeMetadata = true)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
@@ -2675,7 +2676,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
             return new CatalogScanPublisher().PublishStaged(
                 store, sessionId, catalogRepository, options, undoManager?.History, enriched);
-        }, null, cancellationToken, sessionId, describeNewFiles: true);
+        }, null, cancellationToken, sessionId, describeNewFiles: true, includeMetadata: includeMetadata);
 
         UpdateUndoRedoState();
         RefreshTreeNodes();
@@ -2699,7 +2700,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         IReadOnlyList<CatalogDocument> documents,
         CancellationToken cancellationToken = default,
         IOperationProgress? progress = null,
-        ScanTraversalOptions? traversal = null)
+        ScanTraversalOptions? traversal = null,
+        bool includeMetadata = true)
     {
         ArgumentNullException.ThrowIfNull(documents);
         cancellationToken.ThrowIfCancellationRequested();
@@ -2712,7 +2714,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             PublishImportedDocuments(enriched, cancellationToken);
             return true;
-        }, progress, cancellationToken, describeNewFiles: true, traversal: traversal);
+        }, progress, cancellationToken, describeNewFiles: true, traversal: traversal, includeMetadata: includeMetadata);
         InvalidatePreviewImageCache();
     }
 
@@ -2754,7 +2756,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         string? sessionId = null,
         Func<bool>? canPublish = null,
         bool describeNewFiles = false,
-        ScanTraversalOptions? traversal = null)
+        ScanTraversalOptions? traversal = null,
+        bool includeMetadata = true)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, metadataLifetime.Token);
         var token = linked.Token;
@@ -2771,7 +2774,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 var preparedIds = prepared.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
                 var catalog = existing.Where(entry => !preparedIds.Contains(entry.Id)).Concat(prepared).ToArray();
                 var workItems = new ConcurrentDictionary<string, IReadOnlyList<IndexedCatalogMember>>(StringComparer.Ordinal);
-                var batchId = await StageMetadataAsync(prepared, catalog, progress, token, sessionId, traversal, workItems);
+                var batchId = await StageMetadataAsync(prepared, catalog, progress, token, sessionId, traversal, workItems, includeMetadata);
                 try
                 {
                     token.ThrowIfCancellationRequested();
@@ -2889,10 +2892,21 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         CancellationToken cancellationToken,
         string? sessionId,
         ScanTraversalOptions? traversal,
-        ConcurrentDictionary<string, IReadOnlyList<IndexedCatalogMember>> workItems)
+        ConcurrentDictionary<string, IReadOnlyList<IndexedCatalogMember>> workItems,
+        bool includeMetadata = true)
     {
         var service = mediaMetadataService;
         var audioCdService = audioCdMetadataService is { CanCollect: true } ? audioCdMetadataService : null;
+
+        if (!includeMetadata)
+        {
+            if (service?.CanCollect == true || audioCdService is not null)
+            {
+                progress?.ReportWarning(LocalizationService.Current.Get(UiKeys.ScanMetadataSkippedWarning));
+            }
+
+            return null;
+        }
 
         var byId = catalog.ToDictionary(entry => entry.Id, StringComparer.Ordinal);
         IReadOnlyList<CatalogDocument> files = service is null
