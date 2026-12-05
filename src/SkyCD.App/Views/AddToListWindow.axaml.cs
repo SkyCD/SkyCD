@@ -45,6 +45,23 @@ public partial class AddToListWindow : Window
         DataContextChanged += OnDataContextChanged;
         Opened += OnOpened;
         Closed += OnClosed;
+        SourceFieldsScrollViewer.PropertyChanged += OnSourceFieldsScrollViewerPropertyChanged;
+        UpdateSourceFormScrollGutter();
+    }
+
+    private void OnSourceFieldsScrollViewerPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == ScrollViewer.ExtentProperty || e.Property == ScrollViewer.ViewportProperty)
+        {
+            UpdateSourceFormScrollGutter();
+        }
+    }
+
+    private void UpdateSourceFormScrollGutter()
+    {
+        var scrollBarShown = SourceFieldsScrollViewer.Extent.Height >
+                             SourceFieldsScrollViewer.Viewport.Height + 0.5;
+        SourceFormGrid.Classes.Set("scroll-gutter", scrollBarShown);
     }
 
     private void OnValidationFieldLostFocus(object? sender, RoutedEventArgs e)
