@@ -40,7 +40,7 @@ public sealed class CapabilityProvisioningLoadingTests : IDisposable
     public void InstalledProvider_IsInjectedReinjectedAndDroppedAtRuntime()
     {
         var root = workspace.CreateDirectory("plugins");
-        var providerDirectory = CopyPlugin(root, "provider", "ProvisioningProvider.dll");
+        CopyPlugin(root, "provider", "ProvisioningProvider.dll");
         CopyPlugin(root, "consumer", "ProvisioningConsumer.dll");
         var manager = CreateManager();
         manager.SavePluginEnabledStates([(ConsumerId, true)]);
@@ -64,10 +64,12 @@ public sealed class CapabilityProvisioningLoadingTests : IDisposable
         Assert.DoesNotContain(manager.Plugins, plugin => plugin.Id == ConsumerId);
         Assert.Same(secondProviderCapability, Injected(secondConsumerCapability));
 
-        // Removing the provider keeps the consumer installed but inactive.
+        // Removing the provider keeps the consumer installed but inactive. Windows keeps the loaded
+        // provider assembly locked, so the removal is simulated by discovering a root without it.
+        var withoutProvider = workspace.CreateDirectory("consumer-only");
+        CopyPlugin(withoutProvider, "consumer", "ProvisioningConsumer.dll");
         manager.SavePluginEnabledStates([(ProviderId, true)]);
-        Directory.Delete(providerDirectory, recursive: true);
-        manager.Discover(root, HostVersion);
+        manager.Discover(withoutProvider, HostVersion);
         Assert.DoesNotContain(manager.Plugins, plugin => plugin.Id == ConsumerId);
         Assert.Contains(manager.AvailablePlugins, plugin => plugin.Id == ConsumerId);
     }
