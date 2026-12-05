@@ -102,6 +102,12 @@ public sealed class OptionsPluginRefreshIntegrationTests
         var empty = Directory.CreateDirectory(Path.Combine(sandbox.Root, "reset-empty")).FullName;
         services.Resolve<PluginManager>().Discover(empty, services.Resolve<HostVersionProvider>().Current);
         ServiceProvider.ReregisterPluginsService();
+        // Discovery loaded the plug-in into a collectible context. Force that context to unload here rather
+        // than on a deferred finalizer: the headless session shares one render loop across every test, and a
+        // later background unload destabilizes it, faulting an unrelated test's isolated-app setup.
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
         Dispatcher.UIThread.RunJobs();
     }
 
