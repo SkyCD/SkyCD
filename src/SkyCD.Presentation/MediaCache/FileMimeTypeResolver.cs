@@ -125,6 +125,11 @@ public static class FileMimeTypeResolver
         [".azw3"] = "application/vnd.amazon.ebook",
         [".fb2"] = "application/x-fictionbook+xml",
 
+        // Comics.
+        [".cbz"] = "application/vnd.comicbook+zip",
+        [".cbr"] = "application/vnd.comicbook-rar",
+        [".cb7"] = "application/vnd.comicbook",
+
         // Fonts.
         [".ttf"] = "font/ttf",
         [".otf"] = "font/otf",
