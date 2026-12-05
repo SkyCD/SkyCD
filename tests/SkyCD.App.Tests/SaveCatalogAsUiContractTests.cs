@@ -1,5 +1,9 @@
 using System;
 using System.IO;
+using SkyCD.App.Views;
+using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Capabilities.Ui;
+using SkyCD.UI.Localization;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -21,6 +25,24 @@ public class SaveCatalogAsUiContractTests
             CountOccurrences(
                 codeBehind,
                 "subscribedViewModel.SaveCatalogAsRequested -= OnSaveCatalogAsRequested;"));
+    }
+
+    [Fact]
+    public void SaveAsPresentsCompatibilityAdvisoriesAsWarnings()
+    {
+        const string format = "Fixture format";
+        var localization = LocalizationService.Current;
+        var request = MainWindow.BuildSaveDataLossQuestion(new CatalogSavePreview(format,
+        [
+            new(FileFormatDataLossCategories.Entries, "propertyNameOlderReaderCompatibility", 2),
+            new(FileFormatDataLossCategories.Entries, "propertyNameOlderReaderCompatibilityUnchecked", 3)
+        ]));
+
+        Assert.Equal(localization.Get(UiKeys.SaveWarningTitle), request.Title);
+        Assert.Equal(localization.Format(UiKeys.FormatWarningIntro, format), request.Question);
+        Assert.Equal(QuestionButtons.SaveAnywayCancel, request.Buttons);
+        Assert.NotNull(request.Details);
+        Assert.Equal(2, request.Details.Count);
     }
 
     private static int CountOccurrences(string text, string needle)

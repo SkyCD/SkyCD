@@ -37,126 +37,11 @@
           "Microsoft.TestPlatform.TestHost": "18.11.0"
         }
       },
-      "SkyCD.Plugin.Feature.Split": {
-        "type": "Direct",
-        "requested": "[0.1.0, 0.1.0]",
-        "resolved": "0.1.0",
-        "contentHash": "LjJGAuetoZ8KT2yAo2sTycL27yZ+bQ9if6aq//dqScvn7Ad5VW6cuo6zCvXg5eI7yAFe9ezrleo9r17G8cqfng==",
-        "dependencies": {
-          "Avalonia": "12.1.6",
-          "CommunityToolkit.Mvvm": "8.4.2"
-        }
-      },
-      "SkyCD.Plugin.Feature.Translation": {
-        "type": "Direct",
-        "requested": "[0.2.0, 0.2.0]",
-        "resolved": "0.2.0",
-        "contentHash": "g1gypmmUP60GHNJoTm89or4OMbbGbEzSYusXPJr3+VVUuJp5rYq1AhV+p1/aEx0Z5ECdiefKo6GwP0wwcbvrqw=="
-      },
       "SkyCD.Plugin.Feature.Translation.Contracts": {
         "type": "Direct",
         "requested": "[0.2.0, 0.2.0]",
         "resolved": "0.2.0",
         "contentHash": "Li+3w5IKjYFbmQjKTJQhoJokHn72Rz0d34it0JydUZfbxA4flk29b972CyNEOd/46K04SL/R5xxpFF8FtHFzOg=="
-      },
-      "SkyCD.Plugin.Metadata.Audio": {
-        "type": "Direct",
-        "requested": "[0.1.0, 0.1.0]",
-        "resolved": "0.1.0",
-        "contentHash": "81QCqWf9o42RC5KSbl2mODEBOKxJslHTrEC4C51sI+mO1tijTenynQBhufI7Cwf5N8X3SeDFB7sc+NIOIMqLvA==",
-        "dependencies": {
-          "Avalonia": "12.1.6",
-          "Avalonia.Desktop": "12.1.6",
-          "SkiaSharp": "3.119.4",
-          "SkiaSharp.NativeAssets.Linux": "3.119.4",
-          "SkiaSharp.NativeAssets.Win32": "3.119.4",
-          "SkiaSharp.NativeAssets.macOS": "3.119.4",
-          "SkyCD.SDK": "[3.0.0-alpha.2]",
-          "TagLibSharp": "2.3.0"
-        }
-      },
-      "SkyCD.Plugin.Metadata.EBook": {
-        "type": "Direct",
-        "requested": "[0.1.0, 0.1.0]",
-        "resolved": "0.1.0",
-        "contentHash": "/jetcjTFtvcks86Nr8GhMvBeqQShQUkS7e66JL5Amhxpi/itNAdUAn9Q3CGwy/uoCBPqglsbPd25ScXLYGcYiw==",
-        "dependencies": {
-          "Avalonia": "12.1.6",
-          "Avalonia.Desktop": "12.1.6",
-          "SkiaSharp": "3.119.4",
-          "SkiaSharp.NativeAssets.Linux": "3.119.4",
-          "SkiaSharp.NativeAssets.Win32": "3.119.4",
-          "SkiaSharp.NativeAssets.macOS": "3.119.4",
-          "SkyCD.SDK": "[3.0.0-alpha.2]"
-        }
-      },
-      "SkyCD.Plugin.Metadata.EComic": {
-        "type": "Direct",
-        "requested": "[0.1.0, 0.1.0]",
-        "resolved": "0.1.0",
-        "contentHash": "RV8XTYoJ3+eD4pX10kqv9jZjWCKL7pW540XufxiKEmr8C7fPADCUYhkUKQdVzIHVWXyviXlJjOTJVsTidDBwPQ==",
-        "dependencies": {
-          "Avalonia": "12.1.6",
-          "Avalonia.Desktop": "12.1.6",
-          "SharpCompress": "0.50.8",
-          "SkiaSharp": "3.119.4",
-          "SkiaSharp.NativeAssets.Linux": "3.119.4",
-          "SkiaSharp.NativeAssets.Win32": "3.119.4",
-          "SkiaSharp.NativeAssets.macOS": "3.119.4",
-          "SkyCD.SDK": "[3.0.0-alpha.2]"
-        }
-      },
-      "SkyCD.Plugin.Metadata.Fonts": {
-        "type": "Direct",
-        "requested": "[0.1.0, 0.1.0]",
-        "resolved": "0.1.0",
-        "contentHash": "gzC9UOvITAmwHV/Vp5l5HOot7hrbleib59hUHN1SJHfP/YUozmlhD7z2Ft4fkBBFsSseprGmXxv1bL5GtPWDAQ==",
-        "dependencies": {
-          "Avalonia": "12.1.6",
-          "Avalonia.Desktop": "12.1.6",
-          "SkiaSharp": "3.119.4",
-          "SkiaSharp.NativeAssets.Linux": "3.119.4",
-          "SkiaSharp.NativeAssets.Win32": "3.119.4",
-          "SkiaSharp.NativeAssets.macOS": "3.119.4",
-          "SkyCD.SDK": "[3.0.0-alpha.2]"
-        }
-      },
-      "SkyCD.Plugin.Metadata.MusicBrainz": {
-        "type": "Direct",
-        "requested": "[0.1.1, 0.1.1]",
-        "resolved": "0.1.1",
-        "contentHash": "hfFBLAJbMdkEPvOMKZnPnVEihDWR75zjRBR/TJBasievEUUqnWEOg3t6tYVPJZr1T0c+ip+yZzZpmvCK7gMimg==",
-        "dependencies": {
-          "Avalonia": "12.1.6"
-        }
-      },
-      "SkyCD.Plugin.Metadata.OpenLibrary": {
-        "type": "Direct",
-        "requested": "[0.1.1, 0.1.1]",
-        "resolved": "0.1.1",
-        "contentHash": "t/UFTCKGESm4ms6oSiO/hMR5zq8AtwOl3j7ImAL1SaUE9mijf5n4BJOSJVV0oX2Hl1cwkn72JSjSGoQgr9uCtA==",
-        "dependencies": {
-          "Avalonia": "12.1.6"
-        }
-      },
-      "SkyCD.Plugin.Metadata.OpenSubtitles": {
-        "type": "Direct",
-        "requested": "[0.1.1, 0.1.1]",
-        "resolved": "0.1.1",
-        "contentHash": "K3AZIQZYjkK+BlQTOomJ6PQGOFRVCNhr5R4sf4GFJkFH3MHZJRmtbpZ606rm6Yz8+sGIePnP9E++wVCKXRlK5A==",
-        "dependencies": {
-          "Avalonia": "12.1.6"
-        }
-      },
-      "SkyCD.Plugin.Sample.Config": {
-        "type": "Direct",
-        "requested": "[1.0.0, 1.0.0]",
-        "resolved": "1.0.0",
-        "contentHash": "ytCVvpkkLMQ1LzO+Sxj67nU/7cLu/Nl1Mx9Ax8T9/xrDxAQ/vtWmWOqbFIvXCCyv5eEFyTptlrL2bDrPZnJcDA==",
-        "dependencies": {
-          "Avalonia": "12.1.6",
-          "Avalonia.Desktop": "12.1.6"
-        }
       },
       "SkyCD.SDK": {
         "type": "Direct",
@@ -1348,11 +1233,6 @@
         "resolved": "2.1.0",
         "contentHash": "rmQcrFXgcrqT9M6+xdxAK/JWx1vFuCRT8fTdce4ALdze2/8N5yMRW9Vmkresw+JpL+JC8zuC1HfDkrfVgBUIqA=="
       },
-      "SharpCompress": {
-        "type": "Transitive",
-        "resolved": "0.50.8",
-        "contentHash": "Loy3gexDEO3smsiokv3553wNDAhWfa6y4f2B8q6Bstc9Xdnmw9nbZtOrlw6YvSbJy6O2yyMgWFINgCazRPZejA=="
-      },
       "ShimSkiaSharp": {
         "type": "Transitive",
         "resolved": "5.1.1",
@@ -1564,11 +1444,6 @@
           "System.IO.Pipelines": "11.0.0",
           "System.Text.Encodings.Web": "11.0.0"
         }
-      },
-      "TagLibSharp": {
-        "type": "Transitive",
-        "resolved": "2.3.0",
-        "contentHash": "Qo4z6ZjnIfbR3Us1Za5M2vQ97OWZPmODvVmepxZ8XW0UIVLGdO2T63/N3b23kCcyiwuIe0TQvMEQG8wUCCD1mA=="
       },
       "Tmds.DBus.Generator": {
         "type": "Transitive",
@@ -1925,6 +1800,13 @@
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )",
           "SkyCD.Plugin.Filter.AiContent.Contracts": "[1.0.0, )",
+          "SkyCD.SDK": "[3.0.0-alpha.20, 3.0.0-alpha.20]"
+        }
+      },
+      "skycd.plugin.host.settingsfixture": {
+        "type": "Project",
+        "dependencies": {
+          "Avalonia": "[12.1.6, )",
           "SkyCD.SDK": "[3.0.0-alpha.20, 3.0.0-alpha.20]"
         }
       },

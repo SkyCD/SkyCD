@@ -5,6 +5,9 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '.github/workflows/plugin-release*.yml'
+      - '.github/workflows/plugin-package-host.yml'
+      - 'tools/scripts/ci/test-plugin-package-install.ps1'
+      - 'tests/SkyCD.Plugin.Runtime.Tests/Installation/StandalonePackageTests.cs'
       - 'tools/SkyCD.Plugin.Release/**'
       - 'Plugins/Shared/Installation/PackageEntryPath.cs'
       - 'tests/SkyCD.Plugin.Release.Tests/**'
@@ -12,6 +15,9 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/plugin-release*.yml'
+      - '.github/workflows/plugin-package-host.yml'
+      - 'tools/scripts/ci/test-plugin-package-install.ps1'
+      - 'tests/SkyCD.Plugin.Runtime.Tests/Installation/StandalonePackageTests.cs'
       - 'tools/SkyCD.Plugin.Release/**'
       - 'Plugins/Shared/Installation/PackageEntryPath.cs'
       - 'tests/SkyCD.Plugin.Release.Tests/**'
@@ -19,6 +25,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   test:
@@ -35,3 +42,18 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet test tests/SkyCD.Plugin.Release.Tests --configuration Release -p:RestoreLockedMode=true
+
+  package-install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Test release package installation against the host
+        env:
+          NuGetPackageSourceCredentials_skycd: Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic
+        run: dotnet test tests/SkyCD.Plugin.Runtime.Tests --configuration Release --filter FullyQualifiedName~StandalonePackageTests

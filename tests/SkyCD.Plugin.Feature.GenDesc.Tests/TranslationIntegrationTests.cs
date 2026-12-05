@@ -2,10 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Net;
-using System.Net.Http;
 using System.Reflection;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using CommandDotNet;
@@ -13,7 +10,6 @@ using DryIoc;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Couchbase;
 using SkyCD.Core.DependencyInjection.Registrators;
-using SkyCD.Plugin.Feature.Translation;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
@@ -37,9 +33,7 @@ public sealed class TranslationIntegrationTests
         var manager = new PluginManager(NullLogger<PluginManager>.Instance,
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
             new RepositoryManager(database).For<PluginDocument>());
-        using var client = new HttpClient(new TranslationHandler());
-        var provider = new TranslationPlugin(client);
-        provider.ApplySettings(new Dictionary<string, string?> { ["google.apiKey"] = "test-key" });
+        var provider = new FixtureTranslator();
         var consumer = new TranslationConsumer();
         var hookOnly = new TranslationConsumer();
         var discovery = new PluginDiscovery(
@@ -103,14 +97,27 @@ public sealed class TranslationIntegrationTests
         manager.Discover(pluginRoot, new Version(3, 0, 0));
         Assert.DoesNotContain(manager.Plugins, plugin => plugin.Id == "skycd.ai-gendesc");
 
-        CopyPlugin(typeof(TranslationPlugin), "Translation");
-        manager.Discover(pluginRoot, new Version(3, 0, 0));
+        var packagedGenerator = Assert.Single(manager.AvailablePlugins, plugin => plugin.Id == "skycd.ai-gendesc");
+        var discovery = new PluginDiscovery(
+        [
+            packagedGenerator,
+            new DiscoveredPlugin
+            {
+                Id = ITranslator.ProviderId,
+                Name = "Fixture translator",
+                Version = new Version(1, 0),
+                MinHostVersion = new Version(3, 0),
+                FileName = "fixture.translation.dll",
+                Capabilities = [new FixtureTranslator()]
+            }
+        ], []);
+        manager.ApplyDiscovery(discovery);
         manager.SavePluginEnabledStates([(ITranslator.ProviderId, false)]);
-        manager.Discover(pluginRoot, new Version(3, 0, 0));
+        manager.ApplyDiscovery(discovery);
         Assert.DoesNotContain(manager.Plugins, plugin => plugin.Id == "skycd.ai-gendesc");
 
         manager.SavePluginEnabledStates([(ITranslator.ProviderId, true)]);
-        manager.Discover(pluginRoot, new Version(3, 0, 0));
+        manager.ApplyDiscovery(discovery);
         var provider = Assert.Single(manager.Plugins, plugin => plugin.Id == ITranslator.ProviderId);
         Assert.Single(provider.Capabilities.OfType<ITranslator>());
         var generator = Assert.Single(manager.Plugins, plugin => plugin.Id == "skycd.ai-gendesc");
@@ -136,22 +143,14 @@ public sealed class TranslationIntegrationTests
         public void InitializeTranslation(ITranslator translator) => Translator = translator;
     }
 
-    private sealed class TranslationHandler : HttpMessageHandler
+    private sealed class FixtureTranslator : ITranslator
     {
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
+        public Task<IReadOnlyList<string>> TranslateAsync(IReadOnlyList<string> values, string language,
             CancellationToken cancellationToken)
         {
-            Assert.Equal(HttpMethod.Post, request.Method);
-            Assert.Equal("https://translation.googleapis.com/language/translate/v2", request.RequestUri!.AbsoluteUri);
-            using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
-            var root = body.RootElement;
-            Assert.Equal("test-key", Assert.Single(request.Headers.GetValues("x-goog-api-key")));
-            Assert.Equal("lt", root.GetProperty("target").GetString());
-            Assert.Equal("Story", root.GetProperty("q")[0].GetString());
-            return new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent("""{"data":{"translations":[{"translatedText":"Istorija"}]}}""")
-            };
+            Assert.Equal(["Story"], values);
+            Assert.Equal("lt", language);
+            return Task.FromResult<IReadOnlyList<string>>(["Istorija"]);
         }
     }
 }

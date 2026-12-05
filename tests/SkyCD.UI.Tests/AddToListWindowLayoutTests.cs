@@ -786,43 +786,34 @@ public sealed class AddToListWindowLayoutTests
     [AvaloniaFact]
     public void SelectingProtocolAddsTheFieldsFromItsConnector()
     {
-        var customUi = new CustomConnectionUi();
+        var firstUi = new CustomConnectionUi("FTP");
+        var secondUi = new CustomConnectionUi("WEBDAV");
         var registry = new RemoteCatalogProviderRegistry([
             RemoteCatalogProviderRegistry.Default.Get("ftp"),
-            RemoteCatalogProviderRegistry.Default.Get("sftp"),
             RemoteCatalogProviderRegistry.Default.Get("webdav"),
-        ], [new SkyCD.Plugin.InternetSource.Ftp.FtpInternetSource(), customUi]);
+        ], [firstUi, secondUi]);
         using var fixture = ShowWindow(AddToListSourceMode.Internet, internetProviders: registry);
         var form = fixture.Root.GetVisualDescendants().OfType<RemoteConnectionForm>().Single();
-        var host = form.FindControl<ContentControl>("ProtocolFields")!;
+        var fields = form.FindControl<ContentControl>("ProtocolFields")!;
         var actions = form.FindControl<ContentControl>("ProtocolActions")!;
 
-        fixture.ViewModel.InternetProtocol = "ftp";
-        var ftpFields = Assert.IsType<SkyCD.Plugin.InternetSource.Ftp.Views.FtpConnectionFields>(host.Content);
-        Assert.IsType<RemoteConnectionCheck>(actions.Content);
-        var tls = ftpFields.GetLogicalDescendants().OfType<ComboBox>().Single();
-        tls.SelectedIndex = (int)RemoteTlsMode.Implicit;
-        Assert.Equal(RemoteTlsMode.Implicit, fixture.ViewModel.InternetCredentials.TlsMode);
+        SelectAndAssert("ftp", firstUi);
+        SelectAndAssert("webdav", secondUi);
+        SelectAndAssert("ftp", firstUi);
 
-        fixture.ViewModel.InternetProtocol = "webdav";
-        Assert.Same(customUi.Form, host.Content);
-        Assert.Same(customUi.Actions, actions.Content);
-        Assert.Equal("webdav", customUi.Form.DataContext);
-        Assert.Same(form, fixture.Root.GetVisualDescendants().OfType<RemoteConnectionForm>().Single());
-
-        fixture.ViewModel.InternetProtocol = "ftp";
-        Assert.IsType<SkyCD.Plugin.InternetSource.Ftp.Views.FtpConnectionFields>(host.Content);
-        Assert.NotSame(customUi.Form, host.Content);
-        Assert.IsType<RemoteConnectionCheck>(actions.Content);
-
-        fixture.ViewModel.InternetProtocol = "sftp";
-        Assert.IsType<SkyCD.Plugin.InternetSource.Ftp.Views.SftpHostKeyFields>(host.Content);
-        Assert.IsType<RemoteConnectionCheck>(actions.Content);
+        void SelectAndAssert(string scheme, CustomConnectionUi provider)
+        {
+            fixture.ViewModel.InternetProtocol = scheme;
+            Assert.Same(provider.Form, fields.Content);
+            Assert.Same(provider.Actions, actions.Content);
+            Assert.Equal(scheme, provider.Form.DataContext);
+            Assert.Same(form, fixture.Root.GetVisualDescendants().OfType<RemoteConnectionForm>().Single());
+        }
     }
 
-    private sealed class CustomConnectionUi : IRemoteConnectionUiCapability
+    private sealed class CustomConnectionUi(string scheme) : IRemoteConnectionUiCapability
     {
-        public IReadOnlyCollection<string> Schemes { get; } = ["WEBDAV"];
+        public IReadOnlyCollection<string> Schemes { get; } = [scheme];
         public TextBlock Form { get; } = new() { Text = "Custom connection settings" };
         public Button Actions { get; } = new() { Content = "Connector action" };
 

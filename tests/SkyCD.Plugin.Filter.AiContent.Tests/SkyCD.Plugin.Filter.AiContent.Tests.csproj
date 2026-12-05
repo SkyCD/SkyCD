@@ -15,5 +15,4 @@
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Filter.AiContent\SkyCD.Plugin.Filter.AiContent.csproj"/>
     </ItemGroup>
-    <Import Project="../StandalonePluginReference.targets"/>
 </Project>

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using SkyCD.Presentation.Operations;
-using SkyCD.Plugin.InternetSource.Ftp.Sources;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using Xunit;
@@ -16,13 +15,13 @@ namespace SkyCD.App.Tests;
 /// skipped, transient disconnects are retried with a reconnect, per-item failures never abort
 /// the scan, and the discovered / skipped / failed counters stay accurate.
 /// </summary>
-public sealed class FtpTraversalResilienceTests
+public sealed class RemoteTraversalResilienceTests
 {
     // ------------------------------------------------------------------ helpers
 
     private static RemoteScanOptions Options(ScanTraversalOptions? traversal = null) =>
         new(
-            "ftp://localhost/",
+            "fixture://localhost/",
             "user",
             "pass",
             anonymous: false,
@@ -43,11 +42,11 @@ public sealed class FtpTraversalResilienceTests
     // ------------------------------------------------------------------ fakes
 
     /// <summary>Serves a fixed tree of remote entries; each path may throw on demand.</summary>
-    private sealed class FakeFtpSession : IRemoteCatalogSession
+    private sealed class FakeRemoteSession : IRemoteCatalogSession
     {
         private readonly Dictionary<string, Func<IReadOnlyList<RemoteEntry>>> listings;
 
-        public FakeFtpSession(Dictionary<string, Func<IReadOnlyList<RemoteEntry>>> listings) =>
+        public FakeRemoteSession(Dictionary<string, Func<IReadOnlyList<RemoteEntry>>> listings) =>
             this.listings = listings;
 
         public Dictionary<string, int> ListDirectoryCalls { get; } = new(StringComparer.Ordinal);
@@ -67,22 +66,22 @@ public sealed class FtpTraversalResilienceTests
         }
     }
 
-    private sealed class FakeFtpConnector : IRemoteCatalogConnector
+    private sealed class FakeRemoteConnector : IRemoteCatalogConnector
     {
         private readonly Func<IRemoteCatalogSession> factory;
 
-        private readonly FtpCatalogConnector ftp = new();
+        public FakeRemoteConnector(Func<IRemoteCatalogSession> factory) => this.factory = factory;
 
-        public FakeFtpConnector(Func<IRemoteCatalogSession> factory) => this.factory = factory;
-
-        public string Scheme => ftp.Scheme;
-        public int DefaultPort => ftp.DefaultPort;
-        public RemoteTlsMode DefaultTlsMode => ftp.DefaultTlsMode;
-        public StringComparer PathComparer => ftp.PathComparer;
-        public string NormalizePath(string? path) => ftp.NormalizePath(path);
-        public bool CanConfirmCredentials(RemoteCredentials credentials) => ftp.CanConfirmCredentials(credentials);
-        public (string Username, string Password) ResolveCredentials(RemoteCredentials credentials) => ftp.ResolveCredentials(credentials);
-        public RemoteConnectionException ConnectionFailed(RemoteLocation location, Exception? cause = null, string? detail = null) => ftp.ConnectionFailed(location, cause, detail);
+        public string Scheme => "fixture";
+        public int DefaultPort => 1234;
+        public RemoteTlsMode DefaultTlsMode => RemoteTlsMode.Off;
+        public StringComparer PathComparer => StringComparer.Ordinal;
+        public string NormalizePath(string? path) => string.IsNullOrEmpty(path) ? "/" : path;
+        public bool CanConfirmCredentials(RemoteCredentials credentials) => true;
+        public (string Username, string Password) ResolveCredentials(RemoteCredentials credentials) =>
+            (credentials.Username ?? string.Empty, credentials.Password ?? string.Empty);
+        public RemoteConnectionException ConnectionFailed(RemoteLocation location, Exception? cause = null, string? detail = null) =>
+            new(Scheme, location.Host, cause, detail);
 
         public IRemoteCatalogSession Connect(RemoteLocation location, RemoteCredentials credentials, CancellationToken cancellationToken) =>
             factory();
@@ -137,21 +136,15 @@ public sealed class FtpTraversalResilienceTests
     public void Scan_OpensDistinctPathsForServerNamesWithSignificantSpaces()
     {
         string[] names = ["music", " music", "music "];
-        var listing = names.Select(name => new FluentFTP.FtpListItem
+        var session = new FakeRemoteSession(new Dictionary<string, Func<IReadOnlyList<RemoteEntry>>>
         {
-            Name = name,
-            FullName = "/" + name,
-            Type = FluentFTP.FtpObjectType.Directory
-        });
-        var session = new FakeFtpSession(new Dictionary<string, Func<IReadOnlyList<RemoteEntry>>>
-        {
-            ["/"] = () => FtpRemoteListingMapper.Map(listing, "/"),
+            ["/"] = () => names.Select(name => Dir(name, "/" + name, "/")).ToArray(),
             ["/music"] = () => [File("plain.txt", "/music/plain.txt", "/music")],
             ["/ music"] = () => [File("leading.txt", "/ music/leading.txt", "/ music")],
             ["/music "] = () => [File("trailing.txt", "/music /trailing.txt", "/music ")]
         });
 
-        var result = new RemoteCatalogScanner(new FakeFtpConnector(() => session)).ScanDetailed(Options());
+        var result = new RemoteCatalogScanner(new FakeRemoteConnector(() => session)).ScanDetailed(Options());
 
         Assert.Equal(0, result.Statistics.Failed);
         Assert.Equal(0, result.Statistics.Skipped);
@@ -168,7 +161,7 @@ public sealed class FtpTraversalResilienceTests
     [Fact]
     public void Scan_DirectoryCycle_IsSkippedAndTheScanStillCompletes()
     {
-        var session = new FakeFtpSession(new Dictionary<string, Func<IReadOnlyList<RemoteEntry>>>
+        var session = new FakeRemoteSession(new Dictionary<string, Func<IReadOnlyList<RemoteEntry>>>
         {
             ["/"] = () =>
             [
@@ -181,7 +174,7 @@ public sealed class FtpTraversalResilienceTests
         });
 
         var progress = new CapturingProgress();
-        var result = new RemoteCatalogScanner(new FakeFtpConnector(() => session)).ScanDetailed(Options(), progress);
+        var result = new RemoteCatalogScanner(new FakeRemoteConnector(() => session)).ScanDetailed(Options(), progress);
 
         Assert.Contains(result.Documents, document => document.Name == "root.txt");
         Assert.Contains(result.Documents, document => document.Name == "deep.txt");
@@ -193,14 +186,14 @@ public sealed class FtpTraversalResilienceTests
     [Fact]
     public void Scan_SelfReferencingDirectory_IsSkippedWithoutLooping()
     {
-        var session = new FakeFtpSession(new Dictionary<string, Func<IReadOnlyList<RemoteEntry>>>
+        var session = new FakeRemoteSession(new Dictionary<string, Func<IReadOnlyList<RemoteEntry>>>
         {
             ["/"] = () => [Dir("self", "/self", "/"), File("root.txt", "/root.txt", "/")],
             ["/self"] = () => [Dir("self", "/self", "/self")],
         });
 
         var progress = new CapturingProgress();
-        var result = new RemoteCatalogScanner(new FakeFtpConnector(() => session)).ScanDetailed(Options(), progress);
+        var result = new RemoteCatalogScanner(new FakeRemoteConnector(() => session)).ScanDetailed(Options(), progress);
 
         Assert.Contains(result.Documents, document => document.Name == "root.txt");
         Assert.Contains(progress.Skipped, path => path == "/self");
@@ -213,7 +206,7 @@ public sealed class FtpTraversalResilienceTests
     public void Scan_TransientDisconnectThenReconnect_RetriesAndSucceeds()
     {
         var attempts = 0;
-        var session = new FakeFtpSession(new Dictionary<string, Func<IReadOnlyList<RemoteEntry>>>
+        var session = new FakeRemoteSession(new Dictionary<string, Func<IReadOnlyList<RemoteEntry>>>
         {
             ["/"] = () => [Dir("data", "/data", "/"), File("readme.txt", "/readme.txt", "/")],
             ["/data"] = () =>
@@ -221,14 +214,14 @@ public sealed class FtpTraversalResilienceTests
                 attempts++;
                 if (attempts == 1)
                 {
-                    throw new RemoteConnectionException("ftp", "Connection reset by peer");
+                    throw new RemoteConnectionException("fixture", "Connection reset by peer");
                 }
 
                 return [File("report.csv", "/data/report.csv", "/data", size: 20)];
             },
         });
 
-        var result = new RemoteCatalogScanner(new FakeFtpConnector(() => session))
+        var result = new RemoteCatalogScanner(new FakeRemoteConnector(() => session))
             .ScanDetailed(Options(new ScanTraversalOptions { MaxRetries = 2, RetryDelay = TimeSpan.Zero }));
 
         Assert.Equal(2, attempts);
@@ -241,14 +234,14 @@ public sealed class FtpTraversalResilienceTests
     [Fact]
     public void Scan_ChildRetryExhausted_FailsTheItemAndContinues()
     {
-        var session = new FakeFtpSession(new Dictionary<string, Func<IReadOnlyList<RemoteEntry>>>
+        var session = new FakeRemoteSession(new Dictionary<string, Func<IReadOnlyList<RemoteEntry>>>
         {
             ["/"] = () => [Dir("flaky", "/flaky", "/"), File("ok.txt", "/ok.txt", "/")],
-            ["/flaky"] = () => throw new RemoteConnectionException("ftp", "Server closed the connection"),
+            ["/flaky"] = () => throw new RemoteConnectionException("fixture", "Server closed the connection"),
         });
 
         var progress = new CapturingProgress();
-        var result = new RemoteCatalogScanner(new FakeFtpConnector(() => session))
+        var result = new RemoteCatalogScanner(new FakeRemoteConnector(() => session))
             .ScanDetailed(Options(FastFail()), progress);
 
         Assert.Contains(result.Documents, document => document.Name == "ok.txt");
@@ -261,14 +254,14 @@ public sealed class FtpTraversalResilienceTests
     [Fact]
     public void Scan_ChildDirectoryVanished_FailsTheItemAndContinues()
     {
-        var session = new FakeFtpSession(new Dictionary<string, Func<IReadOnlyList<RemoteEntry>>>
+        var session = new FakeRemoteSession(new Dictionary<string, Func<IReadOnlyList<RemoteEntry>>>
         {
             ["/"] = () => [Dir("gone", "/gone", "/"), File("ok.txt", "/ok.txt", "/")],
             ["/gone"] = () => throw new RemoteDirectoryNotFoundException("Directory not found"),
         });
 
         var progress = new CapturingProgress();
-        var result = new RemoteCatalogScanner(new FakeFtpConnector(() => session)).ScanDetailed(Options(), progress);
+        var result = new RemoteCatalogScanner(new FakeRemoteConnector(() => session)).ScanDetailed(Options(), progress);
 
         Assert.Contains(result.Documents, document => document.Name == "ok.txt");
         Assert.Contains(progress.Failed, path => path == "/gone");
@@ -278,13 +271,13 @@ public sealed class FtpTraversalResilienceTests
     [Fact]
     public void Scan_RootListingRetryExhausted_IsFatal()
     {
-        var session = new FakeFtpSession(new Dictionary<string, Func<IReadOnlyList<RemoteEntry>>>
+        var session = new FakeRemoteSession(new Dictionary<string, Func<IReadOnlyList<RemoteEntry>>>
         {
-            ["/"] = () => throw new RemoteConnectionException("ftp", "Server unreachable"),
+            ["/"] = () => throw new RemoteConnectionException("fixture", "Server unreachable"),
         });
 
         var exception = Assert.Throws<RemoteConnectionException>(() =>
-            new RemoteCatalogScanner(new FakeFtpConnector(() => session))
+            new RemoteCatalogScanner(new FakeRemoteConnector(() => session))
                 .ScanDetailed(Options(FastFail())));
 
         Assert.Contains("localhost", exception.Message, StringComparison.OrdinalIgnoreCase);
@@ -294,7 +287,7 @@ public sealed class FtpTraversalResilienceTests
     [Fact]
     public void Scan_ConnectRetryExhausted_IsFatalAndHidesCredentials()
     {
-        var connector = new FakeFtpConnector(() => throw new RemoteConnectionException("ftp", "Connection refused"));
+        var connector = new FakeRemoteConnector(() => throw new RemoteConnectionException("fixture", "Connection refused"));
 
         var exception = Assert.Throws<RemoteConnectionException>(() =>
             new RemoteCatalogScanner(connector).ScanDetailed(Options(FastFail())));
@@ -307,10 +300,10 @@ public sealed class FtpTraversalResilienceTests
     public void Scan_AuthenticationFailure_IsFatalAndNotRetried()
     {
         var attempts = 0;
-        var connector = new FakeFtpConnector(() =>
+        var connector = new FakeRemoteConnector(() =>
         {
             attempts++;
-            throw new RemoteAuthenticationException("ftp");
+            throw new RemoteAuthenticationException("fixture");
         });
 
         Assert.Throws<RemoteAuthenticationException>(() =>
@@ -324,16 +317,16 @@ public sealed class FtpTraversalResilienceTests
     [Fact]
     public void Scan_CancelledDuringRetryWait_ThrowsOperationCanceledException()
     {
-        var session = new FakeFtpSession(new Dictionary<string, Func<IReadOnlyList<RemoteEntry>>>
+        var session = new FakeRemoteSession(new Dictionary<string, Func<IReadOnlyList<RemoteEntry>>>
         {
-            ["/"] = () => throw new RemoteConnectionException("ftp", "Temporary disconnect"),
+            ["/"] = () => throw new RemoteConnectionException("fixture", "Temporary disconnect"),
         });
 
         using var cancellation = new CancellationTokenSource();
         cancellation.CancelAfter(TimeSpan.FromMilliseconds(30));
 
         Assert.ThrowsAny<OperationCanceledException>(() =>
-            new RemoteCatalogScanner(new FakeFtpConnector(() => session)).ScanDetailed(
+            new RemoteCatalogScanner(new FakeRemoteConnector(() => session)).ScanDetailed(
                 Options(new ScanTraversalOptions
                 {
                     MaxRetries = 100,
@@ -345,7 +338,7 @@ public sealed class FtpTraversalResilienceTests
     [Fact]
     public void Scan_CancelledBeforeTraversal_ThrowsOperationCanceledException()
     {
-        var session = new FakeFtpSession(new Dictionary<string, Func<IReadOnlyList<RemoteEntry>>>
+        var session = new FakeRemoteSession(new Dictionary<string, Func<IReadOnlyList<RemoteEntry>>>
         {
             ["/"] = () => [File("never.txt", "/never.txt", "/")],
         });
@@ -354,7 +347,7 @@ public sealed class FtpTraversalResilienceTests
         cancellation.Cancel();
 
         Assert.ThrowsAny<OperationCanceledException>(() =>
-            new RemoteCatalogScanner(new FakeFtpConnector(() => session))
+            new RemoteCatalogScanner(new FakeRemoteConnector(() => session))
                 .ScanDetailed(Options(), cancellationToken: cancellation.Token));
     }
 
@@ -363,7 +356,7 @@ public sealed class FtpTraversalResilienceTests
     [Fact]
     public void Scan_ExclusionPatterns_SkipMatchingEntriesAndKeepCounts()
     {
-        var session = new FakeFtpSession(new Dictionary<string, Func<IReadOnlyList<RemoteEntry>>>
+        var session = new FakeRemoteSession(new Dictionary<string, Func<IReadOnlyList<RemoteEntry>>>
         {
             ["/"] = () =>
             [
@@ -375,7 +368,7 @@ public sealed class FtpTraversalResilienceTests
         });
 
         var progress = new CapturingProgress();
-        var result = new RemoteCatalogScanner(new FakeFtpConnector(() => session)).ScanDetailed(
+        var result = new RemoteCatalogScanner(new FakeRemoteConnector(() => session)).ScanDetailed(
             Options(new ScanTraversalOptions { ExclusionPatterns = ["*.tmp", "drop-dir"] }),
             progress);
 
@@ -411,8 +404,8 @@ public sealed class FtpTraversalResilienceTests
             ];
         }
 
-        var session = new FakeFtpSession(listings);
-        var result = new RemoteCatalogScanner(new FakeFtpConnector(() => session)).ScanDetailed(Options());
+        var session = new FakeRemoteSession(listings);
+        var result = new RemoteCatalogScanner(new FakeRemoteConnector(() => session)).ScanDetailed(Options());
 
         var expected = 1 + folderCount + (folderCount * filesPerFolder);
         Assert.Equal(expected, result.Documents.Count);
@@ -424,14 +417,14 @@ public sealed class FtpTraversalResilienceTests
     [Fact]
     public void Scan_FailedItem_IsReportedWithoutCredentials()
     {
-        var session = new FakeFtpSession(new Dictionary<string, Func<IReadOnlyList<RemoteEntry>>>
+        var session = new FakeRemoteSession(new Dictionary<string, Func<IReadOnlyList<RemoteEntry>>>
         {
             ["/"] = () => [Dir("private", "/private", "/")],
-            ["/private"] = () => throw new RemoteConnectionException("ftp", "ftp://user:p@ssw0rd@host/private failed"),
+            ["/private"] = () => throw new RemoteConnectionException("fixture", "fixture://user:p@ssw0rd@host/private failed"),
         });
 
         var progress = new AddingProgressDialogViewModel();
-        new RemoteCatalogScanner(new FakeFtpConnector(() => session)).ScanDetailed(
+        new RemoteCatalogScanner(new FakeRemoteConnector(() => session)).ScanDetailed(
             Options(new ScanTraversalOptions { MaxRetries = 0, RetryDelay = TimeSpan.Zero }),
             progress);
 
@@ -444,13 +437,13 @@ public sealed class FtpTraversalResilienceTests
     [Fact]
     public void Scan_Completed_ReportsDiscoveredSkippedAndFailed()
     {
-        var session = new FakeFtpSession(new Dictionary<string, Func<IReadOnlyList<RemoteEntry>>>
+        var session = new FakeRemoteSession(new Dictionary<string, Func<IReadOnlyList<RemoteEntry>>>
         {
             ["/"] = () => [File("a.txt", "/a.txt", "/")],
         });
 
         var progress = new CapturingProgress();
-        var result = new RemoteCatalogScanner(new FakeFtpConnector(() => session)).ScanDetailed(Options(), progress);
+        var result = new RemoteCatalogScanner(new FakeRemoteConnector(() => session)).ScanDetailed(Options(), progress);
 
         Assert.Equal(2, result.Statistics.Discovered);
         Assert.Equal(0, result.Statistics.Skipped);

@@ -18,7 +18,6 @@
         <ProjectReference Include="..\..\src\SkyCD.Plugin.Host\SkyCD.Plugin.Host.csproj"/>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Feature.GenDesc\SkyCD.Plugin.Feature.GenDesc.csproj"/>
-        <PackageReference Include="SkyCD.Plugin.Feature.Translation" Version="[0.2.0]"/>
         <ProjectReference Include="..\..\src\SkyCD.Plugin.Runtime\SkyCD.Plugin.Runtime.csproj"/>
         <ProjectReference Include="..\SkyCD.TestSupport\SkyCD.TestSupport.csproj"/>
     </ItemGroup>
@@ -27,5 +26,4 @@
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
     </ItemGroup>
-    <Import Project="../StandalonePluginReference.targets"/>
 </Project>

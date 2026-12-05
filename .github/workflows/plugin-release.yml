@@ -20,7 +20,7 @@ on:
         type: string
         default: ''
       skycd-ref:
-        description: Optional pinned host revision to check out into .host/SkyCD
+        description: Optional compatible SkyCD revision for plugin projects that build against host source
         type: string
         default: ''
       test-script:
@@ -77,8 +77,8 @@ jobs:
       - uses: actions/checkout@v7
         if: inputs.skycd-ref != ''
         with:
-          repository: SkyCD/SkyCD
-          ref: ${{ inputs.skycd-ref }}
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ inputs.skycd-ref || job.workflow_sha }}
           path: plugin/.host/SkyCD
           persist-credentials: false
       - uses: actions/setup-dotnet@v6
@@ -120,8 +120,8 @@ jobs:
       - uses: actions/checkout@v7
         if: inputs.skycd-ref != ''
         with:
-          repository: SkyCD/SkyCD
-          ref: ${{ inputs.skycd-ref }}
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ inputs.skycd-ref || job.workflow_sha }}
           path: plugin/.host/SkyCD
           persist-credentials: false
       - uses: actions/setup-dotnet@v6
@@ -143,9 +143,18 @@ jobs:
           if-no-files-found: error
           include-hidden-files: true
 
+  host-package:
+    needs: pack
+    # Companion contracts are libraries. The plugin's own release job installs the plugin.
+    if: inputs.package-id != format('{0}.Contracts', github.event.repository.name)
+    uses: ./.github/workflows/plugin-package-host.yml
+    with:
+      artifact: plugin-release-${{ inputs.package-id || github.event.repository.name }}
+
   verify:
     name: Selected package (${{ matrix.os }})
-    needs: pack
+    needs: [pack, host-package]
+    if: ${{ !cancelled() && needs.pack.result == 'success' && (needs.host-package.result == 'success' || inputs.package-id == format('{0}.Contracts', github.event.repository.name)) }}
     strategy:
       fail-fast: false
       matrix:
@@ -171,8 +180,8 @@ jobs:
       - uses: actions/checkout@v7
         if: inputs.skycd-ref != ''
         with:
-          repository: SkyCD/SkyCD
-          ref: ${{ inputs.skycd-ref }}
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ inputs.skycd-ref || job.workflow_sha }}
           path: plugin/.host/SkyCD
           persist-credentials: false
       - uses: actions/setup-dotnet@v6

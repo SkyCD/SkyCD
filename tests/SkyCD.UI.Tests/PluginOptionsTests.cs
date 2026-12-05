@@ -18,27 +18,18 @@ using SkyCD.App.Views;
 using SkyCD.Couchbase;
 using SkyCD.Couchbase.Repository;
 using SkyCD.SDK.Capabilities.Configuration;
-using SkyCD.Plugin.Metadata.EBook;
-using SkyCD.Plugin.Metadata.EComic;
-using SkyCD.Plugin.Metadata.Fonts;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Marketplace.Models;
-using SkyCD.Plugin.Sample.Config;
 using SkyCD.Presentation.Marketplace;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
 using SkyCD.UI.Configuration;
 using SkyCD.UI.Localization;
+using SkyCD.Plugin.Host.SettingsFixture;
 using Xunit;
-using SkyCD.Plugin.Metadata.Audio.AudioCD.Configuration;
-using SkyCD.Plugin.Metadata.Audio.AudioCD.Models;
-using SkyCD.Plugin.Metadata.EBook.Configuration;
-using SkyCD.Plugin.Metadata.EComic.Configuration;
-using SkyCD.Plugin.Metadata.Fonts.Configuration;
-using SkyCD.Plugin.Sample.Config.Configuration;
 
 namespace SkyCD.UI.Tests;
 
@@ -147,7 +138,7 @@ public sealed class PluginOptionsTests : IDisposable
             (IRepository<PluginDocument>)repositories.For<PluginDocument>());
         manager = new PluginConfigurationManager(plugins, store);
         OptionsTestCapability.Reset();
-        foreach (var assembly in new[] { typeof(OptionsTestCapability).Assembly, typeof(SampleConfigurationPlugin).Assembly })
+        foreach (var assembly in new[] { typeof(OptionsTestCapability).Assembly, typeof(FixtureConfigurationCapability).Assembly })
             File.Copy(assembly.Location, Path.Combine(directory, Path.GetFileName(assembly.Location)));
         plugins.Discover(directory, new Version(3, 0, 0));
     }
@@ -315,7 +306,7 @@ public sealed class PluginOptionsTests : IDisposable
         Assert.Equal(category.Id, child.Category?.Id);
         Assert.Equal(1, child.Depth);
         Assert.Contains(vm.SidebarEntries, entry =>
-            entry.Depth == 0 && entry.Category?.PluginPage?.Registration.PluginId == "SkyCD.Plugin.Sample.Configuration");
+            entry.Depth == 0 && entry.Category?.PluginPage?.Registration.PluginId == FixtureConfigurationCapability.Id);
     }
 
     [AvaloniaFact]
@@ -350,7 +341,7 @@ public sealed class PluginOptionsTests : IDisposable
         Assert.Equal(category.Id, onlyEntry.Category?.Id);
         Assert.Equal(category.Id, vm.SelectedSettingCategory?.Id);
 
-        vm.SettingsSearchText = "Sample Configuration";
+        vm.SettingsSearchText = FixtureConfigurationCapability.Title;
         Assert.DoesNotContain(vm.SidebarEntries, entry => entry.IsGroupHeader);
         Assert.Single(vm.SidebarEntries);
 
@@ -591,9 +582,9 @@ public sealed class PluginOptionsTests : IDisposable
     [AvaloniaFact]
     public void DuplicatePluginTitles_KeepIndependentSelectionAndSearchResults()
     {
-        OptionsTestCapability.Title = "Sample Configuration";
+        OptionsTestCapability.Title = FixtureConfigurationCapability.Title;
         using var vm = CreateViewModel();
-        vm.SettingsSearchText = "sample configuration";
+        vm.SettingsSearchText = FixtureConfigurationCapability.Title;
         Assert.Equal(2, vm.FilteredSettingCategories.Count);
         Assert.Equal(2, vm.FilteredSettingCategories.Select(c => c.Id).Distinct().Count());
         foreach (var category in vm.FilteredSettingCategories.ToArray())
@@ -663,9 +654,9 @@ public sealed class PluginOptionsTests : IDisposable
     public async Task Save_ValidatesBeforeWriting_ThenRefreshesLiveConsumer()
     {
         using var vm = CreateViewModel();
-        var sample = vm.SettingCategories.Single(c => c.PluginPage?.Registration.PluginId == "SkyCD.Plugin.Sample.Configuration").PluginPage!;
-        await sample.LoadAsync();
-        Assert.IsType<SampleConfigurationPage>(sample.Content).FindControl<TextBox>("GreetingTextBox")!.Text = "other draft";
+        var otherPage = vm.SettingCategories.Single(c => c.PluginPage?.Registration.PluginId == FixtureConfigurationCapability.Id).PluginPage!;
+        await otherPage.LoadAsync();
+        Assert.IsType<TextBox>(otherPage.Content).Text = "other draft";
         vm.SelectedSettingCategory = TestCategory(vm);
         await vm.SelectedPluginPage!.LoadAsync();
         var input = Assert.IsType<TextBox>(vm.SelectedPluginPage.Content);
@@ -681,7 +672,7 @@ public sealed class PluginOptionsTests : IDisposable
         Assert.True(vm.SelectedPluginPage!.HasError);
         Assert.Equal("changed", input.Text);
         Assert.Empty(store.GetSettings(TestPluginId));
-        Assert.Empty(store.GetSettings("SkyCD.Plugin.Sample.Configuration"));
+        Assert.Empty(store.GetSettings(FixtureConfigurationCapability.Id));
         OptionsTestCapability.Invalid = false;
         await vm.ConfirmCommand.ExecuteAsync(null);
         Assert.True(vm.DialogAccepted);
@@ -734,7 +725,7 @@ public sealed class PluginOptionsTests : IDisposable
     {
         using var vm = CreateViewModel();
         var categories = vm.SettingCategories.ToList();
-        var earlier = categories.Single(c => c.PluginPage?.Registration.PluginId == "SkyCD.Plugin.Sample.Configuration");
+        var earlier = categories.Single(c => c.PluginPage?.Registration.PluginId == FixtureConfigurationCapability.Id);
         var later = TestCategory(vm);
         Assert.True(categories.IndexOf(earlier) < categories.IndexOf(later));
         var earlierPage = earlier.PluginPage!;
@@ -786,7 +777,7 @@ public sealed class PluginOptionsTests : IDisposable
     {
         using var vm = CreateViewModel();
         var catalogPage = vm.SettingCategories.Single(c =>
-            c.PluginPage?.Registration.PluginId == "SkyCD.Plugin.Sample.Configuration").PluginPage!;
+            c.PluginPage?.Registration.PluginId == FixtureConfigurationCapability.Id).PluginPage!;
         var settingsPage = TestCategory(vm).PluginPage!;
         await catalogPage.LoadAsync();
         await settingsPage.LoadAsync();
@@ -945,31 +936,6 @@ public sealed class PluginOptionsTests : IDisposable
 
         Assert.NotNull(page.Content);
         Assert.False(page.HasError);
-    }
-
-    [AvaloniaFact]
-    public async Task EveryMigratedPlugin_ProvidesControlAndRoundTripsEditedValues()
-    {
-        (IPluginConfigurationCapability Capability, string Control, string Value, string Key)[] cases =
-        [
-            (new SampleConfigurationPlugin(), "GreetingTextBox", "Hello edited", "greeting"),
-            (new EBookConfigurationPlugin(), "ExtensionsTextBox", ".epub", "extensions"),
-            (new EComicConfigurationPlugin(), "ExtensionsTextBox", ".cbz", "extensions"),
-            (new FontConfigurationPlugin(), "PreviewTextBox", "Font edited", "previewText")
-        ];
-        foreach (var (capability, controlName, value, key) in cases)
-        {
-            using var page = await capability.CreatePageAsync(new PluginConfigurationRequest { ConfigurationId = capability.Configurations[0].ConfigurationId });
-            var control = Assert.IsAssignableFrom<UserControl>(page.Content);
-            control.FindControl<TextBox>(controlName)!.Text = value;
-            var result = await page.AcceptAsync();
-            Assert.True(result.Success);
-            Assert.Equal(value, result.Settings[key]);
-        }
-        var audio = new AudioCdConfigurationPlugin();
-        using var audioPage = await audio.CreatePageAsync(new PluginConfigurationRequest { ConfigurationId = audio.Configurations[0].ConfigurationId });
-        Assert.IsAssignableFrom<UserControl>(audioPage.Content).FindControl<CheckBox>("OfflineCheckBox")!.IsChecked = true;
-        Assert.True(AudioCdSettings.Parse((await audioPage.AcceptAsync()).Settings).Offline);
     }
 
     public void Dispose()

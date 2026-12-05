@@ -2,8 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Microsoft.Extensions.Logging.Abstractions;
-using SkyCD.Plugin.Metadata.OpenSubtitles;
-using SkyCD.Plugin.Metadata.OpenSubtitles.Configuration;
 using SkyCD.SDK.Localization;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.UI.Localization;
@@ -13,23 +11,6 @@ namespace SkyCD.App.Tests;
 
 public class PluginTranslationRegistryTests
 {
-    [Fact]
-    public void Refresh_LoadsOpenSubtitlesSettingsCatalog()
-    {
-        var service = new LocalizationService();
-        var registry = CreateRegistry(service);
-        var capability = new OpenSubtitlesMetadataPlugin();
-
-        registry.Refresh([Plugin("skycd.metadata-opensubtitles", capability)]);
-
-        var english = CultureInfo.GetCultureInfo("en");
-        var lithuanian = CultureInfo.GetCultureInfo("lt-LT");
-        Assert.Equal("OpenSubtitles API key", service.Get(OpenSubtitlesSettingsText.ApiKey, english));
-        Assert.Equal("„OpenSubtitles“ API raktas", service.Get(OpenSubtitlesSettingsText.ApiKey, lithuanian));
-        Assert.Contains("susikurkite „OpenSubtitles“ paskyrą",
-            service.Get(OpenSubtitlesSettingsText.Instructions, lithuanian));
-    }
-
     [Fact]
     public void Refresh_LoadsLatePluginUsingAlreadySelectedCulture()
     {

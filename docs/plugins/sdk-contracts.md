@@ -226,9 +226,8 @@ assembly metadata checks, a recording host command API, temporary workspaces, an
 media source. The Web Browser repository uses it to test URL handling and command notifications.
 
 A plugin that owns a plugin-to-plugin contracts package keeps it beside the plugin project as
-`<PluginId>.Contracts`. `test-standalone-plugin.ps1` substitutes that sibling project for the
-still-unpublished contracts package during host integration runs, so provider and consumer bind
-one source copy through the shared host assembly list before the first release.
+`<PluginId>.Contracts`. Its test project references the sibling source project to check the contract
+before the first package is published.
 
 ## Navigation into contributed pages (SDK 3.0, #1105, #1340)
 
@@ -324,17 +323,10 @@ verifies the ICO and its sizes.
 
 ## Sample Plugin
 
-Standalone plugin repositories can run SkyCD's host integration tests against their checked-out
-source. From a plugin checkout beside a SkyCD checkout, run the host's test script with the path
-to the plugin project. For example, from the Sample Modal repository:
-
-```sh
-pwsh -File ../SkyCD/tools/scripts/ci/test-standalone-plugin.ps1 -PluginProject src/SkyCD.Plugin.Sample.Modal/SkyCD.Plugin.Sample.Modal.csproj
-```
-
-The script substitutes a project reference for that plugin's NuGet package in the host tests.
-It also runs the Options tests for Sample Configuration. Ordinary SkyCD test runs continue to
-use the published packages.
+Run plugin behavior tests from the standalone repository with `dotnet test`. SkyCD's test
+suite uses fixture capabilities to test the host surfaces exposed by the SDK. The
+[shared release workflow](shared-release-workflow.md) runs the plugin's own tests and checks
+installation of the selected package in SkyCD.
 
 - [JSON catalog export](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.Json.Export) compiles against the `SkyCD.SDK` package and demonstrates `IFileFormatPluginCapability`.
 - [Sample Modal](https://github.com/SkyCD/SkyCD.Plugin.Sample.Modal) demonstrates modal registration and typed request/response payload contracts (`IModalPluginCapability`).

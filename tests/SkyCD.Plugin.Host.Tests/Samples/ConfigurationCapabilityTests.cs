@@ -14,14 +14,13 @@ using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.Plugin.Sample.Config;
 using SkyCD.TestSupport;
+using SkyCD.Plugin.Host.SettingsFixture;
 using Xunit;
-using SkyCD.Plugin.Sample.Config.Configuration;
 
 namespace SkyCD.Plugin.Host.Tests.Samples;
 
-public sealed class SampleConfigurationPluginTests : IDisposable
+public sealed class ConfigurationCapabilityTests : IDisposable
 {
     private readonly TestWorkspace workspace = new();
     private readonly string testDirectory;
@@ -32,7 +31,7 @@ public sealed class SampleConfigurationPluginTests : IDisposable
     private readonly PluginManager pluginManager;
     private readonly PluginConfigurationManager configurationManager;
 
-    public SampleConfigurationPluginTests()
+    public ConfigurationCapabilityTests()
     {
         testDirectory = workspace.Root;
         pluginsDirectory = workspace.CreateDirectory("plugins");
@@ -58,27 +57,27 @@ public sealed class SampleConfigurationPluginTests : IDisposable
     }
 
     [Fact]
-    public void SampleConfigurationPlugin_HasExpectedDescriptor()
+    public void SettingsFixture_HasExpectedDescriptor()
     {
-        var plugin = new SampleConfigurationPlugin();
+        var plugin = new FixtureConfigurationCapability();
 
-        Assert.Equal("sample.configuration.general", plugin.Configurations[0].ConfigurationId);
-        Assert.Equal("Sample Configuration", plugin.Configurations[0].Title);
+        Assert.Equal(FixtureConfigurationCapability.PageId, plugin.Configurations[0].ConfigurationId);
+        Assert.Equal(FixtureConfigurationCapability.Title, plugin.Configurations[0].Title);
     }
 
     [Fact]
-    public void PluginManager_DiscoversAndRegistersSampleConfigurationPlugin()
+    public void PluginManager_DiscoversAndRegistersSettingsFixture()
     {
-        CopyPluginAssembly(typeof(SampleConfigurationPlugin).Assembly);
+        CopyPluginAssembly(typeof(FixtureConfigurationCapability).Assembly);
 
         pluginManager.Discover(pluginsDirectory, new Version(3, 0, 0));
 
         var registrations = configurationManager.GetRegistrations();
 
-        Assert.Contains(registrations, r => r.PluginId == "SkyCD.Plugin.Sample.Configuration");
-        var registration = registrations.Single(r => r.PluginId == "SkyCD.Plugin.Sample.Configuration");
-        Assert.Equal("Sample Configuration", registration.Descriptor.Title);
-        Assert.Equal("sample.configuration.general", registration.Descriptor.ConfigurationId);
+        Assert.Contains(registrations, r => r.PluginId == FixtureConfigurationCapability.Id);
+        var registration = registrations.Single(r => r.PluginId == FixtureConfigurationCapability.Id);
+        Assert.Equal(FixtureConfigurationCapability.Title, registration.Descriptor.Title);
+        Assert.Equal(FixtureConfigurationCapability.PageId, registration.Descriptor.ConfigurationId);
     }
 
     [Fact]
@@ -106,7 +105,7 @@ public sealed class SampleConfigurationPluginTests : IDisposable
     [Fact]
     public void GetRegistrations_IsolatesDescriptorFailure_WithoutLosingOtherPlugins()
     {
-        CopyPluginAssembly(typeof(SampleConfigurationPlugin).Assembly);
+        CopyPluginAssembly(typeof(FixtureConfigurationCapability).Assembly);
         CopyPluginAssembly(typeof(TestStubConfigurationCapability).Assembly);
         pluginManager.Discover(pluginsDirectory, new Version(3, 0, 0));
 
@@ -130,7 +129,7 @@ public sealed class SampleConfigurationPluginTests : IDisposable
             var registrations = configurationManager.GetRegistrations(includeDisabled: true);
 
             Assert.DoesNotContain(registrations, registration => registration.PluginId == testPluginId);
-            Assert.Contains(registrations, registration => registration.PluginId == "SkyCD.Plugin.Sample.Configuration");
+            Assert.Contains(registrations, registration => registration.PluginId == FixtureConfigurationCapability.Id);
             Assert.NotNull(reportedFailure);
             Assert.Equal("configure", reportedFailure.Operation);
         }
@@ -144,52 +143,52 @@ public sealed class SampleConfigurationPluginTests : IDisposable
     [Fact]
     public async Task PageSession_SavesSettings_WhenSuccessful()
     {
-        CopyPluginAssembly(typeof(SampleConfigurationPlugin).Assembly);
+        CopyPluginAssembly(typeof(FixtureConfigurationCapability).Assembly);
 
         pluginManager.Discover(pluginsDirectory, new Version(3, 0, 0));
 
-        var outcome = await configurationManager.CreatePageAsync("SkyCD.Plugin.Sample.Configuration", "sample.configuration.general", TimeSpan.FromSeconds(5));
+        var outcome = await configurationManager.CreatePageAsync(FixtureConfigurationCapability.Id, FixtureConfigurationCapability.PageId, TimeSpan.FromSeconds(5));
         using var page = outcome.Page!;
-        outcome = await configurationManager.AcceptPageAsync("SkyCD.Plugin.Sample.Configuration", page, TimeSpan.FromSeconds(5));
+        outcome = await configurationManager.AcceptPageAsync(FixtureConfigurationCapability.Id, page, TimeSpan.FromSeconds(5));
 
         Assert.Equal(PluginConfigurationStatus.Succeeded, outcome.Status);
         Assert.NotNull(outcome.Settings);
-        Assert.Equal(SampleConfigurationEditor.DefaultGreeting, outcome.Settings[SampleConfigurationEditor.GreetingKey]);
-        Assert.Equal(SampleConfigurationEditor.DefaultSignature, outcome.Settings[SampleConfigurationEditor.SignatureKey]);
+        Assert.Equal(FixtureConfigurationCapability.DefaultGreeting, outcome.Settings[FixtureConfigurationCapability.Greeting]);
+        Assert.Equal(FixtureConfigurationCapability.DefaultSignature, outcome.Settings[FixtureConfigurationCapability.Signature]);
 
-        Assert.Empty(configurationStore.GetSettings("SkyCD.Plugin.Sample.Configuration"));
+        Assert.Empty(configurationStore.GetSettings(FixtureConfigurationCapability.Id));
         configurationManager.SaveSettings(new Dictionary<string, IReadOnlyDictionary<string, string?>>
         {
-            ["SkyCD.Plugin.Sample.Configuration"] = outcome.Settings
+            [FixtureConfigurationCapability.Id] = outcome.Settings
         });
         // Verify only explicit Save persists the draft.
-        var persisted = configurationStore.GetSettings("SkyCD.Plugin.Sample.Configuration");
-        Assert.Equal(SampleConfigurationEditor.DefaultGreeting, persisted[SampleConfigurationEditor.GreetingKey]);
-        Assert.Equal(SampleConfigurationEditor.DefaultSignature, persisted[SampleConfigurationEditor.SignatureKey]);
+        var persisted = configurationStore.GetSettings(FixtureConfigurationCapability.Id);
+        Assert.Equal(FixtureConfigurationCapability.DefaultGreeting, persisted[FixtureConfigurationCapability.Greeting]);
+        Assert.Equal(FixtureConfigurationCapability.DefaultSignature, persisted[FixtureConfigurationCapability.Signature]);
     }
 
     [Fact]
     public async Task PageSession_PassesExistingSettingsToPlugin()
     {
-        CopyPluginAssembly(typeof(SampleConfigurationPlugin).Assembly);
+        CopyPluginAssembly(typeof(FixtureConfigurationCapability).Assembly);
 
         // Pre-seed configuration
-        configurationStore.SaveSettings("SkyCD.Plugin.Sample.Configuration", new Dictionary<string, string?>
+        configurationStore.SaveSettings(FixtureConfigurationCapability.Id, new Dictionary<string, string?>
         {
-            [SampleConfigurationEditor.GreetingKey] = "Custom Greeting",
-            [SampleConfigurationEditor.SignatureKey] = "Custom Signature"
+            [FixtureConfigurationCapability.Greeting] = "Custom Greeting",
+            [FixtureConfigurationCapability.Signature] = "Custom Signature"
         });
 
         pluginManager.Discover(pluginsDirectory, new Version(3, 0, 0));
 
-        var outcome = await configurationManager.CreatePageAsync("SkyCD.Plugin.Sample.Configuration", "sample.configuration.general", TimeSpan.FromSeconds(5));
+        var outcome = await configurationManager.CreatePageAsync(FixtureConfigurationCapability.Id, FixtureConfigurationCapability.PageId, TimeSpan.FromSeconds(5));
         using var page = outcome.Page!;
-        outcome = await configurationManager.AcceptPageAsync("SkyCD.Plugin.Sample.Configuration", page, TimeSpan.FromSeconds(5));
+        outcome = await configurationManager.AcceptPageAsync(FixtureConfigurationCapability.Id, page, TimeSpan.FromSeconds(5));
 
         Assert.Equal(PluginConfigurationStatus.Succeeded, outcome.Status);
         Assert.NotNull(outcome.Settings);
-        Assert.Equal("Custom Greeting", outcome.Settings[SampleConfigurationEditor.GreetingKey]);
-        Assert.Equal("Custom Signature", outcome.Settings[SampleConfigurationEditor.SignatureKey]);
+        Assert.Equal("Custom Greeting", outcome.Settings[FixtureConfigurationCapability.Greeting]);
+        Assert.Equal("Custom Signature", outcome.Settings[FixtureConfigurationCapability.Signature]);
     }
 
     [Fact]
@@ -223,7 +222,7 @@ public sealed class SampleConfigurationPluginTests : IDisposable
     [Fact]
     public async Task PageSession_ReturnsNotSupported_ForUnsupportedPlugin()
     {
-        CopyPluginAssembly(typeof(SampleConfigurationPlugin).Assembly);
+        CopyPluginAssembly(typeof(FixtureConfigurationCapability).Assembly);
 
         pluginManager.Discover(pluginsDirectory, new Version(3, 0, 0));
 
@@ -302,14 +301,14 @@ public sealed class SampleConfigurationPluginTests : IDisposable
     }
 
     [Fact]
-    public void DiscoveredPluginFactory_DiscoversSampleConfigurationCapabilityFromAssembly()
+    public void DiscoveredPluginFactory_DiscoversConfigurationCapabilityFromAssembly()
     {
         var factory = new DiscoveredPluginFactory();
-        var discovered = factory.BuildFromAssembly(typeof(SampleConfigurationPlugin).Assembly);
+        var discovered = factory.BuildFromAssembly(typeof(FixtureConfigurationCapability).Assembly);
 
         Assert.NotNull(discovered);
         var configCapability = Assert.Single(discovered.Capabilities.OfType<IPluginConfigurationCapability>());
-        Assert.Equal("sample.configuration.general", configCapability.Configurations[0].ConfigurationId);
+        Assert.Equal(FixtureConfigurationCapability.PageId, configCapability.Configurations[0].ConfigurationId);
     }
 
     [Fact]
@@ -376,7 +375,7 @@ public sealed class SampleConfigurationPluginTests : IDisposable
     [Fact]
     public async Task Page_DisposeWithoutContentOrAccept_IsHeadlessAndDoesNotSave()
     {
-        var plugin = new SampleConfigurationPlugin();
+        var plugin = new FixtureConfigurationCapability();
         using var page = await plugin.CreatePageAsync(new PluginConfigurationRequest
         {
             ConfigurationId = plugin.Configurations[0].ConfigurationId,
@@ -384,7 +383,7 @@ public sealed class SampleConfigurationPluginTests : IDisposable
         });
         page.Dispose();
         Assert.Throws<ObjectDisposedException>(() => { _ = page.AcceptAsync(); });
-        Assert.Empty(configurationStore.GetSettings("SkyCD.Plugin.Sample.Configuration"));
+        Assert.Empty(configurationStore.GetSettings(FixtureConfigurationCapability.Id));
     }
 
     public void Dispose()

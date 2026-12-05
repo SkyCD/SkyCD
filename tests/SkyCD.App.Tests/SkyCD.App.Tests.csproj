@@ -7,7 +7,6 @@
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="coverlet.collector" Version="10.1.0" />
-        <PackageReference Include="FxSsh" Version="1.4.0" />
         <PackageReference Include="JustyBase.UCanAccess.File" Version="1.1.0" />
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]" />
@@ -33,8 +32,6 @@
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Filter.AiContent.Contracts\SkyCD.Plugin.Filter.AiContent.Contracts.csproj" />
         <PackageReference Include="SkyCD.Plugin.FileFormat.WinCatalog" Version="[0.1.0]" />
         <PackageReference Include="SkyCD.Plugin.FileFormat.Katalog" Version="[0.1.0]" />
-        <PackageReference Include="SkyCD.Plugin.Metadata.MimeTypeDetect" Version="[0.1.0]" />
-        <PackageReference Include="SkyCD.Plugin.Metadata.OpenSubtitles" Version="[0.1.1]" />
         <ProjectReference Include="..\..\src\SkyCD.App\SkyCD.App.csproj" />
         <ProjectReference Include="..\..\src\SkyCD.Presentation\SkyCD.Presentation.csproj" />
         <ProjectReference Include="..\SkyCD.TestSupport\SkyCD.TestSupport.csproj" />
@@ -46,5 +43,4 @@
         <None Include="FormatFixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
         <None Include="..\SkyCD.Plugin.FileFormat.LegacySkyCD.Tests\Fixtures\Scd\*-sample.scd" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
-    <Import Project="../StandalonePluginReference.targets"/>
 </Project>

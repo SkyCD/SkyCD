@@ -12,11 +12,7 @@
         <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1"/>
     </ItemGroup>
     <ItemGroup>
-        <PackageReference Include="SkyCD.Plugin.Feature.WebBrowser" Version="[3.0.0]"/>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
-        <PackageReference Include="SkyCD.Plugin.Sample.Config" Version="[1.0.0]"/>
-        <PackageReference Include="SkyCD.Plugin.Sample.Menu" Version="[1.0.0]"/>
-        <PackageReference Include="SkyCD.Plugin.Sample.Modal" Version="[1.0.0]"/>
         <ProjectReference Include="..\..\src\SkyCD.Core\SkyCD.Core.csproj"/>
         <ProjectReference Include="..\..\src\SkyCD.Plugin.Host\SkyCD.Plugin.Host.csproj"/>
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Filter.AiContent.Contracts\SkyCD.Plugin.Filter.AiContent.Contracts.csproj"/>
@@ -24,7 +20,7 @@
     </ItemGroup>
     <ItemGroup>
         <Compile Remove="Fixtures/**/*.cs"/>
+        <ProjectReference Include="Fixtures/SkyCD.Plugin.Host.SettingsFixture/SkyCD.Plugin.Host.SettingsFixture.csproj" />
         <ProjectReference Include="Fixtures/SkyCD.Plugin.Host.ConfigurationFixture/SkyCD.Plugin.Host.ConfigurationFixture.csproj"/>
     </ItemGroup>
-    <Import Project="../StandalonePluginReference.targets"/>
 </Project>

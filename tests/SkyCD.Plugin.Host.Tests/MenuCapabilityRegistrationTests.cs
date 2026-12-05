@@ -7,12 +7,11 @@ using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Plugin.Runtime.Discovery;
-using SkyCD.Plugin.Sample.Menu;
 using Xunit;
 
-namespace SkyCD.Plugin.Host.Tests.Samples;
+namespace SkyCD.Plugin.Host.Tests;
 
-public sealed class SampleMenuPluginTests
+public sealed class MenuCapabilityRegistrationTests
 {
     [Fact]
     public void PluginCapabilityServiceRegistrator_RegistersMenuCapability()
@@ -22,19 +21,19 @@ public sealed class SampleMenuPluginTests
 
         var plugin = new DiscoveredPlugin
         {
-            Id = "SkyCD.Plugin.Sample.Menu",
-            Name = "Sample Menu Plugin",
+            Id = "fixture.menu",
+            Name = "Fixture Menu",
             Version = new Version(1, 0, 0),
             MinHostVersion = new Version(3, 0, 0),
-            FileName = "SkyCD.Plugin.Sample.Menu.dll",
-            Capabilities = [new SampleMenuPlugin()]
+            FileName = "fixture.menu.dll",
+            Capabilities = [new FixtureMenu()]
         };
 
         plugin.RegisterPluginServices(container);
 
         var menuCapabilities = container.Resolve<IEnumerable<IMenuPluginCapability>>().ToList();
 
-        Assert.Contains(menuCapabilities, c => c is SampleMenuPlugin);
+        Assert.Contains(menuCapabilities, c => c is FixtureMenu);
     }
 
     [Fact]
@@ -45,12 +44,12 @@ public sealed class SampleMenuPluginTests
 
         var plugin = new DiscoveredPlugin
         {
-            Id = "SkyCD.Plugin.Sample.Menu",
-            Name = "Sample Menu Plugin",
+            Id = "fixture.menu",
+            Name = "Fixture Menu",
             Version = new Version(1, 0, 0),
             MinHostVersion = new Version(3, 0, 0),
-            FileName = "SkyCD.Plugin.Sample.Menu.dll",
-            Capabilities = [new SampleMenuPlugin()]
+            FileName = "fixture.menu.dll",
+            Capabilities = [new FixtureMenu()]
         };
 
         plugin.RegisterPluginServices(container);
@@ -61,8 +60,8 @@ public sealed class SampleMenuPluginTests
         var toolsContributions = manager.GetMenuContributions("Tools");
         var contribution = Assert.Single(toolsContributions);
 
-        Assert.Equal("sample.menu.example", contribution.CommandId);
-        Assert.Equal("Example", contribution.Title);
+        Assert.Equal("fixture.menu.open", contribution.CommandId);
+        Assert.Equal("Open fixture", contribution.Title);
         Assert.Equal("Tools", contribution.Location);
     }
 
@@ -74,12 +73,12 @@ public sealed class SampleMenuPluginTests
 
         var plugin = new DiscoveredPlugin
         {
-            Id = "SkyCD.Plugin.Sample.Menu",
-            Name = "Sample Menu Plugin",
+            Id = "fixture.menu",
+            Name = "Fixture Menu",
             Version = new Version(1, 0, 0),
             MinHostVersion = new Version(3, 0, 0),
-            FileName = "SkyCD.Plugin.Sample.Menu.dll",
-            Capabilities = [new SampleMenuPlugin()]
+            FileName = "fixture.menu.dll",
+            Capabilities = [new FixtureMenu()]
         };
 
         plugin.RegisterPluginServices(container);
@@ -93,5 +92,14 @@ public sealed class SampleMenuPluginTests
             TimeSpan.FromSeconds(1));
 
         Assert.False(result.Success);
+    }
+
+    private sealed class FixtureMenu : IMenuPluginCapability
+    {
+        public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
+            [new("fixture.menu.open", "Open fixture", "Tools")];
+
+        public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
+            System.Threading.CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 }

@@ -1,21 +1,24 @@
 # Shared standalone plugin release workflow
 
-Issue #2201 introduces `.github/workflows/plugin-release.yml` as an opt-in foundation.
-Existing plugin repositories have not been migrated. The workflow currently supports one
-standard `dotnet pack` package per repository; MotionDetector's native aggregation remains
-in its custom pipeline.
+`.github/workflows/plugin-release.yml` validates and publishes standard `dotnet pack`
+packages. Every plugin package goes through the reusable `plugin-package-host.yml`
+gate. MotionDetector calls the same gate after its native aggregation and for manual mirrors.
 
 ## Validation and publication
 
 The dependency chain is:
 
 1. Restore locked dependencies, verify formatting, explicitly build the plugin, and run
-   standalone tests on Linux, Windows and macOS.
+   tests owned by the plugin repository on Linux, Windows and macOS.
 2. Pack on Linux. For release requests, require the exact tag commit to be on `origin/main`
    and require `v<PackageVersion>` to match the tag. Reuse an existing release asset when present.
-3. Check the selected package's identity, integrity and marketplace size limits on all three
+3. Install the exact selected package using the SkyCD host installer at the reusable
+   workflow revision. The test uses an in-memory feed, so an initial package can be checked
+   before it exists on GitHub Packages. Companion contracts are libraries and follow
+   the package integrity checks without a plugin installation.
+4. Check the selected package's identity, integrity and marketplace size limits on all three
    operating systems, then run the repository's optional native/package validator.
-4. Publish only after every preceding job succeeds and publication is explicitly enabled.
+5. Publish only after every preceding job succeeds and publication is explicitly enabled.
 
 `publish` defaults to `false`. Even with `publish: true`, publication is restricted to tag
 pushes or a manual dispatch with an explicit `version`. PRs, merge groups, workflow-run
@@ -77,8 +80,10 @@ dependencies and publish to the SkyCD GitHub Packages feed.
 ## Explicit compatibility and validation inputs
 
 - `package-id` and `project` override repository-name/project-location discovery.
-- `skycd-ref` checks out the selected host revision into `.host/SkyCD` in each build or
-  verification job. Use a reviewed immutable SHA for reproducible host-dependent plugins.
+- `skycd-ref` pins the build host for projects that reference host source during
+  compilation. The mandatory package installation gate always uses the pinned
+  reusable workflow revision, so it checks whether the package installs on the
+  supported host independently of the plugin's build dependencies.
 - `test-script` names a repository-relative `.ps1` invoked from the plugin root on all
   three operating systems with `-Configuration Release` after the standard tests.
 - `native-package-check` opts a plugin with native libraries into the separately maintained
@@ -95,10 +100,26 @@ the supplied package, remove development runtime fallbacks, and exercise the rea
 or encoder; checking files in the build output is insufficient. Hooks can build their test
 harness as needed, and must fail with a nonzero exit code when validation fails.
 
-Keep existing dedicated host-integration workflows during migration: `skycd-ref` supplies
-build references but does not replace the host's integration suites. Keep intentional
-Debug configurations and plugin-specific main-push tests until equivalent coverage exists.
-Feed generation remains separate; preserve per-plugin host version bounds and platform metadata.
+Keep intentional Debug configurations and plugin-specific main-push tests until
+equivalent coverage exists. Feed generation remains separate. Preserve per-plugin host
+version bounds and platform metadata.
+
+## Bootstrap an extraction
+
+1. Move tests that assert a plugin's behavior to its standalone repository. The shared
+   release workflow discovers test projects under `tests/` and runs them against
+   the source checked out for the release.
+2. Keep host API tests in SkyCD. Use test fixture capabilities to verify discovery,
+   registration, invocation, settings and UI hosting against the published contracts.
+3. Publish through the shared workflow. It runs the production installer on the
+   selected package from an in-memory feed, which also works for the first release.
+   Switch the host to the published package after the initial release when the plugin
+   was previously bundled.
+
+MotionDetector and other pipelines that build their own artifact can call
+`plugin-package-host.yml` directly with the artifact or a published release tag.
+Keep publication dependent on successful package installation. For a manually
+mirrored asset, compare the download against the digest returned by that job.
 
 Old tags used for manual mirroring must contain any configured hook scripts. A missing hook
 fails validation rather than silently dropping the check. Adding this foundation does not
