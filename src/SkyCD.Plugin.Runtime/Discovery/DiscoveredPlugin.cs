@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using DryIoc;
 using SkyCD.SDK.Capabilities;
@@ -100,6 +101,9 @@ public sealed class DiscoveredPlugin
             PrimaryExtension = PrimaryExtension,
             IconPng = Icon is { Length: > 0 } ? Convert.ToBase64String(Icon) : null,
             AssemblyPath = FileName,
+            InstallFolder = string.IsNullOrWhiteSpace(AssemblyLocation)
+                ? string.Empty
+                : Path.GetDirectoryName(AssemblyLocation) ?? string.Empty,
             IsEnabled = RequiredPluginIds.Count == 0,
             IsAvailable = true,
             LastDiscoveredAt = DateTimeOffset.UtcNow

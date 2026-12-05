@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -273,8 +274,125 @@ public sealed class OptionsPluginActionTests
         Assert.False(vm.HasPluginUninstallConfirmation);
     }
 
-    private static OptionsPluginItem Plugin(string name) =>
-        new(name, "IFileFormatPluginCapability", "demo v1.0.0", id: PluginId);
+    [Fact]
+    public async Task UnavailableCatalogOwnedPlugin_CanStillBeUninstalled()
+    {
+        var uninstaller = new FakeUninstaller();
+        using var vm = CreateViewModel();
+        vm.SetPluginUninstaller(uninstaller);
+        vm.SetPlugins([new OptionsPluginItem("Demo", "Formats", "demo v1", id: PluginId, canBeUninstalled: true)
+        {
+            IsAvailable = false,
+            IsHostIncompatible = true
+        }]);
+
+        vm.RequestPluginUninstallCommand.Execute(null);
+
+        Assert.True(vm.HasPluginUninstallConfirmation);
+        uninstaller.Result = PluginInstallResult.Success(PluginInstallState.NotInstalled(PluginId));
+        await vm.ConfirmPluginUninstallCommand.ExecuteAsync(null);
+
+        Assert.Equal([PluginId], uninstaller.Calls);
+        Assert.Empty(vm.Plugins);
+    }
+
+    [Fact]
+    public async Task PluginBlockedByMissingDependency_CanStillBeUninstalled()
+    {
+        var uninstaller = new FakeUninstaller();
+        using var vm = CreateViewModel();
+        vm.SetPluginUninstaller(uninstaller);
+        vm.SetPlugins([new OptionsPluginItem("Demo", "Formats", "demo v1", id: PluginId, canBeUninstalled: true)
+        {
+            IsAvailable = false,
+            RequiredPluginIds = ["skycd.plugin.missing"]
+        }]);
+        Assert.False(vm.SelectedPlugin!.IsEnabled);
+
+        vm.RequestPluginUninstallCommand.Execute(null);
+        uninstaller.Result = PluginInstallResult.Success(PluginInstallState.NotInstalled(PluginId));
+        await vm.ConfirmPluginUninstallCommand.ExecuteAsync(null);
+
+        Assert.Equal([PluginId], uninstaller.Calls);
+        Assert.Empty(vm.Plugins);
+    }
+
+    [Fact]
+    public void ExternallyInstalledPlugin_ExplainsRemovalInsteadOfOfferingUninstall()
+    {
+        using var vm = CreateViewModel();
+        vm.SetPluginUninstaller(new FakeUninstaller());
+        vm.SetPlugins([Plugin("Demo", canBeUninstalled: false)]);
+
+        Assert.False(vm.CanUninstallSelectedPlugin);
+        Assert.True(vm.HasPluginUninstallUnavailableMessage);
+        Assert.Equal(LocalizationService.Current.Get(TextKeys.PluginUninstallNotManaged),
+            vm.PluginUninstallUnavailableMessage);
+
+        vm.RequestPluginUninstallCommand.Execute(null);
+
+        Assert.False(vm.HasPluginUninstallConfirmation);
+    }
+
+    [Fact]
+    public void ExternallyInstalledPlugin_ShowsItsFolderInTheRemovalExplanation()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "skycd-plugin-demo");
+        using var vm = CreateViewModel();
+        vm.SetPlugins([new OptionsPluginItem("Demo", "Formats", "demo v1", id: PluginId,
+            canBeUninstalled: false, pluginFolder: folder)]);
+
+        Assert.Equal(LocalizationService.Current.Format(TextKeys.PluginUninstallNotManagedFolder, folder),
+            vm.PluginUninstallUnavailableMessage);
+        Assert.True(vm.HasSelectedPluginFolder);
+    }
+
+    [Fact]
+    public void EnabledDependent_BlocksUninstallingItsDependency()
+    {
+        using var vm = CreateViewModel();
+        vm.SetPluginUninstaller(new FakeUninstaller());
+        var dependency = new OptionsPluginItem("Provider", "Formats", "provider v1", id: "skycd.plugin.provider",
+            canBeUninstalled: true);
+        var dependent = new OptionsPluginItem("Consumer", "Formats", "consumer v1", id: PluginId)
+        {
+            RequiredPluginIds = ["skycd.plugin.provider"]
+        };
+        vm.SetPlugins([dependency, dependent]);
+        vm.SelectedPlugin = dependency;
+
+        vm.RequestPluginUninstallCommand.Execute(null);
+
+        Assert.False(vm.HasPluginUninstallConfirmation);
+        Assert.Equal(LocalizationService.Current.Format(TextKeys.PluginUninstallDependencyInUse,
+            dependency.Name, dependent.Name), vm.PluginActionAlertMessage);
+    }
+
+    [Fact]
+    public void OpenPluginFolder_UsesTheHostOpenerOnlyForAnExistingFolder()
+    {
+        var folder = Directory.CreateTempSubdirectory("skycd-plugin-folder-").FullName;
+        try
+        {
+            var opened = new List<string>();
+            using var vm = CreateViewModel();
+            vm.SetPluginFolderOpener(opened.Add);
+            vm.SetPlugins([new OptionsPluginItem("Demo", "Formats", "demo v1", id: PluginId,
+                canBeUninstalled: false, pluginFolder: folder)]);
+
+            Assert.True(vm.OpenSelectedPluginFolderCommand.CanExecute(null));
+            vm.OpenSelectedPluginFolderCommand.Execute(null);
+
+            Assert.Equal([folder], opened);
+        }
+        finally
+        {
+            Directory.Delete(folder);
+        }
+    }
+
+    private static OptionsPluginItem Plugin(string name, bool canBeUninstalled = true) =>
+        new(name, "IFileFormatPluginCapability", "demo v1.0.0", id: PluginId, canBeUninstalled: canBeUninstalled);
 
     private static OptionsDialogViewModel CreateViewModel(FakeMarketplaceService? service = null)
     {

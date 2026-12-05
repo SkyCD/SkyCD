@@ -503,7 +503,7 @@
                                                                PrimaryCommand="{Binding ToggleSelectedPluginEnabledCommand}"
                                                                PrimaryToolTip="{Binding PluginPrimaryActionToolTip}"
                                                                IsPrimaryEnabled="{Binding CanToggleSelectedPlugin}"
-                                                               IsSecondaryVisible="True"
+                                                               IsSecondaryVisible="{Binding CanUninstallSelectedPlugin}"
                                                                IsSecondaryEnabled="{Binding !IsPluginActionBusy}"
                                                                SecondaryContent="{i18n:Translate {x:Static i18n:TextKeys.PluginUninstallAction}}"
                                                                SecondaryCommand="{Binding RequestPluginUninstallCommand}"
@@ -528,6 +528,17 @@
                                     <TextBlock Text="{Binding SelectedInstalledMarketplacePackage.ErrorMessage}"
                                                IsVisible="{Binding SelectedInstalledMarketplacePackage.HasError, FallbackValue=False}"
                                                TextWrapping="Wrap" />
+                                </StackPanel>
+                                <StackPanel Spacing="{DynamicResource SkySpaceXs}"
+                                            IsVisible="{Binding HasPluginUninstallUnavailableMessage}">
+                                    <TextBlock Text="{Binding PluginUninstallUnavailableMessage}"
+                                               Classes="caption"
+                                               TextWrapping="Wrap" />
+                                    <Button Classes="text-action"
+                                            HorizontalAlignment="Left"
+                                            Content="{i18n:Translate {x:Static i18n:UiKeys.OpenFolder}}"
+                                            Command="{Binding OpenSelectedPluginFolderCommand}"
+                                            IsVisible="{Binding HasSelectedPluginFolder}" />
                                 </StackPanel>
                                 <Border IsVisible="{Binding HasPluginUninstallConfirmation}"
                                         BorderBrush="{DynamicResource ThemeBorderLowBrush}"
@@ -1055,18 +1066,29 @@
                                     </sg:SkyGrid.Header>
                                     <sg:SkyGrid.ItemTemplate>
                                         <DataTemplate x:DataType="vm:PluginRepositoryItemViewModel">
-                                            <Grid UseLayoutRounding="False" RowDefinitions="Auto,Auto">
+                                            <Grid UseLayoutRounding="False">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*" />
                                                     <ColumnDefinition Width="{DynamicResource SkyPluginRepositoryStatusColumnWidth}" />
                                                     <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
                                                 </Grid.ColumnDefinitions>
                                                 <Border Classes="grid-cell editor">
-                                                    <TextBox Classes="grid-editor" Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}"
-                                                             IsReadOnly="{Binding IsBuiltIn}"
-                                                             AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PluginRepositoryColumn}}"
-                                                             AutomationProperties.HelpText="{Binding Error}"
-                                                             LostFocus="OnOptionFieldLostFocus" />
+                                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceXxs}">
+                                                        <TextBox Classes="grid-editor" Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}"
+                                                                 IsReadOnly="{Binding IsBuiltIn}"
+                                                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PluginRepositoryColumn}}"
+                                                                 AutomationProperties.HelpText="{Binding Error}"
+                                                                 LostFocus="OnOptionFieldLostFocus" />
+                                                        <Border Grid.Column="1" Classes="grid-validation-indicator"
+                                                                IsVisible="{Binding Error, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
+                                                                AutomationProperties.Name="{Binding Error}"
+                                                                ToolTip.Tip="{Binding Error}">
+                                                            <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.CircleAlert}"
+                                                                                      Width="{DynamicResource SkyIconSize}"
+                                                                                      Height="{DynamicResource SkyIconSize}"
+                                                                                      Foreground="{DynamicResource SkyErrorForeground}" />
+                                                        </Border>
+                                                    </Grid>
                                                 </Border>
                                                 <Border Grid.Column="1" Classes="grid-cell">
                                                     <StackPanel Orientation="Horizontal"
@@ -1084,9 +1106,6 @@
                                                                    VerticalAlignment="Center" />
                                                     </StackPanel>
                                                 </Border>
-                                                <TextBlock Grid.Row="1" Grid.ColumnSpan="2"
-                                                           Classes="validation-message" Text="{Binding Error}"
-                                                           IsVisible="{Binding Error, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />
                                                 <Border Grid.Column="2" Classes="grid-cell last editor">
                                                     <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
                                                             AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.RemovePluginRepositoryTooltip}}"
@@ -1166,9 +1185,10 @@
                                                      Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                         </Border>
                                         <Border Grid.Column="1" Classes="grid-cell editor">
-                                            <StackPanel>
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceXxs}">
                                                 <multiSelect:MultiSelectDropdown Classes="grid-editor"
                                                                                  AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Icon}}"
+                                                                                 Classes.invalid="{Binding IconGlyphValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                                                                  AutomationProperties.HelpText="{Binding IconGlyphValidationMessage}"
                                                                                  LostFocus="OnOptionFieldLostFocus"
                                                                                  IsIconPicker="True"
@@ -1196,10 +1216,16 @@
                                                         </DataTemplate>
                                                     </multiSelect:MultiSelectDropdown.ItemTileTemplate>
                                                 </multiSelect:MultiSelectDropdown>
-                                                <Border Classes="validation-callout" IsVisible="{Binding IconGlyphValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
-                                                    <TextBlock Classes="validation-message" Text="{Binding IconGlyphValidationMessage}" />
+                                                <Border Grid.Column="1" Classes="grid-validation-indicator"
+                                                        IsVisible="{Binding IconGlyphValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
+                                                        AutomationProperties.Name="{Binding IconGlyphValidationMessage}"
+                                                        ToolTip.Tip="{Binding IconGlyphValidationMessage}">
+                                                    <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.CircleAlert}"
+                                                                              Width="{DynamicResource SkyIconSize}"
+                                                                              Height="{DynamicResource SkyIconSize}"
+                                                                              Foreground="{DynamicResource SkyErrorForeground}" />
                                                 </Border>
-                                            </StackPanel>
+                                            </Grid>
                                         </Border>
                                         <Border Grid.Column="2" Classes="grid-cell editor">
                                             <multiSelect:MultiSelectDropdown Classes="grid-editor"
@@ -1366,19 +1392,25 @@
                                             <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
                                         </Grid.ColumnDefinitions>
                                         <Border Classes="grid-cell editor">
-                                            <StackPanel>
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceXxs}">
                                                 <TextBox Classes="grid-editor" Text="{Binding FileType, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                          AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.MimeType}}"
                                                          Classes.invalid="{Binding FileTypeValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                                          AutomationProperties.HelpText="{Binding FileTypeValidationMessage}"
                                                          LostFocus="OnRequiredFieldTypeLostFocus" />
-                                                <Border Classes="validation-callout" IsVisible="{Binding FileTypeValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
-                                                    <TextBlock Classes="validation-message" Text="{Binding FileTypeValidationMessage}" />
+                                                <Border Grid.Column="1" Classes="grid-validation-indicator"
+                                                        IsVisible="{Binding FileTypeValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
+                                                        AutomationProperties.Name="{Binding FileTypeValidationMessage}"
+                                                        ToolTip.Tip="{Binding FileTypeValidationMessage}">
+                                                    <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.CircleAlert}"
+                                                                              Width="{DynamicResource SkyIconSize}"
+                                                                              Height="{DynamicResource SkyIconSize}"
+                                                                              Foreground="{DynamicResource SkyErrorForeground}" />
                                                 </Border>
-                                            </StackPanel>
+                                            </Grid>
                                         </Border>
                                         <Border Grid.Column="1" Classes="grid-cell editor">
-                                            <StackPanel>
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceXxs}">
                                                 <multiSelect:MultiSelectDropdown Classes="grid-editor"
                                                                                  AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.RequiredFields}}"
                                                                                  ItemsSource="{Binding FieldOptions}"
@@ -1386,10 +1418,16 @@
                                                                                  AutomationProperties.HelpText="{Binding FieldNamesValidationMessage}"
                                                                                  LostFocus="OnRequiredFieldNamesLostFocus"
                                                                                  PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.SelectRequiredFields}}" />
-                                                <Border Classes="validation-callout" IsVisible="{Binding FieldNamesValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
-                                                    <TextBlock Classes="validation-message" Text="{Binding FieldNamesValidationMessage}" />
+                                                <Border Grid.Column="1" Classes="grid-validation-indicator"
+                                                        IsVisible="{Binding FieldNamesValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
+                                                        AutomationProperties.Name="{Binding FieldNamesValidationMessage}"
+                                                        ToolTip.Tip="{Binding FieldNamesValidationMessage}">
+                                                    <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.CircleAlert}"
+                                                                              Width="{DynamicResource SkyIconSize}"
+                                                                              Height="{DynamicResource SkyIconSize}"
+                                                                              Foreground="{DynamicResource SkyErrorForeground}" />
                                                 </Border>
-                                            </StackPanel>
+                                            </Grid>
                                         </Border>
                                         <Border Grid.Column="2" Classes="grid-cell last editor">
                                             <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
@@ -1456,16 +1494,22 @@
                                             <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
                                         </Grid.ColumnDefinitions>
                                         <Border Classes="grid-cell editor">
-                                            <StackPanel>
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceXxs}">
                                                 <TextBox Classes="grid-editor" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                              AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PropertyName}}"
                                                              Classes.invalid="{Binding NameValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                                              AutomationProperties.HelpText="{Binding NameValidationMessage}"
                                                              LostFocus="OnOptionFieldLostFocus" />
-                                                <Border Classes="validation-callout" IsVisible="{Binding NameValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
-                                                    <TextBlock Classes="validation-message" Text="{Binding NameValidationMessage}" />
+                                                <Border Grid.Column="1" Classes="grid-validation-indicator"
+                                                        IsVisible="{Binding NameValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
+                                                        AutomationProperties.Name="{Binding NameValidationMessage}"
+                                                        ToolTip.Tip="{Binding NameValidationMessage}">
+                                                    <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.CircleAlert}"
+                                                                              Width="{DynamicResource SkyIconSize}"
+                                                                              Height="{DynamicResource SkyIconSize}"
+                                                                              Foreground="{DynamicResource SkyErrorForeground}" />
                                                 </Border>
-                                            </StackPanel>
+                                            </Grid>
                                         </Border>
                                         <Border Grid.Column="1" Classes="grid-cell editor">
                                             <TextBox Classes="grid-editor" Text="{Binding DefaultValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
@@ -1920,16 +1964,22 @@
                                             <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
                                         </Grid.ColumnDefinitions>
                                         <Border Classes="grid-cell editor">
-                                            <StackPanel>
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceXxs}">
                                                 <TextBox Classes="grid-editor" Text="{Binding Pattern, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                              AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Pattern}}"
                                                              Classes.invalid="{Binding PatternValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                                              AutomationProperties.HelpText="{Binding PatternValidationMessage}"
                                                              LostFocus="OnOptionFieldLostFocus" />
-                                                <Border Classes="validation-callout" IsVisible="{Binding PatternValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
-                                                    <TextBlock Classes="validation-message" Text="{Binding PatternValidationMessage}" />
+                                                <Border Grid.Column="1" Classes="grid-validation-indicator"
+                                                        IsVisible="{Binding PatternValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
+                                                        AutomationProperties.Name="{Binding PatternValidationMessage}"
+                                                        ToolTip.Tip="{Binding PatternValidationMessage}">
+                                                    <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.CircleAlert}"
+                                                                              Width="{DynamicResource SkyIconSize}"
+                                                                              Height="{DynamicResource SkyIconSize}"
+                                                                              Foreground="{DynamicResource SkyErrorForeground}" />
                                                 </Border>
-                                            </StackPanel>
+                                            </Grid>
                                         </Border>
                                         <Border Grid.Column="1" Classes="grid-cell editor">
                                             <ComboBox Classes="grid-editor"
@@ -2431,17 +2481,23 @@
                                                 <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
                                             </Grid.ColumnDefinitions>
                                             <Border Classes="grid-cell editor">
-                                                <StackPanel>
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceXxs}">
                                                     <TextBox Classes="grid-editor"
                                                              Text="{Binding MimeType, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                              AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.MimeType}}"
                                                              Classes.invalid="{Binding MimeTypeValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                                              AutomationProperties.HelpText="{Binding MimeTypeValidationMessage}"
                                                              LostFocus="OnOptionFieldLostFocus" />
-                                                    <Border Classes="validation-callout" IsVisible="{Binding MimeTypeValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
-                                                        <TextBlock Classes="validation-message" Text="{Binding MimeTypeValidationMessage}" />
+                                                    <Border Grid.Column="1" Classes="grid-validation-indicator"
+                                                            IsVisible="{Binding MimeTypeValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
+                                                            AutomationProperties.Name="{Binding MimeTypeValidationMessage}"
+                                                            ToolTip.Tip="{Binding MimeTypeValidationMessage}">
+                                                        <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.CircleAlert}"
+                                                                                  Width="{DynamicResource SkyIconSize}"
+                                                                                  Height="{DynamicResource SkyIconSize}"
+                                                                                  Foreground="{DynamicResource SkyErrorForeground}" />
                                                     </Border>
-                                                </StackPanel>
+                                                </Grid>
                                             </Border>
                                             <Border Grid.Column="1" Classes="grid-cell last editor">
                                                 <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"

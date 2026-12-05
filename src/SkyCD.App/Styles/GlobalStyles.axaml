@@ -46,6 +46,20 @@
         <Setter Property="TextWrapping" Value="NoWrap" />
         <Setter Property="ToolTip.Tip" Value="{Binding $self.Text}" />
     </Style>
+    <!--
+        Issue #2509: grid rows keep their height when a message appears. The indicator lives in the
+        row, holds the message in its tooltip and accessible name, and opens that tooltip when it
+        gets keyboard focus so the message stays reachable without a pointer.
+    -->
+    <Style Selector="Border.grid-validation-indicator">
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Focusable" Value="True" />
+        <Setter Property="Padding" Value="{DynamicResource SkyInsetXxs}" />
+        <Setter Property="CornerRadius" Value="{DynamicResource SkyCornerRadius}" />
+    </Style>
+    <Style Selector="Border.grid-validation-indicator:focus">
+        <Setter Property="ToolTip.IsOpen" Value="True" />
+    </Style>
     <Style Selector="Button">
         <Setter Property="FontFamily" Value="{DynamicResource SkyFontFamily}" />
         <Setter Property="FontSize" Value="{DynamicResource SkyFontSecondary}" />

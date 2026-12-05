@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -28,7 +29,8 @@ public sealed class OptionsPluginActionLayoutTests
     {
         using var viewModel = new OptionsDialogViewModel(["English"]);
         viewModel.SetPluginUninstaller(new NeverCalledUninstaller());
-        viewModel.SetPlugins([new OptionsPluginItem("Demo", "IFileFormatPluginCapability", "demo v1.0.0", id: PluginId)]);
+        viewModel.SetPlugins([new OptionsPluginItem("Demo", "IFileFormatPluginCapability", "demo v1.0.0",
+            id: PluginId, canBeUninstalled: true)]);
         Dispatcher.UIThread.RunJobs();
 
         var window = new OptionsWindow { DataContext = viewModel };
@@ -56,6 +58,39 @@ public sealed class OptionsPluginActionLayoutTests
             var menu = Assert.IsType<MenuFlyout>(secondary.Flyout);
             var item = Assert.IsType<MenuItem>(Assert.Single(menu.Items));
             Assert.Equal(LocalizationService.Current.Get(TextKeys.PluginUninstallAction), item.Header);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ExternallyInstalledPlugin_HidesUninstallAndExplainsItsFolder()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "skycd-plugin-demo");
+        using var viewModel = new OptionsDialogViewModel(["English"]);
+        viewModel.SetPluginUninstaller(new NeverCalledUninstaller());
+        viewModel.SetPlugins([new OptionsPluginItem("Demo", "IFileFormatPluginCapability", "demo v1.0.0",
+            id: PluginId, canBeUninstalled: false, pluginFolder: folder)]);
+        Dispatcher.UIThread.RunJobs();
+
+        var window = new OptionsWindow { DataContext = viewModel };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        try
+        {
+            var split = window.GetVisualDescendants().OfType<SplitActionButton>()
+                .Single(control => control.Name == "InstalledPluginActionButton");
+            var secondary = split.GetVisualDescendants().OfType<Button>()
+                .Single(button => button.Name == "SecondaryActionButton");
+            Assert.False(secondary.IsVisible);
+
+            var explanation = window.GetVisualDescendants().OfType<TextBlock>()
+                .Single(text => text.Text == viewModel.PluginUninstallUnavailableMessage);
+            Assert.True(explanation.IsEffectivelyVisible);
+            Assert.Contains(folder, explanation.Text);
         }
         finally
         {

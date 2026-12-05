@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -19,6 +20,7 @@ namespace SkyCD.Presentation.ViewModels;
 public partial class OptionsDialogViewModel
 {
     private IPluginPackageUninstaller? pluginUninstaller;
+    private Action<string>? pluginFolderOpener;
     private OptionsPluginItem? pluginActionSource;
     private string? pendingUninstallPluginId;
     private string pendingUninstallPluginName = string.Empty;
@@ -30,6 +32,7 @@ public partial class OptionsDialogViewModel
     [ObservableProperty] private bool isPluginUninstallConfirmationVisible;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanToggleSelectedPlugin))]
+    [NotifyPropertyChangedFor(nameof(CanUninstallSelectedPlugin))]
     private bool isPluginActionBusy;
 
     [ObservableProperty]
@@ -42,6 +45,27 @@ public partial class OptionsDialogViewModel
         IsPluginUninstallConfirmationVisible && !string.IsNullOrWhiteSpace(PluginUninstallConfirmationPrompt);
 
     public bool CanToggleSelectedPlugin => !IsPluginActionBusy && SelectedPlugin is { IsAvailable: true };
+
+    /// <summary>
+    /// Uninstall is offered only for catalog-owned files. A missing or incompatible plugin may still be
+    /// removable, while bundled and manually installed plugins cannot be deleted by SkyCD.
+    /// </summary>
+    public bool CanUninstallSelectedPlugin =>
+        !IsPluginActionBusy && SelectedPlugin is { CanBeUninstalled: true };
+
+    /// <summary>Explains why an externally managed plugin cannot be removed and where its files live.</summary>
+    public string PluginUninstallUnavailableMessage => SelectedPlugin switch
+    {
+        { CanBeUninstalled: false, PluginFolder: { } folder } => LocalizationService.Current.Format(
+            TextKeys.PluginUninstallNotManagedFolder, folder),
+        { CanBeUninstalled: false } => LocalizationService.Current.Get(TextKeys.PluginUninstallNotManaged),
+        _ => string.Empty
+    };
+
+    public bool HasPluginUninstallUnavailableMessage =>
+        !string.IsNullOrWhiteSpace(PluginUninstallUnavailableMessage);
+
+    public bool HasSelectedPluginFolder => SelectedPlugin?.HasPluginFolder == true;
 
     public string PluginPrimaryActionLabel => SelectedPlugin is { IsAvailable: false } plugin
         ? plugin.AvailabilityLabel
@@ -59,6 +83,9 @@ public partial class OptionsDialogViewModel
         pluginUninstaller = uninstaller ?? throw new ArgumentNullException(nameof(uninstaller));
     }
 
+    /// <summary>Attaches the host's file manager so the blocked-uninstall message has an actionable folder.</summary>
+    public void SetPluginFolderOpener(Action<string>? opener) => pluginFolderOpener = opener;
+
     [RelayCommand]
     private void ToggleSelectedPluginEnabled()
     {
@@ -73,10 +100,31 @@ public partial class OptionsDialogViewModel
     [RelayCommand]
     private void RequestPluginUninstall()
     {
-        if (SelectedPlugin is { } plugin)
+        if (IsPluginActionBusy || SelectedPlugin is not { CanBeUninstalled: true } plugin)
         {
-            BeginPluginUninstall(plugin.Id, plugin.Name);
+            return;
         }
+
+        if (TryBlockUninstallForEnabledDependent(plugin))
+        {
+            return;
+        }
+
+        BeginPluginUninstall(plugin.Id, plugin.Name);
+    }
+
+    /// <summary>Mirrors the disable safeguard: an enabled dependent would lose its dependency.</summary>
+    private bool TryBlockUninstallForEnabledDependent(OptionsPluginItem plugin)
+    {
+        if (Plugins.FirstOrDefault(item => item.IsEnabled &&
+                item.RequiredPluginIds.Contains(plugin.Id, StringComparer.OrdinalIgnoreCase)) is not { } dependent)
+        {
+            return false;
+        }
+
+        PluginActionAlertMessage = LocalizationService.Current.Format(
+            TextKeys.PluginUninstallDependencyInUse, plugin.Name, dependent.Name);
+        return true;
     }
 
     [RelayCommand]
@@ -90,6 +138,18 @@ public partial class OptionsDialogViewModel
 
     [RelayCommand]
     private void CancelPluginUninstall() => ClearPluginUninstallConfirmation();
+
+    [RelayCommand(CanExecute = nameof(CanOpenSelectedPluginFolder))]
+    private void OpenSelectedPluginFolder()
+    {
+        if (SelectedPlugin?.PluginFolder is { } folder)
+        {
+            pluginFolderOpener?.Invoke(folder);
+        }
+    }
+
+    private bool CanOpenSelectedPluginFolder() =>
+        SelectedPlugin?.PluginFolder is { Length: > 0 } folder && Directory.Exists(folder);
 
     /// <summary>Deletes the plugin only after the user confirmed the destructive consequence.</summary>
     [RelayCommand]
@@ -207,6 +267,11 @@ public partial class OptionsDialogViewModel
         OnPropertyChanged(nameof(PluginPrimaryActionLabel));
         OnPropertyChanged(nameof(PluginPrimaryActionToolTip));
         OnPropertyChanged(nameof(CanToggleSelectedPlugin));
+        OnPropertyChanged(nameof(CanUninstallSelectedPlugin));
+        OnPropertyChanged(nameof(PluginUninstallUnavailableMessage));
+        OnPropertyChanged(nameof(HasPluginUninstallUnavailableMessage));
+        OnPropertyChanged(nameof(HasSelectedPluginFolder));
+        OpenSelectedPluginFolderCommand.NotifyCanExecuteChanged();
     }
 
     private void OnPluginActionSourceChanged(object? sender, PropertyChangedEventArgs e)

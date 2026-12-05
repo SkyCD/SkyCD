@@ -348,6 +348,9 @@ public static class TextKeys
     public const string PluginUninstallUnsafePath = "core.text.PluginUninstallUnsafePath";
     public const string PluginUninstallNotCatalogOwned = "core.text.PluginUninstallNotCatalogOwned";
     public const string PluginUninstallFilesInUse = "core.text.PluginUninstallFilesInUse";
+    public const string PluginUninstallNotManaged = "core.text.PluginUninstallNotManaged";
+    public const string PluginUninstallNotManagedFolder = "core.text.PluginUninstallNotManagedFolder";
+    public const string PluginUninstallDependencyInUse = "core.text.PluginUninstallDependencyInUse";
     public const string PluginFilterNoMatches = "core.text.PluginFilterNoMatches";
     public const string PluginMarketplaceFilterNoMatches = "core.text.PluginMarketplaceFilterNoMatches";
 }
