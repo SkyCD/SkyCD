@@ -442,6 +442,12 @@ public partial class App : Avalonia.Application
             registrator.RegisterDelegate<IPluginPackageUninstaller>(
                 static resolver => resolver.Resolve<ConfiguredPluginInstaller>(), Reuse.Singleton,
                 ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+            registrator.RegisterDelegate<ExternalPluginRemovalService>(static resolver =>
+                new ExternalPluginRemovalService(
+                    new ExternalPluginRemovalContext(
+                        resolver.Resolve<PluginManager>(),
+                        resolver.Resolve<ConfiguredPluginInstaller>()),
+                    resolver.Resolve<ILogger<ExternalPluginRemovalService>>()), Reuse.Singleton);
             registrator.Register<PluginMarketplaceService>(Reuse.Singleton);
             registrator.Register<OpenCatalogState>(Reuse.Singleton);
             registrator.Register<CatalogApiAdapter>(Reuse.Singleton);

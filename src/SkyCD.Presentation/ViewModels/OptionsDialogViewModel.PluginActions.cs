@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.SDK.Plugins;
 using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Presentation.Plugins;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;
@@ -20,10 +21,12 @@ namespace SkyCD.Presentation.ViewModels;
 public partial class OptionsDialogViewModel
 {
     private IPluginPackageUninstaller? pluginUninstaller;
+    private IExternalPluginRemovalService? externalPluginRemoval;
     private Action<string>? pluginFolderOpener;
     private OptionsPluginItem? pluginActionSource;
     private string? pendingUninstallPluginId;
     private string pendingUninstallPluginName = string.Empty;
+    private bool pendingUninstallIsCatalogOwned;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPluginActionAlert))]
@@ -47,25 +50,41 @@ public partial class OptionsDialogViewModel
     public bool CanToggleSelectedPlugin => !IsPluginActionBusy && SelectedPlugin is { IsAvailable: true };
 
     /// <summary>
-    /// Uninstall is offered only for catalog-owned files. A missing or incompatible plugin may still be
-    /// removable, while bundled and manually installed plugins cannot be deleted by SkyCD.
+    /// Uninstall is offered for catalog-owned files and for plugins installed outside the catalog below a scan
+    /// root. Bundled plugins keep the explanation that SkyCD does not manage them.
     /// </summary>
-    public bool CanUninstallSelectedPlugin =>
-        !IsPluginActionBusy && SelectedPlugin is { CanBeUninstalled: true };
-
-    /// <summary>Explains why an externally managed plugin cannot be removed and where its files live.</summary>
-    public string PluginUninstallUnavailableMessage => SelectedPlugin switch
+    public bool CanUninstallSelectedPlugin => !IsPluginActionBusy && SelectedPlugin switch
     {
-        { CanBeUninstalled: false, PluginFolder: { } folder } => LocalizationService.Current.Format(
-            TextKeys.PluginUninstallNotManagedFolder, folder),
-        { CanBeUninstalled: false } => LocalizationService.Current.Get(TextKeys.PluginUninstallNotManaged),
-        _ => string.Empty
+        { CanBeUninstalled: true } => true,
+        { IsExternalInstall: true } => externalPluginRemoval is not null,
+        _ => false
+    };
+
+    /// <summary>Explains why a bundled plugin outside the scan roots cannot be removed and where its files live.</summary>
+    public string PluginUninstallUnavailableMessage => IsSelectedPluginUninstallBlocked
+        ? SelectedPlugin switch
+        {
+            { PluginFolder: { } folder } => LocalizationService.Current.Format(
+                TextKeys.PluginUninstallNotManagedFolder, folder),
+            _ => LocalizationService.Current.Get(TextKeys.PluginUninstallNotManaged)
+        }
+        : string.Empty;
+
+    private bool IsSelectedPluginUninstallBlocked => SelectedPlugin switch
+    {
+        { CanBeUninstalled: true } => false,
+        { IsExternalInstall: true } => externalPluginRemoval is null,
+        _ => true
     };
 
     public bool HasPluginUninstallUnavailableMessage =>
         !string.IsNullOrWhiteSpace(PluginUninstallUnavailableMessage);
 
     public bool HasSelectedPluginFolder => SelectedPlugin?.HasPluginFolder == true;
+
+    /// <summary>Shows the folder explanation and the Open Folder action next to the plugin action button.</summary>
+    public bool HasPluginFileActions =>
+        HasPluginUninstallUnavailableMessage || SelectedPlugin is { IsExternalInstall: true, HasPluginFolder: true };
 
     public string PluginPrimaryActionLabel => SelectedPlugin is { IsAvailable: false } plugin
         ? plugin.AvailabilityLabel
@@ -81,6 +100,13 @@ public partial class OptionsDialogViewModel
     public void SetPluginUninstaller(IPluginPackageUninstaller uninstaller)
     {
         pluginUninstaller = uninstaller ?? throw new ArgumentNullException(nameof(uninstaller));
+    }
+
+    /// <summary>Attaches the fallback used for plugins that were installed outside the catalog.</summary>
+    public void SetExternalPluginRemoval(IExternalPluginRemovalService? service)
+    {
+        externalPluginRemoval = service;
+        NotifyPluginActionChanged();
     }
 
     /// <summary>Attaches the host's file manager so the blocked-uninstall message has an actionable folder.</summary>
@@ -100,7 +126,7 @@ public partial class OptionsDialogViewModel
     [RelayCommand]
     private void RequestPluginUninstall()
     {
-        if (IsPluginActionBusy || SelectedPlugin is not { CanBeUninstalled: true } plugin)
+        if (IsPluginActionBusy || !CanUninstallSelectedPlugin || SelectedPlugin is not { } plugin)
         {
             return;
         }
@@ -110,7 +136,7 @@ public partial class OptionsDialogViewModel
             return;
         }
 
-        BeginPluginUninstall(plugin.Id, plugin.Name);
+        BeginPluginUninstall(plugin.Id, plugin.Name, plugin.CanBeUninstalled);
     }
 
     /// <summary>Mirrors the disable safeguard: an enabled dependent would lose its dependency.</summary>
@@ -132,7 +158,7 @@ public partial class OptionsDialogViewModel
     {
         if (SelectedMarketplacePlugin is { CanUninstall: true, InstalledPluginId: { } pluginId } item)
         {
-            BeginPluginUninstall(pluginId, item.Title);
+            BeginPluginUninstall(pluginId, item.Title, isCatalogOwned: true);
         }
     }
 
@@ -155,28 +181,55 @@ public partial class OptionsDialogViewModel
     [RelayCommand]
     private async Task ConfirmPluginUninstallAsync()
     {
-        if (pendingUninstallPluginId is not { } pluginId || pluginUninstaller is not { } uninstaller)
+        if (pendingUninstallPluginId is not { } pluginId)
         {
             ClearPluginUninstallConfirmation();
             return;
         }
 
         var displayName = pendingUninstallPluginName;
+        var isCatalogOwned = pendingUninstallIsCatalogOwned;
         ClearPluginUninstallConfirmation();
+        if (!isCatalogOwned && externalPluginRemoval is null)
+        {
+            return;
+        }
+
+        if (pluginUninstaller is null && externalPluginRemoval is null)
+        {
+            return;
+        }
+
         IsPluginActionBusy = true;
         PluginActionAlertMessage = string.Empty;
         try
         {
             // Deletion is not cancellable halfway: a cancelled recursive delete would leave partial files.
-            var result = await uninstaller.UninstallAsync(pluginId, CancellationToken.None);
-            if (!result.IsSuccess)
+            if (isCatalogOwned && pluginUninstaller is { } uninstaller)
             {
-                PluginActionAlertMessage = LocalizationService.Current.Format(TextKeys.PluginUninstallFailed,
-                    displayName, DescribeUninstallFailure(result.FailureReason));
-                return;
+                var result = await uninstaller.UninstallAsync(pluginId, CancellationToken.None);
+                if (result.IsSuccess)
+                {
+                    ApplyUninstalledPlugin(pluginId);
+                    return;
+                }
+
+                // The catalog receipt can disappear between listing and uninstalling; the external path then
+                // owns whatever files remain.
+                if (result.FailureReason != PluginInstallFailureReason.NotCatalogOwned ||
+                    externalPluginRemoval is null)
+                {
+                    PluginActionAlertMessage = LocalizationService.Current.Format(TextKeys.PluginUninstallFailed,
+                        displayName, DescribeUninstallFailure(result.FailureReason));
+                    return;
+                }
             }
 
-            ApplyUninstalledPlugin(pluginId);
+            if (externalPluginRemoval is { } removal)
+            {
+                var outcome = await removal.RemoveAsync(pluginId, CancellationToken.None);
+                ApplyExternalRemovalResult(displayName, pluginId, outcome);
+            }
         }
         catch (Exception exception)
         {
@@ -187,6 +240,42 @@ public partial class OptionsDialogViewModel
         finally
         {
             IsPluginActionBusy = false;
+        }
+    }
+
+    private void ApplyExternalRemovalResult(string displayName, string pluginId, ExternalPluginRemovalResult outcome)
+    {
+        switch (outcome.Status)
+        {
+            case ExternalPluginRemovalStatus.Removed:
+                ApplyUninstalledPlugin(pluginId);
+                break;
+            case ExternalPluginRemovalStatus.FilesAlreadyGone:
+                ApplyUninstalledPlugin(pluginId);
+                PluginActionAlertMessage = LocalizationService.Current.Format(
+                    TextKeys.PluginUninstallExternalFilesAlreadyGone, displayName);
+                break;
+            case ExternalPluginRemovalStatus.FilesLeftBehind:
+                ApplyUninstalledPlugin(pluginId);
+                PluginActionAlertMessage = LocalizationService.Current.Format(
+                    TextKeys.PluginUninstallExternalFilesLeftBehind, displayName,
+                    outcome.Folder ?? string.Empty);
+                break;
+            case ExternalPluginRemovalStatus.FilesKept:
+                PluginActionAlertMessage = outcome.Folder is { Length: > 0 } folder
+                    ? LocalizationService.Current.Format(TextKeys.PluginUninstallExternalFilesKept, displayName,
+                        folder)
+                    : LocalizationService.Current.Format(TextKeys.PluginUninstallExternalFilesKeptUnknown,
+                        displayName);
+                break;
+            case ExternalPluginRemovalStatus.FilesUnlocated:
+                PluginActionAlertMessage = LocalizationService.Current.Format(
+                    TextKeys.PluginUninstallExternalFilesUnlocated, displayName);
+                break;
+            default:
+                PluginActionAlertMessage = LocalizationService.Current.Format(TextKeys.PluginUninstallFailed,
+                    displayName, DescribeUninstallFailure(outcome.FailureReason));
+                break;
         }
     }
 
@@ -224,18 +313,20 @@ public partial class OptionsDialogViewModel
         RefreshPluginsRequested?.Invoke(this, EventArgs.Empty);
     }
 
-    private void BeginPluginUninstall(string pluginId, string displayName)
+    private void BeginPluginUninstall(string pluginId, string displayName, bool isCatalogOwned)
     {
-        if (pluginUninstaller is null)
+        if (pluginUninstaller is null && externalPluginRemoval is null)
         {
             return;
         }
 
         pendingUninstallPluginId = pluginId;
         pendingUninstallPluginName = displayName;
+        pendingUninstallIsCatalogOwned = isCatalogOwned;
         PluginActionAlertMessage = string.Empty;
-        PluginUninstallConfirmationPrompt =
-            LocalizationService.Current.Format(TextKeys.PluginUninstallConfirmation, displayName);
+        PluginUninstallConfirmationPrompt = LocalizationService.Current.Format(
+            isCatalogOwned ? TextKeys.PluginUninstallConfirmation : TextKeys.PluginUninstallExternalConfirmation,
+            displayName);
         IsPluginUninstallConfirmationVisible = true;
     }
 
@@ -248,6 +339,7 @@ public partial class OptionsDialogViewModel
 
         pendingUninstallPluginId = null;
         pendingUninstallPluginName = string.Empty;
+        pendingUninstallIsCatalogOwned = false;
         PluginUninstallConfirmationPrompt = string.Empty;
         IsPluginUninstallConfirmationVisible = false;
     }
@@ -271,6 +363,7 @@ public partial class OptionsDialogViewModel
         OnPropertyChanged(nameof(PluginUninstallUnavailableMessage));
         OnPropertyChanged(nameof(HasPluginUninstallUnavailableMessage));
         OnPropertyChanged(nameof(HasSelectedPluginFolder));
+        OnPropertyChanged(nameof(HasPluginFileActions));
         OpenSelectedPluginFolderCommand.NotifyCanExecuteChanged();
     }
 

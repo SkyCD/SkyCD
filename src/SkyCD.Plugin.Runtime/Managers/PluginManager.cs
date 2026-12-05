@@ -176,6 +176,15 @@ public sealed class PluginManager(
             .ToList();
     }
 
+    /// <summary>
+    /// Deletes a plugin descriptor so an unavailable plugin that the user removed leaves the list permanently.
+    /// The next discovery pass only re-creates it when the plugin becomes loadable again.
+    /// </summary>
+    public bool RemovePluginDescriptor(string pluginId)
+    {
+        return !string.IsNullOrWhiteSpace(pluginId) && pluginRepository.Delete(pluginId);
+    }
+
     public void SavePluginEnabledStates(IEnumerable<(string PluginId, bool IsEnabled)> states)
     {
         ArgumentNullException.ThrowIfNull(states);
