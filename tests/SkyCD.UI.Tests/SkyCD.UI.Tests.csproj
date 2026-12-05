@@ -4,6 +4,10 @@
         <ImplicitUsings>disable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <IsPackable>false</IsPackable>
+        <!-- xUnit v3 makes this test assembly the process entry assembly, so HostVersionProvider reads its
+             version as the host version. Mirror the app's 3.0.0 or every first-party plug-in
+             (MinHostVersion 3.0.0) is spuriously host-incompatible and never loads in integration tests. -->
+        <AssemblyVersion>3.0.0.0</AssemblyVersion>
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="Avalonia.Headless.XUnit" Version="12.1.6"/>
