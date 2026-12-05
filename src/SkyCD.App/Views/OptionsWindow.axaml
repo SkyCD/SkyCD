@@ -464,15 +464,11 @@
                               RowDefinitions="Auto,Auto,*"
                               RowSpacing="{DynamicResource SkySpaceSm}">
                             <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                                <Grid ColumnDefinitions="*,Auto"
+                                <Grid ColumnDefinitions="Auto,*"
                                       ColumnSpacing="{DynamicResource SkySpaceSm}">
-                                    <TextBlock x:Name="SelectedPluginTitle"
-                                               Text="{Binding SelectedPlugin.Name}"
-                                               Classes="h2"
-                                               TextWrapping="Wrap" />
-                                    <Panel Grid.Column="1"
-                                           Width="48"
-                                           Height="48"
+                                    <Panel x:Name="SelectedPluginDetailsIconPanel"
+                                           Width="{DynamicResource SkyPluginDetailsIconSize}"
+                                           Height="{DynamicResource SkyPluginDetailsIconSize}"
                                            VerticalAlignment="Top">
                                         <Image Source="{Binding SelectedPlugin.Icon, Converter={StaticResource PluginBitmapConverter}}"
                                                Stretch="Uniform"
@@ -480,21 +476,29 @@
                                                IsVisible="{Binding SelectedPlugin.HasBitmapIcon}" />
                                         <iconPacks:PackIconControl
                                             Kind="{x:Static lucide:PackIconLucideKind.Puzzle}"
-                                            Width="40"
-                                            Height="40"
+                                            Width="{DynamicResource SkyPluginDetailsGlyphSize}"
+                                            Height="{DynamicResource SkyPluginDetailsGlyphSize}"
                                             HorizontalAlignment="Center"
                                             VerticalAlignment="Center"
                                             Foreground="{DynamicResource ThemeForegroundLowBrush}"
                                             IsVisible="{Binding !SelectedPlugin.HasBitmapIcon}" />
                                     </Panel>
+                                    <StackPanel Grid.Column="1"
+                                                VerticalAlignment="Center"
+                                                Spacing="{DynamicResource SkySpaceXxs}">
+                                        <TextBlock x:Name="SelectedPluginTitle"
+                                                   Text="{Binding SelectedPlugin.Name}"
+                                                   Classes="h2"
+                                                   TextWrapping="Wrap" />
+                                        <Button Content="{Binding SelectedPlugin.Type}"
+                                                Foreground="{DynamicResource ThemeForegroundLowBrush}"
+                                                Background="Transparent"
+                                                BorderThickness="0"
+                                                Padding="0"
+                                                HorizontalAlignment="Left"
+                                                Command="{Binding OpenSelectedPluginAuthorUrlCommand}" />
+                                    </StackPanel>
                                 </Grid>
-                                <Button Content="{Binding SelectedPlugin.Type}"
-                                        Foreground="{DynamicResource ThemeForegroundLowBrush}"
-                                        Background="Transparent"
-                                        BorderThickness="0"
-                                        Padding="0"
-                                        HorizontalAlignment="Left"
-                                        Command="{Binding OpenSelectedPluginAuthorUrlCommand}" />
                             </StackPanel>
                             <StackPanel Grid.Row="1" Spacing="{DynamicResource SkySpaceSm}">
                                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}">
@@ -676,15 +680,11 @@
                               RowDefinitions="Auto,Auto,*"
                               RowSpacing="{DynamicResource SkySpaceSm}">
                             <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                                <Grid ColumnDefinitions="*,Auto"
+                                <Grid ColumnDefinitions="Auto,*"
                                       ColumnSpacing="{DynamicResource SkySpaceSm}">
-                                    <TextBlock x:Name="SelectedMarketplacePluginTitle"
-                                               Text="{Binding SelectedMarketplacePlugin.Title}"
-                                               Classes="h2"
-                                               TextWrapping="Wrap" />
-                                    <Panel Grid.Column="1"
-                                           Width="24"
-                                           Height="24"
+                                    <Panel x:Name="MarketplaceDetailsIconPanel"
+                                           Width="{DynamicResource SkyPluginDetailsIconSize}"
+                                           Height="{DynamicResource SkyPluginDetailsIconSize}"
                                            VerticalAlignment="Top">
                                         <Image x:Name="MarketplaceDetailsIcon"
                                                Source="{Binding SelectedMarketplacePlugin, Converter={StaticResource PluginIconConverter}}"
@@ -692,21 +692,29 @@
                                                RenderOptions.BitmapInterpolationMode="HighQuality" />
                                         <iconPacks:PackIconControl
                                             Kind="{Binding SelectedMarketplacePlugin.IconKey, Converter={StaticResource PluginGlyphConverter}}"
-                                            Width="20"
-                                            Height="20"
+                                            Width="{DynamicResource SkyPluginDetailsGlyphSize}"
+                                            Height="{DynamicResource SkyPluginDetailsGlyphSize}"
                                             HorizontalAlignment="Center"
                                             VerticalAlignment="Center"
                                             Foreground="{DynamicResource ThemeForegroundLowBrush}"
                                             IsVisible="{Binding #MarketplaceDetailsIcon.Source, Converter={x:Static ObjectConverters.IsNull}}" />
                                     </Panel>
+                                    <StackPanel Grid.Column="1"
+                                                VerticalAlignment="Center"
+                                                Spacing="{DynamicResource SkySpaceXxs}">
+                                        <TextBlock x:Name="SelectedMarketplacePluginTitle"
+                                                   Text="{Binding SelectedMarketplacePlugin.Title}"
+                                                   Classes="h2"
+                                                   TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding SelectedMarketplacePlugin.Publisher}"
+                                                   Classes="caption" />
+                                        <TextBlock Text="{Binding SelectedMarketplacePlugin.SourceLabel}"
+                                                   Classes="caption" />
+                                        <TextBlock Text="{Binding SelectedMarketplacePlugin.CompatibilityMessage}"
+                                                   Classes="caption"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
                                 </Grid>
-                                <TextBlock Text="{Binding SelectedMarketplacePlugin.Publisher}"
-                                           Classes="caption" />
-                                <TextBlock Text="{Binding SelectedMarketplacePlugin.SourceLabel}"
-                                           Classes="caption" />
-                                <TextBlock Text="{Binding SelectedMarketplacePlugin.CompatibilityMessage}"
-                                           Classes="caption"
-                                           TextWrapping="Wrap" />
                             </StackPanel>
                             <StackPanel Grid.Row="1" Spacing="{DynamicResource SkySpaceSm}">
 
