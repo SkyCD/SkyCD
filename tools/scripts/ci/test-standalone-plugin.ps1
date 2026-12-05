@@ -17,6 +17,7 @@ $hostFilters = @{
     'SkyCD.Plugin.Metadata.MusicBrainz' = 'MusicBrainzPageExplainsMediaMetadataNetworkAndDependency'
     'SkyCD.Plugin.Metadata.OpenLibrary' = 'OpenLibraryPageExplainsMediaMetadataNetworkAndDependency'
     'SkyCD.Plugin.Metadata.MimeTypeDetect' = 'MediaMimeType'
+    'SkyCD.Plugin.Metadata.OpenSubtitles' = 'OpenSubtitles|FullyQualifiedName~VideoIdentification'
     'SkyCD.Plugin.FileFormat.Access.Export' = 'AccessListExportTests|FullyQualifiedName~ExportFormatTests'
     'SkyCD.Plugin.FileFormat.Csv.Export' = 'ExportFormatTests|FullyQualifiedName~CsvContentsStateRoundTripTests'
     'SkyCD.Plugin.FileFormat.Json.Export' = 'ExportFormatTests|FullyQualifiedName~FileFormatCompatibilityTests|FullyQualifiedName~NativeJson'
@@ -75,6 +76,11 @@ if ($pluginId -in @('SkyCD.Plugin.Metadata.MusicBrainz', 'SkyCD.Plugin.Metadata.
 if ($pluginId -eq 'SkyCD.Plugin.Metadata.MimeTypeDetect') {
     $testProjects.Clear()
     $testProjects['SkyCD.App.Tests'] = $hostFilters[$pluginId]
+}
+if ($pluginId -eq 'SkyCD.Plugin.Metadata.OpenSubtitles') {
+    $testProjects.Clear()
+    $testProjects['SkyCD.App.Tests'] = $hostFilters[$pluginId]
+    $testProjects['SkyCD.UI.Tests'] = 'OpenSubtitlesOptionsTests'
 }
 if ($pluginId -eq 'SkyCD.Plugin.InternetSource.Ftp') {
     $testProjects['SkyCD.UI.Tests'] = 'SelectingProtocolAddsTheFieldsFromItsConnector'

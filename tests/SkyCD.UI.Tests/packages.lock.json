@@ -139,6 +139,15 @@
           "Avalonia": "12.1.6"
         }
       },
+      "SkyCD.Plugin.Metadata.OpenSubtitles": {
+        "type": "Direct",
+        "requested": "[0.1.1, 0.1.1]",
+        "resolved": "0.1.1",
+        "contentHash": "K3AZIQZYjkK+BlQTOomJ6PQGOFRVCNhr5R4sf4GFJkFH3MHZJRmtbpZ606rm6Yz8+sGIePnP9E++wVCKXRlK5A==",
+        "dependencies": {
+          "Avalonia": "12.1.6"
+        }
+      },
       "SkyCD.Plugin.Sample.Config": {
         "type": "Direct",
         "requested": "[1.0.0, 1.0.0]",
@@ -1925,13 +1934,6 @@
           "AngleSharp": "[1.10.4, )",
           "SkyCD.Core": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.20, 3.0.0-alpha.20]"
-        }
-      },
-      "skycd.plugin.metadata.opensubtitles": {
-        "type": "Project",
-        "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.20, 3.0.0-alpha.20]",
-          "SkyCD.UI": "[1.0.0, )"
         }
       },
       "skycd.plugin.runtime": {
