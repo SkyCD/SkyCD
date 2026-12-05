@@ -62,12 +62,12 @@ public sealed class OptionsDialogViewModelScanPagesTests
         Assert.True(vm.ShowScanSection);
         Assert.False(vm.ShowScanExclusionsSection);
 
-        vm.IncludeExtendedInfo = true;
+        vm.IncludeMetadata = true;
         vm.ShowScanErrorsAfterScan = false;
         vm.SaveScanErrorsToComments = true;
 
         var options = vm.GetScanOptions();
-        Assert.True(options.IncludeExtendedInfo);
+        Assert.True(options.IncludeMetadata);
         Assert.False(options.ShowScanErrorsAfterScan);
         Assert.True(options.SaveScanErrorsToComments);
     }
@@ -108,6 +108,55 @@ public sealed class OptionsDialogViewModelScanPagesTests
     }
 
     [Fact]
+    public void ScanNewItem_IsChildOfEventsAndShowsItsBreadcrumb()
+    {
+        var vm = new OptionsDialogViewModel(["English"]);
+        var eventsGroup = LocalizationService.Current.Get(UiKeys.EventsGroup);
+        var header = vm.SidebarEntries.Single(entry => entry.IsGroupHeader &&
+            entry.Title == eventsGroup);
+        var newItem = vm.SidebarEntries[vm.SidebarEntries.IndexOf(header) + 2];
+
+        Assert.False(newItem.IsGroupHeader);
+        Assert.Equal(1, newItem.Depth);
+        Assert.Equal(OptionsDialogViewModel.ScanNewItemCategoryId, newItem.Category?.Id);
+        Assert.Equal(eventsGroup, newItem.Category?.Group);
+
+        vm.SelectedSidebarEntry = newItem;
+
+        Assert.Equal(OptionsDialogViewModel.ScanNewItemCategoryIndex,
+            vm.SelectedSettingCategory?.BuiltInIndex);
+        Assert.Equal($"{eventsGroup}  >  {LocalizationService.Current.Get(UiKeys.ScanNewItemPage)}",
+            vm.CurrentCategoryPath);
+        Assert.True(vm.ShowScanNewItemSection);
+    }
+
+    [Fact]
+    public void RestoreSettingCategory_ResolvesScanNewItemById()
+    {
+        var vm = new OptionsDialogViewModel(["English"]);
+
+        vm.RestoreSettingCategory(OptionsDialogViewModel.ScanNewItemCategoryId, legacyTabIndex: 0);
+
+        Assert.Equal(OptionsDialogViewModel.ScanNewItemCategoryId, vm.SelectedSettingCategory?.Id);
+        Assert.Equal(OptionsDialogViewModel.ScanNewItemCategoryId, vm.SelectedSidebarEntry?.Category?.Id);
+        Assert.True(vm.ShowScanNewItemSection);
+    }
+
+    [Fact]
+    public void Search_FindsTheNewItemPageByTitle()
+    {
+        var vm = new OptionsDialogViewModel(["English"]);
+
+        vm.SettingsSearchText = "new item";
+
+        var newItem = Assert.Single(vm.FilteredSettingCategories);
+        Assert.Equal(OptionsDialogViewModel.ScanNewItemCategoryId, newItem.Id);
+        var entry = Assert.Single(vm.SidebarEntries, item => !item.IsGroupHeader);
+        Assert.Equal(OptionsDialogViewModel.ScanNewItemCategoryId, entry.Category?.Id);
+        Assert.Equal(OptionsDialogViewModel.ScanNewItemCategoryId, vm.SelectedSettingCategory?.Id);
+    }
+
+    [Fact]
     public void SelectingScanHeader_OpensTheAttributeExclusionsPage()
     {
         var vm = new OptionsDialogViewModel(["English"]);
@@ -124,17 +173,19 @@ public sealed class OptionsDialogViewModelScanPagesTests
         Assert.False(vm.ShowScanSection);
         Assert.False(vm.ShowScanRulesSection);
         Assert.False(vm.ShowScanCompletionSection);
+        Assert.False(vm.ShowScanNewItemSection);
         Assert.False(vm.ShowScanPerformanceSection);
     }
 
     [Theory]
-    [InlineData(OptionsDialogViewModel.ScanCategoryId, true, false, false, false, false)]
-    [InlineData(OptionsDialogViewModel.ScanExclusionsCategoryId, false, true, false, false, false)]
-    [InlineData(OptionsDialogViewModel.ScanRulesCategoryId, false, false, true, false, false)]
-    [InlineData(OptionsDialogViewModel.ScanCompletionCategoryId, false, false, false, true, false)]
-    [InlineData(OptionsDialogViewModel.ScanPerformanceCategoryId, false, false, false, false, true)]
+    [InlineData(OptionsDialogViewModel.ScanCategoryId, true, false, false, false, false, false)]
+    [InlineData(OptionsDialogViewModel.ScanExclusionsCategoryId, false, true, false, false, false, false)]
+    [InlineData(OptionsDialogViewModel.ScanRulesCategoryId, false, false, true, false, false, false)]
+    [InlineData(OptionsDialogViewModel.ScanCompletionCategoryId, false, false, false, true, false, false)]
+    [InlineData(OptionsDialogViewModel.ScanNewItemCategoryId, false, false, false, false, true, false)]
+    [InlineData(OptionsDialogViewModel.ScanPerformanceCategoryId, false, false, false, false, false, true)]
     public void EachScanPage_ShowsOnlyItsSection(string id, bool settings, bool exclusions, bool rules, bool completion,
-        bool performance)
+        bool newItem, bool performance)
     {
         var vm = new OptionsDialogViewModel(["English"]);
         vm.SelectedSettingCategory = vm.SettingCategories.Single(category => category.Id == id);
@@ -143,6 +194,7 @@ public sealed class OptionsDialogViewModelScanPagesTests
         Assert.Equal(exclusions, vm.ShowScanExclusionsSection);
         Assert.Equal(rules, vm.ShowScanRulesSection);
         Assert.Equal(completion, vm.ShowScanCompletionSection);
+        Assert.Equal(newItem, vm.ShowScanNewItemSection);
         Assert.Equal(performance, vm.ShowScanPerformanceSection);
         Assert.True(vm.HasVisibleCategoryContent);
     }
@@ -204,6 +256,7 @@ public sealed class OptionsDialogViewModelScanPagesTests
         Assert.False(vm.ShowScanExclusionsSection);
         Assert.False(vm.ShowScanRulesSection);
         Assert.False(vm.ShowScanCompletionSection);
+        Assert.False(vm.ShowScanNewItemSection);
         Assert.False(vm.ShowScanPerformanceSection);
         Assert.False(vm.HasVisibleCategoryContent);
     }
@@ -252,7 +305,7 @@ public sealed class OptionsDialogViewModelScanPagesTests
             SkipWellKnownSystemFolders: false,
             SkipEmptyFolders: true,
             SkipOnlineOnlyCloudFiles: true,
-            IncludeExtendedInfo: true,
+            IncludeMetadata: true,
             ShowScanErrorsAfterScan: false,
             SaveScanErrorsToComments: true,
             EjectMediaAfterScan: true,
@@ -268,7 +321,8 @@ public sealed class OptionsDialogViewModelScanPagesTests
                      OptionsDialogViewModel.ScanCategoryId,
                      OptionsDialogViewModel.ScanExclusionsCategoryId,
                      OptionsDialogViewModel.ScanRulesCategoryId,
-                     OptionsDialogViewModel.ScanCompletionCategoryId
+                     OptionsDialogViewModel.ScanCompletionCategoryId,
+                     OptionsDialogViewModel.ScanNewItemCategoryId
                  })
         {
             vm.SelectedSettingCategory = vm.SettingCategories.Single(category => category.Id == id);

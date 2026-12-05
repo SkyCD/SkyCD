@@ -223,6 +223,8 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
                     ScanPerformanceCategoryIndex),
                 new(ScanCompletionCategoryId, LocalizationService.Current.Get(UiKeys.ScanCompletionPage),
                     ScanCompletionCategoryIndex, Group: LocalizationService.Current.Get(UiKeys.EventsGroup)),
+                new(ScanNewItemCategoryId, LocalizationService.Current.Get(UiKeys.ScanNewItemPage),
+                    ScanNewItemCategoryIndex, Group: LocalizationService.Current.Get(UiKeys.EventsGroup)),
                 new("details-columns", LocalizationService.Current.Get(UiKeys.DetailsColumns), 7,
                     Group: uiGroup),
                 new(ToolbarCategoryId, LocalizationService.Current.Get(UiKeys.Toolbar), ToolbarCategoryIndex,
@@ -329,7 +331,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         ShowLanguageSection ||
         ShowMcpSection ||
         ShowStatusesSection || ShowCustomPropertiesSection || ShowRequiredFieldsSection || ShowMimeTypesSection || ShowScanSection ||
-        ShowScanExclusionsSection || ShowScanRulesSection || ShowScanCompletionSection || ShowScanPerformanceSection ||
+        ShowScanExclusionsSection || ShowScanRulesSection || ShowScanCompletionSection || ShowScanNewItemSection || ShowScanPerformanceSection ||
         ShowDetailsColumnsSection || ShowToolbarSection ||
         ShowAiDescriptionSection || ShowMcpToolsSection ||
         ShowPluginSettingsSection || ShowPluginsSettingsSection ||
@@ -1072,6 +1074,8 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ShowScanRulesSection));
         OnPropertyChanged(nameof(IsScanCompletionCategorySelected));
         OnPropertyChanged(nameof(ShowScanCompletionSection));
+        OnPropertyChanged(nameof(IsScanNewItemCategorySelected));
+        OnPropertyChanged(nameof(ShowScanNewItemSection));
         OnPropertyChanged(nameof(IsScanPerformanceCategorySelected));
         OnPropertyChanged(nameof(ShowScanPerformanceSection));
         OnPropertyChanged(nameof(IsAiDescriptionCategorySelected));

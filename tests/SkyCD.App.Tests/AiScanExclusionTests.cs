@@ -182,7 +182,7 @@ public sealed class AiScanExclusionTests : IDisposable
     }
 
     [Fact]
-    public void AppOptionsDocument_PersistsIncludeExtendedInfoAcrossRepositoryInstances()
+    public void AppOptionsDocument_PersistsIncludeMetadataAcrossRepositoryInstances()
     {
         using var provider = new Container();
         new CouchbaseServiceRegistrator().RegisterServices(provider);
@@ -190,12 +190,12 @@ public sealed class AiScanExclusionTests : IDisposable
         var optionsRepository = (AppOptionsDocumentRepository)repositories.For<AppOptionsDocument>();
 
         var options = optionsRepository.GetOrCreateAppOptions();
-        Assert.False(options.IncludeExtendedInfo);
-        options.IncludeExtendedInfo = true;
+        Assert.True(options.IncludeMetadata);
+        options.IncludeMetadata = false;
         optionsRepository.Save(AppOptionsDocument.DocumentId, options);
 
         var restored = optionsRepository.GetOrCreateAppOptions();
-        Assert.True(restored.IncludeExtendedInfo);
+        Assert.False(restored.IncludeMetadata);
     }
 
     [Fact]

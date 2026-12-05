@@ -306,7 +306,8 @@ public class OptionsWindowLayoutTests
         var settings = Assert.Single(viewer.Elements(Avalonia + "StackPanel"));
         var settingsMarkup = settings.ToString();
         Assert.Contains("UiKeys.ScanSettings", settingsMarkup, StringComparison.Ordinal);
-        Assert.Contains("UiKeys.IncludeExtendedInfo", settingsMarkup, StringComparison.Ordinal);
+        Assert.DoesNotContain("UiKeys.IncludeExtendedInfo", settingsMarkup, StringComparison.Ordinal);
+        Assert.DoesNotContain("UiKeys.IncludeMetadata", settingsMarkup, StringComparison.Ordinal);
         Assert.Contains("UiKeys.ShowScanErrorsAfterScan", settingsMarkup, StringComparison.Ordinal);
         Assert.Contains("UiKeys.SaveScanErrorsToComments", settingsMarkup, StringComparison.Ordinal);
         Assert.DoesNotContain("UiKeys.SkipSymbolicLinks", settingsMarkup, StringComparison.Ordinal);
@@ -424,6 +425,31 @@ public class OptionsWindowLayoutTests
         Assert.Contains("UiKeys.PlaySoundAfterScan", markup, StringComparison.Ordinal);
         Assert.Contains("MediaEjectionSupportHint", markup, StringComparison.Ordinal);
         Assert.DoesNotContain("UiKeys.SkipSymbolicLinks", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("ResetScanExclusionRulesCommand", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("ScanExclusionRules", markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ScanNewItemSection_HostsOnlyTheMetadataToggle()
+    {
+        var section = GetSection("ShowScanNewItemSection");
+
+        Assert.Equal("Grid", section.Name.LocalName);
+        Assert.Equal("*", (string?)section.Attribute("RowDefinitions"));
+        Assert.Equal("options:scan-new-item", (string?)section.Attribute("Tag"));
+
+        var viewer = Assert.Single(section.Elements(Avalonia + "ScrollViewer"));
+        Assert.Equal("ScanNewItemScrollViewer", (string?)viewer.Attribute(Xaml2006 + "Name"));
+        Assert.Equal("Auto", (string?)viewer.Attribute("VerticalScrollBarVisibility"));
+        Assert.Equal("Disabled", (string?)viewer.Attribute("HorizontalScrollBarVisibility"));
+
+        var markup = Assert.Single(viewer.Elements(Avalonia + "StackPanel")).ToString();
+        Assert.Contains("UiKeys.ScanNewItemPage", markup, StringComparison.Ordinal);
+        Assert.Contains("UiKeys.IncludeMetadata", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("UiKeys.IncludeExtendedInfo", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("UiKeys.ShowScanErrorsAfterScan", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("UiKeys.SkipSymbolicLinks", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("UiKeys.EjectMediaAfterScan", markup, StringComparison.Ordinal);
         Assert.DoesNotContain("ResetScanExclusionRulesCommand", markup, StringComparison.Ordinal);
         Assert.DoesNotContain("ScanExclusionRules", markup, StringComparison.Ordinal);
     }

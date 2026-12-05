@@ -90,8 +90,20 @@ public sealed class AppOptionsDocument
 
     public bool SkipOnlineOnlyCloudFiles { get; set; } = false;
 
-    /// <summary>Read file and folder metadata such as size and dates while scanning, instead of names only.</summary>
-    public bool IncludeExtendedInfo { get; set; } = false;
+    /// <summary>Collect metadata for newly found items with the enabled metadata plugins.</summary>
+    public bool IncludeMetadata { get; set; } = true;
+
+    /// <summary>
+    /// Legacy name of <see cref="IncludeMetadata"/> (issue #2508). Read once to migrate the stored
+    /// preference; never persisted (transient on write).
+    /// </summary>
+    [CouchbaseTransient]
+    [System.Obsolete("Renamed to IncludeMetadata (issue #2508).")]
+    public bool IncludeExtendedInfo
+    {
+        get => IncludeMetadata;
+        set => IncludeMetadata = value;
+    }
 
     /// <summary>
     /// How scan worker counts are chosen: <c>Automatic</c> (source and system load aware) or

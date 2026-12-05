@@ -35,6 +35,7 @@ public partial class MainWindow
     private async Task AddMagixCatalogAsync(MainWindowViewModel vm, AccountFolderPlan plan, string? parentId,
         string mediaName, MagixAccountSession session)
     {
+        var includeMetadata = LoadAppOptions().IncludeMetadata;
         var traversal = BuildScanTraversalOptions(ScanSourceProfile.Network);
         var progress = new AddingProgressDialogViewModel(TimeProvider.System, logger: logger) { CanCancel = true, SourceKind = AddingProgressSourceKind.Internet };
         var window = new AddingProgressWindow { DataContext = progress };
@@ -73,7 +74,7 @@ public partial class MainWindow
                 progress.ReportInfo(adding, document.Name);
             }
 
-            await vm.AddImportedDocumentsAsync(documents, progress.CancellationToken, progress, traversal);
+            await vm.AddImportedDocumentsAsync(documents, progress.CancellationToken, progress, traversal, includeMetadata);
             added = !progress.CancellationToken.IsCancellationRequested;
             if (added)
             {
@@ -451,7 +452,7 @@ public partial class MainWindow
             var scanOptions = dialogVm.CreateInternetScanOptions(
                 targetParentId,
                 scanTraversal,
-                includeExtendedInfo: scanErrorOptions.IncludeExtendedInfo);
+                includeExtendedInfo: scanErrorOptions.IncludeMetadata);
             dialogVm.ClearInternetSecrets();
 
             var scanner = new RemoteCatalogScanner(ServiceProvider.Resolve<IMediaTargetMetadataProvider>());
@@ -502,7 +503,7 @@ public partial class MainWindow
                 progressVm.ReportInfo($"Importing {scannedDocuments.Count} catalog documents into library.");
                 progressVm.CancellationToken.ThrowIfCancellationRequested();
                 await vm.AddImportedDocumentsAsync(scannedDocuments, progressVm.CancellationToken, progressVm,
-                    scanTraversal);
+                    scanTraversal, scanErrorOptions.IncludeMetadata);
                 progressVm.CanCancel = false;
 
                 if (scanErrorOptions.SaveScanErrorsToComments)
@@ -579,7 +580,7 @@ public partial class MainWindow
                 TargetParentId: targetParentId,
                 RootType: rootType,
                 IncludeMediaInfo: dialogVm.IncludeMediaInfo,
-                IncludeExtendedInfo: scanErrorOptions.IncludeExtendedInfo,
+                IncludeExtendedInfo: scanErrorOptions.IncludeMetadata,
                 Traversal: scanTraversal,
                 LocationId: dialogVm.SelectedLocationId);
 
@@ -615,7 +616,7 @@ public partial class MainWindow
                 progressVm.ReportInfo($"Importing {scannedDocuments.Count} catalog documents into library.");
                 progressVm.CancellationToken.ThrowIfCancellationRequested();
                 await vm.AddImportedDocumentsAsync(scannedDocuments, progressVm.CancellationToken, progressVm,
-                    scanTraversal);
+                    scanTraversal, scanErrorOptions.IncludeMetadata);
                 progressVm.CanCancel = false;
 
                 if (scanErrorOptions.SaveScanErrorsToComments)
@@ -670,7 +671,7 @@ public partial class MainWindow
                 MediaName: string.IsNullOrWhiteSpace(dialogVm.MediaName) ? null : dialogVm.MediaName,
                 TargetParentId: targetParentId,
                 RootType: rootType,
-                IncludeExtendedInfo: scanErrorOptions.IncludeExtendedInfo,
+                IncludeExtendedInfo: scanErrorOptions.IncludeMetadata,
                 Traversal: scanTraversal);
 
             var scanner = new FolderCatalogScanner(mediaTargets: ServiceProvider.Resolve<IMediaTargetMetadataProvider>());
@@ -704,7 +705,7 @@ public partial class MainWindow
                 progressVm.ReportInfo($"Importing {scannedDocuments.Count} catalog documents into library.");
                 progressVm.CancellationToken.ThrowIfCancellationRequested();
                 await vm.AddImportedDocumentsAsync(scannedDocuments, progressVm.CancellationToken, progressVm,
-                    scanTraversal);
+                    scanTraversal, scanErrorOptions.IncludeMetadata);
                 progressVm.CanCancel = false;
 
                 if (scanErrorOptions.SaveScanErrorsToComments)
