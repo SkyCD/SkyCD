@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -93,6 +95,7 @@ public partial class MainWindow
             (path, token) => ScanPluginsAsync(e.Dialog, path, token, refreshRuntimeConsumers: true),
             cancellationToken);
         e.Dialog.SetPluginPathBrowser(() => RunUiActionAsync(() => e.Dialog.BrowsePluginPathAsync(PickPluginFolderAsync)));
+        e.Dialog.SetPluginFolderOpener(OpenPluginFolder);
         // Discovery is the dialog's only slow dependency: it runs off the UI thread on commit only.
         e.Dialog.SetPluginPathScanner((pluginPath, cancellationToken) =>
             ScanPluginsAsync(e.Dialog, pluginPath, cancellationToken));
@@ -246,6 +249,7 @@ public partial class MainWindow
             NetworkAvailability.Current.Changed -= OnMarketplaceConnectionChanged;
             e.Dialog.SetPluginPathBrowser(null);
             e.Dialog.SetPluginPathScanner(null);
+            e.Dialog.SetPluginFolderOpener(null);
             e.Dialog.RefreshAfterMarketplaceInstallAsync = null;
             e.Dialog.RefreshPluginsRequested -= OnRefreshPluginsRequested;
             e.Dialog.ResetStatusVariantsRequested -= OnResetStatusVariantsRequested;
@@ -346,6 +350,19 @@ public partial class MainWindow
             SuggestedStartLocation = suggestedStartLocation
         });
         return picked.FirstOrDefault()?.TryGetLocalPath();
+    }
+
+    private void OpenPluginFolder(string folder)
+    {
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
+        }
+        catch (Exception exception)
+        {
+            // A missing file manager handler must not crash Options; the message still shows the path.
+            logger.LogWarning(exception, "Could not open the plugin folder {Folder}.", folder);
+        }
     }
 
     private void OnRefreshPluginsRequested(object? sender, EventArgs e)
@@ -496,6 +513,10 @@ public partial class MainWindow
         var authorName = discovered?.Author?.Name ?? descriptor.Author?.Name;
         var version = discovered is null ? descriptor.Version : discovered.Version.ToString();
         var persistedIcon = PluginIconKey.TryDecodePersisted(descriptor.IconPng);
+        // A receipt-backed active install is the only folder the catalog uninstaller may delete. Discovery
+        // state and enabled preference play no part: an unavailable catalog install stays removable.
+        var canBeUninstalled = installStates.TryGetValue(descriptor.Id, out var installState) &&
+                               installState.ActiveVersion is { Length: > 0 };
         return new OptionsPluginItem(
             discovered?.Name ?? descriptor.Name,
             string.IsNullOrWhiteSpace(authorName) ? LocalizationService.Current.Get(TextKeys.UnknownAuthor) : authorName,
@@ -511,12 +532,28 @@ public partial class MainWindow
             sizeBytes: PluginFolderSize.TryComputeBytes(discovered?.AssemblyLocation),
             updateSource: ResolveUpdateSource(descriptor.Id, discovered, installStates),
             icon: discovered?.GetIconNearest(PluginDetailsIconSize) ?? persistedIcon,
-            listIcon: discovered?.GetIconNearest(PluginListIconSize) ?? persistedIcon)
+            listIcon: discovered?.GetIconNearest(PluginListIconSize) ?? persistedIcon,
+            canBeUninstalled: canBeUninstalled,
+            pluginFolder: ResolvePluginFolder(discovered, descriptor))
         {
             IsAvailable = discovered is not null,
             IsHostIncompatible = descriptor.IsHostIncompatible,
             RequiredPluginIds = discovered?.RequiredPluginIds ?? []
         };
+    }
+
+    /// <summary>
+    /// Folder that holds the plugin files. A loaded plugin reports its assembly location; a skipped or
+    /// missing one falls back to the folder recorded by the last successful discovery.
+    /// </summary>
+    private static string? ResolvePluginFolder(DiscoveredPlugin? discovered, PluginDocument descriptor)
+    {
+        if (discovered?.AssemblyLocation is { Length: > 0 } assemblyLocation)
+        {
+            return Path.GetDirectoryName(assemblyLocation);
+        }
+
+        return string.IsNullOrWhiteSpace(descriptor.InstallFolder) ? null : descriptor.InstallFolder;
     }
 
     private static string? ResolveCapabilityType(DiscoveredPlugin? plugin)

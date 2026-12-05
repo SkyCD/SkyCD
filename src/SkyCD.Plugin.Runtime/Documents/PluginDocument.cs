@@ -28,6 +28,9 @@ public sealed class PluginDocument
 
     public string AssemblyPath { get; set; } = string.Empty;
 
+    /// <summary>Folder that held the plugin assembly when it was last discovered; kept for stale descriptors.</summary>
+    public string InstallFolder { get; set; } = string.Empty;
+
     public bool IsEnabled { get; set; } = true;
 
     /// <summary>Whether the enabled state was explicitly saved, even before discovery.</summary>

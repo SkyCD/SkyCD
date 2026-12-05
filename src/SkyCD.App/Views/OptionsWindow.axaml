@@ -503,7 +503,7 @@
                                                                PrimaryCommand="{Binding ToggleSelectedPluginEnabledCommand}"
                                                                PrimaryToolTip="{Binding PluginPrimaryActionToolTip}"
                                                                IsPrimaryEnabled="{Binding CanToggleSelectedPlugin}"
-                                                               IsSecondaryVisible="True"
+                                                               IsSecondaryVisible="{Binding CanUninstallSelectedPlugin}"
                                                                IsSecondaryEnabled="{Binding !IsPluginActionBusy}"
                                                                SecondaryContent="{i18n:Translate {x:Static i18n:TextKeys.PluginUninstallAction}}"
                                                                SecondaryCommand="{Binding RequestPluginUninstallCommand}"
@@ -528,6 +528,17 @@
                                     <TextBlock Text="{Binding SelectedInstalledMarketplacePackage.ErrorMessage}"
                                                IsVisible="{Binding SelectedInstalledMarketplacePackage.HasError, FallbackValue=False}"
                                                TextWrapping="Wrap" />
+                                </StackPanel>
+                                <StackPanel Spacing="{DynamicResource SkySpaceXs}"
+                                            IsVisible="{Binding HasPluginUninstallUnavailableMessage}">
+                                    <TextBlock Text="{Binding PluginUninstallUnavailableMessage}"
+                                               Classes="caption"
+                                               TextWrapping="Wrap" />
+                                    <Button Classes="text-action"
+                                            HorizontalAlignment="Left"
+                                            Content="{i18n:Translate {x:Static i18n:UiKeys.OpenFolder}}"
+                                            Command="{Binding OpenSelectedPluginFolderCommand}"
+                                            IsVisible="{Binding HasSelectedPluginFolder}" />
                                 </StackPanel>
                                 <Border IsVisible="{Binding HasPluginUninstallConfirmation}"
                                         BorderBrush="{DynamicResource ThemeBorderLowBrush}"
