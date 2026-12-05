@@ -4,8 +4,8 @@ Project structure and role folders are described in [plugin-project-layout.md](p
 
 ## The `SkyCD.SDK` package
 
-`SkyCD.SDK` is the single, versioned, dependency-free library a third-party author references to build a
-SkyCD plugin. It is produced by [SkyCD/SkyCD.SDK](https://github.com/SkyCD/SkyCD.SDK) (assembly and NuGet package id `SkyCD.SDK`, and the same
+`SkyCD.SDK` is the single, versioned, dependency-free library a third-party author references for
+core-to-plugin contracts. It is produced by [SkyCD/SkyCD.SDK](https://github.com/SkyCD/SkyCD.SDK) (assembly and NuGet package id `SkyCD.SDK`, and the same
 root for every contract namespace: `SkyCD.SDK.*`). See
 [sdk-versioning-policy.md](sdk-versioning-policy.md) for the versioning rules. Follow the [SDK installation guide](https://github.com/SkyCD/SkyCD.SDK#install)
 to configure the GitHub Packages feed and install the current alpha.
@@ -24,6 +24,22 @@ host-internal packages must not appear in its dependency list, and no helper fro
 (XMP/Skia readers, the temp database, encodings, export formatting, package-path rules) is part of the SDK
 public API. Preview rendering, media-metadata/XMP parsing and temp-workspace handling are reached through
 host service contracts implemented by the host, not by copied helper source.
+
+## Contract boundaries
+
+- `SkyCD.SDK`: core-to-plugin contracts — the services the host guarantees and the core pipelines
+  plugins join.
+- A contracts package published by the providing plugin's repository: plugin-to-plugin seams. The
+  providing plugin owns the contract, versions it beside its own package, and publishes it to the
+  org feed; provider and consumer both reference it, and the host binds a single shared copy (see
+  below). The first seam of this kind is `SkyCD.Plugin.Feature.Translation.Contracts`, published from
+  [SkyCD/SkyCD.Plugin.Feature.Translation](https://github.com/SkyCD/SkyCD.Plugin.Feature.Translation)
+  alongside the Translation provider.
+- `src/`: application internals only. Nothing under `src/` is a plugin reference.
+
+A second plugin-to-plugin seam must follow the Translation shape — a dependency-free contracts package
+in the providing plugin's repository — instead of inventing its own location: not the SDK, which would
+couple every plugin to an optional feature, and not `src/`, which ships host internals.
 
 ## Plugin-to-plugin capability provisioning
 

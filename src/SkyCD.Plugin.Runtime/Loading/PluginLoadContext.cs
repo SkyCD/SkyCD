@@ -32,7 +32,7 @@ public sealed class PluginLoadContext : AssemblyLoadContext
         "SkyCD.Documents",
         "SkyCD.Couchbase",
         "Couchbase.Lite",
-        "SkyCD.Translation.Contracts",
+        "SkyCD.Plugin.Feature.Translation.Contracts",
         "CommandDotNet",
         "Avalonia",
         "Avalonia.Base",
