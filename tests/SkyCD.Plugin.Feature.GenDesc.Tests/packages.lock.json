@@ -18,6 +18,12 @@
           "Microsoft.TestPlatform.TestHost": "18.11.0"
         }
       },
+      "SkyCD.Plugin.Feature.Translation": {
+        "type": "Direct",
+        "requested": "[0.1.0, 0.1.0]",
+        "resolved": "0.1.0",
+        "contentHash": "rf5uWUHHkWB/rgCyvUV1s/bdIYtYisDDJcehhDQb6PtuVmVYhdhyYdP/9iJ0r0uZAKXGtHDMKKm/F8u88FSN2A=="
+      },
       "SkyCD.SDK": {
         "type": "Direct",
         "requested": "[3.0.0-alpha.14, 3.0.0-alpha.14]",
@@ -903,14 +909,6 @@
           "CommandDotNet": "[8.1.1, )",
           "CommunityToolkit.Mvvm": "[8.4.2, )",
           "Scriban": "[7.6.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.14, 3.0.0-alpha.14]",
-          "SkyCD.Translation.Contracts": "[1.0.0, )",
-          "SkyCD.UI": "[1.0.0, )"
-        }
-      },
-      "skycd.plugin.feature.translation": {
-        "type": "Project",
-        "dependencies": {
           "SkyCD.SDK": "[3.0.0-alpha.14, 3.0.0-alpha.14]",
           "SkyCD.Translation.Contracts": "[1.0.0, )",
           "SkyCD.UI": "[1.0.0, )"
