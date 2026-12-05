@@ -1,0 +1,137 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using DryIoc;
+using SkyCD.App.Views;
+using SkyCD.Core.DependencyInjection;
+using SkyCD.Core.Versioning;
+using SkyCD.Couchbase;
+using SkyCD.Documents;
+using SkyCD.Documents.Repository;
+using SkyCD.Plugin.Runtime.Managers;
+using SkyCD.Presentation.ViewModels;
+using SkyCD.TestSupport;
+using Xunit;
+
+namespace SkyCD.UI.Tests;
+
+/// <summary>
+/// Issue #2558: the Options plug-in list refresh ran the whole discovery pass through
+/// <c>MainWindow.ScanPluginsAsync</c>, which resolved app-scope services (<c>ConfiguredPluginInstaller</c>
+/// and friends) through the static <see cref="ServiceProvider"/> facade. The facade only sees the host and
+/// plug-in containers, so the pass threw <c>UnableToResolveUnknownService</c>, the dialog reported
+/// "Could not refresh the plug-in list" and Installed stayed at (0) even though the folder held a plug-in.
+/// This drives the real refresh through the real app container and a discoverable plug-in, so the list and
+/// the contributed configuration page must load. The container-scope unit guard only proves the source has
+/// no offending call; this proves the end-to-end pass succeeds at runtime.
+/// </summary>
+public sealed class OptionsPluginRefreshIntegrationTests
+{
+    private const string LoansPluginId = "skycd.loans";
+    private const string LoansConfigurationId = "contacts";
+    private const string LoansAssemblyFileName = "SkyCD.Plugin.Feature.Loans.dll";
+
+    [AvaloniaFact]
+    public async Task OpenOptions_RefreshesThePluginList_ThroughTheAppScopedInstaller()
+    {
+        using var sandbox = new AppDataSandbox();
+        using var services = SkyCD.App.App.CreateAppServiceProvider();
+
+        // A real first-party plug-in the runtime discovers, loads and activates. Only the entry assembly is
+        // copied; its shared dependencies resolve from the host's default load context, matching how the
+        // plug-in runtime loads a configured folder.
+        var pluginFolder = Directory.CreateDirectory(Path.Combine(sandbox.Root, "plugins")).FullName;
+        File.Copy(Path.Combine(AppContext.BaseDirectory, LoansAssemblyFileName),
+            Path.Combine(pluginFolder, LoansAssemblyFileName), overwrite: true);
+
+        var optionsRepository =
+            (AppOptionsDocumentRepository)services.Resolve<RepositoryManager>().For<AppOptionsDocument>();
+        var options = optionsRepository.GetOrCreateAppOptions();
+        options.PluginPath = pluginFolder;
+        optionsRepository.Save(AppOptionsDocument.DocumentId, options);
+
+        using var viewModel = MainWindowViewModel.CreateForInMemoryCatalog([]);
+        var window = services.Resolve<MainWindow>();
+        window.DataContext = viewModel;
+        window.Show();
+        OptionsWindow? optionsWindow = null;
+        try
+        {
+            viewModel.OpenOptionsCommand.Execute(null);
+            PumpUntil(() =>
+                (optionsWindow = window.OwnedWindows.OfType<OptionsWindow>().FirstOrDefault()) is not null);
+
+            Assert.NotNull(optionsWindow);
+            var dialog = Assert.IsType<OptionsDialogViewModel>(optionsWindow!.DataContext);
+            Assert.Equal(pluginFolder, dialog.PluginPath);
+
+            // Drive the real MainWindow scan to completion instead of racing the open-time pass.
+            var scan = dialog.ReloadPluginsAsync();
+            PumpUntilCompleted(scan);
+            await scan;
+
+            Assert.False(dialog.IsPluginPathScanning);
+            // The reported failure: the pass threw and the dialog surfaced the retry banner.
+            Assert.False(dialog.PluginScanFailed);
+            // Installed (0) was the symptom; a discovered plug-in must reach the list.
+            Assert.Contains(dialog.Plugins, plugin => plugin.Id == LoansPluginId);
+            // The contributed page loads only when the scan resolves PluginConfigurationManager and wires it.
+            Assert.Contains(dialog.SettingCategories,
+                category => category.Id == OptionsPluginPage.GetCategoryId(LoansPluginId, LoansConfigurationId));
+        }
+        finally
+        {
+            optionsWindow?.Close();
+            PumpUntil(() => optionsWindow is null || !window.OwnedWindows.Contains(optionsWindow));
+            window.DataContext = null;
+            window.Close();
+            ResetGlobalPluginRuntime(services, sandbox);
+        }
+    }
+
+    /// <summary>
+    /// Discovery mutates the process-global plug-in runtime; put it back on an empty folder so the next
+    /// test in the assembly does not inherit this one's plug-in.
+    /// </summary>
+    private static void ResetGlobalPluginRuntime(IContainer services, AppDataSandbox sandbox)
+    {
+        var empty = Directory.CreateDirectory(Path.Combine(sandbox.Root, "reset-empty")).FullName;
+        services.Resolve<PluginManager>().Discover(empty, services.Resolve<HostVersionProvider>().Current);
+        ServiceProvider.ReregisterPluginsService();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    // The scan posts its continuations to the UI dispatcher while discovery runs on the thread pool, so the
+    // pump must stay on the UI thread: RunJobs drains the posted continuations and the sleep lets the
+    // background pass advance. Awaiting with ConfigureAwait(false) would leave the UI thread and RunJobs
+    // would then fault with a cross-thread access error.
+    private static void PumpUntil(Func<bool> condition, int timeoutMs = 30_000)
+    {
+        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+        while (!condition() && DateTime.UtcNow < deadline)
+        {
+            Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(15);
+        }
+
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(condition(), "The Options dialog did not reach the expected state in time.");
+    }
+
+    private static void PumpUntilCompleted(Task task, int timeoutMs = 120_000)
+    {
+        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+        while (!task.IsCompleted && DateTime.UtcNow < deadline)
+        {
+            Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(15);
+        }
+
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(task.IsCompleted, "The plug-in refresh did not finish in time.");
+    }
+}
