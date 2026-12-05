@@ -7,7 +7,6 @@ using DryIoc;
 using SkyCD.Couchbase;
 using SkyCD.Couchbase.DependencyInjection;
 using SkyCD.Couchbase.Repository;
-using SkyCD.Couchbase.Repository;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Filter.AiContent.Contracts;

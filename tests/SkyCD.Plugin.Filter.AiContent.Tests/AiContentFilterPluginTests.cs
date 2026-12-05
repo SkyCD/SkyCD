@@ -17,7 +17,7 @@ public class AiContentFilterPluginTests
     {
         var plugin = new AiContentFilterPlugin();
         plugin.InitializeAiTextGeneration(api);
-        plugin.ApplySettings(new Dictionary<string, string>
+        plugin.ApplySettings(new Dictionary<string, string?>
         {
             ["Prompt"] = prompt,
             ["TargetId"] = "first"
@@ -41,7 +41,7 @@ public class AiContentFilterPluginTests
     public async Task ShouldExcludeAsync_NoBackend_Includes()
     {
         var plugin = new AiContentFilterPlugin();
-        plugin.ApplySettings(new Dictionary<string, string> { ["Prompt"] = "Exclude screenshots" });
+        plugin.ApplySettings(new Dictionary<string, string?> { ["Prompt"] = "Exclude screenshots" });
 
         var result = await plugin.ShouldExcludeAsync(Query("Exclude screenshots"));
 
@@ -136,7 +136,7 @@ public class AiContentFilterPluginTests
         var plugin = new AiContentFilterPlugin();
         Assert.False(plugin.IsConfigured);
 
-        plugin.ApplySettings(new Dictionary<string, string> { ["Prompt"] = "Exclude screenshots" });
+        plugin.ApplySettings(new Dictionary<string, string?> { ["Prompt"] = "Exclude screenshots" });
         Assert.False(plugin.IsConfigured);
 
         plugin.InitializeAiTextGeneration(new FakeAiTextApi(_ => Task.FromResult("INCLUDE")));

@@ -24,7 +24,7 @@
         <TextBox Grid.Row="1"
                  x:Name="PromptBox"
                  Text="{Binding Prompt, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                 Watermark="{i18n:Translate {x:Static l:AiContentFilterKeys.PromptWatermark}}"
+                 PlaceholderText="{i18n:Translate {x:Static l:AiContentFilterKeys.PromptWatermark}}"
                  AcceptsReturn="True"
                  TextWrapping="Wrap"
                  HorizontalAlignment="Stretch"
