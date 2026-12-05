@@ -525,7 +525,7 @@ public class OptionsWindowLayoutTests
             .ToArray();
         Assert.Equal(
         [
-            "{Binding CollectionsPage.RemoveMissingEntriesCommand}",
+            "{Binding CollectionsPage.RequestRemoveMissingEntriesCommand}",
             "{Binding CollectionsPage.NavigateToSelectedCommand}",
             "{Binding CollectionsPage.OpenMemberFolderCommand}"
         ], menuCommands);
