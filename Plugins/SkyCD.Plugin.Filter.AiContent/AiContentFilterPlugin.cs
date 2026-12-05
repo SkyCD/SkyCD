@@ -66,6 +66,12 @@ public sealed class AiContentFilterPlugin : IAiContentFilterCapability,
     /// <inheritdoc />
     public IReadOnlyDictionary<string, string> GetTranslations() => AiContentFilterLocalization.Translations;
 
+    /// <summary>Cultures with an embedded catalog. Implements the SDK#38 contract once released.</summary>
+    public IReadOnlySet<string> GetSupportedCultures() => AiContentFilterLocalization.GetSupportedCultures();
+
+    /// <summary>One embedded YAML catalog, or null so the host falls back to English.</summary>
+    public string? GetCatalog(string cultureName) => AiContentFilterLocalization.GetCatalog(cultureName);
+
     /// <inheritdoc />
     public Task<PluginConfigurationPage> CreatePageAsync(
         PluginConfigurationRequest request,

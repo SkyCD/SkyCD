@@ -25,12 +25,6 @@
         "resolved": "3.0.0-alpha.22",
         "contentHash": "PCwCVWdQW7FUlIXCibvHDtid5120sPK9LN7p/nzq3H8OiEyOIg7z5hbHd28hb2jjFblm8CAWfCVJhegWKTP3Qw=="
       },
-      "YamlDotNet": {
-        "type": "Direct",
-        "requested": "[18.1.0, )",
-        "resolved": "18.1.0",
-        "contentHash": "5K+9KFg2TdTl7VXv88Qzi/0lqK6JFoNP3lRuImPYGRV7K/QYklDyTrj4+A+KAki1JsQi6qKY+hDyY7d6WRqjrw=="
-      },
       "Avalonia.BuildServices": {
         "type": "Transitive",
         "resolved": "11.3.2",
@@ -500,6 +494,11 @@
         "dependencies": {
           "ZString": "2.6.0"
         }
+      },
+      "YamlDotNet": {
+        "type": "Transitive",
+        "resolved": "18.1.0",
+        "contentHash": "5K+9KFg2TdTl7VXv88Qzi/0lqK6JFoNP3lRuImPYGRV7K/QYklDyTrj4+A+KAki1JsQi6qKY+hDyY7d6WRqjrw=="
       },
       "ZString": {
         "type": "Transitive",

@@ -1,47 +1,83 @@
+using System;
 using System.Collections.Generic;
-using YamlDotNet.Serialization;
+using System.Globalization;
+using System.IO;
+using SkyCD.Plugin.Filter.AiContent.Exceptions;
 
 namespace SkyCD.Plugin.Filter.AiContent.Localization;
 
-/// <summary>English and Lithuanian catalogs for the AI content filter Options page and verdicts.</summary>
+/// <summary>Serves the embedded per-language AI content filter YAML catalogs.</summary>
+/// <remarks>
+/// Each language lives in its own embedded <c>&lt;culture&gt;-AiContent.yaml</c> document, following the
+/// host core convention, so only the requested catalog is read. The dash (not a dot) keeps the files
+/// as neutral main-assembly resources instead of satellite assemblies. Unknown cultures return null
+/// so the host falls back to English, matching the per-culture <c>GetCatalog</c> contract proposed
+/// in SkyCD/SkyCD.SDK#38.
+/// </remarks>
 internal static class AiContentFilterLocalization
 {
-    private static readonly Dictionary<string, string> English = new()
-    {
-        ["ui.PageTitle"] = "AI filtering",
-        ["ui.BackendLabel"] = "AI backend",
-        ["ui.PromptWatermark"] = "Describe which files to exclude… You can drop files here to insert their names.",
-        ["ui.PromptHint"] = "While this prompt is not empty, every added file is sent to the selected AI backend and excluded when the verdict is EXCLUDE.",
-        ["ui.NoBackendHint"] = "Install SkyCD.Plugin.Ai.Description or SkyCD.Plugin.Ai.Provider to evaluate this prompt.",
-        ["ui.EmptyPromptHint"] = "The prompt is empty, so the filter is off and every file is kept.",
-        ["ui.ExcludedReason"] = "Excluded by the AI content filter.",
-        ["ui.BackendUnavailable"] = "No AI backend is available.",
-        ["ui.EmptyPrompt"] = "The filter prompt is empty.",
-        ["ui.UnrecognizedVerdict"] = "The AI verdict was not recognized.",
-        ["ui.EvaluationFailed"] = "Evaluation failed: {0}"
-    };
+    private const string ResourcePrefix = "SkyCD.Plugin.Filter.AiContent.Localization.";
 
-    private static readonly Dictionary<string, string> Lithuanian = new()
-    {
-        ["ui.PageTitle"] = "DI filtravimas",
-        ["ui.BackendLabel"] = "DI paslauga",
-        ["ui.PromptWatermark"] = "Aprašykite, kuriuos failus atmesti… Čia galite nutempti failus, kad įterptumėte jų pavadinimus.",
-        ["ui.PromptHint"] = "Kol ši užklausa nėra tuščia, kiekvienas pridedamas failas siunčiamas pasirinktajai DI paslaugai ir atmetamas, kai verdiktas yra EXCLUDE.",
-        ["ui.NoBackendHint"] = "Įdiekite SkyCD.Plugin.Ai.Description arba SkyCD.Plugin.Ai.Provider, kad ši užklausa būtų įvertinta.",
-        ["ui.EmptyPromptHint"] = "Užklausa tuščia, todėl filtras išjungtas ir visi failai išlaikomi.",
-        ["ui.ExcludedReason"] = "Atmesta DI turinio filtro.",
-        ["ui.BackendUnavailable"] = "DI paslauga nepasiekiama.",
-        ["ui.EmptyPrompt"] = "Filtro užklausa tuščia.",
-        ["ui.UnrecognizedVerdict"] = "DI verdiktas neatpažintas.",
-        ["ui.EvaluationFailed"] = "Įvertinti nepavyko: {0}"
-    };
+    public static IReadOnlySet<string> GetSupportedCultures() =>
+        new SortedSet<string>(AvailableCultures().Keys, StringComparer.OrdinalIgnoreCase);
 
-    public static IReadOnlyDictionary<string, string> Translations => new Dictionary<string, string>
+    public static string? GetCatalog(string cultureName)
     {
-        ["en"] = Serialize(English),
-        ["lt"] = Serialize(Lithuanian)
-    };
+        ArgumentException.ThrowIfNullOrWhiteSpace(cultureName);
+        var wanted = CultureInfo.GetCultureInfo(cultureName.Trim()).Name;
+        return AvailableCultures().TryGetValue(wanted, out var resourceName)
+            ? ReadCatalog(wanted, resourceName)
+            : null;
+    }
 
-    private static string Serialize(Dictionary<string, string> values) =>
-        new SerializerBuilder().Build().Serialize(values);
+    public static IReadOnlyDictionary<string, string> Translations
+    {
+        get
+        {
+            var catalogs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var culture in AvailableCultures().Keys)
+            {
+                catalogs[culture] = GetCatalog(culture)
+                    ?? throw new AiContentFilterLocalizationException($"embedded catalog '{culture}' is missing");
+            }
+
+            return catalogs;
+        }
+    }
+
+    private static SortedDictionary<string, string> AvailableCultures()
+    {
+        var cultures = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in typeof(AiContentFilterLocalization).Assembly.GetManifestResourceNames())
+        {
+            if (!name.StartsWith(ResourcePrefix, StringComparison.Ordinal)
+                || !name.EndsWith(".yaml", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            // The final dash separates the culture (including an optional region) from the catalog group.
+            var fileName = name[ResourcePrefix.Length..^".yaml".Length];
+            var separator = fileName.LastIndexOf('-');
+            var candidate = separator < 0 ? fileName : fileName[..separator];
+            try
+            {
+                cultures[CultureInfo.GetCultureInfo(candidate).Name] = name;
+            }
+            catch (CultureNotFoundException)
+            {
+                // Not a culture catalog; leave it for its own owner.
+            }
+        }
+
+        return cultures;
+    }
+
+    private static string ReadCatalog(string cultureName, string resourceName)
+    {
+        using var stream = typeof(AiContentFilterLocalization).Assembly.GetManifestResourceStream(resourceName)
+            ?? throw new AiContentFilterLocalizationException($"embedded catalog '{cultureName}' is missing");
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
 }
