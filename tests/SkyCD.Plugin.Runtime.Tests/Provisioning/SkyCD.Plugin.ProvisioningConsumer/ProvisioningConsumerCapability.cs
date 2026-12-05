@@ -12,7 +12,7 @@ public sealed class ProvisioningConsumerCapability : IPluginCapability, IRequire
 
     public string ProviderId => "tests.runtime.provisioning-provider";
 
-    public void InitializeRequiredPlugin(IProviderServices? provider)
+    public void InitializeRequiredPlugin(IPluginServiceContainer? provider)
     {
         Injected = provider?.GetService<IOwnershipProvider>();
         Initializations++;

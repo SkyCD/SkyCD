@@ -13,7 +13,7 @@ public interface ITranslationConsumer : IRequiredPluginConsumer
 
     string IRequiredPluginConsumer.ProviderId => ITranslator.ProviderId;
 
-    void IRequiredPluginConsumer.InitializeRequiredPlugin(IProviderServices? provider)
+    void IRequiredPluginConsumer.InitializeRequiredPlugin(IPluginServiceContainer? provider)
     {
         if (provider?.GetService<ITranslator>() is { } translator)
         {

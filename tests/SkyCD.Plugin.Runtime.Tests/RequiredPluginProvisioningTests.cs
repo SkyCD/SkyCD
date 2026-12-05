@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Plugin.Runtime.Collections;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
@@ -27,37 +28,67 @@ public sealed class RequiredPluginProvisioningTests
     }
 
     [Fact]
-    public void ProviderServices_ResolveTheServiceTheContractAsksFor()
+    public void InitializeRequiredPluginConsumers_GivesTheConsumerTheProvidersContainer()
     {
+        var consumerCapability = new ConsumerCapability("provider");
+        var consumer = Plugin("consumer", consumerCapability);
         var provider = Plugin("provider", new ProviderCapability("provider"));
+        var other = Plugin("other", new OtherProviderCapability());
 
-        var services = RequiredPluginConsumers.CreateProviderServices(provider);
-
-        Assert.Same(provider.Capabilities.Single(), services.GetService<IProviderCapability>());
-        Assert.Null(services.GetService<IOtherCapability>());
+        var containers = PluginServiceRegistrator.InitializeRequiredPluginConsumers([consumer, provider, other]);
+        try
+        {
+            Assert.Same(provider.Capabilities.Single(), consumerCapability.Received);
+            Assert.Null(consumerCapability.OtherReceived);
+            Assert.Equal(1, consumerCapability.Initializations);
+        }
+        finally
+        {
+            foreach (var container in containers)
+            {
+                container.Dispose();
+            }
+        }
     }
 
     [Fact]
-    public void InitializeRequiredPlugin_DeliversTheNamedProvidersServices()
+    public void InitializeRequiredPluginConsumers_GivesNoContainerWhenTheProviderIsMissing()
     {
-        var consumer = new ConsumerCapability("provider");
-        var provider = Plugin("provider", new ProviderCapability("provider"));
+        var consumerCapability = new ConsumerCapability("provider.missing");
 
-        consumer.InitializeRequiredPlugin(RequiredPluginConsumers.CreateProviderServices(provider));
-
-        Assert.Same(provider.Capabilities.Single(), consumer.Received);
-        Assert.Equal(1, consumer.Initializations);
+        var containers = PluginServiceRegistrator.InitializeRequiredPluginConsumers(
+            [Plugin("consumer", consumerCapability)]);
+        try
+        {
+            Assert.Null(consumerCapability.Received);
+        }
+        finally
+        {
+            foreach (var container in containers)
+            {
+                container.Dispose();
+            }
+        }
     }
 
     [Fact]
-    public void InitializeRequiredPlugin_AcceptsAnAbsentProvider()
+    public void InitializeRequiredPluginConsumers_RefusesASelfProvidingConsumer()
     {
-        var consumer = new ConsumerCapability("provider");
+        var selfCapability = new SelfProvidingConsumerCapability();
 
-        consumer.InitializeRequiredPlugin(null);
-
-        Assert.Null(consumer.Received);
-        Assert.Equal(1, consumer.Initializations);
+        var containers = PluginServiceRegistrator.InitializeRequiredPluginConsumers(
+            [Plugin("self", selfCapability)]);
+        try
+        {
+            Assert.Null(selfCapability.Received);
+        }
+        finally
+        {
+            foreach (var container in containers)
+            {
+                container.Dispose();
+            }
+        }
     }
 
     [Fact]
@@ -162,6 +193,13 @@ public sealed class RequiredPluginProvisioningTests
         public string Marker { get; }
     }
 
+    private sealed class OtherProviderCapability : IOtherCapability
+    {
+        internal OtherProviderCapability()
+        {
+        }
+    }
+
     private sealed class ConsumerCapability : IPluginCapability, IRequiredPluginConsumer
     {
         internal ConsumerCapability(string providerId) => ProviderId = providerId;
@@ -170,11 +208,14 @@ public sealed class RequiredPluginProvisioningTests
 
         public IProviderCapability? Received { get; private set; }
 
+        public IOtherCapability? OtherReceived { get; private set; }
+
         public int Initializations { get; private set; }
 
-        public void InitializeRequiredPlugin(IProviderServices? provider)
+        public void InitializeRequiredPlugin(IPluginServiceContainer? provider)
         {
             Received = provider?.GetService<IProviderCapability>();
+            OtherReceived = provider?.GetService<IOtherCapability>();
             Initializations++;
         }
     }
@@ -187,9 +228,10 @@ public sealed class RequiredPluginProvisioningTests
 
         public string ProviderId => "self";
 
-        public void InitializeRequiredPlugin(IProviderServices? provider)
-        {
-        }
+        public IProviderCapability? Received { get; private set; }
+
+        public void InitializeRequiredPlugin(IPluginServiceContainer? provider) =>
+            Received = provider?.GetService<IProviderCapability>();
     }
 
     private sealed class FirstCapability : IPluginCapability, IRequiredPluginConsumer
@@ -200,7 +242,7 @@ public sealed class RequiredPluginProvisioningTests
 
         public string ProviderId => "second";
 
-        public void InitializeRequiredPlugin(IProviderServices? provider)
+        public void InitializeRequiredPlugin(IPluginServiceContainer? provider)
         {
         }
     }
@@ -213,7 +255,7 @@ public sealed class RequiredPluginProvisioningTests
 
         public string ProviderId => "first";
 
-        public void InitializeRequiredPlugin(IProviderServices? provider)
+        public void InitializeRequiredPlugin(IPluginServiceContainer? provider)
         {
         }
     }

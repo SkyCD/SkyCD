@@ -16,7 +16,6 @@ using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Logging;
 using SkyCD.SDK.Capabilities.Logging;
-using SkyCD.SDK.Capabilities.Provisioning;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Repositories;
 
@@ -156,44 +155,8 @@ public sealed class PluginManager(
         {
             consumer.InitializeAiTextGeneration(aiText);
         }
-        InitializeRequiredPluginConsumers();
         PluginsChanged?.Invoke(this, EventArgs.Empty);
         logger.LogInformation("Applied plugin discovery results with {EnabledCount} enabled plugins.", aiTextPlugins.Length);
-    }
-
-    /// <summary>
-    /// Hands each enabled consumer the services of the provider plugin its contract names. The host knows only
-    /// the SDK provisioning hook and the provider id, so the NuGet link alone decides the provider.
-    /// </summary>
-    private void InitializeRequiredPluginConsumers()
-    {
-        var enabled = plugins.ToArray();
-        foreach (var consumerPlugin in enabled)
-        {
-            foreach (var consumer in consumerPlugin.Capabilities.OfType<IRequiredPluginConsumer>())
-            {
-                var provider = enabled.FirstOrDefault(plugin =>
-                    !string.Equals(plugin.Id, consumerPlugin.Id, StringComparison.OrdinalIgnoreCase) &&
-                    string.Equals(plugin.Id, consumer.ProviderId, StringComparison.OrdinalIgnoreCase));
-                try
-                {
-                    consumer.InitializeRequiredPlugin(
-                        provider is null ? null : RequiredPluginConsumers.CreateProviderServices(provider));
-                    if (provider is null)
-                    {
-                        logger.LogWarning(
-                            "Plugin {PluginId} requires provider plugin {ProviderId} but it is not enabled.",
-                            consumerPlugin.Id, consumer.ProviderId);
-                    }
-                }
-                catch (Exception exception)
-                {
-                    logger.LogWarning(exception,
-                        "Plugin {PluginId} did not accept the services of provider plugin {ProviderId}.",
-                        consumerPlugin.Id, consumer.ProviderId);
-                }
-            }
-        }
     }
 
     /// <summary>Rebuilds the plugin set from the given folders in one pass.</summary>

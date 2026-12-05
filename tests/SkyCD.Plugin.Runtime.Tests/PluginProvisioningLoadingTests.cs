@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
+using DryIoc;
 using Microsoft.Extensions.Logging.Abstractions;
+using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Couchbase;
 using SkyCD.Couchbase.Repository;
 using SkyCD.Plugin.Runtime.Discovery;
@@ -46,6 +49,7 @@ public sealed class PluginProvisioningLoadingTests : IDisposable
         manager.SavePluginEnabledStates([(ConsumerId, true)]);
 
         manager.Discover(root, HostVersion);
+        DisposeAll(Handoff(manager));
         var firstConsumerCapability = Assert.Single(Consumer(manager).Capabilities);
         var firstProviderCapability = Assert.Single(Provider(manager).Capabilities);
         Assert.Same(firstProviderCapability, Injected(firstConsumerCapability));
@@ -53,6 +57,7 @@ public sealed class PluginProvisioningLoadingTests : IDisposable
 
         // Every discovery pass rebuilds the collectible assemblies and wires the fresh consumer.
         manager.Discover(root, HostVersion);
+        DisposeAll(Handoff(manager));
         var secondConsumerCapability = Assert.Single(Consumer(manager).Capabilities);
         var secondProviderCapability = Assert.Single(Provider(manager).Capabilities);
         Assert.NotSame(firstConsumerCapability, secondConsumerCapability);
@@ -100,10 +105,13 @@ public sealed class PluginProvisioningLoadingTests : IDisposable
         (WeakReference Assembly, AssemblyLoadContext Context) DiscoverConsumer()
         {
             manager.Discover(root, HostVersion);
+            var containers = Handoff(manager);
             var consumerCapability = Assert.Single(Consumer(manager).Capabilities);
             Assert.Same(Assert.Single(Provider(manager).Capabilities), Injected(consumerCapability));
             var assembly = consumerCapability.GetType().Assembly;
-            return (new WeakReference(assembly), AssemblyLoadContext.GetLoadContext(assembly)!);
+            var context = AssemblyLoadContext.GetLoadContext(assembly)!;
+            DisposeAll(containers);
+            return (new WeakReference(assembly), context);
         }
     }
 
@@ -130,6 +138,17 @@ public sealed class PluginProvisioningLoadingTests : IDisposable
 
     private static int Initializations(IPluginCapability capability) =>
         (int)capability.GetType().GetProperty("Initializations")!.GetValue(capability)!;
+
+    private static IReadOnlyList<IContainer> Handoff(PluginManager manager) =>
+        PluginServiceRegistrator.InitializeRequiredPluginConsumers(manager.Plugins.ToList());
+
+    private static void DisposeAll(IReadOnlyList<IContainer> containers)
+    {
+        foreach (var container in containers)
+        {
+            container.Dispose();
+        }
+    }
 
     private static string CopyPlugin(string root, string folder, string source)
     {

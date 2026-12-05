@@ -17,6 +17,7 @@ public static class ServiceProvider
 {
     private static readonly IContainer MainContainer;
     private static IContainer _pluginServiceProvider;
+    private static IReadOnlyList<IContainer> providerContainers = [];
     private static bool pluginsRegistered;
 
     static ServiceProvider()
@@ -40,9 +41,14 @@ public static class ServiceProvider
     public static void ReregisterPluginsService()
     {
         var oldPluginServiceProvider = _pluginServiceProvider;
+        var oldProviderContainers = providerContainers;
         _pluginServiceProvider = CreatePluginsChildContainer();
         pluginsRegistered = true;
         oldPluginServiceProvider.Dispose();
+        foreach (var container in oldProviderContainers)
+        {
+            container.Dispose();
+        }
     }
 
     private static IContainer CreatePluginsChildContainer()
@@ -54,6 +60,7 @@ public static class ServiceProvider
         PluginServiceRegistrator.RegisterServices(child, plugins,
             MainContainer.Resolve<SkyCD.Core.OAuth.OAuthService>(),
             MainContainer.Resolve<SkyCD.Plugin.Runtime.Configuration.PluginConfigurationStore>());
+        providerContainers = PluginServiceRegistrator.InitializeRequiredPluginConsumers(plugins);
 
         return child;
     }
