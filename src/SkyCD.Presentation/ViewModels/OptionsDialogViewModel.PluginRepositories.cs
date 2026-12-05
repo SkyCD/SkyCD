@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Plugin.Runtime.Marketplace.Models;
@@ -68,9 +69,15 @@ public partial class OptionsDialogViewModel
     }
 
     [RelayCommand(CanExecute = nameof(CanRemovePluginRepository))]
-    private void RemovePluginRepository(PluginRepositoryItemViewModel? row)
+    private async Task RemovePluginRepositoryAsync(PluginRepositoryItemViewModel? row)
     {
         if ((row ?? SelectedPluginRepository) is not { IsBuiltIn: false } candidate)
+        {
+            return;
+        }
+
+        if (!await ConfirmRemoveAsync(LocalizationService.Current.Format(
+                TextKeys.RemovePluginRepositoryConfirm, candidate.Url)).ConfigureAwait(false))
         {
             return;
         }

@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SkyCD.Documents;
+using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -24,8 +26,34 @@ public partial class OptionsDialogViewModel
 
     public event EventHandler<ToolbarLayoutAppliedEventArgs>? ToolbarLayoutApplied;
 
+    private Func<string, string, Task<bool>>? deleteConfirmation;
+
+    /// <summary>
+    /// Sets the Yes/No confirmation shown before a staged row is removed. The callback receives the
+    /// dialog title and the question naming the row; when it is not set removals apply immediately to
+    /// the staged list. Saving still applies every staged edit and Cancel still discards them.
+    /// </summary>
+    public void SetDeleteConfirmation(Func<string, string, Task<bool>>? confirm)
+    {
+        deleteConfirmation = confirm;
+        foreach (var target in ToolbarTargets)
+        {
+            target.Editor.SetDeleteConfirmation(confirm);
+        }
+    }
+
+    private Task<bool> ConfirmRemoveAsync(string question) =>
+        deleteConfirmation is null
+            ? Task.FromResult(true)
+            : deleteConfirmation(LocalizationService.Current.Get(UiKeys.Remove), question);
+
     public void SetToolbarCustomization(IReadOnlyList<ToolbarCustomizationTarget> targets, string selectedId)
     {
+        foreach (var target in targets)
+        {
+            target.Editor.SetDeleteConfirmation(deleteConfirmation);
+        }
+
         ToolbarTargets = targets;
         OnPropertyChanged(nameof(ToolbarTargets));
         SelectedToolbarTarget = targets.FirstOrDefault(target => StringComparer.OrdinalIgnoreCase.Equals(target.Id, selectedId))

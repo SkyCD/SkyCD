@@ -234,6 +234,8 @@ public partial class MainWindow : Window
             subscribedViewModel.PropertyChanged += OnViewModelPropertyChanged;
             subscribedViewModel.ExternalLinkFailureLog =
                 message => logger.LogWarning("{ExternalLinkFailure}", message);
+            subscribedViewModel.SetDeleteConfirmation(async (title, message) =>
+                await QuestionDialog.AskAsync(this, new QuestionRequest(title, message, QuestionButtons.YesNo)) == QuestionResult.Yes);
             subscribedViewModel.SetStatusVariants(statusVariantRepository.GetOrdered());
             var appOptions = LoadAppOptions();
             subscribedViewModel.IsBackgroundMediaSyncEnabled = appOptions.IsBackgroundMediaSyncEnabled;
@@ -342,6 +344,8 @@ public partial class MainWindow : Window
         {
             DataContext = e.Dialog
         };
+        e.Dialog.SetDeleteConfirmation(async (title, message) =>
+            await QuestionDialog.AskAsync(dialog, new QuestionRequest(title, message, QuestionButtons.YesNo)) == QuestionResult.Yes);
         await dialog.ShowDialog(this);
     }
 

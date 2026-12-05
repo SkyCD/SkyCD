@@ -102,6 +102,8 @@ public partial class MainWindow
         };
         e.Dialog.SetPluginDependencyPrompt(async (title, message) =>
             await QuestionDialog.AskAsync(dialog, new QuestionRequest(title, message)) == QuestionResult.Yes);
+        e.Dialog.SetDeleteConfirmation(async (title, message) =>
+            await QuestionDialog.AskAsync(dialog, new QuestionRequest(title, message, QuestionButtons.YesNo)) == QuestionResult.Yes);
 
         void OnResetStatusVariantsRequested(object? sender, EventArgs args) =>
             _ = RunUiActionAsync(() => ResetStatusVariantsRequestedAsync(sender, dialog));

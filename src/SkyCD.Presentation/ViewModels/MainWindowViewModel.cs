@@ -190,6 +190,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private readonly ICpuLoadSampler cpuLoadSampler = new SystemCpuLoadSampler();
     private readonly object viewRefreshLock = new();
+    private Func<string, string, Task<bool>>? deleteConfirmation;
 
     public void RefreshMediaServices(MediaExtensionManager updatedManager,
         IMediaTargetMetadataProvider? mediaTargets = null, IndexWorkItemSequence? indexWorkItems = null)
@@ -3082,10 +3083,23 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         PublishImportedDocuments([importedItem], CancellationToken.None);
     }
 
+    /// <summary>
+    /// Sets the Yes/No delete confirmation shown before catalog entries are deleted. The callback
+    /// receives the dialog title and the question naming the selected items; when it is not set (for
+    /// example in headless hosts or tests) deletion proceeds without prompting.
+    /// </summary>
+    public void SetDeleteConfirmation(Func<string, string, Task<bool>>? confirm) =>
+        deleteConfirmation = confirm;
+
     [RelayCommand(CanExecute = nameof(CanDeleteItem))]
     private async Task DeleteItemAsync(object? parameter = null)
     {
         var targetPane = ResolveTargetPane(parameter);
+        if (deleteConfirmation is not null && !await ConfirmDeleteAsync(targetPane).ConfigureAwait(false))
+        {
+            return;
+        }
+
         try
         {
             if (targetPane == ActivePane.Tree)
@@ -3103,6 +3117,37 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             StatusText = LocalizationService.Current.Format(TextKeys.DeleteFailed,
                 exception.GetBaseException().Message);
         }
+    }
+
+    private async Task<bool> ConfirmDeleteAsync(ActivePane targetPane)
+    {
+        var localization = LocalizationService.Current;
+        string question;
+        if (targetPane == ActivePane.Tree)
+        {
+            if (SelectedTreeNode is not { } node || !CanDeleteTreeNode(node))
+            {
+                return true;
+            }
+
+            question = localization.Format(TextKeys.DeleteItemConfirm, node.Title);
+        }
+        else
+        {
+            var items = GetSelectedBrowserItems();
+            if (items.Count == 0)
+            {
+                return true;
+            }
+
+            question = items.Count == 1
+                ? localization.Format(TextKeys.DeleteItemConfirm, items[0].Name)
+                : localization.Format(TextKeys.DeleteItemsConfirm, items.Count,
+                    string.Join(", ", items.Take(3).Select(item => item.Name)));
+        }
+
+        return await deleteConfirmation!(localization.Get(TextKeys.DeleteItemsTitle), question)
+            .ConfigureAwait(false);
     }
 
     public bool CanDeleteItem(object? parameter = null)

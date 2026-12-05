@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Documents;
@@ -142,9 +143,15 @@ public partial class OptionsDialogViewModel
     }
 
     [RelayCommand(CanExecute = nameof(CanRemoveScanExclusionRule))]
-    private void RemoveScanExclusionRule(ScanExclusionRuleItemViewModel? row)
+    private async Task RemoveScanExclusionRuleAsync(ScanExclusionRuleItemViewModel? row)
     {
         if ((row ?? SelectedScanExclusionRule) is not { } candidate)
+        {
+            return;
+        }
+
+        if (!await ConfirmRemoveAsync(LocalizationService.Current.Format(
+                TextKeys.RemoveScanExclusionConfirm, candidate.Pattern)).ConfigureAwait(false))
         {
             return;
         }

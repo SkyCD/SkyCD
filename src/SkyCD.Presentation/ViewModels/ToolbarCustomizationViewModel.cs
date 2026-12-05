@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Documents;
+using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -97,15 +99,34 @@ public sealed partial class ToolbarCustomizationViewModel : ObservableObject
         SelectedItem = entry;
     }
 
+    private Func<string, string, Task<bool>>? deleteConfirmation;
+
+    /// <summary>
+    /// Sets the Yes/No confirmation shown before a toolbar entry is removed. When it is not set the
+    /// entry is removed immediately from the staged layout.
+    /// </summary>
+    public void SetDeleteConfirmation(Func<string, string, Task<bool>>? confirm) =>
+        deleteConfirmation = confirm;
+
     private bool CanRemove(ToolbarEntryViewModel? row) => (row ?? SelectedItem) is not null;
 
     [RelayCommand(CanExecute = nameof(CanRemove))]
-    private void Remove(ToolbarEntryViewModel? row)
+    private async Task RemoveAsync(ToolbarEntryViewModel? row)
     {
-        if ((row ?? SelectedItem) is { } entry)
+        if ((row ?? SelectedItem) is not { } entry)
         {
-            RemoveEntry(entry);
+            return;
         }
+
+        if (deleteConfirmation is not null && !await deleteConfirmation(
+                LocalizationService.Current.Get(UiKeys.Remove),
+                LocalizationService.Current.Format(TextKeys.RemoveToolbarEntryConfirm, entry.Label))
+            .ConfigureAwait(false))
+        {
+            return;
+        }
+
+        RemoveEntry(entry);
     }
 
     public void RemoveEntry(ToolbarEntryViewModel entry)
