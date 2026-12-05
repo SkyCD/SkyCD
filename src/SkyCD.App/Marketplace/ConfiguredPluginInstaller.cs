@@ -14,7 +14,7 @@ using SkyCD.Plugin.Runtime.Installation;
 
 namespace SkyCD.App.Marketplace;
 
-internal sealed class ConfiguredPluginInstaller(
+public sealed class ConfiguredPluginInstaller(
     AppOptionsDocumentRepository options,
     HostVersionProvider hostVersion,
     ILogger<PluginInstallService> logger)

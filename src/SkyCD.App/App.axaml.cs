@@ -40,6 +40,7 @@ using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Storage;
 using SkyCD.Presentation.Descriptions;
 using SkyCD.Presentation.MediaCache;
+using SkyCD.Presentation.Plugins;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.Plugin.Host.Catalog;
@@ -414,7 +415,11 @@ public partial class App : Avalonia.Application
         aiScanExclusionRepository.EnsureDefaultEntries();
     }
 
-    private static IContainer CreateAppServiceProvider()
+    /// <summary>
+    /// Builds the app-scope container. Services registered here are invisible to the static
+    /// <see cref="ServiceProvider"/> facade, so app-scope consumers must be resolved from this container.
+    /// </summary>
+    internal static IContainer CreateAppServiceProvider()
     {
         ServiceProvider.RegisterInstance<ILocalizationService>(LocalizationService.Current);
         return ServiceProvider.RegisterChildContainer(static registrator =>
@@ -451,6 +456,8 @@ public partial class App : Avalonia.Application
                         resolver.Resolve<PluginManager>(),
                         resolver.Resolve<ConfiguredPluginInstaller>()),
                     resolver.Resolve<ILogger<ExternalPluginRemovalService>>()), Reuse.Singleton);
+            registrator.RegisterDelegate<IExternalPluginRemovalService>(
+                static resolver => resolver.Resolve<ExternalPluginRemovalService>(), Reuse.Singleton);
             registrator.Register<PluginMarketplaceService>(Reuse.Singleton);
             registrator.Register<OpenCatalogState>(Reuse.Singleton);
             registrator.Register<CatalogApiAdapter>(Reuse.Singleton);

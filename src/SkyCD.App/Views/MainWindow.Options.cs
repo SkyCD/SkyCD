@@ -91,7 +91,7 @@ public partial class MainWindow
         }
         e.Dialog.SetPluginMarketplace(pluginMarketplaceService);
         e.Dialog.SetPluginUninstaller(pluginUninstaller);
-        e.Dialog.SetExternalPluginRemoval(ServiceProvider.Resolve<ExternalPluginRemovalService>());
+        e.Dialog.SetExternalPluginRemoval(externalPluginRemoval);
         e.Dialog.RefreshAfterMarketplaceInstallAsync = cancellationToken => e.Dialog.ReloadPluginsAsync(
             appOptionsRepository.GetOrCreateAppOptions().PluginPath,
             (path, token) => ScanPluginsAsync(e.Dialog, path, token, refreshRuntimeConsumers: true),
@@ -468,7 +468,7 @@ public partial class MainWindow
                     RefreshPluginRuntimeConsumers(ServiceProvider.Resolve<FileFormatManager>(),
                         appOptionsRepository.GetOrCreateAppOptions().AiDescriptionImplementation);
                 }
-                var pluginRoots = ServiceProvider.Resolve<ConfiguredPluginInstaller>().GetPluginRoots();
+                var pluginRoots = pluginInstaller.GetPluginRoots();
                 var plugins = await Task.Run(() =>
                 {
                     var discoveredById = discovery.Discovered

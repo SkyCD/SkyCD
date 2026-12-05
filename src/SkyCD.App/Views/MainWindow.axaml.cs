@@ -30,6 +30,7 @@ using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.Presentation.Plugins;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.UI.Controls.Lists;
@@ -61,6 +62,8 @@ public partial class MainWindow : Window
     private readonly ScanCompletionService scanCompletionService;
     private readonly PluginMarketplaceService pluginMarketplaceService;
     private readonly IPluginPackageUninstaller pluginUninstaller;
+    private readonly ConfiguredPluginInstaller pluginInstaller;
+    private readonly IExternalPluginRemovalService externalPluginRemoval;
     private FileFormatManager fileFormatManager;
     private MainWindowViewModel? subscribedViewModel;
     internal MainWindowViewModel? ActiveCaptureViewModel => System.Threading.Volatile.Read(ref subscribedViewModel);
@@ -86,6 +89,8 @@ public partial class MainWindow : Window
         PluginRuntimeSynchronizer pluginRuntimeSynchronizer,
         PluginMarketplaceService pluginMarketplaceService,
         IPluginPackageUninstaller pluginUninstaller,
+        ConfiguredPluginInstaller pluginInstaller,
+        IExternalPluginRemovalService externalPluginRemoval,
         OpenCatalogState openCatalogState,
         MimeTypeRegistry mimeTypeRegistry,
         InternetSourceRefreshService internetSourceRefreshService,
@@ -94,6 +99,8 @@ public partial class MainWindow : Window
         this.repositoryManager = repositoryManager;
         this.pluginMarketplaceService = pluginMarketplaceService;
         this.pluginUninstaller = pluginUninstaller;
+        this.pluginInstaller = pluginInstaller;
+        this.externalPluginRemoval = externalPluginRemoval;
         this.openCatalogState = openCatalogState;
         this.mimeTypeRegistry = mimeTypeRegistry;
         this.internetSourceRefreshService = internetSourceRefreshService;
