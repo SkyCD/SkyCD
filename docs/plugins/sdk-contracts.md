@@ -40,8 +40,7 @@ and exposes the service contract the consumer asks for.
   consumer is not activated while that plugin is missing, disabled or itself gated, and a provider enabled
   later is picked up on the next discovery pass.
 - The hook accepts `null` for a context without a provider, so implementations must tolerate an absent
-  provider; a gated consumer stays inactive instead of being injected empty-handed, and the host logs the
-  unmet requirement.
+  provider; a gated consumer stays inactive instead of being injected empty-handed.
 - A requirement chain that contains a cycle leaves every plugin in the cycle inactive. Options reports the
   missing provider as an unavailable dependency and keeps the consumer disabled until it is enabled.
 
