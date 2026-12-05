@@ -3,6 +3,7 @@ using DryIoc;
 using SkyCD.App.Plugins;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Plugin.Host.Catalog;
+using SkyCD.Plugin.Host.Filtering;
 using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Host.Menu;
@@ -37,6 +38,7 @@ public partial class MainWindow
                 ServiceProvider.Resolve<IndexWorkItemSequence>());
             viewModel.RefreshDescriptionServices(descriptionManager,
                 ServiceProvider.Resolve<OnlineMetadataExtensionManager>());
+            viewModel.RefreshContentFilterServices(ServiceProvider.Resolve<ContentFilterExtensionManager>());
         }
 
         PushFileFormatAvailability();

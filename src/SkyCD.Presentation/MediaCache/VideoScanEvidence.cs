@@ -1,5 +1,4 @@
 using System;
-using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -10,9 +9,6 @@ namespace SkyCD.Presentation.MediaCache;
 
 internal static class VideoScanEvidence
 {
-    internal const string HashProperty = "OpenSubtitlesHash";
-    private const int HashBlockSize = 64 * 1024;
-
     internal static void Capture(string path, long expectedLength, PropertiesCollection properties)
     {
         try
@@ -29,19 +25,6 @@ internal static class VideoScanEvidence
             properties["ContentType"] = contentType;
             if (!contentType.StartsWith("video/", StringComparison.Ordinal)) return;
             CaptureSidecar(path, properties);
-            if (expectedLength >= 2 * HashBlockSize)
-            {
-                file.Position = 0;
-                var block = new byte[HashBlockSize];
-                file.ReadExactly(block);
-                var hash = AddBlock((ulong)expectedLength, block);
-                file.Seek(-HashBlockSize, SeekOrigin.End);
-                file.ReadExactly(block);
-                if (file.Length == expectedLength)
-                {
-                    properties[HashProperty] = AddBlock(hash, block).ToString("x16", CultureInfo.InvariantCulture);
-                }
-            }
         }
         catch (IOException)
         {
@@ -100,16 +83,6 @@ internal static class VideoScanEvidence
         catch (UnauthorizedAccessException)
         {
         }
-    }
-
-    private static ulong AddBlock(ulong sum, ReadOnlySpan<byte> block)
-    {
-        for (var offset = 0; offset < block.Length; offset += sizeof(ulong))
-        {
-            sum = unchecked(sum + BinaryPrimitives.ReadUInt64LittleEndian(block[offset..]));
-        }
-
-        return sum;
     }
 
     private static string? Detect(ReadOnlySpan<byte> header)

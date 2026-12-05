@@ -2711,6 +2711,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
+        documents = await ApplyAiContentFilterAsync(documents, progress, cancellationToken).ConfigureAwait(false);
+        if (documents.Count == 0)
+        {
+            return;
+        }
+
         await PublishWithMetadataAsync(documents, enriched =>
         {
             PublishImportedDocuments(enriched, cancellationToken);

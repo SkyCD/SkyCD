@@ -26,6 +26,7 @@ $ErrorActionPreference = "Stop"
 $allowedKinds = @(
     "FileFormat",
     "Metadata",
+    "Filter",
     "Preview",
     "Config",
     "Feature",
