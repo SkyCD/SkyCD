@@ -1916,21 +1916,23 @@
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                                     <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.HiddenSystemEntries}}"
                                                VerticalAlignment="Center" />
-                                    <StackPanel Grid.Column="1"
-                                                Orientation="Horizontal"
-                                                HorizontalAlignment="Left"
-                                                Spacing="{DynamicResource SkySpaceXs}">
-                                        <ComboBox MinWidth="220"
-                                                  ItemsSource="{Binding HiddenSystemPolicyOptions}"
+                                    <Grid Grid.Column="1"
+                                          MinWidth="220"
+                                          HorizontalAlignment="Left">
+                                        <ComboBox ItemsSource="{Binding HiddenSystemPolicyOptions}"
                                                   SelectedIndex="{Binding SelectedHiddenSystemPolicyIndex}"
                                                   PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.HiddenSystemPolicyPlaceholder}}" />
                                         <Button Classes="icon-action"
                                                 Content="✕"
+                                                HorizontalAlignment="Right"
                                                 VerticalAlignment="Center"
+                                                Background="{DynamicResource ThemeControlLowBrush}"
+                                                BorderThickness="0"
+                                                IsVisible="{Binding HasHiddenSystemPolicySelection}"
                                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.HiddenSystemPolicyClear}}"
                                                 ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.HiddenSystemPolicyClear}}"
                                                 Command="{Binding ClearHiddenSystemPolicyCommand}" />
-                                    </StackPanel>
+                                    </Grid>
                                 </Grid>
                                 <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.SkipRecycleBins}}"
                                           IsChecked="{Binding SkipRecycleBins}" />
