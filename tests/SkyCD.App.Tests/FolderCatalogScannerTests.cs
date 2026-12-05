@@ -22,7 +22,7 @@ public sealed class FolderCatalogScannerTests : IDisposable
     public void Dispose() => workspace.Dispose();
 
     [Fact]
-    public void Scan_StoresDetectedContentTypeAndVideoHash()
+    public void Scan_StoresDetectedContentTypeAndSidecarEvidenceWithoutHash()
     {
         var video = new byte[128 * 1024];
         "RIFF\0\0\0\0AVI "u8.CopyTo(video);
@@ -37,7 +37,7 @@ public sealed class FolderCatalogScannerTests : IDisposable
         Assert.Equal("video/x-msvideo", episode.Properties["ContentType"]);
         Assert.Contains("mimetype", episode.Properties.Keys);
         Assert.Equal("video/x-msvideo", episode.Properties["mimetype"]);
-        Assert.Equal("0000000066919f93", episode.Properties["OpenSubtitlesHash"]);
+        Assert.False(episode.Properties.ContainsKey("OpenSubtitlesHash"));
         Assert.Equal("665202", episode.Properties["ScannedImdbId"]);
         var document = Assert.Single(documents, doc => doc.Name == "document.mkv");
         Assert.Equal("application/pdf", document.Properties["ContentType"]);

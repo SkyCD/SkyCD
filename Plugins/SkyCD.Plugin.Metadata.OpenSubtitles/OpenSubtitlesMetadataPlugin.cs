@@ -18,7 +18,22 @@ public sealed class OpenSubtitlesMetadataPlugin : IOnlineMetadataSourceCapabilit
 {
     private const string Id = "opensubtitles";
     private readonly OpenSubtitlesSettings settings = new();
+    private readonly Func<string?> readKey;
+    private readonly Func<string?, string?, CancellationToken, Task<OpenSubtitlesVideoLookup.VideoMatch?>> lookup;
     private IHostDialogApi? dialogApi;
+
+    public OpenSubtitlesMetadataPlugin()
+    {
+        readKey = settings.ReadKey;
+        lookup = OpenSubtitlesVideoLookup.FindAsync;
+    }
+
+    internal OpenSubtitlesMetadataPlugin(Func<string?> readKey,
+        Func<string?, string?, CancellationToken, Task<OpenSubtitlesVideoLookup.VideoMatch?>> lookup)
+    {
+        this.readKey = readKey;
+        this.lookup = lookup;
+    }
 
     public string SourceId => Id;
     public string DisplayName => "OpenSubtitles";
@@ -58,13 +73,26 @@ public sealed class OpenSubtitlesMetadataPlugin : IOnlineMetadataSourceCapabilit
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var key = settings.ReadKey();
+        cancellationToken.ThrowIfCancellationRequested();
+        if (request.File is not { ContentType: { } contentType } file ||
+            !contentType.StartsWith("video/", StringComparison.OrdinalIgnoreCase))
+        {
+            return OnlineMetadataResult.Failure(Id, null, "A video source is required.");
+        }
+
+        var key = readKey();
         if (string.IsNullOrWhiteSpace(key))
         {
             return OnlineMetadataResult.Failure(Id, null, "OpenSubtitles API key is missing.");
         }
 
-        var match = await OpenSubtitlesVideoLookup.FindAsync(request.Query, key, cancellationToken)
+        var hash = await OpenSubtitlesHash.ComputeAsync(file.Source, cancellationToken).ConfigureAwait(false);
+        if (hash is null)
+        {
+            return OnlineMetadataResult.Failure(Id, null, "The video source is unavailable or too small.");
+        }
+
+        var match = await lookup(hash, key, cancellationToken)
             .ConfigureAwait(false);
         if (match is null)
         {
