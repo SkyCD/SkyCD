@@ -1923,7 +1923,6 @@
                                                   SelectedIndex="{Binding SelectedHiddenSystemPolicyIndex}"
                                                   PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.HiddenSystemPolicyPlaceholder}}" />
                                         <Button Classes="icon-action"
-                                                Content="✕"
                                                 HorizontalAlignment="Right"
                                                 VerticalAlignment="Center"
                                                 Background="{DynamicResource ThemeControlLowBrush}"
@@ -1931,7 +1930,11 @@
                                                 IsVisible="{Binding HasHiddenSystemPolicySelection}"
                                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.HiddenSystemPolicyClear}}"
                                                 ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.HiddenSystemPolicyClear}}"
-                                                Command="{Binding ClearHiddenSystemPolicyCommand}" />
+                                                Command="{Binding ClearHiddenSystemPolicyCommand}">
+                                            <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.X}"
+                                                                      Width="{DynamicResource SkyIconSize}"
+                                                                      Height="{DynamicResource SkyIconSize}" />
+                                        </Button>
                                     </Grid>
                                 </Grid>
                                 <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.SkipRecycleBins}}"
