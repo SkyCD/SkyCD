@@ -21,7 +21,11 @@ every source can be installed, disabled, replaced and versioned on its own.
 `OnlineMetadataExtensionManager` (host) aggregates enabled sources and resolves their
 prerequisites. Plugins can declare `SkyCD.Metadata.Priority` (integer, default zero)
 and `SkyCD.OnlineMetadata.Requires` (a source ID) with assembly metadata. Higher priority
-runs first, with request order breaking ties. A plugin can also declare
+runs first, with request order breaking ties. The first-party MIME type detector declares
+`1000`, OpenSubtitles declares `950`, and the `951`-`999` band is reserved for additional
+MIME detection and correction plugins. Both the file and online stages read the same
+priority attribute, so detection and correction run first by priority alone, without a
+declared dependency between the plugins. A plugin can also declare
 `SkyCD.Plugin.Replaces` with the ID of a plugin it splits or supersedes. The host suppresses
 the replaced plugin only when installed replacements serve every online metadata source it
 provided, carries the saved enabled state over to each replacement that has no explicit
@@ -43,7 +47,8 @@ also record an OpenSubtitles hash for videos at least 128 KiB long. This lets a 
 description pass identify the video while the disc is offline. A same-name XML `.nfo`
 sidecar can supply an IMDb, AniDB, or Anime News Network ID during the scan. Configure
 the API key on the OpenSubtitles page in Options to enable hash lookups.
-The OpenSubtitles plugin runs before web enrichment. SkyCD accepts only hash-confirmed
+The OpenSubtitles plugin runs before web enrichment at priority `950`, after the MIME
+type detector has refined the file type. SkyCD accepts only hash-confirmed
 results that agree on the IMDb IDs and caches the result
 by entry fingerprint. Two independently identified neighboring episodes with the same
 filename series stem can supply a series ID when the current episode has no direct match.
@@ -73,12 +78,14 @@ it depends on.
 Only the necessary public lookup terms are sent. Both plugins are rate-limited to one
 request per second. The source file can be disconnected once its metadata is cached.
 
-Both plugins are distributed from their own repositories, installed from
-**Options → Plugins → Browse** and versioned through their marketplace feeds:
-[SkyCD.Plugin.Metadata.MusicBrainz](https://github.com/SkyCD/SkyCD.Plugin.Metadata.MusicBrainz)
+MusicBrainz, Open Library and OpenSubtitles are distributed from their own repositories,
+installed from **Options → Plugins → Browse** and versioned through their marketplace feeds:
+[SkyCD.Plugin.Metadata.MusicBrainz](https://github.com/SkyCD/SkyCD.Plugin.Metadata.MusicBrainz),
+[SkyCD.Plugin.Metadata.OpenLibrary](https://github.com/SkyCD/SkyCD.Plugin.Metadata.OpenLibrary)
 and
-[SkyCD.Plugin.Metadata.OpenLibrary](https://github.com/SkyCD/SkyCD.Plugin.Metadata.OpenLibrary).
-This repository keeps only the host integration tests that render their Options pages.
+[SkyCD.Plugin.Metadata.OpenSubtitles](https://github.com/SkyCD/SkyCD.Plugin.Metadata.OpenSubtitles).
+This repository keeps only the host integration tests that render their Options pages and
+verify the discovery and priority wiring.
 
 ## Source plugins
 
