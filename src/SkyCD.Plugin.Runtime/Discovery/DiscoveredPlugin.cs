@@ -59,6 +59,12 @@ public sealed class DiscoveredPlugin
 
     public IReadOnlyList<string> RequiredPluginIds { get; init; } = [];
 
+    /// <summary>
+    /// Plugin ids this plugin replaces. The host hides a replaced plugin once every source it provides
+    /// is served by an installed replacement, so an upgrade does not keep duplicate providers active.
+    /// </summary>
+    public IReadOnlyList<string> ReplacedPluginIds { get; init; } = [];
+
     /// <summary>Provider plugin ids the plugin requests through the SDK provisioning hook.</summary>
     public IReadOnlyList<string> RequiredProviderIds => RequiredPluginConsumers.GetProviderIds(Capabilities);
 

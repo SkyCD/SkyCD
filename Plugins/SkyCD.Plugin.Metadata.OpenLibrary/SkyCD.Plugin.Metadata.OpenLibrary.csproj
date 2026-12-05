@@ -5,13 +5,16 @@
         <ImplicitUsings>disable</ImplicitUsings>
         <Company>SkyCD</Company>
         <Authors>SkyCD</Authors>
-        <AssemblyTitle>Music and Book Lookup</AssemblyTitle>
-        <Description>Resolves embedded music and book metadata against MusicBrainz and Open Library.</Description>
+        <AssemblyTitle>Open Library Book Lookup</AssemblyTitle>
+        <Description>Matches ebook and comic metadata captured by the EBook and EComic plugins against Open Library works. Sends only the ISBN or title and author to openlibrary.org.</Description>
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]" />
+        <ProjectReference Include="..\..\src\SkyCD.UI\SkyCD.UI.csproj" />
         <Compile Include="..\Shared\OnlineMetadata\Sources\*.cs" Link="Shared\Sources\%(Filename)%(Extension)" />
+        <Compile Include="..\Shared\OnlineMetadata\Parsing\LookupJson.cs" Link="Shared\Parsing\LookupJson.cs" />
         <Compile Include="..\Shared\OnlineMetadata\Models\TaggedMediaQuery.cs" Link="Shared\TaggedMediaQuery.cs" />
-        <InternalsVisibleTo Include="SkyCD.App.Tests" />
+        <InternalsVisibleTo Include="SkyCD.Plugin.Metadata.OpenLibrary.Tests" />
+        <InternalsVisibleTo Include="SkyCD.UI.Tests" />
     </ItemGroup>
 </Project>
