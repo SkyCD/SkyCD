@@ -42,6 +42,11 @@
         <None Include="Slice/**/*.cs"/>
         <ProjectReference Include="Slice/SkyCD.Plugin.SlipSlice.csproj" ReferenceOutputAssembly="false"/>
         <ProjectReference Include="Slice/Foreign/SkyCD.Plugin.ForeignSlice.csproj" ReferenceOutputAssembly="false"/>
+        <!-- Provisioning fixtures are loaded through collectible contexts, never into the test assembly. -->
+        <Compile Remove="Provisioning/**/*.cs"/>
+        <None Include="Provisioning/**/*.cs"/>
+        <ProjectReference Include="Provisioning/SkyCD.Plugin.ProvisioningProvider/SkyCD.Plugin.ProvisioningProvider.csproj" ReferenceOutputAssembly="false"/>
+        <ProjectReference Include="Provisioning/SkyCD.Plugin.ProvisioningConsumer/SkyCD.Plugin.ProvisioningConsumer.csproj" ReferenceOutputAssembly="false"/>
     </ItemGroup>
     <!-- Copy after the referenced slice projects are built; a plain None copy can run first on a clean tree. -->
     <Target Name="CopySliceAssemblies" AfterTargets="Build">
@@ -50,6 +55,12 @@
               SkipUnchangedFiles="true"/>
         <Copy SourceFiles="$(MSBuildThisFileDirectory)Slice/Foreign/bin/$(Configuration)/net10.0/SkyCD.Plugin.ForeignSlice.dll"
               DestinationFiles="$(OutDir)ForeignSlice.dll"
+              SkipUnchangedFiles="true"/>
+        <Copy SourceFiles="$(MSBuildThisFileDirectory)Provisioning/SkyCD.Plugin.ProvisioningProvider/bin/$(Configuration)/net10.0/SkyCD.Plugin.ProvisioningProvider.dll"
+              DestinationFiles="$(OutDir)ProvisioningProvider.dll"
+              SkipUnchangedFiles="true"/>
+        <Copy SourceFiles="$(MSBuildThisFileDirectory)Provisioning/SkyCD.Plugin.ProvisioningConsumer/bin/$(Configuration)/net10.0/SkyCD.Plugin.ProvisioningConsumer.dll"
+              DestinationFiles="$(OutDir)ProvisioningConsumer.dll"
               SkipUnchangedFiles="true"/>
     </Target>
     <!-- The discovery fixture must intentionally share the Slice assembly identity. -->

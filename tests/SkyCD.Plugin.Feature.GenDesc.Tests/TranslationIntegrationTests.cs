@@ -39,20 +39,21 @@ public sealed class TranslationIntegrationTests
         var provider = new TranslationPlugin(client);
         provider.ApplySettings(new Dictionary<string, string?> { ["google.apiKey"] = "test-key" });
         var consumer = new TranslationConsumer();
-        var unrelated = new TranslationConsumer();
+        var hookOnly = new TranslationConsumer();
         var discovery = new PluginDiscovery(
         [
             Plugin(ITranslator.ProviderId, provider),
             Plugin("test.translation-consumer", consumer, [ITranslator.ProviderId]),
-            Plugin("test.undeclared-consumer", unrelated)
+            Plugin("test.hook-only-consumer", hookOnly)
         ], []);
 
         manager.ApplyDiscovery(discovery);
         Assert.Null(consumer.Translator);
+        // The typed hook itself requests the capability, so a plugin needs no declared provider id.
+        Assert.IsAssignableFrom<ITranslator>(hookOnly.Translator);
         manager.SavePluginEnabledStates([("test.translation-consumer", true)]);
         manager.ApplyDiscovery(discovery);
 
-        Assert.Null(unrelated.Translator);
         var translator = Assert.IsAssignableFrom<ITranslator>(consumer.Translator);
         Assert.Equal("Istorija", Assert.Single(await translator.TranslateAsync(["Story"], "lt", CancellationToken.None)));
 

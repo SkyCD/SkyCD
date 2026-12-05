@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <AssemblyName>SkyCD.Plugin.ProvisioningProvider</AssemblyName>
+        <RootNamespace>Tests.PluginProvisioningProvider</RootNamespace>
+        <AssemblyVersion>1.0.0.0</AssemblyVersion>
+        <ImplicitUsings>disable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
+    </ItemGroup>
+    <ItemGroup>
+        <AssemblyAttribute Include="SkyCD.SDK.Lifecycle.PluginIdAttribute">
+            <_Parameter1>tests.runtime.provisioning-provider</_Parameter1>
+        </AssemblyAttribute>
+        <AssemblyAttribute Include="SkyCD.SDK.Lifecycle.MinHostVersionAttribute">
+            <_Parameter1>3.0.0</_Parameter1>
+        </AssemblyAttribute>
+    </ItemGroup>
+</Project>

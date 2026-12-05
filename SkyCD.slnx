@@ -54,6 +54,8 @@
     <Folder Name="/tests/slices/">
         <Project Path="tests/SkyCD.Plugin.Runtime.Tests/Slice/Foreign/SkyCD.Plugin.ForeignSlice.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Runtime.Tests/Slice/SkyCD.Plugin.SlipSlice.csproj"/>
+        <Project Path="tests/SkyCD.Plugin.Runtime.Tests/Provisioning/SkyCD.Plugin.ProvisioningProvider/SkyCD.Plugin.ProvisioningProvider.csproj"/>
+        <Project Path="tests/SkyCD.Plugin.Runtime.Tests/Provisioning/SkyCD.Plugin.ProvisioningConsumer/SkyCD.Plugin.ProvisioningConsumer.csproj"/>
     </Folder>
     <Folder Name="/tools/">
         <Project Path="tools/SkyCD.Plugin.Release/SkyCD.Plugin.Release.csproj"/>

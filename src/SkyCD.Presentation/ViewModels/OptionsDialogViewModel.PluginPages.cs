@@ -62,9 +62,7 @@ public partial class OptionsDialogViewModel
             return;
         }
 
-        if (!applyingPluginDependencies && !plugin.IsEnabled &&
-            Plugins.FirstOrDefault(item => item.IsEnabled && item.RequiredPluginIds.Contains(
-                plugin.Id, StringComparer.OrdinalIgnoreCase)) is { } dependent)
+        if (!applyingPluginDependencies && !plugin.IsEnabled && FindPluginThatUses(plugin) is { } dependent)
         {
             applyingPluginDependencies = true;
             plugin.IsEnabled = true;
@@ -147,19 +145,32 @@ public partial class OptionsDialogViewModel
         }
     }
 
-    private void ReportPluginEnableRejection(OptionsPluginItem plugin, string dependency)
+    private void ReportPluginEnableRejection(OptionsPluginItem plugin, MissingPluginDependency dependency)
     {
-        var message = LocalizationService.Current.Format(TextKeys.PluginDependencyUnavailable, plugin.Name, dependency);
+        var key = dependency.IsCapability
+            ? TextKeys.PluginCapabilityUnavailable
+            : TextKeys.PluginDependencyUnavailable;
+        var message = LocalizationService.Current.Format(key, plugin.Name, dependency.Name);
         PluginActionAlertMessage = message;
         PluginEnableRejected?.Invoke(this, message);
     }
 
-    private string? CollectPluginDependencies(OptionsPluginItem plugin, List<OptionsPluginItem> dependencies,
-        HashSet<string> visiting)
+    private OptionsPluginItem? FindPluginThatUses(OptionsPluginItem provider) =>
+        Plugins.FirstOrDefault(consumer => consumer.IsEnabled && Uses(provider, consumer));
+
+    private bool Uses(OptionsPluginItem provider, OptionsPluginItem consumer) =>
+        consumer.RequiredPluginIds.Contains(provider.Id, StringComparer.OrdinalIgnoreCase) ||
+        consumer.RequiredCapabilities.Any(requirement =>
+            provider.ProvidedCapabilityTypes.Contains(requirement.Id, StringComparer.Ordinal) &&
+            !Plugins.Any(other => other.IsEnabled && !ReferenceEquals(other, provider) &&
+                other.ProvidedCapabilityTypes.Contains(requirement.Id, StringComparer.Ordinal)));
+
+    private MissingPluginDependency? CollectPluginDependencies(OptionsPluginItem plugin,
+        List<OptionsPluginItem> dependencies, HashSet<string> visiting)
     {
         if (!visiting.Add(plugin.Id))
         {
-            return plugin.Name;
+            return new MissingPluginDependency(plugin.Name, IsCapability: false);
         }
 
         foreach (var id in plugin.RequiredPluginIds)
@@ -168,7 +179,7 @@ public partial class OptionsDialogViewModel
                 string.Equals(item.Id, id, StringComparison.OrdinalIgnoreCase));
             if (dependency is null)
             {
-                return id;
+                return new MissingPluginDependency(id, IsCapability: false);
             }
 
             var unavailable = CollectPluginDependencies(dependency, dependencies, visiting);
@@ -178,6 +189,31 @@ public partial class OptionsDialogViewModel
             }
 
             dependencies.Add(dependency);
+        }
+
+        foreach (var requirement in plugin.RequiredCapabilities)
+        {
+            var providers = Plugins.Where(item => item.IsAvailable &&
+                item.ProvidedCapabilityTypes.Contains(requirement.Id, StringComparer.Ordinal)).ToArray();
+            if (providers.Length == 0)
+            {
+                return new MissingPluginDependency(requirement.DisplayName, IsCapability: true);
+            }
+
+            if (providers.Any(provider => provider.IsEnabled))
+            {
+                continue;
+            }
+
+            var preferred = providers.FirstOrDefault(provider =>
+                plugin.RequiredPluginIds.Contains(provider.Id, StringComparer.OrdinalIgnoreCase)) ?? providers[0];
+            var unavailable = CollectPluginDependencies(preferred, dependencies, visiting);
+            if (unavailable is not null)
+            {
+                return unavailable;
+            }
+
+            dependencies.Add(preferred);
         }
 
         visiting.Remove(plugin.Id);

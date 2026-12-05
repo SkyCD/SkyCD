@@ -25,6 +25,23 @@ host-internal packages must not appear in its dependency list, and no helper fro
 public API. Preview rendering, media-metadata/XMP parsing and temp-workspace handling are reached through
 host service contracts implemented by the host, not by copied helper source.
 
+## Plugin-to-plugin capability provisioning
+
+A plugin that builds on a capability published by another plugin implements
+`IRequiredPluginCapabilityConsumer<TCapability>` (`SkyCD.SDK.Capabilities.Provisioning`). The provider-owned
+contract stays in the providing plugin's contracts package; the host and the consumer see only the SDK hook
+and the closed generic argument.
+
+- The host injects the selected provider into each enabled consumer instance on every discovery pass, so a
+  consumer never receives a container and never resolves services itself. Translation is the first consumer
+  through `ITranslationConsumer`.
+- `[assembly: RequiredPlugin("provider.id")]` still gates activation. Providers named by those ids are
+  preferred; among several providers the host picks the highest plugin version, then the ordinal plugin id.
+- A consumer without any enabled provider of `TCapability` is not activated. A provider enabled later is
+  picked up on the next discovery pass, and disabling or removing it deactivates the consumer on that pass.
+- A requirement chain that contains a cycle leaves every plugin in the cycle inactive. Options reports a
+  missing provider as an unavailable dependency and keeps the consumer disabled until one is enabled.
+
 ## Base Lifecycle
 - `IPlugin`
   - `Descriptor` metadata (`Id`, `Version`, `MinHostVersion`)
