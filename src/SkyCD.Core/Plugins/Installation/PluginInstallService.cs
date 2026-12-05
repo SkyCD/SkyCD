@@ -327,6 +327,84 @@ public sealed class PluginInstallService(
         }
     }
 
+    /// <summary>
+    /// Deletes a plugin folder that no catalog receipt owns, after the same containment checks as a catalog
+    /// uninstall. The folder must be a direct child of the plugin root; a folder with any receipt is refused
+    /// because its ownership cannot be verified.
+    /// </summary>
+    public async Task<PluginInstallResult> UninstallExternalFolderAsync(string pluginId, string folder,
+        CancellationToken cancellationToken = default)
+    {
+        if (!PluginInstallLayout.IsValidPluginId(pluginId))
+        {
+            return Failure(PluginInstallFailureReason.InvalidPluginId,
+                "The plugin id is not a safe folder name.", pluginId ?? string.Empty);
+        }
+
+        using var operationGuard = await operationLock.LockAsync(pluginId, cancellationToken)
+            .ConfigureAwait(false);
+
+        string fullFolder;
+        try
+        {
+            fullFolder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException
+                                              or PathTooLongException)
+        {
+            return Failure(PluginInstallFailureReason.UnsafeInstallPath,
+                "The plugin folder path is not valid.", pluginId);
+        }
+
+        if (!layout.IsDirectChildOfPluginRoot(fullFolder))
+        {
+            logger.LogWarning(
+                "Refused to remove external plugin folder '{Folder}' for plugin {PluginId}: it is not a folder directly below the plugin root.",
+                fullFolder, pluginId);
+            return Failure(PluginInstallFailureReason.UnsafeInstallPath,
+                "The plugin folder is outside the plugin root.", pluginId);
+        }
+
+        if (!Directory.Exists(fullFolder))
+        {
+            return PluginInstallResult.Success(PluginInstallState.NotInstalled(pluginId));
+        }
+
+        if (store.HasReceipt(fullFolder))
+        {
+            return Failure(PluginInstallFailureReason.NotCatalogOwned,
+                "The plugin folder carries a catalog receipt, so it is never deleted as an external install.",
+                pluginId);
+        }
+
+        if (!store.CanDeleteUninstallFolder(fullFolder))
+        {
+            return Failure(PluginInstallFailureReason.DestinationUnavailable,
+                "The plugin files are in use or read-only, so nothing was deleted.", pluginId);
+        }
+
+        string uninstallFolder;
+        try
+        {
+            uninstallFolder = store.MoveToUninstallFolder(pluginId, fullFolder);
+        }
+        catch (PluginInstallException exception)
+        {
+            return Failure(exception.Reason, exception.Message, pluginId);
+        }
+
+        if (!store.TryDeleteUninstallFolder(uninstallFolder))
+        {
+            TryRestoreUninstallFolder(uninstallFolder, fullFolder, pluginId);
+            return Failure(PluginInstallFailureReason.DestinationUnavailable,
+                "The plugin files could not be deleted, so nothing was removed.", pluginId);
+        }
+
+        logger.LogInformation("Removed externally installed plugin folder {Folder} for plugin {PluginId}.",
+            fullFolder, pluginId);
+        return PluginInstallResult.Success(PluginInstallState.NotInstalled(pluginId));
+    }
+
     private PluginInstallOperation CreatePendingUninstall(PluginInstallReceipt receipt)
     {
         var existing = store.TryReadPending(receipt.PluginId);

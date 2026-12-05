@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Marketplace.Models;
 using SkyCD.Presentation.Marketplace;
+using SkyCD.Presentation.Plugins;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
 using Xunit;
@@ -335,6 +336,108 @@ public sealed class OptionsPluginActionTests
     }
 
     [Fact]
+    public void ExternalInstall_IsRemovableOnlyWhenTheRemovalServiceIsAttached()
+    {
+        using var vm = CreateViewModel();
+        vm.SetPlugins([ExternalPlugin()]);
+
+        Assert.False(vm.CanUninstallSelectedPlugin);
+        Assert.Equal(LocalizationService.Current.Format(TextKeys.PluginUninstallNotManagedFolder,
+            "/plugins/abeMeda"), vm.PluginUninstallUnavailableMessage);
+
+        vm.SetExternalPluginRemoval(new FakeExternalRemoval());
+
+        Assert.True(vm.CanUninstallSelectedPlugin);
+        Assert.False(vm.HasPluginUninstallUnavailableMessage);
+        Assert.True(vm.HasPluginFileActions);
+    }
+
+    [Fact]
+    public async Task ExternalInstall_RemovalDeletesTheFolderAndTheRow()
+    {
+        const string folder = "/plugins/abeMeda";
+        var removal = new FakeExternalRemoval
+        {
+            Result = new ExternalPluginRemovalResult(ExternalPluginRemovalStatus.Removed, folder)
+        };
+        using var vm = CreateViewModel();
+        vm.SetExternalPluginRemoval(removal);
+        vm.SetPlugins([ExternalPlugin(folder)]);
+
+        vm.RequestPluginUninstallCommand.Execute(null);
+
+        Assert.True(vm.HasPluginUninstallConfirmation);
+        Assert.Equal(
+            LocalizationService.Current.Format(TextKeys.PluginUninstallExternalConfirmation, "Demo"),
+            vm.PluginUninstallConfirmationPrompt);
+
+        await vm.ConfirmPluginUninstallCommand.ExecuteAsync(null);
+
+        Assert.Equal([PluginId], removal.Calls);
+        Assert.Empty(vm.Plugins);
+        Assert.False(vm.HasPluginActionAlert);
+    }
+
+    [Fact]
+    public async Task ExternalInstall_KeptFilesStayInTheListWithTheFolder()
+    {
+        const string folder = "/plugins/abeMeda";
+        var removal = new FakeExternalRemoval
+        {
+            Result = new ExternalPluginRemovalResult(ExternalPluginRemovalStatus.FilesKept, folder)
+        };
+        using var vm = CreateViewModel();
+        vm.SetExternalPluginRemoval(removal);
+        vm.SetPlugins([ExternalPlugin(folder)]);
+
+        vm.RequestPluginUninstallCommand.Execute(null);
+        await vm.ConfirmPluginUninstallCommand.ExecuteAsync(null);
+
+        Assert.Single(vm.Plugins);
+        Assert.Equal(LocalizationService.Current.Format(TextKeys.PluginUninstallExternalFilesKept, "Demo",
+            folder), vm.PluginActionAlertMessage);
+    }
+
+    [Fact]
+    public async Task ExternalInstall_MissingFilesDropOnlyTheRegistration()
+    {
+        var removal = new FakeExternalRemoval
+        {
+            Result = new ExternalPluginRemovalResult(ExternalPluginRemovalStatus.FilesAlreadyGone)
+        };
+        using var vm = CreateViewModel();
+        vm.SetExternalPluginRemoval(removal);
+        vm.SetPlugins([ExternalPlugin()]);
+
+        vm.RequestPluginUninstallCommand.Execute(null);
+        await vm.ConfirmPluginUninstallCommand.ExecuteAsync(null);
+
+        Assert.Empty(vm.Plugins);
+        Assert.Equal(LocalizationService.Current.Format(TextKeys.PluginUninstallExternalFilesAlreadyGone,
+            "Demo"), vm.PluginActionAlertMessage);
+    }
+
+    [Fact]
+    public async Task ExternalInstall_FailedRemovalKeepsTheRowAndExplainsWhy()
+    {
+        var removal = new FakeExternalRemoval
+        {
+            Result = new ExternalPluginRemovalResult(ExternalPluginRemovalStatus.Failed,
+                FailureReason: PluginInstallFailureReason.DestinationUnavailable)
+        };
+        using var vm = CreateViewModel();
+        vm.SetExternalPluginRemoval(removal);
+        vm.SetPlugins([ExternalPlugin()]);
+
+        vm.RequestPluginUninstallCommand.Execute(null);
+        await vm.ConfirmPluginUninstallCommand.ExecuteAsync(null);
+
+        Assert.Single(vm.Plugins);
+        Assert.Equal(LocalizationService.Current.Format(TextKeys.PluginUninstallFailed, "Demo",
+            LocalizationService.Current.Get(TextKeys.PluginUninstallFilesInUse)), vm.PluginActionAlertMessage);
+    }
+
+    [Fact]
     public void ExternallyInstalledPlugin_ShowsItsFolderInTheRemovalExplanation()
     {
         var folder = Path.Combine(Path.GetTempPath(), "skycd-plugin-demo");
@@ -393,6 +496,10 @@ public sealed class OptionsPluginActionTests
 
     private static OptionsPluginItem Plugin(string name, bool canBeUninstalled = true) =>
         new(name, "IFileFormatPluginCapability", "demo v1.0.0", id: PluginId, canBeUninstalled: canBeUninstalled);
+
+    private static OptionsPluginItem ExternalPlugin(string folder = "/plugins/abeMeda") =>
+        new("Demo", "IFileFormatPluginCapability", "demo v1.0.0", id: PluginId, canBeUninstalled: false,
+            pluginFolder: folder, isExternalInstall: true);
 
     private static OptionsDialogViewModel CreateViewModel(FakeMarketplaceService? service = null)
     {
@@ -466,6 +573,21 @@ public sealed class OptionsPluginActionTests
             PluginInstallResult.Success(PluginInstallState.NotInstalled(PluginId));
 
         public Task<PluginInstallResult> UninstallAsync(string pluginId,
+            CancellationToken cancellationToken = default)
+        {
+            Calls.Add(pluginId);
+            return Task.FromResult(Result);
+        }
+    }
+
+    private sealed class FakeExternalRemoval : IExternalPluginRemovalService
+    {
+        public List<string> Calls { get; } = [];
+
+        public ExternalPluginRemovalResult Result { get; set; } =
+            new(ExternalPluginRemovalStatus.FilesAlreadyGone);
+
+        public Task<ExternalPluginRemovalResult> RemoveAsync(string pluginId,
             CancellationToken cancellationToken = default)
         {
             Calls.Add(pluginId);
