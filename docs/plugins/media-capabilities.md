@@ -101,7 +101,7 @@ preview-only capabilities may probe too.
 
 A source may be catalogued as `application/octet-stream`, `*/*` or another content-neutral value
 because it has no extension or its extension is unknown. A metadata provider that declares a text
-field named `MimeType` is a **content-type detector**: `SkyCD.Plugin.Metadata.MimeType` is the
+field named `MimeType` is a **content-type detector**: `SkyCD.Plugin.Metadata.MimeTypeDetect` is the
 first-party one, and any plugin can act as one by publishing that field. The host treats the field
 name as the contract; no SDK type or host reference is needed.
 

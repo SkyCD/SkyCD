@@ -3,8 +3,10 @@
 Implements #2536 on the media capability contracts from #435
 (`docs/plugins/media-capabilities.md`).
 
-Assembly: `Plugins/SkyCD.Plugin.Metadata.MimeType/` → plugin id `skycd.metadata-mime-type`.
-Tests: `tests/SkyCD.Plugin.Metadata.MimeType.Tests/`.
+Repository: [SkyCD/SkyCD.Plugin.Metadata.MimeTypeDetect](https://github.com/SkyCD/SkyCD.Plugin.Metadata.MimeTypeDetect)
+→ package `SkyCD.Plugin.Metadata.MimeTypeDetect`, plugin id `skycd.metadata-mime-type` (unchanged).
+Source: `src/SkyCD.Plugin.Metadata.MimeTypeDetect/`; tests: `tests/SkyCD.Plugin.Metadata.MimeTypeDetect.Tests/`
+in the plugin repository. Install it from **Options → Plugins → Browse** as **MIME Type Detection**.
 
 ## What it provides
 

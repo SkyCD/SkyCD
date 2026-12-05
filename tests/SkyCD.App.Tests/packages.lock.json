@@ -168,6 +168,16 @@
           "YamlDotNet": "18.1.0"
         }
       },
+      "SkyCD.Plugin.Metadata.MimeTypeDetect": {
+        "type": "Direct",
+        "requested": "[0.1.0, 0.1.0]",
+        "resolved": "0.1.0",
+        "contentHash": "mNWOuvBe4UApavzkpsQbzKkELc4Cy26eeBBLFw75MqgNzhRORVVLoeeNaV7AN7Lxs93aVqSC9PvCnOe2P+PJEQ==",
+        "dependencies": {
+          "Mime-Detective": "25.8.1",
+          "SkyCD.SDK": "[3.0.0-alpha.19]"
+        }
+      },
       "SkyCD.SDK": {
         "type": "Direct",
         "requested": "[3.0.0-alpha.20, 3.0.0-alpha.20]",
@@ -1238,6 +1248,11 @@
         "dependencies": {
           "Microsoft.TestPlatform.ObjectModel": "18.11.0"
         }
+      },
+      "Mime-Detective": {
+        "type": "Transitive",
+        "resolved": "25.8.1",
+        "contentHash": "PxCKFfrFxc6rdiVliZjmOlYQ246KY45RDNRwyvG7UVhbyYn/W4nX5sOBcyUWuX8F9vRJ2Vy7jmBnvYqvuMSrtw=="
       },
       "ModelContextProtocol": {
         "type": "Transitive",
