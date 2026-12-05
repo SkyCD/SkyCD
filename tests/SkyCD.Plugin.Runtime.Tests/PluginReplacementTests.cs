@@ -200,6 +200,8 @@ public sealed class PluginReplacementTests
 
         public void Save(string id, PluginDocument value) => Documents[id] = value;
 
+        public bool Delete(string id) => Documents.Remove(id);
+
         public IReadOnlyList<PluginDocument> GetAll() => Documents.Values.ToList();
     }
 }
