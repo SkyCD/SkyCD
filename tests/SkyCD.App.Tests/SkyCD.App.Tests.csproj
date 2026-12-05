@@ -31,7 +31,6 @@
         <PackageReference Include="SkyCD.Plugin.FileFormat.PlainText.Export" Version="[0.1.0]" />
         <PackageReference Include="SkyCD.Plugin.FileFormat.Xml.Export" Version="[0.1.0]" />
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Metadata.OpenSubtitles\SkyCD.Plugin.Metadata.OpenSubtitles.csproj" />
-        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Metadata.MediaLookup\SkyCD.Plugin.Metadata.MediaLookup.csproj" />
         <PackageReference Include="SkyCD.Plugin.FileFormat.WinCatalog" Version="[0.1.0]" />
         <PackageReference Include="SkyCD.Plugin.FileFormat.Katalog" Version="[0.1.0]" />
         <ProjectReference Include="..\..\src\SkyCD.App\SkyCD.App.csproj" />

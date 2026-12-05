@@ -19,6 +19,7 @@
         <ProjectReference Include="..\..\src\SkyCD.Core\SkyCD.Core.csproj"/>
         <ProjectReference Include="..\..\src\SkyCD.Plugin.Runtime\SkyCD.Plugin.Runtime.csproj"/>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
+        <PackageReference Include="SkyCD.Plugin.Feature.Translation.Contracts" Version="[0.2.0]" />
         <ProjectReference Include="..\SkyCD.TestSupport\SkyCD.TestSupport.csproj"/>
     </ItemGroup>
     <ItemGroup>

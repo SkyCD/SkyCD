@@ -15,7 +15,7 @@ using SkyCD.SDK.Capabilities.AiText;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Localization;
-using SkyCD.Translation.Contracts;
+using SkyCD.Plugin.Feature.Translation.Contracts;
 using SkyCD.UI.Localization;
 using Xunit;
 

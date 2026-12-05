@@ -136,7 +136,9 @@ jobs:
           dotnet run --project "$env:GITHUB_WORKSPACE/release-tools/tools/SkyCD.Plugin.Release/SkyCD.Plugin.Release.csproj" --configuration Release --no-restore -- pack
       - uses: actions/upload-artifact@v7
         with:
-          name: plugin-release
+          # Namespaced per package so one caller run can release several packages (for example a
+          # plugin beside its contracts package) without the artifacts colliding.
+          name: plugin-release-${{ inputs.package-id || github.event.repository.name }}
           path: plugin/.plugin-release-selected/*
           if-no-files-found: error
           include-hidden-files: true
@@ -178,7 +180,7 @@ jobs:
           dotnet-version: 10.0.x
       - uses: actions/download-artifact@v8
         with:
-          name: plugin-release
+          name: plugin-release-${{ inputs.package-id || github.event.repository.name }}
           path: selected-package
       - name: Verify the selected package and run native extension
         env:
@@ -220,7 +222,7 @@ jobs:
           dotnet-version: 10.0.x
       - uses: actions/download-artifact@v8
         with:
-          name: plugin-release
+          name: plugin-release-${{ inputs.package-id || github.event.repository.name }}
           path: publish
       - name: Publish verified package without replacing release assets
         working-directory: publish

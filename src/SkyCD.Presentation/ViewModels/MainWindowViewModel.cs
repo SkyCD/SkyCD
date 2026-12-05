@@ -2039,7 +2039,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 if (!Equals(connectedValue, false))
                 {
                     document.Properties[SkyCD.Presentation.Accounts.CatalogAccountReader.ConnectedKey] = false;
-                    PersistAccountDocument(document);
+                    PersistCatalogDocument(document);
                     changed = true;
                 }
 
@@ -2050,7 +2050,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             var rebuilt = SkyCD.Presentation.Accounts.AccountCatalogBuilder.BuildDocuments(plan, document.ParentId);
             foreach (var rebuiltDocument in rebuilt)
             {
-                PersistAccountDocument(rebuiltDocument);
+                PersistCatalogDocument(rebuiltDocument);
             }
 
             changed = true;
@@ -2084,13 +2084,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         document.Properties[SkyCD.Presentation.Accounts.CatalogAccountReader.ConnectedKey] = false;
-        PersistAccountDocument(document);
+        PersistCatalogDocument(document);
         RefreshTreeNodes();
         RefreshBrowserItemsForSelection();
         MarkCatalogEdited(isUndoRecorded: false);
     }
 
-    private void PersistAccountDocument(CatalogDocument document)
+    private void PersistCatalogDocument(CatalogDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
         if (catalogRepository is not null)
@@ -4991,6 +4991,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RenameItemCommand.NotifyCanExecuteChanged();
         CopyCommand.NotifyCanExecuteChanged();
         OpenPropertiesCommand.NotifyCanExecuteChanged();
+        OpenFromOriginalLocationCommand.NotifyCanExecuteChanged();
         ExpandSelectionCommand.NotifyCanExecuteChanged();
         CollapseSelectionCommand.NotifyCanExecuteChanged();
         NavigateToFolderCommand.NotifyCanExecuteChanged();
@@ -5124,6 +5125,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         DeleteItemCommand.NotifyCanExecuteChanged();
         RenameItemCommand.NotifyCanExecuteChanged();
         OpenPropertiesCommand.NotifyCanExecuteChanged();
+        OpenFromOriginalLocationCommand.NotifyCanExecuteChanged();
         CopyCommand.NotifyCanExecuteChanged();
         CutCommand.NotifyCanExecuteChanged();
         ExpandSelectionCommand.NotifyCanExecuteChanged();
@@ -5165,6 +5167,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             DeleteItemCommand.NotifyCanExecuteChanged();
             RenameItemCommand.NotifyCanExecuteChanged();
             OpenPropertiesCommand.NotifyCanExecuteChanged();
+            OpenFromOriginalLocationCommand.NotifyCanExecuteChanged();
             CopyCommand.NotifyCanExecuteChanged();
             CutCommand.NotifyCanExecuteChanged();
             ExpandSelectionCommand.NotifyCanExecuteChanged();
@@ -5298,6 +5301,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             new MainMenuItemViewModel
             {
                 Header = LocalizationService.Current.Get(TextKeys.File),
+                Description = LocalizationService.Current.Get("core.text.CommandHintFileMenu"),
                 Items =
                 [
                     new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.New), HotKey = "Ctrl+N", InputGesture = "Ctrl+N", Command = NewCatalogCommand },
@@ -5339,6 +5343,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             new MainMenuItemViewModel
             {
                 Header = LocalizationService.Current.Get(TextKeys.Edit),
+                Description = LocalizationService.Current.Get("core.text.CommandHintEditMenu"),
                 Items =
                 [
                     new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Undo), HotKey = undoGesture, InputGesture = undoGesture, Command = UndoCommand },
@@ -5350,6 +5355,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     {
                         Key = "edit_status",
                         Header = LocalizationService.Current.Get(TextKeys.Status),
+                        Description = LocalizationService.Current.Get("core.text.CommandHintStatusMenu"),
                         IsEnabled = IsDeleteEnabled,
                         Items = BuildStatusMenuItems()
                     },
@@ -5370,12 +5376,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             new MainMenuItemViewModel
             {
                 Header = LocalizationService.Current.Get(TextKeys.View),
+                Description = LocalizationService.Current.Get("core.text.CommandHintViewMenu"),
                 Items =
                 [
                     new MainMenuItemViewModel
                     {
                         Key = "view_toolbars",
                         Header = LocalizationService.Current.Get(UiKeys.Toolbars),
+                        Description = LocalizationService.Current.Get("core.text.CommandHintToolbarsMenu"),
                         Items = BuildToolbarMenuItems()
                     },
                     CheckedMenuItem(IsStatusBarVisible, LocalizationService.Current.Get(TextKeys.StatusBar), ToggleStatusBarCommand, key: "statusbar"),
@@ -5391,6 +5399,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     new MainMenuItemViewModel
                     {
                         Header = LocalizationService.Current.Get(TextKeys.ArrangeIconsBy2),
+                        Description = LocalizationService.Current.Get("core.text.CommandHintArrangeMenu"),
                         Items = BuildArrangeByMenuItems()
                     },
                     new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Refresh), HotKey = "F5", InputGesture = "F5", Command = RefreshCommand }
@@ -5399,11 +5408,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             new MainMenuItemViewModel
             {
                 Header = LocalizationService.Current.Get(TextKeys.Tools),
+                Description = LocalizationService.Current.Get("core.text.CommandHintToolsMenu"),
                 Items = GetToolsMenuItems()
             },
             new MainMenuItemViewModel
             {
                 Header = LocalizationService.Current.Get(TextKeys.Help),
+                Description = LocalizationService.Current.Get("core.text.CommandHintHelpMenu"),
                 Items =
                 [
                     new MainMenuItemViewModel
@@ -5831,12 +5842,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 Key = "edit_status",
                 Header = LocalizationService.Current.Get(TextKeys.Status),
+                Description = LocalizationService.Current.Get("core.text.CommandHintStatusMenu"),
                 Items = BuildStatusMenuItems()
             },
             new MainMenuItemViewModel
             {
                 Key = "edit_collections",
                 Header = LocalizationService.Current.Get(UiKeys.Collections),
+                Description = LocalizationService.Current.Get("core.text.CommandHintCollectionsMenu"),
                 Items = BuildCollectionsMenuItems()
             },
             Separator(),
@@ -5844,11 +5857,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 Key = "edit_tags",
                 Header = LocalizationService.Current.Get(UiKeys.Tags),
+                Description = LocalizationService.Current.Get("core.text.CommandHintTagsMenu"),
                 Items = BuildTagsMenuItems()
             },
             new MainMenuItemViewModel
             {
                 Header = LocalizationService.Current.Get(TextKeys.View),
+                Description = LocalizationService.Current.Get("core.text.CommandHintViewMenu"),
                 Items =
                 [
                     CheckedMenuItem(IsSmallIconsViewChecked, LocalizationService.Current.Get(TextKeys.SmallIcons2), SetViewModeCommand,
@@ -5866,11 +5881,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             new MainMenuItemViewModel
             {
                 Header = LocalizationService.Current.Get(TextKeys.ArrangeIconsBy2),
+                Description = LocalizationService.Current.Get("core.text.CommandHintArrangeMenu"),
                 Items = BuildArrangeByMenuItems()
             },
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Refresh), Command = RefreshCommand },
             ..BuildCapturePauseMenu(SelectedBrowserItem?.Id),
             ..BuildInternetSourceMenu(SelectedBrowserItem?.Id),
+            Separator(),
+            BuildOpenFromOriginalLocationMenuItem(),
             Separator(),
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Add), HotKey = "F2", InputGesture = "F2", Command = AddItemCommand },
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Rename), Command = RenameItemCommand, CommandParameter = "list" },
@@ -6090,6 +6108,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             new MainMenuItemViewModel
             {
                 Header = LocalizationService.Current.Get(TextKeys.View),
+                Description = LocalizationService.Current.Get("core.text.CommandHintViewMenu"),
                 Items =
                 [
                     CheckedMenuItem(IsSmallIconsViewChecked, LocalizationService.Current.Get(TextKeys.SmallIcons2), SetViewModeCommand,
@@ -6107,11 +6126,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             new MainMenuItemViewModel
             {
                 Header = LocalizationService.Current.Get(TextKeys.ArrangeIconsBy2),
+                Description = LocalizationService.Current.Get("core.text.CommandHintArrangeMenu"),
                 Items = BuildArrangeByMenuItems()
             },
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Refresh), Command = RefreshCommand },
             ..BuildCapturePauseMenu(SelectedTreeNode?.Key),
             ..BuildInternetSourceMenu(SelectedTreeNode?.Key),
+            Separator(),
+            BuildOpenFromOriginalLocationMenuItem(),
             Separator(),
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Add), HotKey = "F2", InputGesture = "F2", Command = AddItemCommand },
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Rename), Command = RenameItemCommand, CommandParameter = "tree" },

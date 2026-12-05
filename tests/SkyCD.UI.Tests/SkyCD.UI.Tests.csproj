@@ -21,14 +21,16 @@
         <ProjectReference Include="..\..\src\SkyCD.App\SkyCD.App.csproj"/>
         <ProjectReference Include="..\..\src\SkyCD.UI\SkyCD.UI.csproj"/>
         <ProjectReference Include="..\..\src\SkyCD.Presentation\SkyCD.Presentation.csproj"/>
-        <ProjectReference Include="..\..\src\SkyCD.Translation.Contracts\SkyCD.Translation.Contracts.csproj"/>
+        <PackageReference Include="SkyCD.Plugin.Feature.Translation.Contracts" Version="[0.2.0]" />
         <PackageReference Include="SkyCD.Plugin.Sample.Config" Version="[1.0.0]"/>
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Feature.Loans\SkyCD.Plugin.Feature.Loans.csproj"/>
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Feature.Locations\SkyCD.Plugin.Feature.Locations.csproj"/>
         <PackageReference Include="SkyCD.Plugin.Feature.Split" Version="[0.1.0]"/>
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Feature.GenDesc\SkyCD.Plugin.Feature.GenDesc.csproj" ReferenceOutputAssembly="false"/>
-        <PackageReference Include="SkyCD.Plugin.Feature.Translation" Version="[0.1.0]"/>
+        <PackageReference Include="SkyCD.Plugin.Feature.Translation" Version="[0.2.0]"/>
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Metadata.OpenSubtitles\SkyCD.Plugin.Metadata.OpenSubtitles.csproj"/>
+        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Metadata.MusicBrainz\SkyCD.Plugin.Metadata.MusicBrainz.csproj"/>
+        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Metadata.OpenLibrary\SkyCD.Plugin.Metadata.OpenLibrary.csproj"/>
         <PackageReference Include="SkyCD.Plugin.Metadata.Audio" Version="[0.1.0]" />
         <PackageReference Include="SkyCD.Plugin.Metadata.EBook" Version="[0.1.0]" />
         <PackageReference Include="SkyCD.Plugin.Metadata.EComic" Version="[0.1.0]" />

@@ -665,4 +665,21 @@ public static class UiKeys
     public const string SelectRequiredFields = "core.ui.SelectRequiredFields";
     public const string ResetRequiredFields = "core.ui.ResetRequiredFields";
     public const string InvalidRequiredFields = "core.ui.InvalidRequiredFields";
+
+    public const string OpenFromOriginalLocation = "core.ui.OpenFromOriginalLocation";
+    public const string OpenFromOriginalLocationNotFound = "core.ui.OpenFromOriginalLocationNotFound";
+    public const string OpenFromOriginalLocationNoSource = "core.ui.OpenFromOriginalLocationNoSource";
+    public const string OpenFromOriginalLocationSourcePath = "core.ui.OpenFromOriginalLocationSourcePath";
+    public const string AdditionalSourcePathsTitle = "core.ui.AdditionalSourcePathsTitle";
+    public const string OriginalVolumeSourcePath = "core.ui.OriginalVolumeSourcePath";
+    public const string AdditionalVolumeSourcePaths = "core.ui.AdditionalVolumeSourcePaths";
+    public const string OriginalSourcePathUnknown = "core.ui.OriginalSourcePathUnknown";
+    public const string AdditionalSourcePathRow = "core.ui.AdditionalSourcePathRow";
+    public const string BrowseSourcePath = "core.ui.BrowseSourcePath";
+    public const string SourcePathMustBeAbsolute = "core.ui.SourcePathMustBeAbsolute";
+    public const string OpenedFromOriginalLocation = "core.ui.OpenedFromOriginalLocation";
+    public const string OpenFromOriginalLocationMissing = "core.ui.OpenFromOriginalLocationMissing";
+    public const string OpenFromOriginalLocationNoSourceStatus = "core.ui.OpenFromOriginalLocationNoSourceStatus";
+    public const string OpenFromOriginalLocationAccessDenied = "core.ui.OpenFromOriginalLocationAccessDenied";
+    public const string OpenFromOriginalLocationFailed = "core.ui.OpenFromOriginalLocationFailed";
 }

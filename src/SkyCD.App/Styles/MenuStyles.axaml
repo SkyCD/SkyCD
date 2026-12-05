@@ -103,7 +103,8 @@
                                    IsLightDismissEnabled="False"
                                    IsOpen="{TemplateBinding IsSubMenuOpen, Mode=TwoWay}"
                                    Placement="RightEdgeAlignedTop">
-                                <Border Background="{DynamicResource ThemeBackgroundBrush}"
+                                <Border views:CommandStatusHint.TrackDisabledItems="True"
+                                        Background="{DynamicResource ThemeBackgroundBrush}"
                                         BorderBrush="{DynamicResource ThemeBorderMidBrush}"
                                         BorderThickness="{TemplateBinding BorderThickness}">
                                     <ScrollViewer Theme="{StaticResource SimpleMenuScrollViewer}">
@@ -148,6 +149,10 @@
     <Style Selector="Menu > MenuItem">
         <Setter Property="Padding" Value="{DynamicResource SkyMenuItemPadding}" />
         <Setter Property="MinHeight" Value="{DynamicResource SkyMenuItemMinHeight}" />
+    </Style>
+
+    <Style Selector="Menu > MenuItem /template/ Border:not(#root), ContextMenu /template/ Border">
+        <Setter Property="views:CommandStatusHint.TrackDisabledItems" Value="True" />
     </Style>
 
     <!-- Every context menu in the application uses the same row theme. -->
