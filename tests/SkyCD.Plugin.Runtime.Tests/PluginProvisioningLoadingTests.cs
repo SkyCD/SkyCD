@@ -20,7 +20,7 @@ namespace SkyCD.Plugin.Runtime.Tests;
 /// Issue #2505: providers installed, updated and removed while a consumer is active, and the collectible
 /// contexts stay unloadable after the host hands a capability across plugin boundaries.
 /// </summary>
-public sealed class CapabilityProvisioningLoadingTests : IDisposable
+public sealed class PluginProvisioningLoadingTests : IDisposable
 {
     private const string ProviderId = "tests.runtime.provisioning-provider";
     private const string ConsumerId = "tests.runtime.provisioning-consumer";

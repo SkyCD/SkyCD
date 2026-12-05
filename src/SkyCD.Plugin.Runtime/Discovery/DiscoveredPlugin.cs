@@ -60,7 +60,7 @@ public sealed class DiscoveredPlugin
     public IReadOnlyList<string> RequiredPluginIds { get; init; } = [];
 
     /// <summary>Provider plugin ids the plugin requests through the SDK provisioning hook.</summary>
-    public IReadOnlyList<string> RequiredProviderIds => RequiredPluginCapabilities.GetProviderIds(Capabilities);
+    public IReadOnlyList<string> RequiredProviderIds => RequiredPluginConsumers.GetProviderIds(Capabilities);
 
     public void RegisterPluginServices(IRegistrator registrator)
     {

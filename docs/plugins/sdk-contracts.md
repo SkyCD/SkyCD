@@ -27,15 +27,14 @@ host service contracts implemented by the host, not by copied helper source.
 
 ## Plugin-to-plugin capability provisioning
 
-A plugin that builds on a capability published by another plugin adds a NuGet reference to that plugin's
-contracts package and implements `IRequiredPluginCapabilityConsumer`
-(`SkyCD.SDK.Capabilities.Provisioning`) on the capability that needs it. The consumer names the provider
-plugin through `ProviderId`; the provider's package contributes that id and the contract that resolves what
-the consumer needs from the capability set it is handed.
+A plugin that builds on another plugin adds a NuGet reference to that plugin's contracts package and
+implements `IRequiredPluginConsumer` (`SkyCD.SDK.Capabilities.Provisioning`) on the capability that needs
+it. The consumer names the provider plugin through `ProviderId`; the provider's package contributes that id
+and exposes the service contract the consumer asks for.
 
-- The host hands each enabled consumer the capabilities of the plugin its `ProviderId` names, as an
-  `IPluginCapabilityProvider`; the consumer asks it for the contract type it depends on. The host never
-  scans, ranks or falls back to another plugin, so the package graph alone decides the provider.
+- The host hands each enabled consumer an `IProviderServices` holding exactly the services of the plugin
+  its `ProviderId` names; the consumer calls `GetService<TService>()` for the contract it depends on. The
+  host never scans, ranks or falls back to another plugin, so the package graph alone decides the provider.
   Translation is the first consumer through `ITranslationConsumer`.
 - The provider id counts as a plugin requirement, like `[assembly: RequiredPlugin("provider.id")]`: the
   consumer is not activated while that plugin is missing, disabled or itself gated, and a provider enabled

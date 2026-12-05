@@ -7,15 +7,15 @@ namespace SkyCD.Translation.Contracts;
 /// Implement this on a plugin capability. The provider link is the package reference to the translation
 /// provider's contracts, and <see cref="ITranslator.ProviderId"/> names the plugin that serves it.
 /// </remarks>
-public interface ITranslationConsumer : IRequiredPluginCapabilityConsumer
+public interface ITranslationConsumer : IRequiredPluginConsumer
 {
     void InitializeTranslation(ITranslator translator);
 
-    string IRequiredPluginCapabilityConsumer.ProviderId => ITranslator.ProviderId;
+    string IRequiredPluginConsumer.ProviderId => ITranslator.ProviderId;
 
-    void IRequiredPluginCapabilityConsumer.InitializeRequiredProvider(IPluginCapabilityProvider? provider)
+    void IRequiredPluginConsumer.InitializeRequiredPlugin(IProviderServices? provider)
     {
-        if (provider?.GetCapability<ITranslator>() is { } translator)
+        if (provider?.GetService<ITranslator>() is { } translator)
         {
             InitializeTranslation(translator);
         }
