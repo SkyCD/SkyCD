@@ -29,6 +29,8 @@
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Feature.GenDesc\SkyCD.Plugin.Feature.GenDesc.csproj" ReferenceOutputAssembly="false"/>
         <PackageReference Include="SkyCD.Plugin.Feature.Translation" Version="[0.2.0]"/>
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Metadata.OpenSubtitles\SkyCD.Plugin.Metadata.OpenSubtitles.csproj"/>
+        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Metadata.MusicBrainz\SkyCD.Plugin.Metadata.MusicBrainz.csproj"/>
+        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Metadata.OpenLibrary\SkyCD.Plugin.Metadata.OpenLibrary.csproj"/>
         <PackageReference Include="SkyCD.Plugin.Metadata.Audio" Version="[0.1.0]" />
         <PackageReference Include="SkyCD.Plugin.Metadata.EBook" Version="[0.1.0]" />
         <PackageReference Include="SkyCD.Plugin.Metadata.EComic" Version="[0.1.0]" />

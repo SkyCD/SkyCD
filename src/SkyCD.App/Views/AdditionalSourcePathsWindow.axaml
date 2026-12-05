@@ -1,0 +1,64 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
+        xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
+        x:Class="SkyCD.App.Views.AdditionalSourcePathsWindow"
+        x:DataType="vm:SourcePathsDialogViewModel"
+        Width="{DynamicResource SkyQuestionDialogWidth}"
+        SizeToContent="Height"
+        CanResize="False"
+        CanMinimize="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Icon="/Assets/skycd.ico"
+        Title="{Binding Title}">
+    <StackPanel Margin="{DynamicResource SkyQuestionDialogInset}"
+                Spacing="{DynamicResource SkySpaceMd}">
+        <StackPanel Spacing="{DynamicResource SkySpaceXs}">
+            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.OriginalVolumeSourcePath}}" />
+            <TextBox Text="{Binding OriginalSourceDisplay}"
+                     IsReadOnly="True"
+                     AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.OriginalVolumeSourcePath}}" />
+        </StackPanel>
+
+        <StackPanel Spacing="{DynamicResource SkySpaceXs}">
+            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.AdditionalVolumeSourcePaths}}" />
+            <ItemsControl ItemsSource="{Binding Paths}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SourcePathRowViewModel">
+                        <Grid ColumnDefinitions="*,Auto"
+                              ColumnSpacing="{DynamicResource SkySpaceXs}"
+                              Margin="{DynamicResource SkyGapBottomXs}">
+                            <TextBox Text="{Binding Path}"
+                                     Padding="{DynamicResource SkyInputPadding}"
+                                     AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AdditionalSourcePathRow}}" />
+                            <Button Grid.Column="1"
+                                    Classes="icon-action"
+                                    Click="OnBrowseClicked"
+                                    AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.BrowseSourcePath}}"
+                                    Content="…" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+
+        <TextBlock Text="{Binding ValidationMessage}"
+                   Foreground="{DynamicResource SkyErrorForeground}"
+                   TextWrapping="Wrap"
+                   IsVisible="{Binding ValidationMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+        <StackPanel Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="{DynamicResource SkySpaceSm}">
+            <Button Classes="text-action"
+                    Content="{i18n:Translate {x:Static i18n:UiKeys.Ok}}"
+                    Click="OnOkClicked"
+                    IsDefault="True" />
+            <Button Classes="text-action"
+                    Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
+                    Click="OnCancelClicked"
+                    IsCancel="True" />
+        </StackPanel>
+    </StackPanel>
+</Window>

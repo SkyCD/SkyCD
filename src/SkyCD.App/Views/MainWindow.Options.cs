@@ -13,6 +13,7 @@ using SkyCD.App.Connectivity;
 using DryIoc;
 using Microsoft.Extensions.Logging;
 using SkyCD.App.Icons;
+using SkyCD.App.Marketplace;
 using SkyCD.App.Plugins;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Plugin.Runtime.Managers;
@@ -90,6 +91,7 @@ public partial class MainWindow
         }
         e.Dialog.SetPluginMarketplace(pluginMarketplaceService);
         e.Dialog.SetPluginUninstaller(pluginUninstaller);
+        e.Dialog.SetExternalPluginRemoval(ServiceProvider.Resolve<ExternalPluginRemovalService>());
         e.Dialog.RefreshAfterMarketplaceInstallAsync = cancellationToken => e.Dialog.ReloadPluginsAsync(
             appOptionsRepository.GetOrCreateAppOptions().PluginPath,
             (path, token) => ScanPluginsAsync(e.Dialog, path, token, refreshRuntimeConsumers: true),
@@ -251,6 +253,7 @@ public partial class MainWindow
             NetworkAvailability.Current.Changed -= OnMarketplaceConnectionChanged;
             e.Dialog.SetPluginPathBrowser(null);
             e.Dialog.SetPluginPathScanner(null);
+            e.Dialog.SetExternalPluginRemoval(null);
             e.Dialog.SetPluginFolderOpener(null);
             e.Dialog.RefreshAfterMarketplaceInstallAsync = null;
             e.Dialog.RefreshPluginsRequested -= OnRefreshPluginsRequested;
@@ -465,13 +468,15 @@ public partial class MainWindow
                     RefreshPluginRuntimeConsumers(ServiceProvider.Resolve<FileFormatManager>(),
                         appOptionsRepository.GetOrCreateAppOptions().AiDescriptionImplementation);
                 }
+                var pluginRoots = ServiceProvider.Resolve<ConfiguredPluginInstaller>().GetPluginRoots();
                 var plugins = await Task.Run(() =>
                 {
                     var discoveredById = discovery.Discovered
                         .ToDictionary(static item => item.Id, StringComparer.OrdinalIgnoreCase);
                     var installStates = pluginMarketplaceService.GetInstallStates();
                     return descriptors
-                        .Select(descriptor => CreateOptionsPluginItem(descriptor, discoveredById, installStates))
+                        .Select(descriptor =>
+                            CreateOptionsPluginItem(descriptor, discoveredById, installStates, pluginRoots))
                         .OrderBy(static plugin => plugin.Name, StringComparer.OrdinalIgnoreCase)
                         .ToArray();
                 }, cancellationToken);
@@ -508,7 +513,8 @@ public partial class MainWindow
     private static OptionsPluginItem CreateOptionsPluginItem(
         PluginDocument descriptor,
         IReadOnlyDictionary<string, DiscoveredPlugin> discoveredById,
-        IReadOnlyDictionary<string, PluginInstallState> installStates)
+        IReadOnlyDictionary<string, PluginInstallState> installStates,
+        IReadOnlyList<string> pluginRoots)
     {
         discoveredById.TryGetValue(descriptor.Id, out var discovered);
 
@@ -519,6 +525,9 @@ public partial class MainWindow
         // state and enabled preference play no part: an unavailable catalog install stays removable.
         var canBeUninstalled = installStates.TryGetValue(descriptor.Id, out var installState) &&
                                installState.ActiveVersion is { Length: > 0 };
+        var pluginFolder = ResolvePluginFolder(discovered, descriptor);
+        // Bundled plugins live outside the scanned roots and keep the "cannot be removed here" explanation.
+        var isExternalInstall = !canBeUninstalled && IsExternalPluginFolder(pluginFolder, pluginRoots);
         return new OptionsPluginItem(
             discovered?.Name ?? descriptor.Name,
             string.IsNullOrWhiteSpace(authorName) ? LocalizationService.Current.Get(TextKeys.UnknownAuthor) : authorName,
@@ -536,7 +545,8 @@ public partial class MainWindow
             icon: discovered?.GetIconNearest(PluginDetailsIconSize) ?? persistedIcon,
             listIcon: discovered?.GetIconNearest(PluginListIconSize) ?? persistedIcon,
             canBeUninstalled: canBeUninstalled,
-            pluginFolder: ResolvePluginFolder(discovered, descriptor))
+            pluginFolder: pluginFolder,
+            isExternalInstall: isExternalInstall)
         {
             IsAvailable = discovered is not null,
             IsHostIncompatible = descriptor.IsHostIncompatible,
@@ -561,6 +571,40 @@ public partial class MainWindow
         }
 
         return string.IsNullOrWhiteSpace(descriptor.InstallFolder) ? null : descriptor.InstallFolder;
+    }
+
+    /// <summary>
+    /// A plugin whose folder is below a scan root was installed outside the catalog. A descriptor without any
+    /// recorded folder cannot describe a bundled plugin, which always reports where its assembly lives.
+    /// </summary>
+    private static bool IsExternalPluginFolder(string? pluginFolder, IReadOnlyList<string> pluginRoots)
+    {
+        if (string.IsNullOrWhiteSpace(pluginFolder))
+        {
+            return true;
+        }
+
+        StringComparison comparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+
+        string folder;
+        try
+        {
+            folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(pluginFolder));
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException
+                                              or PathTooLongException)
+        {
+            return false;
+        }
+
+        return pluginRoots.Any(root =>
+        {
+            var fullRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+            return folder.Equals(fullRoot, comparison) ||
+                   folder.StartsWith(fullRoot + Path.DirectorySeparatorChar, comparison);
+        });
     }
 
     private static string? ResolveCapabilityType(DiscoveredPlugin? plugin)
