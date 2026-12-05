@@ -3,7 +3,7 @@
              xmlns:iconPacks="https://github.com/MahApps/IconPacks.Avalonia"
              xmlns:lucide="clr-namespace:IconPacks.Avalonia.Lucide;assembly=IconPacks.Avalonia.Lucide"
              x:Class="SkyCD.UI.Controls.Wizards.WizardBrandPanel">
-    <Border Padding="{DynamicResource SkyInsetLg}" Background="{DynamicResource ThemeControlLowBrush}">
+    <Border Padding="{DynamicResource SkyInsetLg}" Background="{DynamicResource ThemeControlMidBrush}">
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
                     Spacing="{DynamicResource SkySpaceSm}">
             <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Puzzle}"

@@ -1113,7 +1113,7 @@
                                                                 VerticalAlignment="Center"
                                                                 Spacing="{DynamicResource SkySpaceXs}">
                                                         <Border IsVisible="{Binding IsBuiltIn}"
-                                                                Background="{DynamicResource ThemeControlLowBrush}"
+                                                                Background="{DynamicResource ThemeControlMidBrush}"
                                                                 CornerRadius="{DynamicResource SkyCornerRadius}"
                                                                 Padding="{DynamicResource SkyInsetXxs}">
                                                             <TextBlock Classes="caption"
@@ -1662,7 +1662,7 @@
                                                 </Border>
                                                 <Border Grid.Column="1" Classes="grid-cell">
                                                     <Border IsVisible="{Binding IsDynamic}"
-                                                            Background="{DynamicResource ThemeControlLowBrush}"
+                                                            Background="{DynamicResource ThemeControlMidBrush}"
                                                             CornerRadius="{DynamicResource SkyCornerRadius}"
                                                             Padding="{DynamicResource SkyInsetXxs}"
                                                             HorizontalAlignment="Left"

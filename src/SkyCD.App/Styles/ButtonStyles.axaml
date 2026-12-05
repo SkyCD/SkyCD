@@ -75,7 +75,7 @@
     </Style>
     <Style Selector="ct|ClassicToolbarButton:focus-visible">
         <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}" />
-        <Setter Property="Background" Value="{DynamicResource ThemeControlLowBrush}" />
+        <Setter Property="Background" Value="{DynamicResource ThemeControlMidBrush}" />
     </Style>
     <Style Selector="ct|ClassicToolbarButton:checked:focus-visible">
         <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}" />
