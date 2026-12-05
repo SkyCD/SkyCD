@@ -64,6 +64,15 @@
         <Style Selector=":is(Control).optionsSearchContext">
             <Setter Property="Opacity" Value="0.65" />
         </Style>
+        <!-- The inline clear sits on the combo surface, so only the glyph reacts to hover. -->
+        <Style Selector="Button.inline-clear">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.inline-clear:pointerover iconPacks|PackIconControl">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeAccentBrush}" />
+        </Style>
     </Window.Styles>
 
     <Window.Resources>
@@ -1917,23 +1926,23 @@
                                     <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.HiddenSystemEntries}}"
                                                VerticalAlignment="Center" />
                                     <Grid Grid.Column="1"
-                                          MinWidth="220"
+                                          MinWidth="280"
                                           HorizontalAlignment="Left">
-                                        <ComboBox ItemsSource="{Binding HiddenSystemPolicyOptions}"
+                                        <ComboBox Padding="{DynamicResource SkyComboBoxInlineClearPadding}"
+                                                  ItemsSource="{Binding HiddenSystemPolicyOptions}"
                                                   SelectedIndex="{Binding SelectedHiddenSystemPolicyIndex}"
                                                   PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.HiddenSystemPolicyPlaceholder}}" />
-                                        <Button Classes="icon-action"
+                                        <Button Classes="icon-action inline-clear"
                                                 HorizontalAlignment="Right"
                                                 VerticalAlignment="Center"
-                                                Background="{DynamicResource ThemeControlLowBrush}"
-                                                BorderThickness="0"
+                                                Margin="{DynamicResource SkyComboBoxInlineClearMargin}"
                                                 IsVisible="{Binding HasHiddenSystemPolicySelection}"
                                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.HiddenSystemPolicyClear}}"
                                                 ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.HiddenSystemPolicyClear}}"
                                                 Command="{Binding ClearHiddenSystemPolicyCommand}">
                                             <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.X}"
-                                                                      Width="{DynamicResource SkyIconSize}"
-                                                                      Height="{DynamicResource SkyIconSize}" />
+                                                                      Width="{DynamicResource SkyComboBoxInlineClearIconSize}"
+                                                                      Height="{DynamicResource SkyComboBoxInlineClearIconSize}" />
                                         </Button>
                                     </Grid>
                                 </Grid>
