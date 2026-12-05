@@ -76,7 +76,9 @@ the migration is what removes the drift.
 - A test that reads an inset off a control hosts the control in a shown `Window` first: the value is a
   dynamic resource, so a bare instance has no resource scope and reports the property default instead.
 - Use theme brushes (`ThemeForegroundBrush`, `ThemeForegroundLowBrush`, `ThemeBorderLowBrush`,
-  `ThemeBorderMidBrush`, `ThemeControlLowBrush`, `ThemeAccentBrush`) instead of hex colors.
+  `ThemeBorderMidBrush`, `ThemeControlMidBrush`, `ThemeAccentBrush`) instead of hex colors.
+  For card, badge, bar and panel surfaces use `ThemeControlMidBrush`: under the app's SimpleTheme
+  the light `ThemeControlLowBrush` is a mid slate gray, not a subtle surface color.
   A surface that must keep one fixed color in both themes takes a `Sky*` brush token in
   `DesignTokens.axaml` instead — alert, success, warning and status colors, source-selection
   chrome, agent badge and selected-agent chrome, and dropdown chrome all live there
