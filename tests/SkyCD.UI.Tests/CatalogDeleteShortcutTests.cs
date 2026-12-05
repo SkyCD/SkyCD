@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using System.Reflection;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -29,9 +28,7 @@ public sealed class CatalogDeleteShortcutTests
     public async Task DeleteKey_UsesFocusedPane(bool treeFocused, bool rootSelected)
     {
         using var sandbox = new AppDataSandbox();
-        using var services = (IContainer)typeof(SkyCD.App.App)
-            .GetMethod("CreateAppServiceProvider", BindingFlags.Static | BindingFlags.NonPublic)!
-            .Invoke(null, null)!;
+        using var services = SkyCD.App.App.CreateAppServiceProvider();
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(
         [
             new CatalogDocument { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder },
