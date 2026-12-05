@@ -466,7 +466,7 @@ public class OptionsWindowLayoutTests
         Assert.Equal("Disabled", (string?)viewer.Attribute("HorizontalScrollBarVisibility"));
 
         var markup = Assert.Single(viewer.Elements(Avalonia + "StackPanel")).ToString();
-        Assert.Contains("UiKeys.ScanNewItemPage", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("UiKeys.ScanNewItemPage", markup, StringComparison.Ordinal);
         Assert.Contains("UiKeys.IncludeMetadata", markup, StringComparison.Ordinal);
         Assert.DoesNotContain("UiKeys.IncludeExtendedInfo", markup, StringComparison.Ordinal);
         Assert.DoesNotContain("UiKeys.ShowScanErrorsAfterScan", markup, StringComparison.Ordinal);
