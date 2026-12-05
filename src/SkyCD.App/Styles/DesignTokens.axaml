@@ -48,8 +48,8 @@
         Hidden/system select keeps the field inset but reserves room on the right so the inline
         clear glyph and the drop-down arrow both fit without covering the selected text.
     -->
-    <Thickness x:Key="SkyComboBoxInlineClearPadding">8,4,48,4</Thickness>
-    <Thickness x:Key="SkyComboBoxInlineClearMargin">0,0,16,0</Thickness>
+    <Thickness x:Key="SkyComboBoxInlineClearPadding">8,4,52,4</Thickness>
+    <Thickness x:Key="SkyComboBoxInlineClearMargin">0,0,20,0</Thickness>
     <x:Double x:Key="SkyComboBoxInlineClearBadgeSize">16</x:Double>
     <x:Double x:Key="SkyComboBoxInlineClearIconSize">9</x:Double>
 
