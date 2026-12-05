@@ -105,13 +105,21 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void RemoveCustomProperty(CustomPropertyItemViewModel? row)
+    private async Task RemoveCustomPropertyAsync(CustomPropertyItemViewModel? row)
     {
-        if ((row ?? SelectedCustomProperty) is { } candidate)
+        if ((row ?? SelectedCustomProperty) is not { } candidate)
         {
-            CustomProperties.Remove(candidate);
-            SelectedCustomProperty = CustomProperties.FirstOrDefault();
+            return;
         }
+
+        if (!await ConfirmRemoveAsync(LocalizationService.Current.Format(
+                TextKeys.RemoveCustomPropertyConfirm, candidate.Name)))
+        {
+            return;
+        }
+
+        CustomProperties.Remove(candidate);
+        SelectedCustomProperty = CustomProperties.FirstOrDefault();
     }
 
     public ObservableCollection<OptionsPluginItem> Plugins { get; } = [];
@@ -364,9 +372,15 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(CanRemoveStatusVariant))]
-    private void RemoveStatusVariant(StatusVariantItemViewModel? row)
+    private async Task RemoveStatusVariantAsync(StatusVariantItemViewModel? row)
     {
         if ((row ?? SelectedStatusVariant) is not { } candidate)
+        {
+            return;
+        }
+
+        if (!await ConfirmRemoveAsync(LocalizationService.Current.Format(
+                TextKeys.RemoveStatusVariantConfirm, candidate.Name)))
         {
             return;
         }

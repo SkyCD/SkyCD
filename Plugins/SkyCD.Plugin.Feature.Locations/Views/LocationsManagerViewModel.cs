@@ -1,9 +1,11 @@
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.SDK.Capabilities.Catalog.Locations;
+using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Plugins;
 using SkyCD.Plugin.Feature.Locations.Models;
 using SkyCD.UI.Localization;
@@ -18,11 +20,13 @@ public sealed partial class LocationsManagerViewModel : ObservableObject
 {
     private readonly ILocationApi api;
     private readonly Action? onChanged;
+    private readonly IHostDialogApi? dialogApi;
 
-    public LocationsManagerViewModel(ILocationApi api, Action? onChanged = null)
+    public LocationsManagerViewModel(ILocationApi api, Action? onChanged = null, IHostDialogApi? dialogApi = null)
     {
         this.api = api ?? throw new ArgumentNullException(nameof(api));
         this.onChanged = onChanged;
+        this.dialogApi = dialogApi;
         Reload();
     }
 
@@ -63,10 +67,15 @@ public sealed partial class LocationsManagerViewModel : ObservableObject
     private bool CanEditLocation(LocationRow row) => IsCatalogOpen && Locations.Contains(row);
 
     [RelayCommand(CanExecute = nameof(CanDeleteLocation))]
-    private void DeleteLocation(LocationRow row)
+    private async Task DeleteLocationAsync(LocationRow row)
     {
         ErrorText = string.Empty;
         if (!Locations.Contains(row))
+        {
+            return;
+        }
+
+        if (dialogApi is not null && !await ConfirmDeleteAsync(row).ConfigureAwait(false))
         {
             return;
         }
@@ -88,6 +97,17 @@ public sealed partial class LocationsManagerViewModel : ObservableObject
     }
 
     private bool CanDeleteLocation(LocationRow row) => IsCatalogOpen && Locations.Contains(row);
+
+    private async Task<bool> ConfirmDeleteAsync(LocationRow row)
+    {
+        var localization = LocalizationService.Current;
+        var question = row.UsageCount > 0
+            ? localization.Format(LocationsKeys.DeleteLocationInUseConfirm, row.Name, row.UsageCount)
+            : localization.Format(LocationsKeys.DeleteLocationConfirm, row.Name);
+        var result = await dialogApi!.AskAsync(new QuestionRequest(
+            localization.Get(LocationsKeys.DeleteLocationTitle), question, QuestionButtons.YesNo)).ConfigureAwait(false);
+        return result == QuestionResult.Yes;
+    }
 
     internal LocationGeography? GetGeography(LocationRow? row) =>
         row is null ? null : (api as ILocationGeographyApi)?.GetGeography(row.Id);

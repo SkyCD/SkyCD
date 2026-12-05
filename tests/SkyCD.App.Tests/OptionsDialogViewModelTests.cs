@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using SkyCD.App.Icons;
 using SkyCD.Documents;
 using SkyCD.Presentation.MediaCache;
@@ -794,5 +795,110 @@ public class OptionsDialogViewModelTests
 
         Assert.False(vm.HasPluginDescription);
         Assert.Contains(nameof(OptionsDialogViewModel.HasPluginDescription), raised);
+    }
+
+    [Fact]
+    public async Task RemoveStatusVariantAsksForConfirmationAndRemovesOnYes()
+    {
+        using var vm = new OptionsDialogViewModel(["English"]);
+        var row = new StatusVariantItemViewModel { Name = "Urgent" };
+        vm.StatusVariants.Add(row);
+        var confirmations = new List<(string Title, string Question)>();
+        vm.SetDeleteConfirmation((title, question) =>
+        {
+            confirmations.Add((title, question));
+            return Task.FromResult(true);
+        });
+
+        await vm.RemoveStatusVariantCommand.ExecuteAsync(row);
+
+        var confirmation = Assert.Single(confirmations);
+        Assert.Equal(LocalizationService.Current.Get(UiKeys.Remove), confirmation.Title);
+        Assert.Equal(
+            LocalizationService.Current.Format(TextKeys.RemoveStatusVariantConfirm, "Urgent"),
+            confirmation.Question);
+        Assert.DoesNotContain(vm.StatusVariants, variant => variant.Name == "Urgent");
+    }
+
+    [Fact]
+    public async Task RemoveStatusVariantKeepsRowWhenConfirmationDeclines()
+    {
+        using var vm = new OptionsDialogViewModel(["English"]);
+        var row = new StatusVariantItemViewModel { Name = "Urgent" };
+        vm.StatusVariants.Add(row);
+        vm.SetDeleteConfirmation((_, _) => Task.FromResult(false));
+
+        await vm.RemoveStatusVariantCommand.ExecuteAsync(row);
+
+        Assert.Contains(vm.StatusVariants, variant => ReferenceEquals(variant, row));
+    }
+
+    [Fact]
+    public async Task RemoveCustomPropertyKeepsRowWhenConfirmationDeclines()
+    {
+        using var vm = new OptionsDialogViewModel(["English"]);
+        var row = new CustomPropertyItemViewModel { Name = "Shelf" };
+        vm.CustomProperties.Add(row);
+        var confirmations = new List<(string Title, string Question)>();
+        vm.SetDeleteConfirmation((title, question) =>
+        {
+            confirmations.Add((title, question));
+            return Task.FromResult(false);
+        });
+
+        await vm.RemoveCustomPropertyCommand.ExecuteAsync(row);
+
+        var confirmation = Assert.Single(confirmations);
+        Assert.Contains("Shelf", confirmation.Question, StringComparison.Ordinal);
+        Assert.Contains(vm.CustomProperties, property => ReferenceEquals(property, row));
+    }
+
+    [Fact]
+    public async Task RemoveCustomPropertyAsksForConfirmationAndRemovesOnYes()
+    {
+        using var vm = new OptionsDialogViewModel(["English"]);
+        var row = new CustomPropertyItemViewModel { Name = "Shelf" };
+        vm.CustomProperties.Add(row);
+        vm.SetDeleteConfirmation((_, _) => Task.FromResult(true));
+
+        await vm.RemoveCustomPropertyCommand.ExecuteAsync(row);
+
+        Assert.DoesNotContain(vm.CustomProperties, property => property.Name == "Shelf");
+    }
+
+    [Fact]
+    public async Task RemoveMimeMappingKeepsOverrideWhenConfirmationDeclines()
+    {
+        using var vm = new OptionsDialogViewModel(["English"]);
+        vm.SetMimeTypes(new MimeTypeRegistry());
+        var row = vm.FilteredMimeTypes.Single(item => item.MimeType == "image/jpeg");
+        vm.SetDeleteConfirmation((_, _) => Task.FromResult(false));
+
+        await vm.RemoveMimeMappingCommand.ExecuteAsync(row);
+
+        Assert.Contains(vm.FilteredMimeTypes, item => item.MimeType == "image/jpeg");
+        Assert.Empty(vm.GetMimeTypeOverrides());
+    }
+
+    [Fact]
+    public async Task RemoveMimeMappingAsksForConfirmationAndStagesOverrideOnYes()
+    {
+        using var vm = new OptionsDialogViewModel(["English"]);
+        vm.SetMimeTypes(new MimeTypeRegistry());
+        var row = vm.FilteredMimeTypes.Single(item => item.MimeType == "image/jpeg");
+        var confirmations = new List<(string Title, string Question)>();
+        vm.SetDeleteConfirmation((title, question) =>
+        {
+            confirmations.Add((title, question));
+            return Task.FromResult(true);
+        });
+
+        await vm.RemoveMimeMappingCommand.ExecuteAsync(row);
+
+        var confirmation = Assert.Single(confirmations);
+        Assert.Equal(
+            LocalizationService.Current.Format(TextKeys.RemoveMimeMappingConfirm, "image/jpeg"),
+            confirmation.Question);
+        Assert.DoesNotContain(vm.FilteredMimeTypes, item => item.MimeType == "image/jpeg");
     }
 }

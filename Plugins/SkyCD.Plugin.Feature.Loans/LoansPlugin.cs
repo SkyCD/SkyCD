@@ -41,7 +41,8 @@ namespace SkyCD.Plugin.Feature.Loans;
 /// </summary>
 public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer, ICatalogFeaturePluginCapability,
     ICatalogAuxiliaryDataProvider, ICatalogImportPluginCapability, ICatalogLifecyclePluginCapability,
-    IMenuPluginCapability, IPluginConfigurationCapability, IOptionsNavigationConsumer, ILocalizationPluginCapability
+    IMenuPluginCapability, IPluginConfigurationCapability, IOptionsNavigationConsumer, ILocalizationPluginCapability,
+    IHostDialogConsumer
 {
     private const string LendCommandId = "skycd.loans.lend";
     private const string ReturnCommandId = "skycd.loans.return";
@@ -54,6 +55,7 @@ public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer,
 
     private readonly Dictionary<string, (string Borrower, bool Overdue)> activeLoans = new(StringComparer.Ordinal);
     private ICatalogRepositoryProvider? provider;
+    private IHostDialogApi? dialogApi;
     private Func<string, Task>? openConfigurationAsync;
     private CatalogDocumentRepository? cachedRepository;
     private CatalogLoanService? cachedService;
@@ -75,6 +77,10 @@ public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer,
     /// <inheritdoc />
     public void InitializeOptionsNavigation(Func<string, Task> openConfiguration) =>
         openConfigurationAsync = openConfiguration;
+
+    /// <inheritdoc />
+    public void InitializeDialogApi(IHostDialogApi api) =>
+        dialogApi = api ?? throw new ArgumentNullException(nameof(api));
 
     /// <inheritdoc />
     public IReadOnlyList<PluginConfigurationDescriptor> Configurations =>
@@ -103,7 +109,7 @@ public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer,
 
         return Task.FromResult(new PluginConfigurationPage(
             () => Service() is { } service
-                ? new ContactsView { DataContext = new ContactsDialogViewModel(service, Invalidate) }
+                ? new ContactsView { DataContext = new ContactsDialogViewModel(service, Invalidate, dialogApi) }
                 : new TextBlock
                 {
                     Text = LocalizationService.Current.Get(LoansKeys.ContactsRequireCatalog),
@@ -486,6 +492,8 @@ public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer,
         ["ui.ContactPosition"] = "Position",
         ["ui.NewContact"] = "New contact",
         ["ui.DeleteContact"] = "Delete contact",
+        ["ui.DeleteContactTitle"] = "Delete contact",
+        ["ui.DeleteContactConfirm"] = "Delete contact “{0}”?",
         ["ui.SaveContact"] = "Save contact",
         ["ui.ImportContacts"] = "Import vCard…",
         ["ui.ExportContacts"] = "Export vCard…",
@@ -549,6 +557,8 @@ public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer,
         ["ui.ContactPosition"] = "Pareigos",
         ["ui.NewContact"] = "Naujas kontaktas",
         ["ui.DeleteContact"] = "Ištrinti kontaktą",
+        ["ui.DeleteContactTitle"] = "Ištrinti kontaktą",
+        ["ui.DeleteContactConfirm"] = "Ištrinti kontaktą „{0}“?",
         ["ui.SaveContact"] = "Išsaugoti kontaktą",
         ["ui.ImportContacts"] = "Importuoti vCard…",
         ["ui.ExportContacts"] = "Eksportuoti vCard…",

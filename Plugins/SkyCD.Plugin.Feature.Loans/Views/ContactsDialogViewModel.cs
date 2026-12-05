@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.Plugin.Feature.Loans.Exceptions;
 using SkyCD.Plugin.Feature.Loans.Models;
 using SkyCD.Plugin.Feature.Loans.Parsing;
@@ -20,12 +22,14 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
 {
     private readonly CatalogLoanService service;
     private readonly Action? onChanged;
+    private readonly IHostDialogApi? dialogApi;
     private BorrowerDocument? draft;
 
-    public ContactsDialogViewModel(CatalogLoanService service, Action? onChanged = null)
+    public ContactsDialogViewModel(CatalogLoanService service, Action? onChanged = null, IHostDialogApi? dialogApi = null)
     {
         this.service = service;
         this.onChanged = onChanged;
+        this.dialogApi = dialogApi;
         Reload();
     }
 
@@ -149,7 +153,7 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void DeleteContact()
+    private async Task DeleteContactAsync()
     {
         Error = string.Empty;
         if (SelectedContact is not { } selected)
@@ -167,6 +171,12 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
             return;
         }
 
+        // No ConfigureAwait(false): the deletion below touches UI-bound state and must resume on the caller's context.
+        if (dialogApi is not null && !await ConfirmDeleteAsync(selected))
+        {
+            return;
+        }
+
         try
         {
             service.DeleteContact(selected.Id);
@@ -179,6 +189,16 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
         {
             Error = localization.Get(LoansKeys.ContactInUse);
         }
+    }
+
+    private async Task<bool> ConfirmDeleteAsync(ContactListItem selected)
+    {
+        var localization = LocalizationService.Current;
+        var result = await dialogApi!.AskAsync(new QuestionRequest(
+            localization.Get(LoansKeys.DeleteContactTitle),
+            localization.Format(LoansKeys.DeleteContactConfirm, selected.Name),
+            QuestionButtons.YesNo)).ConfigureAwait(false);
+        return result == QuestionResult.Yes;
     }
 
     public void Import(string text)

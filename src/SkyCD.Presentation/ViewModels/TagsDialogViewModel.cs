@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Documents;
@@ -210,8 +211,17 @@ public sealed partial class TagsDialogViewModel : ObservableObject
         }
     }
 
+    private Func<string, string, Task<bool>>? deleteConfirmation;
+
+    /// <summary>
+    /// Sets the Yes/No delete confirmation shown before a tag is deleted. The callback receives the
+    /// dialog title and the question naming the tag; when it is not set deletion proceeds without prompting.
+    /// </summary>
+    public void SetDeleteConfirmation(Func<string, string, Task<bool>>? confirm) =>
+        deleteConfirmation = confirm;
+
     [RelayCommand(CanExecute = nameof(CanManageTags))]
-    private void DeleteTag()
+    private async Task DeleteTagAsync()
     {
         if (tagService is null || tagRepository is null || catalogRepository is null || SelectedTag is null)
         {
@@ -221,6 +231,12 @@ public sealed partial class TagsDialogViewModel : ObservableObject
         var tagId = SelectedTag.TagId;
         var tagName = SelectedTag.Name;
         var affected = CollectAffected(tagService, tagId);
+        // No ConfigureAwait(false): the deletion below touches UI-bound state and must resume on the caller's context.
+        if (deleteConfirmation is not null && !await ConfirmDeleteAsync(tagName, affected.Count))
+        {
+            return;
+        }
+
         try
         {
             tagService.DeleteTag(tagId);
@@ -233,6 +249,16 @@ public sealed partial class TagsDialogViewModel : ObservableObject
         {
             StatusText = exception.Message;
         }
+    }
+
+    private async Task<bool> ConfirmDeleteAsync(string tagName, int usageCount)
+    {
+        var localization = LocalizationService.Current;
+        var question = usageCount > 0
+            ? localization.Format(TextKeys.DeleteTagInUseConfirm, tagName, usageCount)
+            : localization.Format(TextKeys.DeleteTagConfirm, tagName);
+        return await deleteConfirmation!(localization.Get(TextKeys.DeleteTagTitle), question)
+            .ConfigureAwait(false);
     }
 
     [RelayCommand(CanExecute = nameof(CanManageTags))]

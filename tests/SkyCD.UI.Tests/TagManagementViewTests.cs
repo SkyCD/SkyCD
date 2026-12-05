@@ -23,6 +23,7 @@ using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Tags;
 using SkyCD.Presentation.UndoRedo;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.TestSupport;
 using SkyCD.UI.Controls.Lists;
 using SkyCD.UI.Localization;
@@ -578,6 +579,87 @@ public sealed class TagManagementViewTests : IDisposable
         Assert.Empty(fixture.Service.GetEntryTagIds("drama"));
 
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task ManagerDialog_DeleteTagAsksForConfirmationAndDeletesOnYes()
+    {
+        var fixture = CreateFixture();
+        var dialog = new TagsDialogViewModel(
+            fixture.Service, new CatalogUndoManager(fixture.Catalog), fixture.Catalog, fixture.Tags);
+        dialog.SelectedTag = dialog.Tags.Single(tag => tag.Name == "Drama");
+        var confirmations = new List<(string Title, string Question)>();
+        dialog.SetDeleteConfirmation((title, question) =>
+        {
+            confirmations.Add((title, question));
+            return Task.FromResult(true);
+        });
+
+        await dialog.DeleteTagCommand.ExecuteAsync(null);
+
+        var confirmation = Assert.Single(confirmations);
+        Assert.Equal(LocalizationService.Current.Get(TextKeys.DeleteTagTitle), confirmation.Title);
+        Assert.Equal(
+            LocalizationService.Current.Format(TextKeys.DeleteTagInUseConfirm, "Drama", 1),
+            confirmation.Question);
+        Assert.DoesNotContain(dialog.Tags, tag => tag.Name == "Drama");
+        Assert.Empty(fixture.Service.GetEntryTagIds("drama"));
+        Assert.Equal(
+            LocalizationService.Current.Format(TextKeys.TagDeleted, "Drama"),
+            dialog.StatusText);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(QuestionResult.No)]
+    [InlineData(QuestionResult.Cancel)]
+    public async Task ManagerDialog_DeleteTagKeepsDataWhenConfirmationDeclines(QuestionResult answer)
+    {
+        var fixture = CreateFixture();
+        var dialog = new TagsDialogViewModel(
+            fixture.Service, new CatalogUndoManager(fixture.Catalog), fixture.Catalog, fixture.Tags);
+        dialog.SelectedTag = dialog.Tags.Single(tag => tag.Name == "SciFi");
+        var statusBefore = dialog.StatusText;
+        var confirmations = new List<(string Title, string Question)>();
+        dialog.SetDeleteConfirmation((title, question) =>
+        {
+            confirmations.Add((title, question));
+            return Task.FromResult(answer == QuestionResult.Yes);
+        });
+
+        await dialog.DeleteTagCommand.ExecuteAsync(null);
+
+        var confirmation = Assert.Single(confirmations);
+        Assert.Contains("SciFi", confirmation.Question, StringComparison.Ordinal);
+        Assert.Contains("1", confirmation.Question, StringComparison.Ordinal);
+        Assert.Equal(2, dialog.Tags.Count);
+        Assert.Contains(fixture.Service.GetTags(), tag => tag.Name == "SciFi");
+        Assert.Contains(fixture.SciFiTagId, fixture.Service.GetEntryTagIds("interstellar"));
+        Assert.Equal(statusBefore, dialog.StatusText);
+    }
+
+    [AvaloniaFact]
+    public async Task ManagerDialog_DeleteUnusedTagUsesThePlainConfirmation()
+    {
+        var fixture = CreateFixture();
+        var dialog = new TagsDialogViewModel(
+            fixture.Service, new CatalogUndoManager(fixture.Catalog), fixture.Catalog, fixture.Tags);
+        dialog.NewTagName = "Noir";
+        dialog.CreateTagCommand.Execute(null);
+        dialog.SelectedTag = dialog.Tags.Single(tag => tag.Name == "Noir");
+        var confirmations = new List<(string Title, string Question)>();
+        dialog.SetDeleteConfirmation((title, question) =>
+        {
+            confirmations.Add((title, question));
+            return Task.FromResult(true);
+        });
+
+        await dialog.DeleteTagCommand.ExecuteAsync(null);
+
+        var confirmation = Assert.Single(confirmations);
+        Assert.Equal(
+            LocalizationService.Current.Format(TextKeys.DeleteTagConfirm, "Noir"),
+            confirmation.Question);
+        Assert.DoesNotContain(dialog.Tags, tag => tag.Name == "Noir");
     }
 }
 

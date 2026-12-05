@@ -50,6 +50,8 @@ public static class LoansKeys
     public const string ContactPosition = Prefix + "ContactPosition";
     public const string NewContact = Prefix + "NewContact";
     public const string DeleteContact = Prefix + "DeleteContact";
+    public const string DeleteContactTitle = Prefix + "DeleteContactTitle";
+    public const string DeleteContactConfirm = Prefix + "DeleteContactConfirm";
     public const string SaveContact = Prefix + "SaveContact";
     public const string ImportContacts = Prefix + "ImportContacts";
     public const string ExportContacts = Prefix + "ExportContacts";

@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -14,6 +15,7 @@ using SkyCD.Documents.Enum;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
 using SkyCD.UI.Controls.Lists;
+using SkyCD.UI.Dialogs;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -69,9 +71,19 @@ public sealed class CatalogDeleteShortcutTests
             vm.ActivePane = treeFocused ? ActivePane.Browser : ActivePane.Tree;
 
             window.KeyPress(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
+            Dispatcher.UIThread.RunJobs();
+            var popup = window.OwnedWindows.OfType<QuestionDialog>().SingleOrDefault();
+            if (popup is not null)
+            {
+                // Answer the Yes/No delete confirmation the same way a user would.
+                popup.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+                Dispatcher.UIThread.RunJobs();
+                Assert.Empty(window.OwnedWindows);
+            }
+
             if (vm.DeleteItemCommand.ExecutionTask is { } deletion)
             {
-                await deletion;
+                await deletion.WaitAsync(TimeSpan.FromSeconds(30));
             }
 
             if (rootSelected)

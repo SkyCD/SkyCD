@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Documents;
@@ -121,9 +122,15 @@ public partial class OptionsDialogViewModel
     private bool CanRemoveMimeMapping(MimeTypeOptionRow? row) => (row ?? SelectedMimeType) is not null;
 
     [RelayCommand(CanExecute = nameof(CanRemoveMimeMapping))]
-    private void RemoveMimeMapping(MimeTypeOptionRow? row)
+    private async Task RemoveMimeMappingAsync(MimeTypeOptionRow? row)
     {
         if ((row ?? SelectedMimeType) is not { } selected) return;
+        if (!await ConfirmRemoveAsync(LocalizationService.Current.Format(
+                TextKeys.RemoveMimeMappingConfirm, selected.MimeType)))
+        {
+            return;
+        }
+
         mimeTypeOverrides[selected.MimeType] = [];
         SelectedMimeType = null;
         OnPropertyChanged(nameof(FilteredMimeTypes));

@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
@@ -330,5 +332,46 @@ public class ToolbarCustomizationTests
         public void Execute(object? parameter)
         {
         }
+    }
+
+    [Fact]
+    public async Task RemoveAsksForConfirmationAndRemovesOnYes()
+    {
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
+        var dialog = new ToolbarCustomizationViewModel(
+            vm.ToolbarCommands(),
+            [ToolbarItemDocument.Command(ToolbarCommandIds.NewCatalog)]);
+        var entry = dialog.SelectedItems.Single(item => item.CommandId == ToolbarCommandIds.NewCatalog);
+        var confirmations = new List<(string Title, string Question)>();
+        dialog.SetDeleteConfirmation((title, question) =>
+        {
+            confirmations.Add((title, question));
+            return Task.FromResult(true);
+        });
+
+        await dialog.RemoveCommand.ExecuteAsync(entry);
+
+        var confirmation = Assert.Single(confirmations);
+        Assert.Equal(LocalizationService.Current.Get(UiKeys.Remove), confirmation.Title);
+        Assert.Equal(
+            LocalizationService.Current.Format(TextKeys.RemoveToolbarEntryConfirm, entry.Label),
+            confirmation.Question);
+        Assert.DoesNotContain(dialog.SelectedItems, item => item.CommandId == ToolbarCommandIds.NewCatalog);
+    }
+
+    [Fact]
+    public async Task RemoveKeepsEntryWhenConfirmationDeclines()
+    {
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
+        var dialog = new ToolbarCustomizationViewModel(
+            vm.ToolbarCommands(),
+            [ToolbarItemDocument.Command(ToolbarCommandIds.NewCatalog)]);
+        var entry = dialog.SelectedItems.Single(item => item.CommandId == ToolbarCommandIds.NewCatalog);
+        dialog.SetDeleteConfirmation((_, _) => Task.FromResult(false));
+
+        await dialog.RemoveCommand.ExecuteAsync(entry);
+
+        Assert.Contains(dialog.SelectedItems, item => ReferenceEquals(item, entry));
+        Assert.False(dialog.HasLayoutChanges());
     }
 }

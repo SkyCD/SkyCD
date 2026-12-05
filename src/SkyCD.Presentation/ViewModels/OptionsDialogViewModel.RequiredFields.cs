@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Documents;
@@ -56,7 +57,16 @@ public partial class OptionsDialogViewModel
     }
 
     [RelayCommand]
-    private void RemoveRequiredFieldRule(RequiredFieldRuleRow row) => RequiredFieldRows.Remove(row);
+    private async Task RemoveRequiredFieldRuleAsync(RequiredFieldRuleRow row)
+    {
+        if (!await ConfirmRemoveAsync(LocalizationService.Current.Format(
+                TextKeys.RemoveRequiredFieldRuleConfirm, row.FileType)))
+        {
+            return;
+        }
+
+        RequiredFieldRows.Remove(row);
+    }
 
     [RelayCommand]
     private void ResetRequiredFieldRules() => SetRequiredFieldRules(null);
