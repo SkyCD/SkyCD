@@ -1,9 +1,12 @@
 # Shared standalone plugin release workflow
 
 Issue #2201 introduces `.github/workflows/plugin-release.yml` as an opt-in foundation.
-Existing plugin repositories have not been migrated. The workflow currently supports one
-standard `dotnet pack` package per repository; MotionDetector's native aggregation remains
-in its custom pipeline.
+Existing plugin repositories have not been migrated. The workflow packs one standard `dotnet pack`
+package per call; MotionDetector's native aggregation remains in its custom pipeline. A repository that
+publishes a second package, such as the Translation repository's contract package, calls it from a
+separate workflow file with its own `package-id` and `project`. The file has to be separate because
+artifact names are unique per run and each call uploads `plugin-release`. The marketplace feed generator
+selects only the `<packageId>.<version>.nupkg` asset, so the extra package never reaches the marketplace.
 
 ## Validation and publication
 

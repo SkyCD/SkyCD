@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Couchbase;
 using SkyCD.Couchbase.Repository;
 using SkyCD.Documents.Repository;
+using SkyCD.Plugin.Feature.Translation.Contracts;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
@@ -142,6 +143,9 @@ public sealed class PluginLoadContextTests : IDisposable
     [InlineData(typeof(LocalizationService))]
     [InlineData(typeof(CatalogDocumentRepository))]
     [InlineData(typeof(DatabaseManager))]
+    // The plugin-owned contract must still bind the host copy: a private one per plugin folder would
+    // never match the type ActivateDiscovery resolves the provider with.
+    [InlineData(typeof(ITranslator))]
     [InlineData(typeof(Collection))]
     public void BundledSharedAssembly_UsesHostAssembly(Type sharedType)
     {

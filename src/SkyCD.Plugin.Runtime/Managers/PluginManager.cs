@@ -8,7 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using SkyCD.Couchbase.Repository;
-using SkyCD.Translation.Contracts;
+using SkyCD.Plugin.Feature.Translation.Contracts;
 using SkyCD.Plugin.Runtime.Collections;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Ai;

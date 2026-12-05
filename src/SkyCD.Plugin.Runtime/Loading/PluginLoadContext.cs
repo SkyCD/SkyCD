@@ -32,7 +32,9 @@ public sealed class PluginLoadContext : AssemblyLoadContext
         "SkyCD.Documents",
         "SkyCD.Couchbase",
         "Couchbase.Lite",
-        "SkyCD.Translation.Contracts",
+        // ActivateDiscovery matches ITranslator by type, so the provider and its consumers must bind
+        // the host copy; a packaged plugin that carried its own would never match it.
+        "SkyCD.Plugin.Feature.Translation.Contracts",
         "CommandDotNet",
         "Avalonia",
         "Avalonia.Base",

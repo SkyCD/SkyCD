@@ -2,9 +2,32 @@
 
 Project structure and role folders are described in [plugin-project-layout.md](plugin-project-layout.md).
 
+## Where a contract lives
+
+Two dependency-free contract surfaces exist, and they answer different questions:
+
+- **`SkyCD.SDK`** carries core-to-plugin contracts: the services the host guarantees and the pipelines a
+  plugin joins when it participates in the product — catalog access, host dialogs, plugin storage, the
+  host-aggregated online metadata service. It is the library a third-party author references to build a
+  SkyCD plugin.
+- **A contracts package published by the providing plugin's repository** carries plugin-to-plugin seams:
+  one optional feature plugin offering a capability another plugin consumes. `SkyCD.SDK` is not the place
+  for these, because the host neither implements nor guarantees them; whether the capability exists at all
+  depends on which plugins the user installed.
+- **`src/`** is application internals only, so it holds no plugin-facing contract.
+
+The seam shared by the Translation provider and GenDesc is the first case of the second kind: the
+`SkyCD.Plugin.Feature.Translation.Contracts` package from
+[SkyCD/SkyCD.Plugin.Feature.Translation](https://github.com/SkyCD/SkyCD.Plugin.Feature.Translation)
+declares `ITranslator` and `ITranslationConsumer`. The host references that package too, because
+`PluginManager.ActivateDiscovery` selects the provider by interface, and lists its assembly in
+`PluginLoadContext.SharedHostAssemblies` so provider and consumer bind one copy rather than a private one
+per plugin folder. A generic host mechanism for plugin-to-plugin provisioning is tracked separately and
+would remove that host-side type name.
+
 ## The `SkyCD.SDK` package
 
-`SkyCD.SDK` is the single, versioned, dependency-free library a third-party author references to build a
+`SkyCD.SDK` is the versioned, dependency-free library a third-party author references to build a
 SkyCD plugin. It is produced by [SkyCD/SkyCD.SDK](https://github.com/SkyCD/SkyCD.SDK) (assembly and NuGet package id `SkyCD.SDK`, and the same
 root for every contract namespace: `SkyCD.SDK.*`). See
 [sdk-versioning-policy.md](sdk-versioning-policy.md) for the versioning rules. Follow the [SDK installation guide](https://github.com/SkyCD/SkyCD.SDK#install)

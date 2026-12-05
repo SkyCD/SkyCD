@@ -19,7 +19,7 @@ using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Cli;
 using SkyCD.TestSupport;
-using SkyCD.Translation.Contracts;
+using SkyCD.Plugin.Feature.Translation.Contracts;
 using Xunit;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Tests;
