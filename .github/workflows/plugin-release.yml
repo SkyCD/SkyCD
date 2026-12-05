@@ -60,6 +60,7 @@ jobs:
     with:
       plugin-ref: ${{ inputs.version && format('v{0}', inputs.version) || github.ref }}
       skycd-ref: ${{ inputs.skycd-ref }}
+      use-workflow-runner: true
       # When publishing a companion package, run integration against the primary plugin.
       project: ${{ (!inputs.package-id || inputs.package-id == github.event.repository.name) && inputs.project || '' }}
 

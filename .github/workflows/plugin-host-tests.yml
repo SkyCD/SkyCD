@@ -11,6 +11,10 @@ on:
         description: Optional compatible SkyCD revision; defaults to the reusable workflow commit
         type: string
         default: ''
+      use-workflow-runner:
+        description: Use the runner from this workflow commit even when overriding the host revision
+        type: boolean
+        default: false
       project:
         description: Optional repository-relative path to the standalone plugin project
         type: string
@@ -36,8 +40,10 @@ jobs:
           ref: ${{ inputs.skycd-ref || job.workflow_sha }}
           path: plugin/.host/SkyCD
           persist-credentials: false
-      # Keep the fail-closed runner at the workflow revision even when testing an older host.
+      # Release gating always uses the current runner. Direct callers can keep an
+      # existing host pin that predates the trait-based runner.
       - uses: actions/checkout@v7
+        if: inputs.use-workflow-runner
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
@@ -53,6 +59,7 @@ jobs:
         working-directory: plugin
         env:
           PLUGIN_PROJECT: ${{ inputs.project }}
+          USE_WORKFLOW_RUNNER: ${{ inputs.use-workflow-runner }}
           NuGetPackageSourceCredentials_skycd: Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic
         run: |
           $pluginId = $env:GITHUB_REPOSITORY.Split('/')[1]
@@ -62,4 +69,8 @@ jobs:
               Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
           }
           if (-not $project) { throw "Plugin project not found for '$pluginId'." }
-          ../host-tools/tools/scripts/ci/test-standalone-plugin.ps1 -PluginProject $project -HostRoot .host/SkyCD
+          if ($env:USE_WORKFLOW_RUNNER -eq 'true') {
+            ../host-tools/tools/scripts/ci/test-standalone-plugin.ps1 -PluginProject $project -HostRoot .host/SkyCD
+          } else {
+            ./.host/SkyCD/tools/scripts/ci/test-standalone-plugin.ps1 -PluginProject $project
+          }

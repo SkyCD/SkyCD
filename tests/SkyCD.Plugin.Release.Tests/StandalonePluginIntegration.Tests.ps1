@@ -62,7 +62,11 @@ try {
     Invoke-Gate
 
     $testCode -f "// $marker" | Set-Content "$suite/HostTests.cs"
-    Invoke-Gate 'to pass (passed 0 of'
+    Invoke-Gate 'No host integration tests passed'
+
+    ($testCode -f $marker).Replace('[Fact]', '[Fact(Skip = "Unavailable on this runner")]') |
+        Set-Content "$suite/HostTests.cs"
+    Invoke-Gate 'No host integration tests passed'
 
     $testCode -f '' | Set-Content "$suite/HostTests.cs"
     Invoke-Gate 'No SkyCD host integration tests declare'
