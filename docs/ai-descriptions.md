@@ -39,9 +39,13 @@ and LocalAI's [brand-use terms](https://github.com/mudler/LocalAI/blob/master/BR
 are why those presets use monograms.
 
 Opening Options on its own preserves the saved generation preference.
-The **AI description configuration** command shows the advanced settings file,
-normally `%APPDATA%/SkyCD/ai-descriptions.json`.
-The same file configures model (where advertised), output language, prompt and
+The **AI description configuration** command opens the ACP agent configuration page.
+Settings are stored through the host's application-scoped plugin storage
+(`acp-description-settings`), so they survive restarts and stay available without an
+open catalog. A legacy `%APPDATA%/SkyCD/ai-descriptions.json` file is imported once on
+first start and then left untouched; it remains the fallback for hosts that do not
+provide application storage.
+The settings configure model (where advertised), output language, prompt and
 version, context/output limits, timeout, permitted input sources, metadata-only
 inference, an optional `AuthMethodId`, and the processing destination. No command
 string is passed to a shell.

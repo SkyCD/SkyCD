@@ -422,7 +422,7 @@ public sealed class ScanExclusionRuleTests : IDisposable
         Assert.False(scanOptions.SkipWellKnownSystemFolders);
         Assert.True(scanOptions.SkipEmptyFolders);
         Assert.True(scanOptions.SkipOnlineOnlyCloudFiles);
-        Assert.True(scanOptions.IncludeExtendedInfo);
+        Assert.True(scanOptions.IncludeMetadata);
         Assert.False(scanOptions.ShowScanErrorsAfterScan);
         Assert.True(scanOptions.SaveScanErrorsToComments);
 

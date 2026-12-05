@@ -38,10 +38,11 @@ public sealed class OptionsScanExclusionsLayoutTests : IDisposable
                 .ToArray();
 
             Assert.True(scroll.IsEffectivelyVisible);
-            Assert.Equal(3, visibleChecks.Length);
+            Assert.Equal(2, visibleChecks.Length);
             Assert.False(FindExclusionsScroll(window).IsEffectivelyVisible);
             Assert.False(FindRulesGrid(window).IsEffectivelyVisible);
             Assert.False(FindCompletionScroll(window).IsEffectivelyVisible);
+            Assert.False(FindNewItemScroll(window).IsEffectivelyVisible);
             Assert.All(visibleChecks, checkBox =>
                 Assert.True(TranslateBottom(checkBox, window) <= saveButton.TranslatePoint(default, window)!.Value.Y));
         }
@@ -73,6 +74,7 @@ public sealed class OptionsScanExclusionsLayoutTests : IDisposable
             Assert.False(FindCompletionScroll(window).IsEffectivelyVisible);
             Assert.True(TranslateBottom(scroll, window) <= saveButton.TranslatePoint(default, window)!.Value.Y,
                 "The scan exclusions must not reach the footer.");
+            Assert.False(FindNewItemScroll(window).IsEffectivelyVisible);
 
             var visibleChecks = scroll.GetVisualDescendants().OfType<CheckBox>()
                 .Where(checkBox => checkBox.IsEffectivelyVisible)
@@ -111,6 +113,7 @@ public sealed class OptionsScanExclusionsLayoutTests : IDisposable
             Assert.False(FindCompletionScroll(window).IsEffectivelyVisible);
             Assert.True(TranslateBottom(rulesGrid, window) <= saveButton.TranslatePoint(default, window)!.Value.Y,
                 "The rules table must not reach the footer.");
+            Assert.False(FindNewItemScroll(window).IsEffectivelyVisible);
         }
         finally
         {
@@ -138,6 +141,37 @@ public sealed class OptionsScanExclusionsLayoutTests : IDisposable
             Assert.False(FindSettingsScroll(window).IsEffectivelyVisible);
             Assert.False(FindExclusionsScroll(window).IsEffectivelyVisible);
             Assert.False(FindRulesGrid(window).IsEffectivelyVisible);
+            Assert.False(FindNewItemScroll(window).IsEffectivelyVisible);
+            Assert.All(visibleChecks, checkBox =>
+                Assert.True(TranslateBottom(checkBox, window) <= saveButton.TranslatePoint(default, window)!.Value.Y));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ScanNewItem_ShowsOnlyTheMetadataToggleAboveTheFooter()
+    {
+        var window = ShowScanWindow(out var viewModel);
+        try
+        {
+            Select(viewModel, OptionsDialogViewModel.ScanNewItemCategoryId);
+
+            var scroll = FindNewItemScroll(window);
+            var saveButton = window.GetVisualDescendants().OfType<Button>()
+                .Single(control => control.IsDefault);
+            var visibleChecks = scroll.GetVisualDescendants().OfType<CheckBox>()
+                .Where(checkBox => checkBox.IsEffectivelyVisible)
+                .ToArray();
+
+            Assert.True(scroll.IsEffectivelyVisible);
+            Assert.Single(visibleChecks);
+            Assert.False(FindSettingsScroll(window).IsEffectivelyVisible);
+            Assert.False(FindExclusionsScroll(window).IsEffectivelyVisible);
+            Assert.False(FindRulesGrid(window).IsEffectivelyVisible);
+            Assert.False(FindCompletionScroll(window).IsEffectivelyVisible);
             Assert.All(visibleChecks, checkBox =>
                 Assert.True(TranslateBottom(checkBox, window) <= saveButton.TranslatePoint(default, window)!.Value.Y));
         }
@@ -168,6 +202,7 @@ public sealed class OptionsScanExclusionsLayoutTests : IDisposable
             Assert.False(FindExclusionsScroll(window).IsEffectivelyVisible);
             Assert.False(FindRulesGrid(window).IsEffectivelyVisible);
             Assert.False(FindCompletionScroll(window).IsEffectivelyVisible);
+            Assert.False(FindNewItemScroll(window).IsEffectivelyVisible);
             Assert.All(visibleNumericInputs, input =>
                 Assert.True(TranslateBottom(input, window) <= saveButton.TranslatePoint(default, window)!.Value.Y));
         }
@@ -211,6 +246,9 @@ public sealed class OptionsScanExclusionsLayoutTests : IDisposable
 
     private static ScrollViewer FindCompletionScroll(OptionsWindow window) =>
         window.GetVisualDescendants().OfType<ScrollViewer>().Single(control => control.Name == "ScanCompletionScrollViewer");
+
+    private static ScrollViewer FindNewItemScroll(OptionsWindow window) =>
+        window.GetVisualDescendants().OfType<ScrollViewer>().Single(control => control.Name == "ScanNewItemScrollViewer");
 
     private static SkyGrid FindRulesGrid(OptionsWindow window) =>
         window.GetVisualDescendants().OfType<SkyGrid>().Single(control => control.Name == "ScanExclusionRulesList");

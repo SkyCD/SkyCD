@@ -134,7 +134,7 @@ public sealed class ScanCompletionSettingsTests
             SkipWellKnownSystemFolders: true,
             SkipEmptyFolders: false,
             SkipOnlineOnlyCloudFiles: false,
-            IncludeExtendedInfo: false,
+            IncludeMetadata: false,
             ShowScanErrorsAfterScan: true,
             SaveScanErrorsToComments: false,
             EjectMediaAfterScan: true,
@@ -149,10 +149,10 @@ public sealed class ScanCompletionSettingsTests
     }
 
     [Fact]
-    public void OptionsDialogViewModel_IncludeExtendedInfoRoundTrip()
+    public void OptionsDialogViewModel_IncludeMetadataRoundTrip()
     {
         var vm = new OptionsDialogViewModel(["English"]);
-        Assert.False(vm.GetScanOptions().IncludeExtendedInfo);
+        Assert.True(vm.GetScanOptions().IncludeMetadata);
 
         vm.SetScanOptions(new ScanSettingsSnapshot(
             SkipSymbolicLinks: false,
@@ -161,19 +161,19 @@ public sealed class ScanCompletionSettingsTests
             SkipWellKnownSystemFolders: true,
             SkipEmptyFolders: false,
             SkipOnlineOnlyCloudFiles: false,
-            IncludeExtendedInfo: true,
+            IncludeMetadata: false,
             ShowScanErrorsAfterScan: true,
             SaveScanErrorsToComments: false,
             EjectMediaAfterScan: false,
             ActivateMainWindowAfterScan: false,
             PlaySoundAfterScan: false));
 
-        Assert.True(vm.IncludeExtendedInfo);
-        Assert.True(vm.GetScanOptions().IncludeExtendedInfo);
+        Assert.False(vm.IncludeMetadata);
+        Assert.False(vm.GetScanOptions().IncludeMetadata);
 
-        vm.IncludeExtendedInfo = false;
+        vm.IncludeMetadata = true;
 
-        Assert.False(vm.GetScanOptions().IncludeExtendedInfo);
+        Assert.True(vm.GetScanOptions().IncludeMetadata);
     }
 
     [Fact]

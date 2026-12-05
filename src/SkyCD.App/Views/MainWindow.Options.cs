@@ -288,7 +288,7 @@ public partial class MainWindow
             options.SkipWellKnownSystemFolders,
             options.SkipEmptyFolders,
             options.SkipOnlineOnlyCloudFiles,
-            options.IncludeExtendedInfo,
+            options.IncludeMetadata,
             options.ShowScanErrorsAfterScan,
             options.SaveScanErrorsToComments,
             options.EjectMediaAfterScan,
@@ -311,7 +311,7 @@ public partial class MainWindow
         options.SkipWellKnownSystemFolders = scanSettings.SkipWellKnownSystemFolders;
         options.SkipEmptyFolders = scanSettings.SkipEmptyFolders;
         options.SkipOnlineOnlyCloudFiles = scanSettings.SkipOnlineOnlyCloudFiles;
-        options.IncludeExtendedInfo = scanSettings.IncludeExtendedInfo;
+        options.IncludeMetadata = scanSettings.IncludeMetadata;
         options.ShowScanErrorsAfterScan = scanSettings.ShowScanErrorsAfterScan;
         options.SaveScanErrorsToComments = scanSettings.SaveScanErrorsToComments;
         options.EjectMediaAfterScan = scanSettings.EjectMediaAfterScan;

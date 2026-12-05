@@ -34,7 +34,7 @@ public partial class OptionsDialogViewModel
 
     [ObservableProperty] private bool skipOnlineOnlyCloudFiles;
 
-    [ObservableProperty] private bool includeExtendedInfo;
+    [ObservableProperty] private bool includeMetadata = true;
 
     [ObservableProperty] private bool showScanErrorsAfterScan = true;
 
@@ -91,6 +91,11 @@ public partial class OptionsDialogViewModel
 
     public const int ScanCompletionCategoryIndex = 15;
 
+    /// <summary>Metadata collection for newly found items lives with the other scan event pages.</summary>
+    public const string ScanNewItemCategoryId = "scan-new-item";
+
+    public const int ScanNewItemCategoryIndex = 18;
+
     /// <summary>Worker and CPU controls are performance limits, not exclusion rules.</summary>
     public const string ScanPerformanceCategoryId = "scan-performance";
 
@@ -111,6 +116,10 @@ public partial class OptionsDialogViewModel
     public bool IsScanCompletionCategorySelected => SelectedBuiltInIndex == ScanCompletionCategoryIndex;
 
     public bool ShowScanCompletionSection => IsScanCompletionCategorySelected && IsCurrentCategoryVisibleInSearch;
+
+    public bool IsScanNewItemCategorySelected => SelectedBuiltInIndex == ScanNewItemCategoryIndex;
+
+    public bool ShowScanNewItemSection => IsScanNewItemCategorySelected && IsCurrentCategoryVisibleInSearch;
 
     public bool IsScanPerformanceCategorySelected => SelectedBuiltInIndex == ScanPerformanceCategoryIndex;
 
@@ -192,7 +201,7 @@ public partial class OptionsDialogViewModel
         SkipWellKnownSystemFolders = settings.SkipWellKnownSystemFolders;
         SkipEmptyFolders = settings.SkipEmptyFolders;
         SkipOnlineOnlyCloudFiles = settings.SkipOnlineOnlyCloudFiles;
-        IncludeExtendedInfo = settings.IncludeExtendedInfo;
+        IncludeMetadata = settings.IncludeMetadata;
         ShowScanErrorsAfterScan = settings.ShowScanErrorsAfterScan;
         SaveScanErrorsToComments = settings.SaveScanErrorsToComments;
         EjectMediaAfterScan = settings.EjectMediaAfterScan;
@@ -221,7 +230,7 @@ public partial class OptionsDialogViewModel
             SkipWellKnownSystemFolders,
             SkipEmptyFolders,
             SkipOnlineOnlyCloudFiles,
-            IncludeExtendedInfo,
+            IncludeMetadata,
             ShowScanErrorsAfterScan,
             SaveScanErrorsToComments,
             EjectMediaAfterScan,

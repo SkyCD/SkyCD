@@ -10,8 +10,10 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.App.Views;
 using SkyCD.Documents;
+using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Controls.Selectors.MultiSelectDropdown;
+using SkyCD.UI.Localization;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -250,6 +252,55 @@ public sealed class OptionsRequiredFieldsTests
         Assert.False(model.DialogAccepted);
         Assert.True(model.ShowRequiredFieldsSection);
         Assert.True(model.ShowRequiredFieldError);
+    }
+
+    [AvaloniaFact]
+    public void RequiredFieldsActionsMatchSharedIconActionPattern()
+    {
+        using var model = new OptionsDialogViewModel(["English"]);
+        model.SetRequiredFieldRules(null);
+        model.RestoreSettingCategory("required-fields", 0);
+        var window = new OptionsWindow { DataContext = model };
+        window.Show();
+        try
+        {
+            window.UpdateLayout();
+            var section = Assert.Single(window.GetVisualDescendants().OfType<Grid>(),
+                grid => Equals(grid.Tag, "options:required-fields"));
+            var buttons = section.GetVisualDescendants().OfType<Button>()
+                .Where(button => ReferenceEquals(button.Command, model.AddRequiredFieldRuleCommand)
+                    || ReferenceEquals(button.Command, model.ResetRequiredFieldRulesCommand))
+                .ToList();
+            var restore = Assert.Single(buttons,
+                button => ReferenceEquals(button.Command, model.ResetRequiredFieldRulesCommand));
+            var add = Assert.Single(buttons,
+                button => ReferenceEquals(button.Command, model.AddRequiredFieldRuleCommand));
+
+            // Shared icon-action pattern from the sibling lists: icon-only buttons
+            // carry a tooltip and an accessible name.
+            foreach (var (button, key) in new[] { (restore, UiKeys.ResetRequiredFields), (add, UiKeys.AddRule) })
+            {
+                Assert.Contains("icon-action", button.Classes);
+                Assert.Equal(LocalizationService.Current.Get(key), AutomationProperties.GetName(button));
+                Assert.Equal(LocalizationService.Current.Get(key), ToolTip.GetTip(button));
+            }
+
+            // Restore comes first, matching the statuses and MIME type lists.
+            var panel = Assert.IsType<StackPanel>(restore.Parent);
+            Assert.Same(panel, Assert.IsType<StackPanel>(add.Parent));
+            Assert.True(panel.Children.IndexOf(restore) < panel.Children.IndexOf(add));
+
+            // Behavior is preserved: add appends a rule and restore returns to the defaults.
+            var count = model.RequiredFieldRows.Count;
+            model.AddRequiredFieldRuleCommand.Execute(null);
+            Assert.Equal(count + 1, model.RequiredFieldRows.Count);
+            model.ResetRequiredFieldRulesCommand.Execute(null);
+            Assert.Equal(RequiredFieldRules.CreateDefaults().Count, model.RequiredFieldRows.Count);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     private static MultiSelectDropdown FindFieldDropdown(Window window, RequiredFieldRuleRow row) =>
