@@ -18,10 +18,19 @@
             <Setter Property="Padding" Value="{DynamicResource SkyControlPadding}" />
             <Setter Property="MinHeight" Value="0" />
         </Style>
-        <!-- Validation marks the field with the same error outline the text inputs of a grid cell use. -->
-        <Style Selector="multiSelect|MultiSelectDropdown.invalid Border.dropdown-field">
+        <!--
+            Validation draws the same error outline the text inputs of a grid cell use. The outline is
+            an overlay so turning it on never grows the field or the row that hosts it (#2509).
+        -->
+        <Style Selector="Border.validation-outline">
             <Setter Property="BorderBrush" Value="{DynamicResource SkyErrorForeground}" />
             <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{DynamicResource SkyCornerRadius}" />
+            <Setter Property="IsVisible" Value="False" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+        </Style>
+        <Style Selector="multiSelect|MultiSelectDropdown.invalid Border.validation-outline">
+            <Setter Property="IsVisible" Value="True" />
         </Style>
         <Style Selector="TextBox#InlineSearchTextBox">
             <Setter Property="Padding" Value="{DynamicResource SkyInputPadding}" />
@@ -66,6 +75,7 @@
                            PointerPressed="OnChevronPointerPressed" />
             </Grid>
         </Border>
+        <Border Classes="validation-outline" />
 
         <Popup x:Name="DropdownPopup"
                PlacementTarget="{Binding #InlineSearchTextBox}"

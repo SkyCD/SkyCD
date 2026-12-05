@@ -116,25 +116,43 @@ public class OptionsWindowLayoutTests
     }
 
     [Fact]
-    public void CustomPropertiesSection_ShowsCalloutOnlyForNameErrors()
+    public void CustomPropertiesSection_UsesAnInlineIndicatorForNameErrors()
     {
         var section = GetCustomPropertiesSection();
-        AssertValidationCallout(section, "NameValidationMessage");
+        AssertGridValidationIndicator(section, "NameValidationMessage");
     }
 
-    private static void AssertValidationCallout(XElement host, string binding)
+    [Fact]
+    public void StatusesSection_UsesAnInlineIndicatorForIconErrors()
     {
-        var message = Assert.Single(host.Descendants(Avalonia + "TextBlock"),
-            text => (string?)text.Attribute("Text") == $"{{Binding {binding}}}");
-        Assert.Equal("validation-message", (string?)message.Attribute("Classes"));
-        var callout = Assert.IsType<XElement>(message.Parent);
-        Assert.Equal(Avalonia + "Border", callout.Name);
-        Assert.Equal("validation-callout", (string?)callout.Attribute("Classes"));
-        Assert.Contains($"Binding {binding},", (string?)callout.Attribute("IsVisible"));
+        var section = GetSection("ShowStatusesSection");
+        AssertGridValidationIndicator(section, "IconGlyphValidationMessage");
+    }
 
-        var input = Assert.Single(callout.Parent!.Elements(Avalonia + "TextBox"));
-        Assert.Equal($"{{Binding {binding}}}", (string?)input.Attribute("AutomationProperties.HelpText"));
-        Assert.Equal((string?)callout.Attribute("IsVisible"), (string?)input.Attribute("Classes.invalid"));
+    [Fact]
+    public void RequiredFieldsSection_UsesInlineIndicatorsForBothEditors()
+    {
+        var section = GetSection("ShowRequiredFieldsSection");
+        AssertGridValidationIndicator(section, "FileTypeValidationMessage");
+        AssertGridValidationIndicator(section, "FieldNamesValidationMessage");
+    }
+
+    /// <summary>
+    /// Issue #2509: editable grid rows carry the message in a fixed-size indicator instead of a
+    /// callout row, so showing an error never resizes the row or shifts its neighbours.
+    /// </summary>
+    private static void AssertGridValidationIndicator(XElement host, string binding)
+    {
+        var indicator = Assert.Single(host.Descendants(Avalonia + "Border"),
+            border => (string?)border.Attribute("Classes") == "grid-validation-indicator"
+                && (string?)border.Attribute("AutomationProperties.Name") == $"{{Binding {binding}}}");
+        Assert.Contains($"Binding {binding},", (string?)indicator.Attribute("IsVisible"));
+        Assert.Equal($"{{Binding {binding}}}", (string?)indicator.Attribute("ToolTip.Tip"));
+
+        var editor = Assert.Single(indicator.Parent!.Elements(),
+            element => element.Name.LocalName != "Border");
+        Assert.Equal($"{{Binding {binding}}}", (string?)editor.Attribute("AutomationProperties.HelpText"));
+        Assert.Equal((string?)indicator.Attribute("IsVisible"), (string?)editor.Attribute("Classes.invalid"));
     }
 
     private static XElement GetCustomPropertiesSection()
@@ -286,7 +304,7 @@ public class OptionsWindowLayoutTests
         var divider = Assert.Single(section.Elements(Avalonia + "Border"),
             border => (string?)border.Attribute("Grid.Row") == "1");
         Assert.Equal("1", (string?)divider.Attribute("Height"));
-        AssertValidationCallout(list, "MimeTypeValidationMessage");
+        AssertGridValidationIndicator(list, "MimeTypeValidationMessage");
     }
 
     [Fact]
@@ -402,7 +420,7 @@ public class OptionsWindowLayoutTests
         Assert.Equal("ScanExclusionRulesList", (string?)rules.Attribute(Xaml2006 + "Name"));
         Assert.Equal("{Binding ScanExclusionRules}", (string?)rules.Attribute("ItemsSource"));
 
-        AssertValidationCallout(rules, "PatternValidationMessage");
+        AssertGridValidationIndicator(rules, "PatternValidationMessage");
     }
 
     [Fact]

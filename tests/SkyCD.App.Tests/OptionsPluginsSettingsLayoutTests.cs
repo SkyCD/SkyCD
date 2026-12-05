@@ -55,7 +55,8 @@ public sealed class OptionsPluginsSettingsLayoutTests
         Assert.Equal("grid-editor", (string?)editor.Attribute("Classes"));
 
         var status = Assert.Single(rows.Descendants(),
-            element => element.Name.LocalName == "Border" && (string?)element.Attribute("Grid.Column") == "1");
+            element => element.Name.LocalName == "Border" && (string?)element.Attribute("Grid.Column") == "1"
+                && element.Descendants().Any(child => (string?)child.Attribute("Text") == "{Binding StateLabel}"));
         Assert.Contains(status.Descendants(),
             element => (string?)element.Attribute("Text") == "{Binding StateLabel}");
         var badge = Assert.Single(status.Descendants(),
@@ -68,12 +69,17 @@ public sealed class OptionsPluginsSettingsLayoutTests
         Assert.Contains(".RemovePluginRepositoryCommand", (string?)remove.Attribute("Command"));
         Assert.Equal("{Binding}", (string?)remove.Attribute("CommandParameter"));
 
-        var error = Assert.Single(rows.Descendants(),
-            element => (string?)element.Attribute("Text") == "{Binding Error}");
+        // Issue #2509: the URL error lives in a fixed-size indicator beside the editor, so the row
+        // keeps its height instead of growing a second line.
+        var indicator = Assert.Single(rows.Descendants(),
+            element => element.Name.LocalName == "Border"
+                && (string?)element.Attribute("Classes") == "grid-validation-indicator");
         Assert.Equal("{Binding Error, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}",
-            (string?)error.Attribute("IsVisible"));
-        Assert.Equal("validation-message", (string?)error.Attribute("Classes"));
-        Assert.Equal("2", (string?)error.Attribute("Grid.ColumnSpan"));
+            (string?)indicator.Attribute("IsVisible"));
+        Assert.Equal("{Binding Error}", (string?)indicator.Attribute("AutomationProperties.Name"));
+        Assert.Equal("{Binding Error}", (string?)indicator.Attribute("ToolTip.Tip"));
+        Assert.DoesNotContain(rows.Descendants(),
+            element => (string?)element.Attribute("Text") == "{Binding Error}");
     }
 
     [Fact]
