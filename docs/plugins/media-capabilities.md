@@ -97,6 +97,37 @@ state that outlives the call, and no persisted paths. Path-addressed capabilitie
 a validated local source path exists, so the existing skip rule still applies without one, and
 preview-only capabilities may probe too.
 
+## Generic MIME type refinement
+
+A source may be catalogued as `application/octet-stream`, `*/*` or another content-neutral value
+because it has no extension or its extension is unknown. A metadata provider that declares a text
+field named `MimeType` is a **content-type detector**: `SkyCD.Plugin.Metadata.MimeType` is the
+first-party one, and any plugin can act as one by publishing that field. The host treats the field
+name as the contract; no SDK type or host reference is needed.
+
+`MediaExtensionManager.ProcessAsync` resolves the matching providers, partitions detectors from the
+other collectors, and — only while `MediaItem.ContentType` is generic or absent — runs each detector
+first with a bounded source. Each detector reads at most its own header budget through `IMediaSource`
+(the first-party detector uses 64 KiB). Detection is best effort: reader errors, timeouts and thrown
+exceptions produce no result, no failed record and no `PluginFailure`, and the remaining collectors
+run normally. A detector that returns one specific type is accepted only when the detectors agree on
+a single non-generic value; otherwise the original type is kept. The accepted type replaces
+`ContentType` for every later provider, and providers that only match the refined type are resolved
+again and added to the same pass, so downstream collectors route by the detected type.
+
+Detectors never second-guess a specific type: when the item's content type is already specific the
+host skips them (and `ResolveProviders` leaves them out of the cache identity for that file). The
+first-party detector also refuses to publish archive aliases such as `application/x-compressed`,
+because a ZIP signature does not identify the format inside the container. Refinement is applied
+only when metadata collection is enabled, like every metadata provider.
+
+The presentation layer persists the refined type: `MediaMetadataService` replaces a generic
+`ContentType` with the detected value and always records it in the `mimetype` property, which
+`FileMimeTypeResolver.Resolve` reads after a specific `ContentType` and before the extension map. AI
+scan exclusions and descriptions therefore keep using the refined type after the source is gone.
+Ordering, cache identity, ambiguity handling and the third-party signature-pack evaluation are
+described in [mime-type-detection.md](mime-type-detection.md).
+
 ## OS-assigned metadata
 
 Some metadata is not in the file at all: Explorer tags, comments and ratings, or the extended

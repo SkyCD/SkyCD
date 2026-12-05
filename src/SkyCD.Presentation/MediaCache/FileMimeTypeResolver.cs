@@ -5,6 +5,7 @@ using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
+using SkyCD.Plugin.Host.Media;
 
 namespace SkyCD.Presentation.MediaCache;
 
@@ -15,7 +16,7 @@ namespace SkyCD.Presentation.MediaCache;
 /// </summary>
 public static class FileMimeTypeResolver
 {
-    internal const string PropertyKey = "mimetype";
+    internal const string PropertyKey = MediaMimeType.PropertyKey;
 
     private static readonly Dictionary<string, string> MimeTypesByExtension = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -134,16 +135,28 @@ public static class FileMimeTypeResolver
 
     internal static IReadOnlyDictionary<string, string> RegisteredExtensions => MimeTypesByExtension;
 
-    /// <summary>Resolves the MIME type of a catalog entry from its stored content type or file extension.</summary>
+    /// <summary>
+    /// Resolves the MIME type of a catalog entry: a specific stored content type wins, then a type refined from
+    /// the file bytes, then the extension map. A generic content type yields to the more specific fallbacks.
+    /// </summary>
     public static string? Resolve(CatalogDocument entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        if (ReadContentType(entry)?.ToString()?.Trim() is { Length: > 0 } contentType)
+        var contentType = ReadContentType(entry)?.ToString()?.Trim();
+        if (!MediaMimeType.IsGeneric(contentType))
         {
             return contentType;
         }
 
-        return FromExtension(Path.GetExtension(entry.Name));
+        if (entry.Properties.TryGetValue(PropertyKey, out var saved) &&
+            MediaMimeType.Normalize(saved?.ToString()) is { } stored &&
+            !MediaMimeType.IsGeneric(stored))
+        {
+            return stored;
+        }
+
+        return FromExtension(Path.GetExtension(entry.Name)) ??
+               (string.IsNullOrWhiteSpace(contentType) ? null : contentType);
     }
 
     internal static void SaveResolvedType(CatalogDocumentRepository repository, CatalogDocument entry, string? mimeType)
