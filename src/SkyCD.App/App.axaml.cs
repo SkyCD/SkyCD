@@ -43,6 +43,7 @@ using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.Plugin.Host.Catalog;
+using SkyCD.Plugin.Host.Filtering;
 using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Host.Menu;
@@ -110,6 +111,8 @@ public partial class App : Avalonia.Application
                     ServiceProvider.Resolve<IndexWorkItemSequence>());
                 mainWindowViewModel.RefreshDescriptionServices(descriptionManager,
                     ServiceProvider.Resolve<OnlineMetadataExtensionManager>());
+                mainWindowViewModel.RefreshContentFilterServices(
+                    ServiceProvider.Resolve<ContentFilterExtensionManager>());
                 mainWindowViewModel.RefreshCatalogFeatureServices(ServiceProvider.Resolve<CatalogFeatureExtensionManager>());
                 var mainWindow = appServiceProvider.Resolve<MainWindow>();
                 mainWindow.DataContext = mainWindowViewModel;

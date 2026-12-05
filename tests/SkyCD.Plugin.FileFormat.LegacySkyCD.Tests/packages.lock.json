@@ -832,10 +832,17 @@
           "SkyCD.SDK": "[3.0.0-alpha.19, 3.0.0-alpha.19]"
         }
       },
+      "skycd.plugin.filter.aicontent.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "SkyCD.SDK": "[3.0.0-alpha.19, 3.0.0-alpha.19]"
+        }
+      },
       "skycd.plugin.host": {
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )",
+          "SkyCD.Plugin.Filter.AiContent.Contracts": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.19, 3.0.0-alpha.19]"
         }
       },

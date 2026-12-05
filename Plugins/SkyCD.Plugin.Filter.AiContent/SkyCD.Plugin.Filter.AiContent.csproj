@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>disable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <Company>SkyCD</Company>
+        <Authors>SkyCD</Authors>
+        <AssemblyTitle>AI Content Filter</AssemblyTitle>
+        <Description>Excludes files by content with a user prompt evaluated by the installed AI backend while adding or scanning.</Description>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]" />
+    </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../src/SkyCD.UI/SkyCD.UI.csproj" />
+        <ProjectReference Include="../SkyCD.Plugin.Filter.AiContent.Contracts/SkyCD.Plugin.Filter.AiContent.Contracts.csproj" />
+    </ItemGroup>
+    <ItemGroup>
+        <PackageReference Include="Avalonia" Version="12.1.6" />
+        <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+        <PackageReference Include="YamlDotNet" Version="18.1.0" />
+    </ItemGroup>
+</Project>
