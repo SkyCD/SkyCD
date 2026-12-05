@@ -34,6 +34,14 @@ $properties = @(
     "-p:SkyCdStandalonePluginProject=$pluginPath"
     "-p:SkyCDHostRoot=$hostRoot"
 )
+# A plugin that owns a plugin-to-plugin contracts package keeps it beside the plugin project as
+# <PluginId>.Contracts. Substitute the unpublished contracts package with that project so the host
+# and both plugins bind one source copy through the shared host assembly list.
+$contractsProject = Join-Path (Split-Path (Split-Path $pluginPath -Parent) -Parent) "$pluginId.Contracts/$pluginId.Contracts.csproj"
+if (Test-Path -LiteralPath $contractsProject) {
+    $properties += "-p:SkyCdStandaloneContractsId=$pluginId.Contracts"
+    $properties += "-p:SkyCdStandaloneContractsProject=$contractsProject"
+}
 $testProjects = [ordered]@{
     'SkyCD.Plugin.Host.Tests' = $hostFilters[$pluginId]
 }

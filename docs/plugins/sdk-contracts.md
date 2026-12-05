@@ -211,6 +211,11 @@ Run the tests with `dotnet test` from the plugin repository. The package provide
 assembly metadata checks, a recording host command API, temporary workspaces, and an in-memory
 media source. The Web Browser repository uses it to test URL handling and command notifications.
 
+A plugin that owns a plugin-to-plugin contracts package keeps it beside the plugin project as
+`<PluginId>.Contracts`. `test-standalone-plugin.ps1` substitutes that sibling project for the
+still-unpublished contracts package during host integration runs, so provider and consumer bind
+one source copy through the shared host assembly list before the first release.
+
 ## Navigation into contributed pages (SDK 3.0, #1105, #1340)
 
 `IOptionsNavigationConsumer` lets a plugin ask the host to open one of its configuration pages, for
