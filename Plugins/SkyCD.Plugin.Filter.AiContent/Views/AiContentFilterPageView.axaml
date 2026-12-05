@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
+             xmlns:l="clr-namespace:SkyCD.Plugin.Filter.AiContent.Localization"
+             xmlns:vm="clr-namespace:SkyCD.Plugin.Filter.AiContent.ViewModels"
+             x:Class="SkyCD.Plugin.Filter.AiContent.Views.AiContentFilterPageView"
+             x:DataType="vm:AiContentFilterPageViewModel">
+    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="{DynamicResource SkySpaceSm}">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
+            <TextBlock Text="{i18n:Translate {x:Static l:AiContentFilterKeys.BackendLabel}}"
+                       VerticalAlignment="Center" />
+            <ComboBox Grid.Column="1"
+                      ItemsSource="{Binding Targets}"
+                      SelectedItem="{Binding SelectedTarget}"
+                      HorizontalAlignment="Stretch"
+                      AutomationProperties.Name="{i18n:Translate {x:Static l:AiContentFilterKeys.BackendLabel}}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:AiContentFilterTargetChoice">
+                        <TextBlock Text="{Binding DisplayName}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+        </Grid>
+        <TextBox Grid.Row="1"
+                 x:Name="PromptBox"
+                 Text="{Binding Prompt, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                 PlaceholderText="{i18n:Translate {x:Static l:AiContentFilterKeys.PromptWatermark}}"
+                 AcceptsReturn="True"
+                 TextWrapping="Wrap"
+                 HorizontalAlignment="Stretch"
+                 VerticalAlignment="Stretch"
+                 AutomationProperties.Name="{i18n:Translate {x:Static l:AiContentFilterKeys.PageTitle}}" />
+        <TextBlock Grid.Row="2"
+                   Classes="caption"
+                   Text="{Binding StatusMessage}"
+                   TextWrapping="Wrap" />
+    </Grid>
+</UserControl>

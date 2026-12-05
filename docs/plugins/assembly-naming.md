@@ -21,6 +21,7 @@ Format roles — what the plugin does with files:
 | --- | --- |
 | `FileFormat` | A format the user opens through File > Open or writes through File > Save As, implemented as `IFileFormatPluginCapability` (read or write support is enough), including content-aware, folder-aware and index work-item companions that belong to the same reader. |
 | `Metadata` | Data collected by inspecting files or media while a path is scanned: `IMediaMetadataCapability`, `ILocalMediaMetadataCapability`, `IMediaTargetMetadataCapability` (facts about any catalog medium), and entry listings contributed through `IIndexWorkItemProvider` (archives, disk images, containers) that become subentries of generated catalog entries. |
+| `Filter` | Content-based exclusion applied while files are added or scanned, implemented as `IAiContentFilterCapability` from the plugin-owned `SkyCD.Plugin.Filter.*.Contracts` package. The prompt editor the plugin contributes through `IPluginConfigurationCapability` belongs to the same purpose. |
 | `Preview` | Implements `IMediaPreviewCapability` or `ILocalMediaPreviewCapability` as the assembly's own purpose. |
 | `Config` | Implements `IPluginConfigurationCapability` as the assembly's own purpose. |
 
@@ -47,8 +48,13 @@ One assembly may implement several capabilities. The name carries the most speci
 fixed precedence so the decision is not case-by-case:
 
 ```
-FileFormat > Metadata > Preview > Config > Feature
+FileFormat > Metadata > Filter > Preview > Config > Feature
 ```
+
+A filter plugin that also contributes a configuration surface stays `Filter`: the prompt editor
+is part of the filtering purpose, just as an archive indexer's output stays `Metadata`.
+Both filter evaluation and its configuration page are scan-pipeline roles, so `Filter`
+outranks the presentation roles (`Preview`, `Config`, `Feature`).
 
 A feature plugin that also contributes a configuration surface stays `Feature`. Archive and
 disk-image indexers are `Metadata`: their output is the entry listing collected while scanning a

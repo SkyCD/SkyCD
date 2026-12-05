@@ -1505,6 +1505,7 @@
           "Duende.IdentityModel": "[8.1.0, )",
           "NuGet.Packaging": "[8.0.0, )",
           "SkyCD.Couchbase": "[1.0.0, )",
+          "SkyCD.Plugin.Filter.AiContent.Contracts": "[1.0.0, )",
           "SkyCD.Plugin.Runtime": "[1.0.0, )",
           "System.Security.Cryptography.Pkcs": "[10.0.15, )",
           "System.Security.Cryptography.ProtectedData": "[11.0.0, )",
@@ -1579,10 +1580,17 @@
           "SkyCD.UI": "[1.0.0, )"
         }
       },
+      "skycd.plugin.filter.aicontent.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "SkyCD.SDK": "[3.0.0-alpha.20, 3.0.0-alpha.20]"
+        }
+      },
       "skycd.plugin.host": {
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )",
+          "SkyCD.Plugin.Filter.AiContent.Contracts": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.20, 3.0.0-alpha.20]"
         }
       },
@@ -1626,6 +1634,7 @@
           "SkyCD.Couchbase": "[1.0.0, )",
           "SkyCD.Documents": "[1.0.0, )",
           "SkyCD.Formatting": "[1.0.0, )",
+          "SkyCD.Plugin.Filter.AiContent.Contracts": "[1.0.0, )",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.Plugin.Runtime": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.20, 3.0.0-alpha.20]",

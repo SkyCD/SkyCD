@@ -14,6 +14,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.FileFormats;
 using SkyCD.Plugin.Host.Catalog;
+using SkyCD.Plugin.Host.Filtering;
 using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Host.Menu;
@@ -166,6 +167,7 @@ public partial class MainWindow
                     ServiceProvider.Resolve<IndexWorkItemSequence>());
                 newCatalog.RefreshDescriptionServices(ServiceProvider.Resolve<DescriptionExtensionManager>(),
                     ServiceProvider.Resolve<OnlineMetadataExtensionManager>());
+                newCatalog.RefreshContentFilterServices(ServiceProvider.Resolve<ContentFilterExtensionManager>());
                 newCatalog.ApplySessionState(vm.CurrentViewMode, vm.CurrentSortMode, vm.IsStatusBarVisible, vm.IsSortDescending);
                 newCatalog.ApplyDetailsColumnSettings(vm.GetDetailsColumnSettings());
             }
