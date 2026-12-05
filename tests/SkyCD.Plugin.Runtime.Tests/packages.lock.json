@@ -18,6 +18,12 @@
           "Microsoft.TestPlatform.TestHost": "18.11.0"
         }
       },
+      "SkyCD.Plugin.Feature.Translation.Contracts": {
+        "type": "Direct",
+        "requested": "[0.2.0, 0.2.0]",
+        "resolved": "0.2.0",
+        "contentHash": "pijZvVV86Otv4LCLVdv/bKq4gSgipKZRWSIbID0E2MHOL8YtE/jkEi541wuA3tMDz5DmZgY1Gj8+jPOx7lFs+w=="
+      },
       "SkyCD.SDK": {
         "type": "Direct",
         "requested": "[3.0.0-alpha.19, 3.0.0-alpha.19]",
@@ -943,6 +949,7 @@
           "SkyCD.Couchbase": "[1.0.0, )",
           "SkyCD.Documents": "[1.0.0, )",
           "SkyCD.Logging": "[1.0.0, )",
+          "SkyCD.Plugin.Feature.Translation.Contracts": "[0.2.0, 0.2.0]",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.19, 3.0.0-alpha.19]",
           "System.Reflection.MetadataLoadContext": "[10.0.15, )"

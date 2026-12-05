@@ -55,6 +55,12 @@
         "resolved": "7.6.0",
         "contentHash": "Ka3LakuFhLhhZ3JcGr4srWpDnYu6FIQnyR7jsKR6YeZnHqnq6jicrXcMa2jDFbK9X/kwkvsrx1wgMC7nJPhpUQ=="
       },
+      "SkyCD.Plugin.Feature.Translation.Contracts": {
+        "type": "Direct",
+        "requested": "[0.2.0, 0.2.0]",
+        "resolved": "0.2.0",
+        "contentHash": "pijZvVV86Otv4LCLVdv/bKq4gSgipKZRWSIbID0E2MHOL8YtE/jkEi541wuA3tMDz5DmZgY1Gj8+jPOx7lFs+w=="
+      },
       "SkyCD.SDK": {
         "type": "Direct",
         "requested": "[3.0.0-alpha.19, 3.0.0-alpha.19]",
@@ -571,12 +577,6 @@
         "type": "Project",
         "dependencies": {
           "Humanizer.Core": "[3.0.10, )"
-        }
-      },
-      "skycd.translation.contracts": {
-        "type": "Project",
-        "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.19, 3.0.0-alpha.19]"
         }
       },
       "skycd.ui": {
