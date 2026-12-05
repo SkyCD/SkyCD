@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using System.Text.Json;
 
-namespace SkyCD.Plugin.Metadata.MediaLookup.Parsing;
+namespace SkyCD.Plugin.OnlineMetadata.Parsing;
 
 internal static class LookupJson
 {

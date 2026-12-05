@@ -99,6 +99,33 @@ internal sealed class ConfiguredPluginInstaller(
     public Task<PluginInstallResult> UninstallAsync(string pluginId, CancellationToken cancellationToken = default) =>
         ResolveOwner(pluginId).UninstallAsync(pluginId, cancellationToken);
 
+    /// <summary>Every folder assembly discovery scans, including the legacy marketplace root.</summary>
+    internal IReadOnlyList<string> GetPluginRoots()
+    {
+        var folders = GetConfiguredFolders();
+        var paths = folders.Length == 0 ? [GetConfiguredPath(folders)] : folders;
+        return paths.Append(legacy.Layout.PluginRoot)
+            .Select(static path => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)))
+            .Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
+            .ToArray();
+    }
+
+    /// <summary>Deletes a folder that has no catalog receipt through the installer that owns the plugin root.</summary>
+    internal async Task<PluginInstallResult> UninstallExternalFolderAsync(string pluginId, string folder,
+        CancellationToken cancellationToken = default)
+    {
+        var owner = GetSearchInstallers(GetConfiguredFolders()).FirstOrDefault(installer =>
+            installer.Layout.IsDirectChildOfPluginRoot(folder));
+        if (owner is null)
+        {
+            return PluginInstallResult.Failure(PluginInstallFailureReason.UnsafeInstallPath,
+                "The plugin folder is outside the configured plugin folders.",
+                PluginInstallState.NotInstalled(pluginId));
+        }
+
+        return await owner.UninstallExternalFolderAsync(pluginId, folder, cancellationToken).ConfigureAwait(false);
+    }
+
     private PluginInstallService ResolveOwner(string pluginId) =>
         GetSearchInstallers(GetConfiguredFolders()).FirstOrDefault(installer =>
             installer.GetInstallState(pluginId).Status != PluginInstallOperationStatus.NotInstalled) ?? legacy;

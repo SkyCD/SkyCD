@@ -4,16 +4,21 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Plugin.Metadata.MediaLookup.Parsing;
-using SkyCD.Plugin.Metadata.MediaLookup.Sources;
+using SkyCD.Plugin.Metadata.OpenLibrary.Configuration;
+using SkyCD.Plugin.Metadata.OpenLibrary.Views;
 using SkyCD.Plugin.OnlineMetadata.Models;
+using SkyCD.Plugin.OnlineMetadata.Parsing;
 using SkyCD.Plugin.OnlineMetadata.Sources;
+using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Localization;
 
-namespace SkyCD.Plugin.Metadata.MediaLookup;
+namespace SkyCD.Plugin.Metadata.OpenLibrary;
 
-public sealed class OpenLibraryMetadataPlugin : IOnlineMetadataSourceCapability
+public sealed class OpenLibraryMetadataPlugin : IOnlineMetadataSourceCapability, IPluginConfigurationCapability,
+    ILocalizationPluginCapability
 {
+    private const string Id = "openlibrary";
     private static readonly IWebFetcher DefaultFetcher = new RateLimitedWebFetcher(new HttpWebFetcher());
     private readonly IWebFetcher fetcher;
 
@@ -21,9 +26,35 @@ public sealed class OpenLibraryMetadataPlugin : IOnlineMetadataSourceCapability
 
     internal OpenLibraryMetadataPlugin(IWebFetcher fetcher) => this.fetcher = fetcher;
 
-    public string SourceId => "openlibrary";
+    public string SourceId => Id;
     public string DisplayName => "Open Library";
     public IReadOnlyList<string> KnownHosts => ["openlibrary.org"];
+    public IReadOnlyList<PluginConfigurationDescriptor> Configurations => [new(Id, DisplayName)];
+
+    public IReadOnlyDictionary<string, string> GetTranslations() => OpenLibrarySettingsText.Catalogs;
+
+    public Task<PluginConfigurationPage> CreatePageAsync(PluginConfigurationRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!string.Equals(request.ConfigurationId, Id, StringComparison.Ordinal))
+        {
+            throw new ArgumentException("Unknown Open Library configuration page.", nameof(request));
+        }
+
+        return Task.FromResult(new PluginConfigurationPage(
+            () => new OpenLibrarySettingsView(),
+            token =>
+            {
+                token.ThrowIfCancellationRequested();
+                return Task.FromResult(new PluginConfigurationResult
+                {
+                    Success = true,
+                    Settings = request.CurrentSettings
+                });
+            }));
+    }
 
     public async Task<OnlineMetadataResult> FetchAsync(OnlineMetadataRequest request, CancellationToken cancellationToken)
     {

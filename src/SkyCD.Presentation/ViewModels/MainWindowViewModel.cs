@@ -2039,7 +2039,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 if (!Equals(connectedValue, false))
                 {
                     document.Properties[SkyCD.Presentation.Accounts.CatalogAccountReader.ConnectedKey] = false;
-                    PersistAccountDocument(document);
+                    PersistCatalogDocument(document);
                     changed = true;
                 }
 
@@ -2050,7 +2050,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             var rebuilt = SkyCD.Presentation.Accounts.AccountCatalogBuilder.BuildDocuments(plan, document.ParentId);
             foreach (var rebuiltDocument in rebuilt)
             {
-                PersistAccountDocument(rebuiltDocument);
+                PersistCatalogDocument(rebuiltDocument);
             }
 
             changed = true;
@@ -2084,13 +2084,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         document.Properties[SkyCD.Presentation.Accounts.CatalogAccountReader.ConnectedKey] = false;
-        PersistAccountDocument(document);
+        PersistCatalogDocument(document);
         RefreshTreeNodes();
         RefreshBrowserItemsForSelection();
         MarkCatalogEdited(isUndoRecorded: false);
     }
 
-    private void PersistAccountDocument(CatalogDocument document)
+    private void PersistCatalogDocument(CatalogDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
         if (catalogRepository is not null)
@@ -4991,6 +4991,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RenameItemCommand.NotifyCanExecuteChanged();
         CopyCommand.NotifyCanExecuteChanged();
         OpenPropertiesCommand.NotifyCanExecuteChanged();
+        OpenFromOriginalLocationCommand.NotifyCanExecuteChanged();
         ExpandSelectionCommand.NotifyCanExecuteChanged();
         CollapseSelectionCommand.NotifyCanExecuteChanged();
         NavigateToFolderCommand.NotifyCanExecuteChanged();
@@ -5124,6 +5125,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         DeleteItemCommand.NotifyCanExecuteChanged();
         RenameItemCommand.NotifyCanExecuteChanged();
         OpenPropertiesCommand.NotifyCanExecuteChanged();
+        OpenFromOriginalLocationCommand.NotifyCanExecuteChanged();
         CopyCommand.NotifyCanExecuteChanged();
         CutCommand.NotifyCanExecuteChanged();
         ExpandSelectionCommand.NotifyCanExecuteChanged();
@@ -5165,6 +5167,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             DeleteItemCommand.NotifyCanExecuteChanged();
             RenameItemCommand.NotifyCanExecuteChanged();
             OpenPropertiesCommand.NotifyCanExecuteChanged();
+            OpenFromOriginalLocationCommand.NotifyCanExecuteChanged();
             CopyCommand.NotifyCanExecuteChanged();
             CutCommand.NotifyCanExecuteChanged();
             ExpandSelectionCommand.NotifyCanExecuteChanged();
@@ -5885,6 +5888,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             ..BuildCapturePauseMenu(SelectedBrowserItem?.Id),
             ..BuildInternetSourceMenu(SelectedBrowserItem?.Id),
             Separator(),
+            BuildOpenFromOriginalLocationMenuItem(),
+            Separator(),
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Add), HotKey = "F2", InputGesture = "F2", Command = AddItemCommand },
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Rename), Command = RenameItemCommand, CommandParameter = "list" },
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Delete), InputGesture = "Delete", Command = DeleteItemCommand, CommandParameter = "list" },
@@ -6127,6 +6132,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Refresh), Command = RefreshCommand },
             ..BuildCapturePauseMenu(SelectedTreeNode?.Key),
             ..BuildInternetSourceMenu(SelectedTreeNode?.Key),
+            Separator(),
+            BuildOpenFromOriginalLocationMenuItem(),
             Separator(),
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Add), HotKey = "F2", InputGesture = "F2", Command = AddItemCommand },
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Rename), Command = RenameItemCommand, CommandParameter = "tree" },

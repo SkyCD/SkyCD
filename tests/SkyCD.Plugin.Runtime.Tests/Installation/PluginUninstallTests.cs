@@ -121,6 +121,78 @@ public sealed class PluginUninstallTests : IDisposable
     }
 
     [Fact]
+    public async Task UninstallExternalFolder_DeletesFolderWithoutReceipt()
+    {
+        var folder = Path.Combine(PluginRoot, "abeMeda");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "AbeMeda.dll"), "manual");
+        var neighbour = Directory.CreateDirectory(Path.Combine(PluginRoot, ForeignPluginId)).FullName;
+        File.WriteAllText(Path.Combine(neighbour, "Foreign.dll"), "other");
+
+        var result = await CreateService().UninstallExternalFolderAsync(PluginId, folder);
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.False(Directory.Exists(folder));
+        Assert.True(File.Exists(Path.Combine(neighbour, "Foreign.dll")));
+    }
+
+    [Fact]
+    public async Task UninstallExternalFolder_MissingFolderCountsAsNotInstalled()
+    {
+        var result = await CreateService().UninstallExternalFolderAsync(PluginId,
+            Path.Combine(PluginRoot, "abeMeda"));
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.Equal(PluginInstallOperationStatus.NotInstalled, result.Status);
+    }
+
+    [Fact]
+    public async Task UninstallExternalFolder_RefusesNestedAndOutsideFolders()
+    {
+        var nested = Path.Combine(PluginRoot, "vendor", "abeMeda");
+        Directory.CreateDirectory(nested);
+        File.WriteAllText(Path.Combine(nested, "AbeMeda.dll"), "manual");
+        var outside = Directory.CreateDirectory(Path.Combine(root, "outside")).FullName;
+        File.WriteAllText(Path.Combine(outside, "keep.txt"), "keep");
+
+        var nestedResult = await CreateService().UninstallExternalFolderAsync(PluginId, nested);
+        var outsideResult = await CreateService().UninstallExternalFolderAsync(PluginId, outside);
+
+        Assert.False(nestedResult.IsSuccess);
+        Assert.Equal(PluginInstallFailureReason.UnsafeInstallPath, nestedResult.FailureReason);
+        Assert.True(File.Exists(Path.Combine(nested, "AbeMeda.dll")));
+        Assert.False(outsideResult.IsSuccess);
+        Assert.Equal(PluginInstallFailureReason.UnsafeInstallPath, outsideResult.FailureReason);
+        Assert.True(File.Exists(Path.Combine(outside, "keep.txt")));
+    }
+
+    [Fact]
+    public async Task UninstallExternalFolder_RefusesFolderWithReceipt()
+    {
+        CreateCatalogInstall();
+
+        var result = await CreateService().UninstallExternalFolderAsync(PluginId, InstallFolder);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(PluginInstallFailureReason.NotCatalogOwned, result.FailureReason);
+        Assert.True(File.Exists(Path.Combine(InstallFolder, "Demo.dll")));
+    }
+
+    [Fact]
+    public async Task UninstallExternalFolder_RefusesUnsafePluginId()
+    {
+        var folder = Path.Combine(PluginRoot, "abeMeda");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "AbeMeda.dll"), "manual");
+
+        var result = await CreateService().UninstallExternalFolderAsync("../escape", folder);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(PluginInstallFailureReason.InvalidPluginId, result.FailureReason);
+        Assert.True(Directory.Exists(folder));
+    }
+
+    [Fact]
     public async Task Uninstall_RefusesUnreadableReceipt_AndKeepsFiles()
     {
         Directory.CreateDirectory(InstallFolder);

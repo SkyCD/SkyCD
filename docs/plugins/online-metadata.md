@@ -21,7 +21,11 @@ every source can be installed, disabled, replaced and versioned on its own.
 `OnlineMetadataExtensionManager` (host) aggregates enabled sources and resolves their
 prerequisites. Plugins can declare `SkyCD.Metadata.Priority` (integer, default zero)
 and `SkyCD.OnlineMetadata.Requires` (a source ID) with assembly metadata. Higher priority
-runs first, with request order breaking ties. The manager merges facts with
+runs first, with request order breaking ties. A plugin can also declare
+`SkyCD.Plugin.Replaces` with the ID of a plugin it splits or supersedes. The host suppresses
+the replaced plugin only when installed replacements serve every online metadata source it
+provided, carries the saved enabled state over to each replacement that has no explicit
+choice, and hides the replaced plugin from Options while the replacement stays installed. The manager merges facts with
 first-source-wins precedence, isolates
 each lookup with a per-source timeout, and records per-source outcomes for provenance. A
 source that fails or times out contributes no facts and never blocks the others. Discovery
@@ -51,18 +55,30 @@ News Network require a catalog property containing the respective provider ID
 (`AniDbId` or `AnimeNewsNetworkId`). IMDb requires a resolved ID. An unresolved episode
 skips Wikipedia title lookup.
 
-The Music and Book Lookup plugin uses current cataloged file metadata. MusicBrainz
-looks up a recording ID when the extractor supplies one and otherwise requires a
-unique exact title and artist match. Open Library looks up a checksum-valid ISBN
-or requires a unique exact title and author match. Only the necessary public lookup
-terms are sent. The source file can be disconnected once its metadata is cached.
+Two independent plugins use current cataloged file metadata and replace the earlier
+combined Music and Book Lookup plugin. Each has an Options page that explains the media it
+applies to, the identifying metadata it needs, the network request it makes and the plugin
+it depends on.
+
+- **MusicBrainz** (`skycd.metadata-musicbrainz`) applies to audio files. It requires the
+  Audio metadata plugin and stays disabled while that plugin is missing or disabled, so it
+  runs after the audio scan has captured recording metadata. It looks up a captured
+  recording ID, or otherwise requires a unique exact title and artist match.
+- **Open Library** (`skycd.metadata-openlibrary`) applies to ebooks and comics. It requires
+  the EBook and EComic metadata plugins and stays disabled while either is missing or
+  disabled, so it runs after those scans have captured book or comic metadata. It looks up
+  a checksum-valid ISBN from the EBook scan, or requires a unique exact title and author
+  match. A comic uses the series or title and its writer.
+
+Only the necessary public lookup terms are sent. Both plugins are rate-limited to one
+request per second. The source file can be disconnected once its metadata is cached.
 
 ## Source plugins
 
 | Plugin | Source id | Hosts | Facts |
 | --- | --- | --- | --- |
-| `SkyCD.Plugin.Metadata.MediaLookup` | `musicbrainz` | `musicbrainz.org` | Track title, artist, recording ID |
-| `SkyCD.Plugin.Metadata.MediaLookup` | `openlibrary` | `openlibrary.org` | Book title, authors, matched ISBN |
+| `SkyCD.Plugin.Metadata.MusicBrainz` | `musicbrainz` | `musicbrainz.org` | Track title, artist, recording ID |
+| `SkyCD.Plugin.Metadata.OpenLibrary` | `openlibrary` | `openlibrary.org` | Book or comic title, authors, matched ISBN |
 | `SkyCD.Plugin.Metadata.OpenSubtitles` | `opensubtitles` | `opensubtitles.com` | Release-hash identity with IMDb title and optional series ID |
 | `SkyCD.Plugin.Metadata.Wikipedia` | `wikipedia` | `wikipedia.org` | JSON REST summary or action-API extract: title, plot, image, description-as-genre |
 | `SkyCD.Plugin.Metadata.Imdb` | `imdb` | `imdb.com` | JSON-LD/Open Graph: title, genre, year, runtime, director, cast, rating, original title |
