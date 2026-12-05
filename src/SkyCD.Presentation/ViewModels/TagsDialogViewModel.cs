@@ -231,7 +231,8 @@ public sealed partial class TagsDialogViewModel : ObservableObject
         var tagId = SelectedTag.TagId;
         var tagName = SelectedTag.Name;
         var affected = CollectAffected(tagService, tagId);
-        if (deleteConfirmation is not null && !await ConfirmDeleteAsync(tagName, affected.Count).ConfigureAwait(false))
+        // No ConfigureAwait(false): the deletion below touches UI-bound state and must resume on the caller's context.
+        if (deleteConfirmation is not null && !await ConfirmDeleteAsync(tagName, affected.Count))
         {
             return;
         }

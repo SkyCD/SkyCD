@@ -60,7 +60,7 @@ public partial class OptionsDialogViewModel
     private async Task RemoveRequiredFieldRuleAsync(RequiredFieldRuleRow row)
     {
         if (!await ConfirmRemoveAsync(LocalizationService.Current.Format(
-                TextKeys.RemoveRequiredFieldRuleConfirm, row.FileType)).ConfigureAwait(false))
+                TextKeys.RemoveRequiredFieldRuleConfirm, row.FileType)))
         {
             return;
         }

@@ -171,7 +171,8 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
             return;
         }
 
-        if (dialogApi is not null && !await ConfirmDeleteAsync(selected).ConfigureAwait(false))
+        // No ConfigureAwait(false): the deletion below touches UI-bound state and must resume on the caller's context.
+        if (dialogApi is not null && !await ConfirmDeleteAsync(selected))
         {
             return;
         }

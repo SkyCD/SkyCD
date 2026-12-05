@@ -118,10 +118,10 @@ public sealed partial class ToolbarCustomizationViewModel : ObservableObject
             return;
         }
 
+        // No ConfigureAwait(false): the removal below touches UI-bound state and must resume on the caller's context.
         if (deleteConfirmation is not null && !await deleteConfirmation(
                 LocalizationService.Current.Get(UiKeys.Remove),
-                LocalizationService.Current.Format(TextKeys.RemoveToolbarEntryConfirm, entry.Label))
-            .ConfigureAwait(false))
+                LocalizationService.Current.Format(TextKeys.RemoveToolbarEntryConfirm, entry.Label)))
         {
             return;
         }

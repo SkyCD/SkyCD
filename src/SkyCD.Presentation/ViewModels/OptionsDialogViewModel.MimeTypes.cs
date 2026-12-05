@@ -126,7 +126,7 @@ public partial class OptionsDialogViewModel
     {
         if ((row ?? SelectedMimeType) is not { } selected) return;
         if (!await ConfirmRemoveAsync(LocalizationService.Current.Format(
-                TextKeys.RemoveMimeMappingConfirm, selected.MimeType)).ConfigureAwait(false))
+                TextKeys.RemoveMimeMappingConfirm, selected.MimeType)))
         {
             return;
         }

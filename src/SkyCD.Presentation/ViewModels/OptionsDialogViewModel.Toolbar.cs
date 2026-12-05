@@ -42,6 +42,10 @@ public partial class OptionsDialogViewModel
         }
     }
 
+    /// <summary>
+    /// Asks the shared Yes/No remove confirmation. Callers must await the result without
+    /// ConfigureAwait(false): the removal below touches UI-bound state and must resume on the caller's context.
+    /// </summary>
     private Task<bool> ConfirmRemoveAsync(string question) =>
         deleteConfirmation is null
             ? Task.FromResult(true)

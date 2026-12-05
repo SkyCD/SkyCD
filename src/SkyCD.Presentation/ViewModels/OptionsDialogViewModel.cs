@@ -113,7 +113,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         }
 
         if (!await ConfirmRemoveAsync(LocalizationService.Current.Format(
-                TextKeys.RemoveCustomPropertyConfirm, candidate.Name)).ConfigureAwait(false))
+                TextKeys.RemoveCustomPropertyConfirm, candidate.Name)))
         {
             return;
         }
@@ -378,7 +378,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         }
 
         if (!await ConfirmRemoveAsync(LocalizationService.Current.Format(
-                TextKeys.RemoveStatusVariantConfirm, candidate.Name)).ConfigureAwait(false))
+                TextKeys.RemoveStatusVariantConfirm, candidate.Name)))
         {
             return;
         }

@@ -3095,7 +3095,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private async Task DeleteItemAsync(object? parameter = null)
     {
         var targetPane = ResolveTargetPane(parameter);
-        if (deleteConfirmation is not null && !await ConfirmDeleteAsync(targetPane).ConfigureAwait(false))
+        // No ConfigureAwait(false): the deletion below touches UI-bound state and must resume on the caller's context.
+        if (deleteConfirmation is not null && !await ConfirmDeleteAsync(targetPane))
         {
             return;
         }

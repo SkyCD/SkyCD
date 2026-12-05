@@ -102,7 +102,7 @@ public partial class OptionsDialogViewModel
         }
 
         if (!await ConfirmRemoveAsync(LocalizationService.Current.Format(
-                TextKeys.RemoveAiScanExclusionConfirm, candidate.MimeType)).ConfigureAwait(false))
+                TextKeys.RemoveAiScanExclusionConfirm, candidate.MimeType)))
         {
             return;
         }

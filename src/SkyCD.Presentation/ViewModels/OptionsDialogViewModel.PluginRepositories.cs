@@ -77,7 +77,7 @@ public partial class OptionsDialogViewModel
         }
 
         if (!await ConfirmRemoveAsync(LocalizationService.Current.Format(
-                TextKeys.RemovePluginRepositoryConfirm, candidate.Url)).ConfigureAwait(false))
+                TextKeys.RemovePluginRepositoryConfirm, candidate.Url)))
         {
             return;
         }
