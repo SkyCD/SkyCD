@@ -16,6 +16,7 @@ using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Logging;
 using SkyCD.SDK.Capabilities.Logging;
+using SkyCD.SDK.Capabilities.Provisioning;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Repositories;
 
@@ -161,36 +162,35 @@ public sealed class PluginManager(
     }
 
     /// <summary>
-    /// Hands each enabled consumer the capability published by another enabled plugin. The host knows only
-    /// the SDK provisioning hook and the requested contract type, so a second provider of the same contract
-    /// participates without host changes.
+    /// Hands each enabled consumer the capabilities of the provider its contract names. The host knows only
+    /// the SDK provisioning hook and the provider id, so the NuGet link alone decides the provider.
     /// </summary>
     private void InitializeRequiredPluginCapabilities()
     {
         var enabled = plugins.ToArray();
         foreach (var consumerPlugin in enabled)
         {
-            foreach (var capability in consumerPlugin.Capabilities)
+            foreach (var consumer in consumerPlugin.Capabilities.OfType<IRequiredPluginCapabilityConsumer>())
             {
-                foreach (var capabilityType in RequiredPluginCapabilities.GetRequirementTypes([capability]))
+                var provider = enabled.FirstOrDefault(plugin =>
+                    !string.Equals(plugin.Id, consumerPlugin.Id, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(plugin.Id, consumer.ProviderId, StringComparison.OrdinalIgnoreCase));
+                try
                 {
-                    var provider = RequiredPluginCapabilities.SelectProvider(consumerPlugin, capabilityType, enabled);
-                    try
+                    consumer.InitializeRequiredProvider(
+                        provider is null ? null : RequiredPluginCapabilities.CreateProviderView(provider));
+                    if (provider is null)
                     {
-                        RequiredPluginCapabilities.Initialize(capability, capabilityType, provider);
-                        if (provider is null)
-                        {
-                            logger.LogWarning(
-                                "Plugin {PluginId} requires {Capability} but no enabled plugin publishes it.",
-                                consumerPlugin.Id, capabilityType.FullName);
-                        }
+                        logger.LogWarning(
+                            "Plugin {PluginId} requires provider plugin {ProviderId} but it is not enabled.",
+                            consumerPlugin.Id, consumer.ProviderId);
                     }
-                    catch (Exception exception)
-                    {
-                        logger.LogWarning(exception,
-                            "Plugin {PluginId} did not accept the provided {Capability}.",
-                            consumerPlugin.Id, capabilityType.FullName);
-                    }
+                }
+                catch (Exception exception)
+                {
+                    logger.LogWarning(exception,
+                        "Plugin {PluginId} did not accept the capabilities of provider plugin {ProviderId}.",
+                        consumerPlugin.Id, consumer.ProviderId);
                 }
             }
         }

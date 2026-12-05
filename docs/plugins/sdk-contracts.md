@@ -27,20 +27,24 @@ host service contracts implemented by the host, not by copied helper source.
 
 ## Plugin-to-plugin capability provisioning
 
-A plugin that builds on a capability published by another plugin implements
-`IRequiredPluginCapabilityConsumer<TCapability>` (`SkyCD.SDK.Capabilities.Provisioning`). The provider-owned
-contract stays in the providing plugin's contracts package; the host and the consumer see only the SDK hook
-and the closed generic argument.
+A plugin that builds on a capability published by another plugin adds a NuGet reference to that plugin's
+contracts package and implements `IRequiredPluginCapabilityConsumer`
+(`SkyCD.SDK.Capabilities.Provisioning`) on the capability that needs it. The consumer names the provider
+plugin through `ProviderId`; the provider's package contributes that id and the contract that resolves what
+the consumer needs from the capability set it is handed.
 
-- The host injects the selected provider into each enabled consumer instance on every discovery pass, so a
-  consumer never receives a container and never resolves services itself. Translation is the first consumer
-  through `ITranslationConsumer`.
-- `[assembly: RequiredPlugin("provider.id")]` still gates activation. Providers named by those ids are
-  preferred; among several providers the host picks the highest plugin version, then the ordinal plugin id.
-- A consumer without any enabled provider of `TCapability` is not activated. A provider enabled later is
-  picked up on the next discovery pass, and disabling or removing it deactivates the consumer on that pass.
-- A requirement chain that contains a cycle leaves every plugin in the cycle inactive. Options reports a
-  missing provider as an unavailable dependency and keeps the consumer disabled until one is enabled.
+- The host hands each enabled consumer the capabilities of the plugin its `ProviderId` names, as an
+  `IPluginCapabilityProvider`; the consumer asks it for the contract type it depends on. The host never
+  scans, ranks or falls back to another plugin, so the package graph alone decides the provider.
+  Translation is the first consumer through `ITranslationConsumer`.
+- The provider id counts as a plugin requirement, like `[assembly: RequiredPlugin("provider.id")]`: the
+  consumer is not activated while that plugin is missing, disabled or itself gated, and a provider enabled
+  later is picked up on the next discovery pass.
+- The hook accepts `null` for a context without a provider, so implementations must tolerate an absent
+  provider; a gated consumer stays inactive instead of being injected empty-handed, and the host logs the
+  unmet requirement.
+- A requirement chain that contains a cycle leaves every plugin in the cycle inactive. Options reports the
+  missing provider as an unavailable dependency and keeps the consumer disabled until it is enabled.
 
 ## Base Lifecycle
 - `IPlugin`

@@ -4,16 +4,17 @@ using SkyCD.SDK.Capabilities.Provisioning;
 
 namespace Tests.PluginProvisioningConsumer;
 
-public sealed class ProvisioningConsumerCapability : IPluginCapability,
-    IRequiredPluginCapabilityConsumer<IOwnershipProvider>
+public sealed class ProvisioningConsumerCapability : IPluginCapability, IRequiredPluginCapabilityConsumer
 {
     public IOwnershipProvider? Injected { get; private set; }
 
     public int Initializations { get; private set; }
 
-    public void InitializeRequiredCapability(IOwnershipProvider? capability)
+    public string ProviderId => "tests.runtime.provisioning-provider";
+
+    public void InitializeRequiredProvider(IPluginCapabilityProvider? provider)
     {
-        Injected = capability;
+        Injected = provider?.GetCapability<IOwnershipProvider>();
         Initializations++;
     }
 }

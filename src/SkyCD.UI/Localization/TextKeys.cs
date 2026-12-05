@@ -333,7 +333,6 @@ public static class TextKeys
     public const string PluginCatalogEmpty = "core.text.PluginCatalogEmpty";
     public const string PluginEnableAction = "core.text.PluginEnableAction";
     public const string PluginDependencyUnavailable = "core.text.PluginDependencyUnavailable";
-    public const string PluginCapabilityUnavailable = "core.text.PluginCapabilityUnavailable";
     public const string PluginEnableDependencies = "core.text.PluginEnableDependencies";
     public const string PluginDependencyInUse = "core.text.PluginDependencyInUse";
     public const string PluginDisableAction = "core.text.PluginDisableAction";

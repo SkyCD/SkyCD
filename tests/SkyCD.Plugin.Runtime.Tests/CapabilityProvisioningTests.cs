@@ -13,76 +13,57 @@ namespace SkyCD.Plugin.Runtime.Tests;
 public sealed class CapabilityProvisioningTests
 {
     [Fact]
-    public void SelectProvider_PrefersARequiredPluginOverAHigherVersion()
+    public void GetProviderIds_ReturnsEachProviderIdOnce()
     {
-        var consumer = Plugin("consumer", new ConsumerCapability(), requiredPlugins: ["provider.preferred"]);
-        var preferred = Plugin("provider.preferred", new ProviderCapability("preferred"), new Version(1, 0));
-        var newer = Plugin("provider.newer", new ProviderCapability("newer"), new Version(9, 0));
+        var ids = RequiredPluginCapabilities.GetProviderIds(
+        [
+            new ConsumerCapability("provider.b"),
+            new ConsumerCapability("provider.a"),
+            new ConsumerCapability("provider.b"),
+            new ProviderCapability("plain")
+        ]);
 
-        var selected = RequiredPluginCapabilities.SelectProvider(consumer, typeof(IProviderCapability),
-            [consumer, preferred, newer]);
-
-        Assert.Same(preferred.Capabilities.Single(), selected);
+        Assert.Equal(["provider.a", "provider.b"], ids);
     }
 
     [Fact]
-    public void SelectProvider_UsesTheHighestVersionThenTheOrdinalPluginId()
+    public void ProviderView_ResolvesTheCapabilityTheContractAsksFor()
     {
-        var consumer = Plugin("consumer", new ConsumerCapability());
-        var older = Plugin("provider.older", new ProviderCapability("older"), new Version(1, 0));
-        var newerB = Plugin("provider.b", new ProviderCapability("b"), new Version(2, 0));
-        var newerA = Plugin("provider.a", new ProviderCapability("a"), new Version(2, 0));
+        var provider = Plugin("provider", new ProviderCapability("provider"));
 
-        var selected = RequiredPluginCapabilities.SelectProvider(consumer, typeof(IProviderCapability),
-            [consumer, newerB, older, newerA]);
+        var view = RequiredPluginCapabilities.CreateProviderView(provider);
 
-        Assert.Same(newerA.Capabilities.Single(), selected);
+        Assert.Same(provider.Capabilities.Single(), view.GetCapability<IProviderCapability>());
+        Assert.Null(view.GetCapability<IOtherCapability>());
     }
 
     [Fact]
-    public void SelectProvider_ReturnsNullWithoutAnotherProvider()
+    public void InitializeRequiredProvider_DeliversTheNamedProvidersCapability()
     {
-        var consumer = Plugin("consumer", new SelfProvidingConsumerCapability());
+        var consumer = new ConsumerCapability("provider");
+        var provider = Plugin("provider", new ProviderCapability("provider"));
 
-        Assert.Null(RequiredPluginCapabilities.SelectProvider(consumer, typeof(IProviderCapability), [consumer]));
+        consumer.InitializeRequiredProvider(RequiredPluginCapabilities.CreateProviderView(provider));
+
+        Assert.Same(provider.Capabilities.Single(), consumer.Received);
+        Assert.Equal(1, consumer.Initializations);
     }
 
     [Fact]
-    public void Initialize_DeliversTheProviderAndAcceptsNull()
+    public void InitializeRequiredProvider_AcceptsAnAbsentProvider()
     {
-        var consumer = new ConsumerCapability();
-        var provider = new ProviderCapability("provider");
+        var consumer = new ConsumerCapability("provider");
 
-        RequiredPluginCapabilities.Initialize(consumer, typeof(IProviderCapability), provider);
-        Assert.Same(provider, consumer.Received);
+        consumer.InitializeRequiredProvider(null);
 
-        RequiredPluginCapabilities.Initialize(consumer, typeof(IProviderCapability), null);
         Assert.Null(consumer.Received);
-        Assert.Equal(2, consumer.Initializations);
-    }
-
-    [Fact]
-    public void Initialize_RejectsACapabilityThatDoesNotConsumeTheContract()
-    {
-        var provider = new ProviderCapability("provider");
-
-        Assert.Throws<ArgumentException>(() =>
-            RequiredPluginCapabilities.Initialize(provider, typeof(IProviderCapability), provider));
-    }
-
-    [Fact]
-    public void GetRequirementTypes_ReturnsEachContractOnce()
-    {
-        var types = RequiredPluginCapabilities.GetRequirementTypes(
-            [new ConsumerCapability(), new BothConsumerCapability(), new ProviderCapability("plain")]);
-
-        Assert.Equal([typeof(IProviderCapability)], types);
+        Assert.Equal(1, consumer.Initializations);
     }
 
     [Fact]
     public void Import_ActivatesAConsumerOnlyWithTheEnabledProvider()
     {
-        var consumer = Plugin("consumer", new ConsumerCapability());
+        var consumer = Plugin("consumer", new ConsumerCapability("provider"));
         var provider = Plugin("provider", new ProviderCapability("provider"));
 
         var enabled = Collection([consumer, provider], Descriptor(consumer), Descriptor(provider));
@@ -91,6 +72,27 @@ public sealed class CapabilityProvisioningTests
         var disabled = Collection([consumer, provider], Descriptor(consumer), Descriptor(provider, enabled: false));
         Assert.DoesNotContain(disabled, plugin => plugin.Id == "consumer");
         Assert.DoesNotContain(disabled, plugin => plugin.Id == "provider");
+    }
+
+    [Fact]
+    public void Import_DoesNotFallBackToAnotherPluginPublishingTheContract()
+    {
+        var consumer = Plugin("consumer", new ConsumerCapability("provider.mapped"));
+        var unrelated = Plugin("provider.unrelated", new ProviderCapability("unrelated"));
+
+        var collection = Collection([consumer, unrelated], Descriptor(consumer), Descriptor(unrelated));
+
+        Assert.DoesNotContain(collection, plugin => plugin.Id == "consumer");
+    }
+
+    [Fact]
+    public void Import_RefusesASelfProvidingConsumer()
+    {
+        var consumer = Plugin("self", new SelfProvidingConsumerCapability());
+
+        var collection = Collection([consumer], Descriptor(consumer));
+
+        Assert.Empty(collection);
     }
 
     [Fact]
@@ -105,21 +107,12 @@ public sealed class CapabilityProvisioningTests
     }
 
     [Fact]
-    public void Import_PicksOneProviderWhenTwoPublishTheContract()
+    public void ToDocument_KeepsAPluginWithAProviderRequirementDisabledByDefault()
     {
-        var consumer = Plugin("consumer", new ConsumerCapability());
-        var first = Plugin("provider.first", new ProviderCapability("first"), new Version(1, 0));
-        var second = Plugin("provider.second", new ProviderCapability("second"), new Version(2, 0));
+        var consumer = Plugin("consumer", new ConsumerCapability("provider"));
 
-        var collection = Collection([consumer, first, second],
-            Descriptor(consumer), Descriptor(first), Descriptor(second));
-
-        Assert.Contains(collection, plugin => plugin.Id == "consumer");
-        var selected = RequiredPluginCapabilities.SelectProvider(
-            collection.Single(plugin => plugin.Id == "consumer"),
-            typeof(IProviderCapability),
-            collection);
-        Assert.Same(second.Capabilities.Single(), selected);
+        Assert.Equal(["provider"], consumer.RequiredProviderIds);
+        Assert.False(consumer.ToDocument().IsEnabled);
     }
 
     private static DiscoveredPluginCollection Collection(IEnumerable<DiscoveredPlugin> plugins,
@@ -169,66 +162,58 @@ public sealed class CapabilityProvisioningTests
         public string Marker { get; }
     }
 
-    private sealed class ConsumerCapability : IPluginCapability,
-        IRequiredPluginCapabilityConsumer<IProviderCapability>
+    private sealed class ConsumerCapability : IPluginCapability, IRequiredPluginCapabilityConsumer
     {
-        internal ConsumerCapability()
-        {
-        }
+        internal ConsumerCapability(string providerId) => ProviderId = providerId;
+
+        public string ProviderId { get; }
 
         public IProviderCapability? Received { get; private set; }
 
         public int Initializations { get; private set; }
 
-        public void InitializeRequiredCapability(IProviderCapability? capability)
+        public void InitializeRequiredProvider(IPluginCapabilityProvider? provider)
         {
-            Received = capability;
+            Received = provider?.GetCapability<IProviderCapability>();
             Initializations++;
         }
     }
 
-    private sealed class BothConsumerCapability : IPluginCapability,
-        IRequiredPluginCapabilityConsumer<IProviderCapability>
-    {
-        internal BothConsumerCapability()
-        {
-        }
-
-        public void InitializeRequiredCapability(IProviderCapability? capability)
-        {
-        }
-    }
-
-    private sealed class SelfProvidingConsumerCapability : IProviderCapability,
-        IRequiredPluginCapabilityConsumer<IProviderCapability>
+    private sealed class SelfProvidingConsumerCapability : IProviderCapability, IRequiredPluginCapabilityConsumer
     {
         internal SelfProvidingConsumerCapability()
         {
         }
 
-        public void InitializeRequiredCapability(IProviderCapability? capability)
+        public string ProviderId => "self";
+
+        public void InitializeRequiredProvider(IPluginCapabilityProvider? provider)
         {
         }
     }
 
-    private sealed class FirstCapability : IProviderCapability, IRequiredPluginCapabilityConsumer<IOtherCapability>
+    private sealed class FirstCapability : IPluginCapability, IRequiredPluginCapabilityConsumer
     {
         internal FirstCapability()
         {
         }
 
-        public void InitializeRequiredCapability(IOtherCapability? capability)
+        public string ProviderId => "second";
+
+        public void InitializeRequiredProvider(IPluginCapabilityProvider? provider)
         {
         }
     }
 
-    private sealed class SecondCapability : IOtherCapability, IRequiredPluginCapabilityConsumer<IProviderCapability>
+    private sealed class SecondCapability : IPluginCapability, IRequiredPluginCapabilityConsumer
     {
         internal SecondCapability()
         {
         }
 
-        public void InitializeRequiredCapability(IProviderCapability? capability)
+        public string ProviderId => "first";
+
+        public void InitializeRequiredProvider(IPluginCapabilityProvider? provider)
         {
         }
     }

@@ -4,19 +4,20 @@ namespace SkyCD.Translation.Contracts;
 
 /// <summary>Receives the translation provider after the host activates both plugins.</summary>
 /// <remarks>
-/// Implement this on a plugin capability and declare a required plugin dependency on
-/// <see cref="ITranslator.ProviderId"/> in the consuming assembly. The host provisions the provider
-/// through <see cref="IRequiredPluginCapabilityConsumer{TCapability}"/>.
+/// Implement this on a plugin capability. The provider link is the package reference to the translation
+/// provider's contracts, and <see cref="ITranslator.ProviderId"/> names the plugin that serves it.
 /// </remarks>
-public interface ITranslationConsumer : IRequiredPluginCapabilityConsumer<ITranslator>
+public interface ITranslationConsumer : IRequiredPluginCapabilityConsumer
 {
     void InitializeTranslation(ITranslator translator);
 
-    void IRequiredPluginCapabilityConsumer<ITranslator>.InitializeRequiredCapability(ITranslator? capability)
+    string IRequiredPluginCapabilityConsumer.ProviderId => ITranslator.ProviderId;
+
+    void IRequiredPluginCapabilityConsumer.InitializeRequiredProvider(IPluginCapabilityProvider? provider)
     {
-        if (capability is not null)
+        if (provider?.GetCapability<ITranslator>() is { } translator)
         {
-            InitializeTranslation(capability);
+            InitializeTranslation(translator);
         }
     }
 }
