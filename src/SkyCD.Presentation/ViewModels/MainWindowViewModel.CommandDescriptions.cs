@@ -1,3 +1,4 @@
+using System;
 using System.Windows.Input;
 using SkyCD.UI.Localization;
 
@@ -5,9 +6,10 @@ namespace SkyCD.Presentation.ViewModels;
 
 public partial class MainWindowViewModel
 {
-    public string DescribeCommand(ICommand command, string label, string? description = null)
+    public string DescribeCommand(ICommand command, string label, string? description = null, object? parameter = null)
     {
-        if (!string.IsNullOrWhiteSpace(description))
+        if (!string.IsNullOrWhiteSpace(description)
+            && !string.Equals(description.Trim(), label.Trim(), StringComparison.OrdinalIgnoreCase))
         {
             return description;
         }
@@ -33,9 +35,52 @@ public partial class MainWindowViewModel
             var candidate when ReferenceEquals(candidate, AdvancedFindCatalogCommand) => localization.Get("core.text.CommandHintAdvancedFind"),
             var candidate when ReferenceEquals(candidate, OpenOptionsCommand) => localization.Get("core.text.CommandHintOptions"),
             var candidate when ReferenceEquals(candidate, OpenTagsDialogCommand) => localization.Get("core.text.CommandHintTags"),
+            var candidate when ReferenceEquals(candidate, OpenCollectionsDialogCommand) && parameter is string =>
+                localization.Format("core.text.CommandHintOpenCollection", label),
             var candidate when ReferenceEquals(candidate, OpenCollectionsDialogCommand) => localization.Get("core.text.CommandHintCollections"),
             var candidate when ReferenceEquals(candidate, SaveCurrentSearchAsCollectionCommand) => localization.Get("core.text.CommandHintSaveSearch"),
-            _ => label
+            var candidate when ReferenceEquals(candidate, ExitApplicationCommand) => localization.Get("core.text.CommandHintExit"),
+            var candidate when ReferenceEquals(candidate, RenameItemCommand) => localization.Get("core.text.CommandHintRename"),
+            var candidate when ReferenceEquals(candidate, CopyCommand) => localization.Get("core.text.CommandHintCopy"),
+            var candidate when ReferenceEquals(candidate, CutCommand) => localization.Get("core.text.CommandHintCut"),
+            var candidate when ReferenceEquals(candidate, PasteCommand) => localization.Get("core.text.CommandHintPaste"),
+            var candidate when ReferenceEquals(candidate, ExpandSelectionCommand) => localization.Get("core.text.CommandHintExpand"),
+            var candidate when ReferenceEquals(candidate, CollapseSelectionCommand) => localization.Get("core.text.CommandHintCollapse"),
+            var candidate when ReferenceEquals(candidate, OpenProjectWebsiteCommand) => localization.Get("core.text.CommandHintSourceForge"),
+            var candidate when ReferenceEquals(candidate, OpenGithubAreaCommand) => localization.Get("core.text.CommandHintGitHub"),
+            var candidate when ReferenceEquals(candidate, OpenAboutCommand) => localization.Get("core.text.CommandHintAbout"),
+            var candidate when ReferenceEquals(candidate, FillMissingDataCommand) => localization.Get("core.text.CommandHintFillMissingData"),
+            var candidate when ReferenceEquals(candidate, OpenDetailsColumnsOptionsCommand) => localization.Get("core.text.CommandHintColumnOptions"),
+            var candidate when ReferenceEquals(candidate, ToggleCapturePausedCommand) => localization.Get("core.text.CommandHintCapturePause"),
+            var candidate when ReferenceEquals(candidate, ToggleInternetSourceRefreshCommand) => localization.Get("core.text.CommandHintInternetSourceRefresh"),
+            var candidate when ReferenceEquals(candidate, RefreshInternetSourceCommand) => localization.Get("core.text.CommandHintInternetSourceSync"),
+            var candidate when ReferenceEquals(candidate, CreateCollectionCommand) => localization.Get("core.text.CommandHintNewCollection"),
+            var candidate when ReferenceEquals(candidate, ToggleDetailsColumnCommand) &&
+                               DetailsColumnsCatalog.Find(parameter as string)?.IsRequired == true =>
+                localization.Format("core.text.CommandHintRequiredColumn", label),
+            var candidate when ReferenceEquals(candidate, ToggleDetailsColumnCommand) => localization.Format("core.text.CommandHintColumnVisibility", label),
+            var candidate when ReferenceEquals(candidate, ToggleTagForEntriesCommand) => localization.Format("core.text.CommandHintToggleTag", label),
+            var candidate when ReferenceEquals(candidate, ToggleCollectionForEntriesCommand) => localization.Format("core.text.CommandHintToggleCollection", label),
+            var candidate when ReferenceEquals(candidate, ApplyBrowserItemStatusCommand) && parameter is string statusName =>
+                localization.Format("core.text.CommandHintApplyStatus", statusName),
+            var candidate when ReferenceEquals(candidate, ApplyBrowserItemStatusCommand) =>
+                localization.Get("core.text.CommandHintClearStatus"),
+            var candidate when ReferenceEquals(candidate, SetSortModeCommand) =>
+                DescribeSortCriterion(parameter, label),
+            _ => localization.Format("core.text.CommandHintPluginCommand", label)
+        };
+    }
+
+    private static string DescribeSortCriterion(object? criterion, string label)
+    {
+        var localization = LocalizationService.Current;
+        return criterion switch
+        {
+            DetailsColumnsCatalog.NameId => localization.Get("core.text.CommandHintSortName"),
+            DetailsColumnsCatalog.SizeId => localization.Get("core.text.CommandHintSortSize"),
+            DetailsColumnsCatalog.TypeId => localization.Get("core.text.CommandHintSortType"),
+            DetailsColumnsCatalog.StatusId => localization.Get("core.text.CommandHintSortStatus"),
+            _ => localization.Format("core.text.CommandHintSortColumn", label)
         };
     }
 }

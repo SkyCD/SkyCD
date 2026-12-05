@@ -54,18 +54,28 @@
         <Menu DockPanel.Dock="Top" IsEnabled="{Binding IsCatalogInteractionEnabled}">
             <MenuItem Header="{i18n:Translate {x:Static i18n:UiKeys.FileMenu}}"
                       ItemsSource="{Binding FileMenuItems}"
+                      views:CommandStatusHint.Enabled="True"
+                      views:CommandStatusHint.Description="{Binding TopMenuItems[0].Description}"
                       ItemContainerTheme="{StaticResource AppMenuItemTheme}" />
             <MenuItem Header="{i18n:Translate {x:Static i18n:UiKeys.EditMenu}}"
                       ItemsSource="{Binding EditMenuItems}"
+                      views:CommandStatusHint.Enabled="True"
+                      views:CommandStatusHint.Description="{Binding TopMenuItems[1].Description}"
                       ItemContainerTheme="{StaticResource AppMenuItemTheme}" />
             <MenuItem Header="{i18n:Translate {x:Static i18n:UiKeys.ViewMenu}}"
                       ItemsSource="{Binding ViewMenuItems}"
+                      views:CommandStatusHint.Enabled="True"
+                      views:CommandStatusHint.Description="{Binding TopMenuItems[2].Description}"
                       ItemContainerTheme="{StaticResource AppMenuItemTheme}" />
             <MenuItem Header="{i18n:Translate {x:Static i18n:UiKeys.ToolsMenu}}"
                       ItemsSource="{Binding ToolsMenuItems}"
+                      views:CommandStatusHint.Enabled="True"
+                      views:CommandStatusHint.Description="{Binding TopMenuItems[3].Description}"
                       ItemContainerTheme="{StaticResource AppMenuItemTheme}" />
             <MenuItem Header="{i18n:Translate {x:Static i18n:UiKeys.HelpMenu}}"
                       ItemsSource="{Binding HelpMenuItems}"
+                      views:CommandStatusHint.Enabled="True"
+                      views:CommandStatusHint.Description="{Binding TopMenuItems[4].Description}"
                       ItemContainerTheme="{StaticResource AppMenuItemTheme}" />
         </Menu>
 

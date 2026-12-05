@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
@@ -8,13 +9,16 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.App.Views;
+using SkyCD.Documents;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Controls.StatusBar;
 using SkyCD.UI.Controls.Toolbars;
+using SkyCD.UI.Localization;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -36,7 +40,13 @@ public sealed class MainWindowStatusBarTests
                     Header = "Plugin",
                     Items =
                     [
-                        new MainMenuItemViewModel { Header = "Other action", Command = new RelayCommand(() => { }) },
+                        new MainMenuItemViewModel
+                        {
+                            Header = "_Other action",
+                            IsEnabled = false,
+                            Description = "_Other action",
+                            Command = new RelayCommand(() => { })
+                        },
                         new MainMenuItemViewModel
                         {
                             Header = "_Look up metadata",
@@ -71,6 +81,8 @@ public sealed class MainWindowStatusBarTests
             contextMenu.Open(panel);
             Dispatcher.UIThread.RunJobs();
             var group = Assert.IsType<MenuItem>(contextMenu.ContainerFromIndex(0));
+            Assert.True(group.Focus(NavigationMethod.Directional));
+            Assert.Equal(LocalizationService.Current.Format("core.text.CommandHintPluginMenu", "Plugin"), statusText.Text);
             group.IsSubMenuOpen = true;
             Dispatcher.UIThread.RunJobs();
             var firstItem = Assert.IsType<MenuItem>(group.ContainerFromIndex(0));
@@ -78,7 +90,7 @@ public sealed class MainWindowStatusBarTests
             var menuPoint = firstItem.TranslatePoint(new Point(5, 5), popup);
             Assert.NotNull(menuPoint);
             popup.MouseMove(menuPoint.Value, RawInputModifiers.None);
-            Assert.Equal("Other action", statusText.Text);
+            Assert.Equal(LocalizationService.Current.Format("core.text.CommandHintPluginCommand", "Other action"), statusText.Text);
 
             var item = Assert.IsType<MenuItem>(group.ContainerFromIndex(1));
             Assert.True(item.Focus(NavigationMethod.Directional));
@@ -92,6 +104,89 @@ public sealed class MainWindowStatusBarTests
         finally
         {
             window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void HoveringDisabledMainMenuItemShowsItsDescription()
+    {
+        using var viewModel = MainWindowViewModel.CreateForInMemoryCatalog([]);
+        var tools = new MenuItem
+        {
+            Header = "Tools",
+            ItemsSource = viewModel.ToolsMenuItems,
+            ItemContainerTheme = Assert.IsType<ControlTheme>(Application.Current!.FindResource("AppMenuItemTheme"))
+        };
+        var menu = new Menu();
+        menu.Items.Add(tools);
+        var window = new Window { Content = menu, DataContext = viewModel, Width = 320, Height = 200 };
+        window.Show();
+        try
+        {
+            tools.IsSubMenuOpen = true;
+            Dispatcher.UIThread.RunJobs();
+            var index = Array.FindIndex(viewModel.ToolsMenuItems.ToArray(),
+                item => item.Command == viewModel.FillMissingDataCommand);
+            var missingData = Assert.IsType<MenuItem>(tools.ContainerFromIndex(index));
+            Assert.False(missingData.IsEffectivelyEnabled);
+            var popup = Assert.IsAssignableFrom<TopLevel>(TopLevel.GetTopLevel(missingData));
+            var point = missingData.TranslatePoint(new Point(5, 5), popup);
+            Assert.NotNull(point);
+
+            popup.MouseMove(point.Value, RawInputModifiers.None);
+            Assert.Equal(LocalizationService.Current.Get("core.text.CommandHintFillMissingData"), viewModel.DisplayStatusText);
+
+            tools.IsSubMenuOpen = false;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(viewModel.StatusText, viewModel.DisplayStatusText);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en", "Sort items by file size", "Set the selected items’ status to “Reviewed”", "Clear status from the selected items")]
+    [InlineData("lt", "Rikiuoti elementus pagal failų dydį", "Nustatyti pasirinktų elementų būseną „Reviewed“", "Pašalinti pasirinktų elementų būseną")]
+    public void CatalogMenuHintsDescribeTheirActions(string language, string sortHint, string statusHint, string clearHint)
+    {
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        localization.SetCulture(CultureInfo.GetCultureInfo(language));
+        try
+        {
+            using var viewModel = MainWindowViewModel.CreateForInMemoryCatalog([]);
+            viewModel.SetStatusVariants([new StatusVariantDocument { Name = "Reviewed" }]);
+
+            var toolbarMenu = viewModel.ViewMenuItems.Single(item => item.Key == "view_toolbars");
+            Assert.NotEqual(toolbarMenu.Header, toolbarMenu.Description);
+            Assert.All(toolbarMenu.Items, item =>
+                Assert.Equal(localization.Format("core.text.CommandHintToolbarVisibility", item.Header), item.Description));
+
+            var bySize = viewModel.ViewMenuItems.SelectMany(item => item.Items)
+                .Single(item => item.CommandParameter is DetailsColumnsCatalog.SizeId);
+            Assert.Equal(sortHint, Describe(bySize));
+
+            var statuses = viewModel.EditMenuItems.Single(item => item.Key == "edit_status");
+            Assert.NotEqual(statuses.Header, statuses.Description);
+            Assert.Collection(statuses.Items,
+                item => Assert.Equal(clearHint, Describe(item)),
+                item => Assert.Equal(statusHint, Describe(item)));
+
+            Assert.Collection(viewModel.HelpMenuItems.Where(item => item.Command is not null),
+                item => Assert.Equal(localization.Get("core.text.CommandHintSourceForge"), Describe(item)),
+                item => Assert.Equal(localization.Get("core.text.CommandHintGitHub"), Describe(item)),
+                item => Assert.Equal(localization.Get("core.text.CommandHintAbout"), Describe(item)));
+            var missingData = viewModel.ToolsMenuItems.Single(item => item.Command == viewModel.FillMissingDataCommand);
+            Assert.Equal(localization.Get("core.text.CommandHintFillMissingData"), Describe(missingData));
+
+            string Describe(MainMenuItemViewModel item) =>
+                viewModel.DescribeCommand(item.Command!, item.Header, item.Description, item.CommandParameter);
+        }
+        finally
+        {
+            localization.SetCulture(previousCulture);
         }
     }
 
