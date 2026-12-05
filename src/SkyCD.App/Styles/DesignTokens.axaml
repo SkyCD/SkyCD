@@ -50,7 +50,8 @@
     -->
     <Thickness x:Key="SkyComboBoxInlineClearPadding">8,4,48,4</Thickness>
     <Thickness x:Key="SkyComboBoxInlineClearMargin">0,0,16,0</Thickness>
-    <x:Double x:Key="SkyComboBoxInlineClearIconSize">8</x:Double>
+    <x:Double x:Key="SkyComboBoxInlineClearBadgeSize">16</x:Double>
+    <x:Double x:Key="SkyComboBoxInlineClearIconSize">9</x:Double>
 
     <!--
         Text inputs share one inner inset (issue #1184). The icon of a search field sits on the

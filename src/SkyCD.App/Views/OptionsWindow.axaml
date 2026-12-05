@@ -1942,9 +1942,17 @@
                                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.HiddenSystemPolicyClear}}"
                                                 ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.HiddenSystemPolicyClear}}"
                                                 Command="{Binding ClearHiddenSystemPolicyCommand}">
-                                            <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.X}"
-                                                                      Width="{DynamicResource SkyComboBoxInlineClearIconSize}"
-                                                                      Height="{DynamicResource SkyComboBoxInlineClearIconSize}" />
+                                            <Border Width="{DynamicResource SkyComboBoxInlineClearBadgeSize}"
+                                                    Height="{DynamicResource SkyComboBoxInlineClearBadgeSize}"
+                                                    CornerRadius="{DynamicResource SkyCornerRadiusLarge}"
+                                                    Background="{DynamicResource ThemeControlMidBrush}">
+                                                <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.X}"
+                                                                          Width="{DynamicResource SkyComboBoxInlineClearIconSize}"
+                                                                          Height="{DynamicResource SkyComboBoxInlineClearIconSize}"
+                                                                          Foreground="{DynamicResource ThemeBackgroundBrush}"
+                                                                          HorizontalAlignment="Center"
+                                                                          VerticalAlignment="Center" />
+                                            </Border>
                                         </Button>
                                     </Grid>
                                 </Grid>
