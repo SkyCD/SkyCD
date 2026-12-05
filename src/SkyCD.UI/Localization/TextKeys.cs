@@ -286,6 +286,7 @@ public static class TextKeys
     public const string CollectionAddedTo = "core.text.CollectionAddedTo";
     public const string CollectionRemovedFrom = "core.text.CollectionRemovedFrom";
     public const string CollectionRemoveMemberConfirm = "core.text.CollectionRemoveMemberConfirm";
+    public const string CollectionCleanMissingEntriesConfirm = "core.text.CollectionCleanMissingEntriesConfirm";
     public const string CollectionMemberRemoved = "core.text.CollectionMemberRemoved";
     public const string CollectionSavedSearchDescription = "core.text.CollectionSavedSearchDescription";
     public const string CollectionNoSavedSearch = "core.text.CollectionNoSavedSearch";

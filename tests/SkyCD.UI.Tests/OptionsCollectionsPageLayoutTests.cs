@@ -62,7 +62,7 @@ public sealed class OptionsCollectionsPageLayoutTests
 
             var menuOnlyCommands = new ICommand[]
             {
-                collections.RemoveMissingEntriesCommand,
+                collections.RequestRemoveMissingEntriesCommand,
                 collections.NavigateToSelectedCommand,
                 collections.OpenMemberFolderCommand
             };
@@ -76,7 +76,7 @@ public sealed class OptionsCollectionsPageLayoutTests
             Dispatcher.UIThread.RunJobs();
             var collectionMenuItems = collectionMenu.Items.OfType<MenuItem>().ToArray();
             var collectionMenuItem = Assert.Single(collectionMenuItems);
-            Assert.Same(collections.RemoveMissingEntriesCommand, collectionMenuItem.Command);
+            Assert.Same(collections.RequestRemoveMissingEntriesCommand, collectionMenuItem.Command);
             Assert.False(string.IsNullOrWhiteSpace(collectionMenuItem.Header as string));
             var collectionMenuCommands = collectionMenuItems.Select(item => item.Command).OfType<ICommand>().ToArray();
             collectionMenu.Close();
@@ -112,7 +112,9 @@ public sealed class OptionsCollectionsPageLayoutTests
             var expectedReachable = new ICommand[]
             {
                 collections.AddCollectionCommand,
-                collections.RemoveMissingEntriesCommand,
+                collections.RequestRemoveMissingEntriesCommand,
+                collections.ConfirmRemoveMissingEntriesCommand,
+                collections.CancelRemoveMissingEntriesCommand,
                 collections.NavigateToSelectedCommand,
                 collections.OpenMemberFolderCommand,
                 collections.AddSelectedEntriesCommand,

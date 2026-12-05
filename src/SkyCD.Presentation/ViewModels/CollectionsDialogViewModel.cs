@@ -117,6 +117,12 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
         TextKeys.CollectionDeleteConfirm,
         SelectedCollection?.Name ?? string.Empty);
 
+    /// <summary>Prompt naming the missing entries pending cleanup; shown inside the confirmation bar.</summary>
+    public string CleanMissingEntriesConfirmationPrompt => LocalizationService.Current.Format(
+        TextKeys.CollectionCleanMissingEntriesConfirm,
+        UnavailableCount,
+        SelectedCollection?.Name ?? string.Empty);
+
     [ObservableProperty]
     private CollectionListItemViewModel? selectedCollection;
 
@@ -137,6 +143,9 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
 
     [ObservableProperty]
     private bool isDeleteCollectionConfirmationVisible;
+
+    [ObservableProperty]
+    private bool isCleanMissingEntriesConfirmationVisible;
 
     private string? savedQueryDescription;
 
@@ -169,12 +178,14 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
 
         IsRemoveMemberConfirmationVisible = false;
         IsDeleteCollectionConfirmationVisible = false;
+        IsCleanMissingEntriesConfirmationVisible = false;
         RefreshMembers();
         OnPropertyChanged(nameof(IsDynamicSelected));
         OnPropertyChanged(nameof(ShowSelectCollectionHint));
         OnPropertyChanged(nameof(ShowNoMembersHint));
         OnPropertyChanged(nameof(ShowNoFilterMatchHint));
         OnPropertyChanged(nameof(DeleteCollectionConfirmationPrompt));
+        OnPropertyChanged(nameof(CleanMissingEntriesConfirmationPrompt));
         NavigateToSelectedCommand.NotifyCanExecuteChanged();
         RenameCollectionCommand.NotifyCanExecuteChanged();
         DeleteCollectionCommand.NotifyCanExecuteChanged();
@@ -617,8 +628,16 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
 
     private bool CanCleanMissing() => service is not null && SelectedCollection is not null && HasMissingMembers;
 
+    /// <summary>Shows the inline cleanup confirmation bar for the missing entries.</summary>
     [RelayCommand(CanExecute = nameof(CanCleanMissing))]
-    private void RemoveMissingEntries()
+    private void RequestRemoveMissingEntries()
+    {
+        OnPropertyChanged(nameof(CleanMissingEntriesConfirmationPrompt));
+        IsCleanMissingEntriesConfirmationVisible = true;
+    }
+
+    [RelayCommand]
+    private void ConfirmRemoveMissingEntries()
     {
         if (service is null || SelectedCollection is null)
         {
@@ -632,10 +651,14 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
         }
 
         StatusText = LocalizationService.Current.Format(TextKeys.CollectionCleaned, removed);
+        IsCleanMissingEntriesConfirmationVisible = false;
         RefreshCollections();
         SelectCollection(SelectedCollection.Id);
         Changed();
     }
+
+    [RelayCommand]
+    private void CancelRemoveMissingEntries() => IsCleanMissingEntriesConfirmationVisible = false;
 
     private bool CanNavigate() => navigate is not null && SelectedMember is not null;
 
@@ -761,7 +784,7 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
 
     partial void OnHasMissingMembersChanged(bool value)
     {
-        RemoveMissingEntriesCommand.NotifyCanExecuteChanged();
+        RequestRemoveMissingEntriesCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(MissingMembersNotice));
     }
 
