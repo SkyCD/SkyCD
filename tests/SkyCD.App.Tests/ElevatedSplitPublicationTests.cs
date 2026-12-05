@@ -5,7 +5,6 @@ using Xunit;
 
 namespace SkyCD.App.Tests;
 
-[Trait("HostPlugin", "SkyCD.Plugin.Feature.Split")]
 public sealed class ElevatedSplitPublicationTests
 {
     [Theory]

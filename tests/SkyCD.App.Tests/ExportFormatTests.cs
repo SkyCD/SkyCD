@@ -4,60 +4,41 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Xml.Linq;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
-using SkyCD.Plugin.FileFormat.Access.Export;
-using SkyCD.Plugin.FileFormat.Html.Export;
-using SkyCD.Plugin.FileFormat.Csv.Export;
-using SkyCD.Plugin.FileFormat.Json.Export;
-using SkyCD.Plugin.FileFormat.LegacySkyCD;
-using SkyCD.Plugin.FileFormat.Markdown.Export;
-using SkyCD.Plugin.FileFormat.PlainText.Export;
-using SkyCD.Plugin.FileFormat.Xml.Export;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.FileFormats;
-using UCanAccess.File;
 using Xunit;
 using SkyCD.TestSupport;
 
 namespace SkyCD.App.Tests;
 
-[Trait("HostPlugin", "SkyCD.Plugin.FileFormat.Access.Export")]
-[Trait("HostPlugin", "SkyCD.Plugin.FileFormat.Csv.Export")]
-[Trait("HostPlugin", "SkyCD.Plugin.FileFormat.Json.Export")]
-[Trait("HostPlugin", "SkyCD.Plugin.FileFormat.Toml.Export")]
-[Trait("HostPlugin", "SkyCD.Plugin.FileFormat.Yaml.Export")]
-[Trait("HostPlugin", "SkyCD.Plugin.FileFormat.Html.Export")]
-[Trait("HostPlugin", "SkyCD.Plugin.FileFormat.Markdown.Export")]
-[Trait("HostPlugin", "SkyCD.Plugin.FileFormat.PlainText.Export")]
-[Trait("HostPlugin", "SkyCD.Plugin.FileFormat.Xml.Export")]
 public sealed class ExportFormatTests
 {
     [Theory]
     [InlineData(null)]
-    [InlineData("skycd-csv")]
-    public async Task CsvCatalog_IsExportOnly(string? selectedFormatId)
+    [InlineData("fixture-csv")]
+    public async Task WriterThatCannotRead_IsExportOnly(string? selectedFormatId)
     {
-        var catalog = new CsvCatalogPlugin();
-        var manager = new FileFormatManager([new CsvListExportPlugin(), catalog]);
+        var catalog = new FixtureFormat("fixture-csv", ".csv");
+        var manager = new FileFormatManager([catalog]);
         var service = new CatalogSaveService(manager);
         using var workspace = new TestWorkspace();
         var path = workspace.GetPath("catalog.csv");
 
-        Assert.DoesNotContain(manager.GetOpenFormats(), format => format.FormatId == "skycd-csv");
+        Assert.DoesNotContain(manager.GetOpenFormats(), format => format.FormatId == "fixture-csv");
         await Assert.ThrowsAsync<UnsupportedFileFormatException>(() =>
             service.SaveAsync(path, BuildDocuments(), [], confirmLoss: null, selectedFormatId: selectedFormatId));
         Assert.False(File.Exists(path));
 
-        await service.ExportAsync(path, "skycd-csv", BuildDocuments(), []);
-        Assert.StartsWith("NodeId,ParentId,Kind,Name,SizeBytes", await File.ReadAllTextAsync(path));
+        await service.ExportAsync(path, "fixture-csv", BuildDocuments(), []);
+        Assert.Equal("fixture-csv", await File.ReadAllTextAsync(path));
         await using var source = File.OpenRead(path);
         await Assert.ThrowsAsync<FileFormatNotReadableException>(() => manager.ReadAsync(new FileFormatReadRequest
         {
-            FormatId = "skycd-csv",
+            FormatId = "fixture-csv",
             Source = source
         }));
     }
@@ -66,29 +47,14 @@ public sealed class ExportFormatTests
     public void GetExportFilters_ExcludesCatalogSaveFormats()
     {
         var manager = new FileFormatManager(
-            [new JsonCatalogPlugin(), new LegacyScdBinaryPlugin(),
-                new HtmlCatalogExportPlugin(), new MarkdownCatalogExportPlugin()]);
+            [new FixtureFormat("fixture-json", ".json"), new FixtureFormat("fixture-catalog", ".scd", canRead: true),
+                new FixtureFormat("fixture-html", ".html"), new FixtureFormat("fixture-md", ".md")]);
 
         var filters = manager.GetExportFilters(out var exports);
 
-        Assert.Equal(["skycd-html", "skycd-json", "skycd-md"], exports.Select(format => format.FormatId));
+        Assert.Equal(["fixture-html", "fixture-json", "fixture-md"], exports.Select(format => format.FormatId));
         Assert.Equal(["*.html", "*.json", "*.md"], filters.Select(filter => filter.Patterns![0]));
-        Assert.Contains(manager.GetSaveFormats(), format => format.FormatId == "legacy-scd-binary");
-    }
-
-    [Theory]
-    [InlineData("skycd-xml-catalog", "Broken_X_Database")]
-    [InlineData("skycd-xml-list", "ItemList")]
-    public async Task ExportingXmlUsesTheFormatSelectedInThePicker(string formatId, string rootName)
-    {
-        var service = new CatalogSaveService(new FileFormatManager(
-            [new XmlCatalogExportPlugin(), new XmlListExportPlugin()]));
-        using var workspace = new TestWorkspace();
-        var target = workspace.GetPath("export.xml");
-
-        await service.ExportAsync(target, formatId, BuildDocuments(), []);
-
-        Assert.Equal(rootName, XDocument.Load(target).Root?.Name.LocalName);
+        Assert.Contains(manager.GetSaveFormats(), format => format.FormatId == "fixture-catalog");
     }
 
     [Theory]
@@ -100,7 +66,7 @@ public sealed class ExportFormatTests
         if (!OperatingSystem.IsWindows()) return;
 
         var service = new CatalogSaveService(new FileFormatManager(
-            [new XmlCatalogExportPlugin(), new XmlListExportPlugin()]));
+            [new FixtureFormat("fixture-xml-catalog", ".xml"), new FixtureFormat("fixture-xml-list", ".xml")]));
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath("export.xml");
         await File.WriteAllTextAsync(target, "original");
@@ -112,7 +78,7 @@ public sealed class ExportFormatTests
             stagedPath = staged;
             Assert.Equal(target, destination);
             Assert.Equal("original", await File.ReadAllTextAsync(destination));
-            Assert.Equal("ItemList", XDocument.Load(staged).Root?.Name.LocalName);
+            Assert.Equal("fixture-xml-list", await File.ReadAllTextAsync(staged));
             if (commitSucceeds != true) return false;
 
             File.SetAttributes(destination, FileAttributes.Normal);
@@ -121,12 +87,12 @@ public sealed class ExportFormatTests
 
         try
         {
-            var export = service.ExportWithElevatedRetryAsync(target, "skycd-xml-list", BuildDocuments(), [],
+            var export = service.ExportWithElevatedRetryAsync(target, "fixture-xml-list", BuildDocuments(), [],
                 commitSucceeds.HasValue ? CommitAsync : null);
             if (commitSucceeds == true)
             {
                 await export;
-                Assert.Equal("ItemList", XDocument.Load(target).Root?.Name.LocalName);
+                Assert.Equal("fixture-xml-list", await File.ReadAllTextAsync(target));
             }
             else
             {
@@ -147,13 +113,13 @@ public sealed class ExportFormatTests
     [Fact]
     public async Task CancelledExport_PreservesDestinationAndDoesNotRequestElevation()
     {
-        var service = new CatalogSaveService(new FileFormatManager([new XmlListExportPlugin()]));
+        var service = new CatalogSaveService(new FileFormatManager([new FixtureFormat("fixture-xml-list", ".xml")]));
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath("export.xml");
         await File.WriteAllTextAsync(target, "original");
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.ExportWithElevatedRetryAsync(
-            target, "skycd-xml-list", BuildDocuments(), [],
+            target, "fixture-xml-list", BuildDocuments(), [],
             (_, _) => throw new InvalidOperationException("Elevation must not be requested for a cancelled export."),
             new CancellationToken(canceled: true)));
 
@@ -162,14 +128,14 @@ public sealed class ExportFormatTests
     }
 
     [Theory]
-    [InlineData("export.scd", "skycd-html")]
+    [InlineData("export.scd", "fixture-html")]
     [InlineData("export.scd", null)]
     [InlineData("export.xml", null)]
     public async Task InvalidOrAmbiguousExportTargetIsLeftUntouched(string fileName, string? selectedFormatId)
     {
         var service = new CatalogSaveService(new FileFormatManager(
-            [new LegacyScdBinaryPlugin(), new HtmlCatalogExportPlugin(),
-                new XmlCatalogExportPlugin(), new XmlListExportPlugin()]));
+            [new FixtureFormat("fixture-catalog", ".scd", canRead: true), new FixtureFormat("fixture-html", ".html"),
+                new FixtureFormat("fixture-xml-catalog", ".xml"), new FixtureFormat("fixture-xml-list", ".xml")]));
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath(fileName);
         await File.WriteAllTextAsync(target, "original");
@@ -180,34 +146,13 @@ public sealed class ExportFormatTests
         Assert.Equal("original", await File.ReadAllTextAsync(target));
     }
 
-    [Fact]
-    public async Task ExportCatalogXml_WritesMediaAsDiskWithItsChildren()
-    {
-        var service = new CatalogSaveService(new FileFormatManager([new XmlCatalogExportPlugin()]));
-        using var workspace = new TestWorkspace();
-        var target = workspace.GetPath("catalog.xml");
-        CatalogDocument[] documents =
-        [
-            new() { Id = "volume", Name = "Photo Archive", Type = CatalogDocumentType.Media, Size = 123 },
-            new() { Id = "photo", ParentId = "volume", Name = "été.jpg", Type = CatalogDocumentType.File, Size = 123 }
-        ];
-
-        await service.ExportAsync(target, "skycd-xml-catalog", documents, []);
-
-        var root = XDocument.Load(target).Root!;
-        Assert.Equal("Broken_X_Database", root.Name.LocalName);
-        var disk = Assert.Single(root.Elements("Disk"));
-        Assert.Equal("Photo Archive", (string?)disk.Attribute("Name"));
-        Assert.Equal("été.jpg", (string?)Assert.Single(disk.Elements("File")).Attribute("Name"));
-    }
-
     [Theory]
     [InlineData(false, null)]
-    [InlineData(true, "skycd-html")]
-    public async Task LossyHtmlExportWritesTheTarget(bool targetExists, string? selectedFormatId)
+    [InlineData(true, "fixture-html")]
+    public async Task LossyExportWritesTheTarget(bool targetExists, string? selectedFormatId)
     {
         var service = new CatalogSaveService(new FileFormatManager(
-            [new JsonCatalogPlugin(), new HtmlCatalogExportPlugin(), new MarkdownCatalogExportPlugin()]));
+            [new FixtureFormat("fixture-json", ".json"), new FixtureFormat("fixture-html", ".html"), new FixtureFormat("fixture-md", ".md")]));
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath("export.html");
         if (targetExists)
@@ -218,80 +163,40 @@ public sealed class ExportFormatTests
         FileFormatDataLossItem[] scope = [new(FileFormatDataLossCategories.Statuses, "statusDefinitions", 13)];
         await service.ExportAsync(target, selectedFormatId, BuildDocuments(), scope);
 
-        Assert.Contains("Track.mp3", await File.ReadAllTextAsync(target));
+        Assert.Equal("fixture-html", await File.ReadAllTextAsync(target));
     }
 
     [Fact]
-    public async Task DesktopExportsIncludeScannedModificationTime()
+    public async Task ExportPassesScannedModificationTimeToTheWriter()
     {
         const string timestamp = "2024-07-14T09:30:45Z";
-        var service = new CatalogSaveService(new FileFormatManager(
-        [
-            new AccessListExportPlugin(), new PlainTextListExportPlugin(),
-            new XmlListExportPlugin(), new XmlCatalogExportPlugin()
-        ]));
+        var writer = new FixtureFormat("fixture-format", ".fixture");
+        var service = new CatalogSaveService(new FileFormatManager([writer]));
         using var workspace = new TestWorkspace();
         var documents = BuildDocuments();
         documents[1].Properties["LastWriteTime"] = timestamp;
 
-        var access = workspace.GetPath("export.mdb");
-        var text = workspace.GetPath("export.txt");
-        var list = workspace.GetPath("list.xml");
-        var catalog = workspace.GetPath("catalog.xml");
-        await service.ExportAsync(access, "skycd-access-list", documents, []);
-        await service.ExportAsync(text, "skycd-txt-list", documents, []);
-        await service.ExportAsync(list, "skycd-xml-list", documents, []);
-        await service.ExportAsync(catalog, "skycd-xml-catalog", documents, []);
+        await service.ExportAsync(workspace.GetPath("catalog.fixture"), "fixture-format", documents, []);
 
-        using var database = Database.Open(access, readOnly: true);
-        var table = database.GetTable("ItemList")!;
-        var modifiedIndex = Array.IndexOf(table.Columns.Select(column => column.Name).ToArray(), "Modified");
-        Assert.Contains(table.Rows(), row => Equals(timestamp, row.ToArray()[modifiedIndex]));
-        Assert.Contains("2024-07-14T09:30:45", await File.ReadAllTextAsync(text));
-        Assert.Equal(timestamp, Assert.Single(XDocument.Load(list).Descendants("Modified")).Value);
-        Assert.Equal(timestamp, (string?)Assert.Single(XDocument.Load(catalog).Descendants("File")).Attribute("Date"));
+        var rows = Assert.IsType<List<Dictionary<string, object?>>>(writer.Payload);
+        Assert.Equal(timestamp, rows[1]["modified"]);
     }
 
-    [Fact]
-    public async Task DesktopXmlExportsIncludeEntryProperties()
+    private sealed class FixtureFormat(string id, string extension, bool canRead = false) : IFileFormatPluginCapability
     {
-        const string dimensions = "4000 × 3000";
-        var service = new CatalogSaveService(new FileFormatManager(
-            [new XmlListExportPlugin(), new XmlCatalogExportPlugin()]));
-        using var workspace = new TestWorkspace();
-        var documents = BuildDocuments();
-        documents[1].Properties["Dimensions"] = dimensions;
+        public FileFormatDescriptor SupportedFormat => new(id, id, [extension], [], canRead, true);
+        public object? Payload { get; private set; }
 
-        var list = workspace.GetPath("list.xml");
-        var catalog = workspace.GetPath("catalog.xml");
-        await service.ExportAsync(list, "skycd-xml-list", documents, []);
-        await service.ExportAsync(catalog, "skycd-xml-catalog", documents, []);
+        public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        var listXml = XDocument.Load(list);
-        var catalogXml = XDocument.Load(catalog);
-        Assert.Equal(dimensions, Assert.Single(listXml.Descendants("Dimensions")).Value);
-        Assert.Empty(listXml.Descendants("properties"));
-        var metadata = Assert.Single(catalogXml.Descendants("Metadata"),
-            item => (string?)item.Attribute("Name") == "Dimensions");
-        Assert.Equal(dimensions, (string?)metadata.Attribute("Value"));
-        Assert.DoesNotContain(catalogXml.Descendants("Metadata"),
-            item => (string?)item.Attribute("Name") == "properties");
-    }
-
-    [Fact]
-    public async Task DesktopXmlListExportWritesOneSizePerItem()
-    {
-        var service = new CatalogSaveService(new FileFormatManager([new XmlListExportPlugin()]));
-        using var workspace = new TestWorkspace();
-        var target = workspace.GetPath("list.xml");
-
-        await service.ExportAsync(target, "skycd-xml-list", BuildDocuments(), []);
-
-        var items = XDocument.Load(target).Descendants("Item").ToArray();
-        Assert.Equal(2, items.Length);
-        Assert.All(items, item => Assert.Single(item.Elements("Size")));
-        var file = Assert.Single(items, item => (string?)item.Element("Name") == "Track.mp3");
-        Assert.Equal("12345", (string?)file.Element("Size"));
+        public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            Payload = request.Payload;
+            await request.Target.WriteAsync(System.Text.Encoding.UTF8.GetBytes(id), cancellationToken);
+            return new FileFormatWriteResult { Success = true };
+        }
     }
 
     private static List<CatalogDocument> BuildDocuments() =>

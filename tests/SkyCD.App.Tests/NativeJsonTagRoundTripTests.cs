@@ -16,7 +16,6 @@ using SkyCD.Presentation.Tags;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Plugin.FileFormat.Csv.Export;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
-using SkyCD.Plugin.FileFormat.Json.Export;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.TestSupport;
 using SkyCD.SDK.Capabilities.FileFormats;
@@ -24,7 +23,6 @@ using Xunit;
 
 namespace SkyCD.App.Tests;
 
-[Trait("HostPlugin", "SkyCD.Plugin.FileFormat.Json.Export")]
 public sealed class NativeJsonTagRoundTripTests
 {
     [Theory]
@@ -54,7 +52,7 @@ public sealed class NativeJsonTagRoundTripTests
 
         var target = workspace.GetPath(ascd ? "catalog.ascd" : "catalog.json");
         var formatId = ascd ? "legacy-ascd" : "skycd-json";
-        var formats = new FileFormatManager([new JsonCatalogPlugin(), new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([new NativeJsonExportFixture(), new LegacyAscdPlugin()]);
         var save = new CatalogSaveService(formats);
         var tagScope = Assert.Single(CatalogScopeDataService.Collect([], [], sourceTags.GetOrdered(), [], [], []));
         if (ascd)

@@ -14,7 +14,6 @@ using Xunit;
 
 namespace SkyCD.App.Tests;
 
-[Trait("HostPlugin", "SkyCD.Plugin.FileFormat.Json.Export")]
 public sealed class FileFormatCompatibilityTests
 {
     [Theory]
@@ -261,7 +260,7 @@ public sealed class FileFormatCompatibilityTests
         new SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyScdPlugin(),
         new SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyCscdPlugin(),
         new SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyAscdPlugin(),
-        new SkyCD.Plugin.FileFormat.Json.Export.JsonCatalogPlugin(),
+        new NativeJsonExportFixture(),
         new SkyCD.Plugin.FileFormat.Csv.Export.CsvCatalogPlugin(),
         new SkyCD.Plugin.FileFormat.WinCatalog.Csv.WinCatalogCsvPlugin(),
         new SkyCD.Plugin.FileFormat.Katalog.CsvIdx.KatalogCsvIdxPlugin(),

@@ -8,12 +8,6 @@
         "resolved": "10.1.0",
         "contentHash": "SlYCIHnBYxINSUpR75SiM5JEmnx11pqT+Ac/C/fUqTTA0dLPl9eYzmFXKKuxmQhL3ZdTQl4PBD3YdAxAauaKLQ=="
       },
-      "FxSsh": {
-        "type": "Direct",
-        "requested": "[1.4.0, )",
-        "resolved": "1.4.0",
-        "contentHash": "+BW5cmUCZL/vP+AajDzB+PeHWnVe0jMEqXliNAeWxxMA0lGivrszhnWntF1HtKo21iTqbNXsC6IByxi1ZC8/qA=="
-      },
       "JustyBase.UCanAccess.File": {
         "type": "Direct",
         "requested": "[1.1.0, )",
@@ -166,25 +160,6 @@
         "dependencies": {
           "SkyCD.SDK": "[3.0.0-alpha.14]",
           "YamlDotNet": "18.1.0"
-        }
-      },
-      "SkyCD.Plugin.Metadata.MimeTypeDetect": {
-        "type": "Direct",
-        "requested": "[0.1.0, 0.1.0]",
-        "resolved": "0.1.0",
-        "contentHash": "mNWOuvBe4UApavzkpsQbzKkELc4Cy26eeBBLFw75MqgNzhRORVVLoeeNaV7AN7Lxs93aVqSC9PvCnOe2P+PJEQ==",
-        "dependencies": {
-          "Mime-Detective": "25.8.1",
-          "SkyCD.SDK": "[3.0.0-alpha.19]"
-        }
-      },
-      "SkyCD.Plugin.Metadata.OpenSubtitles": {
-        "type": "Direct",
-        "requested": "[0.1.1, 0.1.1]",
-        "resolved": "0.1.1",
-        "contentHash": "K3AZIQZYjkK+BlQTOomJ6PQGOFRVCNhr5R4sf4GFJkFH3MHZJRmtbpZ606rm6Yz8+sGIePnP9E++wVCKXRlK5A==",
-        "dependencies": {
-          "Avalonia": "12.1.6"
         }
       },
       "SkyCD.SDK": {
@@ -1257,11 +1232,6 @@
         "dependencies": {
           "Microsoft.TestPlatform.ObjectModel": "18.11.0"
         }
-      },
-      "Mime-Detective": {
-        "type": "Transitive",
-        "resolved": "25.8.1",
-        "contentHash": "PxCKFfrFxc6rdiVliZjmOlYQ246KY45RDNRwyvG7UVhbyYn/W4nX5sOBcyUWuX8F9vRJ2Vy7jmBnvYqvuMSrtw=="
       },
       "ModelContextProtocol": {
         "type": "Transitive",
