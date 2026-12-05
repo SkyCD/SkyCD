@@ -174,10 +174,9 @@ public sealed class OptionsRequiredFieldsTests
             Assert.Equal("FullName, Owner", dropdown.FindControl<TextBox>("InlineSearchTextBox")!.Text);
 
             model.ValidateRequiredFieldNames(row);
-            var callout = Assert.Single(
-                ((StackPanel)dropdown.Parent!).Children.OfType<Border>(),
-                border => border.Classes.Contains("validation-callout"));
-            Assert.True(callout.IsVisible);
+            var indicator = FindFieldNamesIndicator(dropdown);
+            Assert.True(indicator.IsVisible);
+            Assert.Equal(row.FieldNamesValidationMessage, AutomationProperties.GetName(indicator));
             Assert.False(string.IsNullOrEmpty(row.FieldNamesValidationMessage));
 
             model.ConfirmCommand.Execute(null);
@@ -213,19 +212,17 @@ public sealed class OptionsRequiredFieldsTests
         {
             window.UpdateLayout();
             var dropdown = FindFieldDropdown(window, row);
-            var callout = Assert.Single(
-                ((StackPanel)dropdown.Parent!).Children.OfType<Border>(),
-                border => border.Classes.Contains("validation-callout"));
-            Assert.False(callout.IsVisible);
+            var indicator = FindFieldNamesIndicator(dropdown);
+            Assert.False(indicator.IsVisible);
 
             var field = dropdown.FindControl<TextBox>("InlineSearchTextBox")!;
             Assert.True(field.Focus());
             FocusMimeCell(window, "video/*");
             Dispatcher.UIThread.RunJobs();
 
-            Assert.True(callout.IsVisible);
+            Assert.True(indicator.IsVisible);
             Assert.Contains("invalid", dropdown.Classes);
-            Assert.False(string.IsNullOrEmpty(row.FieldNamesValidationMessage));
+            Assert.Equal(row.FieldNamesValidationMessage, AutomationProperties.GetName(indicator));
 
             model.RestoreSettingCategory("custom-properties", 0);
             model.RestoreSettingCategory("required-fields", 0);
@@ -306,6 +303,10 @@ public sealed class OptionsRequiredFieldsTests
     private static MultiSelectDropdown FindFieldDropdown(Window window, RequiredFieldRuleRow row) =>
         Assert.Single(window.GetVisualDescendants().OfType<MultiSelectDropdown>(),
             control => !control.IsIconPicker && ReferenceEquals(control.ItemsSource, row.FieldOptions));
+
+    private static Border FindFieldNamesIndicator(MultiSelectDropdown dropdown) =>
+        Assert.Single(Assert.IsType<Grid>(dropdown.Parent).Children.OfType<Border>(),
+            border => border.Classes.Contains("grid-validation-indicator"));
 
     private static ListBox OpenDropdown(MultiSelectDropdown dropdown)
     {
