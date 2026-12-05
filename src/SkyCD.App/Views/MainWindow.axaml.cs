@@ -192,6 +192,7 @@ public partial class MainWindow : Window
             subscribedViewModel.OptionsRequested -= OnOptionsRequested;
             subscribedViewModel.PropertiesRequested -= OnPropertiesRequested;
             subscribedViewModel.FillMissingDataRequested -= OnFillMissingDataRequested;
+            subscribedViewModel.SourcePathsRequested -= OnSourcePathsRequested;
             subscribedViewModel.TagsRequested -= OnTagsRequested;
             subscribedViewModel.ExitRequested -= OnExitRequested;
             subscribedViewModel.FocusBrowserRequested -= OnFocusBrowserRequested;
@@ -222,6 +223,7 @@ public partial class MainWindow : Window
             subscribedViewModel.OptionsRequested += OnOptionsRequested;
             subscribedViewModel.PropertiesRequested += OnPropertiesRequested;
             subscribedViewModel.FillMissingDataRequested += OnFillMissingDataRequested;
+            subscribedViewModel.SourcePathsRequested += OnSourcePathsRequested;
             subscribedViewModel.TagsRequested += OnTagsRequested;
             subscribedViewModel.ExitRequested += OnExitRequested;
             subscribedViewModel.FocusBrowserRequested += OnFocusBrowserRequested;
