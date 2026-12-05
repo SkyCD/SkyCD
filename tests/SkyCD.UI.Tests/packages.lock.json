@@ -1895,6 +1895,20 @@
           "SkyCD.SDK": "[3.0.0-alpha.19, 3.0.0-alpha.19]"
         }
       },
+      "skycd.plugin.metadata.musicbrainz": {
+        "type": "Project",
+        "dependencies": {
+          "SkyCD.SDK": "[3.0.0-alpha.19, 3.0.0-alpha.19]",
+          "SkyCD.UI": "[1.0.0, )"
+        }
+      },
+      "skycd.plugin.metadata.openlibrary": {
+        "type": "Project",
+        "dependencies": {
+          "SkyCD.SDK": "[3.0.0-alpha.19, 3.0.0-alpha.19]",
+          "SkyCD.UI": "[1.0.0, )"
+        }
+      },
       "skycd.plugin.metadata.opensubtitles": {
         "type": "Project",
         "dependencies": {

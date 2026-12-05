@@ -1,13 +1,17 @@
+using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Plugin.Metadata.MediaLookup;
-using SkyCD.Plugin.OnlineMetadata.Sources;
+using SkyCD.Plugin.Runtime.Factories;
+using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Localization;
+using SkyCD.TestSupport;
 using Xunit;
 
-namespace SkyCD.App.Tests;
+namespace SkyCD.Plugin.Metadata.OpenLibrary.Tests;
 
-public sealed class TaggedMediaProviderTests
+public sealed class OpenLibraryMetadataPluginTests
 {
     [Theory]
     [InlineData("9780140328721", "9780140328721", 1, true)]
@@ -73,39 +77,47 @@ public sealed class TaggedMediaProviderTests
     }
 
     [Fact]
-    public async Task MusicBrainzUsesTheNestedArtistNameWhenTheCreditHasNoName()
+    public async Task SkipsWithoutScannerMetadataAndMakesNoRequest()
     {
-        var provider = new MusicBrainzMetadataPlugin(new StubFetcher("""
-            {"count":1,"recordings":[
-              {"id":"0ce981c5-d332-43d9-91d5-9e3d6d1c9411","title":"Song","artist-credit":[{"artist":{"name":"Artist"}}]}
-            ]}
-            """));
+        var fetcher = new StubFetcher("""{"numFound":0,"docs":[]}""");
 
-        var result = await provider.FetchAsync(new OnlineMetadataRequest(
-            """{"Title":"Song","Creator":"Artist"}""", null, "en"), CancellationToken.None);
+        var result = await new OpenLibraryMetadataPlugin(fetcher).FetchAsync(
+            new OnlineMetadataRequest("""{"Title":"A Comic"}""", null, "en"), CancellationToken.None);
 
-        Assert.True(result.Succeeded);
-        Assert.Equal("Artist", result.Facts["Artist"]);
+        Assert.False(result.Succeeded);
+        Assert.Empty(fetcher.Requested);
     }
 
     [Fact]
-    public async Task MusicBrainzRejectsTwoExactRecordings()
+    public void IsDiscoveredAsAReplacementThatWaitsForBothBookScanners()
     {
-        var provider = new MusicBrainzMetadataPlugin(new StubFetcher("""
-            {"count":2,"recordings":[
-              {"id":"0ce981c5-d332-43d9-91d5-9e3d6d1c9411","title":"Song","artist-credit":[{"name":"Artist"}]},
-              {"id":"0ce981c5-d332-43d9-91d5-9e3d6d1c9422","title":"Song","artist-credit":[{"name":"Artist"}]}
-            ]}
-            """));
+        var assembly = typeof(OpenLibraryMetadataPlugin).Assembly;
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(assembly);
 
-        var result = await provider.FetchAsync(new OnlineMetadataRequest(
-            """{"Title":"Song","Creator":"Artist"}""", null, "en"), CancellationToken.None);
-
-        Assert.False(result.Succeeded);
+        Assert.Equal("skycd.metadata-openlibrary", plugin.Id);
+        Assert.Equal(["SkyCD.Plugin.EBook", "SkyCD.Plugin.EComic"], plugin.RequiredPluginIds.Order());
+        Assert.Equal(["skycd.metadata-media-lookup"], plugin.ReplacedPluginIds);
+        Assert.Equal("50", Metadata(assembly, "SkyCD.Metadata.Priority"));
+        Assert.False(plugin.ToDocument().IsEnabled);
+        var capability = Assert.IsType<OpenLibraryMetadataPlugin>(
+            Assert.Single(plugin.Capabilities.OfType<IOnlineMetadataSourceCapability>()));
+        Assert.Equal("openlibrary", capability.SourceId);
+        Assert.Contains("openlibrary.org", capability.KnownHosts);
     }
 
-    private sealed class StubFetcher(string response) : IWebFetcher
+    [Fact]
+    public void ExplainsItsMediaMetadataAndNetworkUseInBothLanguages()
     {
-        public Task<string> GetStringAsync(string url, CancellationToken cancellationToken) => Task.FromResult(response);
+        var plugin = Assert.IsType<OpenLibraryMetadataPlugin>(
+            new DiscoveredPluginFactory().BuildFromAssembly(typeof(OpenLibraryMetadataPlugin).Assembly)
+                .Capabilities.OfType<IPluginConfigurationCapability>().Single());
+
+        Assert.Equal(["openlibrary"], plugin.Configurations.Select(static page => page.ConfigurationId));
+        Assert.Contains("ui.NetworkUse", plugin.GetTranslations()["en"]);
+        Assert.Contains("ui.NetworkUse", plugin.GetTranslations()["lt"]);
+        Assert.IsAssignableFrom<ILocalizationPluginCapability>(plugin);
     }
+
+    private static string? Metadata(Assembly assembly, string key) =>
+        assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(attribute => attribute.Key == key).Value;
 }

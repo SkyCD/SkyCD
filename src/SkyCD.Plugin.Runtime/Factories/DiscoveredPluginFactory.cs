@@ -51,9 +51,18 @@ public sealed class DiscoveredPluginFactory
                 .Select(attribute => attribute.PluginId)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray(),
+            ReplacedPluginIds = ReadReplacedPluginIds(assembly),
             Capabilities = capabilities
         };
     }
+
+    private static IReadOnlyList<string> ReadReplacedPluginIds(Assembly assembly) =>
+        assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .FirstOrDefault(attribute => string.Equals(attribute.Key, PluginReplacementPolicy.ReplacesMetadataKey,
+                StringComparison.Ordinal))?.Value?
+            .Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray() ?? [];
 
     private static string? ResolvePrimaryExtension(IReadOnlyList<IPluginCapability> capabilities)
     {

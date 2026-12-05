@@ -34,6 +34,7 @@ public sealed class PluginManager(
     private readonly DiscoveredPluginCollection plugins = [];
     private IReadOnlyCollection<DiscoveredPlugin> availablePlugins = [];
     private volatile DiscoveredPlugin[] aiTextPlugins = [];
+    private volatile string[] hiddenReplacedPluginIds = [];
     private readonly HashSet<Assembly> bundledAssemblies = [];
 
     public IReadOnlyCollection<DiscoveredPlugin> Plugins => plugins;
@@ -82,9 +83,21 @@ public sealed class PluginManager(
         var incompatible = new List<PluginDocument>();
         var discovered = DiscoverByAssemblyScan(normalizedDirectories, hostVersion, incompatible, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
+        var superseded = PluginReplacementPolicy.RemoveSuperseded(discovered);
+        hiddenReplacedPluginIds = [.. PluginReplacementPolicy.HiddenReplacedIds(discovered)];
+        if (superseded.Count > 0)
+        {
+            logger.LogInformation("Superseded {SupersededCount} plugin(s) with installed replacements: {PluginIds}.",
+                superseded.Count, string.Join(", ", superseded.Select(static plugin => plugin.Id)));
+        }
+
         logger.LogInformation("Plugin discovery found {CompatibleCount} compatible and {IncompatibleCount} incompatible plugins.",
             discovered.Count, incompatible.Count);
-        return new PluginDiscovery(discovered, assembliesListFactory.LoadedContexts) { IncompatiblePlugins = incompatible };
+        return new PluginDiscovery(discovered, assembliesListFactory.LoadedContexts)
+        {
+            IncompatiblePlugins = incompatible,
+            SupersededPluginIds = superseded.Select(static plugin => plugin.Id).ToArray()
+        };
     }
 
     /// <summary>Swaps the live plugin set to a completed <see cref="BuildDiscovery"/> result.</summary>
@@ -113,6 +126,7 @@ public sealed class PluginManager(
             .DistinctBy(plugin => plugin.Id, StringComparer.OrdinalIgnoreCase)
             .ToArray();
         PluginRepository.UpsertPluginDocuments(pluginRepository, descriptorsById);
+        PluginReplacementPreferences.Migrate(discovery.Discovered, pluginRepository);
         return GetPluginDescriptors();
     }
 
@@ -168,6 +182,7 @@ public sealed class PluginManager(
         return pluginRepository
             .GetAll()
             .Where(static mapped => !string.IsNullOrWhiteSpace(mapped.Id))
+            .Where(mapped => !hiddenReplacedPluginIds.Contains(mapped.Id, StringComparer.OrdinalIgnoreCase))
             .Select(static mapped =>
             {
                 mapped.Constraints ??= new PluginConstraintsDocument();
