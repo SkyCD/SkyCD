@@ -25,7 +25,7 @@
             </ScrollViewer>
         </Grid>
         <Border Name="NavigationBar" Grid.Row="1" Padding="{DynamicResource SkyInsetLg}"
-                Background="{DynamicResource ThemeControlLowBrush}">
+                Background="{DynamicResource ThemeControlMidBrush}">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceMd}">
                 <StackPanel VerticalAlignment="Center" Spacing="{DynamicResource SkySpaceXxs}">
                     <TextBlock Name="StepText" Classes="caption" />
