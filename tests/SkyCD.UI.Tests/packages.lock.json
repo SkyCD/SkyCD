@@ -49,9 +49,15 @@
       },
       "SkyCD.Plugin.Feature.Translation": {
         "type": "Direct",
-        "requested": "[0.1.0, 0.1.0]",
-        "resolved": "0.1.0",
-        "contentHash": "rf5uWUHHkWB/rgCyvUV1s/bdIYtYisDDJcehhDQb6PtuVmVYhdhyYdP/9iJ0r0uZAKXGtHDMKKm/F8u88FSN2A=="
+        "requested": "[0.2.0, 0.2.0]",
+        "resolved": "0.2.0",
+        "contentHash": "g1gypmmUP60GHNJoTm89or4OMbbGbEzSYusXPJr3+VVUuJp5rYq1AhV+p1/aEx0Z5ECdiefKo6GwP0wwcbvrqw=="
+      },
+      "SkyCD.Plugin.Feature.Translation.Contracts": {
+        "type": "Direct",
+        "requested": "[0.2.0, 0.2.0]",
+        "resolved": "0.2.0",
+        "contentHash": "Li+3w5IKjYFbmQjKTJQhoJokHn72Rz0d34it0JydUZfbxA4flk29b972CyNEOd/46K04SL/R5xxpFF8FtHFzOg=="
       },
       "SkyCD.Plugin.Metadata.Audio": {
         "type": "Direct",
@@ -1931,6 +1937,7 @@
           "SkyCD.Couchbase": "[1.0.0, )",
           "SkyCD.Documents": "[1.0.0, )",
           "SkyCD.Logging": "[1.0.0, )",
+          "SkyCD.Plugin.Feature.Translation.Contracts": "[0.2.0, 0.2.0]",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.19, 3.0.0-alpha.19]",
           "System.Reflection.MetadataLoadContext": "[10.0.15, )"
@@ -1958,12 +1965,6 @@
         "dependencies": {
           "SkyCD.SDK": "[3.0.0-alpha.19, 3.0.0-alpha.19]",
           "SkyCD.Testing": "[3.0.0-alpha.1, 3.0.0-alpha.1]"
-        }
-      },
-      "skycd.translation.contracts": {
-        "type": "Project",
-        "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.19, 3.0.0-alpha.19]"
         }
       },
       "skycd.ui": {

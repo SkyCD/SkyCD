@@ -5,6 +5,7 @@
         <ProjectReference Include="..\SkyCD.Logging\SkyCD.Logging.csproj"/>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
         <ProjectReference Include="..\SkyCD.Plugin.Host\SkyCD.Plugin.Host.csproj"/>
+        <PackageReference Include="SkyCD.Plugin.Feature.Translation.Contracts" Version="[0.2.0]" />
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="Avalonia" Version="12.1.6"/>
@@ -28,4 +29,7 @@
         <ImplicitUsings>disable</ImplicitUsings>
         <Nullable>enable</Nullable>
     </PropertyGroup>
+    <!-- Substitutes an unpublished plugin-owned contracts package with its in-repo project during
+         standalone plugin host integration runs; inert otherwise. -->
+    <Import Project="..\..\tests\StandalonePluginReference.targets" />
 </Project>
