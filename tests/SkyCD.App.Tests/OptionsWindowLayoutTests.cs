@@ -358,6 +358,10 @@ public class OptionsWindowLayoutTests
         Assert.Contains("UiKeys.ExclusionByAttributes", markup, StringComparison.Ordinal);
         Assert.Contains("UiKeys.SkipSymbolicLinks", markup, StringComparison.Ordinal);
         Assert.Contains("UiKeys.HiddenSystemEntries", markup, StringComparison.Ordinal);
+        Assert.Contains("UiKeys.HiddenSystemPolicyPlaceholder", markup, StringComparison.Ordinal);
+        Assert.Contains("ClearHiddenSystemPolicyCommand", markup, StringComparison.Ordinal);
+        Assert.Contains("UiKeys.HiddenSystemPolicyClear", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("UiKeys.HiddenSystemPolicyInclude", markup, StringComparison.Ordinal);
         Assert.Contains("UiKeys.SkipRecycleBins", markup, StringComparison.Ordinal);
         Assert.Contains("UiKeys.SkipWellKnownSystemFolders", markup, StringComparison.Ordinal);
         Assert.Contains("UiKeys.SkipEmptyFolders", markup, StringComparison.Ordinal);
