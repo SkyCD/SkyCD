@@ -1,11 +1,12 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.SDK.Capabilities;
 
 namespace SkyCD.Translation.Contracts;
 
 /// <summary>Translates plain text using the backend selected in SkyCD's Translations settings.</summary>
-public interface ITranslator
+public interface ITranslator : IPluginCapability
 {
     public const string ProviderId = "skycd.translation";
 

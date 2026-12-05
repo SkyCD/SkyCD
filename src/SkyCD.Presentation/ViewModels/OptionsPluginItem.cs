@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SkyCD.UI.Localization;
@@ -50,6 +51,16 @@ public sealed partial class OptionsPluginItem : ObservableObject
         IsHostIncompatible ? TextKeys.PluginIncompatible : TextKeys.PluginUnavailable);
     public IReadOnlyList<string> RequiredPluginIds { get; init; } = [];
 
+    /// <summary>Provider contracts this plugin requests from another plugin.</summary>
+    public IReadOnlyList<PluginCapabilityRequirement> RequiredCapabilities { get; init; } = [];
+
+    /// <summary>Contract identities this plugin publishes for other plugins.</summary>
+    public IReadOnlyList<string> ProvidedCapabilityTypes { get; init; } = [];
+
+    /// <summary>Stable identity of a capability contract; matches across collectible plugin contexts.</summary>
+    public static string GetCapabilityTypeId(Type capabilityType) =>
+        capabilityType.AssemblyQualifiedName ?? capabilityType.FullName ?? capabilityType.Name;
+
     public string Name { get; }
 
     /// <summary>Author/vendor name, with the caller's unknown-author fallback already applied.</summary>
@@ -96,3 +107,9 @@ public sealed partial class OptionsPluginItem : ObservableObject
 
     [ObservableProperty] private bool isEnabled;
 }
+
+/// <summary>One capability contract a plugin requests, with a display name for options messages.</summary>
+public sealed record PluginCapabilityRequirement(string Id, string DisplayName);
+
+/// <summary>A missing plugin or capability provider that blocks enabling a plugin.</summary>
+internal sealed record MissingPluginDependency(string Name, bool IsCapability);

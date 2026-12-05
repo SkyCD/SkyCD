@@ -365,5 +365,6 @@ text.PluginUninstallFilesInUse: "the plugin files are in use or read-only, so no
 text.PluginFilterNoMatches: "No plugins match your filter."
 text.PluginMarketplaceFilterNoMatches: "No marketplace plugins match your filter."
 text.PluginDependencyUnavailable: "Cannot enable {0}. Required plugin {1} is missing, incompatible, or has a dependency cycle."
+text.PluginCapabilityUnavailable: "Cannot enable {0}. No enabled plugin provides the required {1} capability."
 text.PluginEnableDependencies: "{0} requires {1}. Enable them together?"
 text.PluginDependencyInUse: "Disable {1} before disabling {0}."

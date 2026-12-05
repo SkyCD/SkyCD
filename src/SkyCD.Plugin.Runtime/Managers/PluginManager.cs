@@ -8,7 +8,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using SkyCD.Couchbase.Repository;
-using SkyCD.Translation.Contracts;
 using SkyCD.Plugin.Runtime.Collections;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Ai;
@@ -156,19 +155,45 @@ public sealed class PluginManager(
         {
             consumer.InitializeAiTextGeneration(aiText);
         }
-        var translator = plugins.FirstOrDefault(plugin => plugin.Id == ITranslator.ProviderId)
-            ?.Capabilities.OfType<ITranslator>().FirstOrDefault();
-        if (translator is not null)
-        {
-            foreach (var consumer in plugins.Where(plugin =>
-                         plugin.RequiredPluginIds.Contains(ITranslator.ProviderId, StringComparer.OrdinalIgnoreCase))
-                     .SelectMany(plugin => plugin.Capabilities).OfType<ITranslationConsumer>())
-            {
-                consumer.InitializeTranslation(translator);
-            }
-        }
+        InitializeRequiredPluginCapabilities();
         PluginsChanged?.Invoke(this, EventArgs.Empty);
         logger.LogInformation("Applied plugin discovery results with {EnabledCount} enabled plugins.", aiTextPlugins.Length);
+    }
+
+    /// <summary>
+    /// Hands each enabled consumer the capability published by another enabled plugin. The host knows only
+    /// the SDK provisioning hook and the requested contract type, so a second provider of the same contract
+    /// participates without host changes.
+    /// </summary>
+    private void InitializeRequiredPluginCapabilities()
+    {
+        var enabled = plugins.ToArray();
+        foreach (var consumerPlugin in enabled)
+        {
+            foreach (var capability in consumerPlugin.Capabilities)
+            {
+                foreach (var capabilityType in RequiredPluginCapabilities.GetRequirementTypes([capability]))
+                {
+                    var provider = RequiredPluginCapabilities.SelectProvider(consumerPlugin, capabilityType, enabled);
+                    try
+                    {
+                        RequiredPluginCapabilities.Initialize(capability, capabilityType, provider);
+                        if (provider is null)
+                        {
+                            logger.LogWarning(
+                                "Plugin {PluginId} requires {Capability} but no enabled plugin publishes it.",
+                                consumerPlugin.Id, capabilityType.FullName);
+                        }
+                    }
+                    catch (Exception exception)
+                    {
+                        logger.LogWarning(exception,
+                            "Plugin {PluginId} did not accept the provided {Capability}.",
+                            consumerPlugin.Id, capabilityType.FullName);
+                    }
+                }
+            }
+        }
     }
 
     /// <summary>Rebuilds the plugin set from the given folders in one pass.</summary>

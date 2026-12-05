@@ -58,6 +58,12 @@ public sealed class DiscoveredPlugin
 
     public IReadOnlyList<string> RequiredPluginIds { get; init; } = [];
 
+    /// <summary>Provider contracts the plugin requests through the SDK provisioning hook.</summary>
+    public IReadOnlyList<Type> RequiredCapabilityTypes => RequiredPluginCapabilities.GetRequirementTypes(Capabilities);
+
+    /// <summary>True when any capability instance implements the requested contract type.</summary>
+    public bool ProvidesCapability(Type capabilityType) => Capabilities.Any(capabilityType.IsInstanceOfType);
+
     public void RegisterPluginServices(IRegistrator registrator)
     {
         ArgumentNullException.ThrowIfNull(registrator);
