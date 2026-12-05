@@ -694,7 +694,7 @@
       "SkyCD.Plugin.Feature.Translation.Contracts": {
         "type": "Transitive",
         "resolved": "0.2.0",
-        "contentHash": "pijZvVV86Otv4LCLVdv/bKq4gSgipKZRWSIbID0E2MHOL8YtE/jkEi541wuA3tMDz5DmZgY1Gj8+jPOx7lFs+w=="
+        "contentHash": "Li+3w5IKjYFbmQjKTJQhoJokHn72Rz0d34it0JydUZfbxA4flk29b972CyNEOd/46K04SL/R5xxpFF8FtHFzOg=="
       },
       "SkyCD.Resource.Icons.Lobe": {
         "type": "Transitive",
