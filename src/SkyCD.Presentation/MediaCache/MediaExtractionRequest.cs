@@ -64,9 +64,11 @@ public sealed class MediaExtractionRequest
         ArgumentException.ThrowIfNullOrWhiteSpace(entry.Id);
 
         var sourcePath = ReadString(entry.Properties, MediaMetadataService.SourcePathPropertyKey);
+        // The resolved type includes the extension map, so a provider that publishes a detected type only runs
+        // when the source has no specific type yet.
         var contentType = ConfigFileContentType.Detect(sourcePath ?? entry.Name)
             ?? ConfigFileContentType.Detect(entry.Name, FindConfigParent(entry, catalog))
-            ?? ReadContentType(entry);
+            ?? FileMimeTypeResolver.Resolve(entry);
         return new MediaExtractionRequest
         {
             EntryId = entry.Id,
@@ -91,17 +93,6 @@ public sealed class MediaExtractionRequest
 
     private static string? ReadString(SkyCD.Documents.Collections.PropertiesCollection properties, string key) =>
         properties.TryGetValue(key, out var value) && value is not null ? value.ToString() : null;
-
-    private static string? ReadContentType(CatalogDocument entry)
-    {
-        if (!entry.Properties.TryGetValue("ContentType", out var value) || value is null)
-        {
-            return null;
-        }
-
-        var contentType = value.ToString();
-        return string.IsNullOrWhiteSpace(contentType) ? null : contentType;
-    }
 
     /// <summary>
     /// Hash of the containing folder, used by providers enforcing per-folder limits. The real identifier never

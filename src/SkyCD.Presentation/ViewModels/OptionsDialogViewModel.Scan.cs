@@ -17,6 +17,14 @@ public partial class OptionsDialogViewModel
 
     public ObservableCollection<string> HiddenSystemPolicyOptions { get; } = [];
 
+    /// <summary>Combo box order; a cleared selection keeps <see cref="HiddenSystemFilePolicy.Include"/>.</summary>
+    private static readonly HiddenSystemFilePolicy[] HiddenSystemPolicyChoices =
+    [
+        HiddenSystemFilePolicy.SkipHidden,
+        HiddenSystemFilePolicy.SkipSystem,
+        HiddenSystemFilePolicy.SkipHiddenAndSystem
+    ];
+
     public ObservableCollection<string> ScanConcurrencyModeOptions { get; } = [];
 
     [ObservableProperty] private ScanExclusionRuleItemViewModel? selectedScanExclusionRule;
@@ -25,7 +33,8 @@ public partial class OptionsDialogViewModel
 
     [ObservableProperty] private bool skipSymbolicLinks;
 
-    [ObservableProperty] private int selectedHiddenSystemPolicyIndex;
+    /// <summary>Combo box position; -1 means the selection is cleared, which behaves like Include.</summary>
+    [ObservableProperty] private int selectedHiddenSystemPolicyIndex = -1;
 
     [ObservableProperty] private bool skipRecycleBins = true;
 
@@ -72,6 +81,13 @@ public partial class OptionsDialogViewModel
     public bool ShowScanAlert => !string.IsNullOrWhiteSpace(ScanAlertMessage);
 
     public bool IsOnlineOnlyCloudFilesOptionVisible => OperatingSystem.IsWindows();
+
+    public bool HasHiddenSystemPolicySelection => SelectedHiddenSystemPolicyIndex >= 0;
+
+    [RelayCommand(CanExecute = nameof(CanClearHiddenSystemPolicy))]
+    private void ClearHiddenSystemPolicy() => SelectedHiddenSystemPolicyIndex = -1;
+
+    private bool CanClearHiddenSystemPolicy() => HasHiddenSystemPolicySelection;
 
     /// <summary>General scan behaviour is top-level. Index 6 stays so legacy Options tab restoration still opens it.</summary>
     public const string ScanCategoryId = "scan";
@@ -202,8 +218,9 @@ public partial class OptionsDialogViewModel
     {
         ArgumentNullException.ThrowIfNull(settings);
         SkipSymbolicLinks = settings.SkipSymbolicLinks;
-        SelectedHiddenSystemPolicyIndex =
-            (int)ScanSettingsApplicator.ParseHiddenSystemFilePolicy(settings.HiddenSystemFilePolicy);
+        SelectedHiddenSystemPolicyIndex = Array.IndexOf(
+            HiddenSystemPolicyChoices,
+            ScanSettingsApplicator.ParseHiddenSystemFilePolicy(settings.HiddenSystemFilePolicy));
         SkipRecycleBins = settings.SkipRecycleBins;
         SkipWellKnownSystemFolders = settings.SkipWellKnownSystemFolders;
         SkipEmptyFolders = settings.SkipEmptyFolders;
@@ -229,10 +246,14 @@ public partial class OptionsDialogViewModel
         var shrink = Math.Clamp((int)Math.Round(ScanConcurrencyLoadShrinkPercent), 1, 99);
         var suspend = Math.Clamp((int)Math.Round(ScanConcurrencyLoadSuspendPercent), shrink + 1, 100);
 
+        var hiddenSystemPolicy =
+            SelectedHiddenSystemPolicyIndex >= 0 && SelectedHiddenSystemPolicyIndex < HiddenSystemPolicyChoices.Length
+                ? HiddenSystemPolicyChoices[SelectedHiddenSystemPolicyIndex]
+                : HiddenSystemFilePolicy.Include;
+
         return new ScanSettingsSnapshot(
             SkipSymbolicLinks,
-            ScanSettingsApplicator.ToHiddenSystemFilePolicyString(
-                (HiddenSystemFilePolicy)Math.Clamp(SelectedHiddenSystemPolicyIndex, 0, 3)),
+            ScanSettingsApplicator.ToHiddenSystemFilePolicyString(hiddenSystemPolicy),
             SkipRecycleBins,
             SkipWellKnownSystemFolders,
             SkipEmptyFolders,
@@ -266,6 +287,12 @@ public partial class OptionsDialogViewModel
         OnPropertyChanged(nameof(IsManualScanConcurrency));
     }
 
+    partial void OnSelectedHiddenSystemPolicyIndexChanged(int value)
+    {
+        OnPropertyChanged(nameof(HasHiddenSystemPolicySelection));
+        ClearHiddenSystemPolicyCommand.NotifyCanExecuteChanged();
+    }
+
     partial void OnScanAlertMessageChanged(string value)
     {
         OnPropertyChanged(nameof(ShowScanAlert));
@@ -279,7 +306,6 @@ public partial class OptionsDialogViewModel
     private void RefreshScanLocalization()
     {
         HiddenSystemPolicyOptions.Clear();
-        HiddenSystemPolicyOptions.Add(LocalizationService.Current.Get(UiKeys.HiddenSystemPolicyInclude));
         HiddenSystemPolicyOptions.Add(LocalizationService.Current.Get(UiKeys.HiddenSystemPolicySkipHidden));
         HiddenSystemPolicyOptions.Add(LocalizationService.Current.Get(UiKeys.HiddenSystemPolicySkipSystem));
         HiddenSystemPolicyOptions.Add(LocalizationService.Current.Get(UiKeys.HiddenSystemPolicySkipHiddenAndSystem));
