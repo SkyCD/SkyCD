@@ -1573,6 +1573,25 @@
                                             ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}" />
                                 </StackPanel>
                             </Border>
+                            <Border IsVisible="{Binding CollectionsPage.IsCleanMissingEntriesConfirmationVisible}"
+                                    BorderBrush="{DynamicResource ThemeBorderLowBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="{DynamicResource SkyCornerRadius}"
+                                    Padding="{DynamicResource SkyRowPadding}">
+                                <StackPanel Orientation="Horizontal"
+                                            Spacing="{DynamicResource SkySpaceSm}"
+                                            VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding CollectionsPage.CleanMissingEntriesConfirmationPrompt}"
+                                               VerticalAlignment="Center"
+                                               TextWrapping="Wrap" />
+                                    <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Ok}}"
+                                            Command="{Binding CollectionsPage.ConfirmRemoveMissingEntriesCommand}"
+                                            ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.Ok}}" />
+                                    <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
+                                            Command="{Binding CollectionsPage.CancelRemoveMissingEntriesCommand}"
+                                            ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}" />
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
 
                         <Grid Grid.Row="1" ColumnDefinitions="2*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
@@ -1606,7 +1625,7 @@
                                     <sg:SkyGrid.ContextMenu>
                                         <ContextMenu>
                                             <MenuItem Header="{i18n:Translate {x:Static i18n:UiKeys.RemoveMissing}}"
-                                                      Command="{Binding CollectionsPage.RemoveMissingEntriesCommand}" />
+                                                      Command="{Binding CollectionsPage.RequestRemoveMissingEntriesCommand}" />
                                         </ContextMenu>
                                     </sg:SkyGrid.ContextMenu>
                                     <sg:SkyGrid.ItemTemplate>

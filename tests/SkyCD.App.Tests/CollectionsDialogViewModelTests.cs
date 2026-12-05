@@ -217,13 +217,35 @@ public sealed class CollectionsDialogViewModelTests : IDisposable
         Assert.True(viewModel.HasMissingMembers);
         Assert.Equal(1, viewModel.UnavailableCount);
         Assert.Equal("File A", Assert.Single(viewModel.Members).Name);
-        Assert.True(viewModel.RemoveMissingEntriesCommand.CanExecute(null));
+        Assert.True(viewModel.RequestRemoveMissingEntriesCommand.CanExecute(null));
 
-        viewModel.RemoveMissingEntriesCommand.Execute(null);
+        viewModel.RequestRemoveMissingEntriesCommand.Execute(null);
+        Assert.True(viewModel.IsCleanMissingEntriesConfirmationVisible);
+        Assert.Contains("Mixed", viewModel.CleanMissingEntriesConfirmationPrompt, StringComparison.Ordinal);
 
+        viewModel.ConfirmRemoveMissingEntriesCommand.Execute(null);
+
+        Assert.False(viewModel.IsCleanMissingEntriesConfirmationVisible);
         Assert.False(viewModel.HasMissingMembers);
         Assert.Equal(["file-a"], stack.Collections.GetOrdered().Single().EntryIds);
         Assert.Single(viewModel.Members);
+    }
+
+    [Fact]
+    public void RemoveMissingEntries_CancelKeepsMissingReferences()
+    {
+        using var stack = new Stack();
+        stack.CreateCollection("Mixed", "file-a", "missing-entry");
+        var viewModel = stack.CreateViewModel();
+
+        viewModel.RequestRemoveMissingEntriesCommand.Execute(null);
+        viewModel.CancelRemoveMissingEntriesCommand.Execute(null);
+
+        Assert.False(viewModel.IsCleanMissingEntriesConfirmationVisible);
+        Assert.True(viewModel.HasMissingMembers);
+        Assert.Equal(1, viewModel.UnavailableCount);
+        Assert.Equal(2, viewModel.Members.Count);
+        Assert.Equal(["file-a", "missing-entry"], stack.Collections.GetOrdered().Single().EntryIds);
     }
 
     [Fact]
