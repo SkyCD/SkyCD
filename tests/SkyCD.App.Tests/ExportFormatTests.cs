@@ -25,6 +25,15 @@ using SkyCD.TestSupport;
 
 namespace SkyCD.App.Tests;
 
+[Trait("HostPlugin", "SkyCD.Plugin.FileFormat.Access.Export")]
+[Trait("HostPlugin", "SkyCD.Plugin.FileFormat.Csv.Export")]
+[Trait("HostPlugin", "SkyCD.Plugin.FileFormat.Json.Export")]
+[Trait("HostPlugin", "SkyCD.Plugin.FileFormat.Toml.Export")]
+[Trait("HostPlugin", "SkyCD.Plugin.FileFormat.Yaml.Export")]
+[Trait("HostPlugin", "SkyCD.Plugin.FileFormat.Html.Export")]
+[Trait("HostPlugin", "SkyCD.Plugin.FileFormat.Markdown.Export")]
+[Trait("HostPlugin", "SkyCD.Plugin.FileFormat.PlainText.Export")]
+[Trait("HostPlugin", "SkyCD.Plugin.FileFormat.Xml.Export")]
 public sealed class ExportFormatTests
 {
     [Theory]

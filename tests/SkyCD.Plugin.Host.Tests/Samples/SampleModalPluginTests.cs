@@ -10,6 +10,7 @@ using Xunit;
 
 namespace SkyCD.Plugin.Host.Tests.Samples;
 
+[Trait("HostPlugin", "SkyCD.Plugin.Sample.Modal")]
 public class SampleModalPluginTests
 {
     [Fact]

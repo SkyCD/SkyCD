@@ -17,6 +17,7 @@ namespace SkyCD.App.Tests;
 /// <see cref="ScriptedFtpServer"/>, so the FluentFTP session, listing and exception mapping are
 /// exercised end to end over a real loopback socket.
 /// </summary>
+[Trait("HostPlugin", "SkyCD.Plugin.InternetSource.Ftp")]
 public sealed class FtpCatalogTransportTests
 {
     private static readonly DateTime Stamp = new(2024, 5, 6, 7, 8, 9, DateTimeKind.Utc);

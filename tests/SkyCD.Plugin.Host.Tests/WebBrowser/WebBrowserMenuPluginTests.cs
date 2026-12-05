@@ -12,6 +12,7 @@ using Xunit;
 
 namespace SkyCD.Plugin.Host.Tests.WebBrowser;
 
+[Trait("HostPlugin", "SkyCD.Plugin.Feature.WebBrowser")]
 public sealed class WebBrowserMenuPluginTests
 {
     [Fact]

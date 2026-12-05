@@ -12,6 +12,7 @@ using Xunit;
 
 namespace SkyCD.Plugin.Host.Tests.Samples;
 
+[Trait("HostPlugin", "SkyCD.Plugin.Sample.Menu")]
 public sealed class SampleMenuPluginTests
 {
     [Fact]

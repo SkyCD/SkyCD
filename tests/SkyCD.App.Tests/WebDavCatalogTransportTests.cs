@@ -23,6 +23,7 @@ namespace SkyCD.App.Tests;
 /// the real <c>WebDavCatalogConnector</c>. A fake <see cref="HttpMessageHandler"/> covers request
 /// and response mapping, and a loopback server covers authentication after redirects.
 /// </summary>
+[Trait("HostPlugin", "SkyCD.Plugin.InternetSource.WebDav")]
 public sealed class WebDavCatalogTransportTests
 {
     private const string Username = "catalog-user";

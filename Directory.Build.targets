@@ -1,4 +1,5 @@
 <Project>
+    <Import Project="tests/StandalonePluginReference.targets" Condition="'$(SkyCdStandalonePluginProject)' != ''" />
     <PropertyGroup>
         <!--
           Issue #1319: without a RuntimeIdentifier, NuGet copies the native runtime asset of every RID

@@ -1,17 +1,20 @@
 <Project>
-    <PropertyGroup Condition="'$(SkyCdStandalonePluginProject)' != ''">
-        <NuGetLockFilePath>$(BaseIntermediateOutputPath)standalone-plugin.packages.lock.json</NuGetLockFilePath>
-    </PropertyGroup>
+    <!-- During extraction the host can still reference the bundled project. After cutover it
+         references the package. Substitute either form throughout the host project graph. -->
     <ItemGroup Condition="'$(SkyCdStandalonePluginProject)' != ''">
-        <PackageReference Remove="$(SkyCdStandalonePluginId)"/>
-        <ProjectReference Include="$(SkyCdStandalonePluginProject)"/>
+        <_SkyCdBundledPlugin Include="@(ProjectReference->WithMetadataValue('Filename', '$(SkyCdStandalonePluginId)'))" />
+        <_SkyCdPackagedPlugin Include="@(PackageReference->WithMetadataValue('Identity', '$(SkyCdStandalonePluginId)'))" />
+        <ProjectReference Include="$(SkyCdStandalonePluginProject)"
+                          Condition="'@(_SkyCdBundledPlugin)' != '' or '@(_SkyCdPackagedPlugin)' != ''" />
+        <ProjectReference Remove="@(_SkyCdBundledPlugin)" />
+        <PackageReference Remove="$(SkyCdStandalonePluginId)" />
     </ItemGroup>
-    <!-- A plugin that owns a plugin-to-plugin contracts package (for example Translation) keeps the
-         contracts project beside the plugin project as <PluginId>.Contracts. Bind it from source while
-         the contracts package is not published yet; the host and both plugins still resolve one copy
-         through the shared host assembly list. Inert for plugins without that sibling project. -->
     <ItemGroup Condition="'$(SkyCdStandaloneContractsId)' != '' and '$(SkyCdStandaloneContractsProject)' != ''">
+        <_SkyCdBundledContracts Include="@(ProjectReference->WithMetadataValue('Filename', '$(SkyCdStandaloneContractsId)'))" />
+        <_SkyCdPackagedContracts Include="@(PackageReference->WithMetadataValue('Identity', '$(SkyCdStandaloneContractsId)'))" />
+        <ProjectReference Include="$(SkyCdStandaloneContractsProject)"
+                          Condition="'@(_SkyCdBundledContracts)' != '' or '@(_SkyCdPackagedContracts)' != ''" />
+        <ProjectReference Remove="@(_SkyCdBundledContracts)" />
         <PackageReference Remove="$(SkyCdStandaloneContractsId)" />
-        <ProjectReference Include="$(SkyCdStandaloneContractsProject)" />
     </ItemGroup>
 </Project>

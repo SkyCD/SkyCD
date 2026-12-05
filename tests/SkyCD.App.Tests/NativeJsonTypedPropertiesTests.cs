@@ -16,6 +16,7 @@ using Xunit;
 
 namespace SkyCD.App.Tests;
 
+[Trait("HostPlugin", "SkyCD.Plugin.FileFormat.Json.Export")]
 public sealed class NativeJsonTypedPropertiesTests
 {
     private const string FormatId = "skycd-json";

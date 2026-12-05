@@ -23,6 +23,9 @@ using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.App.Tests;
 
+[Trait("HostPlugin", "SkyCD.Plugin.InternetSource.Ftp")]
+[Trait("HostPlugin", "SkyCD.Plugin.InternetSource.Smb")]
+[Trait("HostPlugin", "SkyCD.Plugin.InternetSource.WebDav")]
 public sealed class RemoteCatalogProviderTests
 {
     [Fact]

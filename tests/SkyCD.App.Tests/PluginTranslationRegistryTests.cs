@@ -14,6 +14,7 @@ namespace SkyCD.App.Tests;
 public class PluginTranslationRegistryTests
 {
     [Fact]
+    [Trait("HostPlugin", "SkyCD.Plugin.Metadata.OpenSubtitles")]
     public void Refresh_LoadsOpenSubtitlesSettingsCatalog()
     {
         var service = new LocalizationService();

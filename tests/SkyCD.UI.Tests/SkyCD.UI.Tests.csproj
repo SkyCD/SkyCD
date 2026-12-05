@@ -53,5 +53,4 @@
         </ItemGroup>
         <Copy SourceFiles="@(_GenDescPluginFile)" DestinationFolder="$(OutDir)PluginFixtures\GenDesc" SkipUnchangedFiles="true"/>
     </Target>
-    <Import Project="../StandalonePluginReference.targets"/>
 </Project>

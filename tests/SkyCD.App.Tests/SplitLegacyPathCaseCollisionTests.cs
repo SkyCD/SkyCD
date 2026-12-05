@@ -29,6 +29,7 @@ using Xunit;
 
 namespace SkyCD.App.Tests;
 
+[Trait("HostPlugin", "SkyCD.Plugin.Feature.Split")]
 public sealed class SplitLegacyPathCaseCollisionTests
 {
     private const string FileFolderLoss = "File paths also needed as folders on reopen";

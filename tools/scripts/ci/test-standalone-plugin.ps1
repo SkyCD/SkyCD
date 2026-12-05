@@ -7,95 +7,72 @@ param(
 $ErrorActionPreference = 'Stop'
 $pluginPath = (Resolve-Path -LiteralPath $PluginProject).Path
 $pluginId = [IO.Path]::GetFileNameWithoutExtension($pluginPath)
-$hostFilters = @{
-    'SkyCD.Plugin.Sample.Config' = 'SampleConfigurationPluginTests'
-    'SkyCD.Plugin.Sample.Menu' = 'SampleMenuPluginTests'
-    'SkyCD.Plugin.Sample.Modal' = 'SampleModalPluginTests'
-    'SkyCD.Plugin.Feature.WebBrowser' = 'WebBrowserMenuPluginTests'
-    'SkyCD.Plugin.Feature.Split' = 'SplitWindowTests|FullyQualifiedName~SplitPickerLifecycleTests'
-    'SkyCD.Plugin.Feature.Translation' = 'TranslationIntegrationTests'
-    'SkyCD.Plugin.Metadata.MusicBrainz' = 'MusicBrainzPageExplainsMediaMetadataNetworkAndDependency'
-    'SkyCD.Plugin.Metadata.OpenLibrary' = 'OpenLibraryPageExplainsMediaMetadataNetworkAndDependency'
-    'SkyCD.Plugin.Metadata.MimeTypeDetect' = 'MediaMimeType'
-    'SkyCD.Plugin.Metadata.OpenSubtitles' = 'OpenSubtitles|FullyQualifiedName~VideoIdentification'
-    'SkyCD.Plugin.FileFormat.Access.Export' = 'AccessListExportTests|FullyQualifiedName~ExportFormatTests'
-    'SkyCD.Plugin.FileFormat.Csv.Export' = 'ExportFormatTests|FullyQualifiedName~CsvContentsStateRoundTripTests'
-    'SkyCD.Plugin.FileFormat.Json.Export' = 'ExportFormatTests|FullyQualifiedName~FileFormatCompatibilityTests|FullyQualifiedName~NativeJson'
-    'SkyCD.Plugin.FileFormat.Toml.Export' = 'ExportFormatTests'
-    'SkyCD.Plugin.FileFormat.Yaml.Export' = 'ExportFormatTests'
-    'SkyCD.Plugin.InternetSource.Ftp' = 'FtpCatalogTransportTests|FullyQualifiedName~FtpsCatalogTransportTests|FullyQualifiedName~FtpTraversalResilienceTests|FullyQualifiedName~FtpRemoteListingMapperTests|FullyQualifiedName~SftpCatalogProviderTests|FullyQualifiedName~SftpCatalogTransportTests|FullyQualifiedName~SftpHostKeyStoreTests|FullyQualifiedName~RemoteCatalogProviderTests'
-    'SkyCD.Plugin.InternetSource.Smb' = 'RemoteCatalogProviderTests'
-    'SkyCD.Plugin.InternetSource.WebDav' = 'WebDavCatalogTransportTests|FullyQualifiedName~WebDavRemoteListingMapperTests|FullyQualifiedName~RemoteCatalogProviderTests'
+if ([IO.Path]::GetExtension($pluginPath) -ne '.csproj' -or $pluginId -notmatch '^SkyCD\.Plugin\.[\w.]+$') {
+    throw "Expected a SkyCD plugin project, got '$pluginPath'."
 }
 
-if (-not $hostFilters.ContainsKey($pluginId) -or [IO.Path]::GetExtension($pluginPath) -ne '.csproj') {
-    throw "No SkyCD host integration tests are mapped to '$pluginPath'."
+$hostRoot = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
+# Test authors opt a class or method in with one literal xUnit trait. Discover the
+# owning projects without building unrelated host suites, then let VSTest filter.
+$trait = '[Trait("HostPlugin", "{0}")]' -f $pluginId
+$sources = @(git -C $hostRoot grep --untracked -l -F $trait -- 'tests/**/*.cs')
+if ($LASTEXITCODE -eq 1) {
+    throw "No SkyCD host integration tests declare $trait."
 }
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+$suites = @($sources | ForEach-Object { ($_ -split '/')[1] } | Sort-Object -Unique)
 
-$hostRoot = Resolve-Path (Join-Path $PSScriptRoot '../../..')
 $properties = @(
     "-p:SkyCdStandalonePluginId=$pluginId"
     "-p:SkyCdStandalonePluginProject=$pluginPath"
     "-p:SkyCDHostRoot=$hostRoot"
+    "-p:NuGetLockFilePath=obj/standalone-plugin.packages.lock.json"
 )
-# A plugin that owns a plugin-to-plugin contracts package keeps it beside the plugin project as
-# <PluginId>.Contracts. Substitute the unpublished contracts package with that project so the host
-# and both plugins bind one source copy through the shared host assembly list.
-$contractsProject = Join-Path (Split-Path (Split-Path $pluginPath -Parent) -Parent) "$pluginId.Contracts/$pluginId.Contracts.csproj"
-if (Test-Path -LiteralPath $contractsProject) {
-    $properties += "-p:SkyCdStandaloneContractsId=$pluginId.Contracts"
+$contractsId = "$pluginId.Contracts"
+$contractsProject = Join-Path (Split-Path (Split-Path $pluginPath -Parent) -Parent) "$contractsId/$contractsId.csproj"
+$hasContracts = Test-Path -LiteralPath $contractsProject -PathType Leaf
+if ($hasContracts) {
+    $properties += "-p:SkyCdStandaloneContractsId=$contractsId"
     $properties += "-p:SkyCdStandaloneContractsProject=$contractsProject"
 }
-$testProjects = [ordered]@{
-    'SkyCD.Plugin.Host.Tests' = $hostFilters[$pluginId]
-}
-if ($pluginId.StartsWith('SkyCD.Plugin.FileFormat.')) {
-    $testProjects.Clear()
-    $appTestPlugins = @(
-        'SkyCD.Plugin.FileFormat.Access.Export'
-        'SkyCD.Plugin.FileFormat.Csv.Export'
-        'SkyCD.Plugin.FileFormat.Json.Export'
-        'SkyCD.Plugin.FileFormat.Toml.Export'
-        'SkyCD.Plugin.FileFormat.Yaml.Export'
-    )
-    $testProject = if ($pluginId -in $appTestPlugins) { 'SkyCD.App.Tests' } else { "$pluginId.Tests" }
-    $testProjects[$testProject] = $hostFilters[$pluginId]
-}
-if ($pluginId -eq 'SkyCD.Plugin.Sample.Config') {
-    $testProjects['SkyCD.UI.Tests'] = 'PluginOptionsTests'
-}
-if ($pluginId -eq 'SkyCD.Plugin.Feature.Translation') {
-    $testProjects.Clear()
-    $testProjects['SkyCD.Plugin.Feature.GenDesc.Tests'] = $hostFilters[$pluginId]
-    $testProjects['SkyCD.UI.Tests'] = 'TranslationOptionsTests'
-}
-if ($pluginId -in @('SkyCD.Plugin.Metadata.MusicBrainz', 'SkyCD.Plugin.Metadata.OpenLibrary')) {
-    $testProjects.Clear()
-    $testProjects['SkyCD.UI.Tests'] = $hostFilters[$pluginId]
-}
-if ($pluginId -eq 'SkyCD.Plugin.Metadata.MimeTypeDetect') {
-    $testProjects.Clear()
-    $testProjects['SkyCD.App.Tests'] = $hostFilters[$pluginId]
-}
-if ($pluginId -eq 'SkyCD.Plugin.Metadata.OpenSubtitles') {
-    $testProjects.Clear()
-    $testProjects['SkyCD.App.Tests'] = $hostFilters[$pluginId]
-    $testProjects['SkyCD.UI.Tests'] = 'OpenSubtitlesOptionsTests'
-}
-if ($pluginId -eq 'SkyCD.Plugin.InternetSource.Ftp') {
-    $testProjects['SkyCD.UI.Tests'] = 'SelectingProtocolAddsTheFieldsFromItsConnector'
-}
-if ($pluginId -eq 'SkyCD.Plugin.Feature.Split') {
-    $testProjects.Clear()
-    $testProjects['SkyCD.App.Tests'] = 'LegacyNetworkSplitTests|FullyQualifiedName~SplitLegacyPathCaseCollisionTests|FullyQualifiedName~ElevatedSplitPublicationTests'
-    $testProjects['SkyCD.UI.Tests'] = $hostFilters[$pluginId]
+
+# Read NuGet's resolved library paths so a suite cannot pass against a published
+# package or a bundled project if its source substitution stopped working.
+function Assert-SourceReference($assets, $suiteDirectory, $id, $expectedPath) {
+    $libraries = @($assets.libraries.GetEnumerator() | Where-Object { ($_.Key -split '/')[0] -eq $id })
+    if ($libraries.Count -ne 1 -or $libraries[0].Value.type -ne 'project' -or
+        [IO.Path]::GetFullPath($libraries[0].Value.msbuildProject, $suiteDirectory) -ne $expectedPath) {
+        throw "The host test project '$suiteDirectory' did not resolve '$id' from '$expectedPath'."
+    }
 }
 
-foreach ($test in $testProjects.GetEnumerator()) {
-    $project = Join-Path $hostRoot "tests/$($test.Key)/$($test.Key).csproj"
-    dotnet restore $project @properties --force-evaluate
-    if ($LASTEXITCODE) { exit $LASTEXITCODE }
+$results = Join-Path ([IO.Path]::GetTempPath()) "skycd-host-tests-$([Guid]::NewGuid())"
+Push-Location $hostRoot
+try {
+    foreach ($suite in $suites) {
+        $suiteDirectory = Join-Path $hostRoot "tests/$suite"
+        $project = Join-Path $suiteDirectory "$suite.csproj"
+        dotnet restore $project @properties --force-evaluate
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-    dotnet test $project @properties --configuration Release --no-restore --filter "FullyQualifiedName~$($test.Value)"
-    if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        $assets = Get-Content -Raw -LiteralPath (Join-Path $suiteDirectory 'obj/project.assets.json') | ConvertFrom-Json -AsHashtable
+        Assert-SourceReference $assets $suiteDirectory $pluginId $pluginPath
+        if ($hasContracts) {
+            Assert-SourceReference $assets $suiteDirectory $contractsId $contractsProject
+        }
+
+        dotnet test $project @properties --configuration Release --no-restore --filter "HostPlugin=$pluginId" `
+            --results-directory $results --logger "trx;LogFileName=$suite.trx"
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+        [xml] $report = Get-Content -Raw -LiteralPath (Join-Path $results "$suite.trx")
+        $counts = $report.TestRun.ResultSummary.Counters
+        if ([int] $counts.passed -eq 0 -or $counts.passed -ne $counts.total) {
+            throw "Expected all host integration tests for '$pluginId' in '$suite' to pass (passed $($counts.passed) of $($counts.total))."
+        }
+    }
+}
+finally {
+    Pop-Location
+    if (Test-Path -LiteralPath $results) { Remove-Item -Recurse -Force -LiteralPath $results }
 }

@@ -21,6 +21,7 @@ namespace SkyCD.App.Tests;
 /// and explicit handshakes, the protected data channel and the exception mapping are exercised
 /// end to end over real loopback sockets.
 /// </summary>
+[Trait("HostPlugin", "SkyCD.Plugin.InternetSource.Ftp")]
 public sealed class FtpsCatalogTransportTests
 {
     private const string Username = "catalog-user";

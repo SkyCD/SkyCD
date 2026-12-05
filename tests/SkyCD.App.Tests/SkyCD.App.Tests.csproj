@@ -46,5 +46,4 @@
         <None Include="FormatFixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
         <None Include="..\SkyCD.Plugin.FileFormat.LegacySkyCD.Tests\Fixtures\Scd\*-sample.scd" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
-    <Import Project="../StandalonePluginReference.targets"/>
 </Project>

@@ -7,6 +7,7 @@ using Xunit;
 
 namespace SkyCD.App.Tests;
 
+[Trait("HostPlugin", "SkyCD.Plugin.Metadata.MimeTypeDetect")]
 public sealed class MediaMimeTypePersistenceTests
 {
     [Fact]

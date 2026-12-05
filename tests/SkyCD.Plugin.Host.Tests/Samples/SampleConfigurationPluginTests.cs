@@ -21,6 +21,7 @@ using SkyCD.Plugin.Sample.Config.Configuration;
 
 namespace SkyCD.Plugin.Host.Tests.Samples;
 
+[Trait("HostPlugin", "SkyCD.Plugin.Sample.Config")]
 public sealed class SampleConfigurationPluginTests : IDisposable
 {
     private readonly TestWorkspace workspace = new();

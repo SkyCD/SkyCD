@@ -14,6 +14,7 @@ using Xunit;
 
 namespace SkyCD.App.Tests;
 
+[Trait("HostPlugin", "SkyCD.Plugin.FileFormat.Csv.Export")]
 public sealed class CsvContentsStateRoundTripTests
 {
     private const string CsvFormatId = "skycd-csv";

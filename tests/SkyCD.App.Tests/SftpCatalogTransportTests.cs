@@ -15,6 +15,7 @@ namespace SkyCD.App.Tests;
 /// <c>SftpCatalogConnector</c> against <see cref="ScriptedSftpServer"/>, so the SSH handshake, the
 /// SFTP listings and the exception mapping are exercised end to end over a real loopback socket.
 /// </summary>
+[Trait("HostPlugin", "SkyCD.Plugin.InternetSource.Ftp")]
 public sealed class SftpCatalogTransportTests
 {
     private static readonly DateTime Stamp = new(2024, 5, 6, 7, 8, 9, DateTimeKind.Utc);

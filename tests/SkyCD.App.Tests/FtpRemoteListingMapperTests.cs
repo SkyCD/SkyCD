@@ -11,6 +11,7 @@ namespace SkyCD.App.Tests;
 /// Projection of FluentFTP listing items onto the catalog entry model (#580). The remote listing
 /// parsing itself belongs to FluentFTP; these tests pin the catalog-facing mapping.
 /// </summary>
+[Trait("HostPlugin", "SkyCD.Plugin.InternetSource.Ftp")]
 public sealed class FtpRemoteListingMapperTests
 {
 

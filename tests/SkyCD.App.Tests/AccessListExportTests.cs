@@ -20,6 +20,7 @@ using SkyCD.TestSupport;
 
 namespace SkyCD.App.Tests;
 
+[Trait("HostPlugin", "SkyCD.Plugin.FileFormat.Access.Export")]
 public sealed class AccessListExportTests
 {
     [Fact]

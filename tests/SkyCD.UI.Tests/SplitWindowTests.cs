@@ -39,6 +39,7 @@ using Xunit;
 
 namespace SkyCD.UI.Tests;
 
+[Trait("HostPlugin", "SkyCD.Plugin.Feature.Split")]
 public sealed class SplitWindowTests
 {
     private static void AssertStepArtwork(SplitEditor editor, string expectedName)

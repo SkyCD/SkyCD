@@ -9,6 +9,7 @@ using Xunit;
 
 namespace SkyCD.App.Tests;
 
+[Trait("HostPlugin", "SkyCD.Plugin.Metadata.OpenSubtitles")]
 public sealed class VideoIdentificationTests
 {
     [Fact]

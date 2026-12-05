@@ -18,6 +18,7 @@ namespace SkyCD.UI.Tests;
 public sealed class LookupOptionsTests
 {
     [AvaloniaFact]
+    [Trait("HostPlugin", "SkyCD.Plugin.Metadata.MusicBrainz")]
     public async Task MusicBrainzPageExplainsMediaMetadataNetworkAndDependency()
     {
         var capability = new MusicBrainzMetadataPlugin();
@@ -26,6 +27,7 @@ public sealed class LookupOptionsTests
     }
 
     [AvaloniaFact]
+    [Trait("HostPlugin", "SkyCD.Plugin.Metadata.OpenLibrary")]
     public async Task OpenLibraryPageExplainsMediaMetadataNetworkAndDependency()
     {
         var capability = new OpenLibraryMetadataPlugin();

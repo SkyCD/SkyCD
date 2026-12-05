@@ -19,8 +19,12 @@ on:
         description: Repository-relative csproj; defaults to src/<package-id>/<package-id>.csproj or the root project
         type: string
         default: ''
+      host-integration:
+        description: Require host integration tests before packing or publishing
+        type: boolean
+        default: false
       skycd-ref:
-        description: Optional pinned host revision to check out into .host/SkyCD
+        description: Optional compatible SkyCD revision; defaults to the reusable workflow commit with host integration enabled
         type: string
         default: ''
       test-script:
@@ -50,6 +54,15 @@ env:
   NuGetPackageSourceCredentials_skycd: Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic
 
 jobs:
+  host-integration:
+    if: inputs.host-integration
+    uses: ./.github/workflows/plugin-host-tests.yml
+    with:
+      plugin-ref: ${{ inputs.version && format('v{0}', inputs.version) || github.ref }}
+      skycd-ref: ${{ inputs.skycd-ref }}
+      # When publishing a companion package, run integration against the primary plugin.
+      project: ${{ (!inputs.package-id || inputs.package-id == github.event.repository.name) && inputs.project || '' }}
+
   test:
     name: Plugin tests (${{ matrix.os }})
     strategy:
@@ -75,10 +88,10 @@ jobs:
           path: release-tools
           persist-credentials: false
       - uses: actions/checkout@v7
-        if: inputs.skycd-ref != ''
+        if: inputs.host-integration || inputs.skycd-ref != ''
         with:
-          repository: SkyCD/SkyCD
-          ref: ${{ inputs.skycd-ref }}
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ inputs.skycd-ref || job.workflow_sha }}
           path: plugin/.host/SkyCD
           persist-credentials: false
       - uses: actions/setup-dotnet@v6
@@ -97,7 +110,8 @@ jobs:
           if-no-files-found: ignore
 
   pack:
-    needs: test
+    needs: [test, host-integration]
+    if: ${{ !cancelled() && needs.test.result == 'success' && (!inputs.host-integration || needs.host-integration.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -118,10 +132,10 @@ jobs:
           path: release-tools
           persist-credentials: false
       - uses: actions/checkout@v7
-        if: inputs.skycd-ref != ''
+        if: inputs.host-integration || inputs.skycd-ref != ''
         with:
-          repository: SkyCD/SkyCD
-          ref: ${{ inputs.skycd-ref }}
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ inputs.skycd-ref || job.workflow_sha }}
           path: plugin/.host/SkyCD
           persist-credentials: false
       - uses: actions/setup-dotnet@v6
@@ -169,10 +183,10 @@ jobs:
           path: release-tools
           persist-credentials: false
       - uses: actions/checkout@v7
-        if: inputs.skycd-ref != ''
+        if: inputs.host-integration || inputs.skycd-ref != ''
         with:
-          repository: SkyCD/SkyCD
-          ref: ${{ inputs.skycd-ref }}
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ inputs.skycd-ref || job.workflow_sha }}
           path: plugin/.host/SkyCD
           persist-credentials: false
       - uses: actions/setup-dotnet@v6

@@ -12,6 +12,7 @@ using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.App.Tests;
 
+[Trait("HostPlugin", "SkyCD.Plugin.InternetSource.Ftp")]
 public sealed class SftpCatalogProviderTests : IDisposable
 {
     private readonly TestWorkspace workspace = new();

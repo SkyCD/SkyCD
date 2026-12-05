@@ -693,6 +693,7 @@ public sealed class AiDescriptionTests : IDisposable
     }
 
     [Fact]
+    [Trait("HostPlugin", "SkyCD.Plugin.Metadata.OpenSubtitles")]
     public async Task OpenSubtitles_RunsBeforeEnrichmentAndSuppliesTheEpisodeId()
     {
         using var stack = new Stack();

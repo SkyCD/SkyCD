@@ -16,6 +16,7 @@ namespace SkyCD.App.Tests;
 /// skipped, transient disconnects are retried with a reconnect, per-item failures never abort
 /// the scan, and the discovered / skipped / failed counters stay accurate.
 /// </summary>
+[Trait("HostPlugin", "SkyCD.Plugin.InternetSource.Ftp")]
 public sealed class FtpTraversalResilienceTests
 {
     // ------------------------------------------------------------------ helpers

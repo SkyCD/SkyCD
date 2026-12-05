@@ -5,6 +5,10 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '.github/workflows/plugin-release*.yml'
+      - '.github/workflows/plugin-host-tests.yml'
+      - 'Directory.Build.targets'
+      - 'tests/StandalonePluginReference.targets'
+      - 'tools/scripts/ci/test-standalone-plugin.ps1'
       - 'tools/SkyCD.Plugin.Release/**'
       - 'Plugins/Shared/Installation/PackageEntryPath.cs'
       - 'tests/SkyCD.Plugin.Release.Tests/**'
@@ -12,6 +16,10 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/plugin-release*.yml'
+      - '.github/workflows/plugin-host-tests.yml'
+      - 'Directory.Build.targets'
+      - 'tests/StandalonePluginReference.targets'
+      - 'tools/scripts/ci/test-standalone-plugin.ps1'
       - 'tools/SkyCD.Plugin.Release/**'
       - 'Plugins/Shared/Installation/PackageEntryPath.cs'
       - 'tests/SkyCD.Plugin.Release.Tests/**'
@@ -35,3 +43,17 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet test tests/SkyCD.Plugin.Release.Tests --configuration Release -p:RestoreLockedMode=true
+
+  host-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Test standalone host integration gating
+        shell: pwsh
+        run: ./tests/SkyCD.Plugin.Release.Tests/StandalonePluginIntegration.Tests.ps1

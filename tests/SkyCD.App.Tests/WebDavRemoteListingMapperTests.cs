@@ -11,6 +11,7 @@ namespace SkyCD.App.Tests;
 /// relative and absolute hrefs, percent-decoding, trailing-slash collections and the
 /// collection's own record are handled here before the shared traversal sees the entries.
 /// </summary>
+[Trait("HostPlugin", "SkyCD.Plugin.InternetSource.WebDav")]
 public sealed class WebDavRemoteListingMapperTests
 {
     private static readonly Uri RequestUri = new("http://host/pub/docs/");

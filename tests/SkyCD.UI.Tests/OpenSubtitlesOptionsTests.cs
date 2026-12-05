@@ -19,6 +19,7 @@ using Xunit;
 
 namespace SkyCD.UI.Tests;
 
+[Trait("HostPlugin", "SkyCD.Plugin.Metadata.OpenSubtitles")]
 public sealed class OpenSubtitlesOptionsTests
 {
     private const string LocalizationNamespace = "plugins.skycd.metadata-opensubtitles";

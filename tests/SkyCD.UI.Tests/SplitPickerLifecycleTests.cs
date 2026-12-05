@@ -21,6 +21,7 @@ using Xunit;
 
 namespace SkyCD.UI.Tests;
 
+[Trait("HostPlugin", "SkyCD.Plugin.Feature.Split")]
 public sealed class SplitPickerLifecycleTests
 {
     private static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(10);

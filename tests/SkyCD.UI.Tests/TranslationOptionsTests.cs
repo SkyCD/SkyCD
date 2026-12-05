@@ -21,6 +21,7 @@ using Xunit;
 
 namespace SkyCD.UI.Tests;
 
+[Trait("HostPlugin", "SkyCD.Plugin.Feature.Translation")]
 public sealed class TranslationOptionsTests
 {
     [AvaloniaFact]

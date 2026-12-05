@@ -6,6 +6,7 @@ using Xunit;
 
 namespace SkyCD.App.Tests;
 
+[Trait("HostPlugin", "SkyCD.Plugin.InternetSource.Ftp")]
 public sealed class SftpHostKeyStoreTests : IDisposable
 {
     private readonly TestWorkspace workspace = new();

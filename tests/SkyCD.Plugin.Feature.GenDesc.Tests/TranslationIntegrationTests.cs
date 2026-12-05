@@ -26,6 +26,7 @@ using Xunit;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Tests;
 
+[Trait("HostPlugin", "SkyCD.Plugin.Feature.Translation")]
 public sealed class TranslationIntegrationTests
 {
     [Fact]

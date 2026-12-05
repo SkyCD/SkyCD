@@ -27,5 +27,4 @@
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
     </ItemGroup>
-    <Import Project="../StandalonePluginReference.targets"/>
 </Project>

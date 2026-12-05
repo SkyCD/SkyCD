@@ -14,6 +14,7 @@ using Xunit;
 
 namespace SkyCD.App.Tests;
 
+[Trait("HostPlugin", "SkyCD.Plugin.FileFormat.Json.Export")]
 public sealed class FileFormatCompatibilityTests
 {
     [Theory]

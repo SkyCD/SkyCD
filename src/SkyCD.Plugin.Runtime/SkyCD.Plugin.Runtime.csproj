@@ -31,5 +31,4 @@
     </PropertyGroup>
     <!-- Substitutes an unpublished plugin-owned contracts package with its in-repo project during
          standalone plugin host integration runs; inert otherwise. -->
-    <Import Project="..\..\tests\StandalonePluginReference.targets" />
 </Project>

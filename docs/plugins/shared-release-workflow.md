@@ -1,16 +1,16 @@
 # Shared standalone plugin release workflow
 
-Issue #2201 introduces `.github/workflows/plugin-release.yml` as an opt-in foundation.
-Existing plugin repositories have not been migrated. The workflow currently supports one
-standard `dotnet pack` package per repository; MotionDetector's native aggregation remains
-in its custom pipeline.
+`.github/workflows/plugin-release.yml` validates and publishes standard `dotnet pack`
+packages. MotionDetector’s native aggregation uses its own pipeline.
 
 ## Validation and publication
 
 The dependency chain is:
 
 1. Restore locked dependencies, verify formatting, explicitly build the plugin, and run
-   standalone tests on Linux, Windows and macOS.
+   standalone tests on Linux, Windows and macOS. When `host-integration: true`, also
+   build the very same plugin revision against the selected host and run its required
+   host integration tests before packing.
 2. Pack on Linux. For release requests, require the exact tag commit to be on `origin/main`
    and require `v<PackageVersion>` to match the tag. Reuse an existing release asset when present.
 3. Check the selected package's identity, integrity and marketplace size limits on all three
@@ -67,6 +67,7 @@ jobs:
     with:
       publish: ${{ github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.version != '') }}
       version: ${{ inputs.version || '' }}
+      host-integration: true
       # For a validation-only pilot, omit publish or set it to false.
 ```
 
@@ -77,8 +78,13 @@ dependencies and publish to the SkyCD GitHub Packages feed.
 ## Explicit compatibility and validation inputs
 
 - `package-id` and `project` override repository-name/project-location discovery.
-- `skycd-ref` checks out the selected host revision into `.host/SkyCD` in each build or
-  verification job. Use a reviewed immutable SHA for reproducible host-dependent plugins.
+- `host-integration: true` gates packing and publication on the host test job. Set it
+  in the initial extraction PR. Existing callers without this input retain their existing
+  release checks until they adopt the gate.
+- `skycd-ref` overrides the host revision used across integration, build, pack and
+  verification. With the gate enabled, it defaults to the resolved reusable workflow commit.
+  Pin the workflow to a reviewed commit for reproducible runs. The standalone
+  `plugin-host-tests.yml` workflow uses the same default when called directly.
 - `test-script` names a repository-relative `.ps1` invoked from the plugin root on all
   three operating systems with `-Configuration Release` after the standard tests.
 - `native-package-check` opts a plugin with native libraries into the separately maintained
@@ -95,10 +101,38 @@ the supplied package, remove development runtime fallbacks, and exercise the rea
 or encoder; checking files in the build output is insufficient. Hooks can build their test
 harness as needed, and must fail with a nonzero exit code when validation fails.
 
-Keep existing dedicated host-integration workflows during migration: `skycd-ref` supplies
-build references but does not replace the host's integration suites. Keep intentional
-Debug configurations and plugin-specific main-push tests until equivalent coverage exists.
-Feed generation remains separate; preserve per-plugin host version bounds and platform metadata.
+Keep intentional Debug configurations and plugin-specific main-push tests until
+equivalent coverage exists. Feed generation remains separate. Preserve per-plugin host
+version bounds and platform metadata.
+
+## Bootstrap an extraction
+
+1. While the plugin still builds in the host, mark the required host test classes or
+   methods with a literal `[Trait("HostPlugin", "SkyCD.Plugin.Kind.Subject")]` in their
+   existing test projects. The trait value is the plugin project filename without
+   `.csproj`. Use multiple traits on tests shared by several plugins. Keep the tests
+   under `tests/<project-name>/` and the project at `tests/<project-name>/<project-name>.csproj`.
+2. Land those tests in SkyCD while the plugin still has a normal project reference. In
+   the standalone repository's initial workflow, reference that host commit and set
+   `host-integration: true`. The runner substitutes the standalone project for the
+   bundled reference throughout the host graph. A sibling `<PluginId>.Contracts`
+   project follows the same rule for its package or bundled project reference.
+3. Publish the initial package through the gated workflow. The subsequent host cutover
+   can switch its project references to package references. The runner also substitutes
+   those, so the standalone workflow can advance its host revision with its normal
+   compatibility updates.
+
+Each discovered test project must resolve the standalone source and report passing tests
+under the trait filter. Missing coverage, broken source substitution, build errors and
+test failures stop the release. A manual mirror runs host tests against the requested plugin
+tag. If the combination is incompatible, supply a compatible reviewed host SHA containing
+the trait-based runner and required tests.
+
+To run the same gate from a SkyCD checkout:
+
+```powershell
+pwsh -File tools/scripts/ci/test-standalone-plugin.ps1 -PluginProject ../plugin/src/SkyCD.Plugin.Kind.Subject/SkyCD.Plugin.Kind.Subject.csproj
+```
 
 Old tags used for manual mirroring must contain any configured hook scripts. A missing hook
 fails validation rather than silently dropping the check. Adding this foundation does not

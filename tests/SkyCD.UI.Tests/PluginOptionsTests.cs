@@ -42,6 +42,7 @@ using SkyCD.Plugin.Sample.Config.Configuration;
 
 namespace SkyCD.UI.Tests;
 
+[Trait("HostPlugin", "SkyCD.Plugin.Sample.Config")]
 public sealed class PluginOptionsTests : IDisposable
 {
     [AvaloniaFact]

@@ -784,6 +784,7 @@ public sealed class AddToListWindowLayoutTests
     }
 
     [AvaloniaFact]
+    [Trait("HostPlugin", "SkyCD.Plugin.InternetSource.Ftp")]
     public void SelectingProtocolAddsTheFieldsFromItsConnector()
     {
         var customUi = new CustomConnectionUi();
