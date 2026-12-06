@@ -59,15 +59,15 @@ public static class GenDescKeys
     public const string Deleted = "window.options.deleted";
     public const string Imported = "window.options.imported";
     public const string Exported = "window.options.exported";
-    public const string InvalidId = "window.options.invalid_id";
-    public const string InvalidMime = "window.options.invalid_mime";
-    public const string InvalidExtension = "window.options.invalid_extension";
+    public const string InvalidId = "window.options.invalid.id";
+    public const string InvalidMime = "window.options.invalid.mime";
+    public const string InvalidExtension = "window.options.invalid.extension";
     public const string EmptyBody = "window.options.empty_body";
     public const string MissingSelection = "window.options.missing_selection";
     public const string NoPicker = "window.options.no_picker";
     public const string LoadErrors = "window.options.load_errors";
     public const string PreviewFailed = "message.general.preview_failed";
-    public const string SiteLayout = "window.options.site_layout";
-    public const string SiteLayoutHint = "window.options.site_layout_hint";
+    public const string SiteLayout = "window.options.site_layout.label";
+    public const string SiteLayoutHint = "window.options.site_layout.hint";
     public const string NfoPreviewLimited = "dialog.nfo.preview_limited";
 }

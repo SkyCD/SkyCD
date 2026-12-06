@@ -41,15 +41,17 @@ window:
     deleted: "Template deleted."
     imported: "Template loaded from {0}."
     exported: "Template exported to {0}."
-    invalid_id: "The template ID must contain only letters, digits, dots, dashes and underscores."
-    invalid_mime: "Every MIME type must look like type/subtype."
-    invalid_extension: "Every extension must look like .mkv."
+    invalid:
+      id: "The template ID must contain only letters, digits, dots, dashes and underscores."
+      mime: "Every MIME type must look like type/subtype."
+      extension: "Every extension must look like .mkv."
     empty_body: "The template is empty."
     missing_selection: "Select a template first."
     no_picker: "No file picker is available here."
     load_errors: "{0} template file(s) could not be read."
-    site_layout: "Site base template"
-    site_layout_hint: "Define named blocks here. Start a child template with {{ extends }} to override them."
+    site_layout:
+      label: "Site base template"
+      hint: "Define named blocks here. Start a child template with {{ extends }} to override them."
     group: "GenDesc templates"
     hint: "Creates a template for the selected site, category, and language."
   templates:

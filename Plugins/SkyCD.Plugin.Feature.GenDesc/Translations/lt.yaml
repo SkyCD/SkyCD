@@ -41,15 +41,17 @@ window:
     deleted: "Šablonas pašalintas."
     imported: "Šablonas įkeltas iš {0}."
     exported: "Šablonas eksportuotas į {0}."
-    invalid_id: "Šablono ID gali turėti tik raides, skaitmenis, taškus, brūkšnelius ir pabraukimus."
-    invalid_mime: "Kiekvienas MIME tipas turi būti tipo/potipio formos."
-    invalid_extension: "Kiekvienas plėtinys turi būti .mkv formos."
+    invalid:
+      id: "Šablono ID gali turėti tik raides, skaitmenis, taškus, brūkšnelius ir pabraukimus."
+      mime: "Kiekvienas MIME tipas turi būti tipo/potipio formos."
+      extension: "Kiekvienas plėtinys turi būti .mkv formos."
     empty_body: "Šablonas tuščias."
     missing_selection: "Pirmiausia pasirinkite šabloną."
     no_picker: "Čia failų pasirinkimas nepasiekiamas."
     load_errors: "Nepavyko perskaityti {0} šablono failų."
-    site_layout: "Svetainės bazinis šablonas"
-    site_layout_hint: "Čia apibrėžkite vardinius blokus. Norėdami juos pakeisti, antrinį šabloną pradėkite eilute {{ extends }}."
+    site_layout:
+      label: "Svetainės bazinis šablonas"
+      hint: "Čia apibrėžkite vardinius blokus. Norėdami juos pakeisti, antrinį šabloną pradėkite eilute {{ extends }}."
     group: "GenDesc šablonai"
     hint: "Sukuria pasirinktos svetainės, kategorijos ir kalbos šabloną."
   templates:
