@@ -285,6 +285,7 @@ agent-logs/
 agent-logs/**
 agent-traces/
 agent-traces/**
+.bolt/*
 
 # --- GitHub Copilot / GH coding agent artifacts ---
 .github/copilot/
