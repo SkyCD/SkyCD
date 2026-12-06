@@ -28,6 +28,9 @@
         <AvaloniaResource Include="..\..\src\SkyCD.App\Assets\skycd.ico" Link="Assets\skycd.ico"/>
     </ItemGroup>
     <ItemGroup>
+        <EmbeddedResource Include="Translations\*.yaml" />
+    </ItemGroup>
+    <ItemGroup>
         <!-- The first-party host consumes the service and view models directly (coupling choice for issue #857). -->
         <InternalsVisibleTo Include="SkyCD.Presentation"/>
         <InternalsVisibleTo Include="SkyCD.App"/>

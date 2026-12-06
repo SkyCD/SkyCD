@@ -3,7 +3,7 @@ namespace SkyCD.Plugin.Feature.Loans.Models;
 /// <summary>Localization keys owned by the loans feature plugin, namespaced to its plugin id.</summary>
 public static class LoansKeys
 {
-    private const string Prefix = "plugins.skycd.loans.ui.";
+    private const string Prefix = "plugins.feature.loans.ui.";
 
     public const string Loans = Prefix + "Loans";
     public const string Borrower = Prefix + "Borrower";
