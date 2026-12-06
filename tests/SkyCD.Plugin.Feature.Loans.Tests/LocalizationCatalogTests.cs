@@ -65,7 +65,7 @@ public sealed class LocalizationCatalogTests
     public void EnglishCatalogCoversEveryKey()
     {
         var english = Parse(RegisteredCatalog().GetCatalog("en")!);
-        const string scope = "plugins.skycd.loans.";
+        const string scope = "plugins.feature.loans.";
         var fields = typeof(LoansKeys).GetFields(BindingFlags.Public | BindingFlags.Static)
             .Where(field => field.IsLiteral)
             .Select(field => (string)field.GetRawConstantValue()!);
