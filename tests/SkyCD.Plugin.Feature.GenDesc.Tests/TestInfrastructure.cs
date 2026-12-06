@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Plugin.Feature.GenDesc.Localization;
 using SkyCD.Plugin.Feature.GenDesc.Views;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Menu;
@@ -23,14 +22,14 @@ internal static class GenDescTestLocalization
         lock (Gate)
         {
             if (registered) return;
-            LocalizationService.Current.Register("plugins.skycd.ai-gendesc", new Provider());
+            LocalizationService.Current.Register("plugins.feature.gendesc", new Provider());
             registered = true;
         }
     }
 
     private sealed class Provider : ITranslationProvider
     {
-        public IReadOnlyDictionary<string, string> GetTranslations() => GenDescLocalization.Translations;
+        public IReadOnlyDictionary<string, string> GetTranslations() => new GenDescPlugin().GetTranslations();
     }
 }
 

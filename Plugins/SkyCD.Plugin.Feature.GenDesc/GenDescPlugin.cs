@@ -25,7 +25,7 @@ namespace SkyCD.Plugin.Feature.GenDesc;
 /// template editors live in the Options dialog as two pages, one per output kind.
 /// </summary>
 public sealed class GenDescPlugin : IMenuPluginCapability, IDescriptionEntryFactsConsumer, IHostDialogConsumer,
-    ILocalizationPluginCapability, ITranslationConsumer
+    ILocalizationPluginCapability, ITranslationConsumer, ITranslationRegistryConsumer
 {
     private const string NfoCommandId = "skycd.gendesc.nfo";
     private const string DescriptionCommandId = "skycd.gendesc.description";
@@ -33,6 +33,9 @@ public sealed class GenDescPlugin : IMenuPluginCapability, IDescriptionEntryFact
 
     private IDescriptionEntryFactsApi? entryFacts;
     private IHostDialogApi? dialogApi;
+    private static readonly EmbeddedTranslationCatalog Catalogs =
+        new(typeof(GenDescPlugin).Assembly, "SkyCD.Plugin.Feature.GenDesc.Translations.");
+
     private ITranslator? translator;
 
     public void InitializeTranslation(ITranslator value) => translator = value;
@@ -119,7 +122,11 @@ public sealed class GenDescPlugin : IMenuPluginCapability, IDescriptionEntryFact
     }
 
     /// <inheritdoc />
-    public IReadOnlyDictionary<string, string> GetTranslations() => GenDescLocalization.Translations;
+    public void InitializeTranslationRegistry(ITranslationRegistry registry) =>
+        registry.RegisterCatalog(Catalogs);
+
+    /// <inheritdoc />
+    public IReadOnlyDictionary<string, string> GetTranslations() => Catalogs.GetTranslations();
 
     private async Task SaveNfoAsync(MenuCommandContext context, DescriptionEntryFacts entry, GenDescResult result,
         CancellationToken cancellationToken)

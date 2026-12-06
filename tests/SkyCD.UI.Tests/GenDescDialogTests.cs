@@ -29,7 +29,7 @@ public sealed class GenDescDialogTests
     [InlineData("NfoSaveDialogView", 2.0)]
     public async Task PackagedDialogOpensAndClosesInHostWindow(string viewName, double scaling)
     {
-        const string localizationNamespace = "plugins.skycd.ai-gendesc";
+        const string localizationNamespace = "plugins.feature.gendesc";
         var directory = Path.Combine(AppContext.BaseDirectory, "PluginFixtures", "GenDesc");
         var context = new PluginLoadContext(directory);
         var owner = new Window();

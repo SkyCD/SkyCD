@@ -3,7 +3,7 @@ namespace SkyCD.Plugin.Feature.GenDesc.Localization;
 /// <summary>Localization keys owned by GenDesc, namespaced to its stable plugin id.</summary>
 public static class GenDescKeys
 {
-    private const string Prefix = "plugins.skycd.ai-gendesc.ui.";
+    private const string Prefix = "plugins.feature.gendesc.ui.";
 
     public const string GenerateNfo = Prefix + "GenerateNfo";
     public const string GenerateDescription = Prefix + "GenerateDescription";
