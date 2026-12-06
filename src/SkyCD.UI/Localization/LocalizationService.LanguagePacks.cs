@@ -5,7 +5,6 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using YamlDotNet.Core;
-using YamlDotNet.Serialization;
 
 namespace SkyCD.UI.Localization;
 
@@ -43,7 +42,6 @@ public sealed partial class LocalizationService
                 return;
             }
 
-            var deserializer = new DeserializerBuilder().WithDuplicateKeyChecking().Build();
             foreach (var path in Directory.EnumerateDirectories(directory).OrderBy(path => path, StringComparer.Ordinal))
             {
                 try
@@ -57,8 +55,8 @@ public sealed partial class LocalizationService
                     var values = new Dictionary<string, string>(StringComparer.Ordinal);
                     foreach (var file in Directory.EnumerateFiles(path, "*.yaml").OrderBy(file => file, StringComparer.Ordinal))
                     {
-                        var catalog = deserializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(file));
-                        foreach (var pair in catalog ?? [])
+                        var catalog = ParseFlatYaml(File.ReadAllText(file));
+                        foreach (var pair in catalog)
                         {
                             values.Add(pair.Key, pair.Value);
                         }
