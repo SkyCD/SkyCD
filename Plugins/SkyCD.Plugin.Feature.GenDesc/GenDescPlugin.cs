@@ -15,6 +15,7 @@ using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Localization;
+using SkyCD.SDK.Localization;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Plugin.Feature.GenDesc;
@@ -33,6 +34,9 @@ public sealed class GenDescPlugin : IMenuPluginCapability, IDescriptionEntryFact
 
     private IDescriptionEntryFactsApi? entryFacts;
     private IHostDialogApi? dialogApi;
+    private static readonly EmbeddedTranslationCatalog Catalogs =
+        new(typeof(GenDescPlugin).Assembly, "SkyCD.Plugin.Feature.GenDesc.Translations.");
+
     private ITranslator? translator;
 
     public void InitializeTranslation(ITranslator value) => translator = value;
@@ -119,13 +123,13 @@ public sealed class GenDescPlugin : IMenuPluginCapability, IDescriptionEntryFact
     }
 
     /// <inheritdoc />
-    public IReadOnlyDictionary<string, string> GetTranslations() => GenDescLocalization.Translations;
+    public IReadOnlyDictionary<string, string> GetTranslations() => Catalogs.GetTranslations();
 
-    /// <summary>Cultures with an embedded catalog. Implements the SDK#38 contract once released.</summary>
-    public IReadOnlySet<string> GetSupportedCultures() => GenDescLocalization.GetSupportedCultures();
+    /// <inheritdoc />
+    public IReadOnlySet<string> GetSupportedCultures() => Catalogs.GetSupportedCultures();
 
-    /// <summary>One embedded YAML catalog, or null so the host falls back to English.</summary>
-    public string? GetCatalog(string cultureName) => GenDescLocalization.GetCatalog(cultureName);
+    /// <inheritdoc />
+    public string? GetCatalog(string cultureName) => Catalogs.GetCatalog(cultureName);
 
     private async Task SaveNfoAsync(MenuCommandContext context, DescriptionEntryFacts entry, GenDescResult result,
         CancellationToken cancellationToken)
