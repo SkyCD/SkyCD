@@ -66,10 +66,9 @@ public sealed class LocationsPluginTests
     [Fact]
     public async Task ConfigurationPageUsesTheTranslatedTitleAndEmbedsTheManagerView()
     {
-        const string translationNamespace = "plugins.feature.locations";
         using var stack = new Stack();
         var plugin = stack.CreatePlugin();
-        LocalizationService.Current.Register(translationNamespace, plugin);
+        LocalizationService.Current.Register(LocationsKeys.Namespace, plugin);
         try
         {
             Assert.Equal("Locations", Assert.Single(plugin.Configurations).Title);
@@ -81,7 +80,7 @@ public sealed class LocationsPluginTests
         }
         finally
         {
-            LocalizationService.Current.Unregister(translationNamespace);
+            LocalizationService.Current.Unregister(LocationsKeys.Namespace);
         }
     }
 
@@ -323,8 +322,7 @@ public sealed class LocationsPluginTests
     [Fact]
     public void LocationsManager_CreatesEditsAndDeletes()
     {
-        const string translationNamespace = "plugins.feature.locations";
-        LocalizationService.Current.Register(translationNamespace, new LocationsPlugin());
+        LocalizationService.Current.Register(LocationsKeys.Namespace, new LocationsPlugin());
         try
         {
             using var stack = new Stack();
@@ -349,15 +347,14 @@ public sealed class LocationsPluginTests
         }
         finally
         {
-            LocalizationService.Current.Unregister(translationNamespace);
+            LocalizationService.Current.Unregister(LocationsKeys.Namespace);
         }
     }
 
     [Fact]
     public void RowActionsTargetTheirOwnLocationAndKeepTheSelection()
     {
-        const string translationNamespace = "plugins.feature.locations";
-        LocalizationService.Current.Register(translationNamespace, new LocationsPlugin());
+        LocalizationService.Current.Register(LocationsKeys.Namespace, new LocationsPlugin());
         try
         {
             using var stack = new Stack();
@@ -381,7 +378,7 @@ public sealed class LocationsPluginTests
             Assert.Equal([attic.Id], viewModel.Locations.Select(location => location.Id));
             Assert.Equal(attic.Id, viewModel.SelectedLocation?.Id);
             Assert.Equal(
-                LocalizationService.Current.Format(LocationsKeys.LocationDeletedInUse, garage.Name, garageRow.UsageCount),
+                LocationsKeys.Text.Format(LocationsKeys.LocationDeletedInUse, garage.Name, garageRow.UsageCount),
                 viewModel.StatusText);
             Assert.Null(stack.Api.GetEffectiveLocationName("media"));
 
@@ -392,15 +389,14 @@ public sealed class LocationsPluginTests
         }
         finally
         {
-            LocalizationService.Current.Unregister(translationNamespace);
+            LocalizationService.Current.Unregister(LocationsKeys.Namespace);
         }
     }
 
     [Fact]
     public async Task DeleteLocationAsksForConfirmationAndDeletesOnYes()
     {
-        const string translationNamespace = "plugins.feature.locations";
-        LocalizationService.Current.Register(translationNamespace, new LocationsPlugin());
+        LocalizationService.Current.Register(LocationsKeys.Namespace, new LocationsPlugin());
         try
         {
             using var stack = new Stack();
@@ -415,7 +411,7 @@ public sealed class LocationsPluginTests
 
             var question = Assert.Single(dialogs.Questions);
             Assert.Equal(
-                LocalizationService.Current.Get(LocationsKeys.DeleteLocationTitle),
+                LocationsKeys.Text.Get(LocationsKeys.DeleteLocationTitle),
                 question.Title);
             Assert.Contains(garage.Name, question.Question, StringComparison.Ordinal);
             Assert.Contains(garageRow.UsageCount.ToString(), question.Question, StringComparison.Ordinal);
@@ -428,7 +424,7 @@ public sealed class LocationsPluginTests
         }
         finally
         {
-            LocalizationService.Current.Unregister(translationNamespace);
+            LocalizationService.Current.Unregister(LocationsKeys.Namespace);
         }
     }
 
@@ -437,8 +433,7 @@ public sealed class LocationsPluginTests
     [InlineData(QuestionResult.Cancel)]
     public async Task DeleteLocationKeepsDataWhenConfirmationDeclines(QuestionResult answer)
     {
-        const string translationNamespace = "plugins.feature.locations";
-        LocalizationService.Current.Register(translationNamespace, new LocationsPlugin());
+        LocalizationService.Current.Register(LocationsKeys.Namespace, new LocationsPlugin());
         try
         {
             using var stack = new Stack();
@@ -453,7 +448,7 @@ public sealed class LocationsPluginTests
             var question = Assert.Single(dialogs.Questions);
             Assert.Contains(garage.Name, question.Question, StringComparison.Ordinal);
             Assert.Equal(
-                LocalizationService.Current.Format(LocationsKeys.DeleteLocationConfirm, garage.Name),
+                LocationsKeys.Text.Format(LocationsKeys.DeleteLocationConfirm, garage.Name),
                 question.Question);
             Assert.Equal([attic.Id, garage.Id], viewModel.Locations.Select(location => location.Id));
             Assert.Equal([attic.Id, garage.Id], stack.Api.GetLocations().Select(location => location.Id));
@@ -462,7 +457,7 @@ public sealed class LocationsPluginTests
         }
         finally
         {
-            LocalizationService.Current.Unregister(translationNamespace);
+            LocalizationService.Current.Unregister(LocationsKeys.Namespace);
         }
     }
 

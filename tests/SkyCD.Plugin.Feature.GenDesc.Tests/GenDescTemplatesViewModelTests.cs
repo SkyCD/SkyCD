@@ -234,7 +234,7 @@ public class GenDescTemplatesViewModelTests
 
         viewModel.SaveCommand.Execute(null);
 
-        Assert.Equal(LocalizationService.Current.Get(GenDescKeys.Saved), viewModel.StatusText);
+        Assert.Equal(GenDescKeys.Text.Get(GenDescKeys.Saved), viewModel.StatusText);
         Assert.Equal(string.Empty, viewModel.ErrorText);
         var path = Path.Combine(workspace.Root, "custom-template.tpl");
         Assert.True(File.Exists(path));
@@ -295,7 +295,7 @@ public class GenDescTemplatesViewModelTests
 
         viewModel.SaveCommand.Execute(null);
 
-        Assert.Equal(LocalizationService.Current.Get(GenDescKeys.InvalidId), viewModel.ErrorText);
+        Assert.Equal(GenDescKeys.Text.Get(GenDescKeys.InvalidId), viewModel.ErrorText);
         Assert.DoesNotContain(viewModel.Templates, template => template.Id == "not valid!");
     }
 
@@ -309,7 +309,7 @@ public class GenDescTemplatesViewModelTests
 
         viewModel.SaveCommand.Execute(null);
 
-        Assert.Contains(LocalizationService.Current.Get(GenDescKeys.InvalidMime), viewModel.ErrorText);
+        Assert.Contains(GenDescKeys.Text.Get(GenDescKeys.InvalidMime), viewModel.ErrorText);
     }
 
     [Fact]
@@ -322,7 +322,7 @@ public class GenDescTemplatesViewModelTests
 
         viewModel.SaveCommand.Execute(null);
 
-        Assert.Contains(LocalizationService.Current.Get(GenDescKeys.InvalidExtension), viewModel.ErrorText);
+        Assert.Contains(GenDescKeys.Text.Get(GenDescKeys.InvalidExtension), viewModel.ErrorText);
     }
 
     [Fact]
@@ -424,7 +424,7 @@ public class GenDescTemplatesViewModelTests
 
         viewModel.DeleteCommand.Execute(null);
 
-        Assert.Equal(LocalizationService.Current.Get(GenDescKeys.Deleted), viewModel.StatusText);
+        Assert.Equal(GenDescKeys.Text.Get(GenDescKeys.Deleted), viewModel.StatusText);
         Assert.DoesNotContain(viewModel.Templates, template => template.Id == saved.Id);
         Assert.False(File.Exists(Path.Combine(workspace.Root, saved.Id + ".tpl")));
     }
@@ -438,7 +438,7 @@ public class GenDescTemplatesViewModelTests
 
         viewModel.DuplicateCommand.Execute(null);
 
-        Assert.Equal(LocalizationService.Current.Get(GenDescKeys.MissingSelection), viewModel.ErrorText);
+        Assert.Equal(GenDescKeys.Text.Get(GenDescKeys.MissingSelection), viewModel.ErrorText);
     }
 
     [Fact]
@@ -455,7 +455,7 @@ public class GenDescTemplatesViewModelTests
         Assert.Equal(viewModel.SelectedTemplate!.Id + ".tpl", request.SuggestedFileName);
         Assert.True(File.Exists(workspace.GetPath("exported.tpl")));
         Assert.Contains("## id=", await File.ReadAllTextAsync(workspace.GetPath("exported.tpl")));
-        Assert.Equal(LocalizationService.Current.Format(GenDescKeys.Exported, workspace.GetPath("exported.tpl")),
+        Assert.Equal(GenDescKeys.Text.Format(GenDescKeys.Exported, workspace.GetPath("exported.tpl")),
             viewModel.StatusText);
     }
 
@@ -475,7 +475,7 @@ public class GenDescTemplatesViewModelTests
         Assert.Equal("imported", viewModel.EditorId);
         Assert.Equal("tv", viewModel.EditorCategory);
         Assert.Equal("{{ Name }}", viewModel.EditorBody);
-        Assert.Equal(LocalizationService.Current.Format(GenDescKeys.Imported, path), viewModel.StatusText);
+        Assert.Equal(GenDescKeys.Text.Format(GenDescKeys.Imported, path), viewModel.StatusText);
     }
 
     [Fact]
@@ -504,7 +504,7 @@ public class GenDescTemplatesViewModelTests
 
         await viewModel.ImportAsync(null);
 
-        Assert.Equal(LocalizationService.Current.Get(GenDescKeys.NoPicker), viewModel.ErrorText);
+        Assert.Equal(GenDescKeys.Text.Get(GenDescKeys.NoPicker), viewModel.ErrorText);
     }
 
     [Fact]
