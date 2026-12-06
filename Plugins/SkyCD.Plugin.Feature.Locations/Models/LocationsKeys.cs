@@ -16,9 +16,6 @@ public static class LocationsKeys
     // Plugin id from AssemblyInfo.cs; used only when the assembly falls outside the SkyCD.Plugin.* convention.
     private const string PluginId = "skycd.locations";
 
-    public const string Save = "common.save";
-    public const string Cancel = "common.cancel";
-
     public const string NewLocation = "dialog.location_editor.new_title";
     public const string EditLocation = "dialog.location_editor.edit_title";
     public const string LocationName = "dialog.location_editor.name";
@@ -30,16 +27,16 @@ public static class LocationsKeys
     public const string Unit = "dialog.location_editor.unit";
     public const string Latitude = "dialog.location_editor.latitude";
     public const string Longitude = "dialog.location_editor.longitude";
-    public const string LatitudeInvalid = "dialog.location_editor.latitude_invalid";
-    public const string LongitudeInvalid = "dialog.location_editor.longitude_invalid";
-    public const string MapUnavailable = "dialog.location_editor.map_unavailable";
-    public const string StreetMapUnavailable = "dialog.location_editor.street_map_unavailable";
+    public const string LatitudeInvalid = "message.location_editor.latitude_invalid";
+    public const string LongitudeInvalid = "message.location_editor.longitude_invalid";
+    public const string MapUnavailable = "message.location_editor.map_unavailable";
+    public const string StreetMapUnavailable = "message.location_editor.street_map_unavailable";
     public const string PinHelp = "dialog.location_editor.pin_help";
     public const string LookupHelp = "dialog.location_editor.lookup_help";
     public const string OsmAttribution = "dialog.location_editor.osm_attribution";
-    public const string SearchNoMatches = "dialog.location_editor.search_no_matches";
-    public const string SearchStreetOnly = "dialog.location_editor.search_street_only";
-    public const string SearchUnavailable = "dialog.location_editor.search_unavailable";
+    public const string SearchNoMatches = "message.location_editor.search_no_matches";
+    public const string SearchStreetOnly = "message.location_editor.search_street_only";
+    public const string SearchUnavailable = "message.location_editor.search_unavailable";
 
     public const string DeleteLocationTitle = "dialog.delete_location.title";
     public const string DeleteLocationConfirm = "dialog.delete_location.confirm";
@@ -47,12 +44,12 @@ public static class LocationsKeys
 
     public const string Locations = "window.locations.title";
     public const string ManageHint = "window.locations.hint";
-    public const string NameColumn = "window.locations.name_column";
-    public const string UsageColumn = "window.locations.usage_column";
+    public const string NameColumn = "column.locations.name";
+    public const string UsageColumn = "column.locations.usage";
     public const string UsageCount = "window.locations.usage_count";
-    public const string AddLocationTooltip = "window.locations.add_tooltip";
-    public const string EditLocationTooltip = "window.locations.edit_tooltip";
-    public const string DeleteLocationTooltip = "window.locations.delete_tooltip";
+    public const string AddLocationTooltip = "window.locations.add.tooltip";
+    public const string EditLocationTooltip = "window.locations.edit.tooltip";
+    public const string DeleteLocationTooltip = "window.locations.delete.tooltip";
 
     public const string LocationColumn = "column.catalog.location";
 
