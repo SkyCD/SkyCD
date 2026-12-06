@@ -1,5 +1,5 @@
 window:
-  general:
+  options:
     page_title: "DI filtravimas"
     no_backend_hint: "Įdiekite SkyCD.Plugin.Ai.Description arba SkyCD.Plugin.Ai.Provider, kad ši užklausa būtų įvertinta."
   filter:

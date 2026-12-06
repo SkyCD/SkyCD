@@ -1,5 +1,5 @@
 window:
-  general:
+  options:
     page_title: "AI filtering"
     no_backend_hint: "Install SkyCD.Plugin.Ai.Description or SkyCD.Plugin.Ai.Provider to evaluate this prompt."
   filter:
