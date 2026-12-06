@@ -16,7 +16,6 @@ namespace SkyCD.Plugin.Feature.Loans.Tests;
 
 public sealed class ContactDeleteConfirmationTests
 {
-    
     [Fact]
     public async Task DeleteContactAsksForConfirmationAndDeletesOnYes()
     {
