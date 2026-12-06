@@ -36,7 +36,7 @@ toolbar:
     edit: "Edit loan"
 dialog:
   loan:
-    s: "Loans"
+    title: "Loans"
     label: "Borrower"
     date_label: "Loan date"
     due_label: "Due date (optional)"
