@@ -215,6 +215,8 @@ public sealed class OptionsDialogViewModelScanPagesTests
         Assert.Equal(performance.Title, vm.CurrentCategoryPath);
         Assert.True(vm.ShowScanPerformanceSection);
         Assert.Equal(2, vm.ScanConcurrencyModeOptions.Count);
+        Assert.Equal(0, vm.SelectedScanConcurrencyModeIndex);
+        Assert.False(vm.IsManualScanConcurrency);
         Assert.Equal(80, vm.ScanConcurrencyCpuSharePercent);
         Assert.Equal(70, vm.ScanConcurrencyLoadShrinkPercent);
         Assert.Equal(85, vm.ScanConcurrencyLoadSuspendPercent);

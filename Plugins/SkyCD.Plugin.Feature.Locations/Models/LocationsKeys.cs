@@ -3,7 +3,7 @@ namespace SkyCD.Plugin.Feature.Locations.Models;
 /// <summary>Localization keys owned by the locations feature plugin, namespaced to its plugin id.</summary>
 public static class LocationsKeys
 {
-    private const string Prefix = "plugins.skycd.locations.ui.";
+    private const string Prefix = "plugins.feature.locations.ui.";
 
     public const string Locations = Prefix + "Locations";
     public const string ManageHint = Prefix + "ManageHint";

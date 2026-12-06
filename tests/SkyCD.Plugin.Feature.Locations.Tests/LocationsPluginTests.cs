@@ -66,7 +66,7 @@ public sealed class LocationsPluginTests
     [Fact]
     public async Task ConfigurationPageUsesTheTranslatedTitleAndEmbedsTheManagerView()
     {
-        const string translationNamespace = "plugins.skycd.locations";
+        const string translationNamespace = "plugins.feature.locations";
         using var stack = new Stack();
         var plugin = stack.CreatePlugin();
         LocalizationService.Current.Register(translationNamespace, plugin);
@@ -323,7 +323,7 @@ public sealed class LocationsPluginTests
     [Fact]
     public void LocationsManager_CreatesEditsAndDeletes()
     {
-        const string translationNamespace = "plugins.skycd.locations";
+        const string translationNamespace = "plugins.feature.locations";
         LocalizationService.Current.Register(translationNamespace, new LocationsPlugin());
         try
         {
@@ -356,7 +356,7 @@ public sealed class LocationsPluginTests
     [Fact]
     public void RowActionsTargetTheirOwnLocationAndKeepTheSelection()
     {
-        const string translationNamespace = "plugins.skycd.locations";
+        const string translationNamespace = "plugins.feature.locations";
         LocalizationService.Current.Register(translationNamespace, new LocationsPlugin());
         try
         {
@@ -399,7 +399,7 @@ public sealed class LocationsPluginTests
     [Fact]
     public async Task DeleteLocationAsksForConfirmationAndDeletesOnYes()
     {
-        const string translationNamespace = "plugins.skycd.locations";
+        const string translationNamespace = "plugins.feature.locations";
         LocalizationService.Current.Register(translationNamespace, new LocationsPlugin());
         try
         {
@@ -437,7 +437,7 @@ public sealed class LocationsPluginTests
     [InlineData(QuestionResult.Cancel)]
     public async Task DeleteLocationKeepsDataWhenConfirmationDeclines(QuestionResult answer)
     {
-        const string translationNamespace = "plugins.skycd.locations";
+        const string translationNamespace = "plugins.feature.locations";
         LocalizationService.Current.Register(translationNamespace, new LocationsPlugin());
         try
         {
