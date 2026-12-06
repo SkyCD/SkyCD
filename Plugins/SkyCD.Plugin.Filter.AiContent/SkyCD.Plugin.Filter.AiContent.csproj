@@ -20,6 +20,6 @@
         <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     </ItemGroup>
     <ItemGroup>
-        <EmbeddedResource Include="Localization\*.yaml" />
+        <EmbeddedResource Include="Translations\*.yaml" />
     </ItemGroup>
 </Project>

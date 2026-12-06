@@ -63,14 +63,17 @@ public sealed class AiContentFilterPlugin : IAiContentFilterCapability,
             10)
     ];
 
+    private static readonly EmbeddedTranslationCatalog Catalogs =
+        new(typeof(AiContentFilterPlugin).Assembly, "SkyCD.Plugin.Filter.AiContent.Translations.");
+
     /// <inheritdoc />
-    public IReadOnlyDictionary<string, string> GetTranslations() => AiContentFilterLocalization.Translations;
+    public IReadOnlyDictionary<string, string> GetTranslations() => Catalogs.GetTranslations();
 
-    /// <summary>Cultures with an embedded catalog. Implements the SDK#38 contract once released.</summary>
-    public IReadOnlySet<string> GetSupportedCultures() => AiContentFilterLocalization.GetSupportedCultures();
+    /// <inheritdoc />
+    public IReadOnlySet<string> GetSupportedCultures() => Catalogs.GetSupportedCultures();
 
-    /// <summary>One embedded YAML catalog, or null so the host falls back to English.</summary>
-    public string? GetCatalog(string cultureName) => AiContentFilterLocalization.GetCatalog(cultureName);
+    /// <inheritdoc />
+    public string? GetCatalog(string cultureName) => Catalogs.GetCatalog(cultureName);
 
     /// <inheritdoc />
     public Task<PluginConfigurationPage> CreatePageAsync(
