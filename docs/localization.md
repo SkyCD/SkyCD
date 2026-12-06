@@ -22,7 +22,7 @@ common:
   save: Save
 dialog:
   location:
-    newTitle: New location
+    new_title: New location
     latitude: Latitude
 message:
   location:
@@ -30,10 +30,11 @@ message:
 selectionCount: '{0} {0:plural:item|items} selected'
 ```
 
-The lookup key is the dotted path: `dialog.location.newTitle`. Surfaces are
-`common`, `menu`, `toolbar`, `dialog`, `window`, `column`, and `message`.
-The screen name matches the view (`location`, `contacts`, `options`). A flat
-dotted key such as `dialog.location.newTitle: New location` still loads.
+The lookup key is the dotted path: `dialog.location.new_title`. Each segment is
+snake_case. Surfaces are `common`, `menu`, `toolbar`, `dialog`, `window`,
+`column`, and `message`. The screen name matches the view (`location`,
+`contacts`, `options`). A flat dotted key such as
+`dialog.location.new_title: New location` still loads.
 
 Keep English (`en`) complete. Add equivalent keys to each supported culture's
 resource, and quote strings containing YAML syntax or SmartFormat placeholders.
