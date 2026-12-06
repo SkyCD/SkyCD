@@ -42,7 +42,7 @@ public static class PreviewKeys
     public const string ThumbnailAutomation = "core.window.preview.thumbnail_automation";
 
     /// <summary>Prefix for optional per-field labels; the raw key is shown when no translation exists.</summary>
-    public const string FieldPrefix = "core.metadata.";
+    public const string FieldPrefix = "core.column.metadata.";
 
     /// <summary>Localized unit word appended to exact byte counts.</summary>
     public const string BytesUnit = FieldPrefix + "bytes";
