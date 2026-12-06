@@ -16,7 +16,7 @@ public static class AiContentFilterKeys
     // Plugin id from AssemblyInfo.cs; used only when the assembly falls outside the SkyCD.Plugin.* convention.
     private const string PluginId = "skycd.filter-aicontent";
 
-    public const string PageTitle = "window.general.pageTitle";
+    public const string PageTitle = "window.general.page_title";
 
     public const string BackendLabel = "window.filter.label";
 
@@ -24,17 +24,17 @@ public static class AiContentFilterKeys
 
     public const string PromptHint = "window.filter.hint";
 
-    public const string NoBackendHint = "window.general.noBackendHint";
+    public const string NoBackendHint = "window.general.no_backend_hint";
 
     public const string EmptyPromptHint = "message.filter.hint";
 
     public const string ExcludedReason = "message.filter.reason";
 
-    public const string BackendUnavailable = "message.general.backendUnavailable";
+    public const string BackendUnavailable = "message.general.backend_unavailable";
 
     public const string EmptyPrompt = "message.filter.label";
 
     public const string UnrecognizedVerdict = "message.filter.verdict";
 
-    public const string EvaluationFailed = "message.general.evaluationFailed";
+    public const string EvaluationFailed = "message.general.evaluation_failed";
 }
