@@ -41,7 +41,7 @@ namespace SkyCD.Plugin.Feature.Loans;
 public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer, ICatalogFeaturePluginCapability,
     ICatalogAuxiliaryDataProvider, ICatalogImportPluginCapability, ICatalogLifecyclePluginCapability,
     IMenuPluginCapability, IPluginConfigurationCapability, IOptionsNavigationConsumer, ILocalizationPluginCapability,
-    IHostDialogConsumer
+    IHostDialogConsumer, ITranslationRegistryConsumer
 {
     private const string LendCommandId = "skycd.loans.lend";
     private const string ReturnCommandId = "skycd.loans.return";
@@ -435,13 +435,11 @@ public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer,
         new(typeof(LoansPlugin).Assembly, "SkyCD.Plugin.Feature.Loans.Translations.");
 
     /// <inheritdoc />
+    public void InitializeTranslationRegistry(ITranslationRegistry registry) =>
+        registry.RegisterCatalog(Catalogs);
+
+    /// <inheritdoc />
     public IReadOnlyDictionary<string, string> GetTranslations() => Catalogs.GetTranslations();
-
-    /// <inheritdoc />
-    public IReadOnlySet<string> GetSupportedCultures() => Catalogs.GetSupportedCultures();
-
-    /// <inheritdoc />
-    public string? GetCatalog(string cultureName) => Catalogs.GetCatalog(cultureName);
 
     private static string? Sample(IEnumerable<string> names)
     {
