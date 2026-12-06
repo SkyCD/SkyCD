@@ -27,11 +27,11 @@ public class TreeRenameUiContractTests
             var ui = ReadRepoFile("src", "SkyCD.UI", "Translations", $"{culture}-UI.yaml");
             var text = ReadRepoFile("src", "SkyCD.UI", "Translations", $"{culture}-Text.yaml");
 
-            Assert.Contains("ui.Rename:", ui, StringComparison.Ordinal);
-            Assert.Contains("text.Rename:", text, StringComparison.Ordinal);
-            Assert.Contains("text.Renamed:", text, StringComparison.Ordinal);
-            Assert.Contains("text.CatalogNameRequired:", text, StringComparison.Ordinal);
-            Assert.Contains("text.RenameStaleEntry:", text, StringComparison.Ordinal);
+            Assert.Contains("rename:", ui, StringComparison.Ordinal);
+            Assert.Contains("rename:", text, StringComparison.Ordinal);
+            Assert.Contains("renamed:", text, StringComparison.Ordinal);
+            Assert.Contains("name_required:", text, StringComparison.Ordinal);
+            Assert.Contains("rename_stale_entry:", text, StringComparison.Ordinal);
         }
     }
 

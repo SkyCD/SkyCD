@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using Microsoft.Extensions.Localization;
 using SkyCD.SDK.Capabilities.Media;
@@ -17,7 +18,7 @@ public static class MediaMetadataValueFormatter
 {
     /// <summary>
     /// Localizes a schema field key. A plugin-supplied key first consults that plugin's own
-    /// <c>metadata.&lt;key&gt;</c> translation in its namespace, then the core <c>core.metadata.</c>
+    /// <c>metadata.&lt;key&gt;</c> translation in its namespace, then the core <c>core.column.metadata.</c>
     /// catalog; a key with no translation is humanized so raw identifiers never reach the UI.
     /// </summary>
     public static string ResolveLabel(string key, string? pluginId = null)
@@ -37,7 +38,9 @@ public static class MediaMetadataValueFormatter
             }
         }
 
-        var translationKey = PreviewKeys.FieldPrefix + key;
+        var translationKey = PreviewKeys.FieldPrefix + string.Join(
+            '_',
+            SplitWords(key).Select(static word => word.ToLowerInvariant()));
         var translated = LocalizationService.Current.Get(translationKey);
         return string.Equals(translated, translationKey, StringComparison.Ordinal) ? HumanizeKey(key) : translated;
     }

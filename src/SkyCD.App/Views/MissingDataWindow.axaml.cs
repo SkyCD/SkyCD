@@ -51,7 +51,7 @@ public sealed partial class MissingDataWindow : Window
         CloseButton.IsEnabled = !busy;
         CloseButton.IsVisible = step != LastStep;
         CloseButton.Content = Text(CurrentFile is null ? UiKeys.Cancel : UiKeys.Close);
-        NextButton.Content = Text(step == LastStep ? UiKeys.MissingDataFinish : UiKeys.MissingDataNext);
+        NextButton.Content = Text(step == LastStep ? UiKeys.MissingDataFinish : UiKeys.Next);
 
         if (step == 0)
         {

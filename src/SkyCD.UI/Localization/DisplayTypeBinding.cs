@@ -31,7 +31,7 @@ internal static class DisplayTypeBinding
                 return null;
             }
 
-            var key = ExtraKeys.TypePrefix + displayType.Replace(" ", string.Empty, StringComparison.Ordinal);
+            var key = ExtraKeys.TypeKey(displayType);
             var translated = LocalizationService.Current.Get(key);
             return translated == key ? displayType : translated;
         }

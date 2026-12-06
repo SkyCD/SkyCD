@@ -264,7 +264,7 @@ public class OptionsWindowLayoutTests
         {
             var yaml = ReadRepoFile("src", "SkyCD.UI", "Translations", $"{culture}-UI.yaml");
 
-            Assert.Contains("ui.Toolbar:", yaml, StringComparison.Ordinal);
+            Assert.Contains("toolbars:", yaml, StringComparison.Ordinal);
         }
     }
 

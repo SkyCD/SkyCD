@@ -82,7 +82,7 @@ public sealed class MainWindowStatusBarTests
             Dispatcher.UIThread.RunJobs();
             var group = Assert.IsType<MenuItem>(contextMenu.ContainerFromIndex(0));
             Assert.True(group.Focus(NavigationMethod.Directional));
-            Assert.Equal(LocalizationService.Current.Format("core.text.CommandHintPluginMenu", "Plugin"), statusText.Text);
+            Assert.Equal(LocalizationService.Current.Format("core.menu.commands.plugin_menu", "Plugin"), statusText.Text);
             group.IsSubMenuOpen = true;
             Dispatcher.UIThread.RunJobs();
             var firstItem = Assert.IsType<MenuItem>(group.ContainerFromIndex(0));
@@ -90,7 +90,7 @@ public sealed class MainWindowStatusBarTests
             var menuPoint = firstItem.TranslatePoint(new Point(5, 5), popup);
             Assert.NotNull(menuPoint);
             popup.MouseMove(menuPoint.Value, RawInputModifiers.None);
-            Assert.Equal(LocalizationService.Current.Format("core.text.CommandHintPluginCommand", "Other action"), statusText.Text);
+            Assert.Equal(LocalizationService.Current.Format("core.menu.commands.plugin_command", "Other action"), statusText.Text);
 
             var item = Assert.IsType<MenuItem>(group.ContainerFromIndex(1));
             Assert.True(item.Focus(NavigationMethod.Directional));
@@ -134,7 +134,7 @@ public sealed class MainWindowStatusBarTests
             Assert.NotNull(point);
 
             popup.MouseMove(point.Value, RawInputModifiers.None);
-            Assert.Equal(LocalizationService.Current.Get("core.text.CommandHintFillMissingData"), viewModel.DisplayStatusText);
+            Assert.Equal(LocalizationService.Current.Get("core.menu.commands.fill_missing_data"), viewModel.DisplayStatusText);
 
             tools.IsSubMenuOpen = false;
             Dispatcher.UIThread.RunJobs();
@@ -162,7 +162,7 @@ public sealed class MainWindowStatusBarTests
             var toolbarMenu = viewModel.ViewMenuItems.Single(item => item.Key == "view_toolbars");
             Assert.NotEqual(toolbarMenu.Header, toolbarMenu.Description);
             Assert.All(toolbarMenu.Items, item =>
-                Assert.Equal(localization.Format("core.text.CommandHintToolbarVisibility", item.Header), item.Description));
+                Assert.Equal(localization.Format("core.menu.commands.toolbar_visibility", item.Header), item.Description));
 
             var bySize = viewModel.ViewMenuItems.SelectMany(item => item.Items)
                 .Single(item => item.CommandParameter is DetailsColumnsCatalog.SizeId);
@@ -175,11 +175,11 @@ public sealed class MainWindowStatusBarTests
                 item => Assert.Equal(statusHint, Describe(item)));
 
             Assert.Collection(viewModel.HelpMenuItems.Where(item => item.Command is not null),
-                item => Assert.Equal(localization.Get("core.text.CommandHintSourceForge"), Describe(item)),
-                item => Assert.Equal(localization.Get("core.text.CommandHintGitHub"), Describe(item)),
-                item => Assert.Equal(localization.Get("core.text.CommandHintAbout"), Describe(item)));
+                item => Assert.Equal(localization.Get("core.menu.commands.source_forge"), Describe(item)),
+                item => Assert.Equal(localization.Get("core.menu.commands.git_hub"), Describe(item)),
+                item => Assert.Equal(localization.Get("core.menu.commands.about"), Describe(item)));
             var missingData = viewModel.ToolsMenuItems.Single(item => item.Command == viewModel.FillMissingDataCommand);
-            Assert.Equal(localization.Get("core.text.CommandHintFillMissingData"), Describe(missingData));
+            Assert.Equal(localization.Get("core.menu.commands.fill_missing_data"), Describe(missingData));
 
             string Describe(MainMenuItemViewModel item) =>
                 viewModel.DescribeCommand(item.Command!, item.Header, item.Description, item.CommandParameter);

@@ -16,7 +16,7 @@ public static class LoansKeys
     // Plugin id from AssemblyInfo.cs; used only when the assembly falls outside the SkyCD.Plugin.* convention.
     private const string PluginId = "skycd.loans";
 
-    public const string Loans = "dialog.loan.s";
+    public const string Loans = "dialog.loan.title";
     public const string Borrower = "dialog.loan.label";
     public const string ManageBorrowers = "window.general.manage_borrowers";
     public const string ContactsRequireCatalog = "window.contacts.require_catalog";

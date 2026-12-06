@@ -126,7 +126,7 @@ public partial class StatusVariantItemViewModel : ObservableObject
     }
 
     private static string GetTypeLabel(CatalogDocumentType type) =>
-        LocalizationService.Current.Get(ExtraKeys.TypePrefix + type);
+        LocalizationService.Current.Get(ExtraKeys.TypeKey(type.ToString()));
 
     private void RefreshLocalization()
     {

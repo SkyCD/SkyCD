@@ -86,7 +86,7 @@ which is also what the pre-existing browser tests assert.
 ## Accessibility and localization
 
 Every static label goes through `core.preview.*` (`PreviewKeys`, `Translations/en-Preview.yaml`,
-`Translations/lt-Preview.yaml`). Field names resolve through the optional `core.metadata.<Key>` catalog
+`Translations/lt-Preview.yaml`). Field names resolve through the optional `core.column.metadata.<Key>` catalog
 and fall back to the raw schema key, so a plugin can ship its own translations without a host-side field
 list. Values are formatted from the declared `MediaMetadataType` and unit only.
 

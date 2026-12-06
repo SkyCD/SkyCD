@@ -1,6 +1,9 @@
-extra.Select: "Pasirinkite..."
-extra.Type.File: "Failas"
-extra.Type.Media: "Laikmena"
-extra.Type.Folder: "Aplankas"
-extra.Type.NetworkFolder: "Tinklo aplankas"
-extra.Type.NetworkResource: "Tinklo išteklius"
+common:
+  select: "Pasirinkite..."
+column:
+  entry_type:
+    file: "Failas"
+    media: "Laikmena"
+    folder: "Aplankas"
+    network_folder: "Tinklo aplankas"
+    network_resource: "Tinklo išteklius"

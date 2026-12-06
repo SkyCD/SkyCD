@@ -12,8 +12,8 @@ public static class QuestionDialog
 {
     public static Task<bool> ShowAsync(Window owner, string title, string question)
     {
-        var yes = new Button { Content = LocalizationService.Current.Get("core.ui.Yes") };
-        var no = new Button { Content = LocalizationService.Current.Get("core.ui.No"), IsCancel = true };
+        var yes = new Button { Content = LocalizationService.Current.Get("core.common.yes") };
+        var no = new Button { Content = LocalizationService.Current.Get("core.common.no"), IsCancel = true };
         var buttons = new StackPanel
         {
             Orientation = Orientation.Horizontal,

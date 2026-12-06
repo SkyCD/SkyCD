@@ -1,6 +1,9 @@
-extra.Select: "Select..."
-extra.Type.File: "File"
-extra.Type.Media: "Media"
-extra.Type.Folder: "Folder"
-extra.Type.NetworkFolder: "Network Folder"
-extra.Type.NetworkResource: "Network Resource"
+common:
+  select: "Select..."
+column:
+  entry_type:
+    file: "File"
+    media: "Media"
+    folder: "Folder"
+    network_folder: "Network Folder"
+    network_resource: "Network Resource"

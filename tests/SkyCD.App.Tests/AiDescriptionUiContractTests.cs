@@ -122,16 +122,16 @@ public sealed class AiDescriptionUiContractTests
 
             foreach (var key in new[]
                      {
-                         "ui.AiScanSettings:", "ui.AiMimeExclusions:", "ui.MimeType:",
-                         "ui.MaxAiScanFileSize:", "ui.AddMimeType:", "ui.RemoveMimeType:",
-                         "ui.ResetMimeTypesTooltip:", "ui.ResetMimeTypesTitle:",
-                         "ui.ResetMimeTypesConfirmation:", "ui.NewMimeType:"
+                         "ai_scan_settings:", "ai_mime_exclusions:", "mime_type:",
+                         "max_ai_scan_file_size:", "add_mime_type:", "remove_mime_type:",
+                         "reset_mime_types_tooltip:", "reset_mime_types_title:",
+                         "reset_mime_types_confirmation:", "new_mime_type:"
                      })
             {
                 Assert.Contains(key, ui, StringComparison.Ordinal);
             }
 
-            Assert.Contains("text.AllMimeTypesNeedValue:", text, StringComparison.Ordinal);
+            Assert.Contains("all_mime_types_need_value:", text, StringComparison.Ordinal);
         }
     }
 
@@ -147,7 +147,7 @@ public sealed class AiDescriptionUiContractTests
         foreach (var language in new[] { "en", "lt" })
         {
             var ui = ReadRepoFile("src", "SkyCD.UI", "Translations", $"{language}-UI.yaml");
-            Assert.Contains("ui.AiProviderCategory:", ui, StringComparison.Ordinal);
+            Assert.Contains("ai_provider_category:", ui, StringComparison.Ordinal);
         }
     }
 
@@ -162,9 +162,8 @@ public sealed class AiDescriptionUiContractTests
 
             foreach (var key in new[]
                      {
-                         "ui.AiDescription:", "ui.Description:", "ui.DescriptionEmpty:",
-                         "ui.DescriptionCatalogSource:", "ui.Generate:", "ui.Regenerate:",
-                         "ui.AiDescriptionStale:", "ui.DestinationUnknown:"
+                         "ai_description:", "catalog_source:",
+                         "regenerate:", "ai_description_stale:", "destination_unknown:"
                      })
             {
                 Assert.Contains(key, ui, StringComparison.Ordinal);
@@ -172,8 +171,8 @@ public sealed class AiDescriptionUiContractTests
 
             foreach (var key in new[]
                      {
-                         "text.AiDescriptionProvider:",
-                         "text.AiDescriptionProvenance:", "text.AiDescriptionBatchSummary:"
+                         "ai_description_provider:",
+                         "ai_description_provenance:", "ai_description_batch_summary:"
                      })
             {
                 Assert.Contains(key, text, StringComparison.Ordinal);
@@ -182,7 +181,7 @@ public sealed class AiDescriptionUiContractTests
             Assert.DoesNotContain("text.GenerateAiDescriptions:", text, StringComparison.Ordinal);
             Assert.DoesNotContain("text.AiDescriptionAdoptConfirmation:", text, StringComparison.Ordinal);
 
-            Assert.Contains("metadata.AiDescription:", metadata, StringComparison.Ordinal);
+            Assert.Contains("ai_description:", metadata, StringComparison.Ordinal);
         }
     }
 

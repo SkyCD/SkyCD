@@ -596,7 +596,7 @@ public sealed partial class LocalizationService : ILocalizationService
         {
             var assembly = typeof(LocalizationService).Assembly;
             const string prefix = "SkyCD.UI.Translations.";
-            var translations = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var merged = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
             foreach (var name in assembly.GetManifestResourceNames().Where(name => name.StartsWith(prefix, StringComparison.Ordinal) && name.EndsWith(".yaml", StringComparison.Ordinal)))
             {
                 var fileName = name[prefix.Length..^".yaml".Length];
@@ -605,10 +605,23 @@ public sealed partial class LocalizationService : ILocalizationService
                 var culture = separator < 0 ? fileName : fileName[..separator];
                 using var stream = assembly.GetManifestResourceStream(name)!;
                 using var reader = new StreamReader(stream);
-                translations[culture] = translations.GetValueOrDefault(culture, string.Empty) + "\n" + reader.ReadToEnd();
+                if (!merged.TryGetValue(culture, out var flat))
+                {
+                    flat = new Dictionary<string, string>(StringComparer.Ordinal);
+                    merged[culture] = flat;
+                }
+
+                // Each embedded file is its own document. Shared roots such as window: must merge as flat keys.
+                foreach (var pair in ParseFlatYaml(reader.ReadToEnd()))
+                {
+                    flat.Add(pair.Key, pair.Value);
+                }
             }
 
-            return translations;
+            return merged.ToDictionary(
+                pair => pair.Key,
+                pair => SerializeFlatYaml(pair.Value),
+                StringComparer.OrdinalIgnoreCase);
         }
     }
 }

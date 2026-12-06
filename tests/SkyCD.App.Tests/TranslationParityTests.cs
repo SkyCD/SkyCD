@@ -90,13 +90,40 @@ public sealed class TranslationParityTests
     private static Dictionary<string, string> ReadEntries(string path)
     {
         var entries = new Dictionary<string, string>(StringComparer.Ordinal);
+        var parents = new List<(int Indent, string Key)>();
         foreach (var line in File.ReadAllLines(path))
         {
-            var match = CatalogEntry.Match(line);
-            if (match.Success)
+            if (string.IsNullOrWhiteSpace(line) || line.TrimStart().StartsWith('#'))
             {
-                entries[match.Groups["key"].Value] = match.Groups["value"].Value;
+                continue;
             }
+
+            var match = CatalogEntry.Match(line);
+            if (!match.Success)
+            {
+                continue;
+            }
+
+            var indent = line.TakeWhile(character => character == ' ').Count();
+            while (parents.Count > 0 && parents[^1].Indent >= indent)
+            {
+                parents.RemoveAt(parents.Count - 1);
+            }
+
+            var key = match.Groups["key"].Value;
+            var value = match.Groups["value"].Value.Trim();
+            var dotted = parents.Count == 0
+                ? key
+                : string.Join('.', parents.Select(parent => parent.Key).Append(key));
+            var isMap = value.Length == 0;
+            var isBlock = value is "|" or "|-" or ">" or ">-";
+            if (isMap)
+            {
+                parents.Add((indent, key));
+                continue;
+            }
+
+            entries[dotted] = isBlock ? value : match.Groups["value"].Value;
         }
 
         return entries;

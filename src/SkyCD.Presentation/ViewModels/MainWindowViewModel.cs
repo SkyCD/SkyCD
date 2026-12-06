@@ -5307,7 +5307,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             new MainMenuItemViewModel
             {
                 Header = LocalizationService.Current.Get(TextKeys.File),
-                Description = LocalizationService.Current.Get("core.text.CommandHintFileMenu"),
+                Description = LocalizationService.Current.Get("core.menu.commands.file_menu"),
                 Items =
                 [
                     new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.New), HotKey = "Ctrl+N", InputGesture = "Ctrl+N", Command = NewCatalogCommand },
@@ -5349,7 +5349,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             new MainMenuItemViewModel
             {
                 Header = LocalizationService.Current.Get(TextKeys.Edit),
-                Description = LocalizationService.Current.Get("core.text.CommandHintEditMenu"),
+                Description = LocalizationService.Current.Get("core.menu.commands.edit_menu"),
                 Items =
                 [
                     new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Undo), HotKey = undoGesture, InputGesture = undoGesture, Command = UndoCommand },
@@ -5361,7 +5361,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     {
                         Key = "edit_status",
                         Header = LocalizationService.Current.Get(TextKeys.Status),
-                        Description = LocalizationService.Current.Get("core.text.CommandHintStatusMenu"),
+                        Description = LocalizationService.Current.Get("core.menu.commands.status_menu"),
                         IsEnabled = IsDeleteEnabled,
                         Items = BuildStatusMenuItems()
                     },
@@ -5382,14 +5382,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             new MainMenuItemViewModel
             {
                 Header = LocalizationService.Current.Get(TextKeys.View),
-                Description = LocalizationService.Current.Get("core.text.CommandHintViewMenu"),
+                Description = LocalizationService.Current.Get("core.menu.commands.view_menu"),
                 Items =
                 [
                     new MainMenuItemViewModel
                     {
                         Key = "view_toolbars",
                         Header = LocalizationService.Current.Get(UiKeys.Toolbars),
-                        Description = LocalizationService.Current.Get("core.text.CommandHintToolbarsMenu"),
+                        Description = LocalizationService.Current.Get("core.menu.commands.toolbars_menu"),
                         Items = BuildToolbarMenuItems()
                     },
                     CheckedMenuItem(IsStatusBarVisible, LocalizationService.Current.Get(TextKeys.StatusBar), ToggleStatusBarCommand, key: "statusbar"),
@@ -5405,7 +5405,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     new MainMenuItemViewModel
                     {
                         Header = LocalizationService.Current.Get(TextKeys.ArrangeIconsBy2),
-                        Description = LocalizationService.Current.Get("core.text.CommandHintArrangeMenu"),
+                        Description = LocalizationService.Current.Get("core.menu.commands.arrange_menu"),
                         Items = BuildArrangeByMenuItems()
                     },
                     new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Refresh), HotKey = "F5", InputGesture = "F5", Command = RefreshCommand }
@@ -5414,13 +5414,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             new MainMenuItemViewModel
             {
                 Header = LocalizationService.Current.Get(TextKeys.Tools),
-                Description = LocalizationService.Current.Get("core.text.CommandHintToolsMenu"),
+                Description = LocalizationService.Current.Get("core.menu.commands.tools_menu"),
                 Items = GetToolsMenuItems()
             },
             new MainMenuItemViewModel
             {
                 Header = LocalizationService.Current.Get(TextKeys.Help),
-                Description = LocalizationService.Current.Get("core.text.CommandHintHelpMenu"),
+                Description = LocalizationService.Current.Get("core.menu.commands.help_menu"),
                 Items =
                 [
                     new MainMenuItemViewModel
@@ -5848,14 +5848,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 Key = "edit_status",
                 Header = LocalizationService.Current.Get(TextKeys.Status),
-                Description = LocalizationService.Current.Get("core.text.CommandHintStatusMenu"),
+                Description = LocalizationService.Current.Get("core.menu.commands.status_menu"),
                 Items = BuildStatusMenuItems()
             },
             new MainMenuItemViewModel
             {
                 Key = "edit_collections",
                 Header = LocalizationService.Current.Get(UiKeys.Collections),
-                Description = LocalizationService.Current.Get("core.text.CommandHintCollectionsMenu"),
+                Description = LocalizationService.Current.Get("core.menu.commands.collections_menu"),
                 Items = BuildCollectionsMenuItems()
             },
             Separator(),
@@ -5863,13 +5863,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 Key = "edit_tags",
                 Header = LocalizationService.Current.Get(UiKeys.Tags),
-                Description = LocalizationService.Current.Get("core.text.CommandHintTagsMenu"),
+                Description = LocalizationService.Current.Get("core.menu.commands.tags_menu"),
                 Items = BuildTagsMenuItems()
             },
             new MainMenuItemViewModel
             {
                 Header = LocalizationService.Current.Get(TextKeys.View),
-                Description = LocalizationService.Current.Get("core.text.CommandHintViewMenu"),
+                Description = LocalizationService.Current.Get("core.menu.commands.view_menu"),
                 Items =
                 [
                     CheckedMenuItem(IsSmallIconsViewChecked, LocalizationService.Current.Get(TextKeys.SmallIcons2), SetViewModeCommand,
@@ -5887,7 +5887,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             new MainMenuItemViewModel
             {
                 Header = LocalizationService.Current.Get(TextKeys.ArrangeIconsBy2),
-                Description = LocalizationService.Current.Get("core.text.CommandHintArrangeMenu"),
+                Description = LocalizationService.Current.Get("core.menu.commands.arrange_menu"),
                 Items = BuildArrangeByMenuItems()
             },
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Refresh), Command = RefreshCommand },
@@ -6114,7 +6114,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             new MainMenuItemViewModel
             {
                 Header = LocalizationService.Current.Get(TextKeys.View),
-                Description = LocalizationService.Current.Get("core.text.CommandHintViewMenu"),
+                Description = LocalizationService.Current.Get("core.menu.commands.view_menu"),
                 Items =
                 [
                     CheckedMenuItem(IsSmallIconsViewChecked, LocalizationService.Current.Get(TextKeys.SmallIcons2), SetViewModeCommand,
@@ -6132,7 +6132,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             new MainMenuItemViewModel
             {
                 Header = LocalizationService.Current.Get(TextKeys.ArrangeIconsBy2),
-                Description = LocalizationService.Current.Get("core.text.CommandHintArrangeMenu"),
+                Description = LocalizationService.Current.Get("core.menu.commands.arrange_menu"),
                 Items = BuildArrangeByMenuItems()
             },
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Refresh), Command = RefreshCommand },
