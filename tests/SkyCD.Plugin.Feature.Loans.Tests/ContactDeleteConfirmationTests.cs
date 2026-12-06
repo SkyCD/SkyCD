@@ -16,7 +16,7 @@ namespace SkyCD.Plugin.Feature.Loans.Tests;
 
 public sealed class ContactDeleteConfirmationTests
 {
-    private const string TranslationNamespace = "plugins.skycd.loans";
+    private const string TranslationNamespace = "plugins.feature.loans";
 
     [Fact]
     public async Task DeleteContactAsksForConfirmationAndDeletesOnYes()

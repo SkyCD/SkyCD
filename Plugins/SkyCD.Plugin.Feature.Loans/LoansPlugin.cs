@@ -30,7 +30,6 @@ using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Controls.Dialogs;
 using SkyCD.UI.Localization;
-using YamlDotNet.Serialization;
 using CatalogQuestionDialog = SkyCD.UI.Dialogs.QuestionDialog;
 
 namespace SkyCD.Plugin.Feature.Loans;
@@ -42,7 +41,7 @@ namespace SkyCD.Plugin.Feature.Loans;
 public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer, ICatalogFeaturePluginCapability,
     ICatalogAuxiliaryDataProvider, ICatalogImportPluginCapability, ICatalogLifecyclePluginCapability,
     IMenuPluginCapability, IPluginConfigurationCapability, IOptionsNavigationConsumer, ILocalizationPluginCapability,
-    IHostDialogConsumer
+    IHostDialogConsumer, ITranslationRegistryConsumer
 {
     private const string LendCommandId = "skycd.loans.lend";
     private const string ReturnCommandId = "skycd.loans.return";
@@ -432,8 +431,15 @@ public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer,
         return groups;
     }
 
+    private static readonly EmbeddedTranslationCatalog Catalogs =
+        new(typeof(LoansPlugin).Assembly, "SkyCD.Plugin.Feature.Loans.Translations.");
+
     /// <inheritdoc />
-    public IReadOnlyDictionary<string, string> GetTranslations() => Translations;
+    public void InitializeTranslationRegistry(ITranslationRegistry registry) =>
+        registry.RegisterCatalog(Catalogs);
+
+    /// <inheritdoc />
+    public IReadOnlyDictionary<string, string> GetTranslations() => Catalogs.GetTranslations();
 
     private static string? Sample(IEnumerable<string> names)
     {
@@ -444,145 +450,6 @@ public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer,
             .ToList();
         return sample.Count == 0 ? null : string.Join(", ", sample);
     }
-
-    private static readonly Dictionary<string, string> English = new()
-    {
-        ["ui.Lending"] = "Lending",
-        ["ui.ToolbarLend"] = "Lend",
-        ["ui.ToolbarReturn"] = "Return",
-        ["ui.ToolbarEdit"] = "Edit loan",
-        ["ui.EditLending"] = "Edit lending info",
-        ["ui.ConfirmReturn"] = "Mark the selected loans as returned?",
-        ["ui.NoActiveLoansToReturn"] = "The selected items have no active loans to return.",
-        ["ui.Loans"] = "Loans",
-        ["ui.Borrower"] = "Borrower",
-        ["ui.ManageBorrowers"] = "Manage borrowers…",
-        ["ui.ContactsRequireCatalog"] = "Open a catalog to manage its contacts.",
-        ["ui.LoanDateLabel"] = "Loan date",
-        ["ui.LoanDueLabel"] = "Due date (optional)",
-        ["ui.LoanNote"] = "Loan note (optional)",
-        ["ui.DateFormatHint"] = "Date format: YYYY-MM-DD",
-        ["ui.MarkLent"] = "Mark as lent",
-        ["ui.MarkReturned"] = "Mark as returned",
-        ["ui.LoanHistory"] = "Loan history",
-        ["ui.NoLoanHistory"] = "No loan history for this item.",
-        ["ui.LoanChangesSave"] = "Loan and borrower actions save immediately.",
-        ["ui.LoanInvalidEdit"] = "Check the borrower, loan status, and dates before saving.",
-        ["ui.ActiveLoans"] = "Active loans",
-        ["ui.OverdueLoans"] = "Overdue loans",
-        ["ui.LentTo"] = "Lent to",
-        ["ui.LoanReturnedOn"] = "Returned {0}",
-        ["ui.LoanDateValue"] = "Lent {0}",
-        ["ui.LoanDueValue"] = "Due {0}",
-        ["ui.LoanBadge"] = "Lent",
-        ["ui.LoanOverdueBadge"] = "Overdue",
-        ["ui.ContactLentItems"] = "Lent items",
-        ["ui.NoLentItems"] = "No items are currently lent to this contact.",
-        ["ui.ManageContacts"] = "Manage contacts",
-        ["ui.Contacts"] = "Contacts",
-        ["ui.ContactDetails"] = "Details",
-        ["ui.ContactDisplayName"] = "Display name",
-        ["ui.ContactPhone"] = "Phone",
-        ["ui.ContactFax"] = "Fax",
-        ["ui.ContactEmail"] = "E-mail",
-        ["ui.ContactWebPage"] = "Web page",
-        ["ui.ContactMessenger"] = "Messenger",
-        ["ui.ContactAddress"] = "Address",
-        ["ui.ContactCompany"] = "Company",
-        ["ui.ContactPosition"] = "Position",
-        ["ui.NewContact"] = "New contact",
-        ["ui.DeleteContact"] = "Delete contact",
-        ["ui.DeleteContactTitle"] = "Delete contact",
-        ["ui.DeleteContactConfirm"] = "Delete contact “{0}”?",
-        ["ui.SaveContact"] = "Save contact",
-        ["ui.ImportContacts"] = "Import vCard…",
-        ["ui.ExportContacts"] = "Export vCard…",
-        ["ui.ContactNameRequired"] = "Contact name is required.",
-        ["ui.ContactNameDuplicate"] = "Another contact already uses this name.",
-        ["ui.ContactInUse"] = "This contact has history and cannot be deleted.",
-        ["ui.ContactSaved"] = "Contact saved.",
-        ["ui.ContactDeleted"] = "Contact deleted.",
-        ["ui.ContactsImported"] = "Imported {0} contacts ({1} updated).",
-        ["ui.ContactsImportEmpty"] = "The selected vCard file did not contain any contacts.",
-        ["ui.ContactsImportFailed"] = "Could not read the vCard file: {0}",
-        ["ui.ContactsExported"] = "Exported {0} contacts.",
-        ["ui.ContactsExportFailed"] = "Could not write the vCard file: {0}",
-        ["ui.VCardFiles"] = "vCard files"
-    };
-
-    private static readonly Dictionary<string, string> Lithuanian = new()
-    {
-        ["ui.Lending"] = "Skolinimas",
-        ["ui.ToolbarLend"] = "Paskolinti",
-        ["ui.ToolbarReturn"] = "Grąžinti",
-        ["ui.ToolbarEdit"] = "Redaguoti paskolą",
-        ["ui.EditLending"] = "Redaguoti skolinimo informaciją",
-        ["ui.ConfirmReturn"] = "Pažymėti pasirinktas paskolas kaip grąžintas?",
-        ["ui.NoActiveLoansToReturn"] = "Pasirinkti elementai neturi aktyvių paskolų, kurias būtų galima grąžinti.",
-        ["ui.Loans"] = "Paskolos",
-        ["ui.Borrower"] = "Skolininkas",
-        ["ui.ManageBorrowers"] = "Tvarkyti skolininkus…",
-        ["ui.ContactsRequireCatalog"] = "Atidarykite katalogą, kad galėtumėte tvarkyti jo kontaktus.",
-        ["ui.LoanDateLabel"] = "Paskolinimo data",
-        ["ui.LoanDueLabel"] = "Grąžinimo data (neprivaloma)",
-        ["ui.LoanNote"] = "Paskolos pastaba (neprivaloma)",
-        ["ui.DateFormatHint"] = "Datos formatas: YYYY-MM-DD",
-        ["ui.MarkLent"] = "Pažymėti kaip paskolintą",
-        ["ui.MarkReturned"] = "Pažymėti kaip grąžintą",
-        ["ui.LoanHistory"] = "Paskolų istorija",
-        ["ui.NoLoanHistory"] = "Šis elementas dar neturi paskolų istorijos.",
-        ["ui.LoanChangesSave"] = "Paskolų ir skolininkų veiksmai išsaugomi iš karto.",
-        ["ui.LoanInvalidEdit"] = "Prieš išsaugant patikrinkite skolininką, paskolos būseną ir datas.",
-        ["ui.ActiveLoans"] = "Aktyvios paskolos",
-        ["ui.OverdueLoans"] = "Vėluojančios paskolos",
-        ["ui.LentTo"] = "Paskolinta",
-        ["ui.LoanReturnedOn"] = "Grąžinta {0}",
-        ["ui.LoanDateValue"] = "Paskolinta {0}",
-        ["ui.LoanDueValue"] = "Grąžinti iki {0}",
-        ["ui.LoanBadge"] = "Paskolinta",
-        ["ui.LoanOverdueBadge"] = "Vėluoja",
-        ["ui.ContactLentItems"] = "Paskolinti elementai",
-        ["ui.NoLentItems"] = "Šiam kontaktui šiuo metu nieko nėra paskolinta.",
-        ["ui.ManageContacts"] = "Tvarkyti kontaktus",
-        ["ui.Contacts"] = "Kontaktai",
-        ["ui.ContactDetails"] = "Informacija",
-        ["ui.ContactDisplayName"] = "Rodomas vardas",
-        ["ui.ContactPhone"] = "Telefonas",
-        ["ui.ContactFax"] = "Faksas",
-        ["ui.ContactEmail"] = "El. paštas",
-        ["ui.ContactWebPage"] = "Tinklalapis",
-        ["ui.ContactMessenger"] = "Pranešimų programa",
-        ["ui.ContactAddress"] = "Adresas",
-        ["ui.ContactCompany"] = "Įmonė",
-        ["ui.ContactPosition"] = "Pareigos",
-        ["ui.NewContact"] = "Naujas kontaktas",
-        ["ui.DeleteContact"] = "Ištrinti kontaktą",
-        ["ui.DeleteContactTitle"] = "Ištrinti kontaktą",
-        ["ui.DeleteContactConfirm"] = "Ištrinti kontaktą „{0}“?",
-        ["ui.SaveContact"] = "Išsaugoti kontaktą",
-        ["ui.ImportContacts"] = "Importuoti vCard…",
-        ["ui.ExportContacts"] = "Eksportuoti vCard…",
-        ["ui.ContactNameRequired"] = "Būtinas kontakto vardas.",
-        ["ui.ContactNameDuplicate"] = "Kitas kontaktas jau naudoja šį vardą.",
-        ["ui.ContactInUse"] = "Šis kontaktas turi istoriją, todėl jo ištrinti negalima.",
-        ["ui.ContactSaved"] = "Kontaktas išsaugotas.",
-        ["ui.ContactDeleted"] = "Kontaktas ištrintas.",
-        ["ui.ContactsImported"] = "Importuota kontaktų: {0} (atnaujinta: {1}).",
-        ["ui.ContactsImportEmpty"] = "Pasirinktame vCard faile nebuvo kontaktų.",
-        ["ui.ContactsImportFailed"] = "Nepavyko perskaityti vCard failo: {0}",
-        ["ui.ContactsExported"] = "Eksportuota kontaktų: {0}.",
-        ["ui.ContactsExportFailed"] = "Nepavyko įrašyti vCard failo: {0}",
-        ["ui.VCardFiles"] = "vCard failai"
-    };
-
-    private static readonly IReadOnlyDictionary<string, string> Translations = new Dictionary<string, string>
-    {
-        ["en"] = Serialize(English),
-        ["lt"] = Serialize(Lithuanian)
-    };
-
-    private static string Serialize(Dictionary<string, string> values) =>
-        new SerializerBuilder().Build().Serialize(values);
 
     private void OnCatalogChanged(object? sender, CatalogLifecycle lifecycle) =>
         OnCatalogLifecycle(lifecycle, provider?.CatalogPath);
