@@ -4,8 +4,9 @@ SkyCD uses a shared `ILocalizationService` for presentation code and an Avalonia
 `TranslateExtension` for XAML. The implementation lives in `SkyCD.UI.Localization`;
 plugin translation contracts live in `SkyCD.SDK.Localization`.
 
-Core translations are shipped as filesystem YAML packs with embedded fallback resources. YamlDotNet parses these resources,
-and SmartFormat handles parameter substitution and plural forms. Lepo's WPF
+Core translations are shipped as filesystem YAML packs with embedded fallback resources. I18Next.Net resolves one
+language namespace at a time (requested language, then its parts, then English) and caches the parsed trees;
+SmartFormat handles parameter substitution and plural forms. Lepo's WPF
 localization components were rejected because SkyCD uses Avalonia, rather than
 WPF; adding WPF-specific bindings would not provide the required UI integration.
 
@@ -74,9 +75,12 @@ plugin formatting; it does not validate filesystem pack availability.
 A plugin may implement `ILocalizationPluginCapability`, which combines the normal
 plugin capability marker and `ITranslationProvider`. `GetTranslations()` returns
 an `IReadOnlyDictionary<string, string>` mapping culture names (such as `en` or
-`fr-CA`) to complete YAML documents. The host registers the provider under
-`plugins.{PluginId}`, where `PluginId` comes from assembly metadata. For example,
-plugin ID `sample.reader` and local YAML key `title` produce the full lookup key
+`fr-CA`) to complete YAML documents, and `GetCatalog(culture)` serves one
+language at a time. The host registers the provider under an i18next namespace
+derived from the plugin assembly name (`SkyCD.Plugin.<Kind>.<Subject>` becomes
+`plugins.<kind>.<subject>`, for example `plugins.metadata.opensubtitles`); assemblies
+outside that convention keep the legacy `plugins.{PluginId}` namespace. For example,
+namespace `plugins.sample.reader` and local YAML key `title` produce the full lookup key
 `plugins.sample.reader.title`.
 
 Providers can be registered after startup or after a culture has been selected.
@@ -103,7 +107,7 @@ property keys and captured values are never rewritten.
 
 `LocalizationTests` exercises regional and English fallback, culture change
 notifications, late registration, replacement and removal isolation, missing
-keys, SmartFormat plural and numeric output, and atomic rejection of duplicate
-YAML keys. An Avalonia integration test binds an existing `TextBlock` and switches
+keys, SmartFormat plural and numeric output, on-demand per-language loading, and
+graceful fallback when a catalog is broken or its provider throws. An Avalonia integration test binds an existing `TextBlock` and switches
 English to Lithuanian, verifying live text updates. UI contract tests verify that
 the translated views retain their expected bindings and controls.

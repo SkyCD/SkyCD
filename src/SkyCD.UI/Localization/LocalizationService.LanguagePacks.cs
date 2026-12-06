@@ -69,36 +69,35 @@ public sealed partial class LocalizationService
                         continue;
                     }
 
-                    languages.TryGetValue(culture.Name, out var previous);
-                    var displayName = values.GetValueOrDefault("_name") ?? previous?.DisplayName ?? culture.EnglishName;
-                    var flag = values.GetValueOrDefault("_flag") ?? previous?.Flag ?? "🌐";
-                    lock (gate)
+                    var displayName = values.GetValueOrDefault("_name");
+                    var flag = values.GetValueOrDefault("_flag");
+                    var embedded = ParseEmbeddedCore(culture.Name);
+                    lock (registryGate)
                     {
-                        if (!sources["core"].TryGetValue(culture.Name, out var target))
+                        if (!coreOverlays.TryGetValue(culture.Name, out var overlay))
                         {
-                            target = new Dictionary<string, string>(StringComparer.Ordinal);
-                            sources["core"][culture.Name] = target;
+                            overlay = new Dictionary<string, string>(StringComparer.Ordinal);
+                            coreOverlays[culture.Name] = overlay;
                         }
 
                         foreach (var pair in values.Where(pair => !pair.Key.StartsWith('_') && !string.IsNullOrWhiteSpace(pair.Value)))
                         {
-                            if (target.TryGetValue(pair.Key, out var previousValue))
+                            if (overlay.TryGetValue(pair.Key, out var previousValue))
                             {
-                                var key = (culture.Name, pair.Key);
-                                if (!overriddenCoreValues.TryGetValue(key, out var overwritten))
-                                {
-                                    overwritten = new Stack<string>();
-                                    overriddenCoreValues.Add(key, overwritten);
-                                }
-
-                                overwritten.Push(previousValue);
+                                PushOverriddenValue(culture.Name, pair.Key, previousValue);
+                            }
+                            else if (embedded.TryGetValue(pair.Key, out var embeddedValue))
+                            {
+                                PushOverriddenValue(culture.Name, pair.Key, embeddedValue);
                             }
 
-                            target[pair.Key] = pair.Value;
+                            overlay[pair.Key] = pair.Value;
                         }
                     }
 
-                    languages[culture.Name] = new LanguagePack(culture.Name, displayName, flag);
+                    languages.TryGetValue(culture.Name, out var previous);
+                    languages[culture.Name] = new LanguagePack(culture.Name,
+                        displayName ?? previous?.DisplayName ?? culture.EnglishName, flag ?? previous?.Flag ?? "🌐");
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or YamlException or ArgumentException)
                 {
@@ -110,5 +109,52 @@ public sealed partial class LocalizationService
         {
             Trace.TraceWarning("Cannot read language directory '{0}': {1}", directory, exception.Message);
         }
+    }
+
+    private Dictionary<string, string> ParseEmbeddedCore(string cultureName)
+    {
+        var provider = ResolveEntry("core")?.Current;
+        if (provider is null)
+        {
+            return new Dictionary<string, string>(StringComparer.Ordinal);
+        }
+
+        string? yaml;
+        try
+        {
+            yaml = provider.GetCatalog(cultureName);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException and not StackOverflowException)
+        {
+            Trace.TraceWarning("Ignoring invalid core translations for culture '{0}': {1}", cultureName, exception.Message);
+            return new Dictionary<string, string>(StringComparer.Ordinal);
+        }
+
+        if (yaml is null)
+        {
+            return new Dictionary<string, string>(StringComparer.Ordinal);
+        }
+
+        try
+        {
+            return ParseFlatYaml(yaml);
+        }
+        catch (Exception exception) when (exception is YamlException or ArgumentException)
+        {
+            Trace.TraceWarning("Ignoring invalid core translations for culture '{0}': {1}", cultureName, exception.Message);
+            return new Dictionary<string, string>(StringComparer.Ordinal);
+        }
+    }
+
+    private void PushOverriddenValue(string cultureName, string key, string previousValue)
+    {
+        var entry = (cultureName, key);
+        if (!overriddenCoreValues.TryGetValue(entry, out var overwritten))
+        {
+            overwritten = new Stack<string>();
+            overriddenCoreValues.Add(entry, overwritten);
+        }
+
+        overwritten.Push(previousValue);
     }
 }
