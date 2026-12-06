@@ -3,7 +3,7 @@ namespace SkyCD.Plugin.Filter.AiContent.Localization;
 /// <summary>Localization keys owned by the AI content filter, namespaced to its stable plugin id.</summary>
 public static class AiContentFilterKeys
 {
-    private const string Prefix = "plugins.skycd.filter-aicontent.ui.";
+    private const string Prefix = "plugins.filter.aicontent.ui.";
 
     public const string PageTitle = Prefix + "PageTitle";
 
