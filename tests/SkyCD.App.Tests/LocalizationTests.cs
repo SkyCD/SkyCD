@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Avalonia.Data;
 using SkyCD.SDK.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
-using YamlDotNet.Core;
 
 namespace SkyCD.App.Tests;
 
@@ -149,22 +149,63 @@ public class LocalizationTests : IDisposable
     }
 
     [Fact]
-    public void Register_DuplicateYamlKeysLeaveExistingCatalogIntact()
+    public void Register_BrokenCatalogFallsBackWithoutThrowing()
     {
         var service = new LocalizationService();
         service.Register("sample", new TranslationProvider(new Dictionary<string, string>
         {
-            ["en"] = "title: Original"
+            ["en"] = "title: Original",
+            ["lt"] = "title: Originalus"
         }));
 
-        Assert.ThrowsAny<YamlException>(() => service.Register("sample", new TranslationProvider(new Dictionary<string, string>
+        Assert.Equal("Originalus", service.Get("sample.title", CultureInfo.GetCultureInfo("lt")));
+
+        // A refresh with unparsable YAML must not throw; the broken culture falls back to English.
+        service.Register("sample", new TranslationProvider(new Dictionary<string, string>
         {
             ["en"] = "title: Replacement",
             ["lt"] = "title: First\ntitle: Duplicate"
-        })));
+        }));
 
-        Assert.Equal("Original", service.Get("sample.title", CultureInfo.GetCultureInfo("en")));
-        Assert.Equal("Original", service.Get("sample.title", CultureInfo.GetCultureInfo("lt")));
+        Assert.Equal("Replacement", service.Get("sample.title", CultureInfo.GetCultureInfo("en")));
+        Assert.Equal("Replacement", service.Get("sample.title", CultureInfo.GetCultureInfo("lt")));
+        Assert.Equal("sample.missing", service.Get("sample.missing"));
+    }
+
+    [Fact]
+    public void Register_LoadsCatalogsOnDemand()
+    {
+        var service = new LocalizationService();
+        var provider = new CountingProvider(new Dictionary<string, string>
+        {
+            ["en"] = "title: Title",
+            ["lt"] = "title: Pavadinimas"
+        });
+        service.Register("sample", provider);
+
+        Assert.Equal(0, provider.SnapshotReads);
+        Assert.Empty(provider.CatalogReads);
+
+        Assert.Equal("Title", service.Get("sample.title", CultureInfo.GetCultureInfo("en")));
+        Assert.Equal(0, provider.SnapshotReads);
+        Assert.Equal(["en"], provider.CatalogReads.Keys);
+
+        Assert.Equal("Title", service.Get("sample.title", CultureInfo.GetCultureInfo("en")));
+        Assert.Equal(["en"], provider.CatalogReads.Keys);
+
+        Assert.Equal("Pavadinimas", service.Get("sample.title", CultureInfo.GetCultureInfo("lt")));
+        Assert.Equal(0, provider.SnapshotReads);
+        Assert.Equal(2, provider.CatalogReads.Count);
+    }
+
+    [Fact]
+    public void Get_ThrowingProviderFallsBackWithoutThrowing()
+    {
+        var service = new LocalizationService();
+        service.Register("sample", new ThrowingProvider());
+
+        Assert.Equal("sample.title", service.Get("sample.title", CultureInfo.GetCultureInfo("en")));
+        Assert.Equal("sample.title", service.Get("sample.title", CultureInfo.GetCultureInfo("en")));
     }
 
     [Fact]
@@ -183,5 +224,31 @@ public class LocalizationTests : IDisposable
     private sealed class TranslationProvider(IReadOnlyDictionary<string, string> translations) : ITranslationProvider
     {
         public IReadOnlyDictionary<string, string> GetTranslations() => translations;
+    }
+
+    private sealed class CountingProvider(IReadOnlyDictionary<string, string> catalogs) : ITranslationProvider
+    {
+        public int SnapshotReads { get; private set; }
+        public Dictionary<string, int> CatalogReads { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        public IReadOnlyDictionary<string, string> GetTranslations()
+        {
+            SnapshotReads++;
+            throw new InvalidOperationException("Catalogs must load on demand, not as an eager snapshot.");
+        }
+
+        public string? GetCatalog(string cultureName)
+        {
+            CatalogReads[cultureName] = CatalogReads.GetValueOrDefault(cultureName) + 1;
+            return catalogs.GetValueOrDefault(cultureName);
+        }
+
+        public IReadOnlySet<string> GetSupportedCultures() =>
+            catalogs.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private sealed class ThrowingProvider : ITranslationProvider
+    {
+        public IReadOnlyDictionary<string, string> GetTranslations() => throw new InvalidOperationException("Broken provider.");
     }
 }
