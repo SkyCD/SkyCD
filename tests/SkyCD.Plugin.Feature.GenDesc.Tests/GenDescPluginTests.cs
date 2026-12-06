@@ -52,25 +52,25 @@ public class GenDescPluginTests
         Assert.True(description.RequiresLocalFile);
         Assert.Equal(10, nfo.Order);
         Assert.Equal(20, description.Order);
-        Assert.Equal(LocalizationService.Current.Get(GenDescKeys.GenerateNfo), nfo.Title);
-        Assert.Equal(LocalizationService.Current.Get(GenDescKeys.GenerateDescription), description.Title);
+        Assert.Equal(GenDescKeys.Text.Get(GenDescKeys.GenerateNfo), nfo.Title);
+        Assert.Equal(GenDescKeys.Text.Get(GenDescKeys.GenerateDescription), description.Title);
     }
 
     [Fact]
     public void ConfigurationCapabilityExposesSplitPagesInOneGroup()
     {
-        var group = LocalizationService.Current.Get(GenDescKeys.OptionsGroup);
+        var group = GenDescKeys.Text.Get(GenDescKeys.OptionsGroup);
         var capability = new GenDescConfigurationPlugin();
         var info = capability.Configurations[0];
         var descriptions = capability.Configurations[1];
 
         Assert.Equal("gendesc-info-files", info.ConfigurationId);
-        Assert.Equal(LocalizationService.Current.Get(GenDescKeys.InfoFilesTitle), info.Title);
+        Assert.Equal(GenDescKeys.Text.Get(GenDescKeys.InfoFilesTitle), info.Title);
         Assert.Equal(50, info.Order);
         Assert.Equal(group, info.Group);
 
         Assert.Equal("gendesc-post-descriptions", descriptions.ConfigurationId);
-        Assert.Equal(LocalizationService.Current.Get(GenDescKeys.PostDescriptionsTitle), descriptions.Title);
+        Assert.Equal(GenDescKeys.Text.Get(GenDescKeys.PostDescriptionsTitle), descriptions.Title);
         Assert.Equal(51, descriptions.Order);
         Assert.Equal(group, descriptions.Group);
     }
@@ -152,7 +152,7 @@ public class GenDescPluginTests
 
         await plugin.ExecuteMenuCommandAsync(NfoCommand, Context(host, entryId: null));
 
-        Assert.Equal(LocalizationService.Current.Get(GenDescKeys.NoSelection), Assert.Single(host.Messages));
+        Assert.Equal(GenDescKeys.Text.Get(GenDescKeys.NoSelection), Assert.Single(host.Messages));
     }
 
     [Fact]
@@ -164,7 +164,7 @@ public class GenDescPluginTests
 
         await plugin.ExecuteMenuCommandAsync(DescriptionCommand, Context(host));
 
-        Assert.Equal(LocalizationService.Current.Get(GenDescKeys.HostUnavailable), Assert.Single(host.Messages));
+        Assert.Equal(GenDescKeys.Text.Get(GenDescKeys.HostUnavailable), Assert.Single(host.Messages));
     }
 
     [Fact]
@@ -178,7 +178,7 @@ public class GenDescPluginTests
         await plugin.ExecuteMenuCommandAsync(NfoCommand, Context(host, "gone"));
 
         Assert.Equal("gone", fakeHost.LastEntryId);
-        Assert.Equal(LocalizationService.Current.Get(GenDescKeys.FileUnavailable), Assert.Single(host.Messages));
+        Assert.Equal(GenDescKeys.Text.Get(GenDescKeys.FileUnavailable), Assert.Single(host.Messages));
     }
 
     [Fact]
@@ -193,7 +193,7 @@ public class GenDescPluginTests
         await plugin.ExecuteMenuCommandAsync(NfoCommand, Context(host));
 
         var request = Assert.Single(dialogs.Requests);
-        Assert.Equal(LocalizationService.Current.Get(GenDescKeys.SaveNfoTitle) + " - Example.Movie.2024.1080p.mkv",
+        Assert.Equal(GenDescKeys.Text.Get(GenDescKeys.SaveNfoTitle) + " - Example.Movie.2024.1080p.mkv",
             request.Title);
         Assert.Equal(520, request.Width);
         Assert.Equal(240, request.Height);
@@ -221,7 +221,7 @@ public class GenDescPluginTests
         var written = await File.ReadAllTextAsync(workspace.GetPath("out.nfo"));
         Assert.Contains("Example Movie", written);
         Assert.Equal(workspace.GetPath("out.nfo"), Assert.Single(savedPaths));
-        Assert.Equal(LocalizationService.Current.Format(GenDescKeys.NfoSaved, workspace.GetPath("out.nfo")),
+        Assert.Equal(GenDescKeys.Text.Format(GenDescKeys.NfoSaved, workspace.GetPath("out.nfo")),
             viewModel.StatusText);
         Assert.Equal(string.Empty, viewModel.ErrorText);
     }
@@ -251,7 +251,7 @@ public class GenDescPluginTests
 
         await viewModel.SaveAsync(null);
 
-        Assert.Equal(LocalizationService.Current.Get(GenDescKeys.NoPicker), viewModel.ErrorText);
+        Assert.Equal(GenDescKeys.Text.Get(GenDescKeys.NoPicker), viewModel.ErrorText);
     }
 
     [Fact]
@@ -263,7 +263,7 @@ public class GenDescPluginTests
 
         await plugin.ExecuteMenuCommandAsync(NfoCommand, Context(host));
 
-        Assert.Equal(LocalizationService.Current.Get(GenDescKeys.HostUnavailable), Assert.Single(host.Messages));
+        Assert.Equal(GenDescKeys.Text.Get(GenDescKeys.HostUnavailable), Assert.Single(host.Messages));
     }
 
     [Fact]
@@ -281,7 +281,7 @@ public class GenDescPluginTests
         Assert.Equal(640, request.Width);
         Assert.Equal(520, request.Height);
         Assert.Contains("Example.Movie.2024.1080p.mkv", request.Title);
-        Assert.Contains(LocalizationService.Current.Get(GenDescKeys.DescriptionTitle), request.Title);
+        Assert.Contains(GenDescKeys.Text.Get(GenDescKeys.DescriptionTitle), request.Title);
         Assert.Empty(host.Messages);
     }
 
@@ -312,7 +312,7 @@ public class GenDescPluginTests
         viewModel.MarkCopied();
 
         Assert.Equal("[b]description[/b]", viewModel.Text);
-        Assert.Equal(LocalizationService.Current.Get(GenDescKeys.Copied), viewModel.StatusText);
+        Assert.Equal(GenDescKeys.Text.Get(GenDescKeys.Copied), viewModel.StatusText);
     }
 
     [Fact]

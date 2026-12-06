@@ -65,7 +65,7 @@ public sealed class LocalizationCatalogTests
     public void EnglishCatalogCoversEveryKey()
     {
         var english = Parse(RegisteredCatalog().GetCatalog("en")!);
-        const string scope = "plugins.filter.aicontent.";
+        Assert.Equal("plugins.filter.aicontent", AiContentFilterKeys.Namespace);
         var fields = typeof(AiContentFilterKeys).GetFields(BindingFlags.Public | BindingFlags.Static)
             .Where(field => field.IsLiteral)
             .Select(field => (string)field.GetRawConstantValue()!);
@@ -73,8 +73,8 @@ public sealed class LocalizationCatalogTests
         Assert.NotEmpty(fields);
         foreach (var key in fields)
         {
-            Assert.StartsWith(scope, key);
-            Assert.True(english.ContainsKey(key[scope.Length..]), $"Missing key: {key}");
+            Assert.DoesNotContain(AiContentFilterKeys.Namespace, key);
+            Assert.True(english.ContainsKey(key), $"Missing key: {key}");
         }
     }
 

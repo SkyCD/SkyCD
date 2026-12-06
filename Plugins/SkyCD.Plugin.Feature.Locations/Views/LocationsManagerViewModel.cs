@@ -86,8 +86,8 @@ public sealed partial class LocationsManagerViewModel : ObservableObject
             api.DeleteLocation(row.Id);
             Reload();
             StatusText = usageCount > 0
-                ? LocalizationService.Current.Format(LocationsKeys.LocationDeletedInUse, row.Name, usageCount)
-                : LocalizationService.Current.Format(LocationsKeys.LocationDeleted, row.Name);
+                ? LocationsKeys.Text.Format(LocationsKeys.LocationDeletedInUse, row.Name, usageCount)
+                : LocationsKeys.Text.Format(LocationsKeys.LocationDeleted, row.Name);
             onChanged?.Invoke();
         }
         catch (LocationApiException exception)
@@ -100,7 +100,7 @@ public sealed partial class LocationsManagerViewModel : ObservableObject
 
     private async Task<bool> ConfirmDeleteAsync(LocationRow row)
     {
-        var localization = LocalizationService.Current;
+        var localization = LocationsKeys.Text;
         var question = row.UsageCount > 0
             ? localization.Format(LocationsKeys.DeleteLocationInUseConfirm, row.Name, row.UsageCount)
             : localization.Format(LocationsKeys.DeleteLocationConfirm, row.Name);
@@ -153,7 +153,7 @@ public sealed partial class LocationsManagerViewModel : ObservableObject
             }
 
             Reload(id);
-            StatusText = LocalizationService.Current.Format(
+            StatusText = LocationsKeys.Text.Format(
                 row is null ? LocationsKeys.LocationCreated : LocationsKeys.LocationUpdated, name.Trim());
             onChanged?.Invoke();
             return null;
@@ -180,7 +180,7 @@ public sealed partial class LocationsManagerViewModel : ObservableObject
         catch (Exception exception)
         {
             PluginFailure.Publish(GetType(), "configure", exception);
-            ErrorText = LocalizationService.Current.Get(LocationsKeys.LocationSaveFailed);
+            ErrorText = LocationsKeys.Text.Get(LocationsKeys.LocationSaveFailed);
             return ErrorText;
         }
     }
@@ -211,12 +211,12 @@ public sealed partial class LocationsManagerViewModel : ObservableObject
 
     private static string Describe(LocationApiException exception) => exception switch
     {
-        LocationApiNameRequiredException => LocalizationService.Current.Get(LocationsKeys.LocationNameRequired),
+        LocationApiNameRequiredException => LocationsKeys.Text.Get(LocationsKeys.LocationNameRequired),
         LocationApiDuplicateNameException duplicate =>
-            LocalizationService.Current.Format(LocationsKeys.LocationNameDuplicate, duplicate.Name),
-        LocationApiCatalogUnavailableException => LocalizationService.Current.Get(LocationsKeys.CatalogUnavailable),
+            LocationsKeys.Text.Format(LocationsKeys.LocationNameDuplicate, duplicate.Name),
+        LocationApiCatalogUnavailableException => LocationsKeys.Text.Get(LocationsKeys.CatalogUnavailable),
         LocationApiNotFoundException or LocationApiEntryNotFoundException =>
-            LocalizationService.Current.Get(LocationsKeys.LocationNotFound),
+            LocationsKeys.Text.Get(LocationsKeys.LocationNotFound),
         _ => exception.Message
     };
 }

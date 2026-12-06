@@ -54,8 +54,8 @@ public sealed class GenDescPlugin : IMenuPluginCapability, IDescriptionEntryFact
     /// <inheritdoc />
     public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
     [
-        new(NfoCommandId, LocalizationService.Current.Get(GenDescKeys.GenerateNfo), FileMenuLocation, 10, true),
-        new(DescriptionCommandId, LocalizationService.Current.Get(GenDescKeys.GenerateDescription),
+        new(NfoCommandId, GenDescKeys.Text.Get(GenDescKeys.GenerateNfo), FileMenuLocation, 10, true),
+        new(DescriptionCommandId, GenDescKeys.Text.Get(GenDescKeys.GenerateDescription),
             FileMenuLocation, 20, true)
     ];
 
@@ -77,20 +77,20 @@ public sealed class GenDescPlugin : IMenuPluginCapability, IDescriptionEntryFact
             : null;
         if (entryId is null)
         {
-            await NotifyAsync(context, LocalizationService.Current.Get(GenDescKeys.NoSelection), cancellationToken);
+            await NotifyAsync(context, GenDescKeys.Text.Get(GenDescKeys.NoSelection), cancellationToken);
             return;
         }
 
         if (entryFacts is null)
         {
-            await NotifyAsync(context, LocalizationService.Current.Get(GenDescKeys.HostUnavailable), cancellationToken);
+            await NotifyAsync(context, GenDescKeys.Text.Get(GenDescKeys.HostUnavailable), cancellationToken);
             return;
         }
 
         var entry = await entryFacts.GetEntryFactsAsync(entryId, cancellationToken);
         if (entry is null)
         {
-            await NotifyAsync(context, LocalizationService.Current.Get(GenDescKeys.FileUnavailable), cancellationToken);
+            await NotifyAsync(context, GenDescKeys.Text.Get(GenDescKeys.FileUnavailable), cancellationToken);
             return;
         }
 
@@ -106,7 +106,7 @@ public sealed class GenDescPlugin : IMenuPluginCapability, IDescriptionEntryFact
         catch (Exception exception) when (exception is GenDescGenerationException or TemplateSyntaxException
                                               or IOException or UnauthorizedAccessException)
         {
-            await NotifyAsync(context, LocalizationService.Current.Format(GenDescKeys.GenerationFailed,
+            await NotifyAsync(context, GenDescKeys.Text.Format(GenDescKeys.GenerationFailed,
                 exception.Message), cancellationToken);
             return;
         }
@@ -133,14 +133,14 @@ public sealed class GenDescPlugin : IMenuPluginCapability, IDescriptionEntryFact
     {
         if (dialogApi is null)
         {
-            await NotifyAsync(context, LocalizationService.Current.Get(GenDescKeys.HostUnavailable), cancellationToken);
+            await NotifyAsync(context, GenDescKeys.Text.Get(GenDescKeys.HostUnavailable), cancellationToken);
             return;
         }
 
-        var title = LocalizationService.Current.Get(GenDescKeys.SaveNfoTitle) + " - " + entry.FileName;
+        var title = GenDescKeys.Text.Get(GenDescKeys.SaveNfoTitle) + " - " + entry.FileName;
         var suggestedName = Path.GetFileNameWithoutExtension(entry.FileName) + ".nfo";
         var viewModel = new NfoSaveDialogViewModel(title, suggestedName, result.Text,
-            path => NotifyAsync(context, LocalizationService.Current.Format(GenDescKeys.NfoSaved, path),
+            path => NotifyAsync(context, GenDescKeys.Text.Format(GenDescKeys.NfoSaved, path),
                 cancellationToken));
         await dialogApi.ShowAsync(new HostWindowRequest(title, 520, 240, () => new NfoSaveDialogView(viewModel)));
     }
@@ -152,7 +152,7 @@ public sealed class GenDescPlugin : IMenuPluginCapability, IDescriptionEntryFact
             return;
         }
 
-        var title = LocalizationService.Current.Get(GenDescKeys.DescriptionTitle) + " - " + entry.FileName;
+        var title = GenDescKeys.Text.Get(GenDescKeys.DescriptionTitle) + " - " + entry.FileName;
         await dialogApi.ShowAsync(new HostWindowRequest(title, 640, 520, () =>
             new DescriptionDialogView(title, result.Text)));
     }

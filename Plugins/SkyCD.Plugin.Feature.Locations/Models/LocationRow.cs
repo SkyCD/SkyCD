@@ -8,5 +8,5 @@ public sealed class LocationRow(string id, string name, int usageCount)
     public string Id { get; } = id;
     public string Name { get; } = name;
     public int UsageCount { get; } = usageCount;
-    public string UsageText => LocalizationService.Current.Format(LocationsKeys.UsageCount, UsageCount);
+    public string UsageText => LocationsKeys.Text.Format(LocationsKeys.UsageCount, UsageCount);
 }

@@ -29,10 +29,10 @@ public sealed class GenDescConfigurationPlugin : IPluginConfigurationCapability,
     /// <inheritdoc />
     public IReadOnlyList<PluginConfigurationDescriptor> Configurations =>
     [
-        new(InfoFilesConfigurationId, LocalizationService.Current.Get(GenDescKeys.InfoFilesTitle),
-            LocalizationService.Current.Get(GenDescKeys.OptionsGroup), 50),
-        new(PostDescriptionsConfigurationId, LocalizationService.Current.Get(GenDescKeys.PostDescriptionsTitle),
-            LocalizationService.Current.Get(GenDescKeys.OptionsGroup), 51)
+        new(InfoFilesConfigurationId, GenDescKeys.Text.Get(GenDescKeys.InfoFilesTitle),
+            GenDescKeys.Text.Get(GenDescKeys.OptionsGroup), 50),
+        new(PostDescriptionsConfigurationId, GenDescKeys.Text.Get(GenDescKeys.PostDescriptionsTitle),
+            GenDescKeys.Text.Get(GenDescKeys.OptionsGroup), 51)
     ];
 
     /// <summary>Overrides the user template directory in tests; production uses the shared default.</summary>

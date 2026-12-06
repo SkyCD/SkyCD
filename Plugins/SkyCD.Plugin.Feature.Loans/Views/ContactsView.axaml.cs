@@ -11,7 +11,7 @@ namespace SkyCD.Plugin.Feature.Loans.Views;
 
 public partial class ContactsView : UserControl
 {
-    private static FilePickerFileType VCardFileType => new(LocalizationService.Current.Get(LoansKeys.VCardFiles))
+    private static FilePickerFileType VCardFileType => new(LoansKeys.Text.Get(LoansKeys.VCardFiles))
     {
         Patterns = ["*.vcf", "*.vcard"],
         MimeTypes = ["text/vcard", "text/x-vcard"]
@@ -35,7 +35,7 @@ public partial class ContactsView : UserControl
 
         var files = await storageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = LocalizationService.Current.Get(LoansKeys.ImportContacts),
+            Title = LoansKeys.Text.Get(LoansKeys.ImportContacts),
             AllowMultiple = true,
             FileTypeFilter = [VCardFileType]
         });
@@ -56,7 +56,7 @@ public partial class ContactsView : UserControl
         }
         catch (Exception exception)
         {
-            viewModel.Error = LocalizationService.Current.Format(LoansKeys.ContactsImportFailed, exception.Message);
+            viewModel.Error = LoansKeys.Text.Format(LoansKeys.ContactsImportFailed, exception.Message);
             return;
         }
 
@@ -73,7 +73,7 @@ public partial class ContactsView : UserControl
 
         var file = await storageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = LocalizationService.Current.Get(LoansKeys.ExportContacts),
+            Title = LoansKeys.Text.Get(LoansKeys.ExportContacts),
             SuggestedFileName = "contacts.vcf",
             DefaultExtension = "vcf",
             FileTypeChoices = [VCardFileType]
@@ -97,7 +97,7 @@ public partial class ContactsView : UserControl
         }
         catch (Exception exception)
         {
-            viewModel.Error = LocalizationService.Current.Format(LoansKeys.ContactsExportFailed, exception.Message);
+            viewModel.Error = LoansKeys.Text.Format(LoansKeys.ContactsExportFailed, exception.Message);
         }
     }
 }

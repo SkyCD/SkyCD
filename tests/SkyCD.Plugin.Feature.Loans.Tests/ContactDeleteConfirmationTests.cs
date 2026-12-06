@@ -16,12 +16,10 @@ namespace SkyCD.Plugin.Feature.Loans.Tests;
 
 public sealed class ContactDeleteConfirmationTests
 {
-    private const string TranslationNamespace = "plugins.feature.loans";
-
     [Fact]
     public async Task DeleteContactAsksForConfirmationAndDeletesOnYes()
     {
-        LocalizationService.Current.Register(TranslationNamespace, new LoansPlugin());
+        LocalizationService.Current.Register(LoansKeys.Namespace, new LoansPlugin());
         try
         {
             using var workspace = new TestWorkspace();
@@ -36,20 +34,20 @@ public sealed class ContactDeleteConfirmationTests
 
             var question = Assert.Single(dialogs.Questions);
             Assert.Equal(
-                LocalizationService.Current.Get(LoansKeys.DeleteContactTitle),
+                LoansKeys.Text.Get(LoansKeys.DeleteContactTitle),
                 question.Title);
             Assert.Equal(
-                LocalizationService.Current.Format(LoansKeys.DeleteContactConfirm, "Alice"),
+                LoansKeys.Text.Format(LoansKeys.DeleteContactConfirm, "Alice"),
                 question.Question);
             Assert.Empty(viewModel.Contacts);
             Assert.Empty(service.GetContacts());
             Assert.Equal(
-                LocalizationService.Current.Get(LoansKeys.ContactDeleted),
+                LoansKeys.Text.Get(LoansKeys.ContactDeleted),
                 viewModel.StatusText);
         }
         finally
         {
-            LocalizationService.Current.Unregister(TranslationNamespace);
+            LocalizationService.Current.Unregister(LoansKeys.Namespace);
         }
     }
 
@@ -58,7 +56,7 @@ public sealed class ContactDeleteConfirmationTests
     [InlineData(QuestionResult.Cancel)]
     public async Task DeleteContactKeepsDataWhenConfirmationDeclines(QuestionResult answer)
     {
-        LocalizationService.Current.Register(TranslationNamespace, new LoansPlugin());
+        LocalizationService.Current.Register(LoansKeys.Namespace, new LoansPlugin());
         try
         {
             using var workspace = new TestWorkspace();
@@ -81,14 +79,14 @@ public sealed class ContactDeleteConfirmationTests
         }
         finally
         {
-            LocalizationService.Current.Unregister(TranslationNamespace);
+            LocalizationService.Current.Unregister(LoansKeys.Namespace);
         }
     }
 
     [Fact]
     public async Task DeleteContactProceedsWithoutPromptWhenNoDialogApiIsProvided()
     {
-        LocalizationService.Current.Register(TranslationNamespace, new LoansPlugin());
+        LocalizationService.Current.Register(LoansKeys.Namespace, new LoansPlugin());
         try
         {
             using var workspace = new TestWorkspace();
@@ -105,14 +103,14 @@ public sealed class ContactDeleteConfirmationTests
         }
         finally
         {
-            LocalizationService.Current.Unregister(TranslationNamespace);
+            LocalizationService.Current.Unregister(LoansKeys.Namespace);
         }
     }
 
     [Fact]
     public async Task DeleteContactDiscardsUnsavedDraftWithoutPrompting()
     {
-        LocalizationService.Current.Register(TranslationNamespace, new LoansPlugin());
+        LocalizationService.Current.Register(LoansKeys.Namespace, new LoansPlugin());
         try
         {
             using var workspace = new TestWorkspace();
@@ -131,7 +129,7 @@ public sealed class ContactDeleteConfirmationTests
         }
         finally
         {
-            LocalizationService.Current.Unregister(TranslationNamespace);
+            LocalizationService.Current.Unregister(LoansKeys.Namespace);
         }
     }
 

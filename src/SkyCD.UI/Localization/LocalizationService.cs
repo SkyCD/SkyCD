@@ -24,6 +24,7 @@ public sealed partial class LocalizationService : ILocalizationService
 {
     private readonly object registryGate = new();
     private readonly Dictionary<string, ProviderEntry> providers = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> pluginNamespaces = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Dictionary<string, string>> coreOverlays = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<(string Namespace, string Language)> unavailableNamespaces = [];
     private readonly Dictionary<(string Culture, string Key), Stack<string>> overriddenCoreValues = [];
@@ -83,7 +84,7 @@ public sealed partial class LocalizationService : ILocalizationService
             return key;
         }
 
-        var value = i18n.T(ToLanguageName(culture ?? CurrentCulture), namespaceName, localKey, null);
+        var value = GetExplicit(namespaceName, localKey, culture);
         return string.Equals(value, localKey, StringComparison.Ordinal) ? key : value;
     }
 
@@ -95,6 +96,45 @@ public sealed partial class LocalizationService : ILocalizationService
             return key;
         }
 
+        return FormatExplicit(namespaceName, localKey, key, arguments);
+    }
+
+    public ILocalizationScope ForNamespace(string namespaceName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(namespaceName);
+        return new LocalizationScope(this, namespaceName);
+    }
+
+    public ILocalizationScope ForPlugin(string pluginId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
+        string namespaceName;
+        lock (registryGate)
+        {
+            namespaceName = pluginNamespaces.GetValueOrDefault(pluginId) ?? "plugins." + pluginId;
+        }
+
+        return new LocalizationScope(this, namespaceName);
+    }
+
+    public void RegisterPluginNamespace(string pluginId, string namespaceName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(namespaceName);
+        lock (registryGate)
+        {
+            pluginNamespaces[pluginId] = namespaceName;
+        }
+    }
+
+    internal string GetExplicit(string namespaceName, string localKey, CultureInfo? culture = null)
+    {
+        var value = i18n.T(ToLanguageName(culture ?? CurrentCulture), namespaceName, localKey, null);
+        return string.Equals(value, localKey, StringComparison.Ordinal) ? localKey : value;
+    }
+
+    internal string FormatExplicit(string namespaceName, string localKey, string displayKey, params object[] arguments)
+    {
         var culture = CurrentCulture;
         var language = ToLanguageName(culture);
         var template = i18n.T(language, namespaceName, localKey, null);
@@ -110,18 +150,18 @@ public sealed partial class LocalizationService : ILocalizationService
                 bool report;
                 lock (registryGate)
                 {
-                    report = reportedInvalidFormats.Add((key, candidate));
+                    report = reportedInvalidFormats.Add((displayKey, candidate));
                 }
 
                 if (report)
                 {
                     Trace.TraceWarning("Invalid translation format for '{0}' in culture '{1}' ({2}).",
-                        key, culture.Name, exception.GetType().Name);
+                        displayKey, culture.Name, exception.GetType().Name);
                 }
             }
         }
 
-        return key;
+        return displayKey;
     }
 
     // A template that fails to format falls back down the chain, exactly like a
@@ -231,6 +271,10 @@ public sealed partial class LocalizationService : ILocalizationService
         {
             removed = providers.Remove(namespaceName);
             unavailableNamespaces.RemoveWhere(entry => entry.Namespace == namespaceName);
+            foreach (var pluginId in pluginNamespaces.Where(pair => pair.Value == namespaceName).Select(pair => pair.Key).ToArray())
+            {
+                pluginNamespaces.Remove(pluginId);
+            }
         }
 
         if (removed)
@@ -395,6 +439,22 @@ public sealed partial class LocalizationService : ILocalizationService
         // Avalonia's indexer node observes the CLR property name; other consumers use Item[].
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("Item"));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("Item[]"));
+    }
+
+    /// <summary>Short-key lookups bound to one translation namespace.</summary>
+    private sealed class LocalizationScope(LocalizationService owner, string namespaceName) : ILocalizationScope
+    {
+        public string Get(string key, CultureInfo? culture = null)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(key);
+            return owner.GetExplicit(namespaceName, key, culture);
+        }
+
+        public string Format(string key, params object[] arguments)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(key);
+            return owner.FormatExplicit(namespaceName, key, key, arguments);
+        }
     }
 
     /// <summary>Current provider plus the one it replaced, for failure fallback.</summary>

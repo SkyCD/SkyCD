@@ -40,7 +40,7 @@ public sealed partial class LoanDialogViewModel : ObservableObject
 
     public bool IsPopup { get; }
 
-    public string SaveLabel => LocalizationService.Current.Get(editLoan is null ? LoansKeys.MarkLent : "core.ui.Save");
+    public string SaveLabel => editLoan is null ? LoansKeys.Text.Get(LoansKeys.MarkLent) : LocalizationService.Current.Get("core.ui.Save");
 
     [ObservableProperty] private IReadOnlyList<BorrowerDocument> borrowers = [];
     [ObservableProperty]
@@ -121,7 +121,7 @@ public sealed partial class LoanDialogViewModel : ObservableObject
         }
         catch (LoanEditException)
         {
-            Error = LocalizationService.Current.Get(LoansKeys.LoanInvalidEdit);
+            Error = LoansKeys.Text.Get(LoansKeys.LoanInvalidEdit);
         }
     }
 
@@ -140,7 +140,7 @@ public sealed partial class LoanDialogViewModel : ObservableObject
 
     private static string Describe(LoanDocument loan, string borrower)
     {
-        var localization = LocalizationService.Current;
+        var localization = LoansKeys.Text;
         var detail = loan.IsActive
             ? localization.Get(loan.IsOverdue(DateOnly.FromDateTime(DateTime.Today)) ? LoansKeys.OverdueLoans : LoansKeys.ActiveLoans)
             : localization.Format(LoansKeys.LoanReturnedOn, loan.ReturnDate!);

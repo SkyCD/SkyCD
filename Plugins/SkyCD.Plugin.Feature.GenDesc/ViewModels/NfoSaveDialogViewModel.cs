@@ -41,11 +41,11 @@ public sealed partial class NfoSaveDialogViewModel : ObservableObject
     {
         if (picker is null)
         {
-            ErrorText = LocalizationService.Current.Get(GenDescKeys.NoPicker);
+            ErrorText = GenDescKeys.Text.Get(GenDescKeys.NoPicker);
             return;
         }
 
-        var path = await picker.PickSaveAsync(LocalizationService.Current.Get(GenDescKeys.SaveNfoTitle),
+        var path = await picker.PickSaveAsync(GenDescKeys.Text.Get(GenDescKeys.SaveNfoTitle),
             SuggestedFileName, new GenDescFileType("NFO", "*.nfo"));
         if (string.IsNullOrWhiteSpace(path))
         {
@@ -55,7 +55,7 @@ public sealed partial class NfoSaveDialogViewModel : ObservableObject
         try
         {
             await File.WriteAllTextAsync(path, content, new UTF8Encoding(false));
-            StatusText = LocalizationService.Current.Format(GenDescKeys.NfoSaved, path);
+            StatusText = GenDescKeys.Text.Format(GenDescKeys.NfoSaved, path);
             ErrorText = string.Empty;
             if (saved is not null)
             {
@@ -64,7 +64,7 @@ public sealed partial class NfoSaveDialogViewModel : ObservableObject
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            ErrorText = LocalizationService.Current.Format(GenDescKeys.GenerationFailed, exception.Message);
+            ErrorText = GenDescKeys.Text.Format(GenDescKeys.GenerationFailed, exception.Message);
         }
     }
 }

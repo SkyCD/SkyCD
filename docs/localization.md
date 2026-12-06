@@ -12,7 +12,7 @@ WPF; adding WPF-specific bindings would not provide the required UI integration.
 
 ## Adding and using strings
 
-Use stable semantic keys, with a namespace prefix at lookup time. YAML documents
+Use stable semantic keys without any namespace prefix. YAML documents
 contain flat local key/value pairs, for example:
 
 ```yaml
@@ -26,7 +26,9 @@ Do not concatenate translated sentence fragments: give translators the complete
 message and pass changing values through `Format`.
 
 Call `Get("namespace.title")` for plain text or
-`Format("namespace.selectionCount", count)` for parameterized text. Core XAML
+`Format("namespace.selectionCount", count)` for parameterized text. Code that
+works inside one namespace uses a scope instead, so the domain is selected once:
+`ForNamespace("plugins.feature.gendesc").Get("ui.GenerateNfo")`. Core XAML
 references typed key constants:
 
 ```xml
@@ -35,8 +37,11 @@ references typed key constants:
 ```
 
 The extension also accepts a literal key such as
-`{i18n:Translate namespace.title}`. It returns a binding to the shared
-service's indexer, so existing views update when the selected culture changes.
+`{i18n:Translate namespace.title}`. For a short key, pass the namespace
+explicitly: `{i18n:Translate ui.Cancel, Namespace=core.ui}`. Plugin views bind
+the `Namespace` property to the plugin's `*Keys.Namespace` constant.
+It returns a binding to the shared service's indexer, so existing views update
+when the selected culture changes.
 Presentation code should depend on `ILocalizationService` where practical.
 
 `SetCulture(CultureInfo)` changes the active culture and notifies bindings.
@@ -81,7 +86,10 @@ derived from the plugin assembly name (`SkyCD.Plugin.<Kind>.<Subject>` becomes
 `plugins.<kind>.<subject>`, for example `plugins.metadata.opensubtitles`); assemblies
 outside that convention keep the legacy `plugins.{PluginId}` namespace. For example,
 namespace `plugins.sample.reader` and local YAML key `title` produce the full lookup key
-`plugins.sample.reader.title`.
+`plugins.sample.reader.title`. Plugin code does not concatenate that prefix: key
+classes hold short keys plus the derived `Namespace` constant and resolve lookups
+through `ILocalizationScope` (`Keys.Text.Get(Keys.Title)`), with XAML passing the
+same namespace to `TranslateExtension`.
 
 Providers can be registered after startup or after a culture has been selected.
 Registering an existing namespace replaces that provider, including removal of
@@ -98,9 +106,9 @@ is read so changing the app language can refresh the Options sidebar.
 
 Metadata field labels are looked up per field. The host first consults the
 plugin that captured a value, using a `metadata.<Key>` entry in that plugin's
-catalog (full key `plugins.{PluginId}.metadata.<Key>`), then the core
-`metadata.<Key>` catalog, and finally derives a label from the key itself
-(`FullName` becomes "Full name"). Only the display label is derived; stored
+namespace (resolved through the plugin id, so assembly-derived namespaces work),
+then the core `metadata.<Key>` catalog, and finally derives a label from the key
+itself (`FullName` becomes "Full name"). Only the display label is derived; stored
 property keys and captured values are never rewritten.
 
 ## Verification

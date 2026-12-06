@@ -59,7 +59,7 @@ public sealed class AiContentFilterPlugin : IAiContentFilterCapability,
     public IReadOnlyList<PluginConfigurationDescriptor> Configurations =>
     [
         new(ConfigurationId,
-            LocalizationService.Current.Get(AiContentFilterKeys.PageTitle),
+            AiContentFilterKeys.Text.Get(AiContentFilterKeys.PageTitle),
             LocalizationService.Current.Get(UiKeys.ScanExclusions),
             10)
     ];
@@ -127,12 +127,12 @@ public sealed class AiContentFilterPlugin : IAiContentFilterCapability,
 
         if (!AiContentFilterEvaluator.IsPromptActive(prompt))
         {
-            return AiContentFilterResult.Included(LocalizationService.Current.Get(AiContentFilterKeys.EmptyPrompt));
+            return AiContentFilterResult.Included(AiContentFilterKeys.Text.Get(AiContentFilterKeys.EmptyPrompt));
         }
 
         if (api is null)
         {
-            return AiContentFilterResult.Included(LocalizationService.Current.Get(AiContentFilterKeys.BackendUnavailable));
+            return AiContentFilterResult.Included(AiContentFilterKeys.Text.Get(AiContentFilterKeys.BackendUnavailable));
         }
 
         IReadOnlyList<AiTextTarget> targets;
@@ -147,7 +147,7 @@ public sealed class AiContentFilterPlugin : IAiContentFilterCapability,
 
         if (targets.Count == 0)
         {
-            return AiContentFilterResult.Included(LocalizationService.Current.Get(AiContentFilterKeys.BackendUnavailable));
+            return AiContentFilterResult.Included(AiContentFilterKeys.Text.Get(AiContentFilterKeys.BackendUnavailable));
         }
 
         var target = targets.FirstOrDefault(candidate =>
@@ -177,11 +177,11 @@ public sealed class AiContentFilterPlugin : IAiContentFilterCapability,
 
         if (!AiContentFilterEvaluator.TryParseVerdict(response, out var exclude))
         {
-            return AiContentFilterResult.Included(LocalizationService.Current.Get(AiContentFilterKeys.UnrecognizedVerdict));
+            return AiContentFilterResult.Included(AiContentFilterKeys.Text.Get(AiContentFilterKeys.UnrecognizedVerdict));
         }
 
         return exclude
-            ? AiContentFilterResult.Excluded(LocalizationService.Current.Get(AiContentFilterKeys.ExcludedReason))
+            ? AiContentFilterResult.Excluded(AiContentFilterKeys.Text.Get(AiContentFilterKeys.ExcludedReason))
             : AiContentFilterResult.Included();
     }
 
@@ -205,7 +205,7 @@ public sealed class AiContentFilterPlugin : IAiContentFilterCapability,
     }
 
     private string FormatEvaluationFailed(Exception exception) =>
-        LocalizationService.Current.Format(
+        AiContentFilterKeys.Text.Format(
             AiContentFilterKeys.EvaluationFailed,
             exception is AiContentFilterException or AiContentFilterUnavailableException
                 ? exception.Message

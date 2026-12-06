@@ -58,7 +58,7 @@ public partial class LocationEditorWindow : Window
         this.save = save;
         this.findAddress = findAddress ?? LocationMapSource.FindAsync;
         InitializeComponent();
-        Title = LocalizationService.Current.Get(name is null ? LocationsKeys.NewLocation : LocationsKeys.EditLocation);
+        Title = LocationsKeys.Text.Get(name is null ? LocationsKeys.NewLocation : LocationsKeys.EditLocation);
         NameInput.Text = name;
         GeographicInput.IsChecked = geography is not null;
         var countries = CultureInfo.GetCultures(CultureTypes.SpecificCultures)
@@ -204,7 +204,7 @@ public partial class LocationEditorWindow : Window
         Canvas.SetTop(MapMarker, pointDown ? pinY - 42 : pinY - 2);
     }
 
-    private static string Translate(string key) => LocalizationService.Current.Get(key);
+    private static string Translate(string key) => LocationsKeys.Text.Get(key);
 
     private void OnMapPressed(object? sender, PointerPressedEventArgs e)
     {

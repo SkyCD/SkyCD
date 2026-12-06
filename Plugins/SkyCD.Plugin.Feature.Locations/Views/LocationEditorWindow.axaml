@@ -19,18 +19,18 @@
     <Grid RowDefinitions="*,Auto" Margin="{DynamicResource SkyInsetLg}" RowSpacing="{DynamicResource SkySpaceSm}">
         <ScrollViewer>
             <StackPanel Spacing="{DynamicResource SkySpaceSm}">
-                <Label Target="{Binding #NameInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.LocationName}}" />
+                <Label Target="{Binding #NameInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.LocationName}, Namespace={x:Static models:LocationsKeys.Namespace}}" />
                 <Grid>
                     <TextBox x:Name="NameInput" LostFocus="OnNameLostFocus" />
                     <Border x:Name="NameErrorCallout" Classes="validation-callout overlay" IsVisible="False">
                         <TextBlock x:Name="NameError" Classes="validation-message" />
                     </Border>
                 </Grid>
-                <CheckBox x:Name="GeographicInput" Content="{i18n:Translate {x:Static models:LocationsKeys.Geographic}}" />
+                <CheckBox x:Name="GeographicInput" Content="{i18n:Translate {x:Static models:LocationsKeys.Geographic}, Namespace={x:Static models:LocationsKeys.Namespace}}" />
                 <Grid x:Name="GeographicFields" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"
                       ColumnSpacing="{DynamicResource SkySpaceLg}" RowSpacing="{DynamicResource SkySpaceXs}">
                     <StackPanel x:Name="LocationInputs" Spacing="{DynamicResource SkySpaceXs}">
-                        <Label Target="{Binding #CountryInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Country}}" />
+                        <Label Target="{Binding #CountryInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Country}, Namespace={x:Static models:LocationsKeys.Namespace}}" />
                         <ComboBox x:Name="CountryInput" HorizontalAlignment="Stretch">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate x:DataType="g:RegionInfo">
@@ -45,29 +45,29 @@
                                 </DataTemplate>
                             </ComboBox.ItemTemplate>
                         </ComboBox>
-                        <Label Target="{Binding #CityInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.City}}" />
+                        <Label Target="{Binding #CityInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.City}, Namespace={x:Static models:LocationsKeys.Namespace}}" />
                         <TextBox x:Name="CityInput" />
-                        <Label Target="{Binding #AddressInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Address}}" />
+                        <Label Target="{Binding #AddressInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Address}, Namespace={x:Static models:LocationsKeys.Namespace}}" />
                         <Grid>
-                            <TextBox x:Name="AddressInput" ToolTip.Tip="{i18n:Translate {x:Static models:LocationsKeys.LookupHelp}}" />
+                            <TextBox x:Name="AddressInput" ToolTip.Tip="{i18n:Translate {x:Static models:LocationsKeys.LookupHelp}, Namespace={x:Static models:LocationsKeys.Namespace}}" />
                             <Border x:Name="AddressWarningCallout" Classes="validation-callout overlay warning" IsVisible="False">
                                 <TextBlock x:Name="AddressWarning" Classes="validation-message" />
                             </Border>
                         </Grid>
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                             <StackPanel>
-                                <Label Target="{Binding #FloorInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Floor}}" />
+                                <Label Target="{Binding #FloorInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Floor}, Namespace={x:Static models:LocationsKeys.Namespace}}" />
                                 <TextBox x:Name="FloorInput" />
                             </StackPanel>
                             <StackPanel Grid.Column="1">
-                                <Label Target="{Binding #UnitInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Unit}}" />
+                                <Label Target="{Binding #UnitInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Unit}, Namespace={x:Static models:LocationsKeys.Namespace}}" />
                                 <TextBox x:Name="UnitInput" />
                             </StackPanel>
                         </Grid>
                         <Separator Margin="{DynamicResource SkyGapYSm}" />
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                             <StackPanel>
-                                <Label Target="{Binding #LatitudeInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Latitude}}" />
+                                <Label Target="{Binding #LatitudeInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Latitude}, Namespace={x:Static models:LocationsKeys.Namespace}}" />
                                 <Grid>
                                     <TextBox x:Name="LatitudeInput" LostFocus="OnCoordinateLostFocus" />
                                     <Border x:Name="LatitudeErrorCallout" Classes="validation-callout overlay" IsVisible="False">
@@ -76,7 +76,7 @@
                                 </Grid>
                             </StackPanel>
                             <StackPanel Grid.Column="1">
-                                <Label Target="{Binding #LongitudeInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Longitude}}" />
+                                <Label Target="{Binding #LongitudeInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Longitude}, Namespace={x:Static models:LocationsKeys.Namespace}}" />
                                 <Grid>
                                     <TextBox x:Name="LongitudeInput" LostFocus="OnCoordinateLostFocus" />
                                     <Border x:Name="LongitudeErrorCallout" Classes="validation-callout overlay" IsVisible="False">
@@ -88,7 +88,7 @@
                     </StackPanel>
                     <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="{DynamicResource SkySpaceXs}"
                           Height="{Binding #LocationInputs.Bounds.Height}">
-                        <TextBlock Classes="caption" Text="{i18n:Translate {x:Static models:LocationsKeys.PinHelp}}" />
+                        <TextBlock Classes="caption" Text="{i18n:Translate {x:Static models:LocationsKeys.PinHelp}, Namespace={x:Static models:LocationsKeys.Namespace}}" />
                         <Border x:Name="MapFrame" Grid.Row="1" ClipToBounds="True"
                                 CornerRadius="{DynamicResource SkyCornerRadiusSmall}"
                                 BorderBrush="{DynamicResource ThemeBorderMidBrush}" BorderThickness="1"
@@ -112,7 +112,7 @@
                                     <HyperlinkButton x:Name="OsmAttribution" HorizontalAlignment="Right" Padding="0"
                                                      FontSize="{DynamicResource SkyFontCaption}"
                                                      NavigateUri="https://www.openstreetmap.org/copyright"
-                                                     Content="{i18n:Translate {x:Static models:LocationsKeys.OsmAttribution}}" />
+                                                     Content="{i18n:Translate {x:Static models:LocationsKeys.OsmAttribution}, Namespace={x:Static models:LocationsKeys.Namespace}}" />
                                 </Border>
                             </Grid>
                         </Border>
@@ -125,8 +125,8 @@
         <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
             <TextBlock x:Name="EditorError" TextWrapping="Wrap" VerticalAlignment="Center" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}">
-                <Button Classes="text-action" IsDefault="True" Click="OnSaveClicked" Content="{i18n:Translate {x:Static models:LocationsKeys.Save}}" />
-                <Button Classes="text-action" IsCancel="True" Click="OnCancelClicked" Content="{i18n:Translate {x:Static models:LocationsKeys.Cancel}}" />
+                <Button Classes="text-action" IsDefault="True" Click="OnSaveClicked" Content="{i18n:Translate {x:Static models:LocationsKeys.Save}, Namespace={x:Static models:LocationsKeys.Namespace}}" />
+                <Button Classes="text-action" IsCancel="True" Click="OnCancelClicked" Content="{i18n:Translate {x:Static models:LocationsKeys.Cancel}, Namespace={x:Static models:LocationsKeys.Namespace}}" />
             </StackPanel>
         </Grid>
     </Grid>
