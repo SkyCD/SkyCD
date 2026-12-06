@@ -22,7 +22,7 @@ internal static class GenDescTestLocalization
         lock (Gate)
         {
             if (registered) return;
-            LocalizationService.Current.Register("plugins.skycd.ai-gendesc", new Provider());
+            LocalizationService.Current.Register("plugins.feature.gendesc", new Provider());
             registered = true;
         }
     }

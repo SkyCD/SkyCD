@@ -65,7 +65,7 @@ public sealed class LocalizationCatalogTests
     public void EnglishCatalogCoversEveryKey()
     {
         var english = Parse(RegisteredCatalog().GetCatalog("en")!);
-        const string scope = "plugins.skycd.ai-gendesc.";
+        const string scope = "plugins.feature.gendesc.";
         var fields = typeof(GenDescKeys).GetFields(BindingFlags.Public | BindingFlags.Static)
             .Where(field => field.IsLiteral)
             .Select(field => (string)field.GetRawConstantValue()!);
