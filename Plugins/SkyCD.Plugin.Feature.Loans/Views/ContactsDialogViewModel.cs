@@ -65,7 +65,7 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
         }
 
         var name = ContactName.Trim();
-        var localization = LocalizationService.Current;
+        var localization = LoansKeys.Text;
         ContactNameValidationMessage = name.Length == 0
             ? localization.Get(LoansKeys.ContactNameRequired)
             : service.GetContacts().Any(contact => contact.Id != selected.Id &&
@@ -95,7 +95,7 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
             return;
         }
 
-        var baseName = LocalizationService.Current.Get(LoansKeys.NewContact);
+        var baseName = LoansKeys.Text.Get(LoansKeys.NewContact);
         var existing = service.GetContacts().Select(contact => contact.Name)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var name = baseName;
@@ -120,7 +120,7 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
             return;
         }
 
-        var localization = LocalizationService.Current;
+        var localization = LoansKeys.Text;
         ValidateContactName();
         if (ContactNameValidationMessage is not null)
         {
@@ -161,7 +161,7 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
             return;
         }
 
-        var localization = LocalizationService.Current;
+        var localization = LoansKeys.Text;
         var index = Contacts.IndexOf(selected);
         if (draft?.Id == selected.Id)
         {
@@ -193,7 +193,7 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
 
     private async Task<bool> ConfirmDeleteAsync(ContactListItem selected)
     {
-        var localization = LocalizationService.Current;
+        var localization = LoansKeys.Text;
         var result = await dialogApi!.AskAsync(new QuestionRequest(
             localization.Get(LoansKeys.DeleteContactTitle),
             localization.Format(LoansKeys.DeleteContactConfirm, selected.Name),
@@ -204,7 +204,7 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
     public void Import(string text)
     {
         Error = string.Empty;
-        var localization = LocalizationService.Current;
+        var localization = LoansKeys.Text;
         try
         {
             var parsed = VCardCodec.Parse(text);
@@ -228,7 +228,7 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
     public string Export()
     {
         Error = string.Empty;
-        var localization = LocalizationService.Current;
+        var localization = LoansKeys.Text;
         try
         {
             var text = service.ExportContacts();
@@ -327,17 +327,17 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
             var parts = new List<string> { service.GetEntryName(loan.EntryId) };
             if (loan.LoanDate is { } loanDate)
             {
-                parts.Add(LocalizationService.Current.Format(LoansKeys.LoanDateValue, loanDate));
+                parts.Add(LoansKeys.Text.Format(LoansKeys.LoanDateValue, loanDate));
             }
 
             if (loan.DueDate is { } dueDate)
             {
-                parts.Add(LocalizationService.Current.Format(LoansKeys.LoanDueValue, dueDate));
+                parts.Add(LoansKeys.Text.Format(LoansKeys.LoanDueValue, dueDate));
             }
 
             if (loan.IsOverdue(today))
             {
-                parts.Add(LocalizationService.Current.Get(LoansKeys.OverdueLoans));
+                parts.Add(LoansKeys.Text.Get(LoansKeys.OverdueLoans));
             }
 
             LentItems.Add(new ContactLentItem(loan.EntryId, string.Join(" — ", parts)));

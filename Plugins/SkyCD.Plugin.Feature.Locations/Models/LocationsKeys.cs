@@ -1,50 +1,61 @@
+using SkyCD.SDK.Localization;
+using SkyCD.UI.Localization;
+
 namespace SkyCD.Plugin.Feature.Locations.Models;
 
-/// <summary>Localization keys owned by the locations feature plugin, namespaced to its plugin id.</summary>
+/// <summary>Short localization keys owned by the locations plugin, resolved in <see cref="Namespace"/>.</summary>
 public static class LocationsKeys
 {
-    private const string Prefix = "plugins.feature.locations.ui.";
+    /// <summary>Translation namespace for this plugin, derived like the host registry derives it.</summary>
+    public static readonly string Namespace = TranslationNamespace.FromAssemblyName(
+        typeof(LocationsKeys).Assembly.GetName().Name, PluginId);
 
-    public const string Locations = Prefix + "Locations";
-    public const string ManageHint = Prefix + "ManageHint";
-    public const string LocationColumn = Prefix + "LocationColumn";
-    public const string LocationName = Prefix + "LocationName";
-    public const string Cancel = Prefix + "Cancel";
-    public const string UsageCount = Prefix + "UsageCount";
-    public const string UsageColumn = Prefix + "UsageColumn";
-    public const string AddLocationTooltip = Prefix + "AddLocationTooltip";
-    public const string DeleteLocationTooltip = Prefix + "DeleteLocationTooltip";
-    public const string DeleteLocationTitle = Prefix + "DeleteLocationTitle";
-    public const string DeleteLocationConfirm = Prefix + "DeleteLocationConfirm";
-    public const string DeleteLocationInUseConfirm = Prefix + "DeleteLocationInUseConfirm";
-    public const string LocationNameRequired = Prefix + "LocationNameRequired";
-    public const string LocationNameDuplicate = Prefix + "LocationNameDuplicate";
-    public const string LocationNotFound = Prefix + "LocationNotFound";
-    public const string CatalogUnavailable = Prefix + "CatalogUnavailable";
-    public const string LocationSaveFailed = Prefix + "LocationSaveFailed";
-    public const string LocationCreated = Prefix + "LocationCreated";
-    public const string LocationDeleted = Prefix + "LocationDeleted";
-    public const string LocationDeletedInUse = Prefix + "LocationDeletedInUse";
-    public const string NewLocation = Prefix + "NewLocation";
-    public const string EditLocation = Prefix + "EditLocation";
-    public const string Save = Prefix + "Save";
-    public const string Geographic = Prefix + "Geographic";
-    public const string Address = Prefix + "Address";
-    public const string Latitude = Prefix + "Latitude";
-    public const string Longitude = Prefix + "Longitude";
-    public const string LatitudeInvalid = Prefix + "LatitudeInvalid";
-    public const string LongitudeInvalid = Prefix + "LongitudeInvalid";
-    public const string MapUnavailable = Prefix + "MapUnavailable";
-    public const string LocationUpdated = Prefix + "LocationUpdated";
-    public const string Country = Prefix + "Country";
-    public const string City = Prefix + "City";
-    public const string Floor = Prefix + "Floor";
-    public const string Unit = Prefix + "Unit";
-    public const string SearchNoMatches = Prefix + "SearchNoMatches";
-    public const string SearchStreetOnly = Prefix + "SearchStreetOnly";
-    public const string SearchUnavailable = Prefix + "SearchUnavailable";
-    public const string PinHelp = Prefix + "PinHelp";
-    public const string OsmAttribution = Prefix + "OsmAttribution";
-    public const string StreetMapUnavailable = Prefix + "StreetMapUnavailable";
-    public const string LookupHelp = Prefix + "LookupHelp";
+    /// <summary>Short-key lookups in <see cref="Namespace"/>.</summary>
+    public static readonly ILocalizationScope Text = LocalizationService.Current.ForNamespace(Namespace);
+
+    // Plugin id from AssemblyInfo.cs; used only when the assembly falls outside the SkyCD.Plugin.* convention.
+    private const string PluginId = "skycd.locations";
+
+    public const string Locations = "ui.Locations";
+    public const string ManageHint = "ui.ManageHint";
+    public const string LocationColumn = "ui.LocationColumn";
+    public const string LocationName = "ui.LocationName";
+    public const string Cancel = "ui.Cancel";
+    public const string UsageCount = "ui.UsageCount";
+    public const string UsageColumn = "ui.UsageColumn";
+    public const string AddLocationTooltip = "ui.AddLocationTooltip";
+    public const string DeleteLocationTooltip = "ui.DeleteLocationTooltip";
+    public const string DeleteLocationTitle = "ui.DeleteLocationTitle";
+    public const string DeleteLocationConfirm = "ui.DeleteLocationConfirm";
+    public const string DeleteLocationInUseConfirm = "ui.DeleteLocationInUseConfirm";
+    public const string LocationNameRequired = "ui.LocationNameRequired";
+    public const string LocationNameDuplicate = "ui.LocationNameDuplicate";
+    public const string LocationNotFound = "ui.LocationNotFound";
+    public const string CatalogUnavailable = "ui.CatalogUnavailable";
+    public const string LocationSaveFailed = "ui.LocationSaveFailed";
+    public const string LocationCreated = "ui.LocationCreated";
+    public const string LocationDeleted = "ui.LocationDeleted";
+    public const string LocationDeletedInUse = "ui.LocationDeletedInUse";
+    public const string NewLocation = "ui.NewLocation";
+    public const string EditLocation = "ui.EditLocation";
+    public const string Save = "ui.Save";
+    public const string Geographic = "ui.Geographic";
+    public const string Address = "ui.Address";
+    public const string Latitude = "ui.Latitude";
+    public const string Longitude = "ui.Longitude";
+    public const string LatitudeInvalid = "ui.LatitudeInvalid";
+    public const string LongitudeInvalid = "ui.LongitudeInvalid";
+    public const string MapUnavailable = "ui.MapUnavailable";
+    public const string LocationUpdated = "ui.LocationUpdated";
+    public const string Country = "ui.Country";
+    public const string City = "ui.City";
+    public const string Floor = "ui.Floor";
+    public const string Unit = "ui.Unit";
+    public const string SearchNoMatches = "ui.SearchNoMatches";
+    public const string SearchStreetOnly = "ui.SearchStreetOnly";
+    public const string SearchUnavailable = "ui.SearchUnavailable";
+    public const string PinHelp = "ui.PinHelp";
+    public const string OsmAttribution = "ui.OsmAttribution";
+    public const string StreetMapUnavailable = "ui.StreetMapUnavailable";
+    public const string LookupHelp = "ui.LookupHelp";
 }

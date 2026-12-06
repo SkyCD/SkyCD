@@ -11,9 +11,12 @@ public sealed class TranslateExtension(string key) : MarkupExtension
 
     public bool StripMnemonic { get; set; }
 
+    /// <summary>Translation namespace (i18next domain) for a short key.</summary>
+    public string? Namespace { get; set; }
+
     public override object ProvideValue(System.IServiceProvider serviceProvider)
     {
-        var binding = CreateBinding(key);
+        var binding = CreateBinding(Namespace is null ? key : Namespace + "." + key);
         if (StripMnemonic)
         {
             binding.Converter = StripMnemonicConverter;

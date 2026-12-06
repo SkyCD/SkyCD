@@ -51,9 +51,9 @@ public sealed partial class AiContentFilterPageViewModel : ObservableObject
     private void RefreshStatus()
     {
         StatusMessage = !HasTargets
-            ? LocalizationService.Current.Get(AiContentFilterKeys.NoBackendHint)
+            ? AiContentFilterKeys.Text.Get(AiContentFilterKeys.NoBackendHint)
             : !AiContentFilterEvaluator.IsPromptActive(Prompt)
-                ? LocalizationService.Current.Get(AiContentFilterKeys.EmptyPromptHint)
-                : LocalizationService.Current.Get(AiContentFilterKeys.PromptHint);
+                ? AiContentFilterKeys.Text.Get(AiContentFilterKeys.EmptyPromptHint)
+                : AiContentFilterKeys.Text.Get(AiContentFilterKeys.PromptHint);
     }
 }

@@ -48,21 +48,21 @@
             </Grid.ColumnDefinitions>
             <DockPanel Grid.Column="0">
                 <TextBlock DockPanel.Dock="Top"
-                           Text="{i18n:Translate {x:Static l:GenDescKeys.TemplateList}}"
+                           Text="{i18n:Translate {x:Static l:GenDescKeys.TemplateList}, Namespace={x:Static l:GenDescKeys.Namespace}}"
                            FontWeight="SemiBold"
                            ToolTip.Tip="{Binding TemplateDirectory}"
                            Margin="{DynamicResource SkyGapBottomXs}" />
                 <WrapPanel DockPanel.Dock="Top" ItemSpacing="{DynamicResource SkySpaceXs}"
                            LineSpacing="{DynamicResource SkySpaceXs}" Margin="{DynamicResource SkyGapBottomXs}">
-                    <Button Content="{i18n:Translate {x:Static l:GenDescKeys.New}}" Click="OnNewClick"
-                            ToolTip.Tip="{i18n:Translate {x:Static l:GenDescKeys.OptionsHint}}" />
-                    <Button Content="{i18n:Translate {x:Static l:GenDescKeys.Import}}" Click="OnImportClick" />
+                    <Button Content="{i18n:Translate {x:Static l:GenDescKeys.New}, Namespace={x:Static l:GenDescKeys.Namespace}}" Click="OnNewClick"
+                            ToolTip.Tip="{i18n:Translate {x:Static l:GenDescKeys.OptionsHint}, Namespace={x:Static l:GenDescKeys.Namespace}}" />
+                    <Button Content="{i18n:Translate {x:Static l:GenDescKeys.Import}, Namespace={x:Static l:GenDescKeys.Namespace}}" Click="OnImportClick" />
                 </WrapPanel>
                 <TreeView ItemsSource="{Binding TemplateTree}"
                           SelectedItem="{Binding SelectedTreeNode, Mode=TwoWay}"
                           ScrollViewer.VerticalScrollBarVisibility="Auto"
                           ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                          AutomationProperties.Name="{i18n:Translate {x:Static l:GenDescKeys.TemplateList}}">
+                          AutomationProperties.Name="{i18n:Translate {x:Static l:GenDescKeys.TemplateList}, Namespace={x:Static l:GenDescKeys.Namespace}}">
                     <TreeView.Styles>
                         <Style Selector="TreeViewItem" x:DataType="vm:GenDescTemplateTreeNode">
                             <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=OneWay}" />
@@ -89,8 +89,8 @@
                                 <Button Grid.Column="3" Classes="icon-action" Content="⋯" IsVisible="{Binding HasActions}"
                                         Background="Transparent" BorderThickness="0"
                                         Padding="{DynamicResource SkyGapXXs}"
-                                        AutomationProperties.Name="{i18n:Translate {x:Static l:GenDescKeys.TemplateActions}}"
-                                        ToolTip.Tip="{i18n:Translate {x:Static l:GenDescKeys.TemplateActions}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static l:GenDescKeys.TemplateActions}, Namespace={x:Static l:GenDescKeys.Namespace}}"
+                                        ToolTip.Tip="{i18n:Translate {x:Static l:GenDescKeys.TemplateActions}, Namespace={x:Static l:GenDescKeys.Namespace}}"
                                         Click="OnTemplateActionsClick" />
                             </Grid>
                         </TreeDataTemplate>
@@ -105,11 +105,11 @@
                   RowDefinitions="Auto,Auto,*" RowSpacing="{DynamicResource SkySpaceXs}"
                   Margin="{DynamicResource SkyGapXXs}">
                 <StackPanel>
-                    <TextBlock Text="{i18n:Translate {x:Static l:GenDescKeys.MimeTypes}}" FontWeight="SemiBold" />
-                    <TextBlock Text="{i18n:Translate {x:Static l:GenDescKeys.CategoryMimeHint}}" TextWrapping="Wrap" />
+                    <TextBlock Text="{i18n:Translate {x:Static l:GenDescKeys.MimeTypes}, Namespace={x:Static l:GenDescKeys.Namespace}}" FontWeight="SemiBold" />
+                    <TextBlock Text="{i18n:Translate {x:Static l:GenDescKeys.CategoryMimeHint}, Namespace={x:Static l:GenDescKeys.Namespace}}" TextWrapping="Wrap" />
                 </StackPanel>
                 <TextBox Grid.Row="1" Text="{Binding CategoryMimeSearch, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                         PlaceholderText="{i18n:Translate {x:Static l:GenDescKeys.SearchMimeTypes}}" />
+                         PlaceholderText="{i18n:Translate {x:Static l:GenDescKeys.SearchMimeTypes}, Namespace={x:Static l:GenDescKeys.Namespace}}" />
                 <ListBox Grid.Row="2" x:Name="TemplateMimeTypes" ItemsSource="{Binding VisibleCategoryMimeChoices}">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
@@ -124,24 +124,24 @@
                     <StackPanel DockPanel.Dock="Top" Margin="{DynamicResource SkyGapBottomXs}">
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Classes="text-action" Click="OnDiscardClick"
-                                    Content="{i18n:Translate {x:Static l:GenDescKeys.Reload}}" />
+                                    Content="{i18n:Translate {x:Static l:GenDescKeys.Reload}, Namespace={x:Static l:GenDescKeys.Namespace}}" />
                             <TextBlock Text="{Binding EditorBreadcrumb}" ToolTip.Tip="{Binding EditorBreadcrumb}"
                                        FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                         </DockPanel>
                         <TextBlock FontWeight="SemiBold" IsVisible="{Binding !IsEditingSiteLayout}"
-                                   Text="{i18n:Translate {x:Static l:GenDescKeys.Body}}" />
+                                   Text="{i18n:Translate {x:Static l:GenDescKeys.Body}, Namespace={x:Static l:GenDescKeys.Namespace}}" />
                         <TextBlock FontWeight="SemiBold" IsVisible="{Binding IsEditingSiteLayout}"
-                                   Text="{i18n:Translate {x:Static l:GenDescKeys.SiteLayout}}" />
+                                   Text="{i18n:Translate {x:Static l:GenDescKeys.SiteLayout}, Namespace={x:Static l:GenDescKeys.Namespace}}" />
                         <TextBlock IsVisible="{Binding IsEditingSiteLayout}" TextWrapping="Wrap"
                                    Foreground="{DynamicResource ThemeForegroundLowBrush}"
-                                   Text="{i18n:Translate {x:Static l:GenDescKeys.SiteLayoutHint}}" />
+                                   Text="{i18n:Translate {x:Static l:GenDescKeys.SiteLayoutHint}, Namespace={x:Static l:GenDescKeys.Namespace}}" />
                     </StackPanel>
                     <Border BorderBrush="{DynamicResource ThemeBorderMidBrush}" BorderThickness="1"
                             CornerRadius="{DynamicResource SkyCornerRadius}">
                         <ae:TextEditor Name="TemplateEditor"
                                        ShowLineNumbers="False"
                                        WordWrap="False"
-                                       AutomationProperties.Name="{i18n:Translate {x:Static l:GenDescKeys.Body}}"
+                                       AutomationProperties.Name="{i18n:Translate {x:Static l:GenDescKeys.Body}, Namespace={x:Static l:GenDescKeys.Namespace}}"
                                        FontFamily="{DynamicResource SkyFontFamilyMono}" />
                     </Border>
                 </DockPanel>
@@ -150,16 +150,16 @@
                               Background="{DynamicResource ThemeBorderMidBrush}" />
                 <DockPanel Grid.Row="2">
                     <TextBlock DockPanel.Dock="Top" FontWeight="SemiBold" Margin="{DynamicResource SkyGapYXs}"
-                               Text="{i18n:Translate {x:Static l:GenDescKeys.Preview}}" />
+                               Text="{i18n:Translate {x:Static l:GenDescKeys.Preview}, Namespace={x:Static l:GenDescKeys.Namespace}}" />
                     <TextBlock DockPanel.Dock="Top" Text="{Binding PreviewError}"
                                IsVisible="{Binding PreviewError, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
                                Foreground="{DynamicResource ThemeForegroundLowBrush}" TextWrapping="Wrap" />
                     <TextBlock DockPanel.Dock="Top" IsVisible="{Binding IsNfoPreviewLimited}"
-                               Text="{i18n:Translate {x:Static l:GenDescKeys.NfoPreviewLimited}}"
+                               Text="{i18n:Translate {x:Static l:GenDescKeys.NfoPreviewLimited}, Namespace={x:Static l:GenDescKeys.Namespace}}"
                                Foreground="{DynamicResource ThemeForegroundLowBrush}" TextWrapping="Wrap" />
                     <TextBox Name="TemplatePreview" Text="{Binding PreviewText}"
                              Classes.nfo-preview="{Binding IsNfoPage}"
-                             AutomationProperties.Name="{i18n:Translate {x:Static l:GenDescKeys.Preview}}"
+                             AutomationProperties.Name="{i18n:Translate {x:Static l:GenDescKeys.Preview}, Namespace={x:Static l:GenDescKeys.Namespace}}"
                              IsReadOnly="True"
                              AcceptsReturn="True"
                              ScrollViewer.VerticalScrollBarVisibility="Auto"

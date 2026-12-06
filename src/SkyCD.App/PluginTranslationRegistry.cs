@@ -32,6 +32,7 @@ public sealed class PluginTranslationRegistry(ILocalizationService localizer, IL
             try
             {
                 localizer.Register(namespaceName, new PluginTranslationProvider(providers));
+                localizer.RegisterPluginNamespace(plugin.Id, namespaceName);
                 registered.Add(namespaceName);
             }
             catch (Exception exception)

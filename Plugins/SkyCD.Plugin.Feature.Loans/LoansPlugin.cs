@@ -83,7 +83,7 @@ public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer,
 
     /// <inheritdoc />
     public IReadOnlyList<PluginConfigurationDescriptor> Configurations =>
-        [new(ContactsPageId, LocalizationService.Current.Get(LoansKeys.Contacts), Order: -30)];
+        [new(ContactsPageId, LoansKeys.Text.Get(LoansKeys.Contacts), Order: -30)];
 
     /// <inheritdoc />
     public Task<PluginConfigurationPage> CreatePageAsync(PluginConfigurationRequest request,
@@ -111,7 +111,7 @@ public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer,
                 ? new ContactsView { DataContext = new ContactsDialogViewModel(service, Invalidate, dialogApi) }
                 : new TextBlock
                 {
-                    Text = LocalizationService.Current.Get(LoansKeys.ContactsRequireCatalog),
+                    Text = LoansKeys.Text.Get(LoansKeys.ContactsRequireCatalog),
                     TextWrapping = TextWrapping.Wrap
                 },
             token =>
@@ -149,7 +149,7 @@ public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer,
                 var state = activeLoans[entry.Id];
                 return new EntryDecoration(
                     entry.Id,
-                    LocalizationService.Current.Get(state.Overdue ? LoansKeys.LoanOverdueBadge : LoansKeys.LoanBadge),
+                    LoansKeys.Text.Get(state.Overdue ? LoansKeys.LoanOverdueBadge : LoansKeys.LoanBadge),
                     "↗",
                     state.Borrower,
                     state.Overdue);
@@ -161,7 +161,7 @@ public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer,
     [
         new(
             "skycd.loans.lentTo",
-            LocalizationService.Current.Get(LoansKeys.LentTo),
+            LoansKeys.Text.Get(LoansKeys.LentTo),
             55,
             entry => activeLoans.TryGetValue(entry.Id, out var state) ? state.Borrower : null)
     ];
@@ -176,15 +176,15 @@ public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer,
         [
             new(
                 "skycd.loans.active",
-                LocalizationService.Current.Get(LoansKeys.ActiveLoans),
+                LoansKeys.Text.Get(LoansKeys.ActiveLoans),
                 entry => activeLoans.ContainsKey(entry.Id)),
             new(
                 "skycd.loans.overdue",
-                LocalizationService.Current.Get(LoansKeys.OverdueLoans),
+                LoansKeys.Text.Get(LoansKeys.OverdueLoans),
                 entry => activeLoans.TryGetValue(entry.Id, out var state) && state.Overdue),
             new(
                 "skycd.loans.borrower",
-                LocalizationService.Current.Get(LoansKeys.Borrower),
+                LoansKeys.Text.Get(LoansKeys.Borrower),
                 entry => Borrower(entry.Id) is not null,
                 entry => Borrower(entry.Id))
         ];
@@ -193,19 +193,19 @@ public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer,
     /// <inheritdoc />
     public IReadOnlyList<EntryCommandContribution> GetEntryCommands() =>
     [
-        new(LendCommandId, LocalizationService.Current.Get(LoansKeys.MarkLent), 50) { AppliesTo = IsLendable },
-        new(ReturnCommandId, LocalizationService.Current.Get(LoansKeys.MarkReturned), 51) { AppliesTo = HasActiveLoan },
-        new(EditCommandId, LocalizationService.Current.Get(LoansKeys.EditLending), 52) { AppliesTo = HasActiveLoan },
-        new(HistoryCommandId, LocalizationService.Current.Get(LoansKeys.LoanHistory), 53)
+        new(LendCommandId, LoansKeys.Text.Get(LoansKeys.MarkLent), 50) { AppliesTo = IsLendable },
+        new(ReturnCommandId, LoansKeys.Text.Get(LoansKeys.MarkReturned), 51) { AppliesTo = HasActiveLoan },
+        new(EditCommandId, LoansKeys.Text.Get(LoansKeys.EditLending), 52) { AppliesTo = HasActiveLoan },
+        new(HistoryCommandId, LoansKeys.Text.Get(LoansKeys.LoanHistory), 53)
     ];
 
     public IReadOnlyList<ToolbarContribution> GetToolbars() =>
     [
-        new("skycd.loans.lending", LocalizationService.Current.Get(LoansKeys.Lending), 50,
+        new("skycd.loans.lending", LoansKeys.Text.Get(LoansKeys.Lending), 50,
         [
-            new(LendCommandId, ToolbarIconKeys.AddItem) { Label = LocalizationService.Current.Get(LoansKeys.ToolbarLend) },
-            new(ReturnCommandId, ToolbarIconKeys.Undo) { Label = LocalizationService.Current.Get(LoansKeys.ToolbarReturn) },
-            new(EditCommandId, ToolbarIconKeys.Properties) { Label = LocalizationService.Current.Get(LoansKeys.ToolbarEdit) }
+            new(LendCommandId, ToolbarIconKeys.AddItem) { Label = LoansKeys.Text.Get(LoansKeys.ToolbarLend) },
+            new(ReturnCommandId, ToolbarIconKeys.Undo) { Label = LoansKeys.Text.Get(LoansKeys.ToolbarReturn) },
+            new(EditCommandId, ToolbarIconKeys.Properties) { Label = LoansKeys.Text.Get(LoansKeys.ToolbarEdit) }
         ])
     ];
 
@@ -226,7 +226,7 @@ public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer,
         [
             new(
                 DetailsTabKey,
-                LocalizationService.Current.Get(LoansKeys.Loans),
+                LoansKeys.Text.Get(LoansKeys.Loans),
                 10,
                 () => new EntryDetailsTab(() =>
                 {
@@ -262,7 +262,7 @@ public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer,
             return false;
         }
 
-        var localization = LocalizationService.Current;
+        var localization = LoansKeys.Text;
         if (commandId == ReturnCommandId)
         {
             var title = localization.Get(LoansKeys.MarkReturned);
@@ -333,11 +333,11 @@ public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer,
     /// <inheritdoc />
     public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
     [
-        new(LendCommandId, LocalizationService.Current.Get(LoansKeys.MarkLent), "Loans", 10),
-        new(ReturnCommandId, LocalizationService.Current.Get(LoansKeys.MarkReturned), "Loans", 20),
-        new(EditCommandId, LocalizationService.Current.Get(LoansKeys.EditLending), "Loans", 25),
-        new(HistoryCommandId, LocalizationService.Current.Get(LoansKeys.LoanHistory), "Loans", 30),
-        new(ContactsCommandId, LocalizationService.Current.Get(LoansKeys.ManageContacts), "Loans", 40)
+        new(LendCommandId, LoansKeys.Text.Get(LoansKeys.MarkLent), "Loans", 10),
+        new(ReturnCommandId, LoansKeys.Text.Get(LoansKeys.MarkReturned), "Loans", 20),
+        new(EditCommandId, LoansKeys.Text.Get(LoansKeys.EditLending), "Loans", 25),
+        new(HistoryCommandId, LoansKeys.Text.Get(LoansKeys.LoanHistory), "Loans", 30),
+        new(ContactsCommandId, LoansKeys.Text.Get(LoansKeys.ManageContacts), "Loans", 40)
     ];
 
     /// <inheritdoc />

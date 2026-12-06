@@ -1,69 +1,80 @@
+using SkyCD.SDK.Localization;
+using SkyCD.UI.Localization;
+
 namespace SkyCD.Plugin.Feature.Loans.Models;
 
-/// <summary>Localization keys owned by the loans feature plugin, namespaced to its plugin id.</summary>
+/// <summary>Short localization keys owned by the loans plugin, resolved in <see cref="Namespace"/>.</summary>
 public static class LoansKeys
 {
-    private const string Prefix = "plugins.feature.loans.ui.";
+    /// <summary>Translation namespace for this plugin, derived like the host registry derives it.</summary>
+    public static readonly string Namespace = TranslationNamespace.FromAssemblyName(
+        typeof(LoansKeys).Assembly.GetName().Name, PluginId);
 
-    public const string Loans = Prefix + "Loans";
-    public const string Borrower = Prefix + "Borrower";
-    public const string ManageBorrowers = Prefix + "ManageBorrowers";
-    public const string ContactsRequireCatalog = Prefix + "ContactsRequireCatalog";
-    public const string LoanDateLabel = Prefix + "LoanDateLabel";
-    public const string LoanDueLabel = Prefix + "LoanDueLabel";
-    public const string DateFormatHint = Prefix + "DateFormatHint";
-    public const string LoanNote = Prefix + "LoanNote";
-    public const string ToolbarLend = Prefix + "ToolbarLend";
-    public const string ToolbarReturn = Prefix + "ToolbarReturn";
-    public const string ToolbarEdit = Prefix + "ToolbarEdit";
-    public const string Lending = Prefix + "Lending";
-    public const string EditLending = Prefix + "EditLending";
-    public const string ConfirmReturn = Prefix + "ConfirmReturn";
-    public const string NoActiveLoansToReturn = Prefix + "NoActiveLoansToReturn";
-    public const string MarkLent = Prefix + "MarkLent";
-    public const string MarkReturned = Prefix + "MarkReturned";
-    public const string LoanHistory = Prefix + "LoanHistory";
-    public const string NoLoanHistory = Prefix + "NoLoanHistory";
-    public const string LoanChangesSave = Prefix + "LoanChangesSave";
-    public const string LoanInvalidEdit = Prefix + "LoanInvalidEdit";
-    public const string ActiveLoans = Prefix + "ActiveLoans";
-    public const string OverdueLoans = Prefix + "OverdueLoans";
-    public const string LentTo = Prefix + "LentTo";
-    public const string LoanReturnedOn = Prefix + "LoanReturnedOn";
-    public const string LoanDateValue = Prefix + "LoanDateValue";
-    public const string LoanDueValue = Prefix + "LoanDueValue";
-    public const string LoanBadge = Prefix + "LoanBadge";
-    public const string LoanOverdueBadge = Prefix + "LoanOverdueBadge";
-    public const string ContactLentItems = Prefix + "ContactLentItems";
-    public const string NoLentItems = Prefix + "NoLentItems";
-    public const string ManageContacts = Prefix + "ManageContacts";
-    public const string Contacts = Prefix + "Contacts";
-    public const string ContactDetails = Prefix + "ContactDetails";
-    public const string ContactDisplayName = Prefix + "ContactDisplayName";
-    public const string ContactPhone = Prefix + "ContactPhone";
-    public const string ContactFax = Prefix + "ContactFax";
-    public const string ContactEmail = Prefix + "ContactEmail";
-    public const string ContactWebPage = Prefix + "ContactWebPage";
-    public const string ContactMessenger = Prefix + "ContactMessenger";
-    public const string ContactAddress = Prefix + "ContactAddress";
-    public const string ContactCompany = Prefix + "ContactCompany";
-    public const string ContactPosition = Prefix + "ContactPosition";
-    public const string NewContact = Prefix + "NewContact";
-    public const string DeleteContact = Prefix + "DeleteContact";
-    public const string DeleteContactTitle = Prefix + "DeleteContactTitle";
-    public const string DeleteContactConfirm = Prefix + "DeleteContactConfirm";
-    public const string SaveContact = Prefix + "SaveContact";
-    public const string ImportContacts = Prefix + "ImportContacts";
-    public const string ExportContacts = Prefix + "ExportContacts";
-    public const string ContactNameRequired = Prefix + "ContactNameRequired";
-    public const string ContactNameDuplicate = Prefix + "ContactNameDuplicate";
-    public const string ContactInUse = Prefix + "ContactInUse";
-    public const string ContactSaved = Prefix + "ContactSaved";
-    public const string ContactDeleted = Prefix + "ContactDeleted";
-    public const string ContactsImported = Prefix + "ContactsImported";
-    public const string ContactsImportEmpty = Prefix + "ContactsImportEmpty";
-    public const string ContactsImportFailed = Prefix + "ContactsImportFailed";
-    public const string ContactsExported = Prefix + "ContactsExported";
-    public const string ContactsExportFailed = Prefix + "ContactsExportFailed";
-    public const string VCardFiles = Prefix + "VCardFiles";
+    /// <summary>Short-key lookups in <see cref="Namespace"/>.</summary>
+    public static readonly ILocalizationScope Text = LocalizationService.Current.ForNamespace(Namespace);
+
+    // Plugin id from AssemblyInfo.cs; used only when the assembly falls outside the SkyCD.Plugin.* convention.
+    private const string PluginId = "skycd.loans";
+
+    public const string Loans = "ui.Loans";
+    public const string Borrower = "ui.Borrower";
+    public const string ManageBorrowers = "ui.ManageBorrowers";
+    public const string ContactsRequireCatalog = "ui.ContactsRequireCatalog";
+    public const string LoanDateLabel = "ui.LoanDateLabel";
+    public const string LoanDueLabel = "ui.LoanDueLabel";
+    public const string DateFormatHint = "ui.DateFormatHint";
+    public const string LoanNote = "ui.LoanNote";
+    public const string ToolbarLend = "ui.ToolbarLend";
+    public const string ToolbarReturn = "ui.ToolbarReturn";
+    public const string ToolbarEdit = "ui.ToolbarEdit";
+    public const string Lending = "ui.Lending";
+    public const string EditLending = "ui.EditLending";
+    public const string ConfirmReturn = "ui.ConfirmReturn";
+    public const string NoActiveLoansToReturn = "ui.NoActiveLoansToReturn";
+    public const string MarkLent = "ui.MarkLent";
+    public const string MarkReturned = "ui.MarkReturned";
+    public const string LoanHistory = "ui.LoanHistory";
+    public const string NoLoanHistory = "ui.NoLoanHistory";
+    public const string LoanChangesSave = "ui.LoanChangesSave";
+    public const string LoanInvalidEdit = "ui.LoanInvalidEdit";
+    public const string ActiveLoans = "ui.ActiveLoans";
+    public const string OverdueLoans = "ui.OverdueLoans";
+    public const string LentTo = "ui.LentTo";
+    public const string LoanReturnedOn = "ui.LoanReturnedOn";
+    public const string LoanDateValue = "ui.LoanDateValue";
+    public const string LoanDueValue = "ui.LoanDueValue";
+    public const string LoanBadge = "ui.LoanBadge";
+    public const string LoanOverdueBadge = "ui.LoanOverdueBadge";
+    public const string ContactLentItems = "ui.ContactLentItems";
+    public const string NoLentItems = "ui.NoLentItems";
+    public const string ManageContacts = "ui.ManageContacts";
+    public const string Contacts = "ui.Contacts";
+    public const string ContactDetails = "ui.ContactDetails";
+    public const string ContactDisplayName = "ui.ContactDisplayName";
+    public const string ContactPhone = "ui.ContactPhone";
+    public const string ContactFax = "ui.ContactFax";
+    public const string ContactEmail = "ui.ContactEmail";
+    public const string ContactWebPage = "ui.ContactWebPage";
+    public const string ContactMessenger = "ui.ContactMessenger";
+    public const string ContactAddress = "ui.ContactAddress";
+    public const string ContactCompany = "ui.ContactCompany";
+    public const string ContactPosition = "ui.ContactPosition";
+    public const string NewContact = "ui.NewContact";
+    public const string DeleteContact = "ui.DeleteContact";
+    public const string DeleteContactTitle = "ui.DeleteContactTitle";
+    public const string DeleteContactConfirm = "ui.DeleteContactConfirm";
+    public const string SaveContact = "ui.SaveContact";
+    public const string ImportContacts = "ui.ImportContacts";
+    public const string ExportContacts = "ui.ExportContacts";
+    public const string ContactNameRequired = "ui.ContactNameRequired";
+    public const string ContactNameDuplicate = "ui.ContactNameDuplicate";
+    public const string ContactInUse = "ui.ContactInUse";
+    public const string ContactSaved = "ui.ContactSaved";
+    public const string ContactDeleted = "ui.ContactDeleted";
+    public const string ContactsImported = "ui.ContactsImported";
+    public const string ContactsImportEmpty = "ui.ContactsImportEmpty";
+    public const string ContactsImportFailed = "ui.ContactsImportFailed";
+    public const string ContactsExported = "ui.ContactsExported";
+    public const string ContactsExportFailed = "ui.ContactsExportFailed";
+    public const string VCardFiles = "ui.VCardFiles";
 }

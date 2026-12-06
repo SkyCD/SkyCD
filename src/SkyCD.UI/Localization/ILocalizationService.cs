@@ -23,4 +23,11 @@ public interface ILocalizationService : INotifyPropertyChanged
     void Register(string namespaceName, SkyCD.SDK.Localization.ITranslationProvider provider);
     /// <summary>Removes a namespace and invalidates its bindings.</summary>
     bool Unregister(string namespaceName);
+    /// <summary>Scoped short-key lookups within one translation namespace.</summary>
+    ILocalizationScope ForNamespace(string namespaceName);
+    /// <summary>Scoped lookups for a plugin id, mapped to its registered namespace.</summary>
+    /// <remarks>Unknown ids fall back to the legacy <c>plugins.{id}</c> namespace.</remarks>
+    ILocalizationScope ForPlugin(string pluginId);
+    /// <summary>Records which namespace a plugin id resolves to.</summary>
+    void RegisterPluginNamespace(string pluginId, string namespaceName);
 }

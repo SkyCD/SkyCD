@@ -25,12 +25,12 @@
                        VerticalAlignment="Center"
                        TextWrapping="Wrap" />
             <Button Grid.Column="1"
-                    Content="{i18n:Translate {x:Static l:GenDescKeys.Copy}}"
+                    Content="{i18n:Translate {x:Static l:GenDescKeys.Copy}, Namespace={x:Static l:GenDescKeys.Namespace}}"
                     Click="OnCopyClick"
                     IsDefault="True"
                     MinWidth="88" />
             <Button Grid.Column="2"
-                    Content="{i18n:Translate {x:Static l:GenDescKeys.Close}}"
+                    Content="{i18n:Translate {x:Static l:GenDescKeys.Close}, Namespace={x:Static l:GenDescKeys.Namespace}}"
                     Click="OnCloseClick"
                     IsCancel="True"
                     MinWidth="88" />

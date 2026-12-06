@@ -222,6 +222,75 @@ public class LocalizationTests : IDisposable
         Assert.Equal("English title", service.Get("sample.title", CultureInfo.GetCultureInfo("lt")));
     }
 
+    [Fact]
+    public void ForNamespace_ResolvesShortKeysWithoutPrefixes()
+    {
+        var service = new LocalizationService();
+        service.Register("sample", new TranslationProvider(new Dictionary<string, string>
+        {
+            ["en"] = "title: Title\ncount: '{0} {0:plural:item|items}'",
+            ["lt"] = "title: Pavadinimas"
+        }));
+        var text = service.ForNamespace("sample");
+
+        Assert.Equal("Title", text.Get("title", CultureInfo.GetCultureInfo("en")));
+        Assert.Equal("Pavadinimas", text.Get("title", CultureInfo.GetCultureInfo("lt")));
+        Assert.Equal("missing", text.Get("missing"));
+        Assert.Equal("1 item", text.Format("count", 1));
+        Assert.Equal("absent", text.Format("absent", 1));
+    }
+
+    [Fact]
+    public void ForNamespace_FormatFallsBackDownTheChain()
+    {
+        var service = new LocalizationService();
+        service.Register("sample", new TranslationProvider(new Dictionary<string, string>
+        {
+            ["en"] = "title: Title",
+            ["fr"] = "title: Titre"
+        }));
+        var text = service.ForNamespace("sample");
+        service.SetCulture(CultureInfo.GetCultureInfo("fr-CA"));
+
+        Assert.Equal("Titre", text.Format("title"));
+        Assert.Equal("missing", text.Format("missing"));
+    }
+
+    [Fact]
+    public void ForPlugin_MapsPluginIdToNamespaceWithLegacyFallback()
+    {
+        var service = new LocalizationService();
+        service.Register("plugins.feature.demo", new TranslationProvider(new Dictionary<string, string>
+        {
+            ["en"] = "title: Demo"
+        }));
+        service.RegisterPluginNamespace("demo", "plugins.feature.demo");
+
+        Assert.Equal("Demo", service.ForPlugin("demo").Get("title", CultureInfo.GetCultureInfo("en")));
+
+        service.Register("plugins.unknown", new TranslationProvider(new Dictionary<string, string>
+        {
+            ["en"] = "title: Legacy"
+        }));
+
+        Assert.Equal("Legacy", service.ForPlugin("unknown").Get("title", CultureInfo.GetCultureInfo("en")));
+
+        service.Unregister("plugins.feature.demo");
+
+        Assert.Equal("title", service.ForPlugin("demo").Get("title"));
+    }
+
+    [Fact]
+    public void TranslateExtension_NamespaceBindsQualifiedKey()
+    {
+        var extension = new TranslateExtension("Cancel") { Namespace = "core.ui" };
+
+        var binding = Assert.IsType<Binding>(extension.ProvideValue(null!));
+
+        Assert.Same(LocalizationService.Current, binding.Source);
+        Assert.Equal("[core.ui.Cancel]", binding.Path);
+    }
+
     private sealed class TranslationProvider(IReadOnlyDictionary<string, string> translations) : ITranslationProvider
     {
         public IReadOnlyDictionary<string, string> GetTranslations() => translations;

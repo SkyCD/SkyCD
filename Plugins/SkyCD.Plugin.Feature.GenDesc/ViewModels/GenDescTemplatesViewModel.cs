@@ -112,7 +112,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
             }
         }
 
-        StatusText = LocalizationService.Current.Get(GenDescKeys.DraftPending);
+        StatusText = GenDescKeys.Text.Get(GenDescKeys.DraftPending);
     }
 
     public bool HasLegacyExtensionFilter => !string.IsNullOrWhiteSpace(EditorExtensions);
@@ -340,7 +340,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
     {
         if (SelectedTemplate is not { } template)
         {
-            ErrorText = LocalizationService.Current.Get(GenDescKeys.MissingSelection);
+            ErrorText = GenDescKeys.Text.Get(GenDescKeys.MissingSelection);
             return;
         }
 
@@ -353,7 +353,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
     {
         drafts[template.Id] = template;
         RefreshList(template.Id);
-        StatusText = LocalizationService.Current.Get(GenDescKeys.DraftPending);
+        StatusText = GenDescKeys.Text.Get(GenDescKeys.DraftPending);
     }
 
     [RelayCommand]
@@ -361,7 +361,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
     {
         if (SelectedTemplate is not { } template)
         {
-            ErrorText = LocalizationService.Current.Get(GenDescKeys.MissingSelection);
+            ErrorText = GenDescKeys.Text.Get(GenDescKeys.MissingSelection);
             return;
         }
 
@@ -378,7 +378,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
             editorDraftKey = null;
             SelectedTemplate = null;
             RefreshList();
-            StatusText = LocalizationService.Current.Get(GenDescKeys.Deleted);
+            StatusText = GenDescKeys.Text.Get(GenDescKeys.Deleted);
         }
         catch (Exception exception) when (exception is TemplateStorageException or IOException or UnauthorizedAccessException)
         {
@@ -453,7 +453,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
             }
 
             ResetEditorFromStore();
-            StatusText = LocalizationService.Current.Get(GenDescKeys.Saved);
+            StatusText = GenDescKeys.Text.Get(GenDescKeys.Saved);
             return true;
         }
         catch (Exception exception) when (exception is TemplateStorageException or IOException or UnauthorizedAccessException)
@@ -493,11 +493,11 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
     {
         if (picker is null)
         {
-            ErrorText = LocalizationService.Current.Get(GenDescKeys.NoPicker);
+            ErrorText = GenDescKeys.Text.Get(GenDescKeys.NoPicker);
             return;
         }
 
-        var path = await picker.PickOpenAsync(LocalizationService.Current.Get(GenDescKeys.Import),
+        var path = await picker.PickOpenAsync(GenDescKeys.Text.Get(GenDescKeys.Import),
             TemplateFileType);
         if (path is null)
         {
@@ -512,7 +512,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
             SelectedTemplate = null;
             SelectedTreeNode = null;
             LoadEditor(template with { Kind = templateKind }, null);
-            StatusText = LocalizationService.Current.Format(GenDescKeys.Imported, path);
+            StatusText = GenDescKeys.Text.Format(GenDescKeys.Imported, path);
             ErrorText = string.Empty;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or TemplateSyntaxException)
@@ -525,7 +525,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
     {
         if (picker is null)
         {
-            ErrorText = LocalizationService.Current.Get(GenDescKeys.NoPicker);
+            ErrorText = GenDescKeys.Text.Get(GenDescKeys.NoPicker);
             return;
         }
 
@@ -534,7 +534,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
             return;
         }
 
-        var path = await picker.PickSaveAsync(LocalizationService.Current.Get(GenDescKeys.Export),
+        var path = await picker.PickSaveAsync(GenDescKeys.Text.Get(GenDescKeys.Export),
             template!.Id + ".tpl", TemplateFileType);
         if (path is null)
         {
@@ -544,7 +544,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
         try
         {
             await File.WriteAllTextAsync(path, template.ToFileContent());
-            StatusText = LocalizationService.Current.Format(GenDescKeys.Exported, path);
+            StatusText = GenDescKeys.Text.Format(GenDescKeys.Exported, path);
             ErrorText = string.Empty;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -596,7 +596,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
 
         if (store.LoadErrors.Count > 0)
         {
-            ErrorText = LocalizationService.Current.Format(GenDescKeys.LoadErrors, store.LoadErrors.Count) +
+            ErrorText = GenDescKeys.Text.Format(GenDescKeys.LoadErrors, store.LoadErrors.Count) +
                         " " + string.Join("; ", store.LoadErrors);
         }
     }
@@ -697,13 +697,13 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
         var id = draft.Id.Trim().ToLowerInvariant();
         if (!IdPattern.IsMatch(id))
         {
-            ErrorText = LocalizationService.Current.Get(GenDescKeys.InvalidId);
+            ErrorText = GenDescKeys.Text.Get(GenDescKeys.InvalidId);
             return false;
         }
 
         if (string.IsNullOrWhiteSpace(draft.Body))
         {
-            ErrorText = LocalizationService.Current.Get(GenDescKeys.EmptyBody);
+            ErrorText = GenDescKeys.Text.Get(GenDescKeys.EmptyBody);
             return false;
         }
 
@@ -772,7 +772,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
         {
             PreviewText = string.Empty;
             IsNfoPreviewLimited = false;
-            PreviewError = LocalizationService.Current.Format(GenDescKeys.PreviewFailed, exception.Message);
+            PreviewError = GenDescKeys.Text.Format(GenDescKeys.PreviewFailed, exception.Message);
         }
     }
 
@@ -809,7 +809,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
             var parts = mime.Split('/');
             if (parts.Length != 2 || parts[0].Length == 0 || parts[1].Length == 0)
             {
-                return LocalizationService.Current.Get(GenDescKeys.InvalidMime) + " (" + mime + ")";
+                return GenDescKeys.Text.Get(GenDescKeys.InvalidMime) + " (" + mime + ")";
             }
         }
 
@@ -824,7 +824,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
             if (normalized.Length < 2 || normalized.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
                 normalized.Contains('/') || normalized.Contains('\\'))
             {
-                return LocalizationService.Current.Get(GenDescKeys.InvalidExtension) + " (" + extension + ")";
+                return GenDescKeys.Text.Get(GenDescKeys.InvalidExtension) + " (" + extension + ")";
             }
         }
 

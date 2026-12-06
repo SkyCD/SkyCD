@@ -1,29 +1,40 @@
+using SkyCD.SDK.Localization;
+using SkyCD.UI.Localization;
+
 namespace SkyCD.Plugin.Filter.AiContent.Localization;
 
-/// <summary>Localization keys owned by the AI content filter, namespaced to its stable plugin id.</summary>
+/// <summary>Short localization keys owned by the AI content filter, resolved in <see cref="Namespace"/>.</summary>
 public static class AiContentFilterKeys
 {
-    private const string Prefix = "plugins.filter.aicontent.ui.";
+    /// <summary>Translation namespace for this plugin, derived like the host registry derives it.</summary>
+    public static readonly string Namespace = TranslationNamespace.FromAssemblyName(
+        typeof(AiContentFilterKeys).Assembly.GetName().Name, PluginId);
 
-    public const string PageTitle = Prefix + "PageTitle";
+    /// <summary>Short-key lookups in <see cref="Namespace"/>.</summary>
+    public static readonly ILocalizationScope Text = LocalizationService.Current.ForNamespace(Namespace);
 
-    public const string BackendLabel = Prefix + "BackendLabel";
+    // Plugin id from AssemblyInfo.cs; used only when the assembly falls outside the SkyCD.Plugin.* convention.
+    private const string PluginId = "skycd.filter-aicontent";
 
-    public const string PromptWatermark = Prefix + "PromptWatermark";
+    public const string PageTitle = "ui.PageTitle";
 
-    public const string PromptHint = Prefix + "PromptHint";
+    public const string BackendLabel = "ui.BackendLabel";
 
-    public const string NoBackendHint = Prefix + "NoBackendHint";
+    public const string PromptWatermark = "ui.PromptWatermark";
 
-    public const string EmptyPromptHint = Prefix + "EmptyPromptHint";
+    public const string PromptHint = "ui.PromptHint";
 
-    public const string ExcludedReason = Prefix + "ExcludedReason";
+    public const string NoBackendHint = "ui.NoBackendHint";
 
-    public const string BackendUnavailable = Prefix + "BackendUnavailable";
+    public const string EmptyPromptHint = "ui.EmptyPromptHint";
 
-    public const string EmptyPrompt = Prefix + "EmptyPrompt";
+    public const string ExcludedReason = "ui.ExcludedReason";
 
-    public const string UnrecognizedVerdict = Prefix + "UnrecognizedVerdict";
+    public const string BackendUnavailable = "ui.BackendUnavailable";
 
-    public const string EvaluationFailed = Prefix + "EvaluationFailed";
+    public const string EmptyPrompt = "ui.EmptyPrompt";
+
+    public const string UnrecognizedVerdict = "ui.UnrecognizedVerdict";
+
+    public const string EvaluationFailed = "ui.EvaluationFailed";
 }

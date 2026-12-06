@@ -280,7 +280,7 @@ public partial class GenDescTemplatesView : UserControl
         var menu = new MenuFlyout();
         if (node.Template is not null)
         {
-            var duplicate = new MenuItem { Header = LocalizationService.Current.Get(GenDescKeys.Duplicate) };
+            var duplicate = new MenuItem { Header = GenDescKeys.Text.Get(GenDescKeys.Duplicate) };
             duplicate.Click += (_, _) =>
             {
                 viewModel.SelectedTreeNode = node;
@@ -290,7 +290,7 @@ public partial class GenDescTemplatesView : UserControl
             menu.Items.Add(duplicate);
         }
 
-        var export = new MenuItem { Header = LocalizationService.Current.Get(GenDescKeys.Export) };
+        var export = new MenuItem { Header = GenDescKeys.Text.Get(GenDescKeys.Export) };
         export.Click += async (_, _) =>
         {
             viewModel.SelectedTreeNode = node;
@@ -300,12 +300,12 @@ public partial class GenDescTemplatesView : UserControl
 
         if (node.Template is not null)
         {
-            var delete = new MenuItem { Header = LocalizationService.Current.Get(GenDescKeys.Delete) };
+            var delete = new MenuItem { Header = GenDescKeys.Text.Get(GenDescKeys.Delete) };
             delete.Click += async (_, _) =>
             {
                 if (TopLevel.GetTopLevel(this) is Window owner &&
-                    await QuestionDialog.ShowAsync(owner, LocalizationService.Current.Get(GenDescKeys.Delete),
-                        LocalizationService.Current.Format(GenDescKeys.ConfirmDelete, node.Title)))
+                    await QuestionDialog.ShowAsync(owner, GenDescKeys.Text.Get(GenDescKeys.Delete),
+                        GenDescKeys.Text.Format(GenDescKeys.ConfirmDelete, node.Title)))
                 {
                     viewModel.SelectedTreeNode = node;
                     viewModel.DeleteCommand.Execute(null);
@@ -320,8 +320,8 @@ public partial class GenDescTemplatesView : UserControl
     private async void OnDiscardClick(object? sender, RoutedEventArgs e)
     {
         if (observed is { } viewModel && TopLevel.GetTopLevel(this) is Window owner &&
-            await QuestionDialog.ShowAsync(owner, LocalizationService.Current.Get(GenDescKeys.Reload),
-                LocalizationService.Current.Get(GenDescKeys.ConfirmDiscard)))
+            await QuestionDialog.ShowAsync(owner, GenDescKeys.Text.Get(GenDescKeys.Reload),
+                GenDescKeys.Text.Get(GenDescKeys.ConfirmDiscard)))
         {
             viewModel.ReloadCommand.Execute(null);
         }

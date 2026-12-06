@@ -54,7 +54,7 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
 
     /// <inheritdoc />
     public IReadOnlyList<PluginConfigurationDescriptor> Configurations =>
-        [new(OptionsPageId, LocalizationService.Current.Get(LocationsKeys.Locations), Order: -50)];
+        [new(OptionsPageId, LocationsKeys.Text.Get(LocationsKeys.Locations), Order: -50)];
 
     /// <inheritdoc />
     public Task<PluginConfigurationPage> CreatePageAsync(PluginConfigurationRequest request,
@@ -107,7 +107,7 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
     [
         new(
             ColumnKey,
-            LocalizationService.Current.Get(LocationsKeys.LocationColumn),
+            LocationsKeys.Text.Get(LocationsKeys.LocationColumn),
             56,
             entry => locationApi?.GetEffectiveLocationName(entry.Id))
     ];
@@ -120,7 +120,7 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
         [
             new(
                 ColumnKey,
-                LocalizationService.Current.Get(LocationsKeys.LocationColumn),
+                LocationsKeys.Text.Get(LocationsKeys.LocationColumn),
                 entry => Value(entry) is not null,
                 entry => Value(entry))
         ];

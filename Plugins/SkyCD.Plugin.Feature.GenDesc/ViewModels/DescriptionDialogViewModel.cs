@@ -22,5 +22,5 @@ public sealed partial class DescriptionDialogViewModel : ObservableObject
     private string statusText = string.Empty;
 
     /// <summary>Reports a successful copy after the window has placed the text on the clipboard.</summary>
-    public void MarkCopied() => StatusText = LocalizationService.Current.Get(GenDescKeys.Copied);
+    public void MarkCopied() => StatusText = GenDescKeys.Text.Get(GenDescKeys.Copied);
 }
