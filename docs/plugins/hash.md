@@ -61,7 +61,7 @@ Results are stored in the media cache from #436 as typed metadata under the sour
 algorithm, value, fingerprint, capture timestamp and plugin provenance. They stay readable offline and
 after the plugin is disabled, because reading the cache never requires the provider or the original file.
 
-The Properties/preview pane shows the values with localized labels (`core.metadata.ed2k`, `tth`,
+The Properties/preview pane shows the values with localized labels (`core.column.metadata.ed2k`, `tth`,
 `sha256`) and per-field copy buttons. A failed extraction appears as a visible failed field instead of
 looking never-computed, and an existing captured value is kept when a later hashing attempt fails.
 

@@ -93,7 +93,7 @@ public partial class MainWindowViewModel
         MainMenuItemViewModel Item(string id, string title) => new()
         {
             Header = title,
-            Description = LocalizationService.Current.Format("core.text.CommandHintToolbarVisibility", title),
+            Description = LocalizationService.Current.Format("core.menu.commands.toolbarVisibility", title),
             ToggleType = MenuItemToggleType.CheckBox,
             IsChecked = IsToolbarVisible(id),
             Command = new RelayCommand(() =>

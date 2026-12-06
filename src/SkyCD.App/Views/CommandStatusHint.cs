@@ -206,7 +206,7 @@ public sealed class CommandStatusHint : AvaloniaObject
         }
 
         return description ?? (item.HasSubMenu
-            ? LocalizationService.Current.Format("core.text.CommandHintPluginMenu", label)
+            ? LocalizationService.Current.Format("core.menu.commands.pluginMenu", label)
             : null);
     }
 
