@@ -31,4 +31,8 @@ public sealed class TranslateExtension(string key) : MarkupExtension
             Source = LocalizationService.Current,
             Mode = BindingMode.OneWay
         };
+
+    /// <summary>Creates a binding for a short key in the given translation namespace.</summary>
+    public static Binding CreateBinding(string namespaceName, string key) =>
+        CreateBinding(namespaceName + "." + key);
 }
