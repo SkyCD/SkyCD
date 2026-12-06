@@ -26,7 +26,8 @@ public sealed class AiContentFilterPlugin : IAiContentFilterCapability,
     IAiTextGenerationConsumer,
     IPluginSettingsConsumer,
     IPluginConfigurationCapability,
-    ILocalizationPluginCapability
+    ILocalizationPluginCapability,
+    ITranslationRegistryConsumer
 {
     internal const string ConfigurationId = "aicontent-filter";
 
@@ -67,13 +68,11 @@ public sealed class AiContentFilterPlugin : IAiContentFilterCapability,
         new(typeof(AiContentFilterPlugin).Assembly, "SkyCD.Plugin.Filter.AiContent.Translations.");
 
     /// <inheritdoc />
+    public void InitializeTranslationRegistry(ITranslationRegistry registry) =>
+        registry.RegisterCatalog(Catalogs);
+
+    /// <inheritdoc />
     public IReadOnlyDictionary<string, string> GetTranslations() => Catalogs.GetTranslations();
-
-    /// <inheritdoc />
-    public IReadOnlySet<string> GetSupportedCultures() => Catalogs.GetSupportedCultures();
-
-    /// <inheritdoc />
-    public string? GetCatalog(string cultureName) => Catalogs.GetCatalog(cultureName);
 
     /// <inheritdoc />
     public Task<PluginConfigurationPage> CreatePageAsync(
