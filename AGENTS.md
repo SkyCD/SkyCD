@@ -115,9 +115,10 @@ AI-generated commits should not include the 'Co-Authored-By' line unless explici
 - Name new SkyCD-owned internal file format properties with the `skycd.` prefix followed by lower snake case, for example `skycd.status_name`. Keep them separate from user-defined properties and retain read compatibility with existing files.
 
 ## Translation keys
-- Name a key by surface, then screen, then role. Surfaces are `common`, `menu`, `toolbar`, `dialog`, `window`, `column`, and `message`. Shared buttons such as Save and Cancel stay under `common`.
-- A plugin options page uses `window.options` and `message.options`. Do not put that page under `general`.
+- Name a key by where the string appears: surface, then screen, then role. Surfaces are `common`, `menu`, `toolbar`, `dialog`, `window`, `column`, and `message`. Shared buttons such as Save and Cancel stay under `common`.
+- Name the screen from the page or dialog that shows the string. A plugin options page is `options`, for example `window.options` and `message.options`. Use `general` only when the string has no more specific screen.
 - Each segment is lower snake case. The lookup key stays dotted, for example `window.options.api_key`.
-- Write catalogs as nested YAML, one map level per segment. Do not encode a group in a flat leaf such as `test_button`.
-- Strings for one control are one YAML object, and each leaf names the role. The options Test control is `window.options.test.button`, `window.options.test.hint`, and `window.options.test.action`. Its result dialog title is `dialog.test.title`. Result text is `message.test.*`.
-- The key must show whether the string is a button, a hint, an in-progress action name, a dialog title, or a message.
+- Write catalogs as nested YAML, one map level per segment.
+- When several strings belong to one control or one small feature, put them in one YAML object. Each leaf names the role, such as `button`, `hint`, `action`, or `title`. Do not encode that group in a flat leaf such as `test_button`. A result dialog title stays under `dialog`, and result text stays under `message`, even when the control lives on another surface.
+- A string that is not part of such a group is still surface, screen, and a leaf that says what it is, such as a field label, a page title, or a standalone message. Do not invent a control object for it, and do not hide it in a catch-all leaf.
+- Reading the key must show the role. A button, a hint, an in-progress action name, a dialog title, and a message do not share one leaf prefix.
