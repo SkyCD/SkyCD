@@ -20,7 +20,7 @@
     </ItemGroup>
     <ItemGroup>
         <AvaloniaResource Include="Assets/world-land-mercator.png"/>
-        <EmbeddedResource Include="Localization\*.yaml" />
+        <EmbeddedResource Include="Translations\*.yaml" />
         <InternalsVisibleTo Include="SkyCD.Plugin.Feature.Locations.Tests"/>
         <InternalsVisibleTo Include="SkyCD.UI.Tests"/>
     </ItemGroup>

@@ -11,7 +11,6 @@ using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Localization;
 using SkyCD.Plugin.Feature.Locations.Configuration;
-using SkyCD.Plugin.Feature.Locations.Localization;
 using SkyCD.Plugin.Feature.Locations.Models;
 using SkyCD.Plugin.Feature.Locations.Views;
 using SkyCD.UI.Localization;
@@ -133,14 +132,17 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
     public Task<bool> ExecuteEntryCommandAsync(string commandId, CatalogEntry entry,
         CancellationToken cancellationToken = default) => Task.FromResult(false);
 
+    private static readonly EmbeddedTranslationCatalog Catalogs =
+        new(typeof(LocationsPlugin).Assembly, "SkyCD.Plugin.Feature.Locations.Translations.");
+
     /// <inheritdoc />
-    public IReadOnlyDictionary<string, string> GetTranslations() => LocationsLocalization.Translations;
+    public IReadOnlyDictionary<string, string> GetTranslations() => Catalogs.GetTranslations();
 
-    /// <summary>Cultures with an embedded catalog. Implements the SDK#38 contract once released.</summary>
-    public IReadOnlySet<string> GetSupportedCultures() => LocationsLocalization.GetSupportedCultures();
+    /// <inheritdoc />
+    public IReadOnlySet<string> GetSupportedCultures() => Catalogs.GetSupportedCultures();
 
-    /// <summary>One embedded YAML catalog, or null so the host falls back to English.</summary>
-    public string? GetCatalog(string cultureName) => LocationsLocalization.GetCatalog(cultureName);
+    /// <inheritdoc />
+    public string? GetCatalog(string cultureName) => Catalogs.GetCatalog(cultureName);
 
     private void OnLocationsChanged(object? sender, EventArgs args) => DataChanged?.Invoke(this, EventArgs.Empty);
 }
