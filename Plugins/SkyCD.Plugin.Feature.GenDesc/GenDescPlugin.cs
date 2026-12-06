@@ -15,7 +15,6 @@ using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Localization;
-using SkyCD.SDK.Localization;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Plugin.Feature.GenDesc;
