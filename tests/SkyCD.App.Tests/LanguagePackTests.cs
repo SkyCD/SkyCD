@@ -27,7 +27,7 @@ public sealed class LanguagePackTests : IDisposable
     [Fact]
     public void Discovery_LoadsMetadataAndTranslationsFromDisk()
     {
-        WritePack("fr", "_name: Français\n_flag: 🇫🇷\nui.Cancel: Annuler");
+        WritePack("fr", "_name: Français\n_flag: 🇫🇷\ncommon.cancel: Annuler");
         var service = new LocalizationService(directory);
 
         var french = Assert.Single(service.GetAvailableLanguages(), language => language.CultureCode == "fr");
@@ -41,9 +41,9 @@ public sealed class LanguagePackTests : IDisposable
     [Fact]
     public void Discovery_SkipsMalformedAndEmptyPacksAndKeepsEnglishFallback()
     {
-        WritePack("fr", "ui.Cancel: [invalid");
+        WritePack("fr", "common.cancel: [invalid");
         WritePack("de", "_name: Deutsch");
-        WritePack("lt", "ui.Cancel: first\nui.Cancel: duplicate");
+        WritePack("lt", "common.cancel: first\ncommon.cancel: duplicate");
         var service = new LocalizationService(directory);
 
         Assert.Equal("en", Assert.Single(service.GetAvailableLanguages()).CultureCode);
@@ -64,10 +64,10 @@ public sealed class LanguagePackTests : IDisposable
     [Fact]
     public void UserOverride_MergesWithInstalledPack()
     {
-        WritePack("fr", "ui.Cancel: Annuler\nui.Ok: Accepter");
+        WritePack("fr", "common.cancel: Annuler\ncommon.ok: Accepter");
         var userDirectory = Path.Combine(directory, "user");
         Directory.CreateDirectory(Path.Combine(userDirectory, "fr"));
-        File.WriteAllText(Path.Combine(userDirectory, "fr", "custom.yaml"), "ui.Cancel: Retour");
+        File.WriteAllText(Path.Combine(userDirectory, "fr", "custom.yaml"), "common.cancel: Retour");
         var service = new LocalizationService(directory, userDirectory);
         service.SetLanguage("fr");
 
@@ -83,7 +83,7 @@ public sealed class LanguagePackTests : IDisposable
         var userDirectory = Path.Combine(workspace.Root, "user");
         Directory.CreateDirectory(Path.Combine(userDirectory, "en"));
         File.WriteAllText(Path.Combine(userDirectory, "en", "override.yaml"),
-            $"ui.RatingStar: '{invalidTemplate}'\nui.Cancel: Back");
+            $"window.general.rating_star: '{invalidTemplate}'\ncommon.cancel: Back");
         var service = new LocalizationService(directory, userDirectory);
         service.SetLanguage("en");
         using var output = new StringWriter();
@@ -105,8 +105,8 @@ public sealed class LanguagePackTests : IDisposable
     [Fact]
     public void Format_InvalidRegionalTemplateFallsBackToParentOrShowsTheKey()
     {
-        WritePack("fr", "ui.RatingStar: '{0} étoiles'\nui.UserOnly: '{0'");
-        WritePack("fr-CA", "ui.RatingStar: '{0'");
+        WritePack("fr", "window.general.rating_star: '{0} étoiles'\nui.UserOnly: '{0'");
+        WritePack("fr-CA", "window.general.rating_star: '{0'");
         var service = new LocalizationService(directory);
         service.SetLanguage("fr-CA");
 
@@ -177,7 +177,7 @@ public sealed class LanguagePackTests : IDisposable
     [InlineData(true, "fr")]
     public void Options_AppliesImmediatelyAndRevertsOnlyOnCancel(bool accepted, string expectedCulture)
     {
-        WritePack("fr", "ui.Cancel: Annuler");
+        WritePack("fr", "common.cancel: Annuler");
         var service = new LocalizationService(directory);
         service.SetLanguage("en");
         var options = new OptionsDialogViewModel(service);

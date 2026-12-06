@@ -72,10 +72,10 @@ public sealed class PreviewPaneUiContractTests
         {
             var yaml = ReadRepoFile("src", "SkyCD.UI", "Translations", $"{culture}-Preview.yaml");
 
-            Assert.Contains("preview.PreviewPane:", yaml, StringComparison.Ordinal);
-            Assert.Contains("preview.StateStale:", yaml, StringComparison.Ordinal);
-            Assert.Contains("preview.PreviewArtifactMissing:", yaml, StringComparison.Ordinal);
-            Assert.Contains("preview.FieldsAutomation:", yaml, StringComparison.Ordinal);
+            Assert.Contains("pane:", yaml, StringComparison.Ordinal);
+            Assert.Contains("state_stale:", yaml, StringComparison.Ordinal);
+            Assert.Contains("artifact_missing:", yaml, StringComparison.Ordinal);
+            Assert.Contains("fields_automation:", yaml, StringComparison.Ordinal);
         }
     }
 
