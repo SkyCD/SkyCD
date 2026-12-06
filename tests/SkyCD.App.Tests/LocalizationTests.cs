@@ -291,6 +291,15 @@ public class LocalizationTests : IDisposable
         Assert.Equal("[core.ui.Cancel]", binding.Path);
     }
 
+    [Fact]
+    public void CreateBinding_NamespaceOverloadBindsQualifiedKey()
+    {
+        var binding = TranslateExtension.CreateBinding("core.ui", "Cancel");
+
+        Assert.Same(LocalizationService.Current, binding.Source);
+        Assert.Equal("[core.ui.Cancel]", binding.Path);
+    }
+
     private sealed class TranslationProvider(IReadOnlyDictionary<string, string> translations) : ITranslationProvider
     {
         public IReadOnlyDictionary<string, string> GetTranslations() => translations;
