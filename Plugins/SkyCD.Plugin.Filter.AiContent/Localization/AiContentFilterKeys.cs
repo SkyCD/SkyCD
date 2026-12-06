@@ -16,25 +16,25 @@ public static class AiContentFilterKeys
     // Plugin id from AssemblyInfo.cs; used only when the assembly falls outside the SkyCD.Plugin.* convention.
     private const string PluginId = "skycd.filter-aicontent";
 
-    public const string PageTitle = "ui.PageTitle";
+    public const string PageTitle = "window.general.pageTitle";
 
-    public const string BackendLabel = "ui.BackendLabel";
+    public const string BackendLabel = "window.filter.label";
 
-    public const string PromptWatermark = "ui.PromptWatermark";
+    public const string PromptWatermark = "window.filter.watermark";
 
-    public const string PromptHint = "ui.PromptHint";
+    public const string PromptHint = "window.filter.hint";
 
-    public const string NoBackendHint = "ui.NoBackendHint";
+    public const string NoBackendHint = "window.general.noBackendHint";
 
-    public const string EmptyPromptHint = "ui.EmptyPromptHint";
+    public const string EmptyPromptHint = "message.filter.hint";
 
-    public const string ExcludedReason = "ui.ExcludedReason";
+    public const string ExcludedReason = "message.filter.reason";
 
-    public const string BackendUnavailable = "ui.BackendUnavailable";
+    public const string BackendUnavailable = "message.general.backendUnavailable";
 
-    public const string EmptyPrompt = "ui.EmptyPrompt";
+    public const string EmptyPrompt = "message.filter.label";
 
-    public const string UnrecognizedVerdict = "ui.UnrecognizedVerdict";
+    public const string UnrecognizedVerdict = "message.filter.verdict";
 
-    public const string EvaluationFailed = "ui.EvaluationFailed";
+    public const string EvaluationFailed = "message.general.evaluationFailed";
 }
