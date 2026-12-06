@@ -56,7 +56,7 @@ public partial class OptionsDialogViewModel
 
     [ObservableProperty] private bool playSoundAfterScan;
 
-    [ObservableProperty] private int selectedScanConcurrencyModeIndex;
+    [ObservableProperty] private int selectedScanConcurrencyModeIndex = -1;
 
     [ObservableProperty] private decimal scanConcurrencyManualWorkers = 2;
 
@@ -309,9 +309,13 @@ public partial class OptionsDialogViewModel
         HiddenSystemPolicyOptions.Add(LocalizationService.Current.Get(UiKeys.HiddenSystemPolicySkipHidden));
         HiddenSystemPolicyOptions.Add(LocalizationService.Current.Get(UiKeys.HiddenSystemPolicySkipSystem));
         HiddenSystemPolicyOptions.Add(LocalizationService.Current.Get(UiKeys.HiddenSystemPolicySkipHiddenAndSystem));
+        var previousScanConcurrencyModeIndex = SelectedScanConcurrencyModeIndex;
         ScanConcurrencyModeOptions.Clear();
         ScanConcurrencyModeOptions.Add(LocalizationService.Current.Get(UiKeys.ScanConcurrencyAutomatic));
         ScanConcurrencyModeOptions.Add(LocalizationService.Current.Get(UiKeys.ScanConcurrencyManual));
+        SelectedScanConcurrencyModeIndex = previousScanConcurrencyModeIndex is >= 0 and < 2
+            ? previousScanConcurrencyModeIndex
+            : 0;
         OnPropertyChanged(nameof(MediaEjectionSupportHint));
     }
 }

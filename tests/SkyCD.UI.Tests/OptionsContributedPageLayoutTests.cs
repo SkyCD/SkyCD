@@ -36,7 +36,7 @@ public sealed class OptionsContributedPageLayoutTests
     [InlineData(true, 2.0)]
     public void LoansEditor_ExposesEmptyHistoryAndNamesSavedLoanRows(bool dark, double scaling)
     {
-        const string localizationNamespace = "plugins.skycd.loans";
+        const string localizationNamespace = "plugins.feature.loans";
         using var workspace = new TestWorkspace();
         using var database = new Database("loan-editor", new DatabaseConfiguration { Directory = workspace.Root });
         var collection = database.GetDefaultCollection();
@@ -142,7 +142,7 @@ public sealed class OptionsContributedPageLayoutTests
         Assert.Empty(contacts.Error);
         Assert.Single(contacts.Contacts);
 
-        const string localizationNamespace = "plugins.skycd.loans";
+        const string localizationNamespace = "plugins.feature.loans";
         const string contactName = "Živilė Example — a deliberately long contact name for the catalog fixture";
         LocalizationService.Current.Register(localizationNamespace, plugin);
         var window = new Window { Width = 430, Height = 440, Content = view };
