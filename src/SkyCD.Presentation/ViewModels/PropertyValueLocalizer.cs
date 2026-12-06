@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text;
 using Microsoft.Extensions.Localization;
 using SkyCD.UI.Localization;
 
@@ -34,9 +35,36 @@ public sealed class PropertyValueLocalizer : IStringLocalizer
         return new PropertyValueLocalizer(culture);
     }
 
+    /// <summary>
+    /// Callers still pass the pre-nest names (<c>Yes</c>, <c>NotScanned</c>, <c>AttributeArchive</c>).
+    /// The catalog stores them under <c>core.column.values.*</c> in snake_case.
+    /// </summary>
     private string Resolve(string key)
     {
-        var value = LocalizationService.Current.Get("core.values." + key, fixedCulture ?? CultureInfo.CurrentUICulture);
-        return value == "core.values." + key ? key : value;
+        var catalogKey = "core.column.values." + ToSnake(key);
+        var value = LocalizationService.Current.Get(catalogKey, fixedCulture ?? CultureInfo.CurrentUICulture);
+        return string.Equals(value, catalogKey, StringComparison.Ordinal) ? key : value;
+    }
+
+    private static string ToSnake(string value)
+    {
+        var builder = new StringBuilder(value.Length + 4);
+        for (var index = 0; index < value.Length; index++)
+        {
+            var character = value[index];
+            if (char.IsUpper(character) && builder.Length > 0)
+            {
+                var previous = value[index - 1];
+                var nextIsLower = index + 1 < value.Length && char.IsLower(value[index + 1]);
+                if (char.IsLower(previous) || char.IsDigit(previous) || (char.IsUpper(previous) && nextIsLower))
+                {
+                    builder.Append('_');
+                }
+            }
+
+            builder.Append(char.ToLowerInvariant(character));
+        }
+
+        return builder.ToString();
     }
 }
