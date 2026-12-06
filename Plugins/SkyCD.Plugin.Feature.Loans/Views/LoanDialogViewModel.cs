@@ -40,7 +40,7 @@ public sealed partial class LoanDialogViewModel : ObservableObject
 
     public bool IsPopup { get; }
 
-    public string SaveLabel => editLoan is null ? LoansKeys.Text.Get(LoansKeys.MarkLent) : LocalizationService.Current.Get("core.ui.Save");
+    public string SaveLabel => editLoan is null ? LoansKeys.Text.Get(LoansKeys.MarkLent) : LocalizationService.Current.Get("core.common.save");
 
     [ObservableProperty] private IReadOnlyList<BorrowerDocument> borrowers = [];
     [ObservableProperty]
