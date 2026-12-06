@@ -6,6 +6,7 @@ using Couchbase.Lite;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.SDK.Capabilities.Ui;
+using SkyCD.Plugin.Feature.Loans;
 using SkyCD.Plugin.Feature.Loans.Models;
 using SkyCD.Plugin.Feature.Loans.Views;
 using SkyCD.TestSupport;
@@ -47,7 +48,7 @@ public sealed class ContactDeleteConfirmationTests
         }
         finally
         {
-            LocalizationService.Current.Unregister(LoansKeys.Namespace);
+            LocalizationService.Current.Register(LoansKeys.Namespace, new LoansPlugin());
         }
     }
 
@@ -79,7 +80,7 @@ public sealed class ContactDeleteConfirmationTests
         }
         finally
         {
-            LocalizationService.Current.Unregister(LoansKeys.Namespace);
+            LocalizationService.Current.Register(LoansKeys.Namespace, new LoansPlugin());
         }
     }
 
@@ -103,7 +104,7 @@ public sealed class ContactDeleteConfirmationTests
         }
         finally
         {
-            LocalizationService.Current.Unregister(LoansKeys.Namespace);
+            LocalizationService.Current.Register(LoansKeys.Namespace, new LoansPlugin());
         }
     }
 
@@ -129,7 +130,7 @@ public sealed class ContactDeleteConfirmationTests
         }
         finally
         {
-            LocalizationService.Current.Unregister(LoansKeys.Namespace);
+            LocalizationService.Current.Register(LoansKeys.Namespace, new LoansPlugin());
         }
     }
 
