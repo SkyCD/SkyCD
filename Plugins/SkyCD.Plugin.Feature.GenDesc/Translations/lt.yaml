@@ -19,7 +19,7 @@ common:
   save: "Išsaugoti"
   reload: "Atmesti pakeitimus…"
 window:
-  general:
+  options:
     copied: "Nukopijuota į iškarpinę."
     no_selection: "Pirmiausia pasirinkite vieną vietinį failą."
     info_files_title: "Info failai"
@@ -50,7 +50,6 @@ window:
     load_errors: "Nepavyko perskaityti {0} šablono failų."
     site_layout: "Svetainės bazinis šablonas"
     site_layout_hint: "Čia apibrėžkite vardinius blokus. Norėdami juos pakeisti, antrinį šabloną pradėkite eilute {{ extends }}."
-  options:
     group: "GenDesc šablonai"
     hint: "Sukuria pasirinktos svetainės, kategorijos ir kalbos šabloną."
   templates:

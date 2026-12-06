@@ -19,7 +19,7 @@ common:
   save: "Save"
   reload: "Discard edits…"
 window:
-  general:
+  options:
     copied: "Copied to clipboard."
     no_selection: "Select one local file first."
     info_files_title: "Info files"
@@ -50,7 +50,6 @@ window:
     load_errors: "{0} template file(s) could not be read."
     site_layout: "Site base template"
     site_layout_hint: "Define named blocks here. Start a child template with {{ extends }} to override them."
-  options:
     group: "GenDesc templates"
     hint: "Creates a template for the selected site, category, and language."
   templates:
