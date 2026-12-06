@@ -19,6 +19,7 @@ on:
       - '.github/agents/**'
       - '.github/dependabot.yml'
       - '.run/**'
+      - '.gitignore'
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths-ignore:
@@ -37,6 +38,7 @@ on:
       - '.github/agents/**'
       - '.github/dependabot.yml'
       - '.run/**'
+      - '.gitignore'
   workflow_dispatch:
   schedule:
     - cron: '0 3 * * 1'
