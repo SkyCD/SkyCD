@@ -1,44 +1,54 @@
-common.save: Save
-common.cancel: Cancel
-dialog.locationEditor.newTitle: New location
-dialog.locationEditor.editTitle: Edit location
-dialog.locationEditor.name: Location name
-dialog.locationEditor.geographic: Geographic location
-dialog.locationEditor.address: Address (optional)
-dialog.locationEditor.country: Country
-dialog.locationEditor.city: City or town
-dialog.locationEditor.floor: Floor
-dialog.locationEditor.unit: Unit or room
-dialog.locationEditor.latitude: Latitude
-dialog.locationEditor.longitude: Longitude
-dialog.locationEditor.latitudeInvalid: Use −90 to 90.
-dialog.locationEditor.longitudeInvalid: Use −180 to 180.
-dialog.locationEditor.mapUnavailable: The map preview is unavailable. You can still save the location.
-dialog.locationEditor.streetMapUnavailable: Street map unavailable. The world map is still available.
-dialog.locationEditor.pinHelp: Click or drag on the map to place the pin.
-dialog.locationEditor.lookupHelp: The street address, city and country are sent to Photon to find the location.
-dialog.locationEditor.osmAttribution: "© OpenStreetMap contributors"
-dialog.locationEditor.searchNoMatches: No exact match for this street address. Try the full street name, or drag the pin onto the building.
-dialog.locationEditor.searchStreetOnly: The street was found, but not the house number. Drag the pin onto the building.
-dialog.locationEditor.searchUnavailable: Address lookup failed. Check your connection, or drag the pin onto the building.
-dialog.deleteLocation.title: Delete location
-dialog.deleteLocation.confirm: Delete location “{0}”?
-dialog.deleteLocation.confirmInUse: Location “{0}” is assigned to {1} item(s). Delete it and clear those assignments?
-window.locations.title: Locations
-window.locations.hint: Locations are stored in the catalog. An entry without its own location inherits the location of its parent.
-window.locations.nameColumn: Location name
-window.locations.usageColumn: Usage
-window.locations.usageCount: "{0} item(s)"
-window.locations.addTooltip: Add location
-window.locations.editTooltip: Edit location
-window.locations.deleteTooltip: Delete location
-column.catalog.location: Location
-message.location.nameRequired: Enter a location name.
-message.location.nameDuplicate: Another location already uses the name "{0}".
-message.location.notFound: The selected location no longer exists.
-message.location.catalogUnavailable: Open a catalog before managing locations.
-message.location.saveFailed: Could not save the location changes.
-message.location.created: Location "{0}" created.
-message.location.updated: Location “{0}” updated.
-message.location.deleted: Location "{0}" deleted.
-message.location.deletedInUse: Location "{0}" deleted; assignments for {1} item(s) were cleared.
+common:
+  save: Save
+  cancel: Cancel
+dialog:
+  location_editor:
+    new_title: New location
+    edit_title: Edit location
+    name: Location name
+    geographic: Geographic location
+    address: Address (optional)
+    country: Country
+    city: City or town
+    floor: Floor
+    unit: Unit or room
+    latitude: Latitude
+    longitude: Longitude
+    latitude_invalid: Use −90 to 90.
+    longitude_invalid: Use −180 to 180.
+    map_unavailable: The map preview is unavailable. You can still save the location.
+    street_map_unavailable: Street map unavailable. The world map is still available.
+    pin_help: Click or drag on the map to place the pin.
+    lookup_help: The street address, city and country are sent to Photon to find the location.
+    osm_attribution: "© OpenStreetMap contributors"
+    search_no_matches: No exact match for this street address. Try the full street name, or drag the pin onto the building.
+    search_street_only: The street was found, but not the house number. Drag the pin onto the building.
+    search_unavailable: Address lookup failed. Check your connection, or drag the pin onto the building.
+  delete_location:
+    title: Delete location
+    confirm: Delete location “{0}”?
+    confirm_in_use: Location “{0}” is assigned to {1} item(s). Delete it and clear those assignments?
+window:
+  locations:
+    title: Locations
+    hint: Locations are stored in the catalog. An entry without its own location inherits the location of its parent.
+    name_column: Location name
+    usage_column: Usage
+    usage_count: "{0} item(s)"
+    add_tooltip: Add location
+    edit_tooltip: Edit location
+    delete_tooltip: Delete location
+column:
+  catalog:
+    location: Location
+message:
+  location:
+    name_required: Enter a location name.
+    name_duplicate: Another location already uses the name "{0}".
+    not_found: The selected location no longer exists.
+    catalog_unavailable: Open a catalog before managing locations.
+    save_failed: Could not save the location changes.
+    created: Location "{0}" created.
+    updated: Location “{0}” updated.
+    deleted: Location "{0}" deleted.
+    deleted_in_use: Location "{0}" deleted; assignments for {1} item(s) were cleared.
