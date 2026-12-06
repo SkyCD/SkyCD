@@ -1,6 +1,9 @@
-common.select: "Pasirinkite..."
-column.entryType.file: "Failas"
-column.entryType.media: "Laikmena"
-column.entryType.folder: "Aplankas"
-column.entryType.networkFolder: "Tinklo aplankas"
-column.entryType.networkResource: "Tinklo išteklius"
+common:
+  select: "Pasirinkite..."
+column:
+  entry_type:
+    file: "Failas"
+    media: "Laikmena"
+    folder: "Aplankas"
+    network_folder: "Tinklo aplankas"
+    network_resource: "Tinklo išteklius"

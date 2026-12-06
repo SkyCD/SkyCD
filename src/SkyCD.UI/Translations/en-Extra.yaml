@@ -1,6 +1,9 @@
-common.select: "Select..."
-column.entryType.file: "File"
-column.entryType.media: "Media"
-column.entryType.folder: "Folder"
-column.entryType.networkFolder: "Network Folder"
-column.entryType.networkResource: "Network Resource"
+common:
+  select: "Select..."
+column:
+  entry_type:
+    file: "File"
+    media: "Media"
+    folder: "Folder"
+    network_folder: "Network Folder"
+    network_resource: "Network Resource"
