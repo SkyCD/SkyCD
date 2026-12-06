@@ -125,8 +125,8 @@
         <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
             <TextBlock x:Name="EditorError" TextWrapping="Wrap" VerticalAlignment="Center" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}">
-                <Button Classes="text-action" IsDefault="True" Click="OnSaveClicked" Content="{i18n:Translate {x:Static models:LocationsKeys.Save}, Namespace={x:Static models:LocationsKeys.Namespace}}" />
-                <Button Classes="text-action" IsCancel="True" Click="OnCancelClicked" Content="{i18n:Translate {x:Static models:LocationsKeys.Cancel}, Namespace={x:Static models:LocationsKeys.Namespace}}" />
+                <Button Classes="text-action" IsDefault="True" Click="OnSaveClicked" Content="{i18n:Translate core.common.save}" />
+                <Button Classes="text-action" IsCancel="True" Click="OnCancelClicked" Content="{i18n:Translate core.common.cancel}" />
             </StackPanel>
         </Grid>
     </Grid>
