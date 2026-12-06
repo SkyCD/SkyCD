@@ -287,6 +287,8 @@ public static class UiKeys
     public const string NoSettingsMatch = "core.window.general.no_settings_match";
     public const string NoMatchingCategories = "core.window.general.no_matching_categories";
     public const string Save = "core.common.save";
+    public const string Back = "core.common.back";
+    public const string Next = "core.common.next";
     public const string Properties = "core.window.general.properties";
     public const string Rename = "core.window.general.rename";
     public const string General = "core.window.general.general";

@@ -643,6 +643,8 @@ common:
   no: "No"
   browse: "Browse..."
   save: "Save"
+  back: "< _Back"
+  next: "_Next >"
 message:
   general:
     internet_file_drag_unavailable: "Dragging Internet-source files is unavailable on this desktop."

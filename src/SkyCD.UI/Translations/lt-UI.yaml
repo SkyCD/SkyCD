@@ -91,6 +91,8 @@ common:
   no: "Ne"
   browse: "Naršyti..."
   save: "Įrašyti"
+  back: "< _Atgal"
+  next: "_Toliau >"
 window:
   general:
     adding: "Pridedama"
