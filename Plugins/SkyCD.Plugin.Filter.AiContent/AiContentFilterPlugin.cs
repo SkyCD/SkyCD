@@ -205,7 +205,7 @@ public sealed class AiContentFilterPlugin : IAiContentFilterCapability,
     }
 
     private string FormatEvaluationFailed(Exception exception) =>
-        LocalizationService.Current.Format(
+        AiContentFilterKeys.Text.Format(
             AiContentFilterKeys.EvaluationFailed,
             exception is AiContentFilterException or AiContentFilterUnavailableException
                 ? exception.Message

@@ -153,7 +153,7 @@ public sealed partial class LocationsManagerViewModel : ObservableObject
             }
 
             Reload(id);
-            StatusText = LocalizationService.Current.Format(
+            StatusText = LocationsKeys.Text.Format(
                 row is null ? LocationsKeys.LocationCreated : LocationsKeys.LocationUpdated, name.Trim());
             onChanged?.Invoke();
             return null;

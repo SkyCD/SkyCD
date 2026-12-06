@@ -70,22 +70,22 @@ public sealed class OptionsContributedPageLayoutTests
             var history = view.FindControl<ListBox>("LoanHistoryList")!;
             var empty = view.FindControl<TextBlock>("EmptyLoanHistoryText")!;
             Assert.True(empty.IsEffectivelyVisible);
-            Assert.Equal(localization.Get(LoansKeys.NoLoanHistory), empty.Text);
+            Assert.Equal(LoansKeys.Text.Get(LoansKeys.NoLoanHistory), empty.Text);
             Assert.False(history.IsEffectivelyVisible);
             Assert.False(model.MarkReturnedCommand.CanExecute(null));
 
-            var noteLabel = localization.Get(LoansKeys.LoanNote);
+            var noteLabel = LoansKeys.Text.Get(LoansKeys.LoanNote);
             Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(), label =>
                 label.IsEffectivelyVisible && label.Text == noteLabel);
             var fields = view.GetVisualDescendants().OfType<TextBox>().ToArray();
             var note = Assert.Single(fields, field => AutomationProperties.GetName(field) == noteLabel);
             Assert.Equal(noteLabel, ControlAutomationPeer.CreatePeerForElement(note).GetName());
-            var dateHint = localization.Get(LoansKeys.DateFormatHint);
+            var dateHint = LoansKeys.Text.Get(LoansKeys.DateFormatHint);
             Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(), label =>
                 label.IsEffectivelyVisible && label.Text == dateHint);
             foreach (var dateLabel in new[] { LoansKeys.LoanDateLabel, LoansKeys.LoanDueLabel })
             {
-                var field = Assert.Single(fields, input => AutomationProperties.GetName(input) == localization.Get(dateLabel));
+                var field = Assert.Single(fields, input => AutomationProperties.GetName(input) == LoansKeys.Text.Get(dateLabel));
                 Assert.Equal(dateHint, ControlAutomationPeer.CreatePeerForElement(field).GetHelpText());
             }
 
@@ -127,7 +127,7 @@ public sealed class OptionsContributedPageLayoutTests
         var capability = Assert.IsAssignableFrom<IPluginConfigurationCapability>(plugin);
         var configuration = Assert.Single(capability.Configurations);
         Assert.Equal("contacts", configuration.ConfigurationId);
-        Assert.Equal(LocalizationService.Current.Get(LoansKeys.Contacts), configuration.Title);
+        Assert.Equal(LoansKeys.Text.Get(LoansKeys.Contacts), configuration.Title);
         Assert.Equal(-30, configuration.Order);
 
         var current = new Dictionary<string, string?> { ["unrelated"] = "value" };
@@ -150,7 +150,7 @@ public sealed class OptionsContributedPageLayoutTests
         {
             contacts.ContactName = string.Empty;
             contacts.SaveContactCommand.Execute(null);
-            Assert.Equal(LocalizationService.Current.Get(LoansKeys.ContactNameRequired),
+            Assert.Equal(LoansKeys.Text.Get(LoansKeys.ContactNameRequired),
                 contacts.ContactNameValidationMessage);
             contacts.ContactName = contactName;
             Assert.Null(contacts.ContactNameValidationMessage);
@@ -176,7 +176,7 @@ public sealed class OptionsContributedPageLayoutTests
             tabs.SelectedIndex = 1;
             Dispatcher.UIThread.RunJobs();
             Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(), label =>
-                label.IsEffectivelyVisible && label.Text == LocalizationService.Current.Get(LoansKeys.NoLentItems));
+                label.IsEffectivelyVisible && label.Text == LoansKeys.Text.Get(LoansKeys.NoLentItems));
         }
         finally
         {

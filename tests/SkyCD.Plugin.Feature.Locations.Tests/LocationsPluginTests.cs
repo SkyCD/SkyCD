@@ -418,7 +418,7 @@ public sealed class LocationsPluginTests
             Assert.Empty(viewModel.Locations);
             Assert.Null(stack.Api.GetEffectiveLocationName("media"));
             Assert.Equal(
-                LocalizationService.Current.Format(
+                LocationsKeys.Text.Format(
                     LocationsKeys.LocationDeletedInUse, garage.Name, garageRow.UsageCount),
                 viewModel.StatusText);
         }
