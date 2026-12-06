@@ -24,7 +24,10 @@ public sealed class PluginTranslationRegistry(ILocalizationService localizer, IL
                 continue;
             }
 
-            var namespaceName = "plugins." + plugin.Id;
+            // Domains follow plugin assembly names (plugins.metadata.opensubtitles), not the persisted
+            // plugin IDs; anything outside the SkyCD.Plugin.* convention keeps its legacy ID-based domain.
+            var namespaceName = TranslationNamespace.FromAssemblyName(
+                providers[0].GetType().Assembly.GetName().Name, plugin.Id);
             active.Add(namespaceName);
             try
             {
