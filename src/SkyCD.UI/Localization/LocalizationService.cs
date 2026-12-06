@@ -421,10 +421,53 @@ public sealed partial class LocalizationService : ILocalizationService
     private static Dictionary<string, string> ParseFlatYaml(string yaml)
     {
         var deserializer = new DeserializerBuilder().WithDuplicateKeyChecking().Build();
-        var parsed = deserializer.Deserialize<Dictionary<string, string>>(yaml) ?? [];
-        // A blank YAML value means untranslated; let the normal fallback resolve it.
-        return parsed.Where(pair => pair.Value is not null)
-            .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+        var parsed = deserializer.Deserialize<Dictionary<string, object?>>(yaml);
+        var flat = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (parsed is not null)
+        {
+            // Nested maps are the i18next document shape (dialog.location.save). A blank
+            // value means untranslated; let the normal fallback resolve it.
+            FlattenYaml(parsed, prefix: null, flat);
+        }
+
+        return flat;
+    }
+
+    private static void FlattenYaml(IDictionary<string, object?> node, string? prefix, Dictionary<string, string> flat)
+    {
+        foreach (var pair in node)
+        {
+            var key = prefix is null ? pair.Key : prefix + "." + pair.Key;
+            switch (pair.Value)
+            {
+                case null:
+                    break;
+                case string text:
+                    flat.Add(key, text);
+                    break;
+                case IDictionary<object, object> children:
+                    FlattenYaml(ToStringKeyMap(children), key, flat);
+                    break;
+                default:
+                    throw new ArgumentException($"Translation '{key}' must be a string or a nested map.");
+            }
+        }
+    }
+
+    private static Dictionary<string, object?> ToStringKeyMap(IDictionary<object, object> children)
+    {
+        var map = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var child in children)
+        {
+            if (child.Key is not string key)
+            {
+                throw new ArgumentException("Translation map keys must be strings.");
+            }
+
+            map.Add(key, child.Value);
+        }
+
+        return map;
     }
 
     private static string SerializeFlatYaml(IReadOnlyDictionary<string, string> values)

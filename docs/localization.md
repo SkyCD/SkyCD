@@ -12,13 +12,28 @@ WPF; adding WPF-specific bindings would not provide the required UI integration.
 
 ## Adding and using strings
 
-Use stable semantic keys without any namespace prefix. YAML documents
-contain flat local key/value pairs, for example:
+Use stable semantic keys without any namespace prefix. Group each string by
+the surface a person sees, then the screen, then a short name. Shared actions
+that appear on many screens of the same catalog (`Save`, `Cancel`, `Close`)
+live under `common`. YAML is nested so the groups stay readable:
 
 ```yaml
-title: Catalog
+common:
+  save: Save
+dialog:
+  location:
+    newTitle: New location
+    latitude: Latitude
+message:
+  location:
+    created: Location "{0}" created.
 selectionCount: '{0} {0:plural:item|items} selected'
 ```
+
+The lookup key is the dotted path: `dialog.location.newTitle`. Surfaces are
+`common`, `menu`, `toolbar`, `dialog`, `window`, `column`, and `message`.
+The screen name matches the view (`location`, `contacts`, `options`). A flat
+dotted key such as `dialog.location.newTitle: New location` still loads.
 
 Keep English (`en`) complete. Add equivalent keys to each supported culture's
 resource, and quote strings containing YAML syntax or SmartFormat placeholders.
@@ -28,7 +43,7 @@ message and pass changing values through `Format`.
 Call `Get("namespace.title")` for plain text or
 `Format("namespace.selectionCount", count)` for parameterized text. Code that
 works inside one namespace uses a scope instead, so the domain is selected once:
-`ForNamespace("plugins.feature.gendesc").Get("ui.GenerateNfo")`. Core XAML
+`ForNamespace("plugins.feature.gendesc").Get("menu.catalog.nfo")`. Core XAML
 references typed key constants:
 
 ```xml
@@ -53,7 +68,7 @@ An explicit culture passed to `Get` only controls that lookup.
 
 The build and publish output includes `Data/i18n/{culture}/*.yaml`, for example
 `Data/i18n/lt/lt-UI.yaml`. Each directory name is a .NET culture code. The YAML
-files contain flat core keys such as `ui.Cancel: Atšaukti` (omit the `core.` prefix).
+files contain local keys such as `common.cancel: Atšaukti` (omit the `core.` prefix).
 Optional `_name` and `_flag` entries supply the picker display name and emoji;
 otherwise the culture's English name and a globe are used. Keys must be unique
 across a pack's files. A malformed or unreadable pack is skipped with a warning;
