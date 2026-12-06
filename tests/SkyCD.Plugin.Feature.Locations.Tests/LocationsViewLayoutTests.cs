@@ -70,7 +70,7 @@ public sealed class LocationsViewLayoutTests
         var headers = Assert.Single(table.Elements(grids + "SkyGrid.Header"))
             .Descendants(Avalonia + "TextBlock")
             .Select(text => (string?)text.Attribute("Text"));
-        Assert.Contains(headers, text => text?.Contains("LocationsKeys.LocationName", StringComparison.Ordinal) == true);
+        Assert.Contains(headers, text => text?.Contains("LocationsKeys.NameColumn", StringComparison.Ordinal) == true);
         Assert.Contains(headers, text => text?.Contains("LocationsKeys.UsageColumn", StringComparison.Ordinal) == true);
         Assert.Contains(headers, text => text?.Contains("i18n:UiKeys.Actions", StringComparison.Ordinal) == true);
 

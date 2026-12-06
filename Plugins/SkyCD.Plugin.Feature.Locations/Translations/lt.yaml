@@ -1,42 +1,44 @@
-ui.NewLocation: "Nauja vieta"
-ui.EditLocation: "Redaguoti vietą"
-ui.Save: "Išsaugoti"
-ui.Geographic: "Geografinė vieta"
-ui.Address: "Adresas (nebūtinas)"
-ui.Latitude: "Platuma"
-ui.Longitude: "Ilguma"
-ui.LatitudeInvalid: "Nuo −90 iki 90."
-ui.LongitudeInvalid: "Nuo −180 iki 180."
-ui.MapUnavailable: "Žemėlapio peržiūra negalima. Vietą vis tiek galite išsaugoti."
-ui.Country: "Šalis"
-ui.City: "Miestas ar miestelis"
-ui.Floor: "Aukštas"
-ui.Unit: "Patalpa ar kambarys"
-ui.SearchNoMatches: "Šis gatvės adresas tiksliai nesutampa. Bandykite visą gatvės pavadinimą arba vilkite žymeklį ant pastato."
-ui.SearchStreetOnly: "Rasta gatvė, bet ne namo numeris. Vilkite žymeklį ant pastato."
-ui.SearchUnavailable: "Nepavyko sužinoti adreso. Patikrinkite ryšį arba vilkite žymeklį ant pastato."
-ui.PinHelp: "Spustelėkite žemėlapį arba vilkite žymeklį."
-ui.OsmAttribution: "© „OpenStreetMap“ bendraautoriai"
-ui.StreetMapUnavailable: "Gatvių žemėlapis nepasiekiamas. Galite naudoti pasaulio žemėlapį."
-ui.LookupHelp: "Vietai nustatyti gatvės adresas, miestas ir šalis perduodami „Photon“ paslaugai."
-ui.LocationUpdated: "Vieta „{0}“ atnaujinta."
-ui.Locations: "Vietos"
-ui.ManageHint: "Vietos saugomos kataloge. Elementas be savo vietos paveldi tėvinio elemento vietą."
-ui.LocationColumn: "Vieta"
-ui.LocationName: "Vietos pavadinimas"
-ui.Cancel: "Atšaukti"
-ui.UsageCount: "Elementų: {0}"
-ui.UsageColumn: "Naudojimas"
-ui.AddLocationTooltip: "Pridėti vietą"
-ui.DeleteLocationTooltip: "Pašalinti vietą"
-ui.DeleteLocationTitle: "Pašalinti vietą"
-ui.DeleteLocationConfirm: "Pašalinti vietą „{0}“?"
-ui.DeleteLocationInUseConfirm: "Vieta „{0}“ priskirta {1} elementams. Pašalinti ją ir išvalyti priskyrimus?"
-ui.LocationNameRequired: "Įveskite vietos pavadinimą."
-ui.LocationSaveFailed: "Nepavyko išsaugoti vietų pakeitimų."
-ui.LocationNameDuplicate: "Kita vieta jau naudoja pavadinimą „{0}“."
-ui.LocationNotFound: "Pasirinktos vietos kataloge jau nėra."
-ui.CatalogUnavailable: "Prieš tvarkydami vietas atverkite katalogą."
-ui.LocationCreated: "Vieta „{0}“ sukurta."
-ui.LocationDeleted: "Vieta „{0}“ pašalinta."
-ui.LocationDeletedInUse: "Vieta „{0}“ pašalinta; {1} elementų priskyrimai išvalyti."
+common.save: Išsaugoti
+common.cancel: Atšaukti
+dialog.locationEditor.newTitle: Nauja vieta
+dialog.locationEditor.editTitle: Redaguoti vietą
+dialog.locationEditor.name: Vietos pavadinimas
+dialog.locationEditor.geographic: Geografinė vieta
+dialog.locationEditor.address: Adresas (nebūtinas)
+dialog.locationEditor.country: Šalis
+dialog.locationEditor.city: Miestas ar miestelis
+dialog.locationEditor.floor: Aukštas
+dialog.locationEditor.unit: Patalpa ar kambarys
+dialog.locationEditor.latitude: Platuma
+dialog.locationEditor.longitude: Ilguma
+dialog.locationEditor.latitudeInvalid: Nuo −90 iki 90.
+dialog.locationEditor.longitudeInvalid: Nuo −180 iki 180.
+dialog.locationEditor.mapUnavailable: Žemėlapio peržiūra negalima. Vietą vis tiek galite išsaugoti.
+dialog.locationEditor.streetMapUnavailable: Gatvių žemėlapis nepasiekiamas. Galite naudoti pasaulio žemėlapį.
+dialog.locationEditor.pinHelp: Spustelėkite žemėlapį arba vilkite žymeklį.
+dialog.locationEditor.lookupHelp: Vietai nustatyti gatvės adresas, miestas ir šalis perduodami „Photon“ paslaugai.
+dialog.locationEditor.osmAttribution: "© „OpenStreetMap“ bendraautoriai"
+dialog.locationEditor.searchNoMatches: Šis gatvės adresas tiksliai nesutampa. Bandykite visą gatvės pavadinimą arba vilkite žymeklį ant pastato.
+dialog.locationEditor.searchStreetOnly: Rasta gatvė, bet ne namo numeris. Vilkite žymeklį ant pastato.
+dialog.locationEditor.searchUnavailable: Nepavyko sužinoti adreso. Patikrinkite ryšį arba vilkite žymeklį ant pastato.
+dialog.deleteLocation.title: Pašalinti vietą
+dialog.deleteLocation.confirm: Pašalinti vietą „{0}“?
+dialog.deleteLocation.confirmInUse: Vieta „{0}“ priskirta {1} elementams. Pašalinti ją ir išvalyti priskyrimus?
+window.locations.title: Vietos
+window.locations.hint: Vietos saugomos kataloge. Elementas be savo vietos paveldi tėvinio elemento vietą.
+window.locations.nameColumn: Vietos pavadinimas
+window.locations.usageColumn: Naudojimas
+window.locations.usageCount: "Elementų: {0}"
+window.locations.addTooltip: Pridėti vietą
+window.locations.editTooltip: Redaguoti vietą
+window.locations.deleteTooltip: Pašalinti vietą
+column.catalog.location: Vieta
+message.location.nameRequired: Įveskite vietos pavadinimą.
+message.location.nameDuplicate: Kita vieta jau naudoja pavadinimą „{0}“.
+message.location.notFound: Pasirinktos vietos kataloge jau nėra.
+message.location.catalogUnavailable: Prieš tvarkydami vietas atverkite katalogą.
+message.location.saveFailed: Nepavyko išsaugoti vietų pakeitimų.
+message.location.created: Vieta „{0}“ sukurta.
+message.location.updated: Vieta „{0}“ atnaujinta.
+message.location.deleted: Vieta „{0}“ pašalinta.
+message.location.deletedInUse: Vieta „{0}“ pašalinta; {1} elementų priskyrimai išvalyti.

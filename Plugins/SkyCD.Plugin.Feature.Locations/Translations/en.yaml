@@ -1,42 +1,44 @@
-ui.NewLocation: "New location"
-ui.EditLocation: "Edit location"
-ui.Save: "Save"
-ui.Geographic: "Geographic location"
-ui.Address: "Address (optional)"
-ui.Latitude: "Latitude"
-ui.Longitude: "Longitude"
-ui.LatitudeInvalid: "Use −90 to 90."
-ui.LongitudeInvalid: "Use −180 to 180."
-ui.MapUnavailable: "The map preview is unavailable. You can still save the location."
-ui.Country: "Country"
-ui.City: "City or town"
-ui.Floor: "Floor"
-ui.Unit: "Unit or room"
-ui.SearchNoMatches: "No exact match for this street address. Try the full street name, or drag the pin onto the building."
-ui.SearchStreetOnly: "The street was found, but not the house number. Drag the pin onto the building."
-ui.SearchUnavailable: "Address lookup failed. Check your connection, or drag the pin onto the building."
-ui.PinHelp: "Click or drag on the map to place the pin."
-ui.OsmAttribution: "© OpenStreetMap contributors"
-ui.StreetMapUnavailable: "Street map unavailable. The world map is still available."
-ui.LookupHelp: "The street address, city and country are sent to Photon to find the location."
-ui.LocationUpdated: "Location “{0}” updated."
-ui.Locations: "Locations"
-ui.ManageHint: "Locations are stored in the catalog. An entry without its own location inherits the location of its parent."
-ui.LocationColumn: "Location"
-ui.LocationName: "Location name"
-ui.Cancel: "Cancel"
-ui.UsageCount: "{0} item(s)"
-ui.UsageColumn: "Usage"
-ui.AddLocationTooltip: "Add location"
-ui.DeleteLocationTooltip: "Delete location"
-ui.DeleteLocationTitle: "Delete location"
-ui.DeleteLocationConfirm: "Delete location “{0}”?"
-ui.DeleteLocationInUseConfirm: "Location “{0}” is assigned to {1} item(s). Delete it and clear those assignments?"
-ui.LocationNameRequired: "Enter a location name."
-ui.LocationSaveFailed: "Could not save the location changes."
-ui.LocationNameDuplicate: "Another location already uses the name \"{0}\"."
-ui.LocationNotFound: "The selected location no longer exists."
-ui.CatalogUnavailable: "Open a catalog before managing locations."
-ui.LocationCreated: "Location \"{0}\" created."
-ui.LocationDeleted: "Location \"{0}\" deleted."
-ui.LocationDeletedInUse: "Location \"{0}\" deleted; assignments for {1} item(s) were cleared."
+common.save: Save
+common.cancel: Cancel
+dialog.locationEditor.newTitle: New location
+dialog.locationEditor.editTitle: Edit location
+dialog.locationEditor.name: Location name
+dialog.locationEditor.geographic: Geographic location
+dialog.locationEditor.address: Address (optional)
+dialog.locationEditor.country: Country
+dialog.locationEditor.city: City or town
+dialog.locationEditor.floor: Floor
+dialog.locationEditor.unit: Unit or room
+dialog.locationEditor.latitude: Latitude
+dialog.locationEditor.longitude: Longitude
+dialog.locationEditor.latitudeInvalid: Use −90 to 90.
+dialog.locationEditor.longitudeInvalid: Use −180 to 180.
+dialog.locationEditor.mapUnavailable: The map preview is unavailable. You can still save the location.
+dialog.locationEditor.streetMapUnavailable: Street map unavailable. The world map is still available.
+dialog.locationEditor.pinHelp: Click or drag on the map to place the pin.
+dialog.locationEditor.lookupHelp: The street address, city and country are sent to Photon to find the location.
+dialog.locationEditor.osmAttribution: "© OpenStreetMap contributors"
+dialog.locationEditor.searchNoMatches: No exact match for this street address. Try the full street name, or drag the pin onto the building.
+dialog.locationEditor.searchStreetOnly: The street was found, but not the house number. Drag the pin onto the building.
+dialog.locationEditor.searchUnavailable: Address lookup failed. Check your connection, or drag the pin onto the building.
+dialog.deleteLocation.title: Delete location
+dialog.deleteLocation.confirm: Delete location “{0}”?
+dialog.deleteLocation.confirmInUse: Location “{0}” is assigned to {1} item(s). Delete it and clear those assignments?
+window.locations.title: Locations
+window.locations.hint: Locations are stored in the catalog. An entry without its own location inherits the location of its parent.
+window.locations.nameColumn: Location name
+window.locations.usageColumn: Usage
+window.locations.usageCount: "{0} item(s)"
+window.locations.addTooltip: Add location
+window.locations.editTooltip: Edit location
+window.locations.deleteTooltip: Delete location
+column.catalog.location: Location
+message.location.nameRequired: Enter a location name.
+message.location.nameDuplicate: Another location already uses the name "{0}".
+message.location.notFound: The selected location no longer exists.
+message.location.catalogUnavailable: Open a catalog before managing locations.
+message.location.saveFailed: Could not save the location changes.
+message.location.created: Location "{0}" created.
+message.location.updated: Location “{0}” updated.
+message.location.deleted: Location "{0}" deleted.
+message.location.deletedInUse: Location "{0}" deleted; assignments for {1} item(s) were cleared.

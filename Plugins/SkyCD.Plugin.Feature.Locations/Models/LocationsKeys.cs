@@ -16,46 +16,53 @@ public static class LocationsKeys
     // Plugin id from AssemblyInfo.cs; used only when the assembly falls outside the SkyCD.Plugin.* convention.
     private const string PluginId = "skycd.locations";
 
-    public const string Locations = "ui.Locations";
-    public const string ManageHint = "ui.ManageHint";
-    public const string LocationColumn = "ui.LocationColumn";
-    public const string LocationName = "ui.LocationName";
-    public const string Cancel = "ui.Cancel";
-    public const string UsageCount = "ui.UsageCount";
-    public const string UsageColumn = "ui.UsageColumn";
-    public const string AddLocationTooltip = "ui.AddLocationTooltip";
-    public const string DeleteLocationTooltip = "ui.DeleteLocationTooltip";
-    public const string DeleteLocationTitle = "ui.DeleteLocationTitle";
-    public const string DeleteLocationConfirm = "ui.DeleteLocationConfirm";
-    public const string DeleteLocationInUseConfirm = "ui.DeleteLocationInUseConfirm";
-    public const string LocationNameRequired = "ui.LocationNameRequired";
-    public const string LocationNameDuplicate = "ui.LocationNameDuplicate";
-    public const string LocationNotFound = "ui.LocationNotFound";
-    public const string CatalogUnavailable = "ui.CatalogUnavailable";
-    public const string LocationSaveFailed = "ui.LocationSaveFailed";
-    public const string LocationCreated = "ui.LocationCreated";
-    public const string LocationDeleted = "ui.LocationDeleted";
-    public const string LocationDeletedInUse = "ui.LocationDeletedInUse";
-    public const string NewLocation = "ui.NewLocation";
-    public const string EditLocation = "ui.EditLocation";
-    public const string Save = "ui.Save";
-    public const string Geographic = "ui.Geographic";
-    public const string Address = "ui.Address";
-    public const string Latitude = "ui.Latitude";
-    public const string Longitude = "ui.Longitude";
-    public const string LatitudeInvalid = "ui.LatitudeInvalid";
-    public const string LongitudeInvalid = "ui.LongitudeInvalid";
-    public const string MapUnavailable = "ui.MapUnavailable";
-    public const string LocationUpdated = "ui.LocationUpdated";
-    public const string Country = "ui.Country";
-    public const string City = "ui.City";
-    public const string Floor = "ui.Floor";
-    public const string Unit = "ui.Unit";
-    public const string SearchNoMatches = "ui.SearchNoMatches";
-    public const string SearchStreetOnly = "ui.SearchStreetOnly";
-    public const string SearchUnavailable = "ui.SearchUnavailable";
-    public const string PinHelp = "ui.PinHelp";
-    public const string OsmAttribution = "ui.OsmAttribution";
-    public const string StreetMapUnavailable = "ui.StreetMapUnavailable";
-    public const string LookupHelp = "ui.LookupHelp";
+    public const string Save = "common.save";
+    public const string Cancel = "common.cancel";
+
+    public const string NewLocation = "dialog.locationEditor.newTitle";
+    public const string EditLocation = "dialog.locationEditor.editTitle";
+    public const string LocationName = "dialog.locationEditor.name";
+    public const string Geographic = "dialog.locationEditor.geographic";
+    public const string Address = "dialog.locationEditor.address";
+    public const string Country = "dialog.locationEditor.country";
+    public const string City = "dialog.locationEditor.city";
+    public const string Floor = "dialog.locationEditor.floor";
+    public const string Unit = "dialog.locationEditor.unit";
+    public const string Latitude = "dialog.locationEditor.latitude";
+    public const string Longitude = "dialog.locationEditor.longitude";
+    public const string LatitudeInvalid = "dialog.locationEditor.latitudeInvalid";
+    public const string LongitudeInvalid = "dialog.locationEditor.longitudeInvalid";
+    public const string MapUnavailable = "dialog.locationEditor.mapUnavailable";
+    public const string StreetMapUnavailable = "dialog.locationEditor.streetMapUnavailable";
+    public const string PinHelp = "dialog.locationEditor.pinHelp";
+    public const string LookupHelp = "dialog.locationEditor.lookupHelp";
+    public const string OsmAttribution = "dialog.locationEditor.osmAttribution";
+    public const string SearchNoMatches = "dialog.locationEditor.searchNoMatches";
+    public const string SearchStreetOnly = "dialog.locationEditor.searchStreetOnly";
+    public const string SearchUnavailable = "dialog.locationEditor.searchUnavailable";
+
+    public const string DeleteLocationTitle = "dialog.deleteLocation.title";
+    public const string DeleteLocationConfirm = "dialog.deleteLocation.confirm";
+    public const string DeleteLocationInUseConfirm = "dialog.deleteLocation.confirmInUse";
+
+    public const string Locations = "window.locations.title";
+    public const string ManageHint = "window.locations.hint";
+    public const string NameColumn = "window.locations.nameColumn";
+    public const string UsageColumn = "window.locations.usageColumn";
+    public const string UsageCount = "window.locations.usageCount";
+    public const string AddLocationTooltip = "window.locations.addTooltip";
+    public const string EditLocationTooltip = "window.locations.editTooltip";
+    public const string DeleteLocationTooltip = "window.locations.deleteTooltip";
+
+    public const string LocationColumn = "column.catalog.location";
+
+    public const string LocationNameRequired = "message.location.nameRequired";
+    public const string LocationNameDuplicate = "message.location.nameDuplicate";
+    public const string LocationNotFound = "message.location.notFound";
+    public const string CatalogUnavailable = "message.location.catalogUnavailable";
+    public const string LocationSaveFailed = "message.location.saveFailed";
+    public const string LocationCreated = "message.location.created";
+    public const string LocationUpdated = "message.location.updated";
+    public const string LocationDeleted = "message.location.deleted";
+    public const string LocationDeletedInUse = "message.location.deletedInUse";
 }

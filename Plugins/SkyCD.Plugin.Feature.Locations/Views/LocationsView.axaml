@@ -39,7 +39,7 @@
                         <ColumnDefinition Width="{DynamicResource SkyGridActionsColumnWidth}" />
                     </Grid.ColumnDefinitions>
                     <Border Classes="grid-cell heading">
-                        <TextBlock Text="{i18n:Translate {x:Static models:LocationsKeys.LocationName}, Namespace={x:Static models:LocationsKeys.Namespace}}" />
+                        <TextBlock Text="{i18n:Translate {x:Static models:LocationsKeys.NameColumn}, Namespace={x:Static models:LocationsKeys.Namespace}}" />
                     </Border>
                     <Border Grid.Column="1" Classes="grid-cell heading">
                         <TextBlock Text="{i18n:Translate {x:Static models:LocationsKeys.UsageColumn}, Namespace={x:Static models:LocationsKeys.Namespace}}" />
@@ -71,8 +71,8 @@
                                         VerticalAlignment="Center"
                                         Spacing="{DynamicResource SkySpaceXs}">
                                 <Button Classes="grid-editor"
-                                        AutomationProperties.Name="{i18n:Translate {x:Static models:LocationsKeys.EditLocation}, Namespace={x:Static models:LocationsKeys.Namespace}}"
-                                        ToolTip.Tip="{i18n:Translate {x:Static models:LocationsKeys.EditLocation}, Namespace={x:Static models:LocationsKeys.Namespace}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static models:LocationsKeys.EditLocationTooltip}, Namespace={x:Static models:LocationsKeys.Namespace}}"
+                                        ToolTip.Tip="{i18n:Translate {x:Static models:LocationsKeys.EditLocationTooltip}, Namespace={x:Static models:LocationsKeys.Namespace}}"
                                         Command="{Binding $parent[UserControl].((vm:LocationsManagerViewModel)DataContext).EditLocationCommand}"
                                         CommandParameter="{Binding}">
                                     <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Pencil}"
