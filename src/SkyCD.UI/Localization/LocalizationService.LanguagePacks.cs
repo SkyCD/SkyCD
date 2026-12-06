@@ -113,7 +113,7 @@ public sealed partial class LocalizationService
 
     private Dictionary<string, string> ParseEmbeddedCore(string cultureName)
     {
-        var provider = ResolveProvider("core");
+        var provider = ResolveEntry("core")?.Current;
         if (provider is null)
         {
             return new Dictionary<string, string>(StringComparer.Ordinal);

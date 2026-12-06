@@ -149,7 +149,7 @@ public class LocalizationTests : IDisposable
     }
 
     [Fact]
-    public void Register_BrokenCatalogFallsBackWithoutThrowing()
+    public void Register_BrokenRefreshKeepsLastGoodCatalogPerLanguage()
     {
         var service = new LocalizationService();
         service.Register("sample", new TranslationProvider(new Dictionary<string, string>
@@ -160,7 +160,8 @@ public class LocalizationTests : IDisposable
 
         Assert.Equal("Originalus", service.Get("sample.title", CultureInfo.GetCultureInfo("lt")));
 
-        // A refresh with unparsable YAML must not throw; the broken culture falls back to English.
+        // A refresh with unparsable YAML must not throw: the valid culture moves to the
+        // new catalog while the broken one keeps serving its last good value.
         service.Register("sample", new TranslationProvider(new Dictionary<string, string>
         {
             ["en"] = "title: Replacement",
@@ -168,7 +169,7 @@ public class LocalizationTests : IDisposable
         }));
 
         Assert.Equal("Replacement", service.Get("sample.title", CultureInfo.GetCultureInfo("en")));
-        Assert.Equal("Replacement", service.Get("sample.title", CultureInfo.GetCultureInfo("lt")));
+        Assert.Equal("Originalus", service.Get("sample.title", CultureInfo.GetCultureInfo("lt")));
         Assert.Equal("sample.missing", service.Get("sample.missing"));
     }
 

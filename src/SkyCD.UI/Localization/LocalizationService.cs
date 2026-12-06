@@ -23,7 +23,7 @@ namespace SkyCD.UI.Localization;
 public sealed partial class LocalizationService : ILocalizationService
 {
     private readonly object registryGate = new();
-    private readonly Dictionary<string, ITranslationProvider> providers = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ProviderEntry> providers = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Dictionary<string, string>> coreOverlays = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<(string Namespace, string Language)> unavailableNamespaces = [];
     private readonly Dictionary<(string Culture, string Key), Stack<string>> overriddenCoreValues = [];
@@ -96,29 +96,10 @@ public sealed partial class LocalizationService : ILocalizationService
         }
 
         var culture = CurrentCulture;
-        var candidates = new List<string>();
-        var template = i18n.T(ToLanguageName(culture), namespaceName, localKey, null);
-        if (!string.Equals(template, localKey, StringComparison.Ordinal))
-        {
-            candidates.Add(template);
-        }
+        var language = ToLanguageName(culture);
+        var template = i18n.T(language, namespaceName, localKey, null);
 
-        if (namespaceName == "core")
-        {
-            // A pack override that fails to format falls back to the embedded template it replaced.
-            foreach (var level in FallbackLevels(culture))
-            {
-                lock (registryGate)
-                {
-                    if (overriddenCoreValues.TryGetValue((level.Name, localKey), out var previousValues))
-                    {
-                        candidates.AddRange(previousValues);
-                    }
-                }
-            }
-        }
-
-        foreach (var candidate in candidates.Distinct(StringComparer.Ordinal))
+        foreach (var candidate in FormatCandidates(namespaceName, localKey, culture, language, template).Distinct(StringComparer.Ordinal))
         {
             try
             {
@@ -141,6 +122,49 @@ public sealed partial class LocalizationService : ILocalizationService
         }
 
         return key;
+    }
+
+    // A template that fails to format falls back down the chain, exactly like a
+    // missing key: each level's table first, then the pack values it replaced.
+    // Lazy so the common single-template case never touches providers.
+    private IEnumerable<string> FormatCandidates(
+        string namespaceName, string localKey, CultureInfo culture, string language, string template)
+    {
+        if (!string.Equals(template, localKey, StringComparison.Ordinal))
+        {
+            yield return template;
+        }
+
+        foreach (var level in FallbackLevels(culture))
+        {
+            var table = ResolveLevelTable(namespaceName, level.Name, language);
+            if (table is not null && table.TryGetValue(localKey, out var levelTemplate))
+            {
+                yield return levelTemplate;
+            }
+
+            if (namespaceName != "core")
+            {
+                continue;
+            }
+
+            List<string>? previousValues = null;
+            lock (registryGate)
+            {
+                if (overriddenCoreValues.TryGetValue((level.Name, localKey), out var overwritten))
+                {
+                    previousValues = [.. overwritten];
+                }
+            }
+
+            if (previousValues is not null)
+            {
+                foreach (var previousValue in previousValues)
+                {
+                    yield return previousValue;
+                }
+            }
+        }
     }
 
     // Longest matching namespace lets reverse-domain plugin IDs coexist with core.
@@ -188,7 +212,7 @@ public sealed partial class LocalizationService : ILocalizationService
         ArgumentNullException.ThrowIfNull(provider);
         lock (registryGate)
         {
-            providers[namespaceName] = provider;
+            providers[namespaceName] = new ProviderEntry(provider, providers.GetValueOrDefault(namespaceName)?.Current);
             unavailableNamespaces.RemoveWhere(entry => entry.Namespace == namespaceName);
             if (namespaceName == "core")
             {
@@ -218,7 +242,7 @@ public sealed partial class LocalizationService : ILocalizationService
         return removed;
     }
 
-    private ITranslationProvider? ResolveProvider(string namespaceName)
+    private ProviderEntry? ResolveEntry(string namespaceName)
     {
         lock (registryGate)
         {
@@ -231,6 +255,106 @@ public sealed partial class LocalizationService : ILocalizationService
         lock (registryGate)
         {
             return coreOverlays.GetValueOrDefault(language);
+        }
+    }
+
+    /// <summary>Merged table for exactly one language: provider first, pack overlay on top.</summary>
+    /// <remarks>A provider that throws or serves unparsable YAML falls back to the
+    /// provider it replaced; a provider that simply lacks the language does not.</remarks>
+    private Dictionary<string, string>? ResolveLevelTable(string namespaceName, string level, string memoLanguage)
+    {
+        var entry = ResolveEntry(namespaceName);
+        var overlay = namespaceName == "core" ? ResolveCoreOverlay(level) : null;
+        if (entry is null)
+        {
+            return overlay;
+        }
+
+        Dictionary<string, string>? table;
+        if (CheckUnavailable(namespaceName, memoLanguage))
+        {
+            table = ResolvePreviousLevelTable(entry.Previous, level);
+        }
+        else
+        {
+            table = ResolveCurrentLevelTable(namespaceName, entry, level, memoLanguage);
+        }
+
+        if (table is null)
+        {
+            return overlay;
+        }
+
+        if (overlay is not null)
+        {
+            // Pack values replace embedded ones within the same culture.
+            foreach (var pair in overlay)
+            {
+                table[pair.Key] = pair.Value;
+            }
+        }
+
+        return table;
+    }
+
+    private Dictionary<string, string>? ResolveCurrentLevelTable(
+        string namespaceName, ProviderEntry entry, string level, string memoLanguage)
+    {
+        // Plugin code runs outside the registry gate, as before.
+        string? yaml = null;
+        var failed = false;
+        try
+        {
+            yaml = entry.Current.GetCatalog(level);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException and not StackOverflowException)
+        {
+            Trace.TraceWarning("Ignoring invalid '{0}' translations for culture '{1}': {2}",
+                namespaceName, level, exception.Message);
+            failed = true;
+        }
+
+        Dictionary<string, string>? table = null;
+        if (yaml is not null)
+        {
+            try
+            {
+                table = ParseFlatYaml(yaml);
+            }
+            catch (Exception exception) when (exception is YamlDotNet.Core.YamlException or ArgumentException)
+            {
+                Trace.TraceWarning("Ignoring invalid '{0}' translations for culture '{1}': {2}",
+                    namespaceName, level, exception.Message);
+                failed = true;
+            }
+        }
+
+        if (!failed)
+        {
+            return table;
+        }
+
+        ReportUnavailable(namespaceName, memoLanguage);
+        return ResolvePreviousLevelTable(entry.Previous, level);
+    }
+
+    private static Dictionary<string, string>? ResolvePreviousLevelTable(ITranslationProvider? previous, string level)
+    {
+        if (previous is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var yaml = previous.GetCatalog(level);
+            return yaml is null ? null : ParseFlatYaml(yaml);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException and not StackOverflowException)
+        {
+            Trace.TraceWarning("Ignoring invalid previous translations for culture '{0}': {1}",
+                level, exception.Message);
+            return null;
         }
     }
 
@@ -271,6 +395,13 @@ public sealed partial class LocalizationService : ILocalizationService
         // Avalonia's indexer node observes the CLR property name; other consumers use Item[].
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("Item"));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("Item[]"));
+    }
+
+    /// <summary>Current provider plus the one it replaced, for failure fallback.</summary>
+    private sealed class ProviderEntry(ITranslationProvider current, ITranslationProvider? previous)
+    {
+        public ITranslationProvider Current = current;
+        public ITranslationProvider? Previous = previous;
     }
 
     /// <summary>Serves registered provider YAML to the translator one language namespace at a time.</summary>
@@ -319,69 +450,21 @@ public sealed partial class LocalizationService : ILocalizationService
 
     private string? ResolveNamespaceYaml(string namespaceName, string language)
     {
-        var provider = ResolveProvider(namespaceName);
-        var skipProvider = provider is null || CheckUnavailable(namespaceName, language);
-
         // The translator asks per language; the backend merges that language with its
         // parents (exact wins), mirroring the old requested-then-parent chain.
         Dictionary<string, string>? merged = null;
         foreach (var candidate in LanguageCandidates(language))
         {
-            string? yaml = null;
-            if (!skipProvider)
-            {
-                try
-                {
-                    // Plugin code runs outside the registry gate, as before.
-                    yaml = provider!.GetCatalog(candidate);
-                }
-                catch (Exception exception) when (exception is not OutOfMemoryException and not StackOverflowException)
-                {
-                    Trace.TraceWarning("Ignoring invalid '{0}' translations for culture '{1}': {2}",
-                        namespaceName, language, exception.Message);
-                    ReportUnavailable(namespaceName, language);
-                    skipProvider = true;
-                }
-            }
-
-            var overlay = namespaceName == "core" ? ResolveCoreOverlay(candidate) : null;
-            if (yaml is null && overlay is null)
+            var table = ResolveLevelTable(namespaceName, candidate, language);
+            if (table is null)
             {
                 continue;
             }
 
-            Dictionary<string, string>? level = null;
-            if (yaml is not null)
+            merged ??= new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var pair in table)
             {
-                try
-                {
-                    level = ParseFlatYaml(yaml);
-                }
-                catch (Exception exception) when (exception is YamlDotNet.Core.YamlException or ArgumentException)
-                {
-                    Trace.TraceWarning("Ignoring invalid '{0}' translations for culture '{1}': {2}",
-                        namespaceName, language, exception.Message);
-                    ReportUnavailable(namespaceName, language);
-                }
-            }
-
-            if (level is not null && overlay is not null)
-            {
-                // Pack values replace embedded ones within the same culture.
-                foreach (var pair in overlay)
-                {
-                    level[pair.Key] = pair.Value;
-                }
-            }
-
-            var source = level ?? overlay;
-            if (source is not null)
-            {
-                merged ??= new Dictionary<string, string>(StringComparer.Ordinal);
-                foreach (var pair in source)
-                {
-                    merged.TryAdd(pair.Key, pair.Value);
-                }
+                merged.TryAdd(pair.Key, pair.Value);
             }
         }
 
