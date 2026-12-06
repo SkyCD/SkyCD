@@ -1,11 +1,17 @@
-ui.PageTitle: "DI filtravimas"
-ui.BackendLabel: "DI paslauga"
-ui.PromptWatermark: "Aprašykite, kuriuos failus atmesti… Čia galite nutempti failus, kad įterptumėte jų pavadinimus."
-ui.PromptHint: "Kol ši užklausa nėra tuščia, kiekvienas pridedamas failas siunčiamas pasirinktajai DI paslaugai ir atmetamas, kai verdiktas yra EXCLUDE."
-ui.NoBackendHint: "Įdiekite SkyCD.Plugin.Ai.Description arba SkyCD.Plugin.Ai.Provider, kad ši užklausa būtų įvertinta."
-ui.EmptyPromptHint: "Užklausa tuščia, todėl filtras išjungtas ir visi failai išlaikomi."
-ui.ExcludedReason: "Atmesta DI turinio filtro."
-ui.BackendUnavailable: "DI paslauga nepasiekiama."
-ui.EmptyPrompt: "Filtro užklausa tuščia."
-ui.UnrecognizedVerdict: "DI verdiktas neatpažintas."
-ui.EvaluationFailed: "Įvertinti nepavyko: {0}"
+window:
+  options:
+    page_title: "DI filtravimas"
+    no_backend_hint: "Įdiekite SkyCD.Plugin.Ai.Description arba SkyCD.Plugin.Ai.Provider, kad ši užklausa būtų įvertinta."
+  filter:
+    label: "DI paslauga"
+    watermark: "Aprašykite, kuriuos failus atmesti… Čia galite nutempti failus, kad įterptumėte jų pavadinimus."
+    hint: "Kol ši užklausa nėra tuščia, kiekvienas pridedamas failas siunčiamas pasirinktajai DI paslaugai ir atmetamas, kai verdiktas yra EXCLUDE."
+message:
+  filter:
+    hint: "Užklausa tuščia, todėl filtras išjungtas ir visi failai išlaikomi."
+    reason: "Atmesta DI turinio filtro."
+    label: "Filtro užklausa tuščia."
+    verdict: "DI verdiktas neatpažintas."
+  general:
+    backend_unavailable: "DI paslauga nepasiekiama."
+    evaluation_failed: "Įvertinti nepavyko: {0}"

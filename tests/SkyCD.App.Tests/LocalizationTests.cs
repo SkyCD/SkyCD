@@ -117,6 +117,26 @@ public class LocalizationTests : IDisposable
     }
 
     [Fact]
+    public void NestedYaml_ResolvesSurfaceScreenKeys()
+    {
+        var service = new LocalizationService();
+        service.SetCulture(CultureInfo.GetCultureInfo("en"));
+        service.Register("sample", new TranslationProvider(new Dictionary<string, string>
+        {
+            ["en"] = """
+                common:
+                  save: Save
+                dialog:
+                  location:
+                    latitude: Latitude
+                """
+        }));
+
+        Assert.Equal("Save", service.Get("sample.common.save"));
+        Assert.Equal("Latitude", service.Get("sample.dialog.location.latitude"));
+    }
+
+    [Fact]
     public void Format_UsesSmartFormatPluralRules()
     {
         var service = new LocalizationService();

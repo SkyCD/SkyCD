@@ -93,7 +93,34 @@ public sealed class LocalizationCatalogTests
         public void RegisterCatalog(EmbeddedTranslationCatalog catalog) => Registered = catalog;
     }
 
-    private static Dictionary<string, string?> Parse(string yaml) =>
-        new DeserializerBuilder().WithDuplicateKeyChecking().Build()
-            .Deserialize<Dictionary<string, string?>>(yaml);
+    private static Dictionary<string, string?> Parse(string yaml)
+    {
+        var parsed = new DeserializerBuilder().WithDuplicateKeyChecking().Build()
+            .Deserialize<Dictionary<string, object?>>(yaml);
+        var flat = new Dictionary<string, string?>(StringComparer.Ordinal);
+        Flatten(parsed, null, flat);
+        return flat;
+    }
+
+    private static void Flatten(IDictionary<string, object?> node, string? prefix, Dictionary<string, string?> flat)
+    {
+        foreach (var pair in node)
+        {
+            var key = prefix is null ? pair.Key : prefix + "." + pair.Key;
+            if (pair.Value is IDictionary<object, object> children)
+            {
+                var nested = new Dictionary<string, object?>(StringComparer.Ordinal);
+                foreach (var child in children)
+                {
+                    nested.Add((string)child.Key, child.Value);
+                }
+
+                Flatten(nested, key, flat);
+            }
+            else
+            {
+                flat[key] = pair.Value?.ToString();
+            }
+        }
+    }
 }
