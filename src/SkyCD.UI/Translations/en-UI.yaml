@@ -1,4 +1,7 @@
 dialog:
+  wizard:
+    back: "< _Back"
+    next: "_Next >"
   question:
     details: "Details"
   server_login:
@@ -567,8 +570,6 @@ window:
     missing_data_saved: "All fields covered by this wizard are filled. Your changes are saved."
     missing_data_remaining: "Your changes are saved. {0} files still have empty fields."
     missing_data_step: "Step {0} of {1}"
-    missing_data_back: "< Back"
-    missing_data_next: "Next >"
     missing_data_finish: "Finish"
     fields_by_file_type: "Fields by file type"
     required_fields: "Required fields"
@@ -643,8 +644,6 @@ common:
   no: "No"
   browse: "Browse..."
   save: "Save"
-  back: "< _Back"
-  next: "_Next >"
 message:
   general:
     internet_file_drag_unavailable: "Dragging Internet-source files is unavailable on this desktop."

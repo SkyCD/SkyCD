@@ -287,8 +287,8 @@ public static class UiKeys
     public const string NoSettingsMatch = "core.window.general.no_settings_match";
     public const string NoMatchingCategories = "core.window.general.no_matching_categories";
     public const string Save = "core.common.save";
-    public const string Back = "core.common.back";
-    public const string Next = "core.common.next";
+    public const string Back = "core.dialog.wizard.back";
+    public const string Next = "core.dialog.wizard.next";
     public const string Properties = "core.window.general.properties";
     public const string Rename = "core.window.general.rename";
     public const string General = "core.window.general.general";
@@ -656,8 +656,7 @@ public static class UiKeys
     public const string MissingDataSaved = "core.window.general.missing_data_saved";
     public const string MissingDataRemaining = "core.window.general.missing_data_remaining";
     public const string MissingDataStep = "core.window.general.missing_data_step";
-    public const string MissingDataBack = "core.window.general.missing_data_back";
-    public const string MissingDataNext = "core.window.general.missing_data_next";
+
     public const string MissingDataFinish = "core.window.general.missing_data_finish";
     public const string MissingDataSaveFailed = "core.message.general.missing_data_save_failed";
 

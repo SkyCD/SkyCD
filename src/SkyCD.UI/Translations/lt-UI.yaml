@@ -1,4 +1,7 @@
 dialog:
+  wizard:
+    back: "< _Atgal"
+    next: "_Toliau >"
   question:
     details: "Išsami informacija"
   server_login:
@@ -91,8 +94,6 @@ common:
   no: "Ne"
   browse: "Naršyti..."
   save: "Įrašyti"
-  back: "< _Atgal"
-  next: "_Toliau >"
 window:
   general:
     adding: "Pridedama"
@@ -532,8 +533,6 @@ window:
     missing_data_saved: "Visi šio vedlio laukai užpildyti. Pakeitimai išsaugoti."
     missing_data_remaining: "Pakeitimai išsaugoti. Failų su tuščiais laukais: {0}."
     missing_data_step: "{0} veiksmas iš {1}"
-    missing_data_back: "< Atgal"
-    missing_data_next: "Toliau >"
     missing_data_finish: "Baigti"
     fields_by_file_type: "Laukai pagal failo tipą"
     required_fields: "Privalomi laukai"
