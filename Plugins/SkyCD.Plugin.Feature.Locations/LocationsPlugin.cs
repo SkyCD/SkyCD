@@ -23,7 +23,8 @@ namespace SkyCD.Plugin.Feature.Locations;
 /// lives in the host's Options dialog as a contributed page rather than a floating window.
 /// </summary>
 public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, ICatalogFeaturePluginCapability,
-    IPluginConfigurationCapability, ILocalizationPluginCapability, IHostDialogConsumer
+    IPluginConfigurationCapability, ILocalizationPluginCapability, IHostDialogConsumer,
+    ITranslationRegistryConsumer
 {
     private const string OptionsPageId = "locations";
     private const string ColumnKey = "location";
@@ -136,13 +137,11 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
         new(typeof(LocationsPlugin).Assembly, "SkyCD.Plugin.Feature.Locations.Translations.");
 
     /// <inheritdoc />
+    public void InitializeTranslationRegistry(ITranslationRegistry registry) =>
+        registry.RegisterCatalog(Catalogs);
+
+    /// <inheritdoc />
     public IReadOnlyDictionary<string, string> GetTranslations() => Catalogs.GetTranslations();
-
-    /// <inheritdoc />
-    public IReadOnlySet<string> GetSupportedCultures() => Catalogs.GetSupportedCultures();
-
-    /// <inheritdoc />
-    public string? GetCatalog(string cultureName) => Catalogs.GetCatalog(cultureName);
 
     private void OnLocationsChanged(object? sender, EventArgs args) => DataChanged?.Invoke(this, EventArgs.Empty);
 }
