@@ -293,12 +293,7 @@ window:
     data_loss_field_legacy_normalized_path_collision: "Entries merged on reopen because paths normalize to the same name"
     data_loss_field_legacy_path_case_collision: "Paths merged on reopen because their capitalization differs"
     data_loss_field_legacy_size_shaped_path: "Paths changed because names resemble legacy size prefixes"
-    data_loss_field_windows1252_names: "Entry names changed by Windows-1252 encoding"
-    data_loss_field_legacy_network_kinds: "Network entry kinds (can only be inferred from paths)"
-    data_loss_field_legacy_directory_sizes: "Stored folder sizes"
-    data_loss_field_size_precision: "Size precision"
     data_loss_field_legacy_blank_ancestor: "Entries whose paths lose a whitespace-only parent folder on reopen"
-    data_loss_field_legacy_path_names: "Entry names changed by legacy path syntax"
     data_loss_field_status: "Item statuses"
     data_loss_field_contents_state: "Scan state"
     data_loss_field_properties: "Custom properties"
@@ -646,6 +641,13 @@ common:
   browse: "Browse..."
   save: "Save"
 message:
+  catalog_data_loss:
+    field:
+      windows_1252_names: "Entry names changed by Windows-1252 encoding"
+      legacy_network_kinds: "Network entry kinds (can only be inferred from paths)"
+      legacy_directory_sizes: "Stored folder sizes"
+      size_precision: "Size precision"
+      legacy_path_names: "Entry names changed by legacy path syntax"
   general:
     internet_file_drag_unavailable: "Dragging Internet-source files is unavailable on this desktop."
     capture_name_required: "Enter a name for the capture folder."
