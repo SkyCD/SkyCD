@@ -7,6 +7,7 @@ using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Services;
 using SkyCD.SDK.Lifecycle;
@@ -203,8 +204,14 @@ public sealed class DiscoveredPluginFactory
                     }
 
                     var iconConstructor = type.GetConstructor([typeof(IPluginIconResolver)]);
-                    return (iconConstructor is not null
-                        ? iconConstructor.Invoke([iconResolver])
+                    if (iconConstructor is not null)
+                    {
+                        return iconConstructor.Invoke([iconResolver]) as IPluginCapability;
+                    }
+
+                    var httpConstructor = type.GetConstructor([typeof(IHttpClient)]);
+                    return (httpConstructor is not null
+                        ? httpConstructor.Invoke([PluginHttpClient.Shared])
                         : type.GetConstructor(Type.EmptyTypes)?.Invoke(null)) as IPluginCapability;
                 }
                 catch

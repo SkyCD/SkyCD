@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Ui;
+using SkyCD.SDK.Capabilities.Networking;
 using Xunit;
 
 namespace SkyCD.Plugin.Runtime.Tests;
@@ -89,5 +90,30 @@ public sealed class DiscoveredPluginFactoryTests
     public sealed class DialogCapability(IHostDialogService dialogs) : IPluginCapability
     {
         public IHostDialogService Dialogs { get; } = dialogs;
+    }
+
+    [Fact]
+    public void BuildFromAssembly_SharesAnHttpClientAcrossCapabilityConstructors()
+    {
+        var discovery = new DiscoveredPluginFactory();
+        var assembly = Assembly.GetExecutingAssembly();
+        var firstLoad = discovery.BuildFromAssembly(assembly);
+        var secondLoad = discovery.BuildFromAssembly(assembly);
+
+        var first = Assert.Single(firstLoad.Capabilities.OfType<HttpClientCapability>());
+        var second = Assert.Single(firstLoad.Capabilities.OfType<OtherHttpClientCapability>());
+        var reloaded = Assert.Single(secondLoad.Capabilities.OfType<HttpClientCapability>());
+        Assert.Same(first.Client, second.Client);
+        Assert.Same(first.Client, reloaded.Client);
+    }
+
+    private sealed class HttpClientCapability(IHttpClient client) : IPluginCapability
+    {
+        public IHttpClient Client { get; } = client;
+    }
+
+    private sealed class OtherHttpClientCapability(IHttpClient client) : IPluginCapability
+    {
+        public IHttpClient Client { get; } = client;
     }
 }
