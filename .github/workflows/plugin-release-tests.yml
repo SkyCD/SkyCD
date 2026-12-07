@@ -5,6 +5,8 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '.github/workflows/plugin-release*.yml'
+      - '.github/workflows/release-standalone-plugins.yml'
+      - 'tools/scripts/ci/*release_standalone_plugins.py'
       - '.github/workflows/plugin-package-host.yml'
       - 'tools/scripts/ci/test-plugin-package-install.ps1'
       - 'tests/SkyCD.Plugin.Runtime.Tests/Installation/StandalonePackageTests.cs'
@@ -15,6 +17,8 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/plugin-release*.yml'
+      - '.github/workflows/release-standalone-plugins.yml'
+      - 'tools/scripts/ci/*release_standalone_plugins.py'
       - '.github/workflows/plugin-package-host.yml'
       - 'tools/scripts/ci/test-plugin-package-install.ps1'
       - 'tests/SkyCD.Plugin.Runtime.Tests/Installation/StandalonePackageTests.cs'
@@ -28,6 +32,15 @@ permissions:
   packages: read
 
 jobs:
+  batch-release-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tools/scripts/ci -p 'test_release_standalone_plugins.py' -v
+
   test:
     strategy:
       matrix:
