@@ -1,0 +1,13 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="SkyCD.UI.Controls.Progress.CircularProgress"
+             MinWidth="24" MinHeight="24">
+    <Panel>
+        <Ellipse Name="Track" Stroke="{DynamicResource ThemeBorderMidBrush}" />
+        <Path Name="Arc" Stroke="{DynamicResource ThemeAccentBrush}" />
+        <TextBlock Name="PercentText" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   FontSize="{DynamicResource SkyFontSubtitle}"
+                   Foreground="{DynamicResource ThemeForegroundBrush}"
+                   AutomationProperties.LiveSetting="Polite" />
+    </Panel>
+</UserControl>
