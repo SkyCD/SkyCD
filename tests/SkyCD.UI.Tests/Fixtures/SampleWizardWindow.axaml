@@ -1,0 +1,23 @@
+<wizards:WizardWindow xmlns="https://github.com/avaloniaui"
+                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                      xmlns:wizards="clr-namespace:SkyCD.UI.Controls.Wizards;assembly=SkyCD.UI"
+                      x:Class="SkyCD.UI.Tests.Fixtures.SampleWizardWindow"
+                      Title="Sample wizard">
+    <wizards:WizardPage Step="intro">
+        <wizards:WizardPage.Header>
+            <TextBlock Name="IntroHeading" Classes="h1" Text="Hello!" />
+        </wizards:WizardPage.Header>
+        <wizards:WizardPage.Content>
+            <TextBlock Name="IntroBody" Text="How are you?" />
+        </wizards:WizardPage.Content>
+    </wizards:WizardPage>
+    <wizards:WizardPage Step="fill" NextButtonText="Fill">
+        <wizards:WizardPage.ImageOverlay>
+            <Border Name="FillOverlay" />
+        </wizards:WizardPage.ImageOverlay>
+        <wizards:WizardPage.Content>
+            <TextBox Name="FillInput" />
+        </wizards:WizardPage.Content>
+    </wizards:WizardPage>
+    <wizards:WizardProgressPage Step="progress" Title="Working" />
+</wizards:WizardWindow>

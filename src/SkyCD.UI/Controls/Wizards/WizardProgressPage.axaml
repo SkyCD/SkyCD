@@ -1,0 +1,13 @@
+<wizards:WizardPage xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:i18n="clr-namespace:SkyCD.UI.Localization"
+                    xmlns:wizards="clr-namespace:SkyCD.UI.Controls.Wizards"
+                    x:Class="SkyCD.UI.Controls.Wizards.WizardProgressPage"
+                    ShowBackButton="False"
+                    ShowNextButton="False">
+    <StackPanel Spacing="{DynamicResource SkySpaceSm}">
+        <TextBlock Name="TitleHost" Classes="h1" TextWrapping="Wrap" Focusable="True" IsTabStop="False" />
+        <TextBlock Name="StatusHost" TextWrapping="Wrap" IsVisible="False" AutomationProperties.LiveSetting="Polite" />
+        <ProgressBar Name="ProgressHost" AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Progress}}" />
+    </StackPanel>
+</wizards:WizardPage>
