@@ -1,14 +1,37 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.App.Connectivity;
+using SkyCD.SDK.Services;
 using Xunit;
 
 namespace SkyCD.App.Tests;
 
 public sealed class NetworkAvailabilityTests
 {
+    [Fact]
+    public void SdkServiceRaisesChangedStateOnlyForConnectivityTransitions()
+    {
+        var network = new NetworkAvailability(isOnline: false);
+        INetworkAvailability service = network;
+        var states = new List<bool>();
+        service.ChangedState += (sender, args) =>
+        {
+            Assert.Same(service, sender);
+            Assert.Same(EventArgs.Empty, args);
+            states.Add(service.IsOnline);
+        };
+
+        network.SetOnline(false);
+        network.SetOnline(true);
+        network.SetOnline(true);
+        network.SetOnline(false);
+
+        Assert.Equal(new[] { true, false }, states);
+    }
+
     [Fact]
     public async Task CancelingWhileOfflineDoesNotStartTheOperationAfterRecovery()
     {

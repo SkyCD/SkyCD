@@ -4,11 +4,12 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Networking;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Runtime.Factories;
 
 internal sealed class SharedHttpClient(HttpClient client, TimeProvider clock, Version hostVersion,
-    Func<bool> isNetworkAvailable) : IHttpClient
+    INetworkAvailability networkAvailability) : IHttpClient
 {
     private static readonly HttpClient SharedClient = new(new SocketsHttpHandler
     {
@@ -18,8 +19,8 @@ internal sealed class SharedHttpClient(HttpClient client, TimeProvider clock, Ve
         Timeout = Timeout.InfiniteTimeSpan
     };
 
-    public static IHttpClient Create(Version hostVersion, Func<bool> isNetworkAvailable) =>
-        new SharedHttpClient(SharedClient, TimeProvider.System, hostVersion, isNetworkAvailable);
+    public static IHttpClient Create(Version hostVersion, INetworkAvailability networkAvailability) =>
+        new SharedHttpClient(SharedClient, TimeProvider.System, hostVersion, networkAvailability);
 
     private readonly SemaphoreSlim requestSlot = new(1);
     private readonly Dictionary<string, RequestTiming> origins = new(StringComparer.OrdinalIgnoreCase);
@@ -35,7 +36,7 @@ internal sealed class SharedHttpClient(HttpClient client, TimeProvider clock, Ve
             throw new ArgumentException("An absolute HTTP(S) URL is required.", nameof(request));
         }
 
-        EnsureNetworkAvailable(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         if (request.Headers.UserAgent.Count == 0)
         {
             request.Headers.UserAgent.ParseAdd($"SkyCD/{hostVersion} (+https://github.com/SkyCD/SkyCD)");
@@ -44,6 +45,7 @@ internal sealed class SharedHttpClient(HttpClient client, TimeProvider clock, Ve
         Task<HttpResponseMessage>? pendingResponse = null;
         while (pendingResponse is null)
         {
+            await WaitUntilOnlineAsync(cancellationToken).ConfigureAwait(false);
             TimeSpan remaining = default;
             await requestSlot.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
@@ -56,9 +58,9 @@ internal sealed class SharedHttpClient(HttpClient client, TimeProvider clock, Ve
                     remaining = interval - clock.GetElapsedTime(previous.Timestamp);
                 }
 
-                if (remaining <= TimeSpan.Zero)
+                if (remaining <= TimeSpan.Zero && networkAvailability.IsOnline)
                 {
-                    EnsureNetworkAvailable(cancellationToken);
+                    cancellationToken.ThrowIfCancellationRequested();
                     origins[origin] = new RequestTiming(clock.GetTimestamp(), minimumRequestInterval);
                     pendingResponse = client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead,
                         cancellationToken);
@@ -69,7 +71,7 @@ internal sealed class SharedHttpClient(HttpClient client, TimeProvider clock, Ve
                 requestSlot.Release();
             }
 
-            if (pendingResponse is null)
+            if (remaining > TimeSpan.Zero)
             {
                 var delay = remaining > TimeSpan.FromDays(1) ? TimeSpan.FromDays(1) : remaining;
                 await Task.Delay(delay, clock, cancellationToken).ConfigureAwait(false);
@@ -79,12 +81,33 @@ internal sealed class SharedHttpClient(HttpClient client, TimeProvider clock, Ve
         return await pendingResponse.ConfigureAwait(false);
     }
 
-    private void EnsureNetworkAvailable(CancellationToken cancellationToken)
+    private async Task WaitUntilOnlineAsync(CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (!isNetworkAvailable())
+        if (networkAvailability.IsOnline)
         {
-            throw new HttpRequestException(HttpRequestError.ConnectionError, "No network connection is available.");
+            return;
+        }
+
+        var online = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnChangedState(object? sender, EventArgs args)
+        {
+            if (networkAvailability.IsOnline)
+            {
+                online.TrySetResult();
+            }
+        }
+
+        networkAvailability.ChangedState += OnChangedState;
+        try
+        {
+            if (!networkAvailability.IsOnline)
+            {
+                await online.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            networkAvailability.ChangedState -= OnChangedState;
         }
     }
 

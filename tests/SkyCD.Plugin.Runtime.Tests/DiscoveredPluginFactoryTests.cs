@@ -6,6 +6,7 @@ using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Capabilities.Networking;
+using SkyCD.SDK.Services;
 using Xunit;
 
 namespace SkyCD.Plugin.Runtime.Tests;
@@ -105,6 +106,34 @@ public sealed class DiscoveredPluginFactoryTests
         var reloaded = Assert.Single(secondLoad.Capabilities.OfType<HttpClientCapability>());
         Assert.Same(first.Client, second.Client);
         Assert.Same(first.Client, reloaded.Client);
+    }
+
+    [Fact]
+    public void BuildFromAssembly_InjectsNetworkAvailabilityWithTheSharedHttpClient()
+    {
+        var network = new StubNetworkAvailability();
+        var factory = new DiscoveredPluginFactory(networkAvailability: network);
+        var plugin = factory.BuildFromAssembly(Assembly.GetExecutingAssembly());
+
+        var capability = Assert.Single(plugin.Capabilities.OfType<NetworkCapability>());
+        Assert.Same(network, capability.Network);
+        Assert.Same(Assert.Single(plugin.Capabilities.OfType<HttpClientCapability>()).Client, capability.Client);
+    }
+
+    private sealed class StubNetworkAvailability : INetworkAvailability
+    {
+        public bool IsOnline => true;
+        public event EventHandler? ChangedState
+        {
+            add { }
+            remove { }
+        }
+    }
+
+    private sealed class NetworkCapability(INetworkAvailability network, IHttpClient client) : IPluginCapability
+    {
+        public INetworkAvailability Network { get; } = network;
+        public IHttpClient Client { get; } = client;
     }
 
     private sealed class HttpClientCapability(IHttpClient client) : IPluginCapability

@@ -128,7 +128,7 @@ public partial class MainWindow : Window
         sessionState = new MainWindowSessionState(appOptionsRepository);
         InitializeComponent();
         InitializeInternetFileDrag();
-        NetworkAvailability.Current.Changed += OnNetworkAvailabilityChanged;
+        NetworkAvailability.Current.ChangedState += OnNetworkAvailabilityChanged;
         RefreshNetworkStatusIndicator();
         ApplyWindowBounds(LoadAppOptions());
         AttachPaneFocusHandlers();
@@ -140,7 +140,7 @@ public partial class MainWindow : Window
         PluginFailure.Reported += OnPluginFailure;
         Closed += (_, _) =>
         {
-            NetworkAvailability.Current.Changed -= OnNetworkAvailabilityChanged;
+            NetworkAvailability.Current.ChangedState -= OnNetworkAvailabilityChanged;
             PluginFailure.Reported -= OnPluginFailure;
             subscribedViewModel?.Dispose();
         };
@@ -439,7 +439,7 @@ public partial class MainWindow : Window
         LocalizationService.Current.SetLanguage(languageName);
     }
 
-    private void OnNetworkAvailabilityChanged() => Dispatcher.UIThread.Post(RefreshNetworkStatusIndicator);
+    private void OnNetworkAvailabilityChanged(object? sender, EventArgs args) => Dispatcher.UIThread.Post(RefreshNetworkStatusIndicator);
 
     private void RefreshNetworkStatusIndicator()
     {

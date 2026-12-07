@@ -65,7 +65,7 @@ public sealed class PluginServiceRegistrator
                 () => resolver.Resolve<IHostDialogService>(IfUnresolved.ReturnDefault)
                     ?? DiscoveredPluginFactory.HeadlessDialogService,
                 resolver.Resolve<HostVersionProvider>().Current,
-                resolver.Resolve<IPluginNetworkAvailability>(IfUnresolved.ReturnDefault)),
+                resolver.Resolve<INetworkAvailability>(IfUnresolved.ReturnDefault)),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IRepository<PluginDocument>>(static resolver =>
         {

@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.SDK.Capabilities.Networking;
+using SkyCD.SDK.Services;
 using Xunit;
 
 namespace SkyCD.Plugin.Runtime.Tests;
@@ -18,7 +19,7 @@ public sealed class SharedHttpClientTests
     {
         using var handler = new StubHandler();
         using var client = new HttpClient(handler);
-        IHttpClient http = new SharedHttpClient(client, TimeProvider.System, HostVersion, static () => true);
+        IHttpClient http = new SharedHttpClient(client, TimeProvider.System, HostVersion, new TestNetworkAvailability());
         var url = new Uri("https://openlibrary.org/search.json");
 
         Assert.Equal("{}", await http.GetStringAsync(url, CancellationToken.None, TimeSpan.FromMinutes(1)));
@@ -39,7 +40,7 @@ public sealed class SharedHttpClientTests
     {
         using var handler = new StubHandler { StatusCode = HttpStatusCode.BadRequest };
         using var client = new HttpClient(handler);
-        IHttpClient http = new SharedHttpClient(client, TimeProvider.System, HostVersion, static () => true);
+        IHttpClient http = new SharedHttpClient(client, TimeProvider.System, HostVersion, new TestNetworkAvailability());
         using var request = new HttpRequestMessage(HttpMethod.Post, "https://example.org/api");
         request.Headers.UserAgent.ParseAdd("PluginTest/1.0");
         request.Content = new ByteArrayContent([0, 255]);
@@ -57,7 +58,7 @@ public sealed class SharedHttpClientTests
     {
         using var handler = new StubHandler();
         using var client = new HttpClient(handler);
-        IHttpClient http = new SharedHttpClient(client, TimeProvider.System, HostVersion, static () => true);
+        IHttpClient http = new SharedHttpClient(client, TimeProvider.System, HostVersion, new TestNetworkAvailability());
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
             http.GetStringAsync(new Uri("file:///example"), CancellationToken.None));
@@ -65,21 +66,51 @@ public sealed class SharedHttpClientTests
     }
 
     [Fact]
-    public async Task OfflineRequestsFailWithoutUsingTransportAndRecoverWhenOnline()
+    public async Task OfflineRequestsWaitAndResumeWhenOnline()
     {
         using var handler = new StubHandler();
         using var client = new HttpClient(handler);
-        var isOnline = false;
-        IHttpClient http = new SharedHttpClient(client, TimeProvider.System, HostVersion, () => isOnline);
-        var url = new Uri("https://example.org/");
+        var network = new TestNetworkAvailability(false);
+        IHttpClient http = new SharedHttpClient(client, TimeProvider.System, HostVersion, network);
 
-        var error = await Assert.ThrowsAsync<HttpRequestException>(() => http.GetStringAsync(url, CancellationToken.None));
-        Assert.Equal(HttpRequestError.ConnectionError, error.HttpRequestError);
+        var pending = http.GetStringAsync(new Uri("https://example.org/"), CancellationToken.None);
+        Assert.False(pending.IsCompleted);
         Assert.Equal(0, handler.RequestCount);
 
-        isOnline = true;
-        Assert.Equal("{}", await http.GetStringAsync(url, CancellationToken.None));
+        network.SetOnline(true);
+
+        Assert.Equal("{}", await pending.WaitAsync(TimeSpan.FromSeconds(5)));
         Assert.Equal(1, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task OfflineRequestsCanBeCanceledWithoutDispatch()
+    {
+        using var handler = new StubHandler();
+        using var client = new HttpClient(handler);
+        using var cancellation = new CancellationTokenSource();
+        var network = new TestNetworkAvailability(false);
+        IHttpClient http = new SharedHttpClient(client, TimeProvider.System, HostVersion, network);
+
+        var pending = http.GetStringAsync(new Uri("https://example.org/"), cancellation.Token);
+        Assert.False(pending.IsCompleted);
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending.WaitAsync(TimeSpan.FromSeconds(5)));
+        network.SetOnline(true);
+        Assert.Equal(0, handler.RequestCount);
+    }
+
+    private sealed class TestNetworkAvailability(bool isOnline = true) : INetworkAvailability
+    {
+        public bool IsOnline { get; private set; } = isOnline;
+        public event EventHandler? ChangedState;
+
+        public void SetOnline(bool available)
+        {
+            IsOnline = available;
+            ChangedState?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     private sealed class StubHandler : HttpMessageHandler

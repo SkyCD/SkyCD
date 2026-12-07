@@ -23,7 +23,6 @@ using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Core.BackgroundServices;
 using SkyCD.Core.DependencyInjection;
-using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Marketplace.Services;
@@ -422,7 +421,7 @@ public partial class App : Avalonia.Application
     internal static IContainer CreateAppServiceProvider()
     {
         ServiceProvider.RegisterInstance<ILocalizationService>(LocalizationService.Current);
-        ServiceProvider.RegisterInstance<IPluginNetworkAvailability>(NetworkAvailability.Current);
+        ServiceProvider.RegisterInstance<INetworkAvailability>(NetworkAvailability.Current);
         return ServiceProvider.RegisterChildContainer(static registrator =>
         {
             registrator.Register<IMediaDriveProvider, SystemMediaDriveProvider>(Reuse.Singleton);

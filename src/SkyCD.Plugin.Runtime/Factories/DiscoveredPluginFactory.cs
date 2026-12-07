@@ -27,19 +27,21 @@ public sealed class DiscoveredPluginFactory
     private readonly Func<IPluginIconResolver> resolveIconResolver;
     private readonly Func<IHostDialogService> resolveDialogService;
     private readonly Lazy<IHttpClient> httpClient;
+    private readonly INetworkAvailability networkAvailability;
 
     public DiscoveredPluginFactory(
         Func<IPluginIconResolver>? resolveIconResolver = null,
         Func<IHostDialogService>? resolveDialogService = null,
         Version? hostVersion = null,
-        IPluginNetworkAvailability? networkAvailability = null)
+        INetworkAvailability? networkAvailability = null)
     {
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDialogService = resolveDialogService ?? (() => HeadlessDialogService);
+        this.networkAvailability = networkAvailability ?? PlatformNetworkAvailability.Instance;
         httpClient = new Lazy<IHttpClient>(() => SharedHttpClient.Create(
             hostVersion ?? Assembly.GetEntryAssembly()?.GetName().Version
             ?? throw new InvalidOperationException("The host assembly version is unavailable."),
-            networkAvailability is null ? NetworkInterface.GetIsNetworkAvailable : () => networkAvailability.IsOnline));
+            this.networkAvailability));
     }
 
     public DiscoveredPlugin BuildFromAssembly(Assembly assembly)
@@ -194,8 +196,13 @@ public sealed class DiscoveredPluginFactory
                 exception);
         }
 
-        var iconResolver = resolveIconResolver();
-        ArgumentNullException.ThrowIfNull(iconResolver);
+        var services = new Dictionary<Type, (int Priority, Func<object> Resolve)>
+        {
+            [typeof(IHostDialogService)] = (8, () => resolveDialogService()),
+            [typeof(IPluginIconResolver)] = (4, () => resolveIconResolver()),
+            [typeof(IHttpClient)] = (2, () => httpClient.Value),
+            [typeof(INetworkAvailability)] = (1, () => networkAvailability)
+        };
         return types
             .Where(type => !type.IsAbstract && typeof(IPluginCapability).IsAssignableFrom(type))
             .OrderBy(type => type.FullName, StringComparer.Ordinal)
@@ -203,24 +210,15 @@ public sealed class DiscoveredPluginFactory
             {
                 try
                 {
-                    var dialogConstructor = type.GetConstructor([typeof(IHostDialogService)]);
-                    if (dialogConstructor is not null)
-                    {
-                        var dialogService = resolveDialogService();
-                        ArgumentNullException.ThrowIfNull(dialogService);
-                        return dialogConstructor.Invoke([dialogService]) as IPluginCapability;
-                    }
+                    var candidate = type.GetConstructors()
+                        .Select(constructor => (Constructor: constructor, Parameters: constructor.GetParameters()))
+                        .Where(entry => entry.Parameters.All(parameter => services.ContainsKey(parameter.ParameterType)))
+                        .OrderByDescending(entry => entry.Parameters.Length)
+                        .ThenByDescending(entry => entry.Parameters.Sum(parameter => services[parameter.ParameterType].Priority))
+                        .FirstOrDefault();
 
-                    var iconConstructor = type.GetConstructor([typeof(IPluginIconResolver)]);
-                    if (iconConstructor is not null)
-                    {
-                        return iconConstructor.Invoke([iconResolver]) as IPluginCapability;
-                    }
-
-                    var httpConstructor = type.GetConstructor([typeof(IHttpClient)]);
-                    return (httpConstructor is not null
-                        ? httpConstructor.Invoke([httpClient.Value])
-                        : type.GetConstructor(Type.EmptyTypes)?.Invoke(null)) as IPluginCapability;
+                    return candidate.Constructor?.Invoke(candidate.Parameters
+                        .Select(parameter => services[parameter.ParameterType].Resolve()).ToArray()) as IPluginCapability;
                 }
                 catch
                 {
@@ -232,6 +230,18 @@ public sealed class DiscoveredPluginFactory
             .Where(static capability => IsInspectable(capability))
             .DistinctBy(static capability => capability.GetType())
             .ToList();
+    }
+
+    private sealed class PlatformNetworkAvailability : INetworkAvailability
+    {
+        private PlatformNetworkAvailability() =>
+            NetworkChange.NetworkAvailabilityChanged += (_, _) => ChangedState?.Invoke(this, EventArgs.Empty);
+
+        public static PlatformNetworkAvailability Instance { get; } = new();
+
+        public bool IsOnline => NetworkInterface.GetIsNetworkAvailable();
+
+        public event EventHandler? ChangedState;
     }
 
     /// <summary>
