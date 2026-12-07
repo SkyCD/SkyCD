@@ -865,7 +865,8 @@
       "skycd.plugin.fileformat.legacyskycd": {
         "type": "Project",
         "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.32, 3.0.0-alpha.32]"
+          "SkyCD.SDK": "[3.0.0-alpha.32, 3.0.0-alpha.32]",
+          "SkyCD.UI": "[1.0.0, )"
         }
       },
       "skycd.plugin.filter.aicontent.contracts": {

@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -12,6 +11,7 @@ using System.Threading.Tasks;
 using SkyCD.FileFormats;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Localization;
+using SkyCD.UI.Localization;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 
@@ -22,6 +22,17 @@ public sealed class LegacyAscdPlugin(ITranslationProvider? translations = null) 
 {
     private static readonly EmbeddedTranslationCatalog Catalogs =
         new(typeof(LegacyAscdPlugin).Assembly, "SkyCD.Plugin.FileFormat.LegacySkyCD.Translations.");
+
+    private static readonly Lazy<ITranslationProvider> StandaloneTranslations = new(() =>
+    {
+        var localizer = new LocalizationService();
+        var namespaceName = TranslationNamespace.FromAssemblyName(
+            typeof(LegacyAscdPlugin).Assembly.GetName().Name, "SkyCD.Plugin.Legacy.Scd");
+        localizer.Register(namespaceName, Catalogs);
+        return new ScopedTranslationProvider(localizer.ForNamespace(namespaceName));
+    });
+
+    private readonly ITranslationProvider localization = translations ?? StandaloneTranslations.Value;
 
     public IReadOnlyDictionary<string, string> GetTranslations() => Catalogs.GetTranslations();
 
@@ -58,26 +69,16 @@ public sealed class LegacyAscdPlugin(ITranslationProvider? translations = null) 
             FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Size |
             FileFormatEntryFieldSupport.Properties | FileFormatEntryFieldSupport.Status));
 
-    private string Translate(string key, string fallback, params object[] arguments)
-    {
-        var translated = arguments.Length == 0 ? translations?.Get(key) : translations?.Format(key, arguments);
-        return translated is null || translated == key
-            ? string.Format(CultureInfo.InvariantCulture, fallback, arguments)
-            : translated;
-    }
-
     private string FormatLineError(int lineNumber, string detail) =>
-        Translate("message.ascd_reader.line_error", "Line {0}: {1}", lineNumber, detail);
+        localization.Format("message.ascd_reader.line_error", lineNumber, detail);
 
     private string FormatHistoricalReadError(int lineNumber, Exception exception)
     {
         var detail = exception switch
         {
-            DuplicateLegacyAscdPropertyException duplicate => Translate("message.ascd_reader.duplicate_property",
-                "The historical ASCD properties contain a duplicate key '{0}'.", duplicate.PropertyName),
-            UnsupportedHistoricalAscdPropertyException unsupported => Translate("message.ascd_reader.unsupported_property",
-                "The historical ASCD property '{0}' cannot be represented without data loss.", unsupported.PropertyName),
-            _ => Translate("message.ascd_reader.invalid_historical_properties", "Could not read the historical ASCD record properties.")
+            DuplicateLegacyAscdPropertyException duplicate => localization.Format("message.ascd_reader.duplicate_property", duplicate.PropertyName),
+            UnsupportedHistoricalAscdPropertyException unsupported => localization.Format("message.ascd_reader.unsupported_property", unsupported.PropertyName),
+            _ => localization.Get("message.ascd_reader.invalid_historical_properties")
         };
         return FormatLineError(lineNumber, detail);
     }
@@ -107,7 +108,7 @@ public sealed class LegacyAscdPlugin(ITranslationProvider? translations = null) 
                 return new FileFormatReadResult
                 {
                     Success = false,
-                    Error = Translate("message.ascd_reader.invalid_header", "Missing or invalid header. Expected '# format: skycd-nf <version>'.")
+                    Error = localization.Get("message.ascd_reader.invalid_header")
                 };
             }
 
@@ -132,7 +133,7 @@ public sealed class LegacyAscdPlugin(ITranslationProvider? translations = null) 
                         return new FileFormatReadResult
                         {
                             Success = false,
-                            Error = FormatLineError(lineNumber, Translate("message.ascd_reader.invalid_metadata", "Invalid catalog metadata."))
+                            Error = FormatLineError(lineNumber, localization.Get("message.ascd_reader.invalid_metadata"))
                         };
                     }
 
@@ -173,7 +174,7 @@ public sealed class LegacyAscdPlugin(ITranslationProvider? translations = null) 
                     return new FileFormatReadResult
                     {
                         Success = false,
-                        Error = FormatLineError(lineNumber, Translate("message.ascd_reader.invalid_json", "Invalid JSON record."))
+                        Error = FormatLineError(lineNumber, localization.Get("message.ascd_reader.invalid_json"))
                     };
                 }
 
@@ -213,7 +214,7 @@ public sealed class LegacyAscdPlugin(ITranslationProvider? translations = null) 
             return new FileFormatReadResult
             {
                 Success = false,
-                Error = Translate("message.ascd_reader.invalid_encoding", "ASCD contains invalid text for its Unicode encoding.")
+                Error = localization.Get("message.ascd_reader.invalid_encoding")
             };
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -330,7 +331,7 @@ public sealed class LegacyAscdPlugin(ITranslationProvider? translations = null) 
         if (!LooksLikeLegacyRecord(line))
         {
             entry = null!;
-            error = Translate("message.ascd_reader.unsupported_record", "Unsupported record line format.");
+            error = localization.Get("message.ascd_reader.unsupported_record");
             return false;
         }
 
@@ -340,7 +341,7 @@ public sealed class LegacyAscdPlugin(ITranslationProvider? translations = null) 
         if (valuesTokenIndex < 0)
         {
             entry = null!;
-            error = Translate("message.ascd_reader.missing_values", "Missing VALUES clause.");
+            error = localization.Get("message.ascd_reader.missing_values");
             return false;
         }
 
@@ -367,7 +368,7 @@ public sealed class LegacyAscdPlugin(ITranslationProvider? translations = null) 
         if (closeParen <= openParen)
         {
             entry = null!;
-            error = Translate("message.ascd_reader.multiple_values_statements", "Only a single VALUES(...) statement is supported.");
+            error = localization.Get("message.ascd_reader.multiple_values_statements");
             return false;
         }
 
@@ -380,7 +381,7 @@ public sealed class LegacyAscdPlugin(ITranslationProvider? translations = null) 
         if (values.Count != 7)
         {
             entry = null!;
-            error = Translate("message.ascd_reader.wrong_value_count", "Expected 7 values but found {0}.", values.Count);
+            error = localization.Format("message.ascd_reader.wrong_value_count", values.Count);
             return false;
         }
 
@@ -419,7 +420,7 @@ public sealed class LegacyAscdPlugin(ITranslationProvider? translations = null) 
 
             if (index > endIndex || text[index] != '\'')
             {
-                error = Translate("message.ascd_reader.expected_quoted_value", "Expected quoted value.");
+                error = localization.Get("message.ascd_reader.expected_quoted_value");
                 return false;
             }
 
@@ -449,7 +450,7 @@ public sealed class LegacyAscdPlugin(ITranslationProvider? translations = null) 
 
             if (!closed)
             {
-                error = Translate("message.ascd_reader.unterminated_quoted_value", "Unterminated quoted value.");
+                error = localization.Get("message.ascd_reader.unterminated_quoted_value");
                 return false;
             }
 
@@ -464,7 +465,7 @@ public sealed class LegacyAscdPlugin(ITranslationProvider? translations = null) 
             {
                 if (text[index] != ',')
                 {
-                    error = Translate("message.ascd_reader.expected_comma", "Expected comma delimiter between values.");
+                    error = localization.Get("message.ascd_reader.expected_comma");
                     return false;
                 }
 

@@ -9,8 +9,14 @@ namespace SkyCD.App.Tests;
 
 internal static class LegacyAscdLocalization
 {
-    internal static LegacyAscdPlugin CreateReader(string cultureName)
+    internal static LegacyAscdPlugin CreateReader(string? cultureName)
     {
+        if (cultureName is null)
+        {
+            return new DiscoveredPluginFactory().BuildFromAssembly(typeof(LegacyAscdPlugin).Assembly)
+                .Capabilities.OfType<LegacyAscdPlugin>().Single();
+        }
+
         var localizer = new LocalizationService();
         var originalCulture = CultureInfo.CurrentCulture;
         var originalUiCulture = CultureInfo.CurrentUICulture;

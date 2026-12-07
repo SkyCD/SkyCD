@@ -283,7 +283,13 @@ public sealed class DiscoveredPluginFactory
                 {
                     var constructor = GetCapabilityConstructor(type, services.ContainsKey);
                     return constructor?.Invoke(constructor.GetParameters()
-                        .Select(parameter => services[parameter.ParameterType]()).ToArray()) as IPluginCapability;
+                        .Select(parameter =>
+                        {
+                            var service = services[parameter.ParameterType]();
+                            return service is HeadlessTranslations && parameter.HasDefaultValue
+                                ? parameter.DefaultValue
+                                : service;
+                        }).ToArray()) as IPluginCapability;
                 }
                 catch
                 {

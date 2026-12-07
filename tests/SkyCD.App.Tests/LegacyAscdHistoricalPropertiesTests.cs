@@ -84,6 +84,7 @@ public sealed class LegacyAscdHistoricalPropertiesTests
     }
 
     [Theory]
+    [InlineData(null, "{", "Line 2: Invalid JSON record.")]
     [InlineData("en", "{", "Line 2: Invalid JSON record.")]
     [InlineData("lt", "{", "Eilutė 2: Netinkamas JSON įrašas.")]
     [InlineData("fr", "{", "Line 2: Invalid JSON record.")]
@@ -92,7 +93,7 @@ public sealed class LegacyAscdHistoricalPropertiesTests
     [InlineData("lt", """{"id":"bad","name":"Bad row","properties":{"number":1.00000000000000000000000000001}}""",
         "Eilutė 2: Istorinio ASCD įrašo savybės „number“ negalima perteikti neprarandant duomenų.")]
     public async Task HistoricalReadFailurePreservesTheLineAndLocalizesTheReason(
-        string cultureName, string record, string expected)
+        string? cultureName, string record, string expected)
     {
         using var workspace = new TestWorkspace();
         var input = workspace.GetPath("invalid.ascd");
