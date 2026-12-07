@@ -2,7 +2,6 @@ using System.Runtime.CompilerServices;
 using Avalonia.Media;
 using SkyCD.SDK.Services;
 using SkyCD.Plugin.InternetSource.Ftp;
-using SkyCD.Plugin.InternetSource.Smb;
 using SkyCD.Plugin.InternetSource.WebDav;
 using SkyCD.Presentation.Scanning;
 
@@ -14,7 +13,7 @@ internal static class InternetSourceTestSetup
 
     [ModuleInitializer]
     internal static void Initialize() =>
-        RemoteCatalogProviderRegistry.SetEnabledProviders([new FtpInternetSource(Icons), new SmbInternetSource(Icons), new WebDavInternetSource(Icons)]);
+        RemoteCatalogProviderRegistry.SetEnabledProviders([new FtpInternetSource(Icons), new SmbTestProvider(), new WebDavInternetSource(Icons)]);
 
     private sealed class TestIconResolver : IPluginIconResolver
     {

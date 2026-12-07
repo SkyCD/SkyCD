@@ -108,6 +108,14 @@ public class DropSourceResolverTests
         Assert.Equal(url, source.Value);
     }
 
+    [Fact]
+    public void SmbUrl_RequiresAnEnabledProvider()
+    {
+        var registry = SkyCD.Presentation.Scanning.RemoteCatalogProviderRegistry.ForEnabledProviders([]);
+
+        Assert.Null(DropSourceResolver.TryResolveUrl("smb://nas/photos", registry));
+    }
+
     [Theory]
     [InlineData("just some text")]
     [InlineData("mailto:someone@example.com")]

@@ -64,7 +64,7 @@ public static class DropSourceResolver
     }
 
     /// <summary>Returns an Internet source for an absolute URL with a supported remote scheme.</summary>
-    public static DroppedSource? TryResolveUrl(string? text)
+    public static DroppedSource? TryResolveUrl(string? text, RemoteCatalogProviderRegistry? providers = null)
     {
         var value = text?.Trim();
         if (string.IsNullOrEmpty(value) || value.Any(char.IsControl))
@@ -73,6 +73,12 @@ public static class DropSourceResolver
         }
 
         if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || !UrlSchemes.Contains(uri.Scheme))
+        {
+            return null;
+        }
+
+        if (uri.Scheme.Equals("smb", StringComparison.OrdinalIgnoreCase) &&
+            (providers ?? RemoteCatalogProviderRegistry.Default).Find(uri.Scheme) is null)
         {
             return null;
         }

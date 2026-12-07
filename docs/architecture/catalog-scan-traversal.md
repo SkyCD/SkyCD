@@ -179,8 +179,9 @@ no dependencies on .NET Standard 2.0):
 
 ### SMB transport (#626)
 
-SkyCD uses the Windows redirector on Windows and SMBLibrary over SMB 2/3 on Linux and
-macOS. The LGPL-3.0-or-later license passes the current dependency gate under the
+Install and enable **SMB Internet Source** from **Options → Plugins → Browse** to expose
+SMB in the Internet source picker. The plugin uses the Windows redirector on Windows and
+SMBLibrary over SMB 2/3 on Linux and macOS. The LGPL-3.0-or-later license passes the current dependency gate under the
 [separate, replaceable assembly policy](../legal/dependency-policy.md).
 
 - Both `smb://server/share/path` and Windows UNC `\\server\share\path` normalize to one

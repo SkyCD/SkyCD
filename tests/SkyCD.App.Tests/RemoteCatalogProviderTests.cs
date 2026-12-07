@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using SkyCD.App.Connectivity;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.InternetSource.Ftp;
-using SkyCD.Plugin.InternetSource.Smb;
 using SkyCD.Plugin.InternetSource.WebDav;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.SDK.Services;
@@ -26,7 +25,6 @@ public sealed class RemoteCatalogProviderTests
 {
     [Theory]
     [InlineData(typeof(FtpInternetSource), "SkyCD.Plugin.InternetSource.Ftp", "ftp", "ftps", "sftp")]
-    [InlineData(typeof(SmbInternetSource), "SkyCD.Plugin.InternetSource.Smb", "smb")]
     [InlineData(typeof(WebDavInternetSource), "SkyCD.Plugin.InternetSource.WebDav", "webdav", "webdavs")]
     public void DiscoverySuppliesTheHeadlessResolverToTheRequiredConstructor(
         Type sourceType, string pluginId, params string[] schemes)
