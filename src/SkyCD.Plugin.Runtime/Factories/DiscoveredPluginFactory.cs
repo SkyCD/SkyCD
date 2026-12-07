@@ -11,6 +11,7 @@ using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Services;
+using SkyCD.SDK.OAuth;
 using SkyCD.SDK.Lifecycle;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
@@ -28,15 +29,18 @@ public sealed class DiscoveredPluginFactory
     private readonly Func<IHostDialogService> resolveDialogService;
     private readonly Lazy<IHttpClient> httpClient;
     private readonly INetworkAvailability networkAvailability;
+    private readonly Func<string, IOAuthService>? resolveOAuthService;
 
     public DiscoveredPluginFactory(
         Func<IPluginIconResolver>? resolveIconResolver = null,
         Func<IHostDialogService>? resolveDialogService = null,
         Version? hostVersion = null,
-        INetworkAvailability? networkAvailability = null)
+        INetworkAvailability? networkAvailability = null,
+        Func<string, IOAuthService>? resolveOAuthService = null)
     {
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDialogService = resolveDialogService ?? (() => HeadlessDialogService);
+        this.resolveOAuthService = resolveOAuthService;
         this.networkAvailability = networkAvailability ?? PlatformNetworkAvailability.Instance;
         httpClient = new Lazy<IHttpClient>(() => SharedHttpClient.Create(
             hostVersion ?? Assembly.GetEntryAssembly()?.GetName().Version
@@ -50,7 +54,7 @@ public sealed class DiscoveredPluginFactory
                        ?? throw new PluginAssemblyIdentityException(assembly.FullName ??
                                                                     assembly.GetName().Name ?? "unknown");
 
-        var capabilities = DiscoverCapabilitiesFromAssembly(assembly);
+        var capabilities = DiscoverCapabilitiesFromAssembly(assembly, metadata.Id);
         if (capabilities.Count == 0)
         {
             throw new PluginAssemblyCapabilitiesMissingException(assembly.FullName ??
@@ -183,7 +187,7 @@ public sealed class DiscoveredPluginFactory
         return string.IsNullOrWhiteSpace(candidate) ? null : candidate.ToLowerInvariant();
     }
 
-    private IReadOnlyList<IPluginCapability> DiscoverCapabilitiesFromAssembly(Assembly assembly)
+    private IReadOnlyList<IPluginCapability> DiscoverCapabilitiesFromAssembly(Assembly assembly, string pluginId)
     {
         Type[] types;
         try
@@ -196,13 +200,17 @@ public sealed class DiscoveredPluginFactory
                 exception);
         }
 
-        var services = new Dictionary<Type, (int Priority, Func<object> Resolve)>
+        var oauth = new Lazy<IOAuthService>(() => resolveOAuthService!(pluginId));
+        object ResolveService(CapabilityConstructor.Service service) => service switch
         {
-            [typeof(IHostDialogService)] = (8, () => resolveDialogService()),
-            [typeof(IPluginIconResolver)] = (4, () => resolveIconResolver()),
-            [typeof(IHttpClient)] = (2, () => httpClient.Value),
-            [typeof(INetworkAvailability)] = (1, () => networkAvailability)
+            CapabilityConstructor.Service.Dialog => resolveDialogService(),
+            CapabilityConstructor.Service.Icon => resolveIconResolver(),
+            CapabilityConstructor.Service.Http => httpClient.Value,
+            CapabilityConstructor.Service.Network => networkAvailability,
+            CapabilityConstructor.Service.OAuth => oauth.Value,
+            _ => throw new ArgumentOutOfRangeException(nameof(service))
         };
+
         return types
             .Where(type => !type.IsAbstract && typeof(IPluginCapability).IsAssignableFrom(type))
             .OrderBy(type => type.FullName, StringComparer.Ordinal)
@@ -210,15 +218,9 @@ public sealed class DiscoveredPluginFactory
             {
                 try
                 {
-                    var candidate = type.GetConstructors()
-                        .Select(constructor => (Constructor: constructor, Parameters: constructor.GetParameters()))
-                        .Where(entry => entry.Parameters.All(parameter => services.ContainsKey(parameter.ParameterType)))
-                        .OrderByDescending(entry => entry.Parameters.Length)
-                        .ThenByDescending(entry => entry.Parameters.Sum(parameter => services[parameter.ParameterType].Priority))
-                        .FirstOrDefault();
-
-                    return candidate.Constructor?.Invoke(candidate.Parameters
-                        .Select(parameter => services[parameter.ParameterType].Resolve()).ToArray()) as IPluginCapability;
+                    var candidate = CapabilityConstructor.FindBest(type, resolveOAuthService is not null);
+                    return candidate?.Constructor.Invoke(candidate.Services.Select(ResolveService).ToArray())
+                        as IPluginCapability;
                 }
                 catch
                 {
