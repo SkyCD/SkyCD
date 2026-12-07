@@ -1,5 +1,5 @@
 using CommandDotNet;
-using SkyCD.Plugin.Feature.Translation.Contracts;
+using SkyCD.Plugin.Feature.Translation.Provisioning;
 using SkyCD.SDK.Capabilities.Cli;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Cli;
