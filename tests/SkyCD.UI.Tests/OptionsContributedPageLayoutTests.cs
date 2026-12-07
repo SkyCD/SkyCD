@@ -6,6 +6,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -20,6 +21,7 @@ using SkyCD.Presentation.Catalog;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.TestSupport;
+using SkyCD.UI.Controls.Inputs;
 using SkyCD.UI.Localization;
 using Xunit;
 
@@ -176,6 +178,21 @@ public sealed class OptionsContributedPageLayoutTests
             var displayNameField = Assert.Single(fields, field => field.Text == contacts.ContactDisplayName);
             displayNameField.SetCurrentValue(TextBox.TextProperty, "Edited display name");
             Assert.Equal("Edited display name", contacts.ContactDisplayName);
+
+            var labeledNameField = Assert.IsType<LabeledTextBox>(nameField);
+            Assert.True(nameField.Focus());
+            nameField.SetCurrentValue(TextBox.TextProperty, string.Empty);
+            Assert.True(displayNameField.Focus());
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(LoansKeys.Text.Get(LoansKeys.ContactNameRequired), labeledNameField.Tooltip);
+            Assert.Equal(LabeledTextBoxState.Error, labeledNameField.State);
+            nameField.SetCurrentValue(TextBox.TextProperty, contactName);
+            Assert.Equal(LabeledTextBoxState.Normal, labeledNameField.State);
+
+            contacts.ContactAddress = "First line\nSecond line";
+            var addressField = Assert.Single(fields, field => field.Text == contacts.ContactAddress);
+            Assert.True(addressField.AcceptsReturn);
+            Assert.Equal(TextWrapping.Wrap, addressField.TextWrapping);
 
             var tabs = Assert.Single(view.GetVisualDescendants().OfType<TabControl>());
             tabs.SelectedIndex = 1;

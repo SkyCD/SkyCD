@@ -525,7 +525,7 @@ public sealed class AddToListWindowLayoutTests
             AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.Port));
         var path = fixture.Window.GetVisualDescendants().OfType<TextBox>().Single(textBox =>
             AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.InternetPath));
-        var field = fixture.Root.GetVisualDescendants().OfType<LabeledTextBox>().Single(field => field.Editor == host);
+        var field = fixture.Root.GetVisualDescendants().OfType<LabeledInput>().Single(field => field.Editor == host);
         var popup = field.FindControl<Popup>("FeedbackPopup")!;
         var message = field.FindControl<TextBlock>("FeedbackText")!;
         var ok = FindButton(fixture.Root, UiKeys.Ok);
@@ -568,24 +568,46 @@ public sealed class AddToListWindowLayoutTests
     }
 
     [AvaloniaFact]
-    public void LongFieldErrorStaysUntrimmedAndClosesWhenTheFieldIsHidden()
+    public void TooltipSupportsFieldStatesWithoutMovingTheEditor()
     {
-        var field = new LabeledTextBox { Label = "Host", Editor = new TextBox() };
+        var field = new LabeledInput { Label = "Host", Editor = new TextBox() };
         var window = new Window { Width = 180, Height = 110, Content = field };
         window.Show();
         try
         {
             window.UpdateLayout();
             var initialBounds = field.Editor.Bounds;
-            field.Error = "Enter the server host name or IP address before continuing with this connection.";
+            field.Tooltip = "Enter the server host name or IP address before continuing with this connection.";
             Dispatcher.UIThread.RunJobs();
 
             var popup = field.FindControl<Popup>("FeedbackPopup")!;
             var message = field.FindControl<TextBlock>("FeedbackText")!;
             Assert.True(popup.IsOpen);
-            Assert.Equal(field.Error, message.Text);
+            Assert.Equal(field.Tooltip, message.Text);
             Assert.Equal(TextWrapping.NoWrap, message.TextWrapping);
             Assert.Equal(TextTrimming.None, message.TextTrimming);
+            Assert.Equal(initialBounds, field.Editor.Bounds);
+
+            var callout = field.FindControl<Border>("FeedbackCallout")!;
+            Assert.Equal(LabeledTextBoxState.Normal, field.State);
+            Assert.Contains("normal", callout.Classes);
+            Assert.DoesNotContain("invalid", field.Editor.Classes);
+            Assert.DoesNotContain("warning", field.Editor.Classes);
+            var normalBackground = Assert.IsAssignableFrom<ISolidColorBrush>(callout.Background).Color;
+
+            field.State = LabeledTextBoxState.Warning;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Contains("warning", callout.Classes);
+            Assert.Contains("warning", field.Editor.Classes);
+            var warningBackground = Assert.IsAssignableFrom<ISolidColorBrush>(callout.Background).Color;
+            Assert.NotEqual(normalBackground, warningBackground);
+
+            field.State = LabeledTextBoxState.Error;
+            Dispatcher.UIThread.RunJobs();
+            Assert.DoesNotContain("warning", callout.Classes);
+            Assert.DoesNotContain("warning", field.Editor.Classes);
+            Assert.Contains("invalid", field.Editor.Classes);
+            Assert.NotEqual(warningBackground, Assert.IsAssignableFrom<ISolidColorBrush>(callout.Background).Color);
             Assert.Equal(initialBounds, field.Editor.Bounds);
 
             field.IsVisible = false;

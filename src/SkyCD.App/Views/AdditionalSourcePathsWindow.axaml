@@ -16,12 +16,9 @@
     <StackPanel Margin="{DynamicResource SkyQuestionDialogInset}"
                 Spacing="{DynamicResource SkySpaceMd}">
         <StackPanel Spacing="{DynamicResource SkySpaceXs}">
-            <input:LabeledTextBox Label="{i18n:Translate {x:Static i18n:UiKeys.OriginalVolumeSourcePath}}">
-                <input:LabeledTextBox.Editor>
-                    <TextBox Text="{Binding OriginalSourceDisplay}"
-                             IsReadOnly="True" />
-                </input:LabeledTextBox.Editor>
-            </input:LabeledTextBox>
+            <input:LabeledTextBox Label="{i18n:Translate {x:Static i18n:UiKeys.OriginalVolumeSourcePath}}"
+                                  Text="{Binding OriginalSourceDisplay}"
+                                  IsReadOnly="True" />
         </StackPanel>
 
         <StackPanel Spacing="{DynamicResource SkySpaceXs}">

@@ -21,18 +21,12 @@
             <Button HorizontalAlignment="Right" Classes="text-action" Content="{i18n:Translate {x:Static loans:LoansKeys.ManageBorrowers}, Namespace={x:Static loans:LoansKeys.Namespace}}"
                     Command="{Binding ManageBorrowersCommand}" />
             <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.LoanDateLabel}, Namespace={x:Static loans:LoansKeys.Namespace}}">
-                    <input:LabeledTextBox.Editor>
-                        <TextBox Text="{Binding LoanDate}"
-                                 AutomationProperties.HelpText="{i18n:Translate {x:Static loans:LoansKeys.DateFormatHint}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
-                    </input:LabeledTextBox.Editor>
-                </input:LabeledTextBox>
-                <input:LabeledTextBox Grid.Column="1" Label="{i18n:Translate {x:Static loans:LoansKeys.LoanDueLabel}, Namespace={x:Static loans:LoansKeys.Namespace}}">
-                    <input:LabeledTextBox.Editor>
-                        <TextBox Text="{Binding DueDate}"
-                                 AutomationProperties.HelpText="{i18n:Translate {x:Static loans:LoansKeys.DateFormatHint}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
-                    </input:LabeledTextBox.Editor>
-                </input:LabeledTextBox>
+                <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.LoanDateLabel}, Namespace={x:Static loans:LoansKeys.Namespace}}"
+                                      Text="{Binding LoanDate}"
+                                      AutomationProperties.HelpText="{i18n:Translate {x:Static loans:LoansKeys.DateFormatHint}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
+                <input:LabeledTextBox Grid.Column="1" Label="{i18n:Translate {x:Static loans:LoansKeys.LoanDueLabel}, Namespace={x:Static loans:LoansKeys.Namespace}}"
+                                      Text="{Binding DueDate}"
+                                      AutomationProperties.HelpText="{i18n:Translate {x:Static loans:LoansKeys.DateFormatHint}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
             </Grid>
             <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.DateFormatHint}, Namespace={x:Static loans:LoansKeys.Namespace}}" TextWrapping="Wrap" />
             <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.LoanNote}, Namespace={x:Static loans:LoansKeys.Namespace}}"

@@ -27,6 +27,13 @@
         <Setter Property="Padding" Value="{DynamicResource SkyGapXXs}" />
         <Setter Property="IsHitTestVisible" Value="False" />
     </Style>
+    <Style Selector="Border.validation-callout.normal">
+        <Setter Property="Background" Value="{DynamicResource ThemeBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ThemeBorderMidBrush}" />
+    </Style>
+    <Style Selector="Border.validation-callout.normal TextBlock.validation-message">
+        <Setter Property="Foreground" Value="{DynamicResource ThemeForegroundBrush}" />
+    </Style>
     <Style Selector="Border.validation-callout.warning">
         <Setter Property="Background" Value="{DynamicResource SkyValidationWarningBackground}" />
         <Setter Property="BorderBrush" Value="{DynamicResource SkyWarningForeground}" />
@@ -73,7 +80,7 @@
     <Style Selector="TextBox.invalid, TextBox.invalid:focus, AutoCompleteBox.invalid /template/ TextBox">
         <Setter Property="BorderBrush" Value="{DynamicResource SkyErrorForeground}" />
     </Style>
-    <Style Selector="TextBox.warning, TextBox.warning:focus">
+    <Style Selector="TextBox.warning, TextBox.warning:focus, AutoCompleteBox.warning /template/ TextBox">
         <Setter Property="BorderBrush" Value="{DynamicResource SkyWarningForeground}" />
     </Style>
     <!-- The Simple theme halves placeholder opacity, making search hints unreadable in dark mode. -->

@@ -65,7 +65,7 @@ public sealed class LocationsEditorFocusTests
             Dispatcher.UIThread.RunJobs();
 
             var dialog = Assert.IsType<LocationEditorWindow>(Assert.Single(window.OwnedWindows));
-            var editor = Assert.IsType<TextBox>(dialog.FocusManager?.GetFocusedElement());
+            var editor = Assert.IsAssignableFrom<TextBox>(dialog.FocusManager?.GetFocusedElement());
             Assert.Same(dialog.FindControl<TextBox>("NameInput"), editor);
             dialog.KeyTextInput("New shelf");
             Dispatcher.UIThread.RunJobs();
@@ -255,7 +255,7 @@ public sealed class LocationsEditorFocusTests
         dialog.Show();
         try
         {
-            var warning = FindFeedbackText(dialog, "AddressField");
+            var warning = FindFeedbackText(dialog, "AddressInput");
             var address = dialog.FindControl<TextBox>("AddressInput")!;
             var latitude = dialog.FindControl<TextBox>("LatitudeInput")!;
             var longitude = dialog.FindControl<TextBox>("LongitudeInput")!;
@@ -340,7 +340,7 @@ public sealed class LocationsEditorFocusTests
 
             Assert.Equal("9 Gedimino pr.", address.Text);
             var marker = dialog.FindControl<Control>("MapMarker")!;
-            var warning = FindFeedbackPopup(dialog, "AddressField");
+            var warning = FindFeedbackPopup(dialog, "AddressInput");
             Assert.Equal(hasMatch, marker.IsVisible);
             Assert.Equal(!hasMatch, warning.IsOpen);
             Assert.Equal(!hasMatch, address.Classes.Contains("warning"));
@@ -395,7 +395,7 @@ public sealed class LocationsEditorFocusTests
             Assert.Equal(typed, asked[0]);
             Assert.Equal("Vilnius", asked[1]);
             Assert.Equal("LT", asked[2]);
-            Assert.False(FindFeedbackPopup(dialog, "AddressField").IsOpen);
+            Assert.False(FindFeedbackPopup(dialog, "AddressInput").IsOpen);
             Assert.True(dialog.FindControl<Control>("MapMarker")!.IsVisible);
             var latitude = dialog.FindControl<TextBox>("LatitudeInput")!;
             var longitude = dialog.FindControl<TextBox>("LongitudeInput")!;
@@ -421,9 +421,9 @@ public sealed class LocationsEditorFocusTests
             await answered;
             Dispatcher.UIThread.RunJobs();
 
-            Assert.True(FindFeedbackPopup(dialog, "AddressField").IsOpen);
+            Assert.True(FindFeedbackPopup(dialog, "AddressInput").IsOpen);
             Assert.Equal(Translate(LocationsKeys.SearchStreetOnly),
-                FindFeedbackText(dialog, "AddressField").Text);
+                FindFeedbackText(dialog, "AddressInput").Text);
             Assert.True(dialog.FindControl<Control>("MapMarker")!.IsVisible);
         }
         finally
@@ -454,10 +454,10 @@ public sealed class LocationsEditorFocusTests
             await answered;
             Dispatcher.UIThread.RunJobs();
 
-            Assert.True(FindFeedbackPopup(dialog, "AddressField").IsOpen);
+            Assert.True(FindFeedbackPopup(dialog, "AddressInput").IsOpen);
             Assert.Equal(
                 Translate(serviceFailed ? LocationsKeys.SearchUnavailable : LocationsKeys.SearchNoMatches),
-                FindFeedbackText(dialog, "AddressField").Text);
+                FindFeedbackText(dialog, "AddressInput").Text);
             Assert.NotEqual(Translate(LocationsKeys.SearchUnavailable), Translate(LocationsKeys.SearchNoMatches));
             Assert.False(dialog.FindControl<Control>("MapMarker")!.IsVisible);
         }
@@ -486,7 +486,7 @@ public sealed class LocationsEditorFocusTests
 
             Assert.Equal("54.9000", latitude.Text);
             Assert.Equal("23.9000", longitude.Text);
-            Assert.False(FindFeedbackPopup(dialog, "AddressField").IsOpen);
+            Assert.False(FindFeedbackPopup(dialog, "AddressInput").IsOpen);
         }
         finally
         {
@@ -535,11 +535,11 @@ public sealed class LocationsEditorFocusTests
             dialog.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             Dispatcher.UIThread.RunJobs();
 
-            var nameCallout = FindFeedbackPopup(dialog, "NameField");
-            var latitudeCallout = FindFeedbackPopup(dialog, "LatitudeField");
+            var nameCallout = FindFeedbackPopup(dialog, "NameInput");
+            var latitudeCallout = FindFeedbackPopup(dialog, "LatitudeInput");
             Assert.True(nameCallout.IsOpen);
             Assert.True(latitudeCallout.IsOpen);
-            Assert.False(FindFeedbackPopup(dialog, "LongitudeField").IsOpen);
+            Assert.False(FindFeedbackPopup(dialog, "LongitudeInput").IsOpen);
             Assert.Contains("invalid", latitude.Classes);
             Assert.False(string.IsNullOrEmpty(Avalonia.Automation.AutomationProperties.GetHelpText(latitude)));
 
@@ -557,10 +557,10 @@ public sealed class LocationsEditorFocusTests
     }
 
     private static Popup FindFeedbackPopup(Window dialog, string fieldName) =>
-        dialog.FindControl<LabeledTextBox>(fieldName)!.FindControl<Popup>("FeedbackPopup")!;
+        dialog.FindControl<LabeledTextBox>(fieldName)!.GetVisualDescendants().OfType<LabeledInput>().Single().FindControl<Popup>("FeedbackPopup")!;
 
     private static TextBlock FindFeedbackText(Window dialog, string fieldName) =>
-        dialog.FindControl<LabeledTextBox>(fieldName)!.FindControl<TextBlock>("FeedbackText")!;
+        dialog.FindControl<LabeledTextBox>(fieldName)!.GetVisualDescendants().OfType<LabeledInput>().Single().FindControl<TextBlock>("FeedbackText")!;
 
     private static byte[] LoadWorldMap()
     {

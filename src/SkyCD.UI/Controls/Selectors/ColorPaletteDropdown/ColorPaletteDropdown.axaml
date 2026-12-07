@@ -121,15 +121,12 @@
                         </Grid>
                     </Border>
 
-                    <input:LabeledTextBox Label="{i18n:Translate {x:Static i18n:UiKeys.Hex}}" Margin="{DynamicResource SkyGapTopXxs}">
-                        <input:LabeledTextBox.Editor>
-                            <TextBox x:Name="HexTextBox"
-                                     Width="200"
-                                     HorizontalAlignment="Left"
-                                     TextInput="OnHexTextBoxTextInput"
-                                     TextChanged="OnHexTextChanged" />
-                        </input:LabeledTextBox.Editor>
-                    </input:LabeledTextBox>
+                    <input:LabeledTextBox Label="{i18n:Translate {x:Static i18n:UiKeys.Hex}}" Margin="{DynamicResource SkyGapTopXxs}"
+                                          x:Name="HexTextBox"
+                                          Width="200"
+                                          HorizontalAlignment="Left"
+                                          TextInput="OnHexTextBoxTextInput"
+                                          TextChanged="OnHexTextChanged" />
                 </StackPanel>
             </Border>
         </Popup>

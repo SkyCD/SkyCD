@@ -159,8 +159,8 @@ public class AddToListWindowLayoutTests
 
         foreach (var (host, binding) in labeledFields)
         {
-            Assert.Contains(host.Descendants(inputs + "LabeledTextBox"),
-                field => (string?)field.Attribute("Error") == $"{{Binding {binding}}}");
+            Assert.Contains(host.Descendants(inputs + "LabeledInput"),
+                field => (string?)field.Attribute("Tooltip") == $"{{Binding {binding}}}");
         }
 
         var otherFields = new (XElement Host, string Binding)[]

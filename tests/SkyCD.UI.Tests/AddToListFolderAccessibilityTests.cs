@@ -105,5 +105,5 @@ public sealed class AddToListFolderAccessibilityTests
         }
     }
     private static TextBlock FeedbackFor(TextBox editor) =>
-        editor.GetVisualAncestors().OfType<LabeledTextBox>().Single().FindControl<TextBlock>("FeedbackText")!;
+        editor.GetVisualAncestors().OfType<LabeledInput>().Single().FindControl<TextBlock>("FeedbackText")!;
 }

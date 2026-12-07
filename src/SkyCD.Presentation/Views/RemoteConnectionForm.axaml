@@ -9,10 +9,10 @@
              x:DataType="vm:AddToListDialogViewModel"
              x:CompileBindings="True">
     <UserControl.Styles>
-        <Style Selector="input|LabeledTextBox.internet-path">
+        <Style Selector="input|LabeledInput.internet-path">
             <Setter Property="Label" Value="{i18n:Translate {x:Static i18n:UiKeys.InternetPath}}" />
         </Style>
-        <Style Selector="input|LabeledTextBox.internet-path.smb">
+        <Style Selector="input|LabeledInput.internet-path.smb">
             <Setter Property="Label" Value="{i18n:Translate {x:Static i18n:UiKeys.InternetSharePath}}" />
         </Style>
     </UserControl.Styles>
@@ -22,26 +22,29 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="{DynamicResource SkyInternetPortWidth}" />
             </Grid.ColumnDefinitions>
-            <input:LabeledTextBox Label="{i18n:Translate {x:Static i18n:UiKeys.InternetHost}}" Error="{Binding InternetAddressValidationMessage}">
-                <input:LabeledTextBox.Editor>
+            <input:LabeledInput Label="{i18n:Translate {x:Static i18n:UiKeys.InternetHost}}" Tooltip="{Binding InternetAddressValidationMessage}"
+                                  State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
+                <input:LabeledInput.Editor>
                     <TextBox Classes="source-field" Text="{Binding InternetHost}"
                              Tag="InternetAddress" LostFocus="OnValidationFieldLostFocus" />
-                </input:LabeledTextBox.Editor>
-            </input:LabeledTextBox>
-            <input:LabeledTextBox Grid.Column="1" Label="{i18n:Translate {x:Static i18n:UiKeys.Port}}" Error="{Binding InternetPortValidationMessage}">
-                <input:LabeledTextBox.Editor>
+                </input:LabeledInput.Editor>
+            </input:LabeledInput>
+            <input:LabeledInput Grid.Column="1" Label="{i18n:Translate {x:Static i18n:UiKeys.Port}}" Tooltip="{Binding InternetPortValidationMessage}"
+                                  State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
+                <input:LabeledInput.Editor>
                     <TextBox Classes="source-field"
                              Text="{Binding InternetPort}" PlaceholderText="{Binding SuggestedInternetPort}" MaxLength="5"
                              Tag="InternetPort" LostFocus="OnValidationFieldLostFocus" />
-                </input:LabeledTextBox.Editor>
-            </input:LabeledTextBox>
+                </input:LabeledInput.Editor>
+            </input:LabeledInput>
         </Grid>
-        <input:LabeledTextBox Classes="internet-path" Classes.smb="{Binding IsSmbInternetProtocol}" Error="{Binding InternetPathValidationMessage}">
-            <input:LabeledTextBox.Editor>
+        <input:LabeledInput Classes="internet-path" Classes.smb="{Binding IsSmbInternetProtocol}" Tooltip="{Binding InternetPathValidationMessage}"
+                              State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
+            <input:LabeledInput.Editor>
                 <TextBox Classes="source-field" Text="{Binding InternetPath}"
                          Tag="InternetPath" LostFocus="OnValidationFieldLostFocus" />
-            </input:LabeledTextBox.Editor>
-        </input:LabeledTextBox>
+            </input:LabeledInput.Editor>
+        </input:LabeledInput>
         <Grid>
             <StackPanel Spacing="{DynamicResource SkySpaceSm}"
                         Tag="InternetCredentials" LostFocus="OnValidationFieldLostFocus"

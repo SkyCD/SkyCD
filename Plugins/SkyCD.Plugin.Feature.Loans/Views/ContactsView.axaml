@@ -56,12 +56,10 @@
                     <ScrollViewer Margin="{DynamicResource SkyInsetSm}">
                         <StackPanel Spacing="{DynamicResource SkySpaceSm}">
                             <input:LabeledTextBox Label="{i18n:Translate {x:Static i18n:UiKeys.NameLabel}}"
-                                                  Error="{Binding ContactNameValidationMessage}">
-                                <input:LabeledTextBox.Editor>
-                                    <TextBox Text="{Binding ContactName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                             LostFocus="OnContactNameLostFocus" />
-                                </input:LabeledTextBox.Editor>
-                            </input:LabeledTextBox>
+                                                  Tooltip="{Binding ContactNameValidationMessage}"
+                                                  State="{Binding $self.Tooltip, Converter={x:Static input:LabeledTextBox.ErrorStateFromTooltip}}"
+                                                  Text="{Binding ContactName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                  LostFocus="OnContactNameLostFocus" />
                             <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactDisplayName}, Namespace={x:Static loans:LoansKeys.Namespace}}"
                                                   Text="{Binding ContactDisplayName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
@@ -76,24 +74,18 @@
                                                   Text="{Binding ContactWebPage, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                             <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactMessenger}, Namespace={x:Static loans:LoansKeys.Namespace}}"
                                                   Text="{Binding ContactMessenger, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                            <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactAddress}, Namespace={x:Static loans:LoansKeys.Namespace}}">
-                                <input:LabeledTextBox.Editor>
-                                    <TextBox Text="{Binding ContactAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                             AcceptsReturn="True" TextWrapping="Wrap" />
-                                </input:LabeledTextBox.Editor>
-                            </input:LabeledTextBox>
+                            <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactAddress}, Namespace={x:Static loans:LoansKeys.Namespace}}"
+                                                  Text="{Binding ContactAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                  AcceptsReturn="True" TextWrapping="Wrap" />
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                                 <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactCompany}, Namespace={x:Static loans:LoansKeys.Namespace}}"
                                                       Text="{Binding ContactCompany, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                 <input:LabeledTextBox Grid.Column="1" Label="{i18n:Translate {x:Static loans:LoansKeys.ContactPosition}, Namespace={x:Static loans:LoansKeys.Namespace}}"
                                                       Text="{Binding ContactPosition, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                             </Grid>
-                            <input:LabeledTextBox Label="{i18n:Translate {x:Static i18n:UiKeys.CommentsLabel}}">
-                                <input:LabeledTextBox.Editor>
-                                    <TextBox Text="{Binding ContactComments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                             AcceptsReturn="True" TextWrapping="Wrap" />
-                                </input:LabeledTextBox.Editor>
-                            </input:LabeledTextBox>
+                            <input:LabeledTextBox Label="{i18n:Translate {x:Static i18n:UiKeys.CommentsLabel}}"
+                                                  Text="{Binding ContactComments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                  AcceptsReturn="True" TextWrapping="Wrap" />
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>

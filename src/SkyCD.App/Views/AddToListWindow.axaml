@@ -183,12 +183,13 @@
                                 IsVisible="{Binding IsNameEntryVisible}"
                                 Margin="{DynamicResource SkyGapBottomSm}"
                                 Spacing="{DynamicResource SkySpaceSm}">
-                        <input:LabeledTextBox Label="{i18n:Translate {x:Static i18n:UiKeys.SelectMediaName}}" Error="{Binding MediaNameValidationMessage}">
-                            <input:LabeledTextBox.Editor>
+                        <input:LabeledInput Label="{i18n:Translate {x:Static i18n:UiKeys.SelectMediaName}}" Tooltip="{Binding MediaNameValidationMessage}"
+                                              State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
+                            <input:LabeledInput.Editor>
                                 <TextBox Name="MediaNameTextBox" Classes="source-field" Text="{Binding MediaName}"
                                          Tag="MediaName" LostFocus="OnValidationFieldLostFocus" />
-                            </input:LabeledTextBox.Editor>
-                        </input:LabeledTextBox>
+                            </input:LabeledInput.Editor>
+                        </input:LabeledInput>
                         <StackPanel IsVisible="{Binding IsLocationPickerVisible}" Spacing="{DynamicResource SkySpaceXxs}">
                             <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.PhysicalLocation}}" />
                             <ProgressBar IsVisible="{Binding IsLoadingLocations}"
@@ -272,19 +273,20 @@
                         </StackPanel>
 
                         <StackPanel Grid.Row="1" IsVisible="{Binding IsSourceFolder}" Spacing="{DynamicResource SkySpaceSm}" VerticalAlignment="Top">
-                            <input:LabeledTextBox Label="{i18n:Translate {x:Static i18n:UiKeys.SelectFolder}}" Error="{Binding FolderPathValidationMessage}">
-                                <input:LabeledTextBox.Editor>
+                            <input:LabeledInput Label="{i18n:Translate {x:Static i18n:UiKeys.SelectFolder}}" Tooltip="{Binding FolderPathValidationMessage}"
+                                                  State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
+                                <input:LabeledInput.Editor>
                                     <TextBox Name="FolderPathTextBox" Classes="source-field" Text="{Binding SourceValue}"
                                              Tag="FolderPath" LostFocus="OnValidationFieldLostFocus" />
-                                </input:LabeledTextBox.Editor>
-                                <input:LabeledTextBox.Action>
+                                </input:LabeledInput.Editor>
+                                <input:LabeledInput.Action>
                                     <Button Name="BrowseFolderButton"
                                              Classes="icon-action source-field"
                                              Content="..."
                                              AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.BrowseFolder}}"
                                              Click="OnBrowseFolderClicked" />
-                                </input:LabeledTextBox.Action>
-                            </input:LabeledTextBox>
+                                </input:LabeledInput.Action>
+                            </input:LabeledInput>
                         </StackPanel>
 
                         <StackPanel Grid.Row="1" IsVisible="{Binding IsInternetSourceSection}" Spacing="{DynamicResource SkySpaceSm}" VerticalAlignment="Top">
@@ -467,13 +469,14 @@
                         </StackPanel>
 
                         <StackPanel Grid.Row="1" IsVisible="{Binding IsSourceCapture}" Spacing="{DynamicResource SkySpaceSm}" VerticalAlignment="Top">
-                            <input:LabeledTextBox Label="{i18n:Translate {x:Static i18n:UiKeys.CaptureLabel}}" Error="{Binding CaptureNameValidationMessage}">
-                                <input:LabeledTextBox.Editor>
+                            <input:LabeledInput Label="{i18n:Translate {x:Static i18n:UiKeys.CaptureLabel}}" Tooltip="{Binding CaptureNameValidationMessage}"
+                                                  State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
+                                <input:LabeledInput.Editor>
                                     <TextBox Classes="source-field"
                                              Text="{Binding CaptureLabel}"
                                              Tag="CaptureName" LostFocus="OnValidationFieldLostFocus" />
-                                </input:LabeledTextBox.Editor>
-                            </input:LabeledTextBox>
+                                </input:LabeledInput.Editor>
+                            </input:LabeledInput>
 
                             <StackPanel IsVisible="{Binding IsCaptureProviderPickerVisible}" Spacing="{DynamicResource SkySpaceXxs}">
                                 <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.CapturePlugin}}" />
@@ -547,23 +550,25 @@
                                 </Grid>
                             </StackPanel>
 
-                            <input:LabeledTextBox Label="{Binding CaptureLocationLabel}" Error="{Binding CaptureLocationValidationMessage}" IsVisible="{Binding ShowCaptureFilePicker}">
-                                <input:LabeledTextBox.Editor>
+                            <input:LabeledInput Label="{Binding CaptureLocationLabel}" Tooltip="{Binding CaptureLocationValidationMessage}"
+                                                  State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}" IsVisible="{Binding ShowCaptureFilePicker}">
+                                <input:LabeledInput.Editor>
                                     <TextBox Classes="source-field"
                                              Text="{Binding CaptureLocation}"
                                              Tag="CaptureLocation" LostFocus="OnValidationFieldLostFocus" />
-                                </input:LabeledTextBox.Editor>
-                                <input:LabeledTextBox.Action>
+                                </input:LabeledInput.Editor>
+                                <input:LabeledInput.Action>
                                     <Button Classes="icon-action source-field"
                                              Content="..."
                                              AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Browse}}"
                                              Click="OnBrowseCaptureSourceClicked" />
-                                </input:LabeledTextBox.Action>
-                            </input:LabeledTextBox>
+                                </input:LabeledInput.Action>
+                            </input:LabeledInput>
 
                             <StackPanel IsVisible="{Binding ShowCaptureLocationField}" Spacing="{DynamicResource SkySpaceXxs}">
-                                <input:LabeledTextBox Label="{Binding CaptureLocationLabel}" Error="{Binding CaptureLocationValidationMessage}">
-                                    <input:LabeledTextBox.Editor>
+                                <input:LabeledInput Label="{Binding CaptureLocationLabel}" Tooltip="{Binding CaptureLocationValidationMessage}"
+                                                      State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
+                                    <input:LabeledInput.Editor>
                                         <AutoCompleteBox x:Name="CaptureUrlInput" Classes="source-field capture-url"
                                                          Text="{Binding CaptureLocation, Mode=TwoWay}"
                                                          ItemsSource="{Binding CaptureUrlExamples}"
@@ -580,8 +585,8 @@
                                                 </DataTemplate>
                                             </AutoCompleteBox.ItemTemplate>
                                         </AutoCompleteBox>
-                                    </input:LabeledTextBox.Editor>
-                                    <input:LabeledTextBox.Action>
+                                    </input:LabeledInput.Editor>
+                                    <input:LabeledInput.Action>
                                         <Button Classes="icon-action source-field"
                                                 IsVisible="{Binding HasCaptureUrlExamples}"
                                                 Click="OnShowCaptureUrlsClicked"
@@ -589,8 +594,8 @@
                                             <PathIcon Data="M 0,0 L 4,4 L 8,0 Z"
                                                       Width="{DynamicResource SkySpaceSm}" Height="{DynamicResource SkySpaceXs}" />
                                         </Button>
-                                    </input:LabeledTextBox.Action>
-                                </input:LabeledTextBox>
+                                    </input:LabeledInput.Action>
+                                </input:LabeledInput>
                                 <TextBlock Classes="caption"
                                            Text="{Binding CaptureUrlDirectoryAttribution}"
                                            IsVisible="{Binding CaptureUrlDirectoryAttribution, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />
@@ -598,19 +603,20 @@
 
 
                             <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                                <input:LabeledTextBox Label="{i18n:Translate {x:Static i18n:UiKeys.CaptureDestination}}" Error="{Binding CaptureDestinationValidationMessage}">
-                                    <input:LabeledTextBox.Editor>
+                                <input:LabeledInput Label="{i18n:Translate {x:Static i18n:UiKeys.CaptureDestination}}" Tooltip="{Binding CaptureDestinationValidationMessage}"
+                                                      State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
+                                    <input:LabeledInput.Editor>
                                         <TextBox Classes="source-field"
                                                  Text="{Binding CaptureDestination}"
                                                  Tag="CaptureDestination" LostFocus="OnValidationFieldLostFocus" />
-                                    </input:LabeledTextBox.Editor>
-                                    <input:LabeledTextBox.Action>
+                                    </input:LabeledInput.Editor>
+                                    <input:LabeledInput.Action>
                                         <Button Classes="icon-action source-field"
                                                  Content="..."
                                                  AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.BrowseFolder}}"
                                                  Click="OnBrowseCaptureDestinationClicked" />
-                                    </input:LabeledTextBox.Action>
-                                </input:LabeledTextBox>
+                                    </input:LabeledInput.Action>
+                                </input:LabeledInput>
                                 <TextBlock Classes="caption"
                                            Text="{i18n:Translate {x:Static i18n:UiKeys.CaptureDestinationHint}}"
                                            TextWrapping="Wrap" />

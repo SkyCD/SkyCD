@@ -20,11 +20,8 @@
     <Grid RowDefinitions="*,Auto" Margin="{DynamicResource SkyInsetLg}" RowSpacing="{DynamicResource SkySpaceSm}">
         <ScrollViewer>
             <StackPanel Spacing="{DynamicResource SkySpaceSm}">
-                <input:LabeledTextBox x:Name="NameField" Label="{i18n:Translate {x:Static models:LocationsKeys.LocationName}, Namespace={x:Static models:LocationsKeys.Namespace}}">
-                    <input:LabeledTextBox.Editor>
-                        <TextBox x:Name="NameInput" LostFocus="OnNameLostFocus" />
-                    </input:LabeledTextBox.Editor>
-                </input:LabeledTextBox>
+                <input:LabeledTextBox Label="{i18n:Translate {x:Static models:LocationsKeys.LocationName}, Namespace={x:Static models:LocationsKeys.Namespace}}"
+                                      x:Name="NameInput" LostFocus="OnNameLostFocus" />
                 <CheckBox x:Name="GeographicInput" Content="{i18n:Translate {x:Static models:LocationsKeys.Geographic}, Namespace={x:Static models:LocationsKeys.Namespace}}" />
                 <Grid x:Name="GeographicFields" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"
                       ColumnSpacing="{DynamicResource SkySpaceLg}" RowSpacing="{DynamicResource SkySpaceXs}">
@@ -44,40 +41,22 @@
                                 </DataTemplate>
                             </ComboBox.ItemTemplate>
                         </ComboBox>
-                        <input:LabeledTextBox Label="{i18n:Translate {x:Static models:LocationsKeys.City}, Namespace={x:Static models:LocationsKeys.Namespace}}">
-                            <input:LabeledTextBox.Editor>
-                                <TextBox x:Name="CityInput" />
-                            </input:LabeledTextBox.Editor>
-                        </input:LabeledTextBox>
-                        <input:LabeledTextBox x:Name="AddressField" Label="{i18n:Translate {x:Static models:LocationsKeys.Address}, Namespace={x:Static models:LocationsKeys.Namespace}}">
-                            <input:LabeledTextBox.Editor>
-                                <TextBox x:Name="AddressInput" />
-                            </input:LabeledTextBox.Editor>
-                        </input:LabeledTextBox>
+                        <input:LabeledTextBox Label="{i18n:Translate {x:Static models:LocationsKeys.City}, Namespace={x:Static models:LocationsKeys.Namespace}}"
+                                              x:Name="CityInput" />
+                        <input:LabeledTextBox Label="{i18n:Translate {x:Static models:LocationsKeys.Address}, Namespace={x:Static models:LocationsKeys.Namespace}}"
+                                              x:Name="AddressInput" />
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                            <input:LabeledTextBox Label="{i18n:Translate {x:Static models:LocationsKeys.Floor}, Namespace={x:Static models:LocationsKeys.Namespace}}">
-                                <input:LabeledTextBox.Editor>
-                                    <TextBox x:Name="FloorInput" />
-                                </input:LabeledTextBox.Editor>
-                            </input:LabeledTextBox>
-                            <input:LabeledTextBox Grid.Column="1" Label="{i18n:Translate {x:Static models:LocationsKeys.Unit}, Namespace={x:Static models:LocationsKeys.Namespace}}">
-                                <input:LabeledTextBox.Editor>
-                                    <TextBox x:Name="UnitInput" />
-                                </input:LabeledTextBox.Editor>
-                            </input:LabeledTextBox>
+                            <input:LabeledTextBox Label="{i18n:Translate {x:Static models:LocationsKeys.Floor}, Namespace={x:Static models:LocationsKeys.Namespace}}"
+                                                  x:Name="FloorInput" />
+                            <input:LabeledTextBox Grid.Column="1" Label="{i18n:Translate {x:Static models:LocationsKeys.Unit}, Namespace={x:Static models:LocationsKeys.Namespace}}"
+                                                  x:Name="UnitInput" />
                         </Grid>
                         <Separator Margin="{DynamicResource SkyGapYSm}" />
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                            <input:LabeledTextBox x:Name="LatitudeField" Label="{i18n:Translate {x:Static models:LocationsKeys.Latitude}, Namespace={x:Static models:LocationsKeys.Namespace}}">
-                                <input:LabeledTextBox.Editor>
-                                    <TextBox x:Name="LatitudeInput" LostFocus="OnCoordinateLostFocus" />
-                                </input:LabeledTextBox.Editor>
-                            </input:LabeledTextBox>
-                            <input:LabeledTextBox Grid.Column="1" x:Name="LongitudeField" Label="{i18n:Translate {x:Static models:LocationsKeys.Longitude}, Namespace={x:Static models:LocationsKeys.Namespace}}">
-                                <input:LabeledTextBox.Editor>
-                                    <TextBox x:Name="LongitudeInput" LostFocus="OnCoordinateLostFocus" />
-                                </input:LabeledTextBox.Editor>
-                            </input:LabeledTextBox>
+                            <input:LabeledTextBox Label="{i18n:Translate {x:Static models:LocationsKeys.Latitude}, Namespace={x:Static models:LocationsKeys.Namespace}}"
+                                                  x:Name="LatitudeInput" LostFocus="OnCoordinateLostFocus" />
+                            <input:LabeledTextBox Grid.Column="1" Label="{i18n:Translate {x:Static models:LocationsKeys.Longitude}, Namespace={x:Static models:LocationsKeys.Namespace}}"
+                                                  x:Name="LongitudeInput" LostFocus="OnCoordinateLostFocus" />
                         </Grid>
                     </StackPanel>
                     <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="{DynamicResource SkySpaceXs}"
