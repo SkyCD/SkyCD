@@ -24,7 +24,8 @@ namespace SkyCD.Plugin.Feature.GenDesc;
 /// enabled only for one selected local file; facts come from the host's catalog entry and metadata cache. The
 /// template editors live in the Options dialog as two pages, one per output kind.
 /// </summary>
-public sealed class GenDescPlugin : IMenuPluginCapability, IDescriptionEntryFactsConsumer, IHostDialogConsumer,
+public sealed class GenDescPlugin(IHostDialogApi? dialogApi = null) :
+    IMenuPluginCapability, IDescriptionEntryFactsConsumer,
     ILocalizationPluginCapability, ITranslationConsumer, ITranslationRegistryConsumer
 {
     private const string NfoCommandId = "skycd.gendesc.nfo";
@@ -32,7 +33,6 @@ public sealed class GenDescPlugin : IMenuPluginCapability, IDescriptionEntryFact
     private const string FileMenuLocation = "File";
 
     private IDescriptionEntryFactsApi? entryFacts;
-    private IHostDialogApi? dialogApi;
     private static readonly EmbeddedTranslationCatalog Catalogs =
         new(typeof(GenDescPlugin).Assembly, "SkyCD.Plugin.Feature.GenDesc.Translations.");
 
@@ -46,10 +46,6 @@ public sealed class GenDescPlugin : IMenuPluginCapability, IDescriptionEntryFact
     /// <inheritdoc />
     public void InitializeDescriptionEntryFacts(IDescriptionEntryFactsApi entryFacts) =>
         this.entryFacts = entryFacts ?? throw new ArgumentNullException(nameof(entryFacts));
-
-    /// <inheritdoc />
-    public void InitializeDialogApi(IHostDialogApi dialogApi) =>
-        this.dialogApi = dialogApi ?? throw new ArgumentNullException(nameof(dialogApi));
 
     /// <inheritdoc />
     public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>

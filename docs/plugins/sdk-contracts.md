@@ -303,7 +303,10 @@ verifies the ICO and its sizes.
   has an icon before the package is installed; see [marketplace-catalog.md](marketplace-catalog.md).
 
 ## Runtime Discovery
-- Runtime scans assemblies for concrete capability classes with public parameterless constructors.
+- Runtime scans assemblies for concrete capability classes with public parameterless constructors
+  or public constructors taking a single `IHostDialogApi?` parameter. Use the constructor to receive
+  the dialog service and handle `null` in headless hosts. Desktop hosts still call
+  `IHostDialogConsumer.InitializeDialogApi` for older plugins that implement that interface.
 - Identity and version constraints come from assembly metadata; no manifest is required.
 - Compatibility gate: plugin loads only when `HostVersion >= MinHostVersion`.
 - Capabilities are discovered by implemented interfaces deriving from `IPluginCapability`.

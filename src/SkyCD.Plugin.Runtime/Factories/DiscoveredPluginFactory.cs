@@ -7,6 +7,7 @@ using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Lifecycle;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
@@ -17,6 +18,9 @@ namespace SkyCD.Plugin.Runtime.Factories;
 
 public sealed class DiscoveredPluginFactory
 {
+    /// <summary>The desktop host sets this before discovery. Headless hosts pass null to dialog-aware plugins.</summary>
+    public IHostDialogApi? HostDialogApi { get; set; }
+
     public DiscoveredPlugin BuildFromAssembly(Assembly assembly)
     {
         var metadata = ResolveAssemblyMetadata(assembly)
@@ -156,7 +160,7 @@ public sealed class DiscoveredPluginFactory
         return string.IsNullOrWhiteSpace(candidate) ? null : candidate.ToLowerInvariant();
     }
 
-    private static IReadOnlyList<IPluginCapability> DiscoverCapabilitiesFromAssembly(Assembly assembly)
+    private IReadOnlyList<IPluginCapability> DiscoverCapabilitiesFromAssembly(Assembly assembly)
     {
         Type[] types;
         try
@@ -171,13 +175,18 @@ public sealed class DiscoveredPluginFactory
 
         return types
             .Where(type => !type.IsAbstract && typeof(IPluginCapability).IsAssignableFrom(type))
-            .Where(type => type.GetConstructor(Type.EmptyTypes) is not null)
             .OrderBy(type => type.FullName, StringComparer.Ordinal)
             .Select(type =>
             {
                 try
                 {
-                    return Activator.CreateInstance(type) as IPluginCapability;
+                    var dialogConstructor = type.GetConstructor([typeof(IHostDialogApi)]);
+                    if (dialogConstructor is not null)
+                    {
+                        return dialogConstructor.Invoke([HostDialogApi]) as IPluginCapability;
+                    }
+
+                    return type.GetConstructor(Type.EmptyTypes)?.Invoke(null) as IPluginCapability;
                 }
                 catch
                 {

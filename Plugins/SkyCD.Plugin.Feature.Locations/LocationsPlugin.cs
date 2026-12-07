@@ -22,15 +22,14 @@ namespace SkyCD.Plugin.Feature.Locations;
 /// the host keeps storage and inheritance resolution internal behind <see cref="ILocationApi"/>. Management
 /// lives in the host's Options dialog as a contributed page rather than a floating window.
 /// </summary>
-public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, ICatalogFeaturePluginCapability,
-    IPluginConfigurationCapability, ILocalizationPluginCapability, IHostDialogConsumer,
-    ITranslationRegistryConsumer
+public sealed class LocationsPlugin(IHostDialogApi? dialogApi = null) :
+    IPluginCapability, ILocationApiConsumer, ICatalogFeaturePluginCapability,
+    IPluginConfigurationCapability, ILocalizationPluginCapability, ITranslationRegistryConsumer
 {
     private const string OptionsPageId = "locations";
     private const string ColumnKey = "location";
 
     private ILocationApi? locationApi;
-    private IHostDialogApi? dialogApi;
 
     /// <inheritdoc />
     public event EventHandler? DataChanged;
@@ -47,10 +46,6 @@ public sealed class LocationsPlugin : IPluginCapability, ILocationApiConsumer, I
         locationApi = api;
         api.Changed += OnLocationsChanged;
     }
-
-    /// <inheritdoc />
-    public void InitializeDialogApi(IHostDialogApi api) =>
-        dialogApi = api ?? throw new ArgumentNullException(nameof(api));
 
     /// <inheritdoc />
     public IReadOnlyList<PluginConfigurationDescriptor> Configurations =>

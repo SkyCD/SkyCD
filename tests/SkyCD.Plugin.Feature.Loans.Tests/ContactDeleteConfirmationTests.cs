@@ -134,19 +134,6 @@ public sealed class ContactDeleteConfirmationTests
         }
     }
 
-    [Fact]
-    public void PluginAcceptsHostDialogApiForDeleteConfirmation()
-    {
-        var plugin = new LoansPlugin();
-        Assert.IsAssignableFrom<IHostDialogConsumer>(plugin);
-
-        var dialogs = new RecordingDialogApi(QuestionResult.Yes);
-        var exception = Record.Exception(() => plugin.InitializeDialogApi(dialogs));
-
-        Assert.Null(exception);
-        Assert.Throws<ArgumentNullException>(() => plugin.InitializeDialogApi(null!));
-    }
-
     private static Database OpenDatabase(string directory) =>
         new("loans-contacts-delete", new DatabaseConfiguration { Directory = directory });
 

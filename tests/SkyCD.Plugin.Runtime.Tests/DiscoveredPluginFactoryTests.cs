@@ -1,6 +1,10 @@
 using System;
+using System.Linq;
 using System.Reflection;
+using System.Threading.Tasks;
 using SkyCD.Plugin.Runtime.Factories;
+using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.Capabilities.Ui;
 using Xunit;
 
 namespace SkyCD.Plugin.Runtime.Tests;
@@ -48,5 +52,29 @@ public sealed class DiscoveredPluginFactoryTests
         Assert.Equal("Runtime Test Plugin", plugin.Name);
         Assert.NotEqual(Assembly.GetExecutingAssembly().GetName().Name, plugin.Name);
         Assert.False(string.IsNullOrWhiteSpace(plugin.Description));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void BuildFromAssembly_UsesDialogConstructorInDesktopAndHeadlessHosts(bool desktop)
+    {
+        IHostDialogApi? dialogs = desktop ? new TestDialogApi() : null;
+        var factory = new DiscoveredPluginFactory { HostDialogApi = dialogs };
+
+        var plugin = factory.BuildFromAssembly(Assembly.GetExecutingAssembly());
+
+        var capability = Assert.Single(plugin.Capabilities.OfType<DialogCapability>());
+        Assert.Same(dialogs, capability.Dialogs);
+    }
+
+    private sealed class TestDialogApi : IHostDialogApi
+    {
+        public Task ShowAsync(HostWindowRequest request) => Task.CompletedTask;
+    }
+
+    public sealed class DialogCapability(IHostDialogApi? dialogs) : IPluginCapability
+    {
+        public IHostDialogApi? Dialogs { get; } = dialogs;
     }
 }

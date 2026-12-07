@@ -466,9 +466,8 @@ public sealed class LocationsPluginTests
     {
         using var stack = new Stack();
         var garage = stack.Api.CreateLocation("Garage");
-        var plugin = stack.CreatePlugin();
         var dialogs = new RecordingDialogApi(QuestionResult.Yes);
-        plugin.InitializeDialogApi(dialogs);
+        var plugin = stack.CreatePlugin(dialogs);
         using var page = await plugin.CreatePageAsync(new PluginConfigurationRequest
         {
             ConfigurationId = "locations"
@@ -601,9 +600,9 @@ public sealed class LocationsPluginTests
 
         public LocationApiAdapter Api { get; }
 
-        public LocationsPlugin CreatePlugin()
+        public LocationsPlugin CreatePlugin(IHostDialogApi? dialogs = null)
         {
-            var plugin = new LocationsPlugin();
+            var plugin = new LocationsPlugin(dialogs);
             plugin.InitializeLocationApi(Api);
             return plugin;
         }
