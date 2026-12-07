@@ -55,6 +55,7 @@ using SkyCD.Plugin.InternetSource.WebDav;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.UI.Localization;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.App;
 
@@ -220,6 +221,7 @@ public partial class App : Avalonia.Application
         var options = appOptionsRepository.GetOrCreateAppOptions();
         var pluginPath = options.PluginPath;
         var pluginManager = ServiceProvider.Resolve<PluginManager>();
+        ServiceProvider.RegisterInstance<IPluginIconResolver>(IconArtworkResolver.Shared);
         pluginManager.RegisterBundledAssembly(typeof(FtpInternetSource).Assembly);
         pluginManager.RegisterBundledAssembly(typeof(SmbInternetSource).Assembly);
         pluginManager.RegisterBundledAssembly(typeof(WebDavInternetSource).Assembly);

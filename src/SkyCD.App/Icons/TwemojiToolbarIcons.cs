@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using Avalonia.Media;
 using IconifyBundle;
@@ -48,8 +47,6 @@ internal static class TwemojiToolbarIcons
             [ToolbarIconKeys.SaveSearchAsCollection] = ("bookmark-tabs", () => Twemoji.BookmarkTabs)
         };
 
-    private static readonly ConcurrentDictionary<string, DrawingImage> Images = new(StringComparer.Ordinal);
-
     /// <summary>
     /// Seam for tests: return the colored image for a key, or null to take the monochrome fallback branch.
     /// </summary>
@@ -69,18 +66,8 @@ internal static class TwemojiToolbarIcons
             return loader(key);
         }
 
-        if (Images.TryGetValue(key, out var cached))
-        {
-            return cached;
-        }
-
-        if (!Artwork.TryGetValue(key, out var entry))
-        {
-            return null;
-        }
-
-        var image = IconifyArtwork.Create(entry.Icon());
-        Images[key] = image;
-        return image;
+        return Artwork.TryGetValue(key, out var entry)
+            ? IconArtworkResolver.GetTwemoji(entry.Name, entry.Icon)
+            : null;
     }
 }

@@ -14,6 +14,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Icons;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.SDK.Services;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -203,6 +204,30 @@ public sealed class IconResolutionIntegrationTests : IDisposable
             Assert.True(image.Size.Height > 0);
             Assert.Same(image, CatalogIconConverter.Resolve(key));
         }
+    }
+
+    [Fact]
+    public void IconArtworkResolver_SharesTwemojiImagesWithToolbarAndLanguagePicker()
+    {
+        var folder = Assert.IsType<Avalonia.Media.DrawingImage>(
+            IconArtworkResolver.Shared.ResolveEmoji("📂"));
+        Assert.Same(folder, TwemojiToolbarIcons.Load(ToolbarIconKeys.OpenCatalog));
+
+        var globe = Assert.IsType<Avalonia.Media.DrawingImage>(
+            IconArtworkResolver.Shared.ResolveEmoji("🌐"));
+        Assert.Same(globe, TwemojiFlagArtwork.Paint(null));
+        Assert.Same(globe, IconArtworkResolver.Shared.ResolveEmoji("🌐"));
+    }
+
+    [Fact]
+    public void IconArtworkResolver_ReusesDecodedPluginArtworkForTheSameReference()
+    {
+        var bytes = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+
+        var bitmap = Assert.IsType<Bitmap>(IconArtworkResolver.Shared.ResolveImage(bytes));
+
+        Assert.Same(bitmap, IconArtworkResolver.Shared.ResolveImage(bytes));
+        Assert.Throws<PluginIconResolutionException>(() => IconArtworkResolver.Shared.ResolveImage([1]));
     }
 
     [Fact]

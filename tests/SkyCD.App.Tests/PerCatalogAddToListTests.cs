@@ -11,6 +11,7 @@ using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Accounts;
 using SkyCD.UI.Localization;
 using Xunit;
+using Avalonia.Media;
 
 namespace SkyCD.App.Tests;
 
@@ -119,8 +120,27 @@ public class PerCatalogAddToListTests
             });
     }
 
+    [Fact]
+    public async Task InternetSourcePickerUsesAnIconPerAccountType()
+    {
+        var firstIcon = new DrawingImage();
+        var secondIcon = new DrawingImage();
+        var first = new FakeAccountSession(ConnectedStatus() with { ProviderId = "first", DisplayName = "First type" }) { Icon = firstIcon };
+        var second = new FakeAccountSession(ConnectedStatus() with { ProviderId = "second", DisplayName = "Second type" }) { Icon = secondIcon };
+        using var vm = new AddToListDialogViewModel(accountSessions: [first, second]);
+
+        await vm.RefreshAvailableConnectorsAsync();
+
+        var firstSource = Assert.Single(vm.InternetSources, source => source.Connector?.Session == first);
+        var secondSource = Assert.Single(vm.InternetSources, source => source.Connector?.Session == second);
+        Assert.Same(firstIcon, firstSource.SourceIcon);
+        Assert.Same(secondIcon, secondSource.SourceIcon);
+    }
+
     private sealed class FakeAccountSession(AccountSessionStatus status) : IAccountSession
     {
+        public object Icon { get; init; } = new DrawingImage();
+
         public Task<AccountConnectionResult> ConnectAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(new AccountConnectionResult { Success = true, AccountId = status.AccountId });
 

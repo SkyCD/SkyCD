@@ -122,7 +122,7 @@ public sealed class CatalogIconConverter : IValueConverter
             ? CatalogDocument.CaptureFolderArtwork
             : CatalogDocumentTypeExtensions.ResolveIconArtwork(key);
 
-        return icon is { } artwork ? IconifyArtwork.Create(artwork) : null;
+        return icon is { } artwork ? IconArtworkResolver.Create(artwork) : null;
     }
 
     private static IImage? ResolveFileFallback(string key, int pixelSize)

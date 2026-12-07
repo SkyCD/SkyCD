@@ -6,6 +6,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.App.Connectivity;
 using SkyCD.Plugin.Host.Media;
+using SkyCD.Plugin.InternetSource.Ftp;
+using SkyCD.Plugin.InternetSource.Smb;
+using SkyCD.Plugin.InternetSource.WebDav;
+using SkyCD.Plugin.Runtime.Factories;
+using SkyCD.SDK.Services;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Media;
@@ -13,11 +18,27 @@ using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.TestSupport;
 using Xunit;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using Avalonia.Media;
 
 namespace SkyCD.App.Tests;
 
 public sealed class RemoteCatalogProviderTests
 {
+    [Theory]
+    [InlineData(typeof(FtpInternetSource), "SkyCD.Plugin.InternetSource.Ftp", "ftp", "ftps", "sftp")]
+    [InlineData(typeof(SmbInternetSource), "SkyCD.Plugin.InternetSource.Smb", "smb")]
+    [InlineData(typeof(WebDavInternetSource), "SkyCD.Plugin.InternetSource.WebDav", "webdav", "webdavs")]
+    public void DiscoverySuppliesTheHeadlessResolverToTheRequiredConstructor(
+        Type sourceType, string pluginId, params string[] schemes)
+    {
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(sourceType.Assembly);
+        var provider = Assert.Single(plugin.Capabilities.OfType<IRemoteCatalogConnectorProvider>());
+
+        Assert.Equal(pluginId, plugin.Id);
+        Assert.Equal(schemes, provider.Connectors.Select(connector => connector.Scheme));
+        Assert.Throws<PluginIconResolutionException>(() => provider.Connectors[0].Icon);
+    }
+
     [Fact]
     public void RegistryUsesOnlyEnabledTransportPlugins()
     {
@@ -186,6 +207,8 @@ public sealed class RemoteCatalogProviderTests
 
     private sealed class TestProvider(string scheme = "test") : IRemoteCatalogConnector, IRemoteCatalogSession
     {
+        public object Icon { get; } = new DrawingImage();
+
         public string Scheme => scheme;
         public int DefaultPort => 4321;
         public RemoteTlsMode DefaultTlsMode => RemoteTlsMode.Off;

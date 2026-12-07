@@ -1,9 +1,11 @@
+using System.Resources;
 using System.Security.Cryptography;
 using System.Text;
 using SkyCD.Core.OAuth;
 using SkyCD.Plugin.InternetSource.Magix.Exceptions;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.InternetSource.Magix.Sources;
+using SkyCD.SDK.Services;
 using SkyCD.SDK.Capabilities.Accounts;
 
 namespace SkyCD.Plugin.InternetSource.Magix;
@@ -13,6 +15,31 @@ public sealed class MagixAccountSession : IAccountSession
     private static readonly SemaphoreSlim Gate = new(1);
     private static readonly Lazy<MagixSnapshotStore> Snapshot = new(static () => new MagixSnapshotStore());
     private const string Provider = "magix";
+
+    private static readonly Lazy<byte[]> AccountIcon = new(() =>
+    {
+        const string resourceName = "SkyCD.Plugin.Icon.ico";
+        using var stream = typeof(MagixAccountSession).Assembly.GetManifestResourceStream(resourceName)
+            ?? throw new MissingManifestResourceException(resourceName);
+        using var buffer = new MemoryStream();
+        stream.CopyTo(buffer);
+        return buffer.ToArray();
+    });
+
+    private readonly Func<byte[], object> resolveImage;
+
+    public MagixAccountSession() : this(static _ => throw new PluginIconResolutionException("MAGIX"))
+    {
+    }
+
+    public MagixAccountSession(IPluginIconResolver iconResolver)
+        : this((iconResolver ?? throw new ArgumentNullException(nameof(iconResolver))).ResolveImage)
+    {
+    }
+
+    private MagixAccountSession(Func<byte[], object> resolveImage) => this.resolveImage = resolveImage;
+
+    public object Icon => resolveImage(AccountIcon.Value);
 
     public async Task<AccountConnectionResult> ConnectAsync(CancellationToken cancellationToken = default)
     {

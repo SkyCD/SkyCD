@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -24,15 +23,13 @@ internal static class TwemojiFlagArtwork
     private const string IconDataResource = "IconifyBundle.icondata";
     private const string PackPrefix = "twemoji";
 
-    private static readonly Lazy<DrawingImage> Globe = new(() => IconifyArtwork.Create(Twemoji.GlobeWithMeridians));
     private static readonly Lazy<IReadOnlyDictionary<string, Icon>> Flags = new(LoadFlags);
-    private static readonly ConcurrentDictionary<string, DrawingImage> Painted = new(StringComparer.Ordinal);
 
     /// <summary>The flag a flag emoji paints, or the globe when it names no country of the set.</summary>
     public static DrawingImage Paint(string? flag) =>
         ResolveIcon(flag) is { } icon
-            ? Painted.GetOrAdd(icon.Name, _ => IconifyArtwork.Create(icon))
-            : Globe.Value;
+            ? IconArtworkResolver.Create(icon)
+            : IconArtworkResolver.GetTwemoji("globe-with-meridians", static () => Twemoji.GlobeWithMeridians);
 
     /// <summary>The flag artwork a flag emoji names, or null when the set carries no such country.</summary>
     internal static Icon? ResolveIcon(string? flag) =>
