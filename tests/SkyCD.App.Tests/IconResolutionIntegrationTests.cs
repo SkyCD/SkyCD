@@ -251,7 +251,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     public void DesktopResolverSharesTheEmbeddedIconAcrossTypesInTheSameAssembly()
     {
         IPluginIconResolver resolver = IconArtworkResolver.Shared;
-        var image = Assert.IsType<Bitmap>(new MagixAccountSession(resolver).Icon);
+        var image = Assert.IsType<Bitmap>(new MagixAccountSession(resolver, new SkyCD.App.Connectivity.NetworkAvailability(true)).Icon);
         Assert.Same(image, resolver.ResolvePluginIcon<MagixSnapshotStore>());
         Assert.Throws<PluginIconResolutionException>(() => resolver.ResolvePluginIcon<MagixPluginDiscoveryTests>());
     }

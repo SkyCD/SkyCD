@@ -72,7 +72,24 @@ public partial class MainWindowViewModel
         RefreshFeatureContextMenus();
     }
 
-    [RelayCommand]
+    private bool isInternetSourceNetworkOnline = true;
+
+    public void SetInternetSourceNetworkOnline(bool isOnline)
+    {
+        if (isInternetSourceNetworkOnline == isOnline)
+        {
+            return;
+        }
+
+        isInternetSourceNetworkOnline = isOnline;
+        RefreshInternetSourceCommand.NotifyCanExecuteChanged();
+    }
+
+    private bool CanRefreshInternetSource(string? id) =>
+        isInternetSourceNetworkOnline || id is null || GetInternetSource(id) is not { } folder ||
+        !Equals(folder.Properties.GetValueOrDefault(CatalogAccountReader.ProviderKey), "magix");
+
+    [RelayCommand(CanExecute = nameof(CanRefreshInternetSource))]
     private void RefreshInternetSource(string id) => InternetSourceRefreshRequested?.Invoke(id);
 
     private IEnumerable<MainMenuItemViewModel> BuildInternetSourceMenu(string? id)

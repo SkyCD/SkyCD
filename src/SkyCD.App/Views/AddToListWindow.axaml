@@ -357,7 +357,7 @@
                                         <DataTemplate x:DataType="vm:AccountConnectorItemViewModel">
                                             <Border Padding="{DynamicResource SkyRowPadding}">
                                                 <Grid ColumnDefinitions="*,Auto"
-                                                      RowDefinitions="Auto,Auto,Auto,Auto"
+                                                      RowDefinitions="Auto,Auto,Auto,Auto,Auto"
                                                       ColumnSpacing="{DynamicResource SkySpaceSm}"
                                                       RowSpacing="{DynamicResource SkySpaceXxs}">
                                                     <TextBlock Text="{Binding ProviderName}"
@@ -372,7 +372,7 @@
                                                                 Orientation="Horizontal"
                                                                 Spacing="{DynamicResource SkySpaceXs}"
                                                                 VerticalAlignment="Center">
-                                                        <Button Content="{i18n:Translate {x:Static i18n:UiKeys.AccountConnect}}"
+                                                        <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.AccountConnect}}"
                                                                 IsVisible="{Binding ShowConnect}"
                                                                 Command="{Binding ConnectCommand}"
                                                                 ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AccountConnect}}" />
@@ -411,6 +411,11 @@
                                                                    Text="{i18n:Translate {x:Static i18n:UiKeys.AccountWorking}}" />
                                                     </StackPanel>
                                                     <TextBlock Grid.Row="3"
+                                                               Grid.ColumnSpan="2"
+                                                               IsVisible="{Binding ShowOfflineSignInHint}"
+                                                               Text="{i18n:Translate {x:Static i18n:UiKeys.AccountOfflineSignInHint}}"
+                                                               TextWrapping="Wrap" />
+                                                    <TextBlock Grid.Row="4"
                                                                Grid.ColumnSpan="2"
                                                                IsVisible="{Binding HasError}"
                                                                Foreground="{DynamicResource SkyErrorForeground}"

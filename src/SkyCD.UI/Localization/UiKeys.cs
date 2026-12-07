@@ -479,6 +479,7 @@ public static class UiKeys
     public const string AccountStatusError = "core.message.general.account_status_error";
     public const string AccountUnknownProvider = "core.window.general.account_unknown_provider";
     public const string AccountWorking = "core.window.general.account_working";
+    public const string AccountOfflineSignInHint = "core.window.add_to_list.account_sign_in.offline_hint";
     public const string AccountFinishInBrowser = "core.window.general.account_finish_in_browser";
     public const string AccountOperationTimedOut = "core.window.general.account_operation_timed_out";
     public const string AccountNoConnected = "core.window.general.account_no_connected";

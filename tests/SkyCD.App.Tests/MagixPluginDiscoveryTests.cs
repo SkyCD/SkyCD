@@ -1,6 +1,10 @@
 using Avalonia.Media;
 using System.Linq;
+using System.Threading.Tasks;
+using SkyCD.App.Connectivity;
+using SkyCD.Presentation.ViewModels;
 using SkyCD.Plugin.InternetSource.Magix;
+using SkyCD.Plugin.InternetSource.Magix.Exceptions;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.SDK.Capabilities.Accounts;
 using SkyCD.SDK.Services;
@@ -32,9 +36,29 @@ public sealed class MagixPluginDiscoveryTests
     }
 
     [Fact]
-    public void AccountConstructorRejectsANullInjectedResolver()
+    public async Task DiscoveryInjectsConnectivityAndOfflineStateDisablesSignIn()
     {
-        Assert.Throws<System.ArgumentNullException>(() => new MagixAccountSession(null!));
+        var network = new NetworkAvailability(false);
+        var resolver = new TestIconResolver();
+        var factory = new DiscoveredPluginFactory(() => resolver, networkAvailability: network);
+        var plugin = factory.BuildFromAssembly(typeof(MagixAccountSession).Assembly);
+        var session = Assert.IsType<MagixAccountSession>(Assert.Single(plugin.Capabilities.OfType<IAccountSession>()));
+
+        var result = await session.ConnectAsync();
+        Assert.False(result.Success);
+        Assert.Contains("offline", result.Error);
+        await Assert.ThrowsAsync<MagixOfflineException>(() => session.SyncAsync());
+        await Assert.ThrowsAsync<MagixOfflineException>(() => session.RefreshFolderAsync("account", "unused", default));
+
+        var connector = new AccountConnectorItemViewModel(session) { IsNetworkOnline = network.IsOnline, AllowSignOut = false };
+        await connector.RefreshAsync();
+        Assert.True(connector.ShowOfflineSignInHint);
+        Assert.False(connector.ConnectCommand.CanExecute(null));
+
+        network.SetOnline(true);
+        connector.IsNetworkOnline = network.IsOnline;
+        Assert.False(connector.ShowOfflineSignInHint);
+        Assert.True(connector.ConnectCommand.CanExecute(null));
     }
 
     private sealed class TestIconResolver : IPluginIconResolver
