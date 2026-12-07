@@ -273,13 +273,13 @@ public sealed class CatalogSaveHostApi(
         if (directorySizes > 0)
         {
             losses.Add(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
-                LegacyCatalogLossNames.DirectorySizes, directorySizes, directorySample));
+                FileFormatDataLossFields.LegacyDirectorySizes, directorySizes, directorySample));
         }
 
         if (precisionSizes > 0)
         {
             losses.Add(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
-                LegacyCatalogLossNames.SizePrecision, precisionSizes, precisionSample));
+                FileFormatDataLossFields.SizePrecision, precisionSizes, precisionSample));
         }
 
         return losses;

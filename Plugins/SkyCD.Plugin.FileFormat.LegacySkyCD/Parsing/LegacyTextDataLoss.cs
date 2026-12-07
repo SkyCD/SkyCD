@@ -24,8 +24,8 @@ internal static class LegacyTextDataLoss
             FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Size);
         var items = fieldLosses.ToList();
         AddNameLoss(request, items);
-        AddLoss(request, items, LegacyCatalogLossNames.NetworkKinds, entry => LegacyRowPaths.IsNetworkKind(entry.Kind));
-        AddLoss(request, items, LegacyCatalogLossNames.DirectorySizes,
+        AddLoss(request, items, FileFormatDataLossFields.LegacyNetworkKinds, entry => LegacyRowPaths.IsNetworkKind(entry.Kind));
+        AddLoss(request, items, FileFormatDataLossFields.LegacyDirectorySizes,
             entry => entry.Size > 0 && !WritesSize(entry) &&
                 !(omitCatalogLibraryRoot && LegacyRowPaths.IsCatalogLibraryRoot(
                     entry.Id, entry.ParentId, entry.Name, entry.Kind)));
@@ -60,7 +60,7 @@ internal static class LegacyTextDataLoss
         if (affected > 0)
         {
             items.Add(new FileFormatDataLossItem(
-                FileFormatDataLossCategories.Entries, LegacyCatalogLossNames.SizePrecision, affected, sample));
+                FileFormatDataLossCategories.Entries, FileFormatDataLossFields.SizePrecision, affected, sample));
         }
 
         return new FileFormatDataLossAssessment(items);
@@ -122,7 +122,7 @@ internal static class LegacyTextDataLoss
         if (affected > 0)
         {
             items.Add(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
-                LegacyPathLossNames.ReservedPathSyntax, affected, sample));
+                FileFormatDataLossFields.LegacyReservedPathSyntax, affected, sample));
         }
     }
 

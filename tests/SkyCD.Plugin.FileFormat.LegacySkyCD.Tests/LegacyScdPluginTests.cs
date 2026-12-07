@@ -81,7 +81,7 @@ public class LegacyScdPluginTests
             var format = Assert.IsAssignableFrom<IFileFormatPluginCapability>(plugin);
             var assessment = plugin.AssessDataLoss(new FileFormatDataLossRequest(
                 format.SupportedFormat.FormatId, null, entries, [], "en-US"));
-            var loss = Assert.Single(assessment.Items, item => item.Name == "Size precision");
+            var loss = Assert.Single(assessment.Items, item => item.Name == FileFormatDataLossFields.SizePrecision);
             Assert.Equal(1, loss.AffectedCount);
             Assert.Contains("large.dat: 1234567890 bytes", loss.Sample);
         }
