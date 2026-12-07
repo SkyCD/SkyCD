@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="SkyCD.UI.Controls.Wizards.WizardView">
+    <!-- Pages are the markup content property of this view, so the chrome is assigned explicitly. -->
+    <UserControl.Content>
+        <Grid RowDefinitions="*,Auto">
+            <Grid ColumnDefinitions="Auto,*">
+                <Border Name="ArtPanel" Width="{DynamicResource SkyWizardArtWidth}" ClipToBounds="True" IsVisible="False">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                            <GradientStop Offset="0" Color="{DynamicResource SkyWizardBrandHighlight}" />
+                            <GradientStop Offset="1" Color="{DynamicResource SkyWizardBrandShadow}" />
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <Grid>
+                        <Image Name="ArtImage" Stretch="UniformToFill" IsHitTestVisible="False"
+                               AutomationProperties.AccessibilityView="Raw" />
+                        <ContentControl Name="ArtOverlayHost" />
+                    </Grid>
+                </Border>
+                <ScrollViewer Name="PageScroll" Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="{DynamicResource SkyInsetLg}" Spacing="{DynamicResource SkySpaceMd}">
+                        <ContentControl Name="HeaderHost" IsVisible="False" />
+                        <ContentControl Name="ContentHost" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+            <Border Name="NavigationBar" Grid.Row="1" Padding="{DynamicResource SkyInsetLg}"
+                    Background="{DynamicResource ThemeControlLowBrush}"
+                    BorderBrush="{DynamicResource ThemeControlMidBrush}" BorderThickness="0,1,0,0">
+                <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                           ItemSpacing="{DynamicResource SkySpaceSm}" LineSpacing="{DynamicResource SkySpaceSm}">
+                    <WrapPanel.Styles>
+                        <Style Selector="Button">
+                            <Setter Property="MinWidth" Value="{DynamicResource SkyWizardButtonMinWidth}" />
+                        </Style>
+                    </WrapPanel.Styles>
+                    <Button Name="BackButton" Click="OnBackClick" />
+                    <Button Name="NextButton" Click="OnNextClick" IsDefault="True" />
+                    <Button Name="CancelButton" Click="OnCancelClick" IsCancel="True" />
+                </WrapPanel>
+            </Border>
+        </Grid>
+    </UserControl.Content>
+</UserControl>
