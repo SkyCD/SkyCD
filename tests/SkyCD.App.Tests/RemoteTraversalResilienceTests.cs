@@ -7,6 +7,7 @@ using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using Xunit;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using Avalonia.Media;
 
 namespace SkyCD.App.Tests;
 
@@ -71,6 +72,8 @@ public sealed class RemoteTraversalResilienceTests
         private readonly Func<IRemoteCatalogSession> factory;
 
         public FakeRemoteConnector(Func<IRemoteCatalogSession> factory) => this.factory = factory;
+
+        public object Icon { get; } = new DrawingImage();
 
         public string Scheme => "fixture";
         public int DefaultPort => 1234;

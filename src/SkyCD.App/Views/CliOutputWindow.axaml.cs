@@ -17,7 +17,7 @@ public partial class CliOutputWindow : Window
 {
     public const string RedirectHint = "In Command Prompt, add 2>&1 | more to show output in the terminal.";
 
-    public static DrawingImage RedirectHintIcon { get; } = IconifyArtwork.Create(Twemoji.Information);
+    public static IImage RedirectHintIcon { get; } = IconArtworkResolver.Create(Twemoji.Information);
 
     public CliOutputWindow(string output)
     {
