@@ -13,7 +13,7 @@ using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.TestSupport;
-using SkyCD.UI.Controls.Wizards;
+using SkyCD.UI.Controls.Progress;
 using SkyCD.UI.Localization;
 using Xunit;
 
@@ -53,7 +53,8 @@ public sealed class MissingDataWindowLayoutTests
             var next = window.FindControl<Button>("NextButton")!;
             var close = window.FindControl<Button>("CloseButton")!;
             var navigation = window.FindControl<Border>("NavigationBar")!;
-            var branding = window.FindControl<WizardBrandPanel>("BrandPanel")!;
+            var branding = window.FindControl<Border>("BrandPanel")!;
+            var ring = window.FindControl<CircularProgress>("StepRing")!;
             var page = window.FindControl<ScrollViewer>("PageScroll")!;
             var navigationTop = navigation.Bounds.Top;
 
@@ -65,6 +66,10 @@ public sealed class MissingDataWindowLayoutTests
             Assert.Equal(file.Name, window.FindControl<TextBlock>("Heading")!.Text);
             Assert.Equal(LocalizationService.Current.Get(UiKeys.Close), close.Content);
             Assert.True(branding.Bounds.Width > 0);
+            Assert.True(ring.Bounds.Width > 0);
+            // Two of the three steps are done: the ring reports the fraction as a percentage.
+            Assert.Equal(2d / 3d, ring.Ratio, 3);
+            Assert.Contains("67", ring.FindControl<TextBlock>("PercentText")!.Text);
             Assert.True(page.Bounds.Left >= branding.Bounds.Right);
             Assert.Equal(navigationTop, navigation.Bounds.Top);
             Assert.True(page.Bounds.Bottom <= navigation.Bounds.Top);

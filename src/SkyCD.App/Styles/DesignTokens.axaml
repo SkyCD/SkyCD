@@ -199,8 +199,9 @@
     <GridLength x:Key="SkyWizardBrandColumnWidth">124</GridLength>
     <x:Double x:Key="SkyWizardArtWidth">136</x:Double>
     <x:Double x:Key="SkyWizardCompactWidth">400</x:Double>
-    <x:Double x:Key="SkyWizardBrandIconSize">48</x:Double>
     <x:Double x:Key="SkyWizardButtonMinWidth">90</x:Double>
+    <!-- Diameter of the circular progress ring shown in the MissingData art column (issue #2609). -->
+    <x:Double x:Key="SkyCircularProgressSize">96</x:Double>
 
     <!--
         Fixed alert, status and chrome colors (issue #1206). These stay invariant across

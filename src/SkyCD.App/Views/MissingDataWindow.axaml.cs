@@ -44,8 +44,8 @@ public sealed partial class MissingDataWindow : Window
         inputs.Clear();
         SaveError.IsVisible = false;
         StepText.Text = Format(UiKeys.MissingDataStep, step + 1, LastStep + 1);
-        StepProgress.Maximum = LastStep;
-        StepProgress.Value = step == 1 && !busy ? 2 : step;
+        StepRing.Maximum = LastStep;
+        StepRing.Value = step == 1 && !busy ? 2 : step;
         BackButton.IsEnabled = !busy && step > 0;
         NextButton.IsEnabled = !busy;
         CloseButton.IsEnabled = !busy;
@@ -171,7 +171,7 @@ public sealed partial class MissingDataWindow : Window
                 if (busy)
                 {
                     pluginCompleted = Math.Max(pluginCompleted, value.Completed);
-                    StepProgress.Value = 1d + (double)pluginCompleted / value.Total;
+                    StepRing.Value = 1d + (double)pluginCompleted / value.Total;
                 }
             });
             var result = await Task.Run(() => descriptions.GenerateBatchAsync(ids, regenerate: true, progress,

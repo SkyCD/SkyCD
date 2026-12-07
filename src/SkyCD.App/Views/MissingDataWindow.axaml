@@ -1,7 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
-        xmlns:wizard="clr-namespace:SkyCD.UI.Controls.Wizards;assembly=SkyCD.UI"
+        xmlns:progress="clr-namespace:SkyCD.UI.Controls.Progress;assembly=SkyCD.UI"
         x:Class="SkyCD.App.Views.MissingDataWindow"
         Width="620" Height="440" MinWidth="480" MinHeight="360"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
@@ -13,7 +13,15 @@
                 <ColumnDefinition Width="{DynamicResource SkyWizardBrandColumnWidth}" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <wizard:WizardBrandPanel Name="BrandPanel" />
+            <Border Name="BrandPanel" Background="{DynamicResource ThemeControlMidBrush}">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Spacing="{DynamicResource SkySpaceSm}">
+                    <progress:CircularProgress Name="StepRing" HorizontalAlignment="Center"
+                                               Width="{DynamicResource SkyCircularProgressSize}"
+                                               Height="{DynamicResource SkyCircularProgressSize}" />
+                    <TextBlock Text="SkyCD" Classes="h2" HorizontalAlignment="Center" />
+                </StackPanel>
+            </Border>
             <ScrollViewer Name="PageScroll" Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="{DynamicResource SkyInsetLg}" Spacing="{DynamicResource SkySpaceMd}">
                     <TextBlock Name="Heading" Classes="h1" TextWrapping="Wrap" />
@@ -29,7 +37,6 @@
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceMd}">
                 <StackPanel VerticalAlignment="Center" Spacing="{DynamicResource SkySpaceXxs}">
                     <TextBlock Name="StepText" Classes="caption" />
-                    <ProgressBar Name="StepProgress" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource SkySpaceXs}">
                     <Button Name="BackButton" Click="OnBack" Content="{i18n:Translate {x:Static i18n:UiKeys.Back}}" />
