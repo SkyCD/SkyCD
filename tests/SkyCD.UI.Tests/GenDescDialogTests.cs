@@ -10,6 +10,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.App.PluginHost;
+using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Loading;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Localization;
@@ -36,14 +37,14 @@ public sealed class GenDescDialogTests
         try
         {
             var assembly = context.LoadEntry(Path.Combine(directory, "SkyCD.Plugin.Feature.GenDesc.dll"));
-            var pluginType = assembly.GetType("SkyCD.Plugin.Feature.GenDesc.GenDescPlugin", throwOnError: true)!;
-            var translations = Assert.IsAssignableFrom<ITranslationProvider>(Activator.CreateInstance(pluginType));
-            LocalizationService.Current.Register(localizationNamespace, translations);
+            var api = new AvaloniaHostDialogApi(() => owner);
+            var plugin = new DiscoveredPluginFactory { HostDialogApi = api }.BuildFromAssembly(assembly);
+            LocalizationService.Current.Register(localizationNamespace,
+                Assert.Single(plugin.Capabilities.OfType<ITranslationProvider>()));
             var viewType = assembly.GetType($"SkyCD.Plugin.Feature.GenDesc.Views.{viewName}", throwOnError: true)!;
             var content = Assert.IsAssignableFrom<Control>(Activator.CreateInstance(viewType));
             owner.Show();
 
-            var api = new AvaloniaHostDialogApi(() => owner);
             var (width, height) = viewName == "NfoSaveDialogView" ? (520, 240) : (640, 520);
             var showing = api.ShowAsync(new HostWindowRequest("GenDesc", width, height, () => content));
             Dispatcher.UIThread.RunJobs();
