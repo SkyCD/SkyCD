@@ -10,6 +10,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using DryIoc;
 using Microsoft.Extensions.Logging;
+using SkyCD.App.Connectivity;
 using SkyCD.App.Icons;
 using SkyCD.App.InternetSources;
 using SkyCD.App.Views;
@@ -420,6 +421,7 @@ public partial class App : Avalonia.Application
     internal static IContainer CreateAppServiceProvider()
     {
         ServiceProvider.RegisterInstance<ILocalizationService>(LocalizationService.Current);
+        ServiceProvider.RegisterInstance<INetworkAvailability>(NetworkAvailability.Current);
         return ServiceProvider.RegisterChildContainer(static registrator =>
         {
             registrator.Register<IMediaDriveProvider, SystemMediaDriveProvider>(Reuse.Singleton);
