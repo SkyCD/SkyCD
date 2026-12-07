@@ -24,26 +24,20 @@
             </Grid.ColumnDefinitions>
             <input:LabeledInput Label="{i18n:Translate {x:Static i18n:UiKeys.InternetHost}}" Tooltip="{Binding InternetAddressValidationMessage}"
                                   State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
-                <input:LabeledInput.Editor>
-                    <TextBox Classes="source-field" Text="{Binding InternetHost}"
-                             Tag="InternetAddress" LostFocus="OnValidationFieldLostFocus" />
-                </input:LabeledInput.Editor>
+                <TextBox Classes="source-field" Text="{Binding InternetHost}"
+                         Tag="InternetAddress" LostFocus="OnValidationFieldLostFocus" />
             </input:LabeledInput>
             <input:LabeledInput Grid.Column="1" Label="{i18n:Translate {x:Static i18n:UiKeys.Port}}" Tooltip="{Binding InternetPortValidationMessage}"
                                   State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
-                <input:LabeledInput.Editor>
-                    <TextBox Classes="source-field"
-                             Text="{Binding InternetPort}" PlaceholderText="{Binding SuggestedInternetPort}" MaxLength="5"
-                             Tag="InternetPort" LostFocus="OnValidationFieldLostFocus" />
-                </input:LabeledInput.Editor>
+                <TextBox Classes="source-field"
+                         Text="{Binding InternetPort}" PlaceholderText="{Binding SuggestedInternetPort}" MaxLength="5"
+                         Tag="InternetPort" LostFocus="OnValidationFieldLostFocus" />
             </input:LabeledInput>
         </Grid>
         <input:LabeledInput Classes="internet-path" Classes.smb="{Binding IsSmbInternetProtocol}" Tooltip="{Binding InternetPathValidationMessage}"
                               State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
-            <input:LabeledInput.Editor>
-                <TextBox Classes="source-field" Text="{Binding InternetPath}"
-                         Tag="InternetPath" LostFocus="OnValidationFieldLostFocus" />
-            </input:LabeledInput.Editor>
+            <TextBox Classes="source-field" Text="{Binding InternetPath}"
+                     Tag="InternetPath" LostFocus="OnValidationFieldLostFocus" />
         </input:LabeledInput>
         <Grid>
             <StackPanel Spacing="{DynamicResource SkySpaceSm}"

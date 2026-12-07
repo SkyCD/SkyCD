@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Data;
 using Avalonia.Data.Converters;
+using Avalonia.Metadata;
 using Avalonia.VisualTree;
 
 namespace SkyCD.UI.Controls.Inputs;
@@ -72,6 +73,7 @@ public partial class LabeledInput : UserControl
         set => SetValue(StateProperty, value);
     }
 
+    [Content]
     public Control? Editor
     {
         get => GetValue(EditorProperty);
