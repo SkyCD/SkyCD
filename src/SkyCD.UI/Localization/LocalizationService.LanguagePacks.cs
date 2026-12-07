@@ -95,7 +95,8 @@ public sealed partial class LocalizationService
 
                     languages.TryGetValue(culture.Name, out var previous);
                     languages[culture.Name] = new LanguagePack(culture.Name,
-                        displayName ?? previous?.DisplayName ?? culture.EnglishName, flag ?? previous?.Flag ?? "🌐");
+                        displayName ?? previous?.DisplayName ?? culture.EnglishName,
+                        flag ?? previous?.Flag ?? CultureFlags.ForCulture(culture.Name));
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or YamlException or ArgumentException)
                 {

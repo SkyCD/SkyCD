@@ -63,12 +63,12 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
     {
         foreach (var language in availableLanguages.Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            Languages.Add(LanguageItem.Create(language));
+            Languages.Add(new LanguageItem(language, CultureFlags.ForCulture(language)));
         }
 
         if (Languages.Count == 0)
         {
-            Languages.Add(LanguageItem.Create("English"));
+            Languages.Add(new LanguageItem("English", CultureFlags.Unknown));
         }
 
         selectedLanguage = Languages[0];
