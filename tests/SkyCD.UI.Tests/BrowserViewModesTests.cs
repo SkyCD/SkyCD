@@ -53,7 +53,7 @@ public class BrowserViewModesTests
     public void SwitchingIconViews_UsesTheSharedBitmapForEachViewSize()
     {
         const string extension = "skycd-view-size-test";
-        var view = new BrowserItemsView { IconConverter = new IconGlyphConverter() };
+        var view = new BrowserItemsView { IconConverter = new CatalogIconConverter() };
         var listBox = view.FindControl<ListBox>("IconGridListBox")!;
         var item = new TestBrowserItem { IconGlyph = "ext:" + extension };
 

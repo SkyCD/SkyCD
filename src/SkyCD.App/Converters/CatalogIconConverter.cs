@@ -4,8 +4,10 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using Avalonia.Data.Converters;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using IconifyBundle;
 using SkyCD.App.Icons;
 using SkyCD.Documents;
 using SkyCD.Icons;
@@ -13,62 +15,76 @@ using SkyCD.Icons;
 namespace SkyCD.App.Converters;
 
 /// <summary>
-/// Converts an icon glyph key (e.g. "folder", "ext:pdf", base64/file path) to a Bitmap image.
-/// Supports captured custom icon metadata, platform shell icon extraction, and portable fallbacks.
+/// Converts a catalog icon glyph key (e.g. "folder", "ext:pdf", base64/file path) to an image.
+/// Semantic glyph keys paint fitting colored Twemoji artwork through the shared emoji pipeline; per-file
+/// extension keys, captured/embedded custom icons, file paths and plugin custom icons keep resolving through
+/// the platform/portable icon pipeline.
 /// </summary>
-public sealed class IconGlyphConverter : IValueConverter
+public sealed class CatalogIconConverter : IValueConverter
 {
-    private static readonly Dictionary<string, string> IconMap = new(StringComparer.OrdinalIgnoreCase)
+    // IconifyBundle materialises an asset for a strongly-typed member access it can see at compile time, so
+    // every entry names a Twemoji member; a name looked up at runtime would ship no artwork at all. The
+    // recorded name is the asset that member writes out, which lets a test read the shipped SVG.
+    private static readonly Dictionary<string, (string Name, Func<Icon> Icon)> EmojiMap = new(StringComparer.OrdinalIgnoreCase)
     {
         // Tree node icons
-        ["library"] = "avares://SkyCD.App/Assets/legacy/icon-cd.png",
-        ["movies"] = "avares://SkyCD.App/Assets/legacy/icon-folder.png",
-        ["music"] = "avares://SkyCD.App/Assets/legacy/icon-folder.png",
-        ["projects"] = "avares://SkyCD.App/Assets/legacy/icon-folder.png",
+        ["library"] = ("books", () => Twemoji.Books),
+        ["movies"] = ("clapper-board", () => Twemoji.ClapperBoard),
+        ["music"] = ("musical-notes", () => Twemoji.MusicalNotes),
+        ["projects"] = ("card-index-dividers", () => Twemoji.CardIndexDividers),
 
         // Browser item icons
-        ["file"] = "avares://SkyCD.App/Assets/add-from-media.png",
-        ["folder"] = "avares://SkyCD.App/Assets/legacy/icon-folder.png",
-        [CatalogDocument.CaptureFolderIconGlyph] = "avares://SkyCD.App/Assets/capture-camera.png",
-        ["network-folder"] = "avares://SkyCD.App/Assets/network-folder.ico",
-        ["video"] = "avares://SkyCD.App/Assets/legacy/icon-cd.png",
-        ["audio"] = "avares://SkyCD.App/Assets/legacy/icon-cd.png",
-        ["cd"] = "avares://SkyCD.App/Assets/legacy/icon-cd.png",
-        ["network"] = "avares://SkyCD.App/Assets/add-from-internet.png",
+        ["file"] = ("page-facing-up", () => Twemoji.PageFacingUp),
+        ["folder"] = ("file-folder", () => Twemoji.FileFolder),
+        [CatalogDocument.CaptureFolderIconGlyph] = ("camera", () => Twemoji.Camera),
+        ["network-folder"] = ("card-file-box", () => Twemoji.CardFileBox),
+        ["video"] = ("film-projector", () => Twemoji.FilmProjector),
+        ["audio"] = ("speaker-high-volume", () => Twemoji.SpeakerHighVolume),
+        ["cd"] = ("optical-disk", () => Twemoji.OpticalDisk),
+        ["network"] = ("globe-with-meridians", () => Twemoji.GlobeWithMeridians),
 
         // Toolbar icons
-        ["toolbar-new"] = "avares://SkyCD.App/Assets/new.png",
-        ["toolbar-open"] = "avares://SkyCD.App/Assets/open.png",
-        ["toolbar-save"] = "avares://SkyCD.App/Assets/save.png",
+        ["toolbar-new"] = ("page-facing-up", () => Twemoji.PageFacingUp),
+        ["toolbar-open"] = ("open-file-folder", () => Twemoji.OpenFileFolder),
+        ["toolbar-save"] = ("floppy-disk", () => Twemoji.FloppyDisk),
 
         // Status icons
-        ["check"] = "avares://SkyCD.App/Assets/legacy/icon-cd.png",
-        ["check-check"] = "avares://SkyCD.App/Assets/legacy/icon-cd.png",
-        ["clock"] = "avares://SkyCD.App/Assets/legacy/icon-cd.png",
-        ["star"] = "avares://SkyCD.App/Assets/legacy/icon-cd.png",
-        ["list-todo"] = "avares://SkyCD.App/Assets/legacy/icon-folder.png",
-        ["pause"] = "avares://SkyCD.App/Assets/legacy/icon-folder.png",
-        ["x-circle"] = "avares://SkyCD.App/Assets/legacy/icon-folder.png",
-        ["calendar-plus"] = "avares://SkyCD.App/Assets/legacy/icon-cd.png",
-        ["rotate-ccw"] = "avares://SkyCD.App/Assets/legacy/icon-cd.png",
-        ["package-check"] = "avares://SkyCD.App/Assets/legacy/icon-folder.png",
-        ["handshake"] = "avares://SkyCD.App/Assets/legacy/icon-folder.png",
-        ["search"] = "avares://SkyCD.App/Assets/legacy/icon-folder.png",
-        ["warning"] = "avares://SkyCD.App/Assets/legacy/icon-folder.png",
-        ["archive"] = "avares://SkyCD.App/Assets/legacy/icon-folder.png",
-        ["circle"] = "avares://SkyCD.App/Assets/legacy/icon-folder.png",
+        ["check"] = ("check-mark-button", () => Twemoji.CheckMarkButton),
+        ["check-check"] = ("check-box-with-check", () => Twemoji.CheckBoxWithCheck),
+        ["clock"] = ("alarm-clock", () => Twemoji.AlarmClock),
+        ["star"] = ("star", () => Twemoji.Star),
+        ["list-todo"] = ("spiral-notepad", () => Twemoji.SpiralNotepad),
+        ["pause"] = ("pause-button", () => Twemoji.PauseButton),
+        ["x-circle"] = ("cross-mark", () => Twemoji.CrossMark),
+        ["calendar-plus"] = ("calendar", () => Twemoji.Calendar),
+        ["rotate-ccw"] = ("counterclockwise-arrows-button", () => Twemoji.CounterclockwiseArrowsButton),
+        ["package-check"] = ("package", () => Twemoji.Package),
+        ["handshake"] = ("handshake", () => Twemoji.Handshake),
+        ["search"] = ("magnifying-glass-tilted-left", () => Twemoji.MagnifyingGlassTiltedLeft),
+        ["warning"] = ("warning", () => Twemoji.Warning),
+        ["archive"] = ("file-cabinet", () => Twemoji.FileCabinet),
+        ["circle"] = ("white-circle", () => Twemoji.WhiteCircle),
     };
 
+    private static readonly ConcurrentDictionary<string, DrawingImage> EmojiImages = new(StringComparer.OrdinalIgnoreCase);
+
     private const int DefaultIconSize = 16;
-    private static readonly ConcurrentDictionary<int, ConcurrentDictionary<string, Bitmap?>> IconCaches = new();
+    private static readonly ConcurrentDictionary<int, ConcurrentDictionary<string, IImage?>> IconCaches = new();
     private static readonly object DefaultIconCacheLock = new();
     private static Bitmap? defaultFileIcon;
 
     public static IIconResolver? CustomResolver { get; set; }
 
+    /// <summary>Every semantic glyph key that paints colored Twemoji artwork. Seam for tests.</summary>
+    internal static IEnumerable<string> EmojiKeys => EmojiMap.Keys;
+
+    /// <summary>The Twemoji asset a semantic glyph key paints. Seam for tests.</summary>
+    internal static string EmojiNameFor(string key) => EmojiMap[key].Name;
+
     public static void ClearCache()
     {
         IconCaches.Clear();
+        EmojiImages.Clear();
         FileIconResolver.ClearCache();
         lock (DefaultIconCacheLock)
         {
@@ -76,7 +92,7 @@ public sealed class IconGlyphConverter : IValueConverter
         }
     }
 
-    public static Bitmap? Resolve(string? key, int pixelSize = DefaultIconSize)
+    public static IImage? Resolve(string? key, int pixelSize = DefaultIconSize)
     {
         if (string.IsNullOrWhiteSpace(key))
         {
@@ -91,7 +107,7 @@ public sealed class IconGlyphConverter : IValueConverter
                ?? ResolveFileFallback(key, pixelSize);
     }
 
-    private static Bitmap? ResolveAppIcon(string key, int pixelSize)
+    private static IImage? ResolveAppIcon(string key, int pixelSize)
     {
         if (CustomResolver is not null)
         {
@@ -119,16 +135,9 @@ public sealed class IconGlyphConverter : IValueConverter
             return FileIconResolver.ResolvePdfDocument() ?? GetDefaultFileIcon();
         }
 
-        if (IconMap.TryGetValue(key, out var mapUri))
+        if (LoadEmoji(key) is { } emoji)
         {
-            try
-            {
-                return LoadBitmap(mapUri);
-            }
-            catch
-            {
-                return GetDefaultFileIcon();
-            }
+            return emoji;
         }
 
         if (key.StartsWith("ext:", StringComparison.OrdinalIgnoreCase))
@@ -161,7 +170,17 @@ public sealed class IconGlyphConverter : IValueConverter
         return IconBitmapLoader.TryLoadEmbedded(key);
     }
 
-    private static Bitmap? ResolveFileFallback(string key, int pixelSize)
+    private static DrawingImage? LoadEmoji(string key)
+    {
+        if (!EmojiMap.TryGetValue(key, out var entry))
+        {
+            return null;
+        }
+
+        return EmojiImages.GetOrAdd(key, _ => IconifyArtwork.Create(entry.Icon()));
+    }
+
+    private static IImage? ResolveFileFallback(string key, int pixelSize)
     {
         if (key.StartsWith("ext:", StringComparison.OrdinalIgnoreCase))
         {
@@ -171,7 +190,7 @@ public sealed class IconGlyphConverter : IValueConverter
         return ResolveExtensionIcon(Path.GetExtension(key), pixelSize);
     }
 
-    public static Bitmap? ResolveExtensionIcon(string? extension, int pixelSize = DefaultIconSize)
+    public static IImage? ResolveExtensionIcon(string? extension, int pixelSize = DefaultIconSize)
     {
         var ext = FileIconResolver.NormalizeExtension(extension);
         if (string.IsNullOrWhiteSpace(ext))

@@ -43,7 +43,7 @@
     </Window.Styles>
 
     <Window.Resources>
-        <converters:IconGlyphConverter x:Key="IconConverter" />
+        <converters:CatalogIconConverter x:Key="IconConverter" />
         <converters:StatusBadgeIconConverter x:Key="StatusBadgeIconConverter" />
         <!-- Menu row metrics live in Styles/MenuStyles.axaml so every menu surface shares them. -->
         <ContextMenu x:Key="BrowserContextMenu" ItemsSource="{Binding BrowserContextMenuItems}" />

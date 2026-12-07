@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Xml.Linq;
 using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
@@ -31,14 +32,14 @@ public sealed class IconResolutionIntegrationTests : IDisposable
 
     public IconResolutionIntegrationTests()
     {
-        IconGlyphConverter.ClearCache();
-        IconGlyphConverter.CustomResolver = null;
+        CatalogIconConverter.ClearCache();
+        CatalogIconConverter.CustomResolver = null;
     }
 
     public void Dispose()
     {
-        IconGlyphConverter.ClearCache();
-        IconGlyphConverter.CustomResolver = null;
+        CatalogIconConverter.ClearCache();
+        CatalogIconConverter.CustomResolver = null;
     }
 
     [Fact]
@@ -189,16 +190,83 @@ public sealed class IconResolutionIntegrationTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// Issue #2604: every semantic glyph key paints colored Twemoji artwork through the same solid-fill
+    /// pipeline the toolbar uses. The asset the running application loads is read from the app build output
+    /// and parsed directly; a name that did not match its Twemoji member would not have been materialized,
+    /// so the missing file fails here, as does any artwork the flat pipeline cannot paint.
+    /// </summary>
     [Fact]
-    public void IconGlyphConverter_SupportsDeterministicCustomResolver()
+    public void CatalogIconConverter_ShipsSolidFilledTwemojiArtworkForEverySemanticGlyphKey()
+    {
+        var assets = TwemojiAssetDirectory();
+        var materialized = Directory.EnumerateFiles(assets, "*.svg")
+            .Select(Path.GetFileNameWithoutExtension)
+            .ToHashSet(StringComparer.Ordinal);
+
+        foreach (var key in CatalogIconConverter.EmojiKeys)
+        {
+            var name = CatalogIconConverter.EmojiNameFor(key);
+
+            Assert.True(materialized.Contains(name), $"Twemoji asset '{name}' for '{key}' was not materialized in {assets}.");
+
+            var layers = TwemojiArtwork.ReadLayers(XDocument.Load(Path.Combine(assets, name + ".svg")).Root!, name);
+
+            Assert.NotEmpty(layers);
+            Assert.All(layers, layer =>
+            {
+                Assert.Matches("^#[0-9a-fA-F]{3,8}$", layer.Fill);
+                Assert.False(string.IsNullOrWhiteSpace(layer.PathData));
+                Assert.True(Avalonia.Media.Color.Parse(layer.Fill).A > 0, $"Layer fill '{layer.Fill}' paints nothing.");
+            });
+        }
+    }
+
+    private static string TwemojiAssetDirectory()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null
+            && !directory.Name.Equals("Debug", StringComparison.OrdinalIgnoreCase)
+            && !directory.Name.Equals("Release", StringComparison.OrdinalIgnoreCase))
+        {
+            directory = directory.Parent;
+        }
+
+        var configuration = directory?.Name
+            ?? throw new InvalidOperationException($"The test output {AppContext.BaseDirectory} is not under a Debug or Release build folder.");
+        var assets = Path.Combine(
+            FindRepoRoot(), "src", "SkyCD.App", "bin", configuration, "net10.0", "iconifybundle", "twemoji");
+
+        Assert.True(Directory.Exists(assets), $"The Twemoji asset directory {assets} was not built.");
+        return assets;
+    }
+
+    private static string FindRepoRoot()
+    {
+        var current = new DirectoryInfo(AppContext.BaseDirectory);
+        while (current is not null)
+        {
+            if (File.Exists(Path.Combine(current.FullName, "SkyCD.slnx")))
+            {
+                return current.FullName;
+            }
+
+            current = current.Parent;
+        }
+
+        throw new DirectoryNotFoundException("Repository root with SkyCD.slnx was not found.");
+    }
+
+    [Fact]
+    public void CatalogIconConverter_SupportsDeterministicCustomResolver()
     {
         var testBitmap = new WriteableBitmap(new PixelSize(16, 16), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
         var testResolver = new MockTestIconResolver();
         testResolver.Register("ext:custom-ext", testBitmap);
 
-        IconGlyphConverter.CustomResolver = testResolver;
+        CatalogIconConverter.CustomResolver = testResolver;
 
-        var converter = new IconGlyphConverter();
+        var converter = new CatalogIconConverter();
         var resolved = converter.Convert("ext:custom-ext", typeof(Bitmap), null, System.Globalization.CultureInfo.InvariantCulture);
 
         Assert.Same(testBitmap, resolved);
@@ -214,7 +282,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     {
         var input = prefix + Base64Png;
         using var sharedBitmap = IconBitmapLoader.TryLoadEmbedded(input);
-        using var converterBitmap = IconGlyphConverter.Resolve(input);
+        using var converterBitmap = (Bitmap?)CatalogIconConverter.Resolve(input);
 
         Assert.NotNull(sharedBitmap);
         Assert.NotNull(converterBitmap);
@@ -233,7 +301,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
             File.WriteAllBytes(path, System.Convert.FromBase64String(Base64Png));
 
             using (var sharedBitmap = IconBitmapLoader.TryLoadFile(path))
-            using (var converterBitmap = IconGlyphConverter.Resolve(path))
+            using (var converterBitmap = (Bitmap?)CatalogIconConverter.Resolve(path))
             {
                 Assert.NotNull(sharedBitmap);
                 Assert.NotNull(converterBitmap);
@@ -241,14 +309,14 @@ public sealed class IconResolutionIntegrationTests : IDisposable
                 Assert.Equal(sharedBitmap.PixelSize, converterBitmap.PixelSize);
             }
 
-            IconGlyphConverter.ClearCache();
+            CatalogIconConverter.ClearCache();
             File.WriteAllText(path, "corrupt image");
             Assert.Null(IconBitmapLoader.TryLoadFile(path));
             using var extensionIcon = new WriteableBitmap(new PixelSize(16, 16), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
             var resolver = new MockTestIconResolver();
             resolver.Register("ext:png", extensionIcon);
-            IconGlyphConverter.CustomResolver = resolver;
-            Assert.Same(extensionIcon, IconGlyphConverter.Resolve(path));
+            CatalogIconConverter.CustomResolver = resolver;
+            Assert.Same(extensionIcon, CatalogIconConverter.Resolve(path));
         }
         finally
         {
@@ -266,7 +334,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
 
         var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
         using var sharedBitmap = IconBitmapLoader.TryLoadFile(path, 32);
-        using var converterBitmap = IconGlyphConverter.Resolve(path, 32);
+        using var converterBitmap = (Bitmap?)CatalogIconConverter.Resolve(path, 32);
 
         Assert.IsType<WriteableBitmap>(sharedBitmap);
         Assert.IsType<WriteableBitmap>(converterBitmap);
@@ -279,15 +347,15 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     public void InvalidEmbeddedIcon_UsesConverterFallback(string input)
     {
         Assert.Null(IconBitmapLoader.TryLoadEmbedded(input));
-        var fallback = IconGlyphConverter.Resolve(null);
+        var fallback = CatalogIconConverter.Resolve(null);
         Assert.NotNull(fallback);
-        Assert.Same(fallback, IconGlyphConverter.Resolve(input));
+        Assert.Same(fallback, CatalogIconConverter.Resolve(input));
     }
 
     [Fact]
-    public void IconGlyphConverter_HandlesMissingFileAndCorruptDataGracefullyWithoutThrowing()
+    public void CatalogIconConverter_HandlesMissingFileAndCorruptDataGracefullyWithoutThrowing()
     {
-        var converter = new IconGlyphConverter();
+        var converter = new CatalogIconConverter();
 
         // Non-existent file path
         var nonExistentPath = Path.Combine(Path.GetTempPath(), "skycd-nonexistent-" + Guid.NewGuid().ToString("N") + ".png");
@@ -304,9 +372,9 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     }
 
     [Fact]
-    public void IconGlyphConverter_CachesResultsAppropriately()
+    public void CatalogIconConverter_CachesResultsAppropriately()
     {
-        var converter = new IconGlyphConverter();
+        var converter = new CatalogIconConverter();
 
         var first = converter.Convert("ext:pdf", typeof(Bitmap), null, System.Globalization.CultureInfo.InvariantCulture);
         var second = converter.Convert("ext:pdf", typeof(Bitmap), null, System.Globalization.CultureInfo.InvariantCulture);
@@ -314,7 +382,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
         Assert.NotNull(first);
         Assert.Same(first, second);
 
-        IconGlyphConverter.ClearCache();
+        CatalogIconConverter.ClearCache();
 
         var afterClear = converter.Convert("ext:pdf", typeof(Bitmap), null, System.Globalization.CultureInfo.InvariantCulture);
         Assert.NotNull(afterClear);
