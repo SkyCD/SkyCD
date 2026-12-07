@@ -43,9 +43,11 @@ public sealed class MagixPluginDiscoveryTests
 
         public object ResolveEmoji(string emoji) => throw new System.NotSupportedException();
 
-        public object ResolveImage(byte[] encodedImage)
+        public object ResolveImage(byte[] encodedImage) => throw new System.NotSupportedException();
+
+        public object ResolvePluginIcon<T>()
         {
-            Assert.NotEmpty(encodedImage);
+            Assert.Equal(typeof(MagixAccountSession), typeof(T));
             return Image;
         }
     }
