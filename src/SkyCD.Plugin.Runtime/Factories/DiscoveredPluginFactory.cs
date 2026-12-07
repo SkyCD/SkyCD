@@ -200,16 +200,18 @@ public sealed class DiscoveredPluginFactory
                 exception);
         }
 
-        var oauth = new Lazy<IOAuthService>(() => resolveOAuthService!(pluginId));
-        object ResolveService(CapabilityConstructor.Service service) => service switch
+        var services = new Dictionary<Type, (int Priority, Func<object> Resolve)>
         {
-            CapabilityConstructor.Service.Dialog => resolveDialogService(),
-            CapabilityConstructor.Service.Icon => resolveIconResolver(),
-            CapabilityConstructor.Service.Http => httpClient.Value,
-            CapabilityConstructor.Service.Network => networkAvailability,
-            CapabilityConstructor.Service.OAuth => oauth.Value,
-            _ => throw new ArgumentOutOfRangeException(nameof(service))
+            [typeof(IHostDialogService)] = (8, () => resolveDialogService()),
+            [typeof(IPluginIconResolver)] = (4, () => resolveIconResolver()),
+            [typeof(IHttpClient)] = (2, () => httpClient.Value),
+            [typeof(INetworkAvailability)] = (1, () => networkAvailability)
         };
+        if (resolveOAuthService is not null)
+        {
+            var oauth = new Lazy<IOAuthService>(() => resolveOAuthService(pluginId));
+            services[typeof(IOAuthService)] = (0, () => oauth.Value);
+        }
 
         return types
             .Where(type => !type.IsAbstract && typeof(IPluginCapability).IsAssignableFrom(type))
@@ -218,9 +220,15 @@ public sealed class DiscoveredPluginFactory
             {
                 try
                 {
-                    var candidate = CapabilityConstructor.FindBest(type, resolveOAuthService is not null);
-                    return candidate?.Constructor.Invoke(candidate.Services.Select(ResolveService).ToArray())
-                        as IPluginCapability;
+                    var candidate = type.GetConstructors()
+                        .Select(constructor => (Constructor: constructor, Parameters: constructor.GetParameters()))
+                        .Where(entry => entry.Parameters.All(parameter => services.ContainsKey(parameter.ParameterType)))
+                        .OrderByDescending(entry => entry.Parameters.Length)
+                        .ThenByDescending(entry => entry.Parameters.Sum(parameter => services[parameter.ParameterType].Priority))
+                        .FirstOrDefault();
+
+                    return candidate.Constructor?.Invoke(candidate.Parameters
+                        .Select(parameter => services[parameter.ParameterType].Resolve()).ToArray()) as IPluginCapability;
                 }
                 catch
                 {
