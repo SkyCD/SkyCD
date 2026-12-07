@@ -233,6 +233,11 @@ public partial class App : Avalonia.Application
         ServiceProvider.RegisterInstance<IHostDialogService>(dialogService);
         var pluginManager = ServiceProvider.Resolve<PluginManager>();
         ServiceProvider.RegisterInstance<IPluginIconResolver>(IconArtworkResolver.Shared);
+        var sourceHost = new SourceFactoryHostApi(() =>
+            (desktopLifetime?.MainWindow as MainWindow)?.ActiveCaptureViewModel
+            ?? appServiceProvider!.Resolve<MainWindowViewModel>());
+        ServiceProvider.RegisterInstance(sourceHost);
+        ServiceProvider.RegisterInstance<ISourceRecordImporter>(sourceHost);
         pluginManager.RegisterBundledAssembly(typeof(FtpInternetSource).Assembly);
         pluginManager.RegisterBundledAssembly(typeof(WebDavInternetSource).Assembly);
         pluginManager.RegisterBundledAssembly(typeof(MagixAccountSession).Assembly);
@@ -304,9 +309,7 @@ public partial class App : Avalonia.Application
             catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "mime-types", exception); }
         }
         var onlineMetadata = ServiceProvider.Resolve<OnlineMetadataExtensionManager>();
-        var captureHost = new SourceFactoryHostApi(() =>
-            (desktopLifetime?.MainWindow as MainWindow)?.ActiveCaptureViewModel
-            ?? appServiceProvider.Resolve<MainWindowViewModel>());
+        var captureHost = ServiceProvider.Resolve<SourceFactoryHostApi>();
         var catalogSaveHost = new CatalogSaveHostApi(
             appServiceProvider.Resolve<RepositoryManager>(),
             appServiceProvider.Resolve<OpenCatalogState>(),

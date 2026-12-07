@@ -44,7 +44,8 @@ public sealed class DiscoveredPluginFactory
         new(typeof(ITranslationProvider), (factory, plugin) =>
             BindPluginService(factory.ResolveTranslations,
                 TranslationNamespace.FromAssemblyName(plugin.AssemblyName, plugin.Id))),
-        new(typeof(PluginLogger), (factory, plugin) => BindPluginService(factory.CreatePluginLogger, plugin.Id))
+        new(typeof(PluginLogger), (factory, plugin) => BindPluginService(factory.CreatePluginLogger, plugin.Id)),
+        new(typeof(ISourceRecordImporter), (factory, _) => factory.resolveSourceRecordImporter)
     ];
 
     internal static bool SupportsMetadataConstructor(Type capabilityType) =>
@@ -82,6 +83,7 @@ public sealed class DiscoveredPluginFactory
     private readonly Func<string, IOAuthService>? resolveOAuthService;
     private readonly Func<string, IPluginSettingsStorage>? resolveSettingsStorage;
     private readonly PluginTranslationResolver? resolveTranslations;
+    private readonly Func<ISourceRecordImporter>? resolveSourceRecordImporter;
 
     private readonly ILoggerFactory loggerFactory;
 
@@ -97,7 +99,8 @@ public sealed class DiscoveredPluginFactory
         Func<IHttpClient>? resolveHttpClient = null,
         Func<string, IPluginSettingsStorage>? resolveSettingsStorage = null,
         PluginTranslationResolver? resolveTranslations = null,
-        ILoggerFactory? loggerFactory = null)
+        ILoggerFactory? loggerFactory = null,
+        Func<ISourceRecordImporter>? resolveSourceRecordImporter = null)
     {
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDialogService = resolveDialogService ?? (() => HeadlessDialogService);
@@ -105,6 +108,7 @@ public sealed class DiscoveredPluginFactory
         this.resolveSettingsStorage = resolveSettingsStorage;
         this.resolveTranslations = resolveTranslations;
         this.loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
+        this.resolveSourceRecordImporter = resolveSourceRecordImporter;
         this.networkAvailability = networkAvailability ?? PlatformNetworkAvailability.Instance;
         httpClient = new Lazy<IHttpClient>(resolveHttpClient ?? (() => SharedHttpClient.Create(
             hostVersion ?? Assembly.GetEntryAssembly()?.GetName().Version

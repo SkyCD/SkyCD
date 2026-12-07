@@ -75,7 +75,8 @@ public sealed class PluginServiceRegistrator
                 resolveSettingsStorage: pluginId => resolver.Resolve<AppPluginStorageApiFactory>().ForPlugin(pluginId),
                 resolveTranslations: namespaceName => resolver
                     .Resolve<PluginTranslationResolver>(IfUnresolved.ReturnDefault)?.Invoke(namespaceName),
-                loggerFactory: resolver.Resolve<ILoggerFactory>(IfUnresolved.ReturnDefault)),
+                loggerFactory: resolver.Resolve<ILoggerFactory>(IfUnresolved.ReturnDefault),
+                resolveSourceRecordImporter: () => resolver.Resolve<ISourceRecordImporter>()),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IRepository<PluginDocument>>(static resolver =>
         {
