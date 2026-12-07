@@ -6,35 +6,44 @@ using System.Threading.Tasks;
 using BruTile;
 using BruTile.Predefined;
 using BruTile.Web;
+using SkyCD.SDK.Capabilities.Networking;
 
 namespace SkyCD.Plugin.Feature.Locations.Sources;
 
-internal sealed class LocationTileSource()
+internal sealed class LocationTileSource(IHttpClient httpClient, CancellationToken lifetime = default,
+    string? cacheDirectory = null)
     : HttpTileSource(new GlobalSphericalMercator(), "https://tile.openstreetmap.org/{z}/{x}/{y}.png")
 {
-    private static readonly string TileCache = Path.Combine(
+    private readonly string tileCache = cacheDirectory ?? Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SkyCD", "location-map");
 
     public override async Task<byte[]?> GetTileAsync(HttpClient client, TileInfo tile, CancellationToken? cancellationToken = null)
     {
-        var file = Path.Combine(TileCache, FormattableString.Invariant($"{tile.Index.Level}-{tile.Index.Col}-{tile.Index.Row}.png"));
+        var requestToken = cancellationToken.GetValueOrDefault();
+        using var linked = requestToken.CanBeCanceled && lifetime.CanBeCanceled
+            ? CancellationTokenSource.CreateLinkedTokenSource(requestToken, lifetime)
+            : null;
+        var token = linked?.Token ?? (requestToken.CanBeCanceled ? requestToken : lifetime);
+        token.ThrowIfCancellationRequested();
+
+        var file = Path.Combine(tileCache, FormattableString.Invariant($"{tile.Index.Level}-{tile.Index.Col}-{tile.Index.Row}.png"));
         try
         {
             if (File.GetLastWriteTimeUtc(file) > DateTime.UtcNow)
             {
-                return await File.ReadAllBytesAsync(file, cancellationToken ?? CancellationToken.None);
+                return await File.ReadAllBytesAsync(file, token);
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            // Recover from a unreadable cache entry by downloading the tile.
+            // Recover from an unreadable cache entry by downloading the tile.
         }
 
         using var request = new HttpRequestMessage(HttpMethod.Get, GetUrl(tile));
         request.Headers.UserAgent.ParseAdd("SkyCD/3 (+https://github.com/SkyCD/SkyCD)");
-        using var response = await client.SendAsync(request, cancellationToken ?? CancellationToken.None);
+        using var response = await httpClient.SendAsync(request, token);
         response.EnsureSuccessStatusCode();
-        var data = await response.Content.ReadAsByteArrayAsync(cancellationToken ?? CancellationToken.None);
+        var data = await response.Content.ReadAsByteArrayAsync(token);
         var now = DateTimeOffset.UtcNow;
         var cacheControl = response.Headers.CacheControl;
         var expiry = cacheControl?.MaxAge is { } maxAge
@@ -48,12 +57,12 @@ internal sealed class LocationTileSource()
         return data;
     }
 
-    private static void TryCache(string file, byte[] data, DateTime expiry)
+    private void TryCache(string file, byte[] data, DateTime expiry)
     {
         var temporary = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            Directory.CreateDirectory(TileCache);
+            Directory.CreateDirectory(tileCache);
             try
             {
                 File.WriteAllBytes(temporary, data);

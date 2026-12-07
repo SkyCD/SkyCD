@@ -21,6 +21,7 @@ using Mapsui.Tiling.Layers;
 using SkyCD.Plugin.Feature.Locations.Exceptions;
 using SkyCD.Plugin.Feature.Locations.Models;
 using SkyCD.Plugin.Feature.Locations.Sources;
+using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.SDK.Services;
 using SkyCD.UI.Configuration;
 using SkyCD.UI.Localization;
@@ -59,7 +60,7 @@ public partial class LocationEditorWindow : Window
     internal LocationEditorWindow(string? name, LocationGeography? geography,
         Func<string, LocationGeography?, string?>? save, Func<byte[]?>? loadMap = null,
         Func<string, string, string, CancellationToken, Task<LocationSearchResult[]>>? findAddress = null,
-        INetworkAvailability? networkAvailability = null)
+        INetworkAvailability? networkAvailability = null, IHttpClient? tileHttpClient = null)
     {
         this.save = save;
         this.networkAvailability = networkAvailability;
@@ -122,9 +123,10 @@ public partial class LocationEditorWindow : Window
             });
         }
 
-        if (loadMap is null)
+        if (loadMap is null && tileHttpClient is not null)
         {
-            streetLayer = new TileLayer(new LocationTileSource()) { Enabled = GeographicFields.IsEnabled };
+            // Mapsui 5.2 does not supply a tile cancellation token.
+            streetLayer = new TileLayer(new LocationTileSource(tileHttpClient, lifetime.Token)) { Enabled = GeographicFields.IsEnabled };
             streetLayer.DataChanged += (_, e) =>
             {
                 if (e.Error is not null)

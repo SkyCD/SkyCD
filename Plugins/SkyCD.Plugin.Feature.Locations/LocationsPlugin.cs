@@ -8,6 +8,7 @@ using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Catalog.Locations;
 using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Localization;
 using SkyCD.SDK.Services;
@@ -23,7 +24,8 @@ namespace SkyCD.Plugin.Feature.Locations;
 /// the host keeps storage and inheritance resolution internal behind <see cref="ILocationApi"/>. Management
 /// lives in the host's Options dialog as a contributed page rather than a floating window.
 /// </summary>
-public sealed class LocationsPlugin(IHostDialogService dialogService, INetworkAvailability? networkAvailability = null) :
+public sealed class LocationsPlugin(IHostDialogService dialogService, INetworkAvailability? networkAvailability = null,
+    IHttpClient? httpClient = null) :
     IPluginCapability, ILocationApiConsumer, ICatalogFeaturePluginCapability,
     IPluginConfigurationCapability, ILocalizationPluginCapability, ITranslationRegistryConsumer
 {
@@ -84,7 +86,8 @@ public sealed class LocationsPlugin(IHostDialogService dialogService, INetworkAv
         {
             DataContext = viewModel,
             ApplyLocationEdits = draft.Apply,
-            NetworkAvailability = networkAvailability
+            NetworkAvailability = networkAvailability,
+            TileHttpClient = httpClient
         };
         return Task.FromResult(new PluginConfigurationPage(
             () => view,
