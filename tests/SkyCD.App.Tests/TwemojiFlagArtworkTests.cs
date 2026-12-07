@@ -20,6 +20,15 @@ public class TwemojiFlagArtworkTests
     [InlineData("🇻🇮", "flag-us-virgin-islands")]
     [InlineData("🇨🇩", "flag-congo-kinshasa")]
     [InlineData("🇨🇬", "flag-congo-brazzaville")]
+    [InlineData("🇧🇶", "flag-caribbean-netherlands")]
+    [InlineData("🇨🇻", "flag-cape-verde")]
+    [InlineData("🇭🇰", "flag-hong-kong-sar-china")]
+    [InlineData("🇰🇷", "flag-south-korea")]
+    [InlineData("🇲🇲", "flag-myanmar-burma")]
+    [InlineData("🇩🇬", "flag-diego-garcia")]
+    [InlineData("🇪🇦", "flag-ceuta-and-melilla")]
+    [InlineData("🇪🇭", "flag-western-sahara")]
+    [InlineData("🇮🇨", "flag-canary-islands")]
     public void ResolveIcon_NamesTheShippedFlagArtwork(string flag, string iconName)
         => Assert.Equal(iconName, TwemojiFlagArtwork.ResolveIcon(flag)?.Name);
 
@@ -33,22 +42,11 @@ public class TwemojiFlagArtworkTests
     public void ResolveIcon_WithoutExactlyOneCountryFlag_IsNull(string? flag)
         => Assert.Null(TwemojiFlagArtwork.ResolveIcon(flag));
 
-    [Theory]
-    [InlineData("DG")]
-    [InlineData("EA")]
-    [InlineData("EH")]
-    [InlineData("IC")]
-    public void ResolveIcon_WithoutShippedArtwork_IsNull(string region)
-        => Assert.Null(TwemojiFlagArtwork.ResolveIcon(CultureFlags.ForRegion(region)));
-
     // Guard against changes to the icon pack's embedded table. Platforms can enumerate different regions.
     [Fact]
     public void EveryRegionThePlatformNames_ResolveToShippedFlagArtwork()
     {
-        string[] withoutFlag = ["DG", "EA", "EH", "IC"];
-
         var unresolved = RegionCodes()
-            .Except(withoutFlag, StringComparer.Ordinal)
             .Where(code => TwemojiFlagArtwork.ResolveIcon(CultureFlags.ForRegion(code)) is null)
             .Order(StringComparer.Ordinal)
             .ToList();

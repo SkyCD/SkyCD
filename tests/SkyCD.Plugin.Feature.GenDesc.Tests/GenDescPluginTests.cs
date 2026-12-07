@@ -9,6 +9,7 @@ using SkyCD.Plugin.Feature.GenDesc.ViewModels;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.TestSupport;
 using SkyCD.UI.Localization;
 using Xunit;
@@ -31,9 +32,10 @@ public class GenDescPluginTests
                 : new Dictionary<string, string> { ["EntryId"] = entryId }
         };
 
-    private static GenDescPlugin Plugin(IDescriptionEntryFactsApi host, string templateDirectory)
+    private static GenDescPlugin Plugin(IDescriptionEntryFactsApi host, string templateDirectory,
+        IHostDialogService? dialogs = null)
     {
-        var plugin = new GenDescPlugin { TemplateDirectory = templateDirectory };
+        var plugin = new GenDescPlugin(dialogs ?? TestHostDialogService.Instance) { TemplateDirectory = templateDirectory };
         plugin.InitializeDescriptionEntryFacts(host);
         return plugin;
     }
@@ -41,7 +43,7 @@ public class GenDescPluginTests
     [Fact]
     public void ContributionsRegisterBothCommandsInTheFileMenu()
     {
-        var contributions = new GenDescPlugin().GetMenuContributions();
+        var contributions = new GenDescPlugin(TestHostDialogService.Instance).GetMenuContributions();
 
         Assert.Equal(2, contributions.Count);
         var nfo = contributions.Single(contribution => contribution.CommandId == NfoCommand);
@@ -125,7 +127,7 @@ public class GenDescPluginTests
     [Fact]
     public void TranslationsCoverBothLanguages()
     {
-        var translations = new GenDescPlugin().GetTranslations();
+        var translations = new GenDescPlugin(TestHostDialogService.Instance).GetTranslations();
 
         Assert.Contains("en", translations.Keys);
         Assert.Contains("lt", translations.Keys);
@@ -159,7 +161,7 @@ public class GenDescPluginTests
     public async Task MissingHostApiIsReported()
     {
         using var workspace = new TestWorkspace();
-        var plugin = new GenDescPlugin { TemplateDirectory = workspace.Root };
+        var plugin = new GenDescPlugin(TestHostDialogService.Instance) { TemplateDirectory = workspace.Root };
         var host = new RecordingHostCommandApi();
 
         await plugin.ExecuteMenuCommandAsync(DescriptionCommand, Context(host));
@@ -185,9 +187,9 @@ public class GenDescPluginTests
     public async Task NfoCommandOpensTheSaveDialog()
     {
         using var workspace = new TestWorkspace();
-        var plugin = Plugin(new FakeDescriptionEntryFactsApi(GenDescTestData.Movie()), workspace.GetPath("templates"));
         var dialogs = new RecordingDialogApi();
-        plugin.InitializeDialogApi(dialogs);
+        var plugin = Plugin(new FakeDescriptionEntryFactsApi(GenDescTestData.Movie()), workspace.GetPath("templates"),
+            dialogs);
         var host = new RecordingHostCommandApi();
 
         await plugin.ExecuteMenuCommandAsync(NfoCommand, Context(host));
@@ -255,24 +257,12 @@ public class GenDescPluginTests
     }
 
     [Fact]
-    public async Task NfoWithoutDialogApiIsReported()
-    {
-        using var workspace = new TestWorkspace();
-        var plugin = Plugin(new FakeDescriptionEntryFactsApi(GenDescTestData.Movie()), workspace.GetPath("templates"));
-        var host = new RecordingHostCommandApi();
-
-        await plugin.ExecuteMenuCommandAsync(NfoCommand, Context(host));
-
-        Assert.Equal(GenDescKeys.Text.Get(GenDescKeys.HostUnavailable), Assert.Single(host.Messages));
-    }
-
-    [Fact]
     public async Task DescriptionOpensAHostWindow()
     {
         using var workspace = new TestWorkspace();
-        var plugin = Plugin(new FakeDescriptionEntryFactsApi(GenDescTestData.Movie()), workspace.GetPath("templates"));
         var dialogs = new RecordingDialogApi();
-        plugin.InitializeDialogApi(dialogs);
+        var plugin = Plugin(new FakeDescriptionEntryFactsApi(GenDescTestData.Movie()), workspace.GetPath("templates"),
+            dialogs);
         var host = new RecordingHostCommandApi();
 
         await plugin.ExecuteMenuCommandAsync(DescriptionCommand, Context(host));
@@ -295,8 +285,7 @@ public class GenDescPluginTests
             "## id=default-description-movie\n## kind=description\n## category=movie\n## lang=en\n## mime=video/*\n## ext=.mkv\n{{ if Year }}broken");
         await File.WriteAllTextAsync(Path.Combine(directory, "default-description-movie-lt.tpl"),
             "## id=default-description-movie-lt\n## kind=description\n## category=movie\n## lang=lt\n## mime=video/*\n## ext=.mkv\n{{ if Year }}broken");
-        var plugin = Plugin(new FakeDescriptionEntryFactsApi(GenDescTestData.Movie()), directory);
-        plugin.InitializeDialogApi(new RecordingDialogApi());
+        var plugin = Plugin(new FakeDescriptionEntryFactsApi(GenDescTestData.Movie()), directory, new RecordingDialogApi());
         var host = new RecordingHostCommandApi();
 
         await plugin.ExecuteMenuCommandAsync(DescriptionCommand, Context(host));

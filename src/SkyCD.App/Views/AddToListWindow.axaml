@@ -8,6 +8,7 @@
         xmlns:avaloniaConverters="using:Avalonia.Data.Converters"
         xmlns:converters="using:SkyCD.App.Converters"
         xmlns:iconPacks="https://github.com/MahApps/IconPacks.Avalonia"
+        xmlns:lucide="clr-namespace:IconPacks.Avalonia.Lucide;assembly=IconPacks.Avalonia.Lucide"
         xmlns:remoteViews="clr-namespace:SkyCD.Presentation.Views;assembly=SkyCD.Presentation"
         xmlns:icons="using:SkyCD.App.Icons"
         x:Class="SkyCD.App.Views.AddToListWindow"
@@ -28,8 +29,6 @@
 
     <Window.Resources>
         <converters:CaptureSourceIconConverter x:Key="CaptureSourceIcon" />
-        <converters:InternetProtocolIconConverter x:Key="InternetProtocolIcon" />
-        <converters:PluginBitmapConverter x:Key="PluginBitmapConverter" />
         <converters:InternetSourceGroupsConverter x:Key="InternetSourceGroups" />
         <!-- Issue #1030: the dropdown rows share the closed field's inset. -->
         <ControlTheme x:Key="SourceComboBoxItemTheme"
@@ -320,13 +319,14 @@
                                         <ComboBox.ItemTemplate>
                                             <DataTemplate x:DataType="vm:AddToListInternetSource">
                                                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}">
-                                                    <iconPacks:PackIconControl Width="16" Height="16"
-                                                                               IsVisible="{Binding !HasIcon}"
-                                                                               Kind="{Binding Protocol, Converter={StaticResource InternetProtocolIcon}}"
+                                                    <iconPacks:PackIconControl Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}"
+                                                                               IsVisible="{Binding #InternetSourceIcon.Source, Converter={x:Static avaloniaConverters:ObjectConverters.IsNull}}"
+                                                                               Kind="{x:Static lucide:PackIconLucideKind.Server}"
                                                                                VerticalAlignment="Center" />
-                                                    <Image Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}"
-                                                           IsVisible="{Binding HasIcon}"
-                                                           Source="{Binding Icon, Converter={StaticResource PluginBitmapConverter}}"
+                                                    <Image x:Name="InternetSourceIcon"
+                                                           Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}"
+                                                           IsVisible="{Binding #InternetSourceIcon.Source, Converter={x:Static avaloniaConverters:ObjectConverters.IsNotNull}}"
+                                                           Source="{Binding SourceIcon}"
                                                            VerticalAlignment="Center" />
                                                     <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" />
                                                 </StackPanel>

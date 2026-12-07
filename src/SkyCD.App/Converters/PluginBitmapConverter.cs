@@ -18,6 +18,11 @@ public sealed class PluginBitmapConverter : IValueConverter
             return null;
         }
 
+        return Decode(icon);
+    }
+
+    internal static Bitmap? Decode(byte[] icon)
+    {
         try
         {
             using var stream = new MemoryStream(icon);

@@ -1,6 +1,10 @@
 using System;
+using System.Linq;
 using System.Reflection;
+using System.Threading.Tasks;
 using SkyCD.Plugin.Runtime.Factories;
+using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.Capabilities.Ui;
 using Xunit;
 
 namespace SkyCD.Plugin.Runtime.Tests;
@@ -48,5 +52,42 @@ public sealed class DiscoveredPluginFactoryTests
         Assert.Equal("Runtime Test Plugin", plugin.Name);
         Assert.NotEqual(Assembly.GetExecutingAssembly().GetName().Name, plugin.Name);
         Assert.False(string.IsNullOrWhiteSpace(plugin.Description));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task BuildFromAssembly_UsesDialogConstructorInDesktopAndHeadlessHosts(bool desktop)
+    {
+        var dialogs = new TestDialogApi();
+        var factory = desktop
+            ? new DiscoveredPluginFactory(resolveDialogService: () => dialogs)
+            : new DiscoveredPluginFactory();
+
+        var plugin = factory.BuildFromAssembly(Assembly.GetExecutingAssembly());
+
+        var capability = Assert.Single(plugin.Capabilities.OfType<DialogCapability>());
+        Assert.NotNull(capability.Dialogs);
+        Assert.Same(desktop ? dialogs : DiscoveredPluginFactory.HeadlessDialogService, capability.Dialogs);
+        if (!desktop)
+        {
+            Assert.Equal(QuestionResult.Cancel,
+                await capability.Dialogs.ShowAsync("Dialog", 100, 100,
+                    _ => throw new InvalidOperationException("Headless discovery must not create dialog content.")));
+            Assert.Equal(QuestionResult.Cancel,
+                await capability.Dialogs.AskAsync(new QuestionRequest("Confirm", "Continue?", QuestionButtons.YesNo)));
+        }
+    }
+
+    private sealed class TestDialogApi : IHostDialogService
+    {
+        public Task<QuestionResult> ShowAsync(string title, int width, int height,
+            Func<Action<QuestionResult>, object> createContent) =>
+            Task.FromResult(QuestionResult.Cancel);
+    }
+
+    public sealed class DialogCapability(IHostDialogService dialogs) : IPluginCapability
+    {
+        public IHostDialogService Dialogs { get; } = dialogs;
     }
 }

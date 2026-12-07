@@ -1,3 +1,4 @@
+using Avalonia.Media;
 using SkyCD.Documents;
 using SkyCD.Presentation.Accounts;
 using SkyCD.Presentation.Scanning;
@@ -14,6 +15,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -21,7 +23,6 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 {
     private readonly IMediaDriveProvider driveProvider;
     private readonly IReadOnlyList<IAccountSession> accountSessions;
-    private readonly Func<IAccountSession, byte[]?>? accountIconResolver;
     private readonly IDisposable localizationSubscription;
     private bool isDisposed;
 
@@ -33,15 +34,14 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         IReadOnlyList<ISourceFactoryPluginCapability>? captureProviders = null,
         RemoteCatalogProviderRegistry? internetProviders = null,
         bool deferDriveEnumeration = false,
-        IReadOnlyList<MediaDriveInfo>? initialDrives = null,
-        Func<IAccountSession, byte[]?>? accountIconResolver = null)
+        IReadOnlyList<MediaDriveInfo>? initialDrives = null)
     {
         this.driveProvider = driveProvider ?? new SystemMediaDriveProvider();
         this.accountSessions = accountSessions ?? [];
-        this.accountIconResolver = accountIconResolver;
         InternetProviders = internetProviders ?? RemoteCatalogProviderRegistry.Default;
         InternetProtocols = InternetProviders.Schemes.Where(scheme => scheme != "smb" || OperatingSystem.IsWindows()).ToArray();
-        ProtocolSources = InternetProtocols.Select(protocol => new AddToListInternetSource(protocol, protocol)).ToArray();
+        ProtocolSources = InternetProtocols.Select(protocol => new AddToListInternetSource(
+            protocol, protocol, SourceIcon: ReadIcon(() => InternetProviders.Get(protocol).Icon))).ToArray();
         InternetSources = ProtocolSources;
         internetProtocol = InternetProtocols.FirstOrDefault() ?? string.Empty;
         InternetCredentials = new LoginDialogViewModel(InternetProviders.Find(internetProtocol));
@@ -596,6 +596,18 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         RecomputeValidation();
     }
 
+    private static IImage? ReadIcon(Func<object> read)
+    {
+        try
+        {
+            return read() as IImage;
+        }
+        catch (PluginIconResolutionException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Refreshes the inline account connectors (all discovered sessions).</summary>
     public async Task RefreshAvailableConnectorsAsync(CancellationToken cancellationToken = default)
     {
@@ -620,7 +632,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         InternetSources = ProtocolSources.Concat(AvailableAccountConnectors
             .OrderBy(connector => connector.ProviderName, StringComparer.CurrentCultureIgnoreCase)
             .Select(connector => new AddToListInternetSource(connector.ProviderName, Connector: connector,
-                Icon: accountIconResolver?.Invoke(connector.Session))))
+                SourceIcon: ReadIcon(() => connector.Session.Icon))))
             .ToArray();
         selectedAccountSource = InternetSources.FirstOrDefault(source =>
             source.Connector is { } connector && ReferenceEquals(connector.Session, previousSession));

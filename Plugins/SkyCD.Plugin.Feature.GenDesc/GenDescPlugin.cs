@@ -24,15 +24,18 @@ namespace SkyCD.Plugin.Feature.GenDesc;
 /// enabled only for one selected local file; facts come from the host's catalog entry and metadata cache. The
 /// template editors live in the Options dialog as two pages, one per output kind.
 /// </summary>
-public sealed class GenDescPlugin : IMenuPluginCapability, IDescriptionEntryFactsConsumer, IHostDialogConsumer,
+public sealed class GenDescPlugin(IHostDialogService dialogService) :
+    IMenuPluginCapability, IDescriptionEntryFactsConsumer,
     ILocalizationPluginCapability, ITranslationConsumer, ITranslationRegistryConsumer
 {
+    private readonly IHostDialogService dialogs =
+        dialogService ?? throw new ArgumentNullException(nameof(dialogService));
+
     private const string NfoCommandId = "skycd.gendesc.nfo";
     private const string DescriptionCommandId = "skycd.gendesc.description";
     private const string FileMenuLocation = "File";
 
     private IDescriptionEntryFactsApi? entryFacts;
-    private IHostDialogApi? dialogApi;
     private static readonly EmbeddedTranslationCatalog Catalogs =
         new(typeof(GenDescPlugin).Assembly, "SkyCD.Plugin.Feature.GenDesc.Translations.");
 
@@ -46,10 +49,6 @@ public sealed class GenDescPlugin : IMenuPluginCapability, IDescriptionEntryFact
     /// <inheritdoc />
     public void InitializeDescriptionEntryFacts(IDescriptionEntryFactsApi entryFacts) =>
         this.entryFacts = entryFacts ?? throw new ArgumentNullException(nameof(entryFacts));
-
-    /// <inheritdoc />
-    public void InitializeDialogApi(IHostDialogApi dialogApi) =>
-        this.dialogApi = dialogApi ?? throw new ArgumentNullException(nameof(dialogApi));
 
     /// <inheritdoc />
     public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
@@ -131,30 +130,20 @@ public sealed class GenDescPlugin : IMenuPluginCapability, IDescriptionEntryFact
     private async Task SaveNfoAsync(MenuCommandContext context, DescriptionEntryFacts entry, GenDescResult result,
         CancellationToken cancellationToken)
     {
-        if (dialogApi is null)
-        {
-            await NotifyAsync(context, GenDescKeys.Text.Get(GenDescKeys.HostUnavailable), cancellationToken);
-            return;
-        }
-
         var title = GenDescKeys.Text.Get(GenDescKeys.SaveNfoTitle) + " - " + entry.FileName;
         var suggestedName = Path.GetFileNameWithoutExtension(entry.FileName) + ".nfo";
         var viewModel = new NfoSaveDialogViewModel(title, suggestedName, result.Text,
             path => NotifyAsync(context, GenDescKeys.Text.Format(GenDescKeys.NfoSaved, path),
                 cancellationToken));
-        await dialogApi.ShowAsync(new HostWindowRequest(title, 520, 240, () => new NfoSaveDialogView(viewModel)));
+        await dialogs.ShowAsync(title, 520, 240,
+            close => new NfoSaveDialogView(viewModel, () => close(QuestionResult.Cancel)));
     }
 
     private async Task ShowDescriptionAsync(DescriptionEntryFacts entry, GenDescResult result)
     {
-        if (dialogApi is null)
-        {
-            return;
-        }
-
         var title = GenDescKeys.Text.Get(GenDescKeys.DescriptionTitle) + " - " + entry.FileName;
-        await dialogApi.ShowAsync(new HostWindowRequest(title, 640, 520, () =>
-            new DescriptionDialogView(title, result.Text)));
+        await dialogs.ShowAsync(title, 640, 520,
+            close => new DescriptionDialogView(title, result.Text, () => close(QuestionResult.Cancel)));
     }
 
     private static Task NotifyAsync(MenuCommandContext context, string message, CancellationToken cancellationToken) =>

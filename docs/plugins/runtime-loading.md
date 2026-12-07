@@ -10,7 +10,9 @@
    `MinHostVersionAttribute`, and `MaxHostVersionAttribute`.
 5. Read a PNG-encoded frame from the `SkyCD.Plugin.Icon.ico` resource embedded in the plugin assembly
    (`Assets/icon.ico` in the plugin project); an assembly without that resource gets the neutral glyph.
-6. Instantiate concrete `IPluginCapability` implementations with public parameterless constructors.
+6. Instantiate concrete `IPluginCapability` implementations. Prefer a public constructor whose sole
+   parameter is `IHostDialogService` when present. The desktop service shows modal windows. The headless
+   service declines to open windows and returns Cancel for confirmation requests. Capabilities without that constructor use a public parameterless constructor.
 7. Check host compatibility against minimum and optional maximum host versions.
 8. Persist discovered descriptors and expose capabilities from enabled, available plugins.
 

@@ -4,6 +4,7 @@ using SkyCD.Core.OAuth;
 using SkyCD.Plugin.InternetSource.Magix.Exceptions;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.InternetSource.Magix.Sources;
+using SkyCD.SDK.Services;
 using SkyCD.SDK.Capabilities.Accounts;
 
 namespace SkyCD.Plugin.InternetSource.Magix;
@@ -13,6 +14,13 @@ public sealed class MagixAccountSession : IAccountSession
     private static readonly SemaphoreSlim Gate = new(1);
     private static readonly Lazy<MagixSnapshotStore> Snapshot = new(static () => new MagixSnapshotStore());
     private const string Provider = "magix";
+
+    private readonly IPluginIconResolver iconResolver;
+
+    public MagixAccountSession(IPluginIconResolver iconResolver) =>
+        this.iconResolver = iconResolver ?? throw new ArgumentNullException(nameof(iconResolver));
+
+    public object Icon => iconResolver.ResolvePluginIcon<MagixAccountSession>();
 
     public async Task<AccountConnectionResult> ConnectAsync(CancellationToken cancellationToken = default)
     {

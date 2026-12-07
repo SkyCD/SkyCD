@@ -55,11 +55,21 @@ using SkyCD.Plugin.InternetSource.WebDav;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.UI.Localization;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.App;
 
 public partial class App : Avalonia.Application
 {
+    private readonly IHostDialogService dialogService = new AvaloniaHostDialogService(static () =>
+    {
+        // Prefer the window opened last so a dialog started from Options nests over it, not the
+        // disabled main window underneath.
+        var lifetime = Avalonia.Application.Current?.ApplicationLifetime
+            as IClassicDesktopStyleApplicationLifetime;
+        return lifetime?.Windows.LastOrDefault(window => window.IsVisible) ?? lifetime?.MainWindow;
+    });
+
     private IContainer? appServiceProvider;
     private PluginManager? pluginManager;
     private McpServerHost? mcpServerHost;
@@ -219,7 +229,9 @@ public partial class App : Avalonia.Application
         var appOptionsRepository = (AppOptionsDocumentRepository)repositoryManager.For<AppOptionsDocument>();
         var options = appOptionsRepository.GetOrCreateAppOptions();
         var pluginPath = options.PluginPath;
+        ServiceProvider.RegisterInstance<IHostDialogService>(dialogService);
         var pluginManager = ServiceProvider.Resolve<PluginManager>();
+        ServiceProvider.RegisterInstance<IPluginIconResolver>(IconArtworkResolver.Shared);
         pluginManager.RegisterBundledAssembly(typeof(FtpInternetSource).Assembly);
         pluginManager.RegisterBundledAssembly(typeof(SmbInternetSource).Assembly);
         pluginManager.RegisterBundledAssembly(typeof(WebDavInternetSource).Assembly);
@@ -281,14 +293,6 @@ public partial class App : Avalonia.Application
         var catalogProvider = (ICatalogRepositoryProvider)appServiceProvider.Resolve<OpenCatalogState>();
         var storageFactory = appServiceProvider.Resolve<PluginStorageApiFactory>();
         var appStorageFactory = appServiceProvider.Resolve<AppPluginStorageApiFactory>();
-        var dialogApi = new AvaloniaHostDialogApi(() =>
-        {
-            // Prefer the window opened last so a dialog started from Options nests over it, not the
-            // disabled main window underneath.
-            var lifetime = Avalonia.Application.Current?.ApplicationLifetime
-                as IClassicDesktopStyleApplicationLifetime;
-            return lifetime?.Windows.LastOrDefault(window => window.IsVisible) ?? lifetime?.MainWindow;
-        });
         var entryFactsApi = appServiceProvider.Resolve<DescriptionEntryFactsApi>();
         var mimeTypes = appServiceProvider.Resolve<MimeTypeRegistry>();
         var options = (AppOptionsDocumentRepository)appServiceProvider.Resolve<RepositoryManager>().For<AppOptionsDocument>();
@@ -346,12 +350,6 @@ public partial class App : Avalonia.Application
             {
                 try { consumer.InitializeAppStorage(appStorageFactory.ForPlugin(plugin.Id)); }
                 catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "storage", exception); }
-            }
-
-            foreach (var consumer in plugin.Capabilities.OfType<IHostDialogConsumer>())
-            {
-                try { consumer.InitializeDialogApi(dialogApi); }
-                catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "modal", exception); }
             }
 
             foreach (var consumer in plugin.Capabilities.OfType<IOptionsNavigationConsumer>())

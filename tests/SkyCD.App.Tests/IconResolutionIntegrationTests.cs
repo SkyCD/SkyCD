@@ -13,7 +13,11 @@ using SkyCD.App.Views;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Icons;
+using SkyCD.Lookup.Twemoji;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.Plugin.InternetSource.Magix;
+using SkyCD.Plugin.InternetSource.Magix.Sources;
+using SkyCD.SDK.Services;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -203,6 +207,53 @@ public sealed class IconResolutionIntegrationTests : IDisposable
             Assert.True(image.Size.Height > 0);
             Assert.Same(image, CatalogIconConverter.Resolve(key));
         }
+    }
+
+    [Fact]
+    public void IconArtworkResolver_SharesTwemojiImagesWithToolbarAndLanguagePicker()
+    {
+        var folder = Assert.IsType<Avalonia.Media.DrawingImage>(
+            IconArtworkResolver.Shared.ResolveEmoji("📂"));
+        Assert.Same(folder, TwemojiToolbarIcons.Load(ToolbarIconKeys.OpenCatalog));
+
+        var globe = Assert.IsType<Avalonia.Media.DrawingImage>(
+            IconArtworkResolver.Shared.ResolveEmoji("🌐"));
+        Assert.Same(globe, TwemojiFlagArtwork.Paint(null));
+        Assert.Same(globe, IconArtworkResolver.Shared.ResolveEmoji("🌐"));
+    }
+
+    [Theory]
+    [InlineData("🚀", "rocket")]
+    [InlineData("👩‍💻", "woman-technologist")]
+    [InlineData("🛡️", "shield")]
+    [InlineData("🛡", "shield")]
+    public void IconArtworkResolver_ResolvesEmojiFromTheBundledCharacterMap(string emoji, string name)
+    {
+        Assert.Equal(name, TwemojiAssetCatalog.FindByEmoji(emoji)?.Name);
+        var image = Assert.IsAssignableFrom<Avalonia.Media.IImage>(IconArtworkResolver.Shared.ResolveEmoji(emoji));
+        Assert.True(image.Size.Width > 0);
+        Assert.True(image.Size.Height > 0);
+        Assert.Same(image, IconArtworkResolver.Shared.ResolveEmoji(emoji));
+    }
+
+    [Fact]
+    public void IconArtworkResolver_ReusesDecodedPluginArtworkForTheSameReference()
+    {
+        var bytes = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+
+        var bitmap = Assert.IsType<Bitmap>(IconArtworkResolver.Shared.ResolveImage(bytes));
+
+        Assert.Same(bitmap, IconArtworkResolver.Shared.ResolveImage(bytes));
+        Assert.Throws<PluginIconResolutionException>(() => IconArtworkResolver.Shared.ResolveImage([1]));
+    }
+
+    [Fact]
+    public void DesktopResolverSharesTheEmbeddedIconAcrossTypesInTheSameAssembly()
+    {
+        IPluginIconResolver resolver = IconArtworkResolver.Shared;
+        var image = Assert.IsType<Bitmap>(new MagixAccountSession(resolver).Icon);
+        Assert.Same(image, resolver.ResolvePluginIcon<MagixSnapshotStore>());
+        Assert.Throws<PluginIconResolutionException>(() => resolver.ResolvePluginIcon<MagixPluginDiscoveryTests>());
     }
 
     [Fact]

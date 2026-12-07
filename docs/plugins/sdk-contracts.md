@@ -14,7 +14,7 @@ The package contains only the plugin-authoring surface:
 
 - lifecycle and identity: `IPlugin`, `IPluginCapability`, `PluginIdAttribute`, `MinHostVersionAttribute`, `MaxHostVersionAttribute`;
 - the capability contracts under `Capabilities/**` and the host services plugins call back into
-  (`ICatalogApi`, `IHostCommandApi`, `IHostDialogApi`, `IPluginStorageApi` / `IPluginStorageConsumer`,
+  (`ICatalogApi`, `IHostCommandApi`, `IHostDialogService`, `IPluginStorageApi` / `IPluginStorageConsumer`,
   `IPluginAppStorageApi` / `IPluginAppStorageConsumer`, `IOAuthService`);
   plugin translations use `ILocalizationPluginCapability`, while the host localizer lives in `SkyCD.UI.Localization`;
 - the request/result/descriptor models exchanged across those contracts.
@@ -303,7 +303,13 @@ verifies the ICO and its sizes.
   has an icon before the package is installed; see [marketplace-catalog.md](marketplace-catalog.md).
 
 ## Runtime Discovery
-- Runtime scans assemblies for concrete capability classes with public parameterless constructors.
+- Runtime scans assemblies for concrete capability classes with public parameterless constructors
+  or public constructors taking a single `IHostDialogService` parameter. Use the constructor to receive
+  the service for showing host-managed modal windows and confirmation prompts. In headless hosts, the
+  service declines to open windows and returns Cancel for confirmation requests.
+- For custom modal content, use the close callback passed to the `createContent` argument of `ShowAsync`.
+  Pass the selected `QuestionResult` to close the modal and return it from `ShowAsync`.
+  Window dismissal and unavailable hosts return `QuestionResult.Cancel`.
 - Identity and version constraints come from assembly metadata; no manifest is required.
 - Compatibility gate: plugin loads only when `HostVersion >= MinHostVersion`.
 - Capabilities are discovered by implemented interfaces deriving from `IPluginCapability`.
