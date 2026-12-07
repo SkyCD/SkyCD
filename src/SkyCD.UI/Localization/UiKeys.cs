@@ -333,11 +333,11 @@ public static class UiKeys
     public const string DataLossFieldLegacyBlankAncestor = "core.window.general.data_loss_field_legacy_blank_ancestor";
     public const string DataLossFieldLegacyPathCaseCollision = "core.window.general.data_loss_field_legacy_path_case_collision";
     public const string DataLossFieldLegacySizeShapedPath = "core.window.general.data_loss_field_legacy_size_shaped_path";
-    public const string DataLossFieldWindows1252Names = "core.window.general.data_loss_field_windows1252_names";
-    public const string DataLossFieldLegacyNetworkKinds = "core.window.general.data_loss_field_legacy_network_kinds";
-    public const string DataLossFieldLegacyDirectorySizes = "core.window.general.data_loss_field_legacy_directory_sizes";
-    public const string DataLossFieldSizePrecision = "core.window.general.data_loss_field_size_precision";
-    public const string DataLossFieldLegacyPathNames = "core.window.general.data_loss_field_legacy_path_names";
+    public const string DataLossFieldWindows1252Names = "core.message.catalog_data_loss.field.windows_1252_names";
+    public const string DataLossFieldLegacyNetworkKinds = "core.message.catalog_data_loss.field.legacy_network_kinds";
+    public const string DataLossFieldLegacyDirectorySizes = "core.message.catalog_data_loss.field.legacy_directory_sizes";
+    public const string DataLossFieldSizePrecision = "core.message.catalog_data_loss.field.size_precision";
+    public const string DataLossFieldLegacyPathNames = "core.message.catalog_data_loss.field.legacy_path_names";
     public const string DataLossFieldStatus = "core.window.general.data_loss_field_status";
     public const string DataLossFieldContentsState = "core.window.general.data_loss_field_contents_state";
     public const string DataLossFieldProperties = "core.window.general.data_loss_field_properties";
