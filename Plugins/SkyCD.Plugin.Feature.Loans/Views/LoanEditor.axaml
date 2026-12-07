@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:input="using:SkyCD.UI.Controls.Inputs"
              xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
              xmlns:loans="clr-namespace:SkyCD.Plugin.Feature.Loans.Models"
              xmlns:vm="clr-namespace:SkyCD.Plugin.Feature.Loans.Views"
@@ -20,25 +21,25 @@
             <Button HorizontalAlignment="Right" Classes="text-action" Content="{i18n:Translate {x:Static loans:LoansKeys.ManageBorrowers}, Namespace={x:Static loans:LoansKeys.Namespace}}"
                     Command="{Binding ManageBorrowersCommand}" />
             <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                    <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.LoanDateLabel}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
-                    <TextBox Text="{Binding LoanDate}"
-                             AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.LoanDateLabel}, Namespace={x:Static loans:LoansKeys.Namespace}}"
-                             AutomationProperties.HelpText="{i18n:Translate {x:Static loans:LoansKeys.DateFormatHint}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
-                </StackPanel>
-                <StackPanel Grid.Column="1" Spacing="{DynamicResource SkySpaceXxs}">
-                    <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.LoanDueLabel}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
-                    <TextBox Text="{Binding DueDate}"
-                             AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.LoanDueLabel}, Namespace={x:Static loans:LoansKeys.Namespace}}"
-                             AutomationProperties.HelpText="{i18n:Translate {x:Static loans:LoansKeys.DateFormatHint}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
-                </StackPanel>
+                <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.LoanDateLabel}, Namespace={x:Static loans:LoansKeys.Namespace}}">
+                    <input:LabeledTextBox.Editor>
+                        <TextBox Text="{Binding LoanDate}"
+                                 AutomationProperties.HelpText="{i18n:Translate {x:Static loans:LoansKeys.DateFormatHint}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
+                    </input:LabeledTextBox.Editor>
+                </input:LabeledTextBox>
+                <input:LabeledTextBox Grid.Column="1" Label="{i18n:Translate {x:Static loans:LoansKeys.LoanDueLabel}, Namespace={x:Static loans:LoansKeys.Namespace}}">
+                    <input:LabeledTextBox.Editor>
+                        <TextBox Text="{Binding DueDate}"
+                                 AutomationProperties.HelpText="{i18n:Translate {x:Static loans:LoansKeys.DateFormatHint}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
+                    </input:LabeledTextBox.Editor>
+                </input:LabeledTextBox>
             </Grid>
             <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.DateFormatHint}, Namespace={x:Static loans:LoansKeys.Namespace}}" TextWrapping="Wrap" />
-            <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.LoanNote}, Namespace={x:Static loans:LoansKeys.Namespace}}" TextWrapping="Wrap" />
-                <TextBox Text="{Binding Note}"
-                         AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.LoanNote}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
-            </StackPanel>
+            <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.LoanNote}, Namespace={x:Static loans:LoansKeys.Namespace}}">
+                <input:LabeledTextBox.Editor>
+                    <TextBox Text="{Binding Note}" />
+                </input:LabeledTextBox.Editor>
+            </input:LabeledTextBox>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource SkySpaceXs}">
                 <Button Classes="text-action" Content="{Binding SaveLabel}" Command="{Binding MarkLentCommand}" />
                 <Button Classes="text-action" Content="{i18n:Translate {x:Static loans:LoansKeys.MarkReturned}, Namespace={x:Static loans:LoansKeys.Namespace}}" Command="{Binding MarkReturnedCommand}" IsVisible="{Binding !IsPopup}" />

@@ -1,3 +1,4 @@
+using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input.Raw;
 using Avalonia.Input;
 using System;
@@ -20,6 +21,7 @@ using Avalonia.Media.TextFormatting;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using IconPacks.Avalonia;
+using SkyCD.UI.Controls.Inputs;
 using SkyCD.App.Views;
 using SkyCD.Presentation.Views;
 using SkyCD.Presentation.Scanning;
@@ -514,7 +516,7 @@ public sealed class AddToListWindowLayoutTests
     }
 
     [AvaloniaFact]
-    public void ValidationCallout_AppearsAboveHostWithoutMovingFields()
+    public void ValidationCallout_IsPositionedAboveHostWithoutMovingFields()
     {
         using var fixture = ShowWindow(AddToListSourceMode.Internet);
         var host = fixture.Window.GetVisualDescendants().OfType<TextBox>().Single(textBox =>
@@ -523,15 +525,16 @@ public sealed class AddToListWindowLayoutTests
             AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.Port));
         var path = fixture.Window.GetVisualDescendants().OfType<TextBox>().Single(textBox =>
             AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.InternetPath));
-        var message = fixture.Root.GetVisualDescendants().OfType<RemoteConnectionForm>().Single()
-            .FindControl<TextBlock>("InternetAddressValidationText")!;
+        var field = fixture.Root.GetVisualDescendants().OfType<LabeledTextBox>().Single(field => field.Editor == host);
+        var popup = field.FindControl<Popup>("FeedbackPopup")!;
+        var message = field.FindControl<TextBlock>("FeedbackText")!;
         var ok = FindButton(fixture.Root, UiKeys.Ok);
         var hostBounds = BoundsRelativeTo(host, fixture.Root);
         var portBounds = BoundsRelativeTo(port, fixture.Root);
         var pathBounds = BoundsRelativeTo(path, fixture.Root);
         Assert.Equal(hostBounds.Top, portBounds.Top, 1);
         Assert.True(hostBounds.Right < portBounds.Left);
-        Assert.False(message.IsEffectivelyVisible);
+        Assert.False(popup.IsOpen);
         Assert.DoesNotContain("invalid", host.Classes);
 
         Assert.True(host.Focus());
@@ -540,15 +543,13 @@ public sealed class AddToListWindowLayoutTests
         fixture.Window.UpdateLayout();
 
         Assert.Equal(LocalizationService.Current.Get(TextKeys.AddressIsRequiredForInternetSource), message.Text);
-        Assert.True(message.IsEffectivelyVisible);
+        Assert.True(popup.IsOpen);
         Assert.Contains("invalid", host.Classes);
         Assert.Equal(Assert.IsAssignableFrom<ISolidColorBrush>(message.Foreground).Color,
             Assert.IsAssignableFrom<ISolidColorBrush>(host.BorderBrush).Color);
-        var messageBounds = BoundsRelativeTo(message, fixture.Root);
-        var calloutBounds = BoundsRelativeTo(Assert.IsType<Border>(message.Parent), fixture.Root);
-        Assert.Equal(4, hostBounds.Top - calloutBounds.Bottom, 1);
-        Assert.True(messageBounds.Left >= hostBounds.Left);
-        Assert.True(messageBounds.Right <= hostBounds.Right);
+        Assert.False(popup.ShouldUseOverlayLayer);
+        Assert.Equal(PlacementMode.Custom, popup.Placement);
+        Assert.Equal(PopupPositionerConstraintAdjustment.None, popup.PlacementConstraintAdjustment);
         Assert.Equal(hostBounds, BoundsRelativeTo(host, fixture.Root));
         Assert.Equal(portBounds, BoundsRelativeTo(port, fixture.Root));
         Assert.Equal(pathBounds, BoundsRelativeTo(path, fixture.Root));
@@ -556,14 +557,46 @@ public sealed class AddToListWindowLayoutTests
         Assert.True(host.Focus());
         fixture.ViewModel.InternetHost = "example.com";
         Dispatcher.UIThread.RunJobs();
-        Assert.True(message.IsEffectivelyVisible);
+        Assert.True(popup.IsOpen);
         Assert.True(ok.Focus());
         Dispatcher.UIThread.RunJobs();
         fixture.Window.UpdateLayout();
 
-        Assert.False(message.IsEffectivelyVisible);
+        Assert.False(popup.IsOpen);
         Assert.DoesNotContain("invalid", host.Classes);
         Assert.Equal(pathBounds, BoundsRelativeTo(path, fixture.Root));
+    }
+
+    [AvaloniaFact]
+    public void LongFieldErrorStaysUntrimmedAndClosesWhenTheFieldIsHidden()
+    {
+        var field = new LabeledTextBox { Label = "Host", Editor = new TextBox() };
+        var window = new Window { Width = 180, Height = 110, Content = field };
+        window.Show();
+        try
+        {
+            window.UpdateLayout();
+            var initialBounds = field.Editor.Bounds;
+            field.Error = "Enter the server host name or IP address before continuing with this connection.";
+            Dispatcher.UIThread.RunJobs();
+
+            var popup = field.FindControl<Popup>("FeedbackPopup")!;
+            var message = field.FindControl<TextBlock>("FeedbackText")!;
+            Assert.True(popup.IsOpen);
+            Assert.Equal(field.Error, message.Text);
+            Assert.Equal(TextWrapping.NoWrap, message.TextWrapping);
+            Assert.Equal(TextTrimming.None, message.TextTrimming);
+            Assert.Equal(initialBounds, field.Editor.Bounds);
+
+            field.IsVisible = false;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.False(popup.IsOpen);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaFact]

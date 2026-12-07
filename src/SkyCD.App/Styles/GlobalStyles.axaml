@@ -70,7 +70,7 @@
         <!-- Issue #1184: every text input shares one inner inset with the search fields. -->
         <Setter Property="Padding" Value="{DynamicResource SkyInputPadding}" />
     </Style>
-    <Style Selector="TextBox.invalid, TextBox.invalid:focus">
+    <Style Selector="TextBox.invalid, TextBox.invalid:focus, AutoCompleteBox.invalid /template/ TextBox">
         <Setter Property="BorderBrush" Value="{DynamicResource SkyErrorForeground}" />
     </Style>
     <Style Selector="TextBox.warning, TextBox.warning:focus">

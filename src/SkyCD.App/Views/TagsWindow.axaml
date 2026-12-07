@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:input="using:SkyCD.UI.Controls.Inputs"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
@@ -30,12 +31,18 @@
                 </ListBox.ItemTemplate>
             </ListBox>
             <StackPanel Grid.Row="1" Grid.RowSpan="2" Grid.Column="1" Spacing="{DynamicResource SkySpaceSm}">
-                <TextBlock Text="{i18n:Translate {x:Static ui:UiKeys.NewTag}}" />
-                <TextBox Text="{Binding NewTagName, Mode=TwoWay}" AutomationProperties.Name="{i18n:Translate {x:Static ui:UiKeys.TagName}}" />
+                <input:LabeledTextBox Label="{i18n:Translate {x:Static ui:UiKeys.NewTag}}">
+                    <input:LabeledTextBox.Editor>
+                        <TextBox Text="{Binding NewTagName, Mode=TwoWay}" AutomationProperties.Name="{i18n:Translate {x:Static ui:UiKeys.TagName}}" />
+                    </input:LabeledTextBox.Editor>
+                </input:LabeledTextBox>
                 <Button HorizontalAlignment="Right" Classes="text-action" x:Name="PART_CreateButton" Content="{i18n:Translate {x:Static ui:UiKeys.NewTag}}" Command="{Binding CreateTagCommand}" />
                 <Separator Margin="{DynamicResource SkyGapYSm}" />
-                <TextBlock Text="{i18n:Translate {x:Static ui:UiKeys.RenameTag}}" />
-                <TextBox Text="{Binding RenameTo, Mode=TwoWay}" AutomationProperties.Name="{i18n:Translate {x:Static ui:UiKeys.RenameTag}}" />
+                <input:LabeledTextBox Label="{i18n:Translate {x:Static ui:UiKeys.RenameTag}}">
+                    <input:LabeledTextBox.Editor>
+                        <TextBox Text="{Binding RenameTo, Mode=TwoWay}" AutomationProperties.Name="{i18n:Translate {x:Static ui:UiKeys.RenameTag}}" />
+                    </input:LabeledTextBox.Editor>
+                </input:LabeledTextBox>
                 <Button HorizontalAlignment="Right" Classes="text-action" Content="{i18n:Translate {x:Static ui:UiKeys.RenameTag}}" Command="{Binding RenameTagCommand}" />
                 <Separator Margin="{DynamicResource SkyGapYSm}" />
                 <TextBlock Text="{i18n:Translate {x:Static ui:UiKeys.MergeInto}}" />
