@@ -38,12 +38,14 @@ namespace SkyCD.Plugin.Feature.Loans;
 /// First-party catalog feature plugin that tracks item loans and borrowers. The storage, service, view
 /// models, views and localization live in this assembly; the host only renders the contributions.
 /// </summary>
-public sealed class LoansPlugin(IHostDialogService dialogService) :
+public sealed class LoansPlugin(IHostDialogService dialogService, ITranslationProvider? translations = null) :
     IPluginCapability, ICatalogRepositoryConsumer, ICatalogFeaturePluginCapability,
     ICatalogAuxiliaryDataProvider, ICatalogImportPluginCapability, ICatalogLifecyclePluginCapability,
     IMenuPluginCapability, IPluginConfigurationCapability, IOptionsNavigationConsumer, ILocalizationPluginCapability,
     ITranslationRegistryConsumer
 {
+    private readonly ITranslationProvider text = translations ?? new ScopedTranslationProvider(LoansKeys.Text);
+
     private readonly IHostDialogService dialogs =
         dialogService ?? throw new ArgumentNullException(nameof(dialogService));
 
@@ -82,7 +84,7 @@ public sealed class LoansPlugin(IHostDialogService dialogService) :
 
     /// <inheritdoc />
     public IReadOnlyList<PluginConfigurationDescriptor> Configurations =>
-        [new(ContactsPageId, LoansKeys.Text.Get(LoansKeys.Contacts), Order: -30)];
+        [new(ContactsPageId, text.Get(LoansKeys.Contacts), Order: -30)];
 
     /// <inheritdoc />
     public Task<PluginConfigurationPage> CreatePageAsync(PluginConfigurationRequest request,
@@ -110,7 +112,7 @@ public sealed class LoansPlugin(IHostDialogService dialogService) :
                 ? new ContactsView { DataContext = new ContactsDialogViewModel(service, Invalidate, dialogs) }
                 : new TextBlock
                 {
-                    Text = LoansKeys.Text.Get(LoansKeys.ContactsRequireCatalog),
+                    Text = text.Get(LoansKeys.ContactsRequireCatalog),
                     TextWrapping = TextWrapping.Wrap
                 },
             token =>
@@ -148,7 +150,7 @@ public sealed class LoansPlugin(IHostDialogService dialogService) :
                 var state = activeLoans[entry.Id];
                 return new EntryDecoration(
                     entry.Id,
-                    LoansKeys.Text.Get(state.Overdue ? LoansKeys.LoanOverdueBadge : LoansKeys.LoanBadge),
+                    text.Get(state.Overdue ? LoansKeys.LoanOverdueBadge : LoansKeys.LoanBadge),
                     "↗",
                     state.Borrower,
                     state.Overdue);
@@ -160,7 +162,7 @@ public sealed class LoansPlugin(IHostDialogService dialogService) :
     [
         new(
             "skycd.loans.lentTo",
-            LoansKeys.Text.Get(LoansKeys.LentTo),
+            text.Get(LoansKeys.LentTo),
             55,
             entry => activeLoans.TryGetValue(entry.Id, out var state) ? state.Borrower : null)
     ];
@@ -175,15 +177,15 @@ public sealed class LoansPlugin(IHostDialogService dialogService) :
         [
             new(
                 "skycd.loans.active",
-                LoansKeys.Text.Get(LoansKeys.ActiveLoans),
+                text.Get(LoansKeys.ActiveLoans),
                 entry => activeLoans.ContainsKey(entry.Id)),
             new(
                 "skycd.loans.overdue",
-                LoansKeys.Text.Get(LoansKeys.OverdueLoans),
+                text.Get(LoansKeys.OverdueLoans),
                 entry => activeLoans.TryGetValue(entry.Id, out var state) && state.Overdue),
             new(
                 "skycd.loans.borrower",
-                LoansKeys.Text.Get(LoansKeys.Borrower),
+                text.Get(LoansKeys.Borrower),
                 entry => Borrower(entry.Id) is not null,
                 entry => Borrower(entry.Id))
         ];
@@ -192,19 +194,19 @@ public sealed class LoansPlugin(IHostDialogService dialogService) :
     /// <inheritdoc />
     public IReadOnlyList<EntryCommandContribution> GetEntryCommands() =>
     [
-        new(LendCommandId, LoansKeys.Text.Get(LoansKeys.MarkLent), 50) { AppliesTo = IsLendable },
-        new(ReturnCommandId, LoansKeys.Text.Get(LoansKeys.MarkReturned), 51) { AppliesTo = HasActiveLoan },
-        new(EditCommandId, LoansKeys.Text.Get(LoansKeys.EditLending), 52) { AppliesTo = HasActiveLoan },
-        new(HistoryCommandId, LoansKeys.Text.Get(LoansKeys.LoanHistory), 53)
+        new(LendCommandId, text.Get(LoansKeys.MarkLent), 50) { AppliesTo = IsLendable },
+        new(ReturnCommandId, text.Get(LoansKeys.MarkReturned), 51) { AppliesTo = HasActiveLoan },
+        new(EditCommandId, text.Get(LoansKeys.EditLending), 52) { AppliesTo = HasActiveLoan },
+        new(HistoryCommandId, text.Get(LoansKeys.LoanHistory), 53)
     ];
 
     public IReadOnlyList<ToolbarContribution> GetToolbars() =>
     [
-        new("skycd.loans.lending", LoansKeys.Text.Get(LoansKeys.Lending), 50,
+        new("skycd.loans.lending", text.Get(LoansKeys.Lending), 50,
         [
-            new(LendCommandId, ToolbarIconKeys.AddItem) { Label = LoansKeys.Text.Get(LoansKeys.ToolbarLend) },
-            new(ReturnCommandId, ToolbarIconKeys.Undo) { Label = LoansKeys.Text.Get(LoansKeys.ToolbarReturn) },
-            new(EditCommandId, ToolbarIconKeys.Properties) { Label = LoansKeys.Text.Get(LoansKeys.ToolbarEdit) }
+            new(LendCommandId, ToolbarIconKeys.AddItem) { Label = text.Get(LoansKeys.ToolbarLend) },
+            new(ReturnCommandId, ToolbarIconKeys.Undo) { Label = text.Get(LoansKeys.ToolbarReturn) },
+            new(EditCommandId, ToolbarIconKeys.Properties) { Label = text.Get(LoansKeys.ToolbarEdit) }
         ])
     ];
 
@@ -225,7 +227,7 @@ public sealed class LoansPlugin(IHostDialogService dialogService) :
         [
             new(
                 DetailsTabKey,
-                LoansKeys.Text.Get(LoansKeys.Loans),
+                text.Get(LoansKeys.Loans),
                 10,
                 () => new EntryDetailsTab(() =>
                 {
@@ -261,7 +263,7 @@ public sealed class LoansPlugin(IHostDialogService dialogService) :
             return false;
         }
 
-        var localization = LoansKeys.Text;
+        var localization = text;
         if (commandId == ReturnCommandId)
         {
             var title = localization.Get(LoansKeys.MarkReturned);
@@ -332,11 +334,11 @@ public sealed class LoansPlugin(IHostDialogService dialogService) :
     /// <inheritdoc />
     public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
     [
-        new(LendCommandId, LoansKeys.Text.Get(LoansKeys.MarkLent), "Loans", 10),
-        new(ReturnCommandId, LoansKeys.Text.Get(LoansKeys.MarkReturned), "Loans", 20),
-        new(EditCommandId, LoansKeys.Text.Get(LoansKeys.EditLending), "Loans", 25),
-        new(HistoryCommandId, LoansKeys.Text.Get(LoansKeys.LoanHistory), "Loans", 30),
-        new(ContactsCommandId, LoansKeys.Text.Get(LoansKeys.ManageContacts), "Loans", 40)
+        new(LendCommandId, text.Get(LoansKeys.MarkLent), "Loans", 10),
+        new(ReturnCommandId, text.Get(LoansKeys.MarkReturned), "Loans", 20),
+        new(EditCommandId, text.Get(LoansKeys.EditLending), "Loans", 25),
+        new(HistoryCommandId, text.Get(LoansKeys.LoanHistory), "Loans", 30),
+        new(ContactsCommandId, text.Get(LoansKeys.ManageContacts), "Loans", 40)
     ];
 
     /// <inheritdoc />

@@ -10,6 +10,7 @@ using SkyCD.Plugin.Feature.GenDesc.ViewModels;
 using SkyCD.Plugin.Feature.GenDesc.Views;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Localization;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Configuration;
@@ -18,8 +19,10 @@ namespace SkyCD.Plugin.Feature.GenDesc.Configuration;
 /// Contributes the two GenDesc template pages to Options: info files and torrent-site post descriptions.
 /// Accepting an Options page saves its templates to the template store.
 /// </summary>
-public sealed class GenDescConfigurationPlugin : IPluginConfigurationCapability, IMimeTypeRegistryConsumer
+public sealed class GenDescConfigurationPlugin(ITranslationProvider? translations = null) : IPluginConfigurationCapability, IMimeTypeRegistryConsumer
 {
+    private readonly ITranslationProvider text = translations ?? new ScopedTranslationProvider(GenDescKeys.Text);
+
     private IMimeTypeRegistry? mimeTypes;
 
     public void InitializeMimeTypeRegistry(IMimeTypeRegistry registry) => mimeTypes = registry;
@@ -29,10 +32,10 @@ public sealed class GenDescConfigurationPlugin : IPluginConfigurationCapability,
     /// <inheritdoc />
     public IReadOnlyList<PluginConfigurationDescriptor> Configurations =>
     [
-        new(InfoFilesConfigurationId, GenDescKeys.Text.Get(GenDescKeys.InfoFilesTitle),
-            GenDescKeys.Text.Get(GenDescKeys.OptionsGroup), 50),
-        new(PostDescriptionsConfigurationId, GenDescKeys.Text.Get(GenDescKeys.PostDescriptionsTitle),
-            GenDescKeys.Text.Get(GenDescKeys.OptionsGroup), 51)
+        new(InfoFilesConfigurationId, text.Get(GenDescKeys.InfoFilesTitle),
+            text.Get(GenDescKeys.OptionsGroup), 50),
+        new(PostDescriptionsConfigurationId, text.Get(GenDescKeys.PostDescriptionsTitle),
+            text.Get(GenDescKeys.OptionsGroup), 51)
     ];
 
     /// <summary>Overrides the user template directory in tests; production uses the shared default.</summary>

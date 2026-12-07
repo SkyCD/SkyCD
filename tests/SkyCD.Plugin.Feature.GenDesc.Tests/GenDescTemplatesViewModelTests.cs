@@ -80,7 +80,7 @@ public class GenDescTemplatesViewModelTests
         using var workspace = new TestWorkspace();
         var callingThread = 0;
         var preparationThread = 0;
-        var capability = new GenDescConfigurationPlugin { TemplateDirectory = workspace.Root };
+        var capability = new GenDescConfigurationPlugin() { TemplateDirectory = workspace.Root };
         capability.InitializeMimeTypeRegistry(new TestMimeRegistry(() =>
             preparationThread = Environment.CurrentManagedThreadId));
 

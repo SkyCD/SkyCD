@@ -81,7 +81,7 @@ public class GenDescPluginTests
     public void ConfigurationPagesEditOnlyTheirOwnTemplateKind()
     {
         using var workspace = new TestWorkspace();
-        var capability = new GenDescConfigurationPlugin { TemplateDirectory = workspace.Root };
+        var capability = new GenDescConfigurationPlugin() { TemplateDirectory = workspace.Root };
 
         var info = capability.CreateTemplatesViewModel("gendesc-info-files");
         var descriptions = capability.CreateTemplatesViewModel("gendesc-post-descriptions");
@@ -96,7 +96,7 @@ public class GenDescPluginTests
     public async Task ConfigurationPageAcceptsSupportedDraftAndLeavesSettingsUnchanged()
     {
         using var workspace = new TestWorkspace();
-        var capability = new GenDescConfigurationPlugin { TemplateDirectory = workspace.Root };
+        var capability = new GenDescConfigurationPlugin() { TemplateDirectory = workspace.Root };
         var page = await capability.CreatePageAsync(new PluginConfigurationRequest
         {
             ConfigurationId = "gendesc-info-files",

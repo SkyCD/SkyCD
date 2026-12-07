@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using SkyCD.Plugin.Runtime.Logging;
 using SkyCD.SDK.Capabilities.Logging;
 using Xunit;
+using ILogger = Microsoft.Extensions.Logging.ILogger;
 
 namespace SkyCD.Plugin.Runtime.Tests;
 

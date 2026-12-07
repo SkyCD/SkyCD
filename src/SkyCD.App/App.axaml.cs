@@ -52,6 +52,7 @@ using SkyCD.Plugin.InternetSource.Ftp;
 using SkyCD.Plugin.InternetSource.Magix;
 using SkyCD.Plugin.InternetSource.WebDav;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.UI.Localization;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using SkyCD.SDK.Services;
@@ -411,6 +412,8 @@ public partial class App : Avalonia.Application
     internal static IContainer CreateAppServiceProvider()
     {
         ServiceProvider.RegisterInstance<ILocalizationService>(LocalizationService.Current);
+        ServiceProvider.RegisterInstance<PluginTranslationResolver>(
+            namespaceName => new ScopedTranslationProvider(LocalizationService.Current.ForNamespace(namespaceName)));
         ServiceProvider.RegisterInstance<INetworkAvailability>(NetworkAvailability.Current);
         return ServiceProvider.RegisterChildContainer(static registrator =>
         {

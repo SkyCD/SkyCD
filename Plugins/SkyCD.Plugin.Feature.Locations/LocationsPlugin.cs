@@ -26,10 +26,12 @@ namespace SkyCD.Plugin.Feature.Locations;
 /// lives in the host's Options dialog as a contributed page rather than a floating window.
 /// </summary>
 public sealed class LocationsPlugin(IHostDialogService dialogService, IHttpClient httpClient,
-    INetworkAvailability? networkAvailability = null) :
+    INetworkAvailability? networkAvailability = null, ITranslationProvider? translations = null) :
     IPluginCapability, ILocationApiConsumer, ICatalogFeaturePluginCapability,
     IPluginConfigurationCapability, ILocalizationPluginCapability, ITranslationRegistryConsumer
 {
+    private readonly ITranslationProvider text = translations ?? new ScopedTranslationProvider(LocationsKeys.Text);
+
     private readonly IHostDialogService dialogs =
         dialogService ?? throw new ArgumentNullException(nameof(dialogService));
 
@@ -60,7 +62,7 @@ public sealed class LocationsPlugin(IHostDialogService dialogService, IHttpClien
 
     /// <inheritdoc />
     public IReadOnlyList<PluginConfigurationDescriptor> Configurations =>
-        [new(OptionsPageId, LocationsKeys.Text.Get(LocationsKeys.Locations), Order: -50)];
+        [new(OptionsPageId, text.Get(LocationsKeys.Locations), Order: -50)];
 
     /// <inheritdoc />
     public Task<PluginConfigurationPage> CreatePageAsync(PluginConfigurationRequest request,
@@ -119,7 +121,7 @@ public sealed class LocationsPlugin(IHostDialogService dialogService, IHttpClien
     [
         new(
             ColumnKey,
-            LocationsKeys.Text.Get(LocationsKeys.LocationColumn),
+            text.Get(LocationsKeys.LocationColumn),
             56,
             entry => locationApi?.GetEffectiveLocationName(entry.Id))
     ];
@@ -132,7 +134,7 @@ public sealed class LocationsPlugin(IHostDialogService dialogService, IHttpClien
         [
             new(
                 ColumnKey,
-                LocationsKeys.Text.Get(LocationsKeys.LocationColumn),
+                text.Get(LocationsKeys.LocationColumn),
                 entry => Value(entry) is not null,
                 entry => Value(entry))
         ];

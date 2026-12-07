@@ -16,6 +16,7 @@ using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.TestSupport;
 using Xunit;
+using ILogger = Microsoft.Extensions.Logging.ILogger;
 
 namespace SkyCD.Plugin.Runtime.Tests;
 
