@@ -172,6 +172,11 @@ public sealed class OptionsContributedPageLayoutTests
             Assert.Equal(LocalizationService.Current.Get(UiKeys.NameLabel),
                 ControlAutomationPeer.CreatePeerForElement(nameField).GetName());
 
+            contacts.ContactDisplayName = "Original display name";
+            var displayNameField = Assert.Single(fields, field => field.Text == contacts.ContactDisplayName);
+            displayNameField.SetCurrentValue(TextBox.TextProperty, "Edited display name");
+            Assert.Equal("Edited display name", contacts.ContactDisplayName);
+
             var tabs = Assert.Single(view.GetVisualDescendants().OfType<TabControl>());
             tabs.SelectedIndex = 1;
             Dispatcher.UIThread.RunJobs();

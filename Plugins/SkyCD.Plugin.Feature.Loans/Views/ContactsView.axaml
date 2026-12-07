@@ -62,38 +62,20 @@
                                              LostFocus="OnContactNameLostFocus" />
                                 </input:LabeledTextBox.Editor>
                             </input:LabeledTextBox>
-                            <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactDisplayName}, Namespace={x:Static loans:LoansKeys.Namespace}}">
-                                <input:LabeledTextBox.Editor>
-                                    <TextBox Text="{Binding ContactDisplayName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                </input:LabeledTextBox.Editor>
-                            </input:LabeledTextBox>
+                            <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactDisplayName}, Namespace={x:Static loans:LoansKeys.Namespace}}"
+                                                  Text="{Binding ContactDisplayName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                                <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactPhone}, Namespace={x:Static loans:LoansKeys.Namespace}}">
-                                    <input:LabeledTextBox.Editor>
-                                        <TextBox Text="{Binding ContactPhone, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                    </input:LabeledTextBox.Editor>
-                                </input:LabeledTextBox>
-                                <input:LabeledTextBox Grid.Column="1" Label="{i18n:Translate {x:Static loans:LoansKeys.ContactFax}, Namespace={x:Static loans:LoansKeys.Namespace}}">
-                                    <input:LabeledTextBox.Editor>
-                                        <TextBox Text="{Binding ContactFax, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                    </input:LabeledTextBox.Editor>
-                                </input:LabeledTextBox>
+                                <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactPhone}, Namespace={x:Static loans:LoansKeys.Namespace}}"
+                                                      Text="{Binding ContactPhone, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                <input:LabeledTextBox Grid.Column="1" Label="{i18n:Translate {x:Static loans:LoansKeys.ContactFax}, Namespace={x:Static loans:LoansKeys.Namespace}}"
+                                                      Text="{Binding ContactFax, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                             </Grid>
-                            <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactEmail}, Namespace={x:Static loans:LoansKeys.Namespace}}">
-                                <input:LabeledTextBox.Editor>
-                                    <TextBox Text="{Binding ContactEmail, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                </input:LabeledTextBox.Editor>
-                            </input:LabeledTextBox>
-                            <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactWebPage}, Namespace={x:Static loans:LoansKeys.Namespace}}">
-                                <input:LabeledTextBox.Editor>
-                                    <TextBox Text="{Binding ContactWebPage, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                </input:LabeledTextBox.Editor>
-                            </input:LabeledTextBox>
-                            <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactMessenger}, Namespace={x:Static loans:LoansKeys.Namespace}}">
-                                <input:LabeledTextBox.Editor>
-                                    <TextBox Text="{Binding ContactMessenger, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                </input:LabeledTextBox.Editor>
-                            </input:LabeledTextBox>
+                            <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactEmail}, Namespace={x:Static loans:LoansKeys.Namespace}}"
+                                                  Text="{Binding ContactEmail, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactWebPage}, Namespace={x:Static loans:LoansKeys.Namespace}}"
+                                                  Text="{Binding ContactWebPage, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactMessenger}, Namespace={x:Static loans:LoansKeys.Namespace}}"
+                                                  Text="{Binding ContactMessenger, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                             <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactAddress}, Namespace={x:Static loans:LoansKeys.Namespace}}">
                                 <input:LabeledTextBox.Editor>
                                     <TextBox Text="{Binding ContactAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
@@ -101,16 +83,10 @@
                                 </input:LabeledTextBox.Editor>
                             </input:LabeledTextBox>
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                                <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactCompany}, Namespace={x:Static loans:LoansKeys.Namespace}}">
-                                    <input:LabeledTextBox.Editor>
-                                        <TextBox Text="{Binding ContactCompany, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                    </input:LabeledTextBox.Editor>
-                                </input:LabeledTextBox>
-                                <input:LabeledTextBox Grid.Column="1" Label="{i18n:Translate {x:Static loans:LoansKeys.ContactPosition}, Namespace={x:Static loans:LoansKeys.Namespace}}">
-                                    <input:LabeledTextBox.Editor>
-                                        <TextBox Text="{Binding ContactPosition, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                    </input:LabeledTextBox.Editor>
-                                </input:LabeledTextBox>
+                                <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactCompany}, Namespace={x:Static loans:LoansKeys.Namespace}}"
+                                                      Text="{Binding ContactCompany, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                <input:LabeledTextBox Grid.Column="1" Label="{i18n:Translate {x:Static loans:LoansKeys.ContactPosition}, Namespace={x:Static loans:LoansKeys.Namespace}}"
+                                                      Text="{Binding ContactPosition, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                             </Grid>
                             <input:LabeledTextBox Label="{i18n:Translate {x:Static i18n:UiKeys.CommentsLabel}}">
                                 <input:LabeledTextBox.Editor>

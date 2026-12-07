@@ -14,6 +14,9 @@ public partial class LabeledTextBox : UserControl
     public static readonly StyledProperty<string?> LabelProperty =
         AvaloniaProperty.Register<LabeledTextBox, string?>(nameof(Label));
 
+    public static readonly StyledProperty<string?> TextProperty =
+        AvaloniaProperty.Register<LabeledTextBox, string?>(nameof(Text), defaultBindingMode: BindingMode.TwoWay);
+
     public static readonly StyledProperty<string?> ErrorProperty =
         AvaloniaProperty.Register<LabeledTextBox, string?>(nameof(Error));
 
@@ -41,6 +44,11 @@ public partial class LabeledTextBox : UserControl
     public LabeledTextBox()
     {
         InitializeComponent();
+
+        var editor = new TextBox();
+        editor.Bind(TextBox.TextProperty, new Binding(nameof(Text)) { Source = this, Mode = BindingMode.TwoWay });
+        SetCurrentValue(EditorProperty, editor);
+
         FeedbackPopup.CustomPopupPlacementCallback = PositionFeedback;
         EffectiveViewportChanged += (_, args) =>
         {
@@ -59,6 +67,12 @@ public partial class LabeledTextBox : UserControl
     {
         get => GetValue(LabelProperty);
         set => SetValue(LabelProperty, value);
+    }
+
+    public string? Text
+    {
+        get => GetValue(TextProperty);
+        set => SetValue(TextProperty, value);
     }
 
     public string? Error

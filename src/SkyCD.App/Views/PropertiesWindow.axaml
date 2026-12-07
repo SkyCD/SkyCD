@@ -76,11 +76,8 @@
                                     Grid.RowSpan="2"
                                     Grid.Column="2"
                                     Spacing="{DynamicResource SkySpaceXxs}">
-                            <input:LabeledTextBox Label="{i18n:Translate {x:Static i18n:UiKeys.NameLabel}}">
-                                <input:LabeledTextBox.Editor>
-                                    <TextBox Text="{Binding Name}" />
-                                </input:LabeledTextBox.Editor>
-                            </input:LabeledTextBox>
+                            <input:LabeledTextBox Label="{i18n:Translate {x:Static i18n:UiKeys.NameLabel}}"
+                                                  Text="{Binding Name}" />
                         </StackPanel>
 
                         <Grid x:Name="RatingRow"
