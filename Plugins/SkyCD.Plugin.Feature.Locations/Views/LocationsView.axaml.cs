@@ -1,4 +1,6 @@
 using System;
+using System.Threading;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -14,6 +16,8 @@ public partial class LocationsView : UserControl, IDeferredPluginSettings
     private LocationsManagerViewModel? boundViewModel;
 
     public LocationsView() => InitializeComponent();
+
+    internal Func<string, string, string, CancellationToken, Task<LocationSearchResult[]>>? FindAddress { get; init; }
 
     internal INetworkAvailability? NetworkAvailability { get; init; }
 
@@ -80,7 +84,8 @@ public partial class LocationsView : UserControl, IDeferredPluginSettings
         }
 
         var dialog = new LocationEditorWindow(row?.Name, viewModel.GetGeography(row),
-            (name, geography) => viewModel.SaveLocation(row, name, geography), networkAvailability: NetworkAvailability);
+            (name, geography) => viewModel.SaveLocation(row, name, geography),
+            findAddress: FindAddress, networkAvailability: NetworkAvailability);
         await dialog.ShowDialog(owner);
     }
 

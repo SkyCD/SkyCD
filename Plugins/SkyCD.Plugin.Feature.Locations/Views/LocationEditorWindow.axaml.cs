@@ -34,7 +34,7 @@ public partial class LocationEditorWindow : Window
     private const double StreetResolution = 1.194328566955879;
     private static readonly MRect WorldExtent = new(-20037508.342789244, -20037508.342789244,
         20037508.342789244, 20037508.342789244);
-    private readonly Func<string, string, string, CancellationToken, Task<LocationSearchResult[]>> findAddress;
+    private readonly Func<string, string, string, CancellationToken, Task<LocationSearchResult[]>>? findAddress;
     private readonly CancellationTokenSource lifetime = new();
     private readonly bool hasWorldMap;
     private readonly TileLayer? streetLayer;
@@ -63,7 +63,7 @@ public partial class LocationEditorWindow : Window
     {
         this.save = save;
         this.networkAvailability = networkAvailability;
-        this.findAddress = findAddress ?? LocationMapSource.FindAsync;
+        this.findAddress = findAddress;
         InitializeComponent();
         Title = LocationsKeys.Text.Get(name is null ? LocationsKeys.NewLocation : LocationsKeys.EditLocation);
         NameInput.Text = name;
@@ -416,7 +416,7 @@ public partial class LocationEditorWindow : Window
         var (address, city, country) = ReadAddressInput();
         lookupDeferred = false;
         ShowAddressWarning(offline && GeographicFields.IsEnabled ? LocationsKeys.SearchOffline : null);
-        if (!GeographicFields.IsEnabled || address is null || city is null || country is null)
+        if (findAddress is null || !GeographicFields.IsEnabled || address is null || city is null || country is null)
         {
             return;
         }
