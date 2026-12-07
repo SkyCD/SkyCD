@@ -1,3 +1,4 @@
+using System;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using SkyCD.Plugin.Feature.GenDesc.ViewModels;
@@ -6,13 +7,18 @@ namespace SkyCD.Plugin.Feature.GenDesc.Views;
 
 public partial class NfoSaveDialogView : UserControl
 {
+    private readonly Action? closeDialog;
+
     public NfoSaveDialogView()
     {
         InitializeComponent();
     }
 
-    public NfoSaveDialogView(NfoSaveDialogViewModel viewModel)
-        : this()
+    public NfoSaveDialogView(Action closeDialog)
+        : this() => this.closeDialog = closeDialog;
+
+    public NfoSaveDialogView(NfoSaveDialogViewModel viewModel, Action closeDialog)
+        : this(closeDialog)
     {
         DataContext = viewModel;
     }
@@ -29,5 +35,5 @@ public partial class NfoSaveDialogView : UserControl
             : null);
     }
 
-    private void OnCloseClick(object? sender, RoutedEventArgs e) => (TopLevel.GetTopLevel(this) as Window)?.Close();
+    private void OnCloseClick(object? sender, RoutedEventArgs e) => closeDialog?.Invoke();
 }

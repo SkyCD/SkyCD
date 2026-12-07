@@ -7,6 +7,7 @@ using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Services;
 using SkyCD.SDK.Lifecycle;
 using SkyCD.Plugin.Runtime.Discovery;
@@ -19,15 +20,18 @@ namespace SkyCD.Plugin.Runtime.Factories;
 public sealed class DiscoveredPluginFactory
 {
     public static IPluginIconResolver HeadlessIconResolver { get; } = new HeadlessResolver();
+    public static IHostDialogService HeadlessDialogService { get; } = new HeadlessHostDialogService();
 
     private readonly Func<IPluginIconResolver> resolveIconResolver;
+    private readonly Func<IHostDialogService> resolveDialogService;
 
-    public DiscoveredPluginFactory() : this(static () => HeadlessIconResolver)
+    public DiscoveredPluginFactory(
+        Func<IPluginIconResolver>? resolveIconResolver = null,
+        Func<IHostDialogService>? resolveDialogService = null)
     {
+        this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
+        this.resolveDialogService = resolveDialogService ?? (() => HeadlessDialogService);
     }
-
-    public DiscoveredPluginFactory(Func<IPluginIconResolver> resolveIconResolver) =>
-        this.resolveIconResolver = resolveIconResolver ?? throw new ArgumentNullException(nameof(resolveIconResolver));
 
     public DiscoveredPlugin BuildFromAssembly(Assembly assembly)
     {
@@ -190,6 +194,14 @@ public sealed class DiscoveredPluginFactory
             {
                 try
                 {
+                    var dialogConstructor = type.GetConstructor([typeof(IHostDialogService)]);
+                    if (dialogConstructor is not null)
+                    {
+                        var dialogService = resolveDialogService();
+                        ArgumentNullException.ThrowIfNull(dialogService);
+                        return dialogConstructor.Invoke([dialogService]) as IPluginCapability;
+                    }
+
                     var iconConstructor = type.GetConstructor([typeof(IPluginIconResolver)]);
                     return (iconConstructor is not null
                         ? iconConstructor.Invoke([iconResolver])

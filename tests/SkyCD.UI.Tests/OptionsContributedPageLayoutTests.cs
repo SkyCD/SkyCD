@@ -51,7 +51,7 @@ public sealed class OptionsContributedPageLayoutTests
         contacts.SaveContactCommand.Execute(null);
         var model = new LoanDialogViewModel(service, entry.Id, () => { });
         var localization = LocalizationService.Current;
-        localization.Register(localizationNamespace, new LoansPlugin());
+        localization.Register(localizationNamespace, new LoansPlugin(TestHostDialogService.Instance));
         var view = new LoanEditor { DataContext = model };
         var window = new Window
         {
@@ -122,7 +122,7 @@ public sealed class OptionsContributedPageLayoutTests
         var catalog = new OpenCatalogState { Path = "test-catalog" };
         catalog.Attach(repository);
 
-        var plugin = new LoansPlugin();
+        var plugin = new LoansPlugin(TestHostDialogService.Instance);
         plugin.InitializeCatalogRepository(catalog);
         var capability = Assert.IsAssignableFrom<IPluginConfigurationCapability>(plugin);
         var configuration = Assert.Single(capability.Configurations);
@@ -193,7 +193,7 @@ public sealed class OptionsContributedPageLayoutTests
     [AvaloniaFact]
     public async Task LoansContactsMenu_OpensTheConfigurationPage()
     {
-        var plugin = new LoansPlugin();
+        var plugin = new LoansPlugin(TestHostDialogService.Instance);
         string? opened = null;
         plugin.InitializeOptionsNavigation(pageId =>
         {
@@ -209,7 +209,7 @@ public sealed class OptionsContributedPageLayoutTests
     [AvaloniaFact]
     public async Task UnsupportedConfigurationId_ReportsAnInlineError()
     {
-        var plugin = new LoansPlugin();
+        var plugin = new LoansPlugin(TestHostDialogService.Instance);
 
         using var page = await plugin.CreatePageAsync(new PluginConfigurationRequest
         {

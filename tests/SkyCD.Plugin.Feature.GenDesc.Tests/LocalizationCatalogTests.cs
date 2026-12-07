@@ -1,3 +1,4 @@
+using SkyCD.TestSupport;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -43,7 +44,7 @@ public sealed class LocalizationCatalogTests
     public void TranslationsMatchTheEmbeddedCatalogs()
     {
         var catalogs = RegisteredCatalog();
-        var translations = new GenDescPlugin().GetTranslations();
+        var translations = new GenDescPlugin(TestHostDialogService.Instance).GetTranslations();
 
         Assert.Equivalent(new[] { "en", "lt" }, translations.Keys);
         Assert.Equal(catalogs.GetCatalog("en"), translations["en"]);
@@ -80,7 +81,7 @@ public sealed class LocalizationCatalogTests
 
     private static EmbeddedTranslationCatalog RegisteredCatalog()
     {
-        var plugin = new GenDescPlugin();
+        var plugin = new GenDescPlugin(TestHostDialogService.Instance);
         var registry = new RecordingRegistry();
         plugin.InitializeTranslationRegistry(registry);
         return Assert.IsType<EmbeddedTranslationCatalog>(registry.Registered);

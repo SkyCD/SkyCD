@@ -1,3 +1,4 @@
+using SkyCD.TestSupport;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -30,7 +31,7 @@ internal static class GenDescTestLocalization
 
     private sealed class Provider : ITranslationProvider
     {
-        public IReadOnlyDictionary<string, string> GetTranslations() => new GenDescPlugin().GetTranslations();
+        public IReadOnlyDictionary<string, string> GetTranslations() => new GenDescPlugin(TestHostDialogService.Instance).GetTranslations();
     }
 }
 
@@ -92,14 +93,15 @@ internal sealed class RecordingFilePicker : IGenDescFilePicker
     }
 }
 
-internal sealed class RecordingDialogApi : IHostDialogApi
+internal sealed class RecordingDialogApi : IHostDialogService
 {
-    public List<HostWindowRequest> Requests { get; } = [];
+    public List<(string Title, int Width, int Height)> Requests { get; } = [];
 
-    public Task ShowAsync(HostWindowRequest request)
+    public Task<QuestionResult> ShowAsync(string title, int width, int height,
+            Func<Action<QuestionResult>, object> createContent)
     {
-        Requests.Add(request);
-        return Task.CompletedTask;
+        Requests.Add((title, width, height));
+        return Task.FromResult(QuestionResult.Cancel);
     }
 }
 

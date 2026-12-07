@@ -35,6 +35,7 @@ using SkyCD.SDK.OAuth;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Capabilities.Provisioning;
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Capabilities.Ui;
 
 namespace SkyCD.Core.DependencyInjection.Registrators;
 
@@ -58,8 +59,11 @@ public sealed class PluginServiceRegistrator
     {
         registrator.Register<AssembliesListFactory>(Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<DiscoveredPluginFactory>(static resolver =>
-            new DiscoveredPluginFactory(() => resolver.Resolve<IPluginIconResolver>(IfUnresolved.ReturnDefault)
-                ?? DiscoveredPluginFactory.HeadlessIconResolver),
+            new DiscoveredPluginFactory(
+                () => resolver.Resolve<IPluginIconResolver>(IfUnresolved.ReturnDefault)
+                    ?? DiscoveredPluginFactory.HeadlessIconResolver,
+                () => resolver.Resolve<IHostDialogService>(IfUnresolved.ReturnDefault)
+                    ?? DiscoveredPluginFactory.HeadlessDialogService),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IRepository<PluginDocument>>(static resolver =>
         {
