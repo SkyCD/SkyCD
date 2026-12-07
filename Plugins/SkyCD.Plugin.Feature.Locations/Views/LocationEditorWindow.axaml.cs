@@ -6,7 +6,6 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Input;
@@ -23,6 +22,7 @@ using SkyCD.Plugin.Feature.Locations.Models;
 using SkyCD.Plugin.Feature.Locations.Sources;
 using SkyCD.SDK.Services;
 using SkyCD.UI.Configuration;
+using SkyCD.UI.Controls.Inputs;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Plugin.Feature.Locations.Views;
@@ -103,7 +103,7 @@ public partial class LocationEditorWindow : Window
         };
         NameInput.TextChanged += (_, _) =>
         {
-            if (NameErrorCallout.IsVisible)
+            if (NameInput.State == LabeledTextBoxState.Error)
             {
                 ValidateName();
             }
@@ -311,7 +311,7 @@ public partial class LocationEditorWindow : Window
         }
 
         RefreshMap();
-        if (!closed && (LatitudeErrorCallout.IsVisible || LongitudeErrorCallout.IsVisible))
+        if (!closed && (LatitudeInput.State == LabeledTextBoxState.Error || LongitudeInput.State == LabeledTextBoxState.Error))
         {
             ValidateCoordinateFields();
         }
@@ -320,8 +320,7 @@ public partial class LocationEditorWindow : Window
     private bool ValidateName()
     {
         var valid = Clean(NameInput.Text) is not null;
-        SetFieldFeedback(NameInput, NameErrorCallout, NameError, "invalid",
-            valid ? null : Translate(LocationsKeys.LocationNameRequired));
+        SetFieldTooltip(NameInput, valid ? null : LocationsKeys.LocationNameRequired, LabeledTextBoxState.Error);
         return valid;
     }
 
@@ -330,10 +329,8 @@ public partial class LocationEditorWindow : Window
         var optional = GeographicInput.IsChecked != true || CoordinatesEmpty;
         var latitudeValid = optional || (TryReadCoordinate(LatitudeInput.Text, out var latitude) && latitude is >= -90 and <= 90);
         var longitudeValid = optional || (TryReadCoordinate(LongitudeInput.Text, out var longitude) && longitude is >= -180 and <= 180);
-        SetFieldFeedback(LatitudeInput, LatitudeErrorCallout, LatitudeError, "invalid",
-            latitudeValid ? null : Translate(LocationsKeys.LatitudeInvalid));
-        SetFieldFeedback(LongitudeInput, LongitudeErrorCallout, LongitudeError, "invalid",
-            longitudeValid ? null : Translate(LocationsKeys.LongitudeInvalid));
+        SetFieldTooltip(LatitudeInput, latitudeValid ? null : LocationsKeys.LatitudeInvalid, LabeledTextBoxState.Error);
+        SetFieldTooltip(LongitudeInput, longitudeValid ? null : LocationsKeys.LongitudeInvalid, LabeledTextBoxState.Error);
         return latitudeValid && longitudeValid;
     }
 
@@ -503,20 +500,17 @@ public partial class LocationEditorWindow : Window
     private void ShowAddressWarning(string? key)
     {
         addressWarningKey = key;
-        SetFieldFeedback(AddressInput, AddressWarningCallout, AddressWarning, "warning",
-            key is null ? null : Translate(key));
+        SetFieldTooltip(AddressInput, key, LabeledTextBoxState.Warning);
+    }
+
+    private static void SetFieldTooltip(LabeledTextBox field, string? key, LabeledTextBoxState state)
+    {
+        field.State = key is null ? LabeledTextBoxState.Normal : state;
+        field.Tooltip = key is null ? null : Translate(key);
     }
 
     /// <summary>Address advisories only speak while the pin is still the one the provider placed.</summary>
     private void ShowAddressSuggestion(string? key) => ShowAddressWarning(manualPlacement ? null : key);
-
-    private static void SetFieldFeedback(TextBox field, Border callout, TextBlock text, string fieldClass, string? message)
-    {
-        text.Text = message;
-        callout.IsVisible = message is not null;
-        field.Classes.Set(fieldClass, message is not null);
-        AutomationProperties.SetHelpText(field, message);
-    }
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 

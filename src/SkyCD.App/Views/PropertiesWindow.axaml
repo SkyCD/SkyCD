@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:input="using:SkyCD.UI.Controls.Inputs"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
         xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
         xmlns:pv="clr-namespace:SkyCD.UI.Controls.Preview;assembly=SkyCD.UI"
@@ -75,9 +76,8 @@
                                     Grid.RowSpan="2"
                                     Grid.Column="2"
                                     Spacing="{DynamicResource SkySpaceXxs}">
-                            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.NameLabel}}" VerticalAlignment="Top" />
-                            <TextBox Text="{Binding Name}"
-                                     AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.NameLabel}}" />
+                            <input:LabeledTextBox Label="{i18n:Translate {x:Static i18n:UiKeys.NameLabel}}"
+                                                  Text="{Binding Name}" />
                         </StackPanel>
 
                         <Grid x:Name="RatingRow"

@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:input="using:SkyCD.UI.Controls.Inputs"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
         xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
         x:Class="SkyCD.App.Views.AdditionalSourcePathsWindow"
@@ -15,10 +16,9 @@
     <StackPanel Margin="{DynamicResource SkyQuestionDialogInset}"
                 Spacing="{DynamicResource SkySpaceMd}">
         <StackPanel Spacing="{DynamicResource SkySpaceXs}">
-            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.OriginalVolumeSourcePath}}" />
-            <TextBox Text="{Binding OriginalSourceDisplay}"
-                     IsReadOnly="True"
-                     AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.OriginalVolumeSourcePath}}" />
+            <input:LabeledTextBox Label="{i18n:Translate {x:Static i18n:UiKeys.OriginalVolumeSourcePath}}"
+                                  Text="{Binding OriginalSourceDisplay}"
+                                  IsReadOnly="True" />
         </StackPanel>
 
         <StackPanel Spacing="{DynamicResource SkySpaceXs}">

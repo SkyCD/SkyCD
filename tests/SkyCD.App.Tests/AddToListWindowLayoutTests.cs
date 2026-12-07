@@ -144,47 +144,39 @@ public class AddToListWindowLayoutTests
         var connectionForm = XDocument.Parse(ReadRepoFile(
             "src", "SkyCD.Presentation", "Views", "RemoteConnectionForm.axaml")).Root!;
 
-        var fieldHosts = new (XElement Host, string Binding)[]
+        XNamespace inputs = "using:SkyCD.UI.Controls.Inputs";
+        var labeledFields = new (XElement Host, string Binding)[]
         {
             (nameBlock, "MediaNameValidationMessage"),
-            (sourceRegion, "DriveValidationMessage"),
             (sourceRegion, "FolderPathValidationMessage"),
             (connectionForm, "InternetAddressValidationMessage"),
             (connectionForm, "InternetPortValidationMessage"),
             (connectionForm, "InternetPathValidationMessage"),
-            (connectionForm, "InternetCredentialsValidationMessage"),
-            (sourceRegion, "AccountValidationMessage"),
-            (sourceRegion, "CaptureTypeValidationMessage"),
+            (sourceRegion, "CaptureNameValidationMessage"),
             (sourceRegion, "CaptureLocationValidationMessage"),
             (sourceRegion, "CaptureDestinationValidationMessage"),
         };
 
-        foreach (var (host, binding) in fieldHosts)
+        foreach (var (host, binding) in labeledFields)
         {
-            Assert.Contains(host.Descendants(Avalonia + "TextBlock"),
-                textBlock => (string?)textBlock.Attribute("Text") == $"{{Binding {binding}}}");
+            Assert.Contains(host.Descendants(inputs + "LabeledInput"),
+                field => (string?)field.Attribute("Tooltip") == $"{{Binding {binding}}}");
         }
 
-        var errorBlocks = root.Descendants(Avalonia + "TextBlock")
-            .Concat(connectionForm.Descendants(Avalonia + "TextBlock"))
-            .Where(textBlock => ((string?)textBlock.Attribute("Text"))
-                ?.EndsWith("ValidationMessage}", StringComparison.Ordinal) == true)
-            .ToList();
-        Assert.True(errorBlocks.Count >= fieldHosts.Length,
-            "every failing field needs its own inline message block.");
-        Assert.All(errorBlocks, textBlock =>
+        var otherFields = new (XElement Host, string Binding)[]
         {
-            Assert.Equal("validation-message", (string?)textBlock.Attribute("Classes"));
-            Assert.Null(textBlock.Attribute("IsVisible"));
-        });
+            (sourceRegion, "DriveValidationMessage"),
+            (connectionForm, "InternetCredentialsValidationMessage"),
+            (sourceRegion, "AccountValidationMessage"),
+            (sourceRegion, "CaptureTypeValidationMessage"),
+        };
 
-        // The visible text is announced through the focusable field as well.
-        Assert.Contains(nameBlock.Descendants(Avalonia + "TextBox"),
-            textBox => (string?)textBox.Attribute("AutomationProperties.HelpText")
-                == "{Binding MediaNameValidationMessage}");
-        Assert.Contains(connectionForm.Descendants(Avalonia + "TextBox"),
-            textBox => (string?)textBox.Attribute("AutomationProperties.HelpText")
-                == "{Binding InternetAddressValidationMessage}");
+        foreach (var (host, binding) in otherFields)
+        {
+            Assert.Contains(host.Descendants(Avalonia + "TextBlock"),
+                textBlock => (string?)textBlock.Attribute("Text") == $"{{Binding {binding}}}" &&
+                             (string?)textBlock.Attribute("Classes") == "validation-message");
+        }
     }
 
     [Fact]

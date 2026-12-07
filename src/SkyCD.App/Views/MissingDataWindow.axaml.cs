@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using SkyCD.Documents;
 using SkyCD.Presentation.MediaCache;
+using SkyCD.UI.Controls.Inputs;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.App.Views;
@@ -71,14 +71,7 @@ public sealed partial class MissingDataWindow : Window
             foreach (var field in fields)
             {
                 var labelText = MediaMetadataValueFormatter.ResolveLabel(field);
-                var input = new TextBox { AcceptsReturn = field.Equals("Description", StringComparison.OrdinalIgnoreCase) };
-                var label = new Label
-                {
-                    Content = new TextBlock { Text = labelText, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
-                    Target = input
-                };
-                AutomationProperties.SetName(input, labelText);
-                Form.Children.Add(label);
+                var input = new LabeledTextBox { Label = labelText, AcceptsReturn = field.Equals("Description", StringComparison.OrdinalIgnoreCase) };
                 Form.Children.Add(input);
                 inputs.Add(field, input);
             }

@@ -1,3 +1,5 @@
+using Avalonia.VisualTree;
+using System.Linq;
 using System.Globalization;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
@@ -7,6 +9,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Threading;
+using SkyCD.UI.Controls.Inputs;
 using SkyCD.App.Views;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
@@ -87,11 +90,11 @@ public sealed class AddToListFolderAccessibilityTests
 
             Assert.Equal(folderError, folderPathPeer.GetHelpText());
             var validationPeer = ControlAutomationPeer.CreatePeerForElement(
-                window.FindControl<TextBlock>("FolderPathValidationText")!);
+                FeedbackFor(folderPathField));
             Assert.Equal(AutomationLiveSetting.Polite, validationPeer.GetLiveSetting());
             Assert.Equal(folderError, validationPeer.GetName());
             Assert.Equal(AutomationLiveSetting.Polite,
-                ControlAutomationPeer.CreatePeerForElement(window.FindControl<TextBlock>("MediaNameValidationText")!)
+                ControlAutomationPeer.CreatePeerForElement(FeedbackFor(mediaNameField))
                     .GetLiveSetting());
         }
         finally
@@ -101,4 +104,6 @@ public sealed class AddToListFolderAccessibilityTests
             localization.SetCulture(originalCulture);
         }
     }
+    private static TextBlock FeedbackFor(TextBox editor) =>
+        editor.GetVisualAncestors().OfType<LabeledInput>().Single().FindControl<TextBlock>("FeedbackText")!;
 }
