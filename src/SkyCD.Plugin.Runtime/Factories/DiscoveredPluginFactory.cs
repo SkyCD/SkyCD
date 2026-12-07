@@ -36,7 +36,7 @@ public sealed class DiscoveredPluginFactory
     {
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDialogService = resolveDialogService ?? (() => HeadlessDialogService);
-        httpClient = new Lazy<IHttpClient>(() => PluginHttpClient.Create(
+        httpClient = new Lazy<IHttpClient>(() => SharedHttpClient.Create(
             hostVersion ?? Assembly.GetEntryAssembly()?.GetName().Version
             ?? throw new InvalidOperationException("The host assembly version is unavailable."),
             networkAvailability is null ? NetworkInterface.GetIsNetworkAvailable : () => networkAvailability.IsOnline));

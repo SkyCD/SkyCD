@@ -7,12 +7,11 @@ using SkyCD.SDK.Capabilities.Networking;
 
 namespace SkyCD.Plugin.Runtime.Factories;
 
-internal sealed class PluginHttpClient(HttpClient client, TimeProvider clock, Version hostVersion,
+internal sealed class SharedHttpClient(HttpClient client, TimeProvider clock, Version hostVersion,
     Func<bool> isNetworkAvailable) : IHttpClient
 {
     private static readonly HttpClient SharedClient = new(new SocketsHttpHandler
     {
-        UseCookies = false,
         PooledConnectionLifetime = TimeSpan.FromMinutes(5)
     })
     {
@@ -20,7 +19,7 @@ internal sealed class PluginHttpClient(HttpClient client, TimeProvider clock, Ve
     };
 
     public static IHttpClient Create(Version hostVersion, Func<bool> isNetworkAvailable) =>
-        new PluginHttpClient(SharedClient, TimeProvider.System, hostVersion, isNetworkAvailable);
+        new SharedHttpClient(SharedClient, TimeProvider.System, hostVersion, isNetworkAvailable);
 
     private readonly SemaphoreSlim requestSlot = new(1);
     private readonly Dictionary<string, RequestTiming> origins = new(StringComparer.OrdinalIgnoreCase);

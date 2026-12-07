@@ -9,7 +9,7 @@ using Xunit;
 
 namespace SkyCD.Plugin.Runtime.Tests;
 
-public sealed class PluginHttpClientTests
+public sealed class SharedHttpClientTests
 {
     private static readonly Version HostVersion = new(3, 7, 42);
 
@@ -18,7 +18,7 @@ public sealed class PluginHttpClientTests
     {
         using var handler = new StubHandler();
         using var client = new HttpClient(handler);
-        IHttpClient http = new PluginHttpClient(client, TimeProvider.System, HostVersion, static () => true);
+        IHttpClient http = new SharedHttpClient(client, TimeProvider.System, HostVersion, static () => true);
         var url = new Uri("https://openlibrary.org/search.json");
 
         Assert.Equal("{}", await http.GetStringAsync(url, CancellationToken.None, TimeSpan.FromMinutes(1)));
@@ -39,7 +39,7 @@ public sealed class PluginHttpClientTests
     {
         using var handler = new StubHandler { StatusCode = HttpStatusCode.BadRequest };
         using var client = new HttpClient(handler);
-        IHttpClient http = new PluginHttpClient(client, TimeProvider.System, HostVersion, static () => true);
+        IHttpClient http = new SharedHttpClient(client, TimeProvider.System, HostVersion, static () => true);
         using var request = new HttpRequestMessage(HttpMethod.Post, "https://example.org/api");
         request.Headers.UserAgent.ParseAdd("PluginTest/1.0");
         request.Content = new ByteArrayContent([0, 255]);
@@ -57,7 +57,7 @@ public sealed class PluginHttpClientTests
     {
         using var handler = new StubHandler();
         using var client = new HttpClient(handler);
-        IHttpClient http = new PluginHttpClient(client, TimeProvider.System, HostVersion, static () => true);
+        IHttpClient http = new SharedHttpClient(client, TimeProvider.System, HostVersion, static () => true);
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
             http.GetStringAsync(new Uri("file:///example"), CancellationToken.None));
@@ -70,7 +70,7 @@ public sealed class PluginHttpClientTests
         using var handler = new StubHandler();
         using var client = new HttpClient(handler);
         var isOnline = false;
-        IHttpClient http = new PluginHttpClient(client, TimeProvider.System, HostVersion, () => isOnline);
+        IHttpClient http = new SharedHttpClient(client, TimeProvider.System, HostVersion, () => isOnline);
         var url = new Uri("https://example.org/");
 
         var error = await Assert.ThrowsAsync<HttpRequestException>(() => http.GetStringAsync(url, CancellationToken.None));
