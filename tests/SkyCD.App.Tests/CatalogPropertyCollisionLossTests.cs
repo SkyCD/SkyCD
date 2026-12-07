@@ -14,7 +14,6 @@ using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Feature.Split.Models;
 using SkyCD.Plugin.Feature.Split.Parsing;
-using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.FileFormat.Json.Export;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
@@ -24,6 +23,7 @@ using SkyCD.Presentation.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.TestSupport;
 using Xunit;
+using SkyCD.TestFixtures;
 
 namespace SkyCD.App.Tests;
 
@@ -138,7 +138,7 @@ public sealed class CatalogPropertyCollisionLossTests
                     [dotlessI] = "dotless"
                 })
             };
-            var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+            var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
             var savePath = workspace.GetPath("catalog.ascd");
             var saveWarnings = 0;
             Assert.True(await new CatalogSaveService(formats).SaveAsync(savePath, [document], [], preview =>

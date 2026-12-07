@@ -7,6 +7,7 @@ using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.FileFormats;
 using Xunit;
+using SkyCD.TestFixtures;
 
 namespace SkyCD.LegacyFormats.Tests;
 
@@ -18,7 +19,7 @@ public sealed class LegacyFormatCancellationTests
     [InlineData("legacy-ascd")]
     public async Task LegacyFormats_PropagateCancellationFromInsideReadAndWrite(string formatId)
     {
-        var manager = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin(), new LegacyAscdPlugin()]);
+        var manager = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin(), LegacyAscdReaderFixture.CreateReader()]);
         var rows = new List<Dictionary<string, object?>>
         {
             new() { ["id"] = "file-1", ["kind"] = "file", ["name"] = "first.txt", ["size"] = 10 },

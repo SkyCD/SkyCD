@@ -12,6 +12,7 @@ using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.SDK.Localization;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
+using SkyCD.Presentation.Localization;
 using Xunit;
 
 namespace SkyCD.App.Tests;

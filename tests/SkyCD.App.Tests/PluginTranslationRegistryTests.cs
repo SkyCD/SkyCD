@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.SDK.Localization;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.UI.Localization;
+using SkyCD.Presentation.Localization;
 using Xunit;
 
 namespace SkyCD.App.Tests;

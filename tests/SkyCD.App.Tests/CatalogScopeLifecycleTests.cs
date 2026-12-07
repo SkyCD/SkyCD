@@ -8,10 +8,10 @@ using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
-using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.TestSupport;
 using Xunit;
+using SkyCD.TestFixtures;
 
 namespace SkyCD.App.Tests;
 
@@ -64,7 +64,7 @@ public sealed class CatalogScopeLifecycleTests
         SeedCollections(collections);
 
         var path = workspace.GetPath("incoming.ascd");
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         await formats.WriteFileAsync("legacy-ascd", path, new List<Dictionary<string, object?>>());
         var loader = new CatalogLoadService(formats);
 

@@ -32,6 +32,7 @@ using SkyCD.SDK.Capabilities.Menu;
 using Xunit;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
 using SkyCD.TestSupport;
+using SkyCD.TestFixtures;
 
 namespace SkyCD.App.Tests;
 
@@ -68,7 +69,7 @@ public sealed class CatalogImportTests
         source.Save(folder.Id, folder);
         source.Save(file.Id, file);
 
-        var formats = new FileFormatManager([new JsonCatalogPlugin(), new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([new JsonCatalogPlugin(), LegacyAscdReaderFixture.CreateReader()]);
         var state = new OpenCatalogState();
         state.Attach(source);
         var plugins = new PluginManager(NullLogger<PluginManager>.Instance,

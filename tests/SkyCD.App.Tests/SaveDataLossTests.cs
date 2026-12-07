@@ -28,6 +28,7 @@ using SkyCD.Presentation.Catalog;
 using SkyCD.TestSupport;
 using SkyCD.UI.Localization;
 using Xunit;
+using SkyCD.TestFixtures;
 
 namespace SkyCD.App.Tests;
 
@@ -121,7 +122,7 @@ public sealed class SaveDataLossTests
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath(ascd ? "catalog.ascd" : "catalog.json");
         var formatId = ascd ? "legacy-ascd" : "skycd-json";
-        var manager = new FileFormatManager([new JsonCatalogPlugin(), new LegacyAscdPlugin()]);
+        var manager = new FileFormatManager([new JsonCatalogPlugin(), LegacyAscdReaderFixture.CreateReader()]);
         var service = new CatalogSaveService(manager);
         LocationDocument[] locations =
         [
@@ -545,7 +546,7 @@ public sealed class SaveDataLossTests
     [
         new LegacyScdPlugin(),
         new LegacyCscdPlugin(),
-        new LegacyAscdPlugin(),
+        LegacyAscdReaderFixture.CreateReader(),
         new JsonCatalogPlugin(),
         new CsvCatalogPlugin(),
         new YamlCatalogPlugin(),

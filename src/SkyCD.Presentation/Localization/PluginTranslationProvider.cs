@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using SkyCD.SDK.Localization;
 
-namespace SkyCD.App;
+namespace SkyCD.Presentation.Localization;
 
 internal sealed class PluginTranslationProvider(IEnumerable<ITranslationProvider> providers) : ITranslationProvider
 {

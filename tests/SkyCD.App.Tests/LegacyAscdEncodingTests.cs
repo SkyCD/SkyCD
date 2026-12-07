@@ -9,12 +9,12 @@ using System.Threading.Tasks;
 using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
-using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.TestSupport;
 using Xunit;
+using SkyCD.TestFixtures;
 
 namespace SkyCD.App.Tests;
 
@@ -56,7 +56,7 @@ public sealed class LegacyAscdEncodingTests
         var output = workspace.GetPath("catalog.ascd");
         var encoding = GetEncoding(encodingName);
         await WriteCompressedAsync(output, [.. encoding.GetPreamble(), .. encoding.GetBytes(Header + JsonRow + "\n" + XmlRow + "\n")]);
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
 
         var entries = await new CatalogLoadService(formats).LoadAsync(output,
             (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>());
@@ -74,7 +74,7 @@ public sealed class LegacyAscdEncodingTests
         await using var target = new MemoryStream();
         await WriteCompressedAsync(target, InvalidUtf8(scenario));
         target.Position = 0;
-        var result = await new LegacyAscdPlugin().ReadAsync(new FileFormatReadRequest
+        var result = await LegacyAscdReaderFixture.CreateReader().ReadAsync(new FileFormatReadRequest
         {
             FormatId = FormatId,
             FileName = "invalid.ascd",
@@ -106,7 +106,7 @@ public sealed class LegacyAscdEncodingTests
         await WriteCompressedAsync(target, [.. encoding.GetPreamble(),
             .. encoding.GetBytes(Header + JsonRow + "\n"), .. invalid, .. encoding.GetBytes("\n")]);
         target.Position = 0;
-        var result = await new LegacyAscdPlugin().ReadAsync(new FileFormatReadRequest
+        var result = await LegacyAscdReaderFixture.CreateReader().ReadAsync(new FileFormatReadRequest
         {
             FormatId = FormatId,
             FileName = "bad-bom.ascd",
@@ -126,7 +126,7 @@ public sealed class LegacyAscdEncodingTests
         await using var target = new MemoryStream();
         await WriteCompressedAsync(target, [.. encoding.GetPreamble(), .. encoding.GetBytes(Header + JsonRow)]);
         await using var source = new FragmentedReadStream(target.ToArray());
-        var result = await new LegacyAscdPlugin().ReadAsync(new FileFormatReadRequest
+        var result = await LegacyAscdReaderFixture.CreateReader().ReadAsync(new FileFormatReadRequest
         {
             FormatId = FormatId,
             FileName = "fragmented.ascd",
@@ -148,7 +148,7 @@ public sealed class LegacyAscdEncodingTests
         using var connection = database.Connect("default", workspace.GetPath("existing"));
         var repository = Assert.IsType<CatalogDocumentRepository>(new RepositoryManager(database).For<CatalogDocument>());
         repository.Save("existing", new CatalogDocument { Id = "existing", Name = "Existing catalog entry" });
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         var replacementStarted = false;
 
         var failure = await Assert.ThrowsAsync<FileFormatReadFailedException>(() =>

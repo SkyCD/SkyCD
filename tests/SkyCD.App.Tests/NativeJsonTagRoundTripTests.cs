@@ -20,6 +20,7 @@ using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.TestSupport;
 using SkyCD.SDK.Capabilities.FileFormats;
 using Xunit;
+using SkyCD.TestFixtures;
 
 namespace SkyCD.App.Tests;
 
@@ -52,7 +53,7 @@ public sealed class NativeJsonTagRoundTripTests
 
         var target = workspace.GetPath(ascd ? "catalog.ascd" : "catalog.json");
         var formatId = ascd ? "legacy-ascd" : "skycd-json";
-        var formats = new FileFormatManager([new NativeJsonExportFixture(), new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([new NativeJsonExportFixture(), LegacyAscdReaderFixture.CreateReader()]);
         var save = new CatalogSaveService(formats);
         var tagScope = Assert.Single(CatalogScopeDataService.Collect([], [], sourceTags.GetOrdered(), [], [], []));
         if (ascd)

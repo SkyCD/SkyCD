@@ -11,35 +11,14 @@ using System.Threading.Tasks;
 using SkyCD.FileFormats;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Localization;
-using SkyCD.UI.Localization;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 
 namespace SkyCD.Plugin.FileFormat.LegacySkyCD;
 
-public sealed class LegacyAscdPlugin(ITranslationProvider? translations = null) :
-    IFileFormatPluginCapability, IDataLossAwareFileFormatCapability, ILocalizationPluginCapability
+public sealed class LegacyAscdPlugin(ITranslationProvider localization) :
+    IFileFormatPluginCapability, IDataLossAwareFileFormatCapability
 {
-    private static readonly EmbeddedTranslationCatalog Catalogs =
-        new(typeof(LegacyAscdPlugin).Assembly, "SkyCD.Plugin.FileFormat.LegacySkyCD.Translations.");
-
-    private static readonly Lazy<ITranslationProvider> StandaloneTranslations = new(() =>
-    {
-        var localizer = new LocalizationService();
-        var namespaceName = TranslationNamespace.FromAssemblyName(
-            typeof(LegacyAscdPlugin).Assembly.GetName().Name, "SkyCD.Plugin.Legacy.Scd");
-        localizer.Register(namespaceName, Catalogs);
-        return new ScopedTranslationProvider(localizer.ForNamespace(namespaceName));
-    });
-
-    private readonly ITranslationProvider localization = translations ?? StandaloneTranslations.Value;
-
-    public IReadOnlyDictionary<string, string> GetTranslations() => Catalogs.GetTranslations();
-
-    public IEnumerable<string> GetSupportedCultures() => Catalogs.GetSupportedCultures();
-
-    public string? GetCatalog(string cultureName) => Catalogs.GetCatalog(cultureName);
-
     private const string StatusNameKey = "skycd.status_name";
     private const string MetadataPrefix = "# skycd.metadata ";
     private static readonly JsonSerializerOptions MetadataJsonOptions = new()

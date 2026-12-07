@@ -11,6 +11,7 @@ using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.TestSupport;
 using Xunit;
+using SkyCD.TestFixtures;
 
 namespace SkyCD.App.Tests;
 
@@ -259,7 +260,7 @@ public sealed class FileFormatCompatibilityTests
     [
         new SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyScdPlugin(),
         new SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyCscdPlugin(),
-        new SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyAscdPlugin(),
+        LegacyAscdReaderFixture.CreateReader(),
         new NativeJsonExportFixture(),
         new SkyCD.Plugin.FileFormat.Csv.Export.CsvCatalogPlugin(),
         new SkyCD.Plugin.FileFormat.WinCatalog.Csv.WinCatalogCsvPlugin(),
