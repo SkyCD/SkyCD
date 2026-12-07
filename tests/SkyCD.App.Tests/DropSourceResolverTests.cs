@@ -99,6 +99,7 @@ public class DropSourceResolverTests
     [InlineData("http://example.com/media")]
     [InlineData("ftp://example.com/media")]
     [InlineData("webdavs://example.com/files")]
+    [InlineData("smb://nas/photos")]
     public void UrlText_MapsToInternetMode(string url)
     {
         var source = Assert.Single(Resolve([], url));
@@ -108,11 +109,11 @@ public class DropSourceResolverTests
     }
 
     [Fact]
-    public void SmbUrl_FollowsThePlatformSupportOfTheInternetTab()
+    public void SmbUrl_RequiresAnEnabledProvider()
     {
-        var source = DropSourceResolver.TryResolveUrl("smb://nas/photos");
+        var registry = SkyCD.Presentation.Scanning.RemoteCatalogProviderRegistry.ForEnabledProviders([]);
 
-        Assert.Equal(OperatingSystem.IsWindows(), source is not null);
+        Assert.Null(DropSourceResolver.TryResolveUrl("smb://nas/photos", registry));
     }
 
     [Theory]

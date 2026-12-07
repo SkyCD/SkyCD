@@ -96,8 +96,8 @@ Spacing, typography and control metrics come from
 
 ## License and Dependency Policy
 - License policy source: `docs/legal/dependency-policy.md` (Trivy classification gate).
-- CI rejects licenses that Trivy classifies as CRITICAL or HIGH: GPL/LGPL/AGPL families, SSPL-1.0, and CC-BY-NC.
-- Permissive and reciprocal licenses (MIT, Apache-2.0, BSD, ISC, Zlib, MPL-2.0, EPL-2.0, CDDL) pass.
+- CI rejects licenses that Trivy classifies as CRITICAL or HIGH: GPL/AGPL families, SSPL-1.0, and CC-BY-NC.
+- Permissive and reciprocal licenses (MIT, Apache-2.0, BSD, ISC, Zlib, MPL-2.0, EPL-2.0, CDDL, LGPL) pass. Keep LGPL libraries separate and replaceable as described in the dependency policy.
 - Unknown licenses are reported but do not fail the gate.
 - Check direct and transitive dependency licenses; do not bypass or weaken these policy rules when evaluating a package.
 

@@ -27,7 +27,7 @@ public partial class LoginDialogViewModel : ObservableObject, IRemoteConnectionT
     private static IRemoteCatalogConnector? DefaultConnector()
     {
         var registry = RemoteCatalogProviderRegistry.Default;
-        return registry.Schemes.FirstOrDefault(scheme => scheme != "smb" || OperatingSystem.IsWindows()) is { } scheme
+        return registry.Schemes.FirstOrDefault() is { } scheme
             ? registry.Get(scheme)
             : null;
     }

@@ -181,15 +181,6 @@
           "SSH.NET": "2026.0.1"
         }
       },
-      "SkyCD.Plugin.InternetSource.Smb": {
-        "type": "Direct",
-        "requested": "[0.1.1, 0.1.1]",
-        "resolved": "0.1.1",
-        "contentHash": "YaFN0WNm47L/1o53kySGh0Vax7mWG4USd3u2/k80gxOz/jXpnfoErb10QzLNDYWnazPs2L/k1RdMCpmnDJoXuA==",
-        "dependencies": {
-          "Vanara.PInvoke.Mpr": "5.0.8"
-        }
-      },
       "SkyCD.Plugin.InternetSource.WebDav": {
         "type": "Direct",
         "requested": "[0.1.1, 0.1.1]",
@@ -1422,14 +1413,6 @@
         "type": "Transitive",
         "resolved": "5.0.8",
         "contentHash": "wMbnoPky02qu+ftcy5AEtMTBVg9p3rtdj/uYgtRag0auZ0WPTUVXd5HCAnMDgA4yJs3o6wS/siy1gxl413UV+g==",
-        "dependencies": {
-          "Vanara.Core": "5.0.8"
-        }
-      },
-      "Vanara.PInvoke.Mpr": {
-        "type": "Transitive",
-        "resolved": "5.0.8",
-        "contentHash": "raseePquy+/9/tcWJXNoBVkZOhbjyN77S+h+eov2LTasA0JoHmYqV0BbO5IIoZtOuBfcNNr0QqIupA51xZ5yIw==",
         "dependencies": {
           "Vanara.Core": "5.0.8"
         }

@@ -10,7 +10,6 @@ using SkyCD.App.Views;
 using SkyCD.Logging;
 using SkyCD.Presentation.Operations;
 using SkyCD.Plugin.InternetSource.Ftp;
-using SkyCD.Plugin.InternetSource.Smb;
 using SkyCD.Plugin.InternetSource.WebDav;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
@@ -59,7 +58,6 @@ sealed class Program
                 bundledAssemblies:
                 [
                     typeof(FtpInternetSource).Assembly,
-                    typeof(SmbInternetSource).Assembly,
                     typeof(WebDavInternetSource).Assembly
                 ]);
             if (cliResult.Handled)

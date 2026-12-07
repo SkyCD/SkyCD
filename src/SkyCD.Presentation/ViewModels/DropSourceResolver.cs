@@ -64,7 +64,7 @@ public static class DropSourceResolver
     }
 
     /// <summary>Returns an Internet source for an absolute URL with a supported remote scheme.</summary>
-    public static DroppedSource? TryResolveUrl(string? text)
+    public static DroppedSource? TryResolveUrl(string? text, RemoteCatalogProviderRegistry? providers = null)
     {
         var value = text?.Trim();
         if (string.IsNullOrEmpty(value) || value.Any(char.IsControl))
@@ -77,8 +77,8 @@ public static class DropSourceResolver
             return null;
         }
 
-        // SMB is only offered by the Internet tab on Windows.
-        if (uri.Scheme.Equals("smb", StringComparison.OrdinalIgnoreCase) && !OperatingSystem.IsWindows())
+        if (uri.Scheme.Equals("smb", StringComparison.OrdinalIgnoreCase) &&
+            (providers ?? RemoteCatalogProviderRegistry.Default).Find(uri.Scheme) is null)
         {
             return null;
         }
