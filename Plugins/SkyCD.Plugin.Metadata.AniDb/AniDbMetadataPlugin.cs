@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.Plugin.Metadata.AniDb.Parsing;
 using SkyCD.Plugin.OnlineMetadata.Models;
 using SkyCD.Plugin.OnlineMetadata.Parsing;
@@ -24,7 +25,7 @@ public sealed class AniDbMetadataPlugin : IOnlineMetadataSourceCapability
 
     private readonly IWebFetcher fetcher;
 
-    public AniDbMetadataPlugin() : this(new HttpWebFetcher())
+    public AniDbMetadataPlugin(IHttpClient httpClient) : this(new HttpWebFetcher(httpClient))
     {
     }
 
