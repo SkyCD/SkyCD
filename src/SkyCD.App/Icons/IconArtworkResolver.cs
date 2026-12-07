@@ -7,6 +7,7 @@ using Avalonia.Svg.Skia;
 using IconifyBundle;
 using SkyCD.App.Converters;
 using SkyCD.Icons;
+using SkyCD.Lookup.Twemoji;
 using SkyCD.SDK.Services;
 
 namespace SkyCD.App.Icons;

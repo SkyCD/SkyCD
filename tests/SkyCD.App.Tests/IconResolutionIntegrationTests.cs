@@ -13,6 +13,7 @@ using SkyCD.App.Views;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Icons;
+using SkyCD.Lookup.Twemoji;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Services;
 using Xunit;

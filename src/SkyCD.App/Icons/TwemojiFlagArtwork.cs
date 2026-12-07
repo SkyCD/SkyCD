@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using Avalonia.Media;
 using IconifyBundle;
+using SkyCD.Lookup.Twemoji;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.App.Icons;

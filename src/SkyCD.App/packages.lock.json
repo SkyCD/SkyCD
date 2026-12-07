@@ -160,6 +160,15 @@
           "ModelContextProtocol": "[2.4.0]"
         }
       },
+      "SkyCD.Lookup.Twemoji": {
+        "type": "Direct",
+        "requested": "[0.1.0, )",
+        "resolved": "0.1.0",
+        "contentHash": "7VLu6DOqSc2AE8OmNLaEGCWRQ9BnqR9nwNwzgSNN3y0mIsSvO/Nc26zepPLAGU27Mn8im/Ngr+j4VhWWlgu2jQ==",
+        "dependencies": {
+          "IconifyBundle.Twemoji": "0.3.1"
+        }
+      },
       "SkyCD.Plugin.InternetSource.Ftp": {
         "type": "Direct",
         "requested": "[0.1.3, 0.1.3]",
