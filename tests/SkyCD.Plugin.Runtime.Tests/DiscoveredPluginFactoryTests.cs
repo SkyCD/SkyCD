@@ -129,6 +129,9 @@ public sealed class DiscoveredPluginFactoryTests
     [InlineData(typeof(DialogCapability), true)]
     [InlineData(typeof(IconCapability), true)]
     [InlineData(typeof(UnsupportedCapability), false)]
+    [InlineData(typeof(MultipleSupportedConstructors), false)]
+    [InlineData(typeof(MultiplePublicConstructors), false)]
+    [InlineData(typeof(PrivateOverloadCapability), true)]
     public void MetadataAndActivationAgreeOnConstructorSupport(Type capabilityType, bool supported)
     {
         var assembly = capabilityType.Assembly;
@@ -139,8 +142,7 @@ public sealed class DiscoveredPluginFactoryTests
         var metadataAssembly = context.LoadFromAssemblyPath(assembly.Location);
         var metadataCapability = metadataAssembly.GetType(capabilityType.FullName!, throwOnError: true)!;
 
-        Assert.Equal(supported, metadataCapability.GetConstructors()
-            .Any(DiscoveredPluginFactory.SupportsMetadataConstructor));
+        Assert.Equal(supported, DiscoveredPluginFactory.SupportsMetadataConstructor(metadataCapability));
 
         var candidates = PluginEntryScanner.FindEntryAssemblyPaths(AppContext.BaseDirectory, resolver);
         Assert.Contains(assembly.Location, candidates);
@@ -162,6 +164,24 @@ public sealed class DiscoveredPluginFactoryTests
     private sealed class UnsupportedCapability(string value) : IPluginCapability
     {
         public string Value { get; } = value;
+    }
+
+    private sealed class MultipleSupportedConstructors : IPluginCapability
+    {
+        public MultipleSupportedConstructors() { }
+        public MultipleSupportedConstructors(IHttpClient client) { }
+    }
+
+    private sealed class MultiplePublicConstructors : IPluginCapability
+    {
+        public MultiplePublicConstructors() { }
+        public MultiplePublicConstructors(string value) { }
+    }
+
+    private sealed class PrivateOverloadCapability : IPluginCapability
+    {
+        public PrivateOverloadCapability() : this("") { }
+        private PrivateOverloadCapability(string value) { }
     }
 
     private sealed class StubNetworkAvailability : INetworkAvailability

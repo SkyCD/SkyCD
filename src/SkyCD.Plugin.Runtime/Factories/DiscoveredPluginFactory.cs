@@ -27,19 +27,25 @@ public sealed class DiscoveredPluginFactory
 
     private static readonly ConstructorService[] ConstructorServices =
     [
-        new(typeof(IHostDialogService), 8, (factory, _) => factory.resolveDialogService),
-        new(typeof(IPluginIconResolver), 4, (factory, _) => factory.resolveIconResolver),
-        new(typeof(IHttpClient), 2, (factory, _) => () => factory.httpClient.Value),
-        new(typeof(INetworkAvailability), 1, (factory, _) => () => factory.networkAvailability),
-        new(typeof(IOAuthService), 0, (factory, id) => BindPluginService(factory.resolveOAuthService, id))
+        new(typeof(IHostDialogService), (factory, _) => factory.resolveDialogService),
+        new(typeof(IPluginIconResolver), (factory, _) => factory.resolveIconResolver),
+        new(typeof(IHttpClient), (factory, _) => () => factory.httpClient.Value),
+        new(typeof(INetworkAvailability), (factory, _) => () => factory.networkAvailability),
+        new(typeof(IOAuthService), (factory, id) => BindPluginService(factory.resolveOAuthService, id))
     ];
 
-    internal static bool SupportsMetadataConstructor(ConstructorInfo constructor) =>
-        constructor.GetParameters().All(parameter => ConstructorServices.Any(service =>
-            service.Contract.FullName == parameter.ParameterType.FullName &&
-            service.Contract.Assembly.GetName().Name == parameter.ParameterType.Assembly.GetName().Name));
+    internal static bool SupportsMetadataConstructor(Type capabilityType) =>
+        GetCapabilityConstructor(capabilityType, parameterType => ConstructorServices.Any(service =>
+            service.Contract.FullName == parameterType.FullName &&
+            service.Contract.Assembly.GetName().Name == parameterType.Assembly.GetName().Name)) is not null;
 
-    private sealed record ConstructorService(Type Contract, int Priority,
+    private static ConstructorInfo? GetCapabilityConstructor(Type capabilityType, Func<Type, bool> supportsService) =>
+        capabilityType.GetConstructors() is [var constructor] &&
+        constructor.GetParameters().All(parameter => supportsService(parameter.ParameterType))
+            ? constructor
+            : null;
+
+    private sealed record ConstructorService(Type Contract,
         Func<DiscoveredPluginFactory, string, Func<object>?> Bind);
 
     private static Func<object>? BindPluginService<TService>(Func<string, TService>? resolve, string pluginId)
@@ -229,12 +235,12 @@ public sealed class DiscoveredPluginFactory
                 exception);
         }
 
-        var services = new Dictionary<Type, (int Priority, Func<object> Resolve)>();
+        var services = new Dictionary<Type, Func<object>>();
         foreach (var service in ConstructorServices)
         {
             if (service.Bind(this, pluginId) is { } resolve)
             {
-                services.Add(service.Contract, (service.Priority, resolve));
+                services.Add(service.Contract, resolve);
             }
         }
         return types
@@ -244,15 +250,9 @@ public sealed class DiscoveredPluginFactory
             {
                 try
                 {
-                    var candidate = type.GetConstructors()
-                        .Select(constructor => (Constructor: constructor, Parameters: constructor.GetParameters()))
-                        .Where(entry => entry.Parameters.All(parameter => services.ContainsKey(parameter.ParameterType)))
-                        .OrderByDescending(entry => entry.Parameters.Length)
-                        .ThenByDescending(entry => entry.Parameters.Sum(parameter => services[parameter.ParameterType].Priority))
-                        .FirstOrDefault();
-
-                    return candidate.Constructor?.Invoke(candidate.Parameters
-                        .Select(parameter => services[parameter.ParameterType].Resolve()).ToArray()) as IPluginCapability;
+                    var constructor = GetCapabilityConstructor(type, services.ContainsKey);
+                    return constructor?.Invoke(constructor.GetParameters()
+                        .Select(parameter => services[parameter.ParameterType]()).ToArray()) as IPluginCapability;
                 }
                 catch
                 {

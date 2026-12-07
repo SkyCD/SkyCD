@@ -190,7 +190,7 @@ public static class PluginEntryScanner
                 !type.IsAbstract &&
                 type.GetInterfaces().Any(static face =>
                     string.Equals(face.FullName, CapabilityInterfaceFullName, StringComparison.Ordinal)) &&
-                type.GetConstructors().Any(DiscoveredPluginFactory.SupportsMetadataConstructor));
+                DiscoveredPluginFactory.SupportsMetadataConstructor(type));
         }
         catch (Exception)
         {
