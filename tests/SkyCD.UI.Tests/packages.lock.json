@@ -1311,9 +1311,10 @@
       },
       "SkyCD.Plugin.InternetSource.Smb": {
         "type": "Transitive",
-        "resolved": "0.1.1",
-        "contentHash": "YaFN0WNm47L/1o53kySGh0Vax7mWG4USd3u2/k80gxOz/jXpnfoErb10QzLNDYWnazPs2L/k1RdMCpmnDJoXuA==",
+        "resolved": "0.1.2",
+        "contentHash": "Mwt9VSQ1oKuSrxJzZYVRHNeRkPeLMUrKpUZtPeRy2JBYuqhRWZBaVk76AdFN1emLfUYe8Rk2fh2CMMGPFBLEWw==",
         "dependencies": {
+          "SMBLibrary": "[1.5.8.1]",
           "Vanara.PInvoke.Mpr": "5.0.8"
         }
       },
@@ -1350,6 +1351,11 @@
         "dependencies": {
           "ZString": "2.6.0"
         }
+      },
+      "SMBLibrary": {
+        "type": "Transitive",
+        "resolved": "1.5.8.1",
+        "contentHash": "C7fVrj7AiF9C9E3VwEVJgQIeml1qKea7blhtIpK6eZsgoVI7r6iniKRUWHBDEFa9msq24AdJmpLUrbXjeoH2EQ=="
       },
       "SSH.NET": {
         "type": "Transitive",
@@ -1705,7 +1711,7 @@
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.Plugin.InternetSource.Ftp": "[0.1.3, 0.1.3]",
           "SkyCD.Plugin.InternetSource.Magix": "[1.0.0, )",
-          "SkyCD.Plugin.InternetSource.Smb": "[0.1.1, 0.1.1]",
+          "SkyCD.Plugin.InternetSource.Smb": "[0.1.2, 0.1.2]",
           "SkyCD.Plugin.InternetSource.WebDav": "[0.1.1, 0.1.1]",
           "SkyCD.Presentation": "[1.0.0, )",
           "SkyCD.Resource.Icons.LlmBackends": "[0.2.0, )",

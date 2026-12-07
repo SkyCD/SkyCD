@@ -23,7 +23,7 @@
         <None Update="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
         <None Include="../SkyCD.Presentation/MediaCache/mime-db.LICENSE" Link="mime-db.LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
         <None Include="../SkyCD.Presentation/MediaCache/debian-mime.LICENSE" Link="debian-mime.LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-        <None Include="Licenses\LGPL-2.1.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+        <None Include="Licenses\*.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
     <ItemGroup>
         <!-- Legacy icons linked from legacy Resources folder -->
@@ -68,7 +68,7 @@
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Feature.Locations\SkyCD.Plugin.Feature.Locations.csproj" />
         <PackageReference Include="SkyCD.Plugin.InternetSource.Ftp" Version="[0.1.3]" />
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.InternetSource.Magix\SkyCD.Plugin.InternetSource.Magix.csproj" />
-        <PackageReference Include="SkyCD.Plugin.InternetSource.Smb" Version="[0.1.1]" />
+        <PackageReference Include="SkyCD.Plugin.InternetSource.Smb" Version="[0.1.2]" />
         <PackageReference Include="SkyCD.Plugin.InternetSource.WebDav" Version="[0.1.1]" />
     </ItemGroup>
 </Project>

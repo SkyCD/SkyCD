@@ -77,12 +77,6 @@ public static class DropSourceResolver
             return null;
         }
 
-        // SMB is only offered by the Internet tab on Windows.
-        if (uri.Scheme.Equals("smb", StringComparison.OrdinalIgnoreCase) && !OperatingSystem.IsWindows())
-        {
-            return null;
-        }
-
         return new DroppedSource(AddToListSourceMode.Internet, value, null);
     }
 

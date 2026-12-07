@@ -15,7 +15,7 @@ prefilled with the dropped source. Dropping nothing supported does nothing and s
 | Plain text, single files, empty selection | Ignored |
 
 SkyCD reaches HTTP servers through WebDAV, so an `http(s)` URL is prefilled as a `webdav`/`webdavs`
-endpoint. SMB URLs follow the Internet tab and are accepted only on Windows.
+endpoint. SMB URLs follow the Internet tab.
 
 Several dropped items open one dialog. The first root is preselected, and the dialog lists every
 dropped root so the user picks which one to scan instead of scanning them all silently.

@@ -179,14 +179,9 @@ no dependencies on .NET Standard 2.0):
 
 ### SMB transport (#626)
 
-**Package evaluation (recorded per #626).** No NuGet SMB client may be used: **SMBLibrary**
-(and every fork or wrapper — `SMBLibrary.Std`, `SMBLibrary.ForXamarin`, `SMBLibrary.Win32`,
-`SMBLibraryLite`, and the MIT-licensed `InkSoft.SmbAbstraction`, which depends on SMBLibrary)
-is **LGPL-3.0-or-later**, which the Trivy gate in `docs/legal/dependency-policy.md` rejects as
-Restricted/HIGH; the `SMBLibraryCore.Client` fork declares no license and would only be reported as
-unknown.
-The provider therefore uses **`System.IO` over Windows UNC paths** — zero extra dependencies and
-zero SMB protocol code, trading cross-platform access away (see below).
+SkyCD uses the Windows redirector on Windows and SMBLibrary over SMB 2/3 on Linux and
+macOS. The LGPL-3.0-or-later license passes the current dependency gate under the
+[separate, replaceable assembly policy](../legal/dependency-policy.md).
 
 - Both `smb://server/share/path` and Windows UNC `\\server\share\path` normalize to one
   location model (`smb` scheme, port 445, `/share/path`) in `RemoteLocation`, so the two input
@@ -205,8 +200,10 @@ zero SMB protocol code, trading cross-platform access away (see below).
   its session ends, and only those: connections that already existed are left alone, so a scan
   never drops a share another application uses. Secrets never appear in messages or progress
   output.
-- **Windows-only.** On other platforms the provider fails with the typed, localized
-  `RemotePlatformNotSupportedException` instead of an obscure IO error.
+- On Linux and macOS, the managed transport connects directly to the named share. It
+  enumerates files and directories and can read file contents. Guest access depends on
+  server settings. Directory reparse points are skipped to avoid scan cycles when the
+  server listing provides no resolved target identity.
 - Failure mapping: logon/access failures (`ERROR_ACCESS_DENIED`, `ERROR_INVALID_PASSWORD`,
   `ERROR_LOGON_FAILURE`) → `RemoteAuthenticationException`; a missing share or an unreachable
   server (`ERROR_BAD_NETPATH` and friends) → the transient `RemoteConnectionException`;
@@ -215,18 +212,9 @@ zero SMB protocol code, trading cross-platform access away (see below).
   listing). Trade-off: Windows reports a down server and a missing share with the same
   `ERROR_BAD_NETPATH`, so both are reported as connection failures — the message still names
   the exact UNC path.
-- `tests/SkyCD.App.Tests/SmbCatalogTransportTests.cs` and `SmbRemoteListingMapperTests.cs`
-  cover the provider against a fake session (`FakeScanFileSystem`) and a fake share connection:
-  nested listings, UNC/`smb://` equivalence (including literal `%` and `#` names),
-  reparse-point identities with case-insensitive comparison, missing share/folder, rejected
-  credentials (both native and listing paths), connection release on dispose and cancellation,
-  ACL refusal, cancellation, the platform guard and the Win32 translation matrix.
-  CI cannot host a controlled SMB server (a Samba container needs Linux/Docker), so live
-  verification is manual: on Windows, share a folder (or use a NAS), then in Add To List add
-  both `\\server\share\path` and `smb://server/share/path` with and without domain credentials
-  and compare the catalogs with the share's own listing in Explorer; an unknown account must
-  surface "SMB authentication failed" and an unshared name "Could not connect to the SMB
-  server".
+- The standalone SMB plugin tests cover Windows error mapping and session ownership.
+  The plugin also has a live SMB fixture test for managed authentication, nested listings,
+  and file reads.
 
 ### Remote skip versus fatal
 

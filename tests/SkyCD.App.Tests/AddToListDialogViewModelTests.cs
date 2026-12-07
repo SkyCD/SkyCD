@@ -552,13 +552,6 @@ public class AddToListDialogViewModelTests
     {
         using var vm = new AddToListDialogViewModel(new FakeDriveProvider([]), AddToListSourceMode.Internet);
 
-        if (scheme == "smb" && !OperatingSystem.IsWindows())
-        {
-            Assert.DoesNotContain(scheme, vm.InternetProtocols);
-            Assert.Equal(UiKeys.UnsupportedInternetClipboardUrl, vm.FillInternetFromUrl("smb://example.com/share"));
-            return;
-        }
-
         Assert.Contains(scheme, vm.InternetProtocols);
         var source = Assert.Single(vm.InternetSources, source => source.Protocol == scheme);
         Assert.NotNull(source.SourceIcon);
@@ -590,10 +583,7 @@ public class AddToListDialogViewModelTests
         using var vm = new AddToListDialogViewModel(new FakeDriveProvider([]), AddToListSourceMode.Internet);
         Assert.Null(vm.FillInternetFromUrl("ftps://example.com:2121/pub?tls=explicit"));
 
-        var expected = error == UiKeys.InternetShareRequired && !OperatingSystem.IsWindows()
-            ? UiKeys.UnsupportedInternetClipboardUrl
-            : error;
-        Assert.Equal(expected, vm.FillInternetFromUrl(text));
+        Assert.Equal(error, vm.FillInternetFromUrl(text));
         Assert.True(vm.CanConfirm);
         Assert.Equal("ftps://example.com:2121/pub?tls=explicit", vm.InternetCredentials.EffectiveAddress);
     }

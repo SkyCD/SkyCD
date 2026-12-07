@@ -99,20 +99,13 @@ public class DropSourceResolverTests
     [InlineData("http://example.com/media")]
     [InlineData("ftp://example.com/media")]
     [InlineData("webdavs://example.com/files")]
+    [InlineData("smb://nas/photos")]
     public void UrlText_MapsToInternetMode(string url)
     {
         var source = Assert.Single(Resolve([], url));
 
         Assert.Equal(AddToListSourceMode.Internet, source.Mode);
         Assert.Equal(url, source.Value);
-    }
-
-    [Fact]
-    public void SmbUrl_FollowsThePlatformSupportOfTheInternetTab()
-    {
-        var source = DropSourceResolver.TryResolveUrl("smb://nas/photos");
-
-        Assert.Equal(OperatingSystem.IsWindows(), source is not null);
     }
 
     [Theory]
