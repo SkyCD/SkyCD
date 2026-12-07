@@ -24,7 +24,7 @@ public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
 
     private readonly IWebFetcher fetcher;
 
-    public WikipediaMetadataPlugin(IHttpClient httpClient) : this(new HttpWebFetcher(httpClient))
+    public WikipediaMetadataPlugin(IHttpClient httpClient) : this(new HttpWebFetcher(httpClient, TimeSpan.FromSeconds(1)))
     {
     }
 
