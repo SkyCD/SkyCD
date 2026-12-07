@@ -25,6 +25,17 @@ host-internal packages must not appear in its dependency list, and no helper fro
 public API. Preview rendering, media-metadata/XMP parsing and temp-workspace handling are reached through
 host service contracts implemented by the host, not by copied helper source.
 
+## Capability logging
+
+Request `SkyCD.SDK.Capabilities.Logging.ILogger` in the capability's public constructor.
+The desktop and CLI hosts supply a logger under `SkyCD.Plugins.<plugin ID>`, using the
+host's logging filters. Constructor diagnostics can be emitted during discovery, including
+for plugins that are disabled. Keep construction limited to initialization.
+
+Existing binaries that implement `IPluginLoggerConsumer` still receive their logger
+through `InitializeLogger`. To migrate, use the SDK constructor contract and remove the
+callback. See the [SDK migration guide](https://github.com/SkyCD/SkyCD.SDK#plugin-diagnostics).
+
 ## Contract boundaries
 
 - `SkyCD.SDK`: core-to-plugin contracts — the services the host guarantees and the core pipelines

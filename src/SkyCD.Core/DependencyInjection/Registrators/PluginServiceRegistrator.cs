@@ -71,7 +71,8 @@ public sealed class PluginServiceRegistrator
                 pluginId => resolver.Resolve<OAuthService>().ForPlugin(pluginId),
                 resolveSettingsStorage: pluginId => resolver.Resolve<AppPluginStorageApiFactory>().ForPlugin(pluginId),
                 resolveTranslations: namespaceName => resolver
-                    .Resolve<PluginTranslationResolver>(IfUnresolved.ReturnDefault)?.Invoke(namespaceName)),
+                    .Resolve<PluginTranslationResolver>(IfUnresolved.ReturnDefault)?.Invoke(namespaceName),
+                loggerFactory: resolver.Resolve<ILoggerFactory>()),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IRepository<PluginDocument>>(static resolver =>
         {

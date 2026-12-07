@@ -11,7 +11,11 @@ using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.SDK.Capabilities.Storage;
 using SkyCD.SDK.Capabilities.Ui;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.SDK.Services;
+using SkyCD.Plugin.Runtime.Logging;
+using PluginLogger = SkyCD.SDK.Capabilities.Logging.ILogger;
 using SkyCD.SDK.OAuth;
 using SkyCD.SDK.Lifecycle;
 using SkyCD.SDK.Localization;
@@ -37,7 +41,8 @@ public sealed class DiscoveredPluginFactory
         new(typeof(IPluginSettingsStorage), (factory, id) => BindPluginService(factory.resolveSettingsStorage, id.Id)),
         new(typeof(ITranslationProvider), (factory, plugin) =>
             BindPluginService(factory.ResolveTranslations,
-                TranslationNamespace.FromAssemblyName(plugin.AssemblyName, plugin.Id)))
+                TranslationNamespace.FromAssemblyName(plugin.AssemblyName, plugin.Id))),
+        new(typeof(PluginLogger), (factory, plugin) => BindPluginService(factory.CreatePluginLogger, plugin.Id))
     ];
 
     internal static bool SupportsMetadataConstructor(Type capabilityType) =>
@@ -76,6 +81,11 @@ public sealed class DiscoveredPluginFactory
     private readonly Func<string, IPluginSettingsStorage>? resolveSettingsStorage;
     private readonly PluginTranslationResolver? resolveTranslations;
 
+    private readonly ILoggerFactory loggerFactory;
+
+    private PluginLogger CreatePluginLogger(string pluginId) =>
+        new HostPluginLogger(loggerFactory.CreateLogger($"SkyCD.Plugins.{pluginId}"));
+
     public DiscoveredPluginFactory(
         Func<IPluginIconResolver>? resolveIconResolver = null,
         Func<IHostDialogService>? resolveDialogService = null,
@@ -84,13 +94,15 @@ public sealed class DiscoveredPluginFactory
         Func<string, IOAuthService>? resolveOAuthService = null,
         Func<IHttpClient>? resolveHttpClient = null,
         Func<string, IPluginSettingsStorage>? resolveSettingsStorage = null,
-        PluginTranslationResolver? resolveTranslations = null)
+        PluginTranslationResolver? resolveTranslations = null,
+        ILoggerFactory? loggerFactory = null)
     {
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDialogService = resolveDialogService ?? (() => HeadlessDialogService);
         this.resolveOAuthService = resolveOAuthService;
         this.resolveSettingsStorage = resolveSettingsStorage;
         this.resolveTranslations = resolveTranslations;
+        this.loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
         this.networkAvailability = networkAvailability ?? PlatformNetworkAvailability.Instance;
         httpClient = new Lazy<IHttpClient>(resolveHttpClient ?? (() => SharedHttpClient.Create(
             hostVersion ?? Assembly.GetEntryAssembly()?.GetName().Version
