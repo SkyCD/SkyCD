@@ -12,7 +12,7 @@ namespace SkyCD.Plugin.Runtime.Factories;
 /// time under <see cref="EmbeddedIconResourceName"/>; the host never derives an icon from the assembly name
 /// or from the capabilities the plugin happens to implement.
 /// </summary>
-internal static class PluginIconResolver
+public static class PluginIconResolver
 {
     /// <summary>Logical name of the ICO icon resource embedded in every plugin assembly.</summary>
     internal const string EmbeddedIconResourceName = "SkyCD.Plugin.Icon.ico";
