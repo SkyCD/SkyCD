@@ -120,7 +120,7 @@ public partial class MainWindow
             _ = RunUiActionAsync(() => ResetAiScanExclusionsRequestedAsync(sender, dialog));
 
         var optionsOpen = true;
-        void OnMarketplaceConnectionChanged() => Dispatcher.UIThread.Post(() =>
+        void OnMarketplaceConnectionChanged(object? sender, EventArgs args) => Dispatcher.UIThread.Post(() =>
         {
             if (optionsOpen)
             {
@@ -128,7 +128,7 @@ public partial class MainWindow
             }
         });
 
-        NetworkAvailability.Current.Changed += OnMarketplaceConnectionChanged;
+        NetworkAvailability.Current.ChangedState += OnMarketplaceConnectionChanged;
         e.Dialog.RefreshPluginsRequested += OnRefreshPluginsRequested;
         e.Dialog.ResetStatusVariantsRequested += OnResetStatusVariantsRequested;
         e.Dialog.ResetScanExclusionRulesRequested += OnResetScanExclusionRulesRequested;
@@ -250,7 +250,7 @@ public partial class MainWindow
         finally
         {
             optionsOpen = false;
-            NetworkAvailability.Current.Changed -= OnMarketplaceConnectionChanged;
+            NetworkAvailability.Current.ChangedState -= OnMarketplaceConnectionChanged;
             e.Dialog.SetPluginPathBrowser(null);
             e.Dialog.SetPluginPathScanner(null);
             e.Dialog.SetExternalPluginRemoval(null);

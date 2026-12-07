@@ -3,10 +3,12 @@ using System.Net.NetworkInformation;
 using System.Threading;
 using System.Threading.Tasks;
 
+using SkyCD.SDK.Services;
+
 namespace SkyCD.App.Connectivity;
 
 /// <summary>Shares the OS network signal. An available interface does not guarantee service reachability.</summary>
-internal sealed class NetworkAvailability
+internal sealed class NetworkAvailability : INetworkAvailability
 {
     private static readonly Lazy<NetworkAvailability> Platform = new(CreatePlatformMonitor);
     private readonly object gate = new();
@@ -17,7 +19,7 @@ internal sealed class NetworkAvailability
 
     public static NetworkAvailability Current => Platform.Value;
 
-    public event Action? Changed;
+    public event EventHandler? ChangedState;
 
     public bool IsOnline
     {
@@ -64,7 +66,7 @@ internal sealed class NetworkAvailability
         }
 
         lost?.Cancel();
-        Changed?.Invoke();
+        ChangedState?.Invoke(this, EventArgs.Empty);
     }
 
     public async Task<T> RunWhenOnlineAsync<T>(
