@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.Plugin.Metadata.Wikipedia.Parsing;
 using SkyCD.Plugin.OnlineMetadata.Models;
 using SkyCD.Plugin.OnlineMetadata.Sources;
@@ -23,7 +24,7 @@ public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
 
     private readonly IWebFetcher fetcher;
 
-    public WikipediaMetadataPlugin() : this(new HttpWebFetcher())
+    public WikipediaMetadataPlugin(IHttpClient httpClient) : this(new HttpWebFetcher(httpClient))
     {
     }
 

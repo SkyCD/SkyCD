@@ -128,6 +128,25 @@ public class AnimeNewsNetworkMetadataPluginTests
     }
 
     [Fact]
+    public async Task DiscoveredPluginFetchesThroughTheInjectedHttpClient()
+    {
+        var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read("ann-encyclopedia.html"));
+        var plugin = OnlineMetadataDiscovery.Discover<AnimeNewsNetworkMetadataPlugin>(http);
+        using var cancellation = new CancellationTokenSource();
+        var request = new OnlineMetadataRequest("", "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=1", "en");
+
+        var result = await plugin.FetchAsync(request, cancellation.Token);
+
+        Assert.True(result.Succeeded, result.Error);
+        Assert.Equal("Cowboy Bebop", result.Facts["Title"]);
+        var sent = Assert.Single(http.Requests);
+        Assert.Equal("https://www.animenewsnetwork.com/encyclopedia/anime.php?id=1", sent.Uri?.AbsoluteUri);
+        Assert.Equal(System.Net.Http.HttpMethod.Get, sent.Method);
+        Assert.Equal("SkyCD/3.0 OnlineMetadata (+https://github.com/SkyCD/SkyCD)", sent.UserAgent);
+        Assert.Equal(cancellation.Token, sent.Token);
+    }
+
+    [Fact]
     public void AssemblyIsDiscoveredAsAnOnlineMetadataSource()
     {
         var plugin = new DiscoveredPluginFactory().BuildFromAssembly(typeof(AnimeNewsNetworkMetadataPlugin).Assembly);
