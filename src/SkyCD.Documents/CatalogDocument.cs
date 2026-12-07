@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using IconifyBundle;
 using SkyCD.Couchbase.Attributes;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
@@ -13,6 +14,8 @@ public sealed class CatalogDocument
     public const string CaptureFolderIconGlyph = "capture-folder";
     public const string InstallerIconGlyph = "installer";
     public const string PdfDocumentIconGlyph = "pdf-document";
+
+    public static Icon CaptureFolderArtwork => Twemoji.Camera;
 
     [Id] public string Id { get; init; } = string.Empty;
 

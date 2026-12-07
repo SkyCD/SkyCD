@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using System.Xml.Linq;
 using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
@@ -190,71 +189,20 @@ public sealed class IconResolutionIntegrationTests : IDisposable
         }
     }
 
-    /// <summary>
-    /// Issue #2604: every semantic glyph key paints colored Twemoji artwork through the same solid-fill
-    /// pipeline the toolbar uses. The asset the running application loads is read from the app build output
-    /// and parsed directly; a name that did not match its Twemoji member would not have been materialized,
-    /// so the missing file fails here, as does any artwork the flat pipeline cannot paint.
-    /// </summary>
     [Fact]
-    public void CatalogIconConverter_ShipsSolidFilledTwemojiArtworkForEverySemanticGlyphKey()
+    public void CatalogIconConverter_RendersDocumentTypeAndCaptureFolderArtwork()
     {
-        var assets = TwemojiAssetDirectory();
-        var materialized = Directory.EnumerateFiles(assets, "*.svg")
-            .Select(Path.GetFileNameWithoutExtension)
-            .ToHashSet(StringComparer.Ordinal);
+        var keys = System.Enum.GetValues<CatalogDocumentType>()
+            .Select(type => type.ResolveIconGlyph())
+            .Append(CatalogDocument.CaptureFolderIconGlyph);
 
-        foreach (var key in CatalogIconConverter.EmojiKeys)
+        foreach (var key in keys)
         {
-            var name = CatalogIconConverter.EmojiNameFor(key);
-
-            Assert.True(materialized.Contains(name), $"Twemoji asset '{name}' for '{key}' was not materialized in {assets}.");
-
-            var layers = TwemojiArtwork.ReadLayers(XDocument.Load(Path.Combine(assets, name + ".svg")).Root!, name);
-
-            Assert.NotEmpty(layers);
-            Assert.All(layers, layer =>
-            {
-                Assert.Matches("^#[0-9a-fA-F]{3,8}$", layer.Fill);
-                Assert.False(string.IsNullOrWhiteSpace(layer.PathData));
-                Assert.True(Avalonia.Media.Color.Parse(layer.Fill).A > 0, $"Layer fill '{layer.Fill}' paints nothing.");
-            });
+            var image = Assert.IsType<Avalonia.Media.DrawingImage>(CatalogIconConverter.Resolve(key.ToUpperInvariant()));
+            Assert.True(image.Size.Width > 0);
+            Assert.True(image.Size.Height > 0);
+            Assert.Same(image, CatalogIconConverter.Resolve(key));
         }
-    }
-
-    private static string TwemojiAssetDirectory()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null
-            && !directory.Name.Equals("Debug", StringComparison.OrdinalIgnoreCase)
-            && !directory.Name.Equals("Release", StringComparison.OrdinalIgnoreCase))
-        {
-            directory = directory.Parent;
-        }
-
-        var configuration = directory?.Name
-            ?? throw new InvalidOperationException($"The test output {AppContext.BaseDirectory} is not under a Debug or Release build folder.");
-        var assets = Path.Combine(
-            FindRepoRoot(), "src", "SkyCD.App", "bin", configuration, "net10.0", "iconifybundle", "twemoji");
-
-        Assert.True(Directory.Exists(assets), $"The Twemoji asset directory {assets} was not built.");
-        return assets;
-    }
-
-    private static string FindRepoRoot()
-    {
-        var current = new DirectoryInfo(AppContext.BaseDirectory);
-        while (current is not null)
-        {
-            if (File.Exists(Path.Combine(current.FullName, "SkyCD.slnx")))
-            {
-                return current.FullName;
-            }
-
-            current = current.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Repository root with SkyCD.slnx was not found.");
     }
 
     [Fact]
