@@ -40,21 +40,20 @@ callback. See the [SDK migration guide](https://github.com/SkyCD/SkyCD.SDK#plugi
 
 - `SkyCD.SDK`: core-to-plugin contracts — the services the host guarantees and the core pipelines
   plugins join.
-- A contracts package published by the providing plugin's repository: plugin-to-plugin seams. The
-  providing plugin owns the contract, versions it beside its own package, and publishes it to the
-  org feed; provider and consumer both reference it, and the host binds a single shared copy (see
-  below). The first seam of this kind is `SkyCD.Plugin.Feature.Translation.Contracts`, published from
-  [SkyCD/SkyCD.Plugin.Feature.Translation](https://github.com/SkyCD/SkyCD.Plugin.Feature.Translation)
-  alongside the Translation provider.
+- A public contract published by the providing plugin's repository covers plugin-to-plugin seams.
+  The provider owns and versions the contract. The host gives the provider and consumer a shared
+  assembly identity for provisioning.
 - `src/`: application internals only. Nothing under `src/` is a plugin reference.
 
-A second plugin-to-plugin seam must follow the Translation shape — a dependency-free contracts package
-in the providing plugin's repository — instead of inventing its own location: not the SDK, which would
-couple every plugin to an optional feature, and not `src/`, which ships host internals.
+Translation publishes its provisioning interfaces in
+[`SkyCD.Plugin.Feature.Translation`](https://github.com/SkyCD/SkyCD.Plugin.Feature.Translation).
+GenDesc compiles against that package. At runtime, SkyCD binds it to the installed Translation
+assembly and only activates GenDesc when the provider is enabled. SkyCD still supports the
+0.2.0 contracts assembly for older Translation installations and consumers.
 
 ## Plugin-to-plugin capability provisioning
 
-A plugin that builds on another plugin adds a NuGet reference to that plugin's contracts package and
+A plugin that builds on another plugin adds a NuGet reference to the package that exposes the provider's contract and
 implements `IRequiredPluginConsumer` (`SkyCD.SDK.Capabilities.Provisioning`) on the capability that needs
 it. The consumer names the provider plugin through `ProviderId`; the provider's package contributes that id
 and exposes the service contract the consumer asks for.
@@ -62,7 +61,7 @@ and exposes the service contract the consumer asks for.
 - The host hands each enabled consumer an `IPluginServiceContainer` backed by the provider plugin's own DI
   container; the consumer calls `GetService<TService>()` for the contract it depends on. The host never
   scans, ranks or falls back to another plugin, so the package graph alone decides the provider.
-  Translation is the first consumer through `ITranslationConsumer`.
+  GenDesc uses this hook through `ITranslationConsumer`.
 - The provider id counts as a plugin requirement, like `[assembly: RequiredPlugin("provider.id")]`: the
   consumer is not activated while that plugin is missing, disabled or itself gated, and a provider enabled
   later is picked up on the next discovery pass.
