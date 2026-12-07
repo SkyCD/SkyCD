@@ -11,13 +11,24 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.FileFormats;
 using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Localization;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 
 namespace SkyCD.Plugin.FileFormat.LegacySkyCD;
 
-public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwareFileFormatCapability
+public sealed class LegacyAscdPlugin(ITranslationProvider? translations = null) :
+    IFileFormatPluginCapability, IDataLossAwareFileFormatCapability, ILocalizationPluginCapability
 {
+    private static readonly EmbeddedTranslationCatalog Catalogs =
+        new(typeof(LegacyAscdPlugin).Assembly, "SkyCD.Plugin.FileFormat.LegacySkyCD.Translations.");
+
+    public IReadOnlyDictionary<string, string> GetTranslations() => Catalogs.GetTranslations();
+
+    public IEnumerable<string> GetSupportedCultures() => Catalogs.GetSupportedCultures();
+
+    public string? GetCatalog(string cultureName) => Catalogs.GetCatalog(cultureName);
+
     private const string StatusNameKey = "skycd.status_name";
     private const string MetadataPrefix = "# skycd.metadata ";
     private static readonly JsonSerializerOptions MetadataJsonOptions = new()
@@ -47,27 +58,26 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Size |
             FileFormatEntryFieldSupport.Properties | FileFormatEntryFieldSupport.Status));
 
-    private static bool IsLithuanian => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "lt";
-
-    private static string ReadText(string english, string lithuanian) => IsLithuanian ? lithuanian : english;
-
-    private static string FormatLineError(int lineNumber, string detail) =>
-        ReadText($"Line {lineNumber}: {detail}", $"Eilutė {lineNumber}: {detail}");
-
-    private static string FormatHistoricalReadError(int lineNumber, Exception exception)
+    private string Translate(string key, string fallback, params object[] arguments)
     {
-        if (!IsLithuanian)
-        {
-            return $"Line {lineNumber}: {exception.Message}";
-        }
+        var translated = arguments.Length == 0 ? translations?.Get(key) : translations?.Format(key, arguments);
+        return translated is null || translated == key
+            ? string.Format(CultureInfo.InvariantCulture, fallback, arguments)
+            : translated;
+    }
 
+    private string FormatLineError(int lineNumber, string detail) =>
+        Translate("message.ascd_reader.line_error", "Line {0}: {1}", lineNumber, detail);
+
+    private string FormatHistoricalReadError(int lineNumber, Exception exception)
+    {
         var detail = exception switch
         {
-            DuplicateLegacyAscdPropertyException duplicate =>
-                $"Istorinio ASCD įrašo savybėse kartojasi raktas „{duplicate.PropertyName}“.",
-            UnsupportedHistoricalAscdPropertyException unsupported =>
-                $"Istorinio ASCD įrašo savybės „{unsupported.PropertyName}“ negalima perteikti neprarandant duomenų.",
-            _ => "Nepavyko perskaityti istorinio ASCD įrašo savybių."
+            DuplicateLegacyAscdPropertyException duplicate => Translate("message.ascd_reader.duplicate_property",
+                "The historical ASCD properties contain a duplicate key '{0}'.", duplicate.PropertyName),
+            UnsupportedHistoricalAscdPropertyException unsupported => Translate("message.ascd_reader.unsupported_property",
+                "The historical ASCD property '{0}' cannot be represented without data loss.", unsupported.PropertyName),
+            _ => Translate("message.ascd_reader.invalid_historical_properties", "Could not read the historical ASCD record properties.")
         };
         return FormatLineError(lineNumber, detail);
     }
@@ -97,8 +107,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
                 return new FileFormatReadResult
                 {
                     Success = false,
-                    Error = ReadText("Missing or invalid header. Expected '# format: skycd-nf <version>'.",
-                        "Nėra tinkamos antraštės. Tikėtasi „# format: skycd-nf <version>“.")
+                    Error = Translate("message.ascd_reader.invalid_header", "Missing or invalid header. Expected '# format: skycd-nf <version>'.")
                 };
             }
 
@@ -123,7 +132,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
                         return new FileFormatReadResult
                         {
                             Success = false,
-                            Error = FormatLineError(lineNumber, ReadText("Invalid catalog metadata.", "Netinkami katalogo metaduomenys."))
+                            Error = FormatLineError(lineNumber, Translate("message.ascd_reader.invalid_metadata", "Invalid catalog metadata."))
                         };
                     }
 
@@ -164,7 +173,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
                     return new FileFormatReadResult
                     {
                         Success = false,
-                        Error = FormatLineError(lineNumber, ReadText("Invalid JSON record.", "Netinkamas JSON įrašas."))
+                        Error = FormatLineError(lineNumber, Translate("message.ascd_reader.invalid_json", "Invalid JSON record."))
                     };
                 }
 
@@ -204,8 +213,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             return new FileFormatReadResult
             {
                 Success = false,
-                Error = ReadText("ASCD contains invalid text for its Unicode encoding.",
-                    "ASCD faile yra netinkamas Unikodo koduotės tekstas.")
+                Error = Translate("message.ascd_reader.invalid_encoding", "ASCD contains invalid text for its Unicode encoding.")
             };
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -317,12 +325,12 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
         return true;
     }
 
-    private static bool TryParseLegacyRecord(string line, out LegacyAscdEntry entry, out string error)
+    private bool TryParseLegacyRecord(string line, out LegacyAscdEntry entry, out string error)
     {
         if (!LooksLikeLegacyRecord(line))
         {
             entry = null!;
-            error = ReadText("Unsupported record line format.", "Nepalaikomas įrašo eilutės formatas.");
+            error = Translate("message.ascd_reader.unsupported_record", "Unsupported record line format.");
             return false;
         }
 
@@ -332,7 +340,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
         if (valuesTokenIndex < 0)
         {
             entry = null!;
-            error = ReadText("Missing VALUES clause.", "Trūksta VALUES sakinio.");
+            error = Translate("message.ascd_reader.missing_values", "Missing VALUES clause.");
             return false;
         }
 
@@ -359,8 +367,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
         if (closeParen <= openParen)
         {
             entry = null!;
-            error = ReadText("Only a single VALUES(...) statement is supported.",
-                "Palaikomas tik vienas VALUES(...) sakinys.");
+            error = Translate("message.ascd_reader.multiple_values_statements", "Only a single VALUES(...) statement is supported.");
             return false;
         }
 
@@ -373,8 +380,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
         if (values.Count != 7)
         {
             entry = null!;
-            error = ReadText($"Expected 7 values but found {values.Count}.",
-                $"Tikėtasi 7 reikšmių, tačiau rasta {values.Count}.");
+            error = Translate("message.ascd_reader.wrong_value_count", "Expected 7 values but found {0}.", values.Count);
             return false;
         }
 
@@ -398,7 +404,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
         return true;
     }
 
-    private static bool TryParseQuotedFields(string text, int startIndex, int endIndex, out List<string> values,
+    private bool TryParseQuotedFields(string text, int startIndex, int endIndex, out List<string> values,
         out string error)
     {
         values = [];
@@ -413,7 +419,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
 
             if (index > endIndex || text[index] != '\'')
             {
-                error = ReadText("Expected quoted value.", "Tikėtasi reikšmės kabutėse.");
+                error = Translate("message.ascd_reader.expected_quoted_value", "Expected quoted value.");
                 return false;
             }
 
@@ -443,7 +449,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
 
             if (!closed)
             {
-                error = ReadText("Unterminated quoted value.", "Neužvertos reikšmės kabutės.");
+                error = Translate("message.ascd_reader.unterminated_quoted_value", "Unterminated quoted value.");
                 return false;
             }
 
@@ -458,7 +464,7 @@ public sealed class LegacyAscdPlugin : IFileFormatPluginCapability, IDataLossAwa
             {
                 if (text[index] != ',')
                 {
-                    error = ReadText("Expected comma delimiter between values.", "Tarp reikšmių tikėtasi kablelio.");
+                    error = Translate("message.ascd_reader.expected_comma", "Expected comma delimiter between values.");
                     return false;
                 }
 

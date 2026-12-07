@@ -71,30 +71,22 @@ public sealed class LegacyAscdHistoricalPropertiesTests
         await WriteCatalogAsync(input,
             """{"id":"good","name":"Good row","properties":{"valid":true}}""",
             $$$"""{"id":"bad","name":"Duplicate row","properties":{{{properties}}}}""");
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdLocalization.CreateReader(cultureName)]);
         var importStarted = false;
-        var previousCulture = CultureInfo.CurrentUICulture;
-        try
-        {
-            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(cultureName);
-            var error = await Assert.ThrowsAsync<FileFormatReadFailedException>(() =>
-                new CatalogLoadService(formats).LoadAsync(input, (payload, _) =>
-                {
-                    importStarted = true;
-                    return CatalogImportTests.Extract(payload!);
-                }, new Progress<int>()));
-            Assert.Contains(expected, error.Message);
-            Assert.False(importStarted);
-        }
-        finally
-        {
-            CultureInfo.CurrentUICulture = previousCulture;
-        }
+        var error = await Assert.ThrowsAsync<FileFormatReadFailedException>(() =>
+            new CatalogLoadService(formats).LoadAsync(input, (payload, _) =>
+            {
+                importStarted = true;
+                return CatalogImportTests.Extract(payload!);
+            }, new Progress<int>()));
+        Assert.Contains(expected, error.Message);
+        Assert.False(importStarted);
     }
 
     [Theory]
     [InlineData("en", "{", "Line 2: Invalid JSON record.")]
     [InlineData("lt", "{", "Eilutė 2: Netinkamas JSON įrašas.")]
+    [InlineData("fr", "{", "Line 2: Invalid JSON record.")]
     [InlineData("en", """{"id":"bad","name":"Bad row","properties":{"number":1.00000000000000000000000000001}}""",
         "Line 2: The historical ASCD property 'number' cannot be represented without data loss.")]
     [InlineData("lt", """{"id":"bad","name":"Bad row","properties":{"number":1.00000000000000000000000000001}}""",
@@ -105,20 +97,11 @@ public sealed class LegacyAscdHistoricalPropertiesTests
         using var workspace = new TestWorkspace();
         var input = workspace.GetPath("invalid.ascd");
         await WriteCatalogAsync(input, record);
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
-        var previousCulture = CultureInfo.CurrentUICulture;
-        try
-        {
-            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(cultureName);
-            var error = await Assert.ThrowsAsync<FileFormatReadFailedException>(() =>
-                new CatalogLoadService(formats).LoadAsync(input,
-                    (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>()));
-            Assert.Contains(expected, error.Message);
-        }
-        finally
-        {
-            CultureInfo.CurrentUICulture = previousCulture;
-        }
+        var formats = new FileFormatManager([LegacyAscdLocalization.CreateReader(cultureName)]);
+        var error = await Assert.ThrowsAsync<FileFormatReadFailedException>(() =>
+            new CatalogLoadService(formats).LoadAsync(input,
+                (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>()));
+        Assert.Contains(expected, error.Message);
     }
 
     [Fact]
