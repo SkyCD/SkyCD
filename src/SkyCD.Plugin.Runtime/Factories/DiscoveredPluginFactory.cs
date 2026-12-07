@@ -11,6 +11,7 @@ using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Services;
+using SkyCD.SDK.OAuth;
 using SkyCD.SDK.Lifecycle;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
@@ -28,15 +29,18 @@ public sealed class DiscoveredPluginFactory
     private readonly Func<IHostDialogService> resolveDialogService;
     private readonly Lazy<IHttpClient> httpClient;
     private readonly INetworkAvailability networkAvailability;
+    private readonly Func<string, IOAuthService>? resolveOAuthService;
 
     public DiscoveredPluginFactory(
         Func<IPluginIconResolver>? resolveIconResolver = null,
         Func<IHostDialogService>? resolveDialogService = null,
         Version? hostVersion = null,
-        INetworkAvailability? networkAvailability = null)
+        INetworkAvailability? networkAvailability = null,
+        Func<string, IOAuthService>? resolveOAuthService = null)
     {
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDialogService = resolveDialogService ?? (() => HeadlessDialogService);
+        this.resolveOAuthService = resolveOAuthService;
         this.networkAvailability = networkAvailability ?? PlatformNetworkAvailability.Instance;
         httpClient = new Lazy<IHttpClient>(() => SharedHttpClient.Create(
             hostVersion ?? Assembly.GetEntryAssembly()?.GetName().Version
@@ -50,7 +54,7 @@ public sealed class DiscoveredPluginFactory
                        ?? throw new PluginAssemblyIdentityException(assembly.FullName ??
                                                                     assembly.GetName().Name ?? "unknown");
 
-        var capabilities = DiscoverCapabilitiesFromAssembly(assembly);
+        var capabilities = DiscoverCapabilitiesFromAssembly(assembly, metadata.Id);
         if (capabilities.Count == 0)
         {
             throw new PluginAssemblyCapabilitiesMissingException(assembly.FullName ??
@@ -183,7 +187,7 @@ public sealed class DiscoveredPluginFactory
         return string.IsNullOrWhiteSpace(candidate) ? null : candidate.ToLowerInvariant();
     }
 
-    private IReadOnlyList<IPluginCapability> DiscoverCapabilitiesFromAssembly(Assembly assembly)
+    private IReadOnlyList<IPluginCapability> DiscoverCapabilitiesFromAssembly(Assembly assembly, string pluginId)
     {
         Type[] types;
         try
@@ -203,6 +207,12 @@ public sealed class DiscoveredPluginFactory
             [typeof(IHttpClient)] = (2, () => httpClient.Value),
             [typeof(INetworkAvailability)] = (1, () => networkAvailability)
         };
+        if (resolveOAuthService is not null)
+        {
+            var oauth = new Lazy<IOAuthService>(() => resolveOAuthService(pluginId));
+            services[typeof(IOAuthService)] = (0, () => oauth.Value);
+        }
+
         return types
             .Where(type => !type.IsAbstract && typeof(IPluginCapability).IsAssignableFrom(type))
             .OrderBy(type => type.FullName, StringComparer.Ordinal)

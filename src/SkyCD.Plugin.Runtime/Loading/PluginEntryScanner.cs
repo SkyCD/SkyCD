@@ -4,7 +4,9 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
+using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.SDK.Capabilities.Ui;
+using SkyCD.SDK.OAuth;
 using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Runtime.Loading;
@@ -199,14 +201,28 @@ public static class PluginEntryScanner
         }
     }
 
-    private static bool IsSupportedCapabilityConstructor(ConstructorInfo constructor) =>
-        constructor.GetParameters() switch
+    private static bool IsSupportedCapabilityConstructor(ConstructorInfo constructor)
+    {
+        var parameters = constructor.GetParameters();
+        var parameterTypes = parameters.Select(parameter => parameter.ParameterType.FullName).ToArray();
+        if (parameterTypes.Contains(typeof(IOAuthService).FullName))
+        {
+            return parameterTypes.All(name =>
+                name == typeof(IOAuthService).FullName ||
+                name == typeof(IHostDialogService).FullName ||
+                name == typeof(IPluginIconResolver).FullName ||
+                name == typeof(IHttpClient).FullName ||
+                name == typeof(INetworkAvailability).FullName);
+        }
+
+        return parameterTypes switch
         {
             [] => true,
-            [var parameter] => parameter.ParameterType.FullName == typeof(IHostDialogService).FullName ||
-                               parameter.ParameterType.FullName == typeof(IPluginIconResolver).FullName,
+            [var name] => name == typeof(IHostDialogService).FullName ||
+                          name == typeof(IPluginIconResolver).FullName,
             _ => false
         };
+    }
 
     private static bool IsCandidatePluginAssemblyPath(string root, string relativePath)
     {
