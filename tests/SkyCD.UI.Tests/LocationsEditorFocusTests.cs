@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Automation.Peers;
@@ -19,6 +20,7 @@ using SkyCD.Plugin.Feature.Locations.Exceptions;
 using SkyCD.Plugin.Feature.Locations.Models;
 using SkyCD.Plugin.Feature.Locations.Views;
 using SkyCD.Presentation.Catalog;
+using SkyCD.SDK.Services;
 using SkyCD.TestSupport;
 using SkyCD.UI.Configuration;
 using SkyCD.UI.Localization;
@@ -223,6 +225,84 @@ public sealed class LocationsEditorFocusTests
         finally
         {
             dialog.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task OfflineLookupResumesWhenConnectivityReturnsAndUnsubscribesOnClose()
+    {
+        var network = new TestNetworkAvailability();
+        var firstLookup = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var firstResult = new TaskCompletionSource<LocationSearchResult[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resumedLookup = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var dialog = new LocationEditorWindow("Office",
+            new LocationGeography("Old address 1", null, null) { CountryCode = "LT", City = "Vilnius" },
+            null, LoadWorldMap,
+            (address, _, _, token) =>
+            {
+                if (firstLookup.TrySetResult(token))
+                {
+                    return firstResult.Task;
+                }
+
+                resumedLookup.SetResult(address);
+                return Task.FromResult<LocationSearchResult[]>(
+                    [new("LT", "Vilnius", address, 54.684922, 25.2600448)]);
+            }, network);
+
+        dialog.Show();
+        try
+        {
+            var warning = dialog.FindControl<TextBlock>("AddressWarning")!;
+            var address = dialog.FindControl<TextBox>("AddressInput")!;
+            var latitude = dialog.FindControl<TextBox>("LatitudeInput")!;
+            var longitude = dialog.FindControl<TextBox>("LongitudeInput")!;
+            Assert.True(network.HasSubscriber);
+            Assert.Equal(Translate(LocationsKeys.SearchOffline), warning.Text);
+            Assert.True(address.IsEffectivelyEnabled);
+            Assert.True(dialog.FindControl<Control>("LocationMap")!.IsVisible);
+            Assert.False(firstLookup.Task.IsCompleted);
+
+            await Task.Run(() => network.SetOnline(true));
+            var token = await firstLookup.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Null(warning.Text);
+
+            await Task.Run(() => network.SetOnline(false));
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(token.IsCancellationRequested);
+            Assert.Equal(Translate(LocationsKeys.SearchOffline), warning.Text);
+            address.Text = "Geležinio Vilko g. 14";
+            latitude.Text = "54";
+            longitude.Text = "25";
+            firstResult.SetResult([new("LT", "Vilnius", "Old address 1", 55, 24)]);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(dialog.FindControl<Control>("MapMarker")!.IsVisible);
+            Assert.Equal(Translate(LocationsKeys.SearchOffline), warning.Text);
+
+            await Task.Run(() => network.SetOnline(true));
+            Assert.Equal(address.Text, await resumedLookup.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+            Assert.Null(warning.Text);
+            Assert.Equal("54", latitude.Text);
+            Assert.Equal("25", longitude.Text);
+        }
+        finally
+        {
+            dialog.Close();
+        }
+
+        Assert.False(network.HasSubscriber);
+    }
+
+    private sealed class TestNetworkAvailability : INetworkAvailability
+    {
+        public bool IsOnline { get; private set; }
+        public bool HasSubscriber => ChangedState is not null;
+        public event EventHandler? ChangedState;
+
+        public void SetOnline(bool isOnline)
+        {
+            IsOnline = isOnline;
+            ChangedState?.Invoke(this, EventArgs.Empty);
         }
     }
 
