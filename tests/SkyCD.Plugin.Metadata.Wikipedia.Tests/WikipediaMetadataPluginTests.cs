@@ -159,6 +159,25 @@ public class WikipediaMetadataPluginTests
     }
 
     [Fact]
+    public async Task DiscoveredPluginFetchesThroughTheInjectedHttpClient()
+    {
+        var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read("wikipedia-summary.json"));
+        var plugin = OnlineMetadataDiscovery.Discover<WikipediaMetadataPlugin>(http);
+        using var cancellation = new CancellationTokenSource();
+        var request = new OnlineMetadataRequest("", "https://de.wikipedia.org/wiki/Example_Film", "en");
+
+        var result = await plugin.FetchAsync(request, cancellation.Token);
+
+        Assert.True(result.Succeeded, result.Error);
+        Assert.Equal("Example Film", result.Facts["Title"]);
+        var sent = Assert.Single(http.Requests);
+        Assert.Equal("https://de.wikipedia.org/api/rest_v1/page/summary/Example%20Film", sent.Uri?.AbsoluteUri);
+        Assert.Equal(System.Net.Http.HttpMethod.Get, sent.Method);
+        Assert.Equal("SkyCD/3.0 OnlineMetadata (+https://github.com/SkyCD/SkyCD)", sent.UserAgent);
+        Assert.Equal(cancellation.Token, sent.Token);
+    }
+
+    [Fact]
     public void AssemblyIsDiscoveredAsAnOnlineMetadataSource()
     {
         var plugin = new DiscoveredPluginFactory().BuildFromAssembly(typeof(WikipediaMetadataPlugin).Assembly);

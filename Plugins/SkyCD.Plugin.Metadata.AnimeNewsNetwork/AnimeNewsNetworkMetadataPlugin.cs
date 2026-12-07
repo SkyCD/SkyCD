@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.Plugin.Metadata.AnimeNewsNetwork.Parsing;
 using SkyCD.Plugin.OnlineMetadata.Models;
 using SkyCD.Plugin.OnlineMetadata.Parsing;
@@ -24,7 +25,7 @@ public sealed class AnimeNewsNetworkMetadataPlugin : IOnlineMetadataSourceCapabi
 
     private readonly IWebFetcher fetcher;
 
-    public AnimeNewsNetworkMetadataPlugin() : this(new HttpWebFetcher())
+    public AnimeNewsNetworkMetadataPlugin(IHttpClient httpClient) : this(new HttpWebFetcher(httpClient))
     {
     }
 
