@@ -24,6 +24,22 @@ public sealed class DiscoveredPluginFactory
     public static IPluginIconResolver HeadlessIconResolver { get; } = new HeadlessResolver();
     public static IHostDialogService HeadlessDialogService { get; } = new HeadlessHostDialogService();
 
+    private static readonly ConstructorService[] ConstructorServices =
+    [
+        new(typeof(IHostDialogService), 8, factory => factory.resolveDialogService()),
+        new(typeof(IPluginIconResolver), 4, factory => factory.resolveIconResolver()),
+        new(typeof(IHttpClient), 2, factory => factory.httpClient.Value),
+        new(typeof(INetworkAvailability), 1, factory => factory.networkAvailability)
+    ];
+
+    internal static bool SupportsMetadataConstructor(ConstructorInfo constructor) =>
+        constructor.GetParameters().All(parameter => ConstructorServices.Any(service =>
+            service.Contract.FullName == parameter.ParameterType.FullName &&
+            service.Contract.Assembly.GetName().Name == parameter.ParameterType.Assembly.GetName().Name));
+
+    private sealed record ConstructorService(Type Contract, int Priority,
+        Func<DiscoveredPluginFactory, object> Resolve);
+
     private readonly Func<IPluginIconResolver> resolveIconResolver;
     private readonly Func<IHostDialogService> resolveDialogService;
     private readonly Lazy<IHttpClient> httpClient;
@@ -196,13 +212,7 @@ public sealed class DiscoveredPluginFactory
                 exception);
         }
 
-        var services = new Dictionary<Type, (int Priority, Func<object> Resolve)>
-        {
-            [typeof(IHostDialogService)] = (8, () => resolveDialogService()),
-            [typeof(IPluginIconResolver)] = (4, () => resolveIconResolver()),
-            [typeof(IHttpClient)] = (2, () => httpClient.Value),
-            [typeof(INetworkAvailability)] = (1, () => networkAvailability)
-        };
+        var services = ConstructorServices.ToDictionary(service => service.Contract);
         return types
             .Where(type => !type.IsAbstract && typeof(IPluginCapability).IsAssignableFrom(type))
             .OrderBy(type => type.FullName, StringComparer.Ordinal)
@@ -218,7 +228,7 @@ public sealed class DiscoveredPluginFactory
                         .FirstOrDefault();
 
                     return candidate.Constructor?.Invoke(candidate.Parameters
-                        .Select(parameter => services[parameter.ParameterType].Resolve()).ToArray()) as IPluginCapability;
+                        .Select(parameter => services[parameter.ParameterType].Resolve(this)).ToArray()) as IPluginCapability;
                 }
                 catch
                 {
