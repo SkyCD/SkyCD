@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using Couchbase.Lite;
+using SkyCD.App.Icons;
 using SkyCD.Couchbase.Mapping;
 using SkyCD.Documents;
 using SkyCD.Presentation.ViewModels;
@@ -50,6 +51,31 @@ public sealed class LanguagePackTests : IDisposable
         service.SetLanguage("fr");
         Assert.Equal("en", service.CurrentCulture.Name);
         Assert.Equal("Cancel", service.Get(UiKeys.Cancel));
+    }
+
+    [Fact]
+    public void Discovery_DerivesTheFlagOfAnAddedLanguageFromItsCultureCode()
+    {
+        WritePack("pl", "_name: Polski\ncommon.cancel: Anuluj");
+        WritePack("zh-Hans", "_name: 简体中文\ncommon.cancel: 取消");
+        var service = new LocalizationService(directory);
+
+        var languages = service.GetAvailableLanguages();
+        Assert.Equal("🇵🇱", languages.Single(language => language.CultureCode == "pl").Flag);
+        Assert.Equal(CultureFlags.Unknown, languages.Single(language => language.CultureCode == "zh-Hans").Flag);
+    }
+
+    [Fact]
+    public void AddedLanguage_ResolvesItsOwnFlagArtwork()
+    {
+        WritePack("pl", "_name: Polski\ncommon.cancel: Anuluj");
+        var service = new LocalizationService(directory);
+        var polish = service.GetAvailableLanguages().Single(language => language.CultureCode == "pl");
+        var options = new OptionsDialogViewModel(service);
+
+        var picked = options.Languages.Single(language => language.CultureCode == "pl");
+        Assert.Equal(polish.Flag, picked.Flag);
+        Assert.Equal("flag-poland", TwemojiFlagArtwork.ResolveIcon(picked.Flag)?.Name);
     }
 
     [Fact]
