@@ -33,9 +33,9 @@ public class GenDescPluginTests
         };
 
     private static GenDescPlugin Plugin(IDescriptionEntryFactsApi host, string templateDirectory,
-        IHostDialogApi? dialogs = null)
+        IHostDialogService? dialogs = null)
     {
-        var plugin = new GenDescPlugin(dialogs) { TemplateDirectory = templateDirectory };
+        var plugin = new GenDescPlugin(dialogs ?? TestHostDialogService.Instance) { TemplateDirectory = templateDirectory };
         plugin.InitializeDescriptionEntryFacts(host);
         return plugin;
     }
@@ -43,7 +43,7 @@ public class GenDescPluginTests
     [Fact]
     public void ContributionsRegisterBothCommandsInTheFileMenu()
     {
-        var contributions = new GenDescPlugin().GetMenuContributions();
+        var contributions = new GenDescPlugin(TestHostDialogService.Instance).GetMenuContributions();
 
         Assert.Equal(2, contributions.Count);
         var nfo = contributions.Single(contribution => contribution.CommandId == NfoCommand);
@@ -127,7 +127,7 @@ public class GenDescPluginTests
     [Fact]
     public void TranslationsCoverBothLanguages()
     {
-        var translations = new GenDescPlugin().GetTranslations();
+        var translations = new GenDescPlugin(TestHostDialogService.Instance).GetTranslations();
 
         Assert.Contains("en", translations.Keys);
         Assert.Contains("lt", translations.Keys);
@@ -161,7 +161,7 @@ public class GenDescPluginTests
     public async Task MissingHostApiIsReported()
     {
         using var workspace = new TestWorkspace();
-        var plugin = new GenDescPlugin { TemplateDirectory = workspace.Root };
+        var plugin = new GenDescPlugin(TestHostDialogService.Instance) { TemplateDirectory = workspace.Root };
         var host = new RecordingHostCommandApi();
 
         await plugin.ExecuteMenuCommandAsync(DescriptionCommand, Context(host));
@@ -254,18 +254,6 @@ public class GenDescPluginTests
         await viewModel.SaveAsync(null);
 
         Assert.Equal(GenDescKeys.Text.Get(GenDescKeys.NoPicker), viewModel.ErrorText);
-    }
-
-    [Fact]
-    public async Task NfoWithoutDialogApiIsReported()
-    {
-        using var workspace = new TestWorkspace();
-        var plugin = Plugin(new FakeDescriptionEntryFactsApi(GenDescTestData.Movie()), workspace.GetPath("templates"));
-        var host = new RecordingHostCommandApi();
-
-        await plugin.ExecuteMenuCommandAsync(NfoCommand, Context(host));
-
-        Assert.Equal(GenDescKeys.Text.Get(GenDescKeys.HostUnavailable), Assert.Single(host.Messages));
     }
 
     [Fact]

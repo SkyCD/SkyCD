@@ -6,6 +6,7 @@ using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Accounts;
 using SkyCD.UI.Localization;
 using Xunit;
+using Avalonia.Media;
 
 namespace SkyCD.App.Tests;
 
@@ -14,6 +15,8 @@ public class AddToListAccountSourceTests
     private sealed class FakeAccountSession(AccountSessionStatus status,
         Func<CancellationToken, Task<AccountConnectionResult>>? connect = null) : IAccountSession
     {
+        public object Icon { get; } = new DrawingImage();
+
         public bool SignedOut { get; private set; }
 
         public bool Synced { get; private set; }
@@ -112,23 +115,6 @@ public class AddToListAccountSourceTests
         Assert.True(vm.ShowAccountEmptyState);
         Assert.False(vm.ShowAccountPicker);
         Assert.False(vm.CanConfirm);
-    }
-
-    [Fact]
-    public async Task InternetSources_UseArtworkFromTheOwningPlugin()
-    {
-        var session = new FakeAccountSession(ConnectedStatus());
-        byte[] icon = [1];
-        using var vm = new AddToListDialogViewModel(accountSessions: [session],
-            accountIconResolver: candidate => ReferenceEquals(candidate, session) ? icon : null);
-
-        await vm.RefreshAccountsAsync();
-
-        var source = Assert.Single(vm.InternetSources, source => source.Connector is not null);
-        Assert.Same(icon, source.Icon);
-        Assert.True(source.HasIcon);
-        Assert.All(vm.InternetSources.Where(source => source.Protocol is not null),
-            protocol => Assert.False(protocol.HasIcon));
     }
 
     [Fact]

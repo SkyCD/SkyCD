@@ -14,7 +14,7 @@ The package contains only the plugin-authoring surface:
 
 - lifecycle and identity: `IPlugin`, `IPluginCapability`, `PluginIdAttribute`, `MinHostVersionAttribute`, `MaxHostVersionAttribute`;
 - the capability contracts under `Capabilities/**` and the host services plugins call back into
-  (`ICatalogApi`, `IHostCommandApi`, `IHostDialogApi`, `IPluginStorageApi` / `IPluginStorageConsumer`,
+  (`ICatalogApi`, `IHostCommandApi`, `IHostDialogService`, `IPluginStorageApi` / `IPluginStorageConsumer`,
   `IPluginAppStorageApi` / `IPluginAppStorageConsumer`, `IOAuthService`);
   plugin translations use `ILocalizationPluginCapability`, while the host localizer lives in `SkyCD.UI.Localization`;
 - the request/result/descriptor models exchanged across those contracts.
@@ -304,9 +304,9 @@ verifies the ICO and its sizes.
 
 ## Runtime Discovery
 - Runtime scans assemblies for concrete capability classes with public parameterless constructors
-  or public constructors taking a single `IHostDialogApi?` parameter. Use the constructor to receive
-  the dialog service and handle `null` in headless hosts. Desktop hosts still call
-  `IHostDialogConsumer.InitializeDialogApi` for older plugins that implement that interface.
+  or public constructors taking a single `IHostDialogService` parameter. Use the constructor to receive
+  the service for showing host-managed modal windows and confirmation prompts. In headless hosts, the
+  service declines to open windows and returns Cancel for confirmation requests.
 - Identity and version constraints come from assembly metadata; no manifest is required.
 - Compatibility gate: plugin loads only when `HostVersion >= MinHostVersion`.
 - Capabilities are discovered by implemented interfaces deriving from `IPluginCapability`.

@@ -57,24 +57,34 @@ public sealed class DiscoveredPluginFactoryTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void BuildFromAssembly_UsesDialogConstructorInDesktopAndHeadlessHosts(bool desktop)
+    public async Task BuildFromAssembly_UsesDialogConstructorInDesktopAndHeadlessHosts(bool desktop)
     {
-        IHostDialogApi? dialogs = desktop ? new TestDialogApi() : null;
-        var factory = new DiscoveredPluginFactory { HostDialogApi = dialogs };
+        var dialogs = new TestDialogApi();
+        var factory = desktop
+            ? new DiscoveredPluginFactory(resolveDialogService: () => dialogs)
+            : new DiscoveredPluginFactory();
 
         var plugin = factory.BuildFromAssembly(Assembly.GetExecutingAssembly());
 
         var capability = Assert.Single(plugin.Capabilities.OfType<DialogCapability>());
-        Assert.Same(dialogs, capability.Dialogs);
+        Assert.NotNull(capability.Dialogs);
+        Assert.Same(desktop ? dialogs : DiscoveredPluginFactory.HeadlessDialogService, capability.Dialogs);
+        if (!desktop)
+        {
+            await capability.Dialogs.ShowAsync(new HostWindowRequest("Dialog", 100, 100,
+                () => throw new InvalidOperationException("Headless discovery must not create dialog content.")));
+            Assert.Equal(QuestionResult.Cancel,
+                await capability.Dialogs.AskAsync(new QuestionRequest("Confirm", "Continue?", QuestionButtons.YesNo)));
+        }
     }
 
-    private sealed class TestDialogApi : IHostDialogApi
+    private sealed class TestDialogApi : IHostDialogService
     {
         public Task ShowAsync(HostWindowRequest request) => Task.CompletedTask;
     }
 
-    public sealed class DialogCapability(IHostDialogApi? dialogs) : IPluginCapability
+    public sealed class DialogCapability(IHostDialogService dialogs) : IPluginCapability
     {
-        public IHostDialogApi? Dialogs { get; } = dialogs;
+        public IHostDialogService Dialogs { get; } = dialogs;
     }
 }

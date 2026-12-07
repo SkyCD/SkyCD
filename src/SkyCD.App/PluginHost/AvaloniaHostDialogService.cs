@@ -11,7 +11,7 @@ namespace SkyCD.App.PluginHost;
 /// Shows plugin-provided content in a host-owned modal window. The owner is resolved at call time, and a
 /// headless host (no window) completes without rendering so plugin callers stay host-agnostic.
 /// </summary>
-public sealed class AvaloniaHostDialogApi(Func<Window?> ownerProvider) : IHostDialogApi
+public sealed class AvaloniaHostDialogService(Func<Window?> ownerProvider) : IHostDialogService
 {
     /// <inheritdoc />
     public async Task ShowAsync(HostWindowRequest request)

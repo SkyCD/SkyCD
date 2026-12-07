@@ -8,6 +8,7 @@ using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Ui;
+using SkyCD.SDK.Services;
 using SkyCD.SDK.Lifecycle;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
@@ -18,8 +19,19 @@ namespace SkyCD.Plugin.Runtime.Factories;
 
 public sealed class DiscoveredPluginFactory
 {
-    /// <summary>The desktop host sets this before discovery. Headless hosts pass null to dialog-aware plugins.</summary>
-    public IHostDialogApi? HostDialogApi { get; set; }
+    public static IPluginIconResolver HeadlessIconResolver { get; } = new HeadlessResolver();
+    public static IHostDialogService HeadlessDialogService { get; } = new HeadlessHostDialogService();
+
+    private readonly Func<IPluginIconResolver> resolveIconResolver;
+    private readonly Func<IHostDialogService> resolveDialogService;
+
+    public DiscoveredPluginFactory(
+        Func<IPluginIconResolver>? resolveIconResolver = null,
+        Func<IHostDialogService>? resolveDialogService = null)
+    {
+        this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
+        this.resolveDialogService = resolveDialogService ?? (() => HeadlessDialogService);
+    }
 
     public DiscoveredPlugin BuildFromAssembly(Assembly assembly)
     {
@@ -173,6 +185,8 @@ public sealed class DiscoveredPluginFactory
                 exception);
         }
 
+        var iconResolver = resolveIconResolver();
+        ArgumentNullException.ThrowIfNull(iconResolver);
         return types
             .Where(type => !type.IsAbstract && typeof(IPluginCapability).IsAssignableFrom(type))
             .OrderBy(type => type.FullName, StringComparer.Ordinal)
@@ -180,13 +194,18 @@ public sealed class DiscoveredPluginFactory
             {
                 try
                 {
-                    var dialogConstructor = type.GetConstructor([typeof(IHostDialogApi)]);
+                    var dialogConstructor = type.GetConstructor([typeof(IHostDialogService)]);
                     if (dialogConstructor is not null)
                     {
-                        return dialogConstructor.Invoke([HostDialogApi]) as IPluginCapability;
+                        var dialogService = resolveDialogService();
+                        ArgumentNullException.ThrowIfNull(dialogService);
+                        return dialogConstructor.Invoke([dialogService]) as IPluginCapability;
                     }
 
-                    return type.GetConstructor(Type.EmptyTypes)?.Invoke(null) as IPluginCapability;
+                    var iconConstructor = type.GetConstructor([typeof(IPluginIconResolver)]);
+                    return (iconConstructor is not null
+                        ? iconConstructor.Invoke([iconResolver])
+                        : type.GetConstructor(Type.EmptyTypes)?.Invoke(null)) as IPluginCapability;
                 }
                 catch
                 {
@@ -335,4 +354,11 @@ public sealed class DiscoveredPluginFactory
 
         return Uri.TryCreate(rawValue, UriKind.Absolute, out _) ? rawValue : null;
     }
+    private sealed class HeadlessResolver : IPluginIconResolver
+    {
+        public object ResolveEmoji(string emoji) => throw new PluginIconResolutionException(emoji);
+
+        public object ResolveImage(byte[] encodedImage) => throw new PluginIconResolutionException("encoded artwork");
+    }
+
 }

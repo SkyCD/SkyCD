@@ -560,6 +560,8 @@ public class AddToListDialogViewModelTests
         }
 
         Assert.Contains(scheme, vm.InternetProtocols);
+        var source = Assert.Single(vm.InternetSources, source => source.Protocol == scheme);
+        Assert.NotNull(source.SourceIcon);
         Assert.Null(vm.FillInternetFromUrl($"{scheme}://alice:p%40ss@example.com/share/my%20folder%2520%3F"));
         Assert.True(vm.CanConfirm);
         Assert.Equal(scheme, vm.InternetProtocol);

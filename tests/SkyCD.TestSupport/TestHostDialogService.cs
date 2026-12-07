@@ -1,0 +1,15 @@
+using System.Threading.Tasks;
+using SkyCD.SDK.Capabilities.Ui;
+
+namespace SkyCD.TestSupport;
+
+public sealed class TestHostDialogService : IHostDialogService
+{
+    public static TestHostDialogService Instance { get; } = new();
+
+    private TestHostDialogService()
+    {
+    }
+
+    public Task ShowAsync(HostWindowRequest request) => Task.CompletedTask;
+}

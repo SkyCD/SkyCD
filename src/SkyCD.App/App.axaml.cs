@@ -22,7 +22,6 @@ using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Core.BackgroundServices;
 using SkyCD.Core.DependencyInjection;
-using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Marketplace.Services;
@@ -56,12 +55,13 @@ using SkyCD.Plugin.InternetSource.WebDav;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.UI.Localization;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.App;
 
 public partial class App : Avalonia.Application
 {
-    private readonly IHostDialogApi dialogApi = new AvaloniaHostDialogApi(static () =>
+    private readonly IHostDialogService dialogService = new AvaloniaHostDialogService(static () =>
     {
         // Prefer the window opened last so a dialog started from Options nests over it, not the
         // disabled main window underneath.
@@ -229,8 +229,9 @@ public partial class App : Avalonia.Application
         var appOptionsRepository = (AppOptionsDocumentRepository)repositoryManager.For<AppOptionsDocument>();
         var options = appOptionsRepository.GetOrCreateAppOptions();
         var pluginPath = options.PluginPath;
-        ServiceProvider.Resolve<DiscoveredPluginFactory>().HostDialogApi = dialogApi;
+        ServiceProvider.RegisterInstance<IHostDialogService>(dialogService);
         var pluginManager = ServiceProvider.Resolve<PluginManager>();
+        ServiceProvider.RegisterInstance<IPluginIconResolver>(IconArtworkResolver.Shared);
         pluginManager.RegisterBundledAssembly(typeof(FtpInternetSource).Assembly);
         pluginManager.RegisterBundledAssembly(typeof(SmbInternetSource).Assembly);
         pluginManager.RegisterBundledAssembly(typeof(WebDavInternetSource).Assembly);
@@ -349,13 +350,6 @@ public partial class App : Avalonia.Application
             {
                 try { consumer.InitializeAppStorage(appStorageFactory.ForPlugin(plugin.Id)); }
                 catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "storage", exception); }
-            }
-
-            // Older plugin binaries still use the dialog initialization callback.
-            foreach (var consumer in plugin.Capabilities.OfType<IHostDialogConsumer>())
-            {
-                try { consumer.InitializeDialogApi(dialogApi); }
-                catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "modal", exception); }
             }
 
             foreach (var consumer in plugin.Capabilities.OfType<IOptionsNavigationConsumer>())

@@ -38,7 +38,7 @@ public sealed class LoansPluginGatingTests
         using var database = OpenDatabase(workspace.Root);
         var repository = OpenCatalog(database);
         repository.Save("book", new CatalogDocument { Id = "book", Name = "Book" });
-        var plugin = new LoansPlugin();
+        var plugin = new LoansPlugin(TestHostDialogService.Instance);
         plugin.InitializeCatalogRepository(new TestProvider(repository));
 
         await plugin.OnEntriesImportedAsync([Entry]);
@@ -101,7 +101,7 @@ public sealed class LoansPluginGatingTests
         repository.Save("book", new CatalogDocument { Id = "book", Name = "Book" });
         var provider = new TestProvider(repository);
 
-        var plugin = new LoansPlugin();
+        var plugin = new LoansPlugin(TestHostDialogService.Instance);
         plugin.InitializeCatalogRepository(provider);
         plugin.OnCatalogLifecycle(CatalogLifecycle.Opened, provider.CatalogPath);
         var features = new CatalogFeatureExtensionManager([plugin]);
@@ -148,7 +148,7 @@ public sealed class LoansPluginGatingTests
         var borrowerField = Assert.Single(searchFields, field => field.Key == "skycd.loans.borrower");
         Assert.Equal("Alice", borrowerField.SelectValue?.Invoke(Entry));
 
-        var reEnabled = new LoansPlugin();
+        var reEnabled = new LoansPlugin(TestHostDialogService.Instance);
         reEnabled.InitializeCatalogRepository(provider);
         reEnabled.OnCatalogLifecycle(CatalogLifecycle.Opened, provider.CatalogPath);
         var restored = new CatalogFeatureExtensionManager([reEnabled]);
@@ -207,7 +207,7 @@ public sealed class LoansPluginGatingTests
     [InlineData(CatalogEntryKind.Volume, true)]
     public void LendToolbarCommandRequiresEverySelectedEntryToBeLendable(CatalogEntryKind kind, bool expected)
     {
-        var manager = new CatalogFeatureExtensionManager([new LoansPlugin()]);
+        var manager = new CatalogFeatureExtensionManager([new LoansPlugin(TestHostDialogService.Instance)]);
         var toolbar = Assert.Single(manager.GetToolbars());
         Assert.Equal(3, toolbar.Buttons.Count);
         var lend = Assert.Single(manager.GetToolbarCommands(toolbar.Id),

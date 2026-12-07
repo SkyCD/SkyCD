@@ -22,10 +22,13 @@ namespace SkyCD.Plugin.Feature.Locations;
 /// the host keeps storage and inheritance resolution internal behind <see cref="ILocationApi"/>. Management
 /// lives in the host's Options dialog as a contributed page rather than a floating window.
 /// </summary>
-public sealed class LocationsPlugin(IHostDialogApi? dialogApi = null) :
+public sealed class LocationsPlugin(IHostDialogService dialogService) :
     IPluginCapability, ILocationApiConsumer, ICatalogFeaturePluginCapability,
     IPluginConfigurationCapability, ILocalizationPluginCapability, ITranslationRegistryConsumer
 {
+    private readonly IHostDialogService dialogs =
+        dialogService ?? throw new ArgumentNullException(nameof(dialogService));
+
     private const string OptionsPageId = "locations";
     private const string ColumnKey = "location";
 
@@ -75,7 +78,7 @@ public sealed class LocationsPlugin(IHostDialogApi? dialogApi = null) :
         var api = locationApi
             ?? throw new InvalidOperationException("The locations page requires the host location API.");
         var draft = new LocationOptionsDraft(api);
-        var viewModel = new LocationsManagerViewModel(draft, null, dialogApi);
+        var viewModel = new LocationsManagerViewModel(draft, null, dialogs);
         var view = new LocationsView { DataContext = viewModel, ApplyLocationEdits = draft.Apply };
         return Task.FromResult(new PluginConfigurationPage(
             () => view,

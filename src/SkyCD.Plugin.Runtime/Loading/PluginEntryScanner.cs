@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Threading;
 using SkyCD.SDK.Capabilities.Ui;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Runtime.Loading;
 
@@ -202,7 +203,8 @@ public static class PluginEntryScanner
         constructor.GetParameters() switch
         {
             [] => true,
-            [var parameter] => parameter.ParameterType.FullName == typeof(IHostDialogApi).FullName,
+            [var parameter] => parameter.ParameterType.FullName == typeof(IHostDialogService).FullName ||
+                               parameter.ParameterType.FullName == typeof(IPluginIconResolver).FullName,
             _ => false
         };
 
