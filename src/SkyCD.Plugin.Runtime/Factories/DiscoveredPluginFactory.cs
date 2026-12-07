@@ -75,6 +75,7 @@ public sealed class DiscoveredPluginFactory
         Version? hostVersion = null,
         INetworkAvailability? networkAvailability = null,
         Func<string, IOAuthService>? resolveOAuthService = null,
+        Func<IHttpClient>? resolveHttpClient = null,
         Func<string, IPluginSettingsStorage>? resolveSettingsStorage = null)
     {
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
@@ -82,10 +83,10 @@ public sealed class DiscoveredPluginFactory
         this.resolveOAuthService = resolveOAuthService;
         this.resolveSettingsStorage = resolveSettingsStorage;
         this.networkAvailability = networkAvailability ?? PlatformNetworkAvailability.Instance;
-        httpClient = new Lazy<IHttpClient>(() => SharedHttpClient.Create(
+        httpClient = new Lazy<IHttpClient>(resolveHttpClient ?? (() => SharedHttpClient.Create(
             hostVersion ?? Assembly.GetEntryAssembly()?.GetName().Version
             ?? throw new InvalidOperationException("The host assembly version is unavailable."),
-            this.networkAvailability));
+            this.networkAvailability)));
     }
 
     public DiscoveredPlugin BuildFromAssembly(Assembly assembly)

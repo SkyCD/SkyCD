@@ -126,6 +126,25 @@ public class AniDbMetadataPluginTests
     }
 
     [Fact]
+    public async Task DiscoveredPluginFetchesThroughTheInjectedHttpClient()
+    {
+        var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read("anidb-anime.html"));
+        var plugin = OnlineMetadataDiscovery.Discover<AniDbMetadataPlugin>(http);
+        using var cancellation = new CancellationTokenSource();
+        var request = new OnlineMetadataRequest("", "https://anidb.net/anime/1", "en");
+
+        var result = await plugin.FetchAsync(request, cancellation.Token);
+
+        Assert.True(result.Succeeded, result.Error);
+        Assert.Equal("Neon Genesis Evangelion", result.Facts["Title"]);
+        var sent = Assert.Single(http.Requests);
+        Assert.Equal("https://anidb.net/anime/1", sent.Uri?.AbsoluteUri);
+        Assert.Equal(System.Net.Http.HttpMethod.Get, sent.Method);
+        Assert.Equal("SkyCD/3.0 OnlineMetadata (+https://github.com/SkyCD/SkyCD)", sent.UserAgent);
+        Assert.Equal(cancellation.Token, sent.Token);
+    }
+
+    [Fact]
     public void AssemblyIsDiscoveredAsAnOnlineMetadataSource()
     {
         var plugin = new DiscoveredPluginFactory().BuildFromAssembly(typeof(AniDbMetadataPlugin).Assembly);

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.Plugin.Metadata.Imdb.Parsing;
 using SkyCD.Plugin.OnlineMetadata.Models;
 using SkyCD.Plugin.OnlineMetadata.Parsing;
@@ -24,7 +25,7 @@ public sealed class ImdbMetadataPlugin : IOnlineMetadataSourceCapability
 
     private readonly IWebFetcher fetcher;
 
-    public ImdbMetadataPlugin() : this(new HttpWebFetcher())
+    public ImdbMetadataPlugin(IHttpClient httpClient) : this(new HttpWebFetcher(httpClient))
     {
     }
 
@@ -41,7 +42,7 @@ public sealed class ImdbMetadataPlugin : IOnlineMetadataSourceCapability
     {
         if (TitleLookup.IsDetailUrl(request.Url, Hosts, GetDetailUrl)) return request.Url;
         if (!string.IsNullOrWhiteSpace(request.Query))
-            return $"https://www.imdb.com/find/?q={UrlHelpers.Encode(request.Query.Trim())}&s=tt";
+            return $"https://www.imdb.com/find/?q={Uri.EscapeDataString(request.Query.Trim())}&s=tt";
         return null;
     }
 

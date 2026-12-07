@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.Plugin.Metadata.Wikipedia.Parsing;
 using SkyCD.Plugin.OnlineMetadata.Models;
 using SkyCD.Plugin.OnlineMetadata.Sources;
@@ -23,7 +24,7 @@ public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
 
     private readonly IWebFetcher fetcher;
 
-    public WikipediaMetadataPlugin() : this(new HttpWebFetcher())
+    public WikipediaMetadataPlugin(IHttpClient httpClient) : this(new HttpWebFetcher(httpClient))
     {
     }
 
@@ -39,7 +40,7 @@ public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
     internal string? ResolveUrl(OnlineMetadataRequest request)
     {
         var language = string.IsNullOrWhiteSpace(request.Language) ? "en" : request.Language.Trim().ToLowerInvariant();
-        if (UrlHelpers.MatchesHost(request.Url, Hosts))
+        if (OnlineMetadataRequest.MatchesHost(request.Url, Hosts))
         {
             var article = new Uri(request.Url!, UriKind.Absolute);
             var title = WikipediaTitleFromPath(article.AbsolutePath);
@@ -51,12 +52,12 @@ public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
                     [var code, "wikipedia", "org"] when code is not ("www" or "m") => code,
                     _ => language
                 };
-                return $"https://{edition}.wikipedia.org/api/rest_v1/page/summary/{UrlHelpers.Encode(title)}";
+                return $"https://{edition}.wikipedia.org/api/rest_v1/page/summary/{Uri.EscapeDataString(title)}";
             }
         }
         if (!string.IsNullOrWhiteSpace(request.Query) && !request.Query.Contains('|'))
             return $"https://{language}.wikipedia.org/w/api.php?action=query&format=json&redirects=1" +
-                   $"&prop=extracts|pageimages|pageprops&ppprop=disambiguation&exintro&explaintext&piprop=thumbnail&pithumbsize=640&titles={UrlHelpers.Encode(request.Query.Trim())}";
+                   $"&prop=extracts|pageimages|pageprops&ppprop=disambiguation&exintro&explaintext&piprop=thumbnail&pithumbsize=640&titles={Uri.EscapeDataString(request.Query.Trim())}";
         return null;
     }
 

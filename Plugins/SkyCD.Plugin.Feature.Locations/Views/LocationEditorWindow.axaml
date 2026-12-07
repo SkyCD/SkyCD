@@ -49,7 +49,7 @@
                         <TextBox x:Name="CityInput" />
                         <Label Target="{Binding #AddressInput}" Content="{i18n:Translate {x:Static models:LocationsKeys.Address}, Namespace={x:Static models:LocationsKeys.Namespace}}" />
                         <Grid>
-                            <TextBox x:Name="AddressInput" ToolTip.Tip="{i18n:Translate {x:Static models:LocationsKeys.LookupHelp}, Namespace={x:Static models:LocationsKeys.Namespace}}" />
+                            <TextBox x:Name="AddressInput" />
                             <Border x:Name="AddressWarningCallout" Classes="validation-callout overlay warning" IsVisible="False">
                                 <TextBlock x:Name="AddressWarning" Classes="validation-message" />
                             </Border>
