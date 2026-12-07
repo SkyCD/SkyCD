@@ -20,7 +20,7 @@
         Title="{i18n:Translate {x:Static i18n:UiKeys.Properties}}">
 
     <Window.Resources>
-        <converters:IconGlyphConverter x:Key="IconConverter" />
+        <converters:CatalogIconConverter x:Key="IconConverter" />
     </Window.Resources>
 
     <Window.Styles>

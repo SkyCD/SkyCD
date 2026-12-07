@@ -1,66 +1,28 @@
 using System;
 using System.Collections.Concurrent;
-using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using Avalonia.Data.Converters;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using SkyCD.App.Icons;
 using SkyCD.Documents;
+using SkyCD.Documents.Enum;
 using SkyCD.Icons;
 
 namespace SkyCD.App.Converters;
 
 /// <summary>
-/// Converts an icon glyph key (e.g. "folder", "ext:pdf", base64/file path) to a Bitmap image.
-/// Supports captured custom icon metadata, platform shell icon extraction, and portable fallbacks.
+/// Converts a catalog icon glyph key (e.g. "folder", "ext:pdf", base64/file path) to an image.
+/// Semantic glyph keys paint fitting colored Twemoji artwork through the shared emoji pipeline; per-file
+/// extension keys, captured/embedded custom icons, file paths and plugin custom icons keep resolving through
+/// the platform/portable icon pipeline.
 /// </summary>
-public sealed class IconGlyphConverter : IValueConverter
+public sealed class CatalogIconConverter : IValueConverter
 {
-    private static readonly Dictionary<string, string> IconMap = new(StringComparer.OrdinalIgnoreCase)
-    {
-        // Tree node icons
-        ["library"] = "avares://SkyCD.App/Assets/legacy/icon-cd.png",
-        ["movies"] = "avares://SkyCD.App/Assets/legacy/icon-folder.png",
-        ["music"] = "avares://SkyCD.App/Assets/legacy/icon-folder.png",
-        ["projects"] = "avares://SkyCD.App/Assets/legacy/icon-folder.png",
-
-        // Browser item icons
-        ["file"] = "avares://SkyCD.App/Assets/add-from-media.png",
-        ["folder"] = "avares://SkyCD.App/Assets/legacy/icon-folder.png",
-        [CatalogDocument.CaptureFolderIconGlyph] = "avares://SkyCD.App/Assets/capture-camera.png",
-        ["network-folder"] = "avares://SkyCD.App/Assets/network-folder.ico",
-        ["video"] = "avares://SkyCD.App/Assets/legacy/icon-cd.png",
-        ["audio"] = "avares://SkyCD.App/Assets/legacy/icon-cd.png",
-        ["cd"] = "avares://SkyCD.App/Assets/legacy/icon-cd.png",
-        ["network"] = "avares://SkyCD.App/Assets/add-from-internet.png",
-
-        // Toolbar icons
-        ["toolbar-new"] = "avares://SkyCD.App/Assets/new.png",
-        ["toolbar-open"] = "avares://SkyCD.App/Assets/open.png",
-        ["toolbar-save"] = "avares://SkyCD.App/Assets/save.png",
-
-        // Status icons
-        ["check"] = "avares://SkyCD.App/Assets/legacy/icon-cd.png",
-        ["check-check"] = "avares://SkyCD.App/Assets/legacy/icon-cd.png",
-        ["clock"] = "avares://SkyCD.App/Assets/legacy/icon-cd.png",
-        ["star"] = "avares://SkyCD.App/Assets/legacy/icon-cd.png",
-        ["list-todo"] = "avares://SkyCD.App/Assets/legacy/icon-folder.png",
-        ["pause"] = "avares://SkyCD.App/Assets/legacy/icon-folder.png",
-        ["x-circle"] = "avares://SkyCD.App/Assets/legacy/icon-folder.png",
-        ["calendar-plus"] = "avares://SkyCD.App/Assets/legacy/icon-cd.png",
-        ["rotate-ccw"] = "avares://SkyCD.App/Assets/legacy/icon-cd.png",
-        ["package-check"] = "avares://SkyCD.App/Assets/legacy/icon-folder.png",
-        ["handshake"] = "avares://SkyCD.App/Assets/legacy/icon-folder.png",
-        ["search"] = "avares://SkyCD.App/Assets/legacy/icon-folder.png",
-        ["warning"] = "avares://SkyCD.App/Assets/legacy/icon-folder.png",
-        ["archive"] = "avares://SkyCD.App/Assets/legacy/icon-folder.png",
-        ["circle"] = "avares://SkyCD.App/Assets/legacy/icon-folder.png",
-    };
-
     private const int DefaultIconSize = 16;
-    private static readonly ConcurrentDictionary<int, ConcurrentDictionary<string, Bitmap?>> IconCaches = new();
+    private static readonly ConcurrentDictionary<int, ConcurrentDictionary<string, IImage?>> IconCaches = new();
     private static readonly object DefaultIconCacheLock = new();
     private static Bitmap? defaultFileIcon;
 
@@ -76,7 +38,7 @@ public sealed class IconGlyphConverter : IValueConverter
         }
     }
 
-    public static Bitmap? Resolve(string? key, int pixelSize = DefaultIconSize)
+    public static IImage? Resolve(string? key, int pixelSize = DefaultIconSize)
     {
         if (string.IsNullOrWhiteSpace(key))
         {
@@ -91,7 +53,7 @@ public sealed class IconGlyphConverter : IValueConverter
                ?? ResolveFileFallback(key, pixelSize);
     }
 
-    private static Bitmap? ResolveAppIcon(string key, int pixelSize)
+    private static IImage? ResolveAppIcon(string key, int pixelSize)
     {
         if (CustomResolver is not null)
         {
@@ -119,16 +81,9 @@ public sealed class IconGlyphConverter : IValueConverter
             return FileIconResolver.ResolvePdfDocument() ?? GetDefaultFileIcon();
         }
 
-        if (IconMap.TryGetValue(key, out var mapUri))
+        if (LoadEmoji(key) is { } emoji)
         {
-            try
-            {
-                return LoadBitmap(mapUri);
-            }
-            catch
-            {
-                return GetDefaultFileIcon();
-            }
+            return emoji;
         }
 
         if (key.StartsWith("ext:", StringComparison.OrdinalIgnoreCase))
@@ -161,7 +116,16 @@ public sealed class IconGlyphConverter : IValueConverter
         return IconBitmapLoader.TryLoadEmbedded(key);
     }
 
-    private static Bitmap? ResolveFileFallback(string key, int pixelSize)
+    private static DrawingImage? LoadEmoji(string key)
+    {
+        var icon = key.Equals(CatalogDocument.CaptureFolderIconGlyph, StringComparison.OrdinalIgnoreCase)
+            ? CatalogDocument.CaptureFolderArtwork
+            : CatalogDocumentTypeExtensions.ResolveIconArtwork(key);
+
+        return icon is { } artwork ? IconifyArtwork.Create(artwork) : null;
+    }
+
+    private static IImage? ResolveFileFallback(string key, int pixelSize)
     {
         if (key.StartsWith("ext:", StringComparison.OrdinalIgnoreCase))
         {
@@ -171,7 +135,7 @@ public sealed class IconGlyphConverter : IValueConverter
         return ResolveExtensionIcon(Path.GetExtension(key), pixelSize);
     }
 
-    public static Bitmap? ResolveExtensionIcon(string? extension, int pixelSize = DefaultIconSize)
+    public static IImage? ResolveExtensionIcon(string? extension, int pixelSize = DefaultIconSize)
     {
         var ext = FileIconResolver.NormalizeExtension(extension);
         if (string.IsNullOrWhiteSpace(ext))

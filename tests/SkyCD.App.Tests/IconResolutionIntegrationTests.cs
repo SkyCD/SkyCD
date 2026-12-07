@@ -31,14 +31,14 @@ public sealed class IconResolutionIntegrationTests : IDisposable
 
     public IconResolutionIntegrationTests()
     {
-        IconGlyphConverter.ClearCache();
-        IconGlyphConverter.CustomResolver = null;
+        CatalogIconConverter.ClearCache();
+        CatalogIconConverter.CustomResolver = null;
     }
 
     public void Dispose()
     {
-        IconGlyphConverter.ClearCache();
-        IconGlyphConverter.CustomResolver = null;
+        CatalogIconConverter.ClearCache();
+        CatalogIconConverter.CustomResolver = null;
     }
 
     [Fact]
@@ -190,15 +190,31 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     }
 
     [Fact]
-    public void IconGlyphConverter_SupportsDeterministicCustomResolver()
+    public void CatalogIconConverter_RendersDocumentTypeAndCaptureFolderArtwork()
+    {
+        var keys = System.Enum.GetValues<CatalogDocumentType>()
+            .Select(type => type.ResolveIconGlyph())
+            .Append(CatalogDocument.CaptureFolderIconGlyph);
+
+        foreach (var key in keys)
+        {
+            var image = Assert.IsType<Avalonia.Media.DrawingImage>(CatalogIconConverter.Resolve(key.ToUpperInvariant()));
+            Assert.True(image.Size.Width > 0);
+            Assert.True(image.Size.Height > 0);
+            Assert.Same(image, CatalogIconConverter.Resolve(key));
+        }
+    }
+
+    [Fact]
+    public void CatalogIconConverter_SupportsDeterministicCustomResolver()
     {
         var testBitmap = new WriteableBitmap(new PixelSize(16, 16), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
         var testResolver = new MockTestIconResolver();
         testResolver.Register("ext:custom-ext", testBitmap);
 
-        IconGlyphConverter.CustomResolver = testResolver;
+        CatalogIconConverter.CustomResolver = testResolver;
 
-        var converter = new IconGlyphConverter();
+        var converter = new CatalogIconConverter();
         var resolved = converter.Convert("ext:custom-ext", typeof(Bitmap), null, System.Globalization.CultureInfo.InvariantCulture);
 
         Assert.Same(testBitmap, resolved);
@@ -214,7 +230,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     {
         var input = prefix + Base64Png;
         using var sharedBitmap = IconBitmapLoader.TryLoadEmbedded(input);
-        using var converterBitmap = IconGlyphConverter.Resolve(input);
+        using var converterBitmap = (Bitmap?)CatalogIconConverter.Resolve(input);
 
         Assert.NotNull(sharedBitmap);
         Assert.NotNull(converterBitmap);
@@ -233,7 +249,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
             File.WriteAllBytes(path, System.Convert.FromBase64String(Base64Png));
 
             using (var sharedBitmap = IconBitmapLoader.TryLoadFile(path))
-            using (var converterBitmap = IconGlyphConverter.Resolve(path))
+            using (var converterBitmap = (Bitmap?)CatalogIconConverter.Resolve(path))
             {
                 Assert.NotNull(sharedBitmap);
                 Assert.NotNull(converterBitmap);
@@ -241,14 +257,14 @@ public sealed class IconResolutionIntegrationTests : IDisposable
                 Assert.Equal(sharedBitmap.PixelSize, converterBitmap.PixelSize);
             }
 
-            IconGlyphConverter.ClearCache();
+            CatalogIconConverter.ClearCache();
             File.WriteAllText(path, "corrupt image");
             Assert.Null(IconBitmapLoader.TryLoadFile(path));
             using var extensionIcon = new WriteableBitmap(new PixelSize(16, 16), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
             var resolver = new MockTestIconResolver();
             resolver.Register("ext:png", extensionIcon);
-            IconGlyphConverter.CustomResolver = resolver;
-            Assert.Same(extensionIcon, IconGlyphConverter.Resolve(path));
+            CatalogIconConverter.CustomResolver = resolver;
+            Assert.Same(extensionIcon, CatalogIconConverter.Resolve(path));
         }
         finally
         {
@@ -266,7 +282,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
 
         var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
         using var sharedBitmap = IconBitmapLoader.TryLoadFile(path, 32);
-        using var converterBitmap = IconGlyphConverter.Resolve(path, 32);
+        using var converterBitmap = (Bitmap?)CatalogIconConverter.Resolve(path, 32);
 
         Assert.IsType<WriteableBitmap>(sharedBitmap);
         Assert.IsType<WriteableBitmap>(converterBitmap);
@@ -279,15 +295,15 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     public void InvalidEmbeddedIcon_UsesConverterFallback(string input)
     {
         Assert.Null(IconBitmapLoader.TryLoadEmbedded(input));
-        var fallback = IconGlyphConverter.Resolve(null);
+        var fallback = CatalogIconConverter.Resolve(null);
         Assert.NotNull(fallback);
-        Assert.Same(fallback, IconGlyphConverter.Resolve(input));
+        Assert.Same(fallback, CatalogIconConverter.Resolve(input));
     }
 
     [Fact]
-    public void IconGlyphConverter_HandlesMissingFileAndCorruptDataGracefullyWithoutThrowing()
+    public void CatalogIconConverter_HandlesMissingFileAndCorruptDataGracefullyWithoutThrowing()
     {
-        var converter = new IconGlyphConverter();
+        var converter = new CatalogIconConverter();
 
         // Non-existent file path
         var nonExistentPath = Path.Combine(Path.GetTempPath(), "skycd-nonexistent-" + Guid.NewGuid().ToString("N") + ".png");
@@ -304,9 +320,9 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     }
 
     [Fact]
-    public void IconGlyphConverter_CachesResultsAppropriately()
+    public void CatalogIconConverter_CachesResultsAppropriately()
     {
-        var converter = new IconGlyphConverter();
+        var converter = new CatalogIconConverter();
 
         var first = converter.Convert("ext:pdf", typeof(Bitmap), null, System.Globalization.CultureInfo.InvariantCulture);
         var second = converter.Convert("ext:pdf", typeof(Bitmap), null, System.Globalization.CultureInfo.InvariantCulture);
@@ -314,7 +330,7 @@ public sealed class IconResolutionIntegrationTests : IDisposable
         Assert.NotNull(first);
         Assert.Same(first, second);
 
-        IconGlyphConverter.ClearCache();
+        CatalogIconConverter.ClearCache();
 
         var afterClear = converter.Convert("ext:pdf", typeof(Bitmap), null, System.Globalization.CultureInfo.InvariantCulture);
         Assert.NotNull(afterClear);

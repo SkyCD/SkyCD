@@ -76,7 +76,7 @@
     </Window.Styles>
 
     <Window.Resources>
-        <converters:IconGlyphConverter x:Key="IconConverter" />
+        <converters:CatalogIconConverter x:Key="IconConverter" />
         <converters:PluginIconConverter x:Key="PluginIconConverter" />
         <converters:PluginGlyphConverter x:Key="PluginGlyphConverter" />
         <converters:PluginBitmapConverter x:Key="PluginBitmapConverter" />

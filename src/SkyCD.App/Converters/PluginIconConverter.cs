@@ -30,7 +30,7 @@ public sealed class PluginIconConverter : IValueConverter
 
         try
         {
-            return IconGlyphConverter.Resolve(iconKey);
+            return CatalogIconConverter.Resolve(iconKey);
         }
         catch
         {
