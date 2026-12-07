@@ -26,13 +26,20 @@ public sealed class RemoteCatalogProviderTests
     [Theory]
     [InlineData(typeof(FtpInternetSource), "SkyCD.Plugin.InternetSource.Ftp", "ftp", "ftps", "sftp")]
     [InlineData(typeof(WebDavInternetSource), "SkyCD.Plugin.InternetSource.WebDav", "webdav", "webdavs")]
-    public void DiscoverySuppliesTheHeadlessResolverToTheRequiredConstructor(
+    public void DiscoverySuppliesTheRequiredConstructorServices(
         Type sourceType, string pluginId, params string[] schemes)
     {
-        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(sourceType.Assembly);
+        var requestedStorage = new List<string>();
+        var factory = new DiscoveredPluginFactory(resolveSettingsStorage: id =>
+        {
+            requestedStorage.Add(id);
+            return new InMemoryPluginSettingsStorage();
+        });
+        var plugin = factory.BuildFromAssembly(sourceType.Assembly);
         var provider = Assert.Single(plugin.Capabilities.OfType<IRemoteCatalogConnectorProvider>());
 
         Assert.Equal(pluginId, plugin.Id);
+        Assert.Equal(sourceType == typeof(FtpInternetSource) ? [pluginId] : [], requestedStorage);
         Assert.Equal(schemes, provider.Connectors.Select(connector => connector.Scheme));
         Assert.Throws<PluginIconResolutionException>(() => provider.Connectors[0].Icon);
     }

@@ -2,7 +2,7 @@ using System;
 using SkyCD.Couchbase;
 using SkyCD.SDK.Capabilities.Storage;
 
-namespace SkyCD.Presentation.Storage;
+namespace SkyCD.Core.Storage;
 
 /// <summary>
 /// Creates plugin-scoped views over the host's application database, so each plugin writes into its own
@@ -11,7 +11,7 @@ namespace SkyCD.Presentation.Storage;
 public sealed class AppPluginStorageApiFactory(DatabaseManager databaseManager)
 {
     /// <summary>Creates the application-scoped storage API for one plugin identity.</summary>
-    public IPluginAppStorageApi ForPlugin(string pluginId)
+    public IPluginSettingsStorage ForPlugin(string pluginId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
         return new AppPluginStorageApi(databaseManager.GetDatabase(), pluginId);

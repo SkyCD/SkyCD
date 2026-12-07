@@ -1,5 +1,5 @@
 using System;
-using SkyCD.Presentation.Storage;
+using SkyCD.Core.Storage;
 using SkyCD.SDK.Capabilities.Storage;
 
 namespace SkyCD.Presentation.Catalog;
