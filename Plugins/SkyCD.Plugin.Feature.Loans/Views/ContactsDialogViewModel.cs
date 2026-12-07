@@ -22,10 +22,10 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
 {
     private readonly CatalogLoanService service;
     private readonly Action? onChanged;
-    private readonly IHostDialogApi? dialogApi;
+    private readonly IHostDialogService? dialogApi;
     private BorrowerDocument? draft;
 
-    public ContactsDialogViewModel(CatalogLoanService service, Action? onChanged = null, IHostDialogApi? dialogApi = null)
+    public ContactsDialogViewModel(CatalogLoanService service, Action? onChanged = null, IHostDialogService? dialogApi = null)
     {
         this.service = service;
         this.onChanged = onChanged;

@@ -56,7 +56,7 @@ public sealed class LocationsPluginTests
     [Fact]
     public async Task CreateConfigurationPage_WithoutLocationApi_ThrowsInvalidOperation()
     {
-        var plugin = new LocationsPlugin();
+        var plugin = new LocationsPlugin(TestHostDialogService.Instance);
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             plugin.CreatePageAsync(new PluginConfigurationRequest { ConfigurationId = "locations" }));
@@ -177,7 +177,7 @@ public sealed class LocationsPluginTests
         stack.Api.SetEntryLocation("media", garage.Id);
         stack.Api.SetEntryLocation("folder", obsolete.Id);
 
-        var plugin = stack.CreatePlugin();
+        var plugin = stack.CreatePlugin(new RecordingDialogApi(QuestionResult.Yes));
         var request = new PluginConfigurationRequest { ConfigurationId = "locations" };
         using (var page = await plugin.CreatePageAsync(request))
         {
@@ -189,7 +189,7 @@ public sealed class LocationsPluginTests
             var renamed = manager.Locations.Single(row => row.Id == shed.Id);
             Assert.Null(manager.SaveLocation(renamed, "Workshop", new LocationGeography("Kaunas", null, null)));
             manager.SelectedLocation = manager.Locations.Single(row => row.Id == obsolete.Id);
-            manager.DeleteLocationCommand.Execute(manager.SelectedLocation);
+            await manager.DeleteLocationCommand.ExecuteAsync(manager.SelectedLocation);
 
             Assert.Equal(["Attic", "Garage", "Workshop"], manager.Locations.Select(row => row.Name));
             Assert.Equal(["Garage", "Obsolete", "Shed"], stack.Api.GetLocations().Select(row => row.Name));
@@ -322,7 +322,7 @@ public sealed class LocationsPluginTests
     [Fact]
     public void LocationsManager_CreatesEditsAndDeletes()
     {
-        LocalizationService.Current.Register(LocationsKeys.Namespace, new LocationsPlugin());
+        LocalizationService.Current.Register(LocationsKeys.Namespace, new LocationsPlugin(TestHostDialogService.Instance));
         try
         {
             using var stack = new Stack();
@@ -354,7 +354,7 @@ public sealed class LocationsPluginTests
     [Fact]
     public void RowActionsTargetTheirOwnLocationAndKeepTheSelection()
     {
-        LocalizationService.Current.Register(LocationsKeys.Namespace, new LocationsPlugin());
+        LocalizationService.Current.Register(LocationsKeys.Namespace, new LocationsPlugin(TestHostDialogService.Instance));
         try
         {
             using var stack = new Stack();
@@ -396,7 +396,7 @@ public sealed class LocationsPluginTests
     [Fact]
     public async Task DeleteLocationAsksForConfirmationAndDeletesOnYes()
     {
-        LocalizationService.Current.Register(LocationsKeys.Namespace, new LocationsPlugin());
+        LocalizationService.Current.Register(LocationsKeys.Namespace, new LocationsPlugin(TestHostDialogService.Instance));
         try
         {
             using var stack = new Stack();
@@ -433,7 +433,7 @@ public sealed class LocationsPluginTests
     [InlineData(QuestionResult.Cancel)]
     public async Task DeleteLocationKeepsDataWhenConfirmationDeclines(QuestionResult answer)
     {
-        LocalizationService.Current.Register(LocationsKeys.Namespace, new LocationsPlugin());
+        LocalizationService.Current.Register(LocationsKeys.Namespace, new LocationsPlugin(TestHostDialogService.Instance));
         try
         {
             using var stack = new Stack();
@@ -466,9 +466,8 @@ public sealed class LocationsPluginTests
     {
         using var stack = new Stack();
         var garage = stack.Api.CreateLocation("Garage");
-        var plugin = stack.CreatePlugin();
         var dialogs = new RecordingDialogApi(QuestionResult.Yes);
-        plugin.InitializeDialogApi(dialogs);
+        var plugin = stack.CreatePlugin(dialogs);
         using var page = await plugin.CreatePageAsync(new PluginConfigurationRequest
         {
             ConfigurationId = "locations"
@@ -526,7 +525,7 @@ public sealed class LocationsPluginTests
     [Fact]
     public void PluginWithoutLocationApiKeepsContributionsInert()
     {
-        var plugin = new LocationsPlugin();
+        var plugin = new LocationsPlugin(TestHostDialogService.Instance);
         var features = new CatalogFeatureExtensionManager([plugin]);
 
         var column = Assert.Single(features.GetDetailsColumns());
@@ -569,7 +568,7 @@ public sealed class LocationsPluginTests
             Properties = new PropertiesCollection()
         };
 
-    private sealed class RecordingDialogApi(QuestionResult answer) : IHostDialogApi
+    private sealed class RecordingDialogApi(QuestionResult answer) : IHostDialogService
     {
         public List<QuestionRequest> Questions { get; } = new();
 
@@ -579,7 +578,9 @@ public sealed class LocationsPluginTests
             return Task.FromResult(answer);
         }
 
-        public Task ShowAsync(HostWindowRequest request) => Task.CompletedTask;
+        public Task<QuestionResult> ShowAsync(string title, int width, int height,
+            Func<Action<QuestionResult>, object> createContent) =>
+            Task.FromResult(QuestionResult.Cancel);
     }
 
     private sealed class Stack : IDisposable
@@ -601,9 +602,9 @@ public sealed class LocationsPluginTests
 
         public LocationApiAdapter Api { get; }
 
-        public LocationsPlugin CreatePlugin()
+        public LocationsPlugin CreatePlugin(IHostDialogService? dialogs = null)
         {
-            var plugin = new LocationsPlugin();
+            var plugin = new LocationsPlugin(dialogs ?? TestHostDialogService.Instance);
             plugin.InitializeLocationApi(Api);
             return plugin;
         }

@@ -1,3 +1,4 @@
+using System;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
@@ -7,13 +8,18 @@ namespace SkyCD.Plugin.Feature.GenDesc.Views;
 
 public partial class DescriptionDialogView : UserControl
 {
+    private readonly Action? closeDialog;
+
     public DescriptionDialogView()
     {
         InitializeComponent();
     }
 
-    public DescriptionDialogView(string title, string text)
-        : this()
+    public DescriptionDialogView(Action closeDialog)
+        : this() => this.closeDialog = closeDialog;
+
+    public DescriptionDialogView(string title, string text, Action closeDialog)
+        : this(closeDialog)
     {
         DataContext = new DescriptionDialogViewModel(title, text);
     }
@@ -29,5 +35,5 @@ public partial class DescriptionDialogView : UserControl
         viewModel.MarkCopied();
     }
 
-    private void OnCloseClick(object? sender, RoutedEventArgs e) => (TopLevel.GetTopLevel(this) as Window)?.Close();
+    private void OnCloseClick(object? sender, RoutedEventArgs e) => closeDialog?.Invoke();
 }

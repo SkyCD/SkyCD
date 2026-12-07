@@ -20,9 +20,9 @@ public sealed partial class LocationsManagerViewModel : ObservableObject
 {
     private readonly ILocationApi api;
     private readonly Action? onChanged;
-    private readonly IHostDialogApi? dialogApi;
+    private readonly IHostDialogService? dialogApi;
 
-    public LocationsManagerViewModel(ILocationApi api, Action? onChanged = null, IHostDialogApi? dialogApi = null)
+    public LocationsManagerViewModel(ILocationApi api, Action? onChanged = null, IHostDialogService? dialogApi = null)
     {
         this.api = api ?? throw new ArgumentNullException(nameof(api));
         this.onChanged = onChanged;

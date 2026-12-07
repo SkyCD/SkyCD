@@ -38,11 +38,15 @@ namespace SkyCD.Plugin.Feature.Loans;
 /// First-party catalog feature plugin that tracks item loans and borrowers. The storage, service, view
 /// models, views and localization live in this assembly; the host only renders the contributions.
 /// </summary>
-public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer, ICatalogFeaturePluginCapability,
+public sealed class LoansPlugin(IHostDialogService dialogService) :
+    IPluginCapability, ICatalogRepositoryConsumer, ICatalogFeaturePluginCapability,
     ICatalogAuxiliaryDataProvider, ICatalogImportPluginCapability, ICatalogLifecyclePluginCapability,
     IMenuPluginCapability, IPluginConfigurationCapability, IOptionsNavigationConsumer, ILocalizationPluginCapability,
-    IHostDialogConsumer, ITranslationRegistryConsumer
+    ITranslationRegistryConsumer
 {
+    private readonly IHostDialogService dialogs =
+        dialogService ?? throw new ArgumentNullException(nameof(dialogService));
+
     private const string LendCommandId = "skycd.loans.lend";
     private const string ReturnCommandId = "skycd.loans.return";
     private const string EditCommandId = "skycd.loans.edit";
@@ -54,7 +58,6 @@ public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer,
 
     private readonly Dictionary<string, (string Borrower, bool Overdue)> activeLoans = new(StringComparer.Ordinal);
     private ICatalogRepositoryProvider? provider;
-    private IHostDialogApi? dialogApi;
     private Func<string, Task>? openConfigurationAsync;
     private CatalogDocumentRepository? cachedRepository;
     private CatalogLoanService? cachedService;
@@ -76,10 +79,6 @@ public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer,
     /// <inheritdoc />
     public void InitializeOptionsNavigation(Func<string, Task> openConfiguration) =>
         openConfigurationAsync = openConfiguration;
-
-    /// <inheritdoc />
-    public void InitializeDialogApi(IHostDialogApi api) =>
-        dialogApi = api ?? throw new ArgumentNullException(nameof(api));
 
     /// <inheritdoc />
     public IReadOnlyList<PluginConfigurationDescriptor> Configurations =>
@@ -108,7 +107,7 @@ public sealed class LoansPlugin : IPluginCapability, ICatalogRepositoryConsumer,
 
         return Task.FromResult(new PluginConfigurationPage(
             () => Service() is { } service
-                ? new ContactsView { DataContext = new ContactsDialogViewModel(service, Invalidate, dialogApi) }
+                ? new ContactsView { DataContext = new ContactsDialogViewModel(service, Invalidate, dialogs) }
                 : new TextBlock
                 {
                     Text = LoansKeys.Text.Get(LoansKeys.ContactsRequireCatalog),
