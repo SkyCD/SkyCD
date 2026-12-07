@@ -1414,7 +1414,7 @@
       "SkyCD.Plugin.InternetSource.Smb": {
         "type": "Transitive",
         "resolved": "0.1.2",
-        "contentHash": "Mwt9VSQ1oKuSrxJzZYVRHNeRkPeLMUrKpUZtPeRy2JBYuqhRWZBaVk76AdFN1emLfUYe8Rk2fh2CMMGPFBLEWw==",
+        "contentHash": "JbIK4mrbqgRKWjtxtOdfp1Pi9+dCMMW95pkFGNy9F9ZKXV0zzGW03bhPLXW/xDe96n1y8s9hqb7B1IX0MtsPvQ==",
         "dependencies": {
           "SMBLibrary": "[1.5.8.1]",
           "Vanara.PInvoke.Mpr": "5.0.8"
