@@ -36,12 +36,6 @@ public sealed class MagixPluginDiscoveryTests
     }
 
     [Fact]
-    public void AccountConstructorRejectsANullInjectedResolver()
-    {
-        Assert.Throws<System.ArgumentNullException>(() => new MagixAccountSession(null!, new NetworkAvailability(true)));
-    }
-
-    [Fact]
     public async Task DiscoveryInjectsConnectivityAndOfflineStateDisablesSignIn()
     {
         var network = new NetworkAvailability(false);

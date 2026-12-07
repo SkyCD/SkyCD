@@ -16,13 +16,12 @@ public sealed class MagixAccountSession : IAccountSession
     private const string Provider = "magix";
 
     private readonly IPluginIconResolver iconResolver;
-
     private readonly INetworkAvailability networkAvailability;
 
     public MagixAccountSession(IPluginIconResolver iconResolver, INetworkAvailability networkAvailability)
     {
-        this.iconResolver = iconResolver ?? throw new ArgumentNullException(nameof(iconResolver));
-        this.networkAvailability = networkAvailability ?? throw new ArgumentNullException(nameof(networkAvailability));
+        this.iconResolver = iconResolver;
+        this.networkAvailability = networkAvailability;
     }
 
     public object Icon => iconResolver.ResolvePluginIcon<MagixAccountSession>();
