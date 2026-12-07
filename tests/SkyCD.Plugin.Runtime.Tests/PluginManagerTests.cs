@@ -10,6 +10,7 @@ using SkyCD.Couchbase;
 using SkyCD.Couchbase.Repository;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Logging;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
@@ -143,13 +144,39 @@ public class PluginManagerTests : IDisposable
             Assert.Single(provider.Logger.Entries));
     }
 
+    [Fact]
+    public void BuildDiscovery_InjectsFilteredLoggerBeforeCapabilityConstructionCompletes()
+    {
+        using var provider = new RecordingProvider();
+        using var factory = LoggerFactory.Create(builder => builder
+            .SetMinimumLevel(LogLevel.Error)
+            .AddFilter("SkyCD.Plugins.tests.runtime.assembly-plugin", LogLevel.Warning)
+            .AddProvider(provider));
+        var root = workspace.CreateDirectory("constructor-logger");
+        var assemblyPath = Assembly.GetExecutingAssembly().Location;
+        File.Copy(assemblyPath, Path.Combine(root, Path.GetFileName(assemblyPath)));
+        var manager = new PluginManager(
+            NullLogger<PluginManager>.Instance,
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance),
+            new DiscoveredPluginFactory(loggerFactory: factory),
+            CreatePluginRepository());
+
+        var discovery = manager.BuildDiscovery(root, new Version(3, 0, 0));
+
+        Assert.Contains(Assert.Single(discovery.Discovered).Capabilities,
+            capability => capability.GetType().FullName == typeof(ConstructorLoggingCapability).FullName);
+        Assert.Equal("SkyCD.Plugins.tests.runtime.assembly-plugin", provider.Category);
+        Assert.Equal(new TestLogger<PluginManager>.LogEntry(LogLevel.Warning, "constructor warning"),
+            Assert.Single(provider.Logger.Entries));
+    }
+
     private sealed class RecordingProvider : ILoggerProvider
     {
         public string? Category { get; private set; }
 
         public TestLogger<PluginManager> Logger { get; } = new();
 
-        public ILogger CreateLogger(string categoryName)
+        public Microsoft.Extensions.Logging.ILogger CreateLogger(string categoryName)
         {
             Category = categoryName;
             return Logger;
@@ -214,4 +241,15 @@ public sealed class StandaloneFileFormatCapability : IFileFormatPluginCapability
     public Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
         CancellationToken cancellationToken = default) =>
         Task.FromResult(new FileFormatWriteResult { Success = false, Error = "Read-only." });
+}
+
+public sealed class ConstructorLoggingCapability : IPluginCapability
+{
+    public ConstructorLoggingCapability(SkyCD.SDK.Capabilities.Logging.ILogger logger,
+        SkyCD.SDK.Capabilities.Ui.IHostDialogService dialogs)
+    {
+        ArgumentNullException.ThrowIfNull(dialogs);
+        logger.Log(PluginLogLevel.Debug, "constructor debug");
+        logger.Log(PluginLogLevel.Warning, "constructor warning");
+    }
 }

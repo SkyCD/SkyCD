@@ -124,6 +124,7 @@ public sealed class DiscoveredPluginFactoryTests
     }
 
     [Theory]
+    [InlineData(typeof(ConstructorLoggingCapability), true)]
     [InlineData(typeof(HttpClientCapability), true)]
     [InlineData(typeof(NetworkOnlyCapability), true)]
     [InlineData(typeof(NetworkCapability), true)]

@@ -34,7 +34,7 @@ public sealed class HostPluginLoggerTests
             .Reverse().Select(level => (level, level.ToString())), sink.Messages);
     }
 
-    private sealed class RecordingLogger(LogLevel threshold) : ILogger
+    private sealed class RecordingLogger(LogLevel threshold) : Microsoft.Extensions.Logging.ILogger
     {
         public List<(LogLevel Level, string Message)> Messages { get; } = [];
 
