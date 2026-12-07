@@ -8,18 +8,18 @@ using SkyCD.SDK.Capabilities.Storage;
 using CblCollection = Couchbase.Lite.Collection;
 using CblDatabase = Couchbase.Lite.Database;
 
-namespace SkyCD.Presentation.Storage;
+namespace SkyCD.Core.Storage;
 
 /// <summary>
 /// Shared collection plumbing for plugin storage so the catalog-scoped and application-scoped APIs open
 /// identically structured, per-plugin namespaced collections over a host-managed Couchbase database.
 /// </summary>
-internal static class PluginStorageCollections
+public static class PluginStorageCollections
 {
     private const string IdField = "Id";
 
     /// <summary>Gets or creates the namespaced collection for one plugin and hands back its neutral view.</summary>
-    internal static IPluginCollection Open(string pluginId, CblDatabase database, string name)
+    public static IPluginCollection Open(string pluginId, CblDatabase database, string name)
     {
         var collectionName = Namespaced(pluginId, name);
         var collection = database.GetCollection(collectionName, CblCollection.DefaultScopeName)

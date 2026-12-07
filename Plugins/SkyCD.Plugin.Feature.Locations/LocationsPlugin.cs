@@ -9,10 +9,13 @@ using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Catalog.Locations;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Ui;
+using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.SDK.Localization;
+using SkyCD.SDK.Services;
 using SkyCD.Plugin.Feature.Locations.Configuration;
 using SkyCD.Plugin.Feature.Locations.Models;
 using SkyCD.Plugin.Feature.Locations.Views;
+using SkyCD.Plugin.Feature.Locations.Sources;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Plugin.Feature.Locations;
@@ -22,7 +25,8 @@ namespace SkyCD.Plugin.Feature.Locations;
 /// the host keeps storage and inheritance resolution internal behind <see cref="ILocationApi"/>. Management
 /// lives in the host's Options dialog as a contributed page rather than a floating window.
 /// </summary>
-public sealed class LocationsPlugin(IHostDialogService dialogService) :
+public sealed class LocationsPlugin(IHostDialogService dialogService, IHttpClient httpClient,
+    INetworkAvailability? networkAvailability = null) :
     IPluginCapability, ILocationApiConsumer, ICatalogFeaturePluginCapability,
     IPluginConfigurationCapability, ILocalizationPluginCapability, ITranslationRegistryConsumer
 {
@@ -33,6 +37,10 @@ public sealed class LocationsPlugin(IHostDialogService dialogService) :
     private const string ColumnKey = "location";
 
     private ILocationApi? locationApi;
+
+    internal Task<LocationSearchResult[]> FindAddressAsync(string address, string city, string countryCode,
+        CancellationToken cancellationToken) =>
+        LocationMapSource.FindAsync(httpClient, address, city, countryCode, cancellationToken);
 
     /// <inheritdoc />
     public event EventHandler? DataChanged;
@@ -79,7 +87,13 @@ public sealed class LocationsPlugin(IHostDialogService dialogService) :
             ?? throw new InvalidOperationException("The locations page requires the host location API.");
         var draft = new LocationOptionsDraft(api);
         var viewModel = new LocationsManagerViewModel(draft, null, dialogs);
-        var view = new LocationsView { DataContext = viewModel, ApplyLocationEdits = draft.Apply };
+        var view = new LocationsView
+        {
+            DataContext = viewModel,
+            ApplyLocationEdits = draft.Apply,
+            FindAddress = FindAddressAsync,
+            NetworkAvailability = networkAvailability
+        };
         return Task.FromResult(new PluginConfigurationPage(
             () => view,
             token =>

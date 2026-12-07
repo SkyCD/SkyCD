@@ -61,11 +61,12 @@ public class ImdbMetadataPluginTests
         Assert.Empty(facts.Keys);
     }
 
-    [Fact]
-    public void UsesAnExplicitTitleUrl()
+    [Theory]
+    [InlineData("https://imdb.com/title/tt0133093/")]
+    [InlineData("https://WWW.IMDB.COM/title/tt0133093/")]
+    public void UsesAnExplicitTitleUrl(string url)
     {
-        Assert.Equal("https://www.imdb.com/title/tt0133093/",
-            Plugin().ResolveUrl(new OnlineMetadataRequest("The Matrix", "https://www.imdb.com/title/tt0133093/", "en")));
+        Assert.Equal(url, Plugin().ResolveUrl(new OnlineMetadataRequest("The Matrix", url, "en")));
     }
 
     [Fact]
@@ -76,10 +77,14 @@ public class ImdbMetadataPluginTests
         Assert.Equal("https://www.imdb.com/find/?q=The%20Matrix&s=tt", url);
     }
 
-    [Fact]
-    public void ForeignUrlWithoutAQueryResolvesNothing()
+    [Theory]
+    [InlineData("https://en.wikipedia.org/wiki/Example")]
+    [InlineData("https://fakeimdb.com/title/tt0133093/")]
+    [InlineData("https://imdb.com.example.org/title/tt0133093/")]
+    [InlineData("ftp://www.imdb.com/title/tt0133093/")]
+    public void UnsupportedUrlWithoutAQueryResolvesNothing(string url)
     {
-        Assert.Null(Plugin().ResolveUrl(new OnlineMetadataRequest("", "https://en.wikipedia.org/wiki/Example", "en")));
+        Assert.Null(Plugin().ResolveUrl(new OnlineMetadataRequest("", url, "en")));
     }
 
     [Fact]
@@ -164,6 +169,25 @@ public class ImdbMetadataPluginTests
 
         Assert.False(result.Succeeded);
         Assert.Contains("HttpRequestException", result.Error);
+    }
+
+    [Fact]
+    public async Task DiscoveredPluginFetchesThroughTheInjectedHttpClient()
+    {
+        var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read("imdb-title.html"));
+        var plugin = OnlineMetadataDiscovery.Discover<ImdbMetadataPlugin>(http);
+        using var cancellation = new CancellationTokenSource();
+        var request = new OnlineMetadataRequest("", "https://www.imdb.com/title/tt0133093/", "en");
+
+        var result = await plugin.FetchAsync(request, cancellation.Token);
+
+        Assert.True(result.Succeeded, result.Error);
+        Assert.Equal("The Matrix", result.Facts["Title"]);
+        var sent = Assert.Single(http.Requests);
+        Assert.Equal("https://www.imdb.com/title/tt0133093/", sent.Uri?.AbsoluteUri);
+        Assert.Equal(System.Net.Http.HttpMethod.Get, sent.Method);
+        Assert.Equal("SkyCD/3.0 OnlineMetadata (+https://github.com/SkyCD/SkyCD)", sent.UserAgent);
+        Assert.Equal(cancellation.Token, sent.Token);
     }
 
     [Fact]

@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Feature.Locations.Exceptions;
 using SkyCD.Plugin.Feature.Locations.Models;
+using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.UI.Configuration;
 
 namespace SkyCD.Plugin.Feature.Locations.Sources;
@@ -22,43 +23,26 @@ internal static class LocationMapSource
     private const string UserAgent = "SkyCD/3 (+https://github.com/SkyCD/SkyCD)";
     private const int CandidateLimit = 8;
 
-    private static readonly HttpClient Shared = CreateClient(new HttpClientHandler());
-
-    public static Task<LocationSearchResult[]> FindAsync(
-        string address, string city, string countryCode, CancellationToken cancellationToken) =>
-        FindAsync(Shared, address, city, countryCode, cancellationToken);
-
-    internal static HttpClient CreateClient(HttpMessageHandler handler)
-    {
-        var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(10) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
-        return client;
-    }
-
-    internal static async Task<LocationSearchResult[]> FindAsync(HttpClient client, string address, string city,
+    internal static async Task<LocationSearchResult[]> FindAsync(IHttpClient client, string address, string city,
         string countryCode, CancellationToken cancellationToken)
     {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
         var query = Uri.EscapeDataString($"{address}, {city}");
         var url = $"{Endpoint}?limit={CandidateLimit}&q={query}&countrycode={Uri.EscapeDataString(countryCode)}";
-        using var response = await SendAsync(client, url, cancellationToken);
-        if (!response.IsSuccessStatusCode)
-        {
-            throw LocationLookupUnavailableException.ForStatus((int)response.StatusCode);
-        }
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.UserAgent.ParseAdd(UserAgent);
 
-        await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
-        JsonDocument document;
         try
         {
-            document = await JsonDocument.ParseAsync(body, cancellationToken: cancellationToken);
-        }
-        catch (JsonException exception)
-        {
-            throw LocationLookupUnavailableException.ForBody(exception);
-        }
+            using var response = await client.SendAsync(request, timeout.Token);
+            if (!response.IsSuccessStatusCode)
+            {
+                throw LocationLookupUnavailableException.ForStatus((int)response.StatusCode);
+            }
 
-        using (document)
-        {
+            await using var body = await response.Content.ReadAsStreamAsync(timeout.Token);
+            using var document = await JsonDocument.ParseAsync(body, cancellationToken: timeout.Token);
             if (document.RootElement.ValueKind != JsonValueKind.Object ||
                 !document.RootElement.TryGetProperty("features", out var features) ||
                 features.ValueKind != JsonValueKind.Array)
@@ -78,14 +62,9 @@ internal static class LocationMapSource
 
             return [.. results];
         }
-    }
-
-    private static async Task<HttpResponseMessage> SendAsync(HttpClient client, string url,
-        CancellationToken cancellationToken)
-    {
-        try
+        catch (JsonException exception)
         {
-            return await client.GetAsync(url, cancellationToken);
+            throw LocationLookupUnavailableException.ForBody(exception);
         }
         catch (Exception exception) when (exception is HttpRequestException or IOException ||
             exception is OperationCanceledException && !cancellationToken.IsCancellationRequested)

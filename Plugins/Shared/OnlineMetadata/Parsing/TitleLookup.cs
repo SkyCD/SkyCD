@@ -13,7 +13,7 @@ namespace SkyCD.Plugin.OnlineMetadata.Parsing;
 internal static class TitleLookup
 {
     public static bool IsDetailUrl(string? url, string[] hosts, Func<Uri, string?> detailUrl) =>
-        UrlHelpers.MatchesHost(url, hosts) && detailUrl(new Uri(url!)) is not null;
+        OnlineMetadataRequest.MatchesHost(url, hosts) && detailUrl(new Uri(url!)) is not null;
 
     public static string? ReadNumericPathId(Uri uri, string prefix)
     {
@@ -81,7 +81,7 @@ internal static class TitleLookup
             if (!string.Equals(title, NormalizeTitle(link.TextContent), StringComparison.OrdinalIgnoreCase) ||
                 string.IsNullOrWhiteSpace(href) ||
                 !Uri.TryCreate(searchUrl, href, out var uri) ||
-                !UrlHelpers.MatchesHost(uri.AbsoluteUri, hosts) ||
+                !OnlineMetadataRequest.MatchesHost(uri.AbsoluteUri, hosts) ||
                 detailUrl(uri) is not { } candidate)
             {
                 continue;

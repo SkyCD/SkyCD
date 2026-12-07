@@ -8,6 +8,7 @@ using DryIoc;
 using Microsoft.Extensions.Logging;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.Versioning;
+using SkyCD.Core.Storage;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Marketplace.Models;
 using SkyCD.Plugin.Runtime.Marketplace.Services;
@@ -58,6 +59,7 @@ public sealed class PluginServiceRegistrator
     public void RegisterServices(IRegistrator registrator)
     {
         registrator.Register<AssembliesListFactory>(Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+        registrator.Register<AppPluginStorageApiFactory>(Reuse.Singleton);
         registrator.RegisterDelegate<DiscoveredPluginFactory>(static resolver =>
             new DiscoveredPluginFactory(
                 () => resolver.Resolve<IPluginIconResolver>(IfUnresolved.ReturnDefault)
@@ -66,7 +68,8 @@ public sealed class PluginServiceRegistrator
                     ?? DiscoveredPluginFactory.HeadlessDialogService,
                 resolver.Resolve<HostVersionProvider>().Current,
                 resolver.Resolve<INetworkAvailability>(IfUnresolved.ReturnDefault),
-                pluginId => resolver.Resolve<OAuthService>().ForPlugin(pluginId)),
+                pluginId => resolver.Resolve<OAuthService>().ForPlugin(pluginId),
+                resolveSettingsStorage: pluginId => resolver.Resolve<AppPluginStorageApiFactory>().ForPlugin(pluginId)),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IRepository<PluginDocument>>(static resolver =>
         {

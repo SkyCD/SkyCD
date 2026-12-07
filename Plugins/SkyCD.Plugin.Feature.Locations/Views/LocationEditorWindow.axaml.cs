@@ -21,6 +21,7 @@ using Mapsui.Tiling.Layers;
 using SkyCD.Plugin.Feature.Locations.Exceptions;
 using SkyCD.Plugin.Feature.Locations.Models;
 using SkyCD.Plugin.Feature.Locations.Sources;
+using SkyCD.SDK.Services;
 using SkyCD.UI.Configuration;
 using SkyCD.UI.Localization;
 
@@ -33,11 +34,15 @@ public partial class LocationEditorWindow : Window
     private const double StreetResolution = 1.194328566955879;
     private static readonly MRect WorldExtent = new(-20037508.342789244, -20037508.342789244,
         20037508.342789244, 20037508.342789244);
-    private readonly Func<string, string, string, CancellationToken, Task<LocationSearchResult[]>> findAddress;
+    private readonly Func<string, string, string, CancellationToken, Task<LocationSearchResult[]>>? findAddress;
     private readonly CancellationTokenSource lifetime = new();
     private readonly bool hasWorldMap;
     private readonly TileLayer? streetLayer;
+    private readonly INetworkAvailability? networkAvailability;
     private CancellationTokenSource? addressRequest;
+    private bool lookupDeferred;
+    private string? addressWarningKey;
+    private bool IsOffline => networkAvailability?.IsOnline == false;
     private (string? Address, string? City, string? Country) lastAddressInput;
     private bool matchedAddress;
 
@@ -53,10 +58,12 @@ public partial class LocationEditorWindow : Window
 
     internal LocationEditorWindow(string? name, LocationGeography? geography,
         Func<string, LocationGeography?, string?>? save, Func<byte[]?>? loadMap = null,
-        Func<string, string, string, CancellationToken, Task<LocationSearchResult[]>>? findAddress = null)
+        Func<string, string, string, CancellationToken, Task<LocationSearchResult[]>>? findAddress = null,
+        INetworkAvailability? networkAvailability = null)
     {
         this.save = save;
-        this.findAddress = findAddress ?? LocationMapSource.FindAsync;
+        this.networkAvailability = networkAvailability;
+        this.findAddress = findAddress;
         InitializeComponent();
         Title = LocationsKeys.Text.Get(name is null ? LocationsKeys.NewLocation : LocationsKeys.EditLocation);
         NameInput.Text = name;
@@ -81,6 +88,7 @@ public partial class LocationEditorWindow : Window
         GeographicInput.IsCheckedChanged += async (_, _) =>
         {
             RefreshMap();
+            RefreshLookupHelp();
             if (GeographicFields.IsEnabled)
             {
                 await PreviewInitialLocationAsync();
@@ -88,6 +96,7 @@ public partial class LocationEditorWindow : Window
             else
             {
                 addressRequest?.Cancel();
+                lookupDeferred = false;
                 ShowAddressWarning(null);
                 ValidateCoordinateFields();
             }
@@ -150,12 +159,23 @@ public partial class LocationEditorWindow : Window
         LocationMap.AddHandler(PointerReleasedEvent, OnMapReleased, RoutingStrategies.Tunnel);
         Opened += async (_, _) =>
         {
+            if (networkAvailability is not null)
+            {
+                networkAvailability.ChangedState += OnNetworkChanged;
+            }
+
             NameInput.Focus();
+            RefreshLookupHelp();
             await PreviewInitialLocationAsync();
         };
         Closed += (_, _) =>
         {
             closed = true;
+            if (networkAvailability is not null)
+            {
+                networkAvailability.ChangedState -= OnNetworkChanged;
+            }
+
             lifetime.Cancel();
             lifetime.Dispose();
             LocationMap.Dispose();
@@ -334,6 +354,34 @@ public partial class LocationEditorWindow : Window
     private (string? Address, string? City, string? Country) ReadAddressInput() =>
         (Clean(AddressInput.Text), Clean(CityInput.Text), CountryCode);
 
+    private void OnNetworkChanged(object? sender, EventArgs e) =>
+        Dispatcher.UIThread.Post(async () =>
+        {
+            if (closed)
+            {
+                return;
+            }
+
+            RefreshLookupHelp();
+            if (IsOffline)
+            {
+                lookupDeferred |= addressRequest is { IsCancellationRequested: false };
+                addressRequest?.Cancel();
+                ShowAddressWarning(GeographicFields.IsEnabled ? LocationsKeys.SearchOffline : null);
+            }
+            else if (lookupDeferred)
+            {
+                await MatchAddressAsync();
+            }
+            else if (addressWarningKey == LocationsKeys.SearchOffline)
+            {
+                ShowAddressWarning(null);
+            }
+        });
+
+    private void RefreshLookupHelp() =>
+        ToolTip.SetTip(AddressInput, Translate(IsOffline ? LocationsKeys.SearchOffline : LocationsKeys.LookupHelp));
+
     private Task PreviewInitialLocationAsync()
     {
         if (!TryReadCoordinates(out _, out _))
@@ -341,6 +389,7 @@ public partial class LocationEditorWindow : Window
             return MatchAddressAsync();
         }
 
+        ShowAddressWarning(IsOffline && GeographicFields.IsEnabled ? LocationsKeys.SearchOffline : null);
         CenterOnPin();
         return Task.CompletedTask;
     }
@@ -363,10 +412,18 @@ public partial class LocationEditorWindow : Window
         }
 
         addressRequest?.Cancel();
-        ShowAddressWarning(null);
-        var (address, city, country) = lastAddressInput;
-        if (!GeographicFields.IsEnabled || address is null || city is null || country is null)
+        var offline = IsOffline;
+        var (address, city, country) = ReadAddressInput();
+        lookupDeferred = false;
+        ShowAddressWarning(offline && GeographicFields.IsEnabled ? LocationsKeys.SearchOffline : null);
+        if (findAddress is null || !GeographicFields.IsEnabled || address is null || city is null || country is null)
         {
+            return;
+        }
+
+        if (offline)
+        {
+            lookupDeferred = true;
             return;
         }
 
@@ -375,8 +432,15 @@ public partial class LocationEditorWindow : Window
         try
         {
             await Task.Delay(TimeSpan.FromMilliseconds(500), request.Token);
+            request.Token.ThrowIfCancellationRequested();
+            if (DeferLookupIfOffline())
+            {
+                return;
+            }
+
             var results = await findAddress(address, city, country, request.Token);
-            if (request.IsCancellationRequested || (address, city, country) != ReadAddressInput())
+            if (request.IsCancellationRequested || (address, city, country) != ReadAddressInput() ||
+                DeferLookupIfOffline())
             {
                 return;
             }
@@ -409,7 +473,8 @@ public partial class LocationEditorWindow : Window
             or IOException or OperationCanceledException or JsonException or InvalidOperationException
             or System.Collections.Generic.KeyNotFoundException or FormatException)
         {
-            if (!request.IsCancellationRequested && (address, city, country) == ReadAddressInput())
+            if (!request.IsCancellationRequested && (address, city, country) == ReadAddressInput() &&
+                !DeferLookupIfOffline())
             {
                 ShowAddressSuggestion(LocationsKeys.SearchUnavailable);
             }
@@ -423,9 +488,24 @@ public partial class LocationEditorWindow : Window
         }
     }
 
-    private void ShowAddressWarning(string? key) =>
+    private bool DeferLookupIfOffline()
+    {
+        if (!IsOffline)
+        {
+            return false;
+        }
+
+        lookupDeferred = true;
+        ShowAddressWarning(LocationsKeys.SearchOffline);
+        return true;
+    }
+
+    private void ShowAddressWarning(string? key)
+    {
+        addressWarningKey = key;
         SetFieldFeedback(AddressInput, AddressWarningCallout, AddressWarning, "warning",
             key is null ? null : Translate(key));
+    }
 
     /// <summary>Address advisories only speak while the pin is still the one the provider placed.</summary>
     private void ShowAddressSuggestion(string? key) => ShowAddressWarning(manualPlacement ? null : key);

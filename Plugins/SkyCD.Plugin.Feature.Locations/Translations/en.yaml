@@ -43,6 +43,7 @@ message:
     street_map_unavailable: Street map unavailable. The world map is still available.
     search_no_matches: No exact match for this street address. Try the full street name, or drag the pin onto the building.
     search_street_only: The street was found, but not the house number. Drag the pin onto the building.
+    search_offline: You’re offline. Address lookup is unavailable.
     search_unavailable: Address lookup failed. Check your connection, or drag the pin onto the building.
   location:
     name_required: Enter a location name.

@@ -1,9 +1,12 @@
 using System;
+using System.Threading;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using SkyCD.Plugin.Feature.Locations.Models;
+using SkyCD.SDK.Services;
 using SkyCD.UI.Configuration;
 
 namespace SkyCD.Plugin.Feature.Locations.Views;
@@ -13,6 +16,10 @@ public partial class LocationsView : UserControl, IDeferredPluginSettings
     private LocationsManagerViewModel? boundViewModel;
 
     public LocationsView() => InitializeComponent();
+
+    internal Func<string, string, string, CancellationToken, Task<LocationSearchResult[]>>? FindAddress { get; init; }
+
+    internal INetworkAvailability? NetworkAvailability { get; init; }
 
     internal Action? ApplyLocationEdits { get; init; }
 
@@ -77,7 +84,8 @@ public partial class LocationsView : UserControl, IDeferredPluginSettings
         }
 
         var dialog = new LocationEditorWindow(row?.Name, viewModel.GetGeography(row),
-            (name, geography) => viewModel.SaveLocation(row, name, geography));
+            (name, geography) => viewModel.SaveLocation(row, name, geography),
+            findAddress: FindAddress, networkAvailability: NetworkAvailability);
         await dialog.ShowDialog(owner);
     }
 

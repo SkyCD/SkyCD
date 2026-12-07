@@ -56,7 +56,7 @@ public sealed class LocationsPluginTests
     [Fact]
     public async Task CreateConfigurationPage_WithoutLocationApi_ThrowsInvalidOperation()
     {
-        var plugin = new LocationsPlugin(TestHostDialogService.Instance);
+        var plugin = new LocationsPlugin(TestHostDialogService.Instance, UnusedHttpClient.Instance);
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             plugin.CreatePageAsync(new PluginConfigurationRequest { ConfigurationId = "locations" }));
@@ -322,7 +322,7 @@ public sealed class LocationsPluginTests
     [Fact]
     public void LocationsManager_CreatesEditsAndDeletes()
     {
-        LocalizationService.Current.Register(LocationsKeys.Namespace, new LocationsPlugin(TestHostDialogService.Instance));
+        LocalizationService.Current.Register(LocationsKeys.Namespace, new LocationsPlugin(TestHostDialogService.Instance, UnusedHttpClient.Instance));
         try
         {
             using var stack = new Stack();
@@ -354,7 +354,7 @@ public sealed class LocationsPluginTests
     [Fact]
     public void RowActionsTargetTheirOwnLocationAndKeepTheSelection()
     {
-        LocalizationService.Current.Register(LocationsKeys.Namespace, new LocationsPlugin(TestHostDialogService.Instance));
+        LocalizationService.Current.Register(LocationsKeys.Namespace, new LocationsPlugin(TestHostDialogService.Instance, UnusedHttpClient.Instance));
         try
         {
             using var stack = new Stack();
@@ -396,7 +396,7 @@ public sealed class LocationsPluginTests
     [Fact]
     public async Task DeleteLocationAsksForConfirmationAndDeletesOnYes()
     {
-        LocalizationService.Current.Register(LocationsKeys.Namespace, new LocationsPlugin(TestHostDialogService.Instance));
+        LocalizationService.Current.Register(LocationsKeys.Namespace, new LocationsPlugin(TestHostDialogService.Instance, UnusedHttpClient.Instance));
         try
         {
             using var stack = new Stack();
@@ -433,7 +433,7 @@ public sealed class LocationsPluginTests
     [InlineData(QuestionResult.Cancel)]
     public async Task DeleteLocationKeepsDataWhenConfirmationDeclines(QuestionResult answer)
     {
-        LocalizationService.Current.Register(LocationsKeys.Namespace, new LocationsPlugin(TestHostDialogService.Instance));
+        LocalizationService.Current.Register(LocationsKeys.Namespace, new LocationsPlugin(TestHostDialogService.Instance, UnusedHttpClient.Instance));
         try
         {
             using var stack = new Stack();
@@ -525,7 +525,7 @@ public sealed class LocationsPluginTests
     [Fact]
     public void PluginWithoutLocationApiKeepsContributionsInert()
     {
-        var plugin = new LocationsPlugin(TestHostDialogService.Instance);
+        var plugin = new LocationsPlugin(TestHostDialogService.Instance, UnusedHttpClient.Instance);
         var features = new CatalogFeatureExtensionManager([plugin]);
 
         var column = Assert.Single(features.GetDetailsColumns());
@@ -604,7 +604,7 @@ public sealed class LocationsPluginTests
 
         public LocationsPlugin CreatePlugin(IHostDialogService? dialogs = null)
         {
-            var plugin = new LocationsPlugin(dialogs ?? TestHostDialogService.Instance);
+            var plugin = new LocationsPlugin(dialogs ?? TestHostDialogService.Instance, UnusedHttpClient.Instance);
             plugin.InitializeLocationApi(Api);
             return plugin;
         }
