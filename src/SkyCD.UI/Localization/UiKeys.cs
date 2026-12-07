@@ -336,6 +336,7 @@ public static class UiKeys
     public const string DataLossFieldWindows1252Names = "core.window.general.data_loss_field_windows1252_names";
     public const string DataLossFieldLegacyNetworkKinds = "core.window.general.data_loss_field_legacy_network_kinds";
     public const string DataLossFieldLegacyDirectorySizes = "core.window.general.data_loss_field_legacy_directory_sizes";
+    public const string DataLossFieldSizePrecision = "core.window.general.data_loss_field_size_precision";
     public const string DataLossFieldLegacyPathNames = "core.window.general.data_loss_field_legacy_path_names";
     public const string DataLossFieldStatus = "core.window.general.data_loss_field_status";
     public const string DataLossFieldContentsState = "core.window.general.data_loss_field_contents_state";

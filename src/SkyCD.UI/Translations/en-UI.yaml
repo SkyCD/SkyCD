@@ -296,6 +296,7 @@ window:
     data_loss_field_windows1252_names: "Entry names changed by Windows-1252 encoding"
     data_loss_field_legacy_network_kinds: "Network entry kinds (can only be inferred from paths)"
     data_loss_field_legacy_directory_sizes: "Stored folder sizes"
+    data_loss_field_size_precision: "Size precision"
     data_loss_field_legacy_blank_ancestor: "Entries whose paths lose a whitespace-only parent folder on reopen"
     data_loss_field_legacy_path_names: "Entry names changed by legacy path syntax"
     data_loss_field_status: "Item statuses"

@@ -252,6 +252,7 @@ window:
     data_loss_field_windows1252_names: "Įrašų pavadinimai, kuriuos pakeis „Windows-1252“ koduotė"
     data_loss_field_legacy_network_kinds: "Tinklo įrašų tipai (nustatomi tik pagal kelius)"
     data_loss_field_legacy_directory_sizes: "Išsaugoti aplankų dydžiai"
+    data_loss_field_size_precision: "Dydžio tikslumas"
     data_loss_field_legacy_blank_ancestor: "Įrašai, kurių keliuose iš naujo atvėrus katalogą dings aplankas, pavadintas vien tarpais"
     data_loss_field_legacy_path_names: "Įrašų pavadinimai, kuriuos pakeis senojo formato kelio sintaksė"
     data_loss_field_status: "Elementų būsenos"
