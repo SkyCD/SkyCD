@@ -9,6 +9,7 @@ using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
 using Xunit;
+using SkyCD.TestFixtures;
 
 namespace SkyCD.LegacyFormats.Tests;
 
@@ -17,7 +18,7 @@ public class LegacyAscdPluginTests
     [Fact]
     public async Task ReadAsync_ParsesOwnedAscdFixture()
     {
-        var plugin = new LegacyAscdPlugin();
+        var plugin = LegacyAscdReaderFixture.CreateReader();
         var fixturePath = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Ascd", "catalog-sample.ascd");
 
         await using var source = File.OpenRead(fixturePath);
@@ -38,7 +39,7 @@ public class LegacyAscdPluginTests
     [Fact]
     public async Task ReadAsync_ParsesLegacyFixtures()
     {
-        var plugin = new LegacyAscdPlugin();
+        var plugin = LegacyAscdReaderFixture.CreateReader();
         var fixtures = new[] { "my-documents.ascd", "ftpz.ascd" };
         var fixtureDir = Path.Combine(AppContext.BaseDirectory, "fixtures");
         if (!Directory.Exists(fixtureDir) || fixtures.All(f => !File.Exists(Path.Combine(fixtureDir, f))))
@@ -76,7 +77,7 @@ public class LegacyAscdPluginTests
     [Fact]
     public async Task ReadThenWriteThenReadAsync_RoundTripsEntries()
     {
-        var plugin = new LegacyAscdPlugin();
+        var plugin = LegacyAscdReaderFixture.CreateReader();
         var fixturePath = Path.Combine(AppContext.BaseDirectory, "fixtures", "my-documents.ascd");
 
         if (!File.Exists(fixturePath))
@@ -165,7 +166,7 @@ public class LegacyAscdPluginTests
     public async Task ReadThenWriteAsync_AcceptsOlderRecordsWithoutChildCount(string record)
     {
         await using var source = new MemoryStream(CompressText($"# format: skycd-nf 1.0\n{record}"));
-        var result = await new LegacyAscdPlugin().ReadAsync(new FileFormatReadRequest
+        var result = await LegacyAscdReaderFixture.CreateReader().ReadAsync(new FileFormatReadRequest
         {
             FormatId = "legacy-ascd",
             Source = source
@@ -178,7 +179,7 @@ public class LegacyAscdPluginTests
 
     private static async Task<Dictionary<string, object?>> RoundTripSingleRowAsync(object payload)
     {
-        var plugin = new LegacyAscdPlugin();
+        var plugin = LegacyAscdReaderFixture.CreateReader();
         await using var stream = new MemoryStream();
         var written = await plugin.WriteAsync(new FileFormatWriteRequest
         {
@@ -201,7 +202,7 @@ public class LegacyAscdPluginTests
     [Fact]
     public async Task ReadAsync_RejectsInvalidHeader()
     {
-        var plugin = new LegacyAscdPlugin();
+        var plugin = LegacyAscdReaderFixture.CreateReader();
         var invalidText =
             "INSERT INTO list (`ID`, `Name`, `ParentID`, `Type`, `Properties`,`Size`, `AID`) VALUES ('0', 'Root', '-1', 'scdFolder', '', '0', '<?Application_ID?>')";
         var compressed = CompressText(invalidText);
@@ -228,7 +229,7 @@ public class LegacyAscdPluginTests
                        INSERT INTO list VALUES ('0', '{encodedName}', '-1', 'scdFolder', '', '0', '<?Application_ID?>')
                        """;
         await using var source = new MemoryStream(CompressText(payload));
-        var result = await new LegacyAscdPlugin().ReadAsync(new FileFormatReadRequest
+        var result = await LegacyAscdReaderFixture.CreateReader().ReadAsync(new FileFormatReadRequest
         {
             FormatId = "legacy-ascd",
             Source = source
@@ -250,7 +251,7 @@ public class LegacyAscdPluginTests
                                """;
         await using var source = new MemoryStream(CompressText(payload));
 
-        var result = await new LegacyAscdPlugin().ReadAsync(new FileFormatReadRequest
+        var result = await LegacyAscdReaderFixture.CreateReader().ReadAsync(new FileFormatReadRequest
         {
             FormatId = "legacy-ascd",
             Source = source
@@ -264,7 +265,7 @@ public class LegacyAscdPluginTests
     [Fact]
     public async Task ReadAsync_ToleratesTrailingJunkAndSubstitutesAppId()
     {
-        var plugin = new LegacyAscdPlugin();
+        var plugin = LegacyAscdReaderFixture.CreateReader();
         var payload =
             """
             # format: skycd-nf 1.0
@@ -289,7 +290,7 @@ public class LegacyAscdPluginTests
     [Fact]
     public async Task WriteAsync_EmitsJsonDocumentLines()
     {
-        var plugin = new LegacyAscdPlugin();
+        var plugin = LegacyAscdReaderFixture.CreateReader();
         var payload = new List<Dictionary<string, object?>>
         {
             new(StringComparer.OrdinalIgnoreCase)
@@ -337,7 +338,7 @@ public class LegacyAscdPluginTests
         var text = "# format: skycd-nf 1.0\n" +
             $"INSERT INTO list VALUES ('0', 'Root', '-1', '{legacyType}', '', '0', '<?Application_ID?>')";
         await using var source = new MemoryStream(CompressText(text));
-        var plugin = new LegacyAscdPlugin();
+        var plugin = LegacyAscdReaderFixture.CreateReader();
         var read = await plugin.ReadAsync(new FileFormatReadRequest { FormatId = "legacy-ascd", Source = source });
         Assert.True(read.Success, read.Error);
         var row = Assert.Single(Assert.IsType<List<Dictionary<string, object?>>>(read.Payload));

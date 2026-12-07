@@ -22,6 +22,7 @@
         <Description>Reads and writes the legacy SkyCD text (.scd), compressed text (.cscd), advanced (.ascd) and VB6 binary (.scd) catalog formats.</Description>
     </PropertyGroup>
     <ItemGroup>
+        <EmbeddedResource Include="Translations\*.yaml" />
         <AssemblyMetadata Include="AuthorUrl" Value="https://sourceforge.net/projects/skycd/"/>
     </ItemGroup>
 </Project>

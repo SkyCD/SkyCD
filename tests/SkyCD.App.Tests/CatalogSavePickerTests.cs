@@ -14,6 +14,7 @@ using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Presentation.ViewModels;
 using Xunit;
+using SkyCD.TestFixtures;
 
 namespace SkyCD.App.Tests;
 
@@ -163,7 +164,7 @@ public sealed class CatalogSavePickerTests
     {
         var manager = new FileFormatManager(
             [new CsvListExportPlugin(), new CsvCatalogPlugin(), new JsonCatalogPlugin(),
-                new LegacyAscdPlugin(), new LegacyScdPlugin()]);
+                LegacyAscdReaderFixture.CreateReader(), new LegacyScdPlugin()]);
         var options = CatalogSavePicker.Create(() => manager, "Save catalog", null, out var formats);
 
         Assert.Equal(["legacy-ascd", "legacy-scd"], formats.Select(format => format.FormatId));

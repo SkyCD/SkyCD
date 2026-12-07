@@ -17,6 +17,7 @@ using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.ViewModels;
 using Xunit;
 using SkyCD.TestSupport;
+using SkyCD.TestFixtures;
 
 namespace SkyCD.App.Tests;
 
@@ -232,7 +233,7 @@ public sealed class CatalogLoadServiceTests
     {
         var originalPath = Path.Combine(AppContext.BaseDirectory, "Fixtures", "text-sample.scd");
         var originalBytes = await File.ReadAllBytesAsync(originalPath);
-        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([new LegacyScdPlugin(), LegacyAscdReaderFixture.CreateReader()]);
         var loader = new CatalogLoadService(formats);
         var original = await loader.LoadAsync(originalPath,
             (payload, _) => CatalogImportTests.Extract(payload!), new RecordingProgress());

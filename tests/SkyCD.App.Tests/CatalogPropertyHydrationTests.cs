@@ -9,7 +9,6 @@ using SkyCD.App.PluginHost;
 using SkyCD.Plugin.Feature.Split.Models;
 using SkyCD.Plugin.Feature.Split.Parsing;
 using SkyCD.Plugin.FileFormat.Json.Export;
-using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
@@ -25,6 +24,7 @@ using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
 using SkyCD.UI.Localization;
 using Xunit;
+using SkyCD.TestFixtures;
 
 namespace SkyCD.App.Tests;
 
@@ -58,7 +58,7 @@ public sealed class CatalogPropertyHydrationTests
                 })
         });
 
-        var formats = new FileFormatManager([new JsonCatalogPlugin(), new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([new JsonCatalogPlugin(), LegacyAscdReaderFixture.CreateReader()]);
         var savePath = workspace.CreateFile("saved" + extension, "existing");
         var save = new CatalogSaveService(formats);
         Task<bool> ConfirmSave(CatalogSavePreview preview, bool accept)

@@ -6,7 +6,7 @@ using SkyCD.SDK.Localization;
 using SkyCD.UI.Localization;
 using SkyCD.Plugin.Runtime.Discovery;
 
-namespace SkyCD.App;
+namespace SkyCD.Presentation.Localization;
 
 /// <summary>Synchronizes discovered plugin catalogs while isolating provider failures.</summary>
 public sealed class PluginTranslationRegistry(ILocalizationService localizer, ILogger<PluginTranslationRegistry> logger)

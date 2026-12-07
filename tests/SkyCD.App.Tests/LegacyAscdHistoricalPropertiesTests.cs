@@ -11,13 +11,13 @@ using SkyCD.App.Views;
 using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
-using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.TestSupport;
 using SkyCD.UI.Localization;
 using Xunit;
+using SkyCD.TestFixtures;
 
 namespace SkyCD.App.Tests;
 
@@ -31,7 +31,7 @@ public sealed class LegacyAscdHistoricalPropertiesTests
         await WriteCatalogAsync(input,
             """{"id":"typed","name":"Earlier JSON","fullPath":"ignored/typed","status":"wrapper","properties":{"StatusName":"stored","Year":9007199254740993.0,"Details":{"I":1,"i":2,"tags":[true,null]},"Note":"{\"looks\":true}","Null":null}}""",
             """{"id":"xml","name":"Legacy XML","properties":"<properties><property name=\"Year\" value=\"2026\" /></properties>"}""");
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         var rewritten = workspace.GetPath("rewritten.ascd");
         var original = await new CatalogLoadService(formats).LoadAsync(input,
             (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>());
@@ -71,30 +71,22 @@ public sealed class LegacyAscdHistoricalPropertiesTests
         await WriteCatalogAsync(input,
             """{"id":"good","name":"Good row","properties":{"valid":true}}""",
             $$$"""{"id":"bad","name":"Duplicate row","properties":{{{properties}}}}""");
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdLocalization.CreateReader(cultureName)]);
         var importStarted = false;
-        var previousCulture = CultureInfo.CurrentUICulture;
-        try
-        {
-            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(cultureName);
-            var error = await Assert.ThrowsAsync<FileFormatReadFailedException>(() =>
-                new CatalogLoadService(formats).LoadAsync(input, (payload, _) =>
-                {
-                    importStarted = true;
-                    return CatalogImportTests.Extract(payload!);
-                }, new Progress<int>()));
-            Assert.Contains(expected, error.Message);
-            Assert.False(importStarted);
-        }
-        finally
-        {
-            CultureInfo.CurrentUICulture = previousCulture;
-        }
+        var error = await Assert.ThrowsAsync<FileFormatReadFailedException>(() =>
+            new CatalogLoadService(formats).LoadAsync(input, (payload, _) =>
+            {
+                importStarted = true;
+                return CatalogImportTests.Extract(payload!);
+            }, new Progress<int>()));
+        Assert.Contains(expected, error.Message);
+        Assert.False(importStarted);
     }
 
     [Theory]
     [InlineData("en", "{", "Line 2: Invalid JSON record.")]
     [InlineData("lt", "{", "Eilutė 2: Netinkamas JSON įrašas.")]
+    [InlineData("fr", "{", "Line 2: Invalid JSON record.")]
     [InlineData("en", """{"id":"bad","name":"Bad row","properties":{"number":1.00000000000000000000000000001}}""",
         "Line 2: The historical ASCD property 'number' cannot be represented without data loss.")]
     [InlineData("lt", """{"id":"bad","name":"Bad row","properties":{"number":1.00000000000000000000000000001}}""",
@@ -105,20 +97,11 @@ public sealed class LegacyAscdHistoricalPropertiesTests
         using var workspace = new TestWorkspace();
         var input = workspace.GetPath("invalid.ascd");
         await WriteCatalogAsync(input, record);
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
-        var previousCulture = CultureInfo.CurrentUICulture;
-        try
-        {
-            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(cultureName);
-            var error = await Assert.ThrowsAsync<FileFormatReadFailedException>(() =>
-                new CatalogLoadService(formats).LoadAsync(input,
-                    (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>()));
-            Assert.Contains(expected, error.Message);
-        }
-        finally
-        {
-            CultureInfo.CurrentUICulture = previousCulture;
-        }
+        var formats = new FileFormatManager([LegacyAscdLocalization.CreateReader(cultureName)]);
+        var error = await Assert.ThrowsAsync<FileFormatReadFailedException>(() =>
+            new CatalogLoadService(formats).LoadAsync(input,
+                (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>()));
+        Assert.Contains(expected, error.Message);
     }
 
     [Fact]
@@ -134,7 +117,7 @@ public sealed class LegacyAscdHistoricalPropertiesTests
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("lt");
             const string progressError = "The read progress callback failed.";
             var progress = new FailingReadProgress(progressError);
-            var result = await new LegacyAscdPlugin().ReadAsync(new FileFormatReadRequest
+            var result = await LegacyAscdReaderFixture.CreateReader().ReadAsync(new FileFormatReadRequest
             {
                 FormatId = "legacy-ascd",
                 FileName = input,
@@ -172,7 +155,7 @@ public sealed class LegacyAscdHistoricalPropertiesTests
         var input = workspace.GetPath("unsupported.ascd");
         await WriteCatalogAsync(input,
             $$$"""{"id":"bad","name":"Unsupported row","properties":{{{properties}}}}""");
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         var error = await Assert.ThrowsAsync<FileFormatReadFailedException>(() =>
             new CatalogLoadService(formats).LoadAsync(input,
                 (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>()));
@@ -190,7 +173,7 @@ public sealed class LegacyAscdHistoricalPropertiesTests
             using var workspace = new TestWorkspace();
             var input = workspace.GetPath("alias.ascd");
             await WriteCatalogAsync(input, """{"id":"bad","name":"Aliases","properties":{"I":1,"i":2}}""");
-            var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+            var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
             var replacementStarted = false;
             var error = await Record.ExceptionAsync(() => new CatalogLoadService(formats).LoadAsync(input,
                 (payload, _) =>
@@ -215,7 +198,7 @@ public sealed class LegacyAscdHistoricalPropertiesTests
         using var workspace = new TestWorkspace();
         var input = workspace.GetPath("paths.ascd");
         await WriteCatalogAsync(input, """{"fullPath":"Folder/report.txt","size":24}""");
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         var entries = await new CatalogLoadService(formats).LoadAsync(input,
             (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>());
         Assert.Contains(entries, entry => entry.Name == "report.txt" && entry.Size == 24);
@@ -238,7 +221,7 @@ public sealed class LegacyAscdHistoricalPropertiesTests
             """{"id":"archive","fullPath":"Archive.zip","kind":"File","size":50,"properties":{"Caption":"Archive"}}""",
             """{"id":"path-child","fullPath":"Archive.zip/asset.txt","size":12}""",
             """{"id":"named-child","name":"Named in archive","parentId":"archive"}""");
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         if (rewrite)
         {
             await using var stream = File.OpenRead(input);
@@ -306,7 +289,7 @@ public sealed class LegacyAscdHistoricalPropertiesTests
         await WriteCatalogAsync(historical, folder,
             """{"id":"unused-file","name":"ignored file","fullPath":"Branch/report.txt","size":24,"properties":{"Value":true}}""");
 
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         var loader = new CatalogLoadService(formats);
         var originalShape = await loader.LoadAsync(legacy,
             (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>());
@@ -329,7 +312,7 @@ public sealed class LegacyAscdHistoricalPropertiesTests
         await WriteCatalogAsync(input, reverse ? second : first, reverse ? first : second,
             """{"fullPath":"Other.txt","properties":{"Tag":true}}""");
 
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         var entries = await new CatalogLoadService(formats).LoadAsync(input,
             (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>());
         Assert.Equal(expectedSize, Assert.Single(entries, entry => entry.Name == "report.txt").Size);
@@ -355,7 +338,7 @@ public sealed class LegacyAscdHistoricalPropertiesTests
         var ordinary = System.Text.Json.JsonSerializer.Serialize(new { fullPath = metadataLast ? first : second, size = 24 });
         await WriteCatalogAsync(input, metadataLast ? ordinary : metadata, metadataLast ? metadata : ordinary,
             """{"id":"named","name":"Placed separately","properties":{"Tag":true}}""");
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         var replacementStarted = false;
         var error = await Record.ExceptionAsync(() => new CatalogLoadService(formats).LoadAsync(input, (payload, _) =>
         {
@@ -392,7 +375,7 @@ public sealed class LegacyAscdHistoricalPropertiesTests
         await WriteCatalogAsync(input,
             """{"id":"used","name":"Structured","properties":{"value":true}}""",
             """{"id":"used","fullPath":"Branch/report.txt","size":24}""");
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         var error = await Record.ExceptionAsync(() => new CatalogLoadService(formats).LoadAsync(input,
             (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>()));
         Assert.IsType<DuplicateCatalogEntryIdException>(Assert.IsAssignableFrom<Exception>(error).GetBaseException());
@@ -403,7 +386,7 @@ public sealed class LegacyAscdHistoricalPropertiesTests
     {
         using var workspace = new TestWorkspace();
         var output = workspace.GetPath("ordinary.ascd");
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         var rows = new List<Dictionary<string, object?>>
         {
             new()
@@ -430,7 +413,7 @@ public sealed class LegacyAscdHistoricalPropertiesTests
         using var source = JsonDocument.Parse(
             $$$"""[{"id":"direct","name":"Direct input","properties":{{{properties}}}}]""");
         await using var target = new MemoryStream();
-        var result = await new LegacyAscdPlugin().WriteAsync(new FileFormatWriteRequest
+        var result = await LegacyAscdReaderFixture.CreateReader().WriteAsync(new FileFormatWriteRequest
         {
             FormatId = "legacy-ascd",
             FileName = "direct.ascd",
@@ -450,7 +433,7 @@ public sealed class LegacyAscdHistoricalPropertiesTests
             [{"id":"direct","name":"Direct input","Properties":{"nested":{"I":1,"i":2},"empty":null}}]
             """);
         var target = workspace.GetPath("direct.ascd");
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         await formats.WriteFileAsync("legacy-ascd", target, source.RootElement);
         var documents = await new CatalogLoadService(formats).LoadAsync(target,
             (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>());
@@ -469,7 +452,7 @@ public sealed class LegacyAscdHistoricalPropertiesTests
             [{"id":"direct","name":"Direct input","properties":{"a":1},"Properties":{"b":2}}]
             """);
         await using var target = new MemoryStream();
-        var result = await new LegacyAscdPlugin().WriteAsync(new FileFormatWriteRequest
+        var result = await LegacyAscdReaderFixture.CreateReader().WriteAsync(new FileFormatWriteRequest
         {
             FormatId = "legacy-ascd",
             FileName = "direct.ascd",
@@ -487,7 +470,7 @@ public sealed class LegacyAscdHistoricalPropertiesTests
         const string xml = """<properties><property name="old" value="&lt;text&gt;" /></properties>""";
         var source = JsonSerializer.SerializeToElement(new[] { new { id = "direct", name = "Direct input", Properties = xml } });
         await using var target = new MemoryStream();
-        var provider = new LegacyAscdPlugin();
+        var provider = LegacyAscdReaderFixture.CreateReader();
         Assert.True((await provider.WriteAsync(new FileFormatWriteRequest
         {
             FormatId = "legacy-ascd",
@@ -521,7 +504,7 @@ public sealed class LegacyAscdHistoricalPropertiesTests
             """{"id":"inside-archive","fullPath":"Scaffold/Archive.zip/archive-asset.txt","properties":{"value":true}}""",
             """{"id":"independent","fullPath":"Needed/standalone.txt","size":12}""",
             """{"id":"unrelated","name":"Structured without path"}""");
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         if (rewrite)
         {
             await using var stream = File.OpenRead(input);
@@ -567,7 +550,7 @@ public sealed class LegacyAscdHistoricalPropertiesTests
             useSameId
                 ? """{"id":"anchor","fullPath":"Other/report.txt","properties":{"tag":"path"}}"""
                 : """{"id":"path","fullPath":" branch ","properties":{"tag":"path"}}""");
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         var error = await Record.ExceptionAsync(() => new CatalogLoadService(formats).LoadAsync(input,
             (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>()));
         var underlying = Assert.IsAssignableFrom<Exception>(error).GetBaseException();
@@ -592,7 +575,7 @@ public sealed class LegacyAscdHistoricalPropertiesTests
             """{"id":"root-path","name":"Structured slash path","fullPath":"/","properties":{"tag":"root"}}""",
             """{"id":"unrelated","name":"Structured without path"}""",
             """{"id":"file","fullPath":"Needed/asset.txt","properties":{"tag":"file"}}""");
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         var rows = await new CatalogLoadService(formats).LoadAsync(input,
             (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>());
         Assert.Equal("first", Assert.Single(rows, row => row.Id == "first").Properties["tag"]);
@@ -614,7 +597,7 @@ public sealed class LegacyAscdHistoricalPropertiesTests
             """{"id":"archive","name":"Real archive.zip","kind":"File","properties":{"label":"owner"}}""",
             """{"id":"child","parentId":"archive","fullPath":"Virtual/child.txt","properties":{"label":"child"}}""",
             """{"parentId":"archive","fullPath":"Elsewhere/second.txt","size":12}""");
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         if (rewrite)
         {
             await using var stream = File.OpenRead(input);
@@ -675,7 +658,7 @@ public sealed class LegacyAscdHistoricalPropertiesTests
             ]
         };
         await WriteCatalogAsync(input, records);
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         var replacementStarted = false;
         var error = await Record.ExceptionAsync(() => new CatalogLoadService(formats).LoadAsync(input, (payload, _) =>
         {
@@ -706,7 +689,7 @@ public sealed class LegacyAscdHistoricalPropertiesTests
         await WriteCatalogAsync(input, anchor,
             """{"id":"leaf","fullPath":"Folder/child.txt"}""",
             """{"id":"outside","name":"Unrelated structured row"}""");
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         var replacementStarted = false;
         var error = await Record.ExceptionAsync(() => new CatalogLoadService(formats).LoadAsync(input, (payload, _) =>
         {

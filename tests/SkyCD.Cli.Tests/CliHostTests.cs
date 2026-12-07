@@ -74,6 +74,27 @@ public sealed class CliHostTests
         return (Exception)constructor.Invoke([errorValue]);
     }
 
+    [Fact]
+    public async Task Open_MalformedAscdUsesTheInjectedCatalog()
+    {
+        using var workspace = new TestWorkspace();
+        var inputPath = workspace.GetPath("invalid.ascd");
+        await using (var target = File.Create(inputPath))
+        await using (var compressed = new DeflateStream(target, CompressionMode.Compress))
+        await using (var writer = new StreamWriter(compressed))
+        {
+            await writer.WriteLineAsync("# format: skycd-nf 1.0");
+            await writer.WriteLineAsync("{");
+        }
+
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var result = await new CliHost(output, error).TryRunAsync(["open", inputPath, "--format", "legacy-ascd"]);
+
+        Assert.Equal(CliExitCodes.CommandFailed, result.ExitCode);
+        Assert.Contains("Line 2: Invalid JSON record.", error.ToString(), StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("open")]
     [InlineData("convert")]

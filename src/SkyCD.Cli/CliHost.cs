@@ -10,6 +10,7 @@ using CommandDotNet;
 using Couchbase.Lite;
 using DryIoc;
 using LiteCore.Interop;
+using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Cli.DependencyInjection;
 using SkyCD.Cli.Console;
 using SkyCD.Cli.Console.FileFormats;
@@ -26,6 +27,9 @@ using SkyCD.SDK.Capabilities.Accounts;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Plugin.Runtime.Discovery;
+using SkyCD.Plugin.Runtime.Factories;
+using SkyCD.Presentation.Localization;
+using SkyCD.UI.Localization;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Managers;
@@ -149,10 +153,15 @@ public sealed class CliHost(
                     pluginManager.RegisterBundledAssembly(assembly);
                 }
 
+                var localizer = LocalizationService.Current;
+                ServiceProvider.RegisterInstance<PluginTranslationResolver>(
+                    namespaceName => new ScopedTranslationProvider(localizer.ForNamespace(namespaceName)));
+                var translations = new PluginTranslationRegistry(localizer, NullLogger<PluginTranslationRegistry>.Instance);
                 pluginDiscoveryBusyMessage = TryDiscoverPlugins(
                     () => pluginManager.Discover(pluginPath ?? string.Empty, hostVersionProvider.Current));
                 if (pluginDiscoveryBusyMessage is null)
                 {
+                    translations.Refresh(pluginManager.AvailablePlugins);
                     ServiceProvider.ReregisterPluginsService();
                     ServiceProvider.Resolve<PluginConfigurationManager>().RefreshConsumers();
                 }
