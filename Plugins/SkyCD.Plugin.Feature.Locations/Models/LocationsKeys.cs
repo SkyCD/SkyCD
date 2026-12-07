@@ -36,6 +36,7 @@ public static class LocationsKeys
     public const string OsmAttribution = "dialog.location_editor.osm_attribution";
     public const string SearchNoMatches = "message.location_editor.search_no_matches";
     public const string SearchStreetOnly = "message.location_editor.search_street_only";
+    public const string SearchOffline = "message.location_editor.search_offline";
     public const string SearchUnavailable = "message.location_editor.search_unavailable";
 
     public const string DeleteLocationTitle = "dialog.delete_location.title";
