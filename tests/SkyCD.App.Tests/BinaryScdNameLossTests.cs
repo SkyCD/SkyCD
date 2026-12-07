@@ -18,7 +18,7 @@ namespace SkyCD.App.Tests;
 public sealed class BinaryScdNameLossTests
 {
     private const string FormatId = "legacy-scd-binary";
-    private const string NameLoss = "Entry names changed by Windows-1252 encoding";
+    private const string NameLoss = FileFormatDataLossFields.Windows1252Names;
 
     [Fact]
     public async Task SaveAs_BinaryScdWarnsAboutEachChangedNameAndLeavesDeclinedTargetUntouched()
@@ -70,7 +70,7 @@ public sealed class BinaryScdNameLossTests
     }
 
     [Theory]
-    [InlineData("en", NameLoss)]
+    [InlineData("en", "Entry names changed by Windows-1252 encoding")]
     [InlineData("lt", "Įrašų pavadinimai, kuriuos pakeis „Windows-1252“ koduotė")]
     public void BinaryNameLossLabelIsTranslated(string culture, string expected) =>
         Assert.Equal(expected, LocalizationService.Current.Get(UiKeys.DataLossFieldWindows1252Names,

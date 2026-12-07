@@ -18,7 +18,7 @@ namespace SkyCD.App.Tests;
 
 public sealed class LegacyPathNameLossTests
 {
-    private const string NameLoss = "Entry names changed by legacy path syntax";
+    private const string NameLoss = FileFormatDataLossFields.LegacyReservedPathSyntax;
 
     [Theory]
     [InlineData("legacy-scd", ".scd", 6)]
@@ -114,7 +114,7 @@ public sealed class LegacyPathNameLossTests
     }
 
     [Theory]
-    [InlineData("en", NameLoss)]
+    [InlineData("en", "Entry names changed by legacy path syntax")]
     [InlineData("lt", "Įrašų pavadinimai, kuriuos pakeis senojo formato kelio sintaksė")]
     public void LegacyPathLossLabelIsTranslated(string culture, string expected) =>
         Assert.Equal(expected, LocalizationService.Current.Get(UiKeys.DataLossFieldLegacyPathNames,

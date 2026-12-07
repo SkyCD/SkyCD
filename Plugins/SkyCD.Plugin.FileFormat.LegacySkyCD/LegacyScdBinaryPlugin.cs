@@ -51,7 +51,7 @@ public sealed class LegacyScdBinaryPlugin : IFileFormatPluginCapability, IDataLo
         if (affected > 0)
         {
             items.Add(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
-                LegacyCatalogLossNames.Windows1252Names, affected, sample));
+                FileFormatDataLossFields.Windows1252Names, affected, sample));
         }
 
         return new FileFormatDataLossAssessment(items);

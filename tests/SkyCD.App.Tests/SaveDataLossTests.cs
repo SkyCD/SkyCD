@@ -278,8 +278,10 @@ public sealed class SaveDataLossTests
         Assert.All(lines, line => Assert.DoesNotContain('_', line));
     }
 
-    [Fact]
-    public void LossLines_TranslateLegacySizePrecisionInLithuanian()
+    [Theory]
+    [InlineData(FileFormatDataLossFields.SizePrecision)]
+    [InlineData("Size precision")]
+    public void LossLines_TranslateLegacySizePrecisionInLithuanian(string name)
     {
         var localization = LocalizationService.Current;
         var previousCulture = localization.CurrentCulture;
@@ -287,7 +289,7 @@ public sealed class SaveDataLossTests
         {
             localization.SetCulture(CultureInfo.GetCultureInfo("lt"));
             var lines = CatalogDataLossText.BuildLines(
-                [new(FileFormatDataLossCategories.Entries, "Size precision", 1)]);
+                [new(FileFormatDataLossCategories.Entries, name, 1)]);
 
             Assert.Contains("Dydžio tikslumas", Assert.Single(lines), StringComparison.Ordinal);
         }
