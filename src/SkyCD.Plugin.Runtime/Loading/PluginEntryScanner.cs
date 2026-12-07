@@ -4,10 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
-using SkyCD.SDK.Capabilities.Networking;
-using SkyCD.SDK.Capabilities.Ui;
-using SkyCD.SDK.OAuth;
-using SkyCD.SDK.Services;
+using SkyCD.Plugin.Runtime.Factories;
 
 namespace SkyCD.Plugin.Runtime.Loading;
 
@@ -193,35 +190,12 @@ public static class PluginEntryScanner
                 !type.IsAbstract &&
                 type.GetInterfaces().Any(static face =>
                     string.Equals(face.FullName, CapabilityInterfaceFullName, StringComparison.Ordinal)) &&
-                type.GetConstructors().Any(IsSupportedCapabilityConstructor));
+                DiscoveredPluginFactory.SupportsMetadataConstructor(type));
         }
         catch (Exception)
         {
             return false;
         }
-    }
-
-    private static bool IsSupportedCapabilityConstructor(ConstructorInfo constructor)
-    {
-        var parameters = constructor.GetParameters();
-        var parameterTypes = parameters.Select(parameter => parameter.ParameterType.FullName).ToArray();
-        if (parameterTypes.Contains(typeof(IOAuthService).FullName))
-        {
-            return parameterTypes.All(name =>
-                name == typeof(IOAuthService).FullName ||
-                name == typeof(IHostDialogService).FullName ||
-                name == typeof(IPluginIconResolver).FullName ||
-                name == typeof(IHttpClient).FullName ||
-                name == typeof(INetworkAvailability).FullName);
-        }
-
-        return parameterTypes switch
-        {
-            [] => true,
-            [var name] => name == typeof(IHostDialogService).FullName ||
-                          name == typeof(IPluginIconResolver).FullName,
-            _ => false
-        };
     }
 
     private static bool IsCandidatePluginAssemblyPath(string root, string relativePath)

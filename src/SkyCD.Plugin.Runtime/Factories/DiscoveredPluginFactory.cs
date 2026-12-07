@@ -25,6 +25,41 @@ public sealed class DiscoveredPluginFactory
     public static IPluginIconResolver HeadlessIconResolver { get; } = new HeadlessResolver();
     public static IHostDialogService HeadlessDialogService { get; } = new HeadlessHostDialogService();
 
+    private static readonly ConstructorService[] ConstructorServices =
+    [
+        new(typeof(IHostDialogService), (factory, _) => factory.resolveDialogService),
+        new(typeof(IPluginIconResolver), (factory, _) => factory.resolveIconResolver),
+        new(typeof(IHttpClient), (factory, _) => () => factory.httpClient.Value),
+        new(typeof(INetworkAvailability), (factory, _) => () => factory.networkAvailability),
+        new(typeof(IOAuthService), (factory, id) => BindPluginService(factory.resolveOAuthService, id))
+    ];
+
+    internal static bool SupportsMetadataConstructor(Type capabilityType) =>
+        GetCapabilityConstructor(capabilityType, parameterType => ConstructorServices.Any(service =>
+            service.Contract.FullName == parameterType.FullName &&
+            service.Contract.Assembly.GetName().Name == parameterType.Assembly.GetName().Name)) is not null;
+
+    private static ConstructorInfo? GetCapabilityConstructor(Type capabilityType, Func<Type, bool> supportsService) =>
+        capabilityType.GetConstructors() is [var constructor] &&
+        constructor.GetParameters().All(parameter => supportsService(parameter.ParameterType))
+            ? constructor
+            : null;
+
+    private sealed record ConstructorService(Type Contract,
+        Func<DiscoveredPluginFactory, string, Func<object>?> Bind);
+
+    private static Func<object>? BindPluginService<TService>(Func<string, TService>? resolve, string pluginId)
+        where TService : class
+    {
+        if (resolve is null)
+        {
+            return null;
+        }
+
+        var service = new Lazy<TService>(() => resolve(pluginId));
+        return () => service.Value;
+    }
+
     private readonly Func<IPluginIconResolver> resolveIconResolver;
     private readonly Func<IHostDialogService> resolveDialogService;
     private readonly Lazy<IHttpClient> httpClient;
@@ -200,19 +235,14 @@ public sealed class DiscoveredPluginFactory
                 exception);
         }
 
-        var services = new Dictionary<Type, (int Priority, Func<object> Resolve)>
+        var services = new Dictionary<Type, Func<object>>();
+        foreach (var service in ConstructorServices)
         {
-            [typeof(IHostDialogService)] = (8, () => resolveDialogService()),
-            [typeof(IPluginIconResolver)] = (4, () => resolveIconResolver()),
-            [typeof(IHttpClient)] = (2, () => httpClient.Value),
-            [typeof(INetworkAvailability)] = (1, () => networkAvailability)
-        };
-        if (resolveOAuthService is not null)
-        {
-            var oauth = new Lazy<IOAuthService>(() => resolveOAuthService(pluginId));
-            services[typeof(IOAuthService)] = (0, () => oauth.Value);
+            if (service.Bind(this, pluginId) is { } resolve)
+            {
+                services.Add(service.Contract, resolve);
+            }
         }
-
         return types
             .Where(type => !type.IsAbstract && typeof(IPluginCapability).IsAssignableFrom(type))
             .OrderBy(type => type.FullName, StringComparer.Ordinal)
@@ -220,15 +250,9 @@ public sealed class DiscoveredPluginFactory
             {
                 try
                 {
-                    var candidate = type.GetConstructors()
-                        .Select(constructor => (Constructor: constructor, Parameters: constructor.GetParameters()))
-                        .Where(entry => entry.Parameters.All(parameter => services.ContainsKey(parameter.ParameterType)))
-                        .OrderByDescending(entry => entry.Parameters.Length)
-                        .ThenByDescending(entry => entry.Parameters.Sum(parameter => services[parameter.ParameterType].Priority))
-                        .FirstOrDefault();
-
-                    return candidate.Constructor?.Invoke(candidate.Parameters
-                        .Select(parameter => services[parameter.ParameterType].Resolve()).ToArray()) as IPluginCapability;
+                    var constructor = GetCapabilityConstructor(type, services.ContainsKey);
+                    return constructor?.Invoke(constructor.GetParameters()
+                        .Select(parameter => services[parameter.ParameterType]()).ToArray()) as IPluginCapability;
                 }
                 catch
                 {
