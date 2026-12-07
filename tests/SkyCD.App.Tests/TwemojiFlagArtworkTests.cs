@@ -19,6 +19,7 @@ public class TwemojiFlagArtworkTests
     [InlineData("🇨🇼", "flag-curacao")]
     [InlineData("🇻🇮", "flag-us-virgin-islands")]
     [InlineData("🇨🇩", "flag-congo-kinshasa")]
+    [InlineData("🇨🇬", "flag-congo-brazzaville")]
     public void ResolveIcon_NamesTheShippedFlagArtwork(string flag, string iconName)
         => Assert.Equal(iconName, TwemojiFlagArtwork.ResolveIcon(flag)?.Name);
 
@@ -32,20 +33,27 @@ public class TwemojiFlagArtworkTests
     public void ResolveIcon_WithoutExactlyOneCountryFlag_IsNull(string? flag)
         => Assert.Null(TwemojiFlagArtwork.ResolveIcon(flag));
 
-    // The icon table this reads is an implementation detail of IconifyBundle.Twemoji, so an upgrade that
-    // renames icons or drops the resource has to fail here rather than quietly globe every language. The
-    // four territories listed carry no flag in the set and keep the globe.
+    [Theory]
+    [InlineData("DG")]
+    [InlineData("EA")]
+    [InlineData("EH")]
+    [InlineData("IC")]
+    public void ResolveIcon_WithoutShippedArtwork_IsNull(string region)
+        => Assert.Null(TwemojiFlagArtwork.ResolveIcon(CultureFlags.ForRegion(region)));
+
+    // Guard against changes to the icon pack's embedded table. Platforms can enumerate different regions.
     [Fact]
     public void EveryRegionThePlatformNames_ResolveToShippedFlagArtwork()
     {
         string[] withoutFlag = ["DG", "EA", "EH", "IC"];
 
         var unresolved = RegionCodes()
+            .Except(withoutFlag, StringComparer.Ordinal)
             .Where(code => TwemojiFlagArtwork.ResolveIcon(CultureFlags.ForRegion(code)) is null)
             .Order(StringComparer.Ordinal)
             .ToList();
 
-        Assert.Equal(withoutFlag, unresolved);
+        Assert.Empty(unresolved);
     }
 
     private static IEnumerable<string> RegionCodes() =>

@@ -43,6 +43,17 @@ internal static class TwemojiFlagArtwork
     /// <summary>The Twemoji icon name of an alpha-2 region code, or null when the code names no region.</summary>
     internal static string? IconNameOf(string region)
     {
+        // Globalization data can use different English names for the two Congos.
+        if (region == "CD")
+        {
+            return "flag-congo-kinshasa";
+        }
+
+        if (region == "CG")
+        {
+            return "flag-congo-brazzaville";
+        }
+
         try
         {
             return "flag-" + Slug(new RegionInfo(region).EnglishName);
