@@ -13,6 +13,7 @@ using SkyCD.Documents.Enum;
 using SkyCD.Plugin.InternetSource.Magix;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.Runtime.Managers;
+using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Accounts;
 using SkyCD.Presentation.Scanning;
 
@@ -24,20 +25,24 @@ internal static class MagixCatalogEntries
         MagixAccountSession session, PluginManager plugins, ScanTraversalOptions traversal, CancellationToken token)
     {
         var products = await session.GetCatalogProductsAsync(plan.AccountKey, token);
-        var connection = await session.ExportFolderConnectionAsync(plan.AccountKey, token);
-        return BuildWithConnection(plan, parentId, plugins, traversal, products, connection);
+        var connection = await CatalogPropertyProtection.RunForPropertiesAsync(session.SecretPropertiesNames,
+            () => session.ExportFolderConnectionAsync(plan.AccountKey, token));
+        return BuildWithConnection(plan, parentId, plugins, traversal, products, connection, session);
     }
 
     public static IReadOnlyList<CatalogDocument> BuildWithConnection(AccountFolderPlan plan, string? parentId,
         PluginManager plugins, ScanTraversalOptions traversal, IReadOnlyDictionary<string, MagixCatalogProduct> products,
-        string? encryptedConnection)
+        string? encryptedConnection, MagixAccountSession session)
     {
         var icon = plugins.AvailablePlugins.FirstOrDefault(plugin => plugin.Id == "SkyCD.Plugin.InternetSource.Magix")
             ?.GetIconNearest(32);
         var documents = Build(plan, parentId, icon, products, traversal);
         if (encryptedConnection is not null)
         {
-            documents[0].Properties[InternetSourceRefreshSettings.EncryptedConnectionKey] = encryptedConnection;
+            var connectionKey = CatalogPropertyProtection.IsEncrypted(encryptedConnection)
+                ? session.SecretPropertiesNames.Single()
+                : InternetSourceRefreshSettings.EncryptedConnectionKey;
+            documents[0].Properties[connectionKey] = encryptedConnection;
         }
 
         return documents;

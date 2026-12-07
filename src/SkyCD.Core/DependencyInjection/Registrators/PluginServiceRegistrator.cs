@@ -16,6 +16,7 @@ using SkyCD.Couchbase;
 using SkyCD.Couchbase.Repository;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Indexing;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Plugin.Filter.AiContent.Contracts;
@@ -259,8 +260,11 @@ public sealed class PluginServiceRegistrator
             resolver => resolver.Resolve<MediaTargetExtensionManager>(),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
-        registrator.Register<FileFormatManager>(Reuse.Singleton,
-            ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+        registrator.RegisterDelegate<FileFormatManager>(resolver => new FileFormatManager(
+                resolver.Resolve<IEnumerable<IFileFormatPluginCapability>>(),
+                resolver.Resolve<ILogger<FileFormatManager>>(IfUnresolved.ReturnDefault),
+                plugins.SelectMany(plugin => plugin.Capabilities.OfType<IHasSecretProperties>())),
+            Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.Register<MenuExtensionManager>(Reuse.Singleton,
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
     }

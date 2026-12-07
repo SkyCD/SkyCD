@@ -10,9 +10,9 @@
       },
       "SkyCD.SDK": {
         "type": "Direct",
-        "requested": "[3.0.0-alpha.32, 3.0.0-alpha.32]",
-        "resolved": "3.0.0-alpha.32",
-        "contentHash": "FFhla5wPSmgjszVdpTv4MnimbfwcDeUeTjEqBSElExx2bpHIx+zSYELx8//XC03uMHTtyUBKvqvkqdIJH2plKw=="
+        "requested": "[3.0.0-alpha.34, 3.0.0-alpha.34]",
+        "resolved": "3.0.0-alpha.34",
+        "contentHash": "+7hj6ZkxE9gw/Ds1oW7AERIVt1Mrc8UlLo70N+dGV800VRXlEz93WRrUzSdeXDlX5UNceOwq/9Qo+uuF+W0jWQ=="
       }
     }
   }

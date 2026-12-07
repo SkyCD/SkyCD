@@ -171,7 +171,7 @@
         <Grid x:Name="ContentColumn"
               Grid.Row="0"
               Grid.Column="1"
-              RowDefinitions="*,Auto">
+              RowDefinitions="*,Auto,Auto">
             <ScrollViewer x:Name="SourceFieldsScrollViewer"
                           Margin="{DynamicResource SkyGapBottomSm}"
                           VerticalScrollBarVisibility="Auto"
@@ -671,8 +671,12 @@
                 </Grid>
             </ScrollViewer>
 
+            <TextBlock Grid.Row="1" TextWrapping="Wrap" Margin="{DynamicResource SkyGapBottomXs}"
+                       IsVisible="{Binding IsCatalogLocked}"
+                       Foreground="{DynamicResource SkyErrorForeground}"
+                       Text="{i18n:Translate {x:Static i18n:UiKeys.CatalogPasswordLocked}}" />
             <StackPanel x:Name="DialogActions"
-                        Grid.Row="1"
+                        Grid.Row="2"
                         Orientation="Horizontal"
                         HorizontalAlignment="Right"
                         Margin="{DynamicResource SkyGapBottomXxs}"

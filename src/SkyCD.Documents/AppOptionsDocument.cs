@@ -43,6 +43,8 @@ public sealed class AppOptionsDocument
 
     public int PluginInstallRetryCount { get; set; } = DefaultPluginInstallRetryCount;
 
+    public string? ProtectedCatalogPassword { get; set; }
+
     public string PluginPath { get; set; } = string.Empty;
 
     /// <summary>Repository manifests the user added beside the built-in catalog; <c>null</c> means none.</summary>

@@ -3,6 +3,15 @@ namespace SkyCD.UI.Localization;
 /// <summary>Stable translation keys for static interface labels.</summary>
 public static class UiKeys
 {
+    public const string CatalogPasswordLabel = "core.dialog.catalog_password.password";
+    public const string CatalogPasswordTitle = "core.dialog.catalog_password.title";
+    public const string CatalogPasswordUnlock = "core.dialog.catalog_password.unlock";
+    public const string CatalogPasswordChange = "core.window.options.catalog_password.button";
+    public const string CatalogPasswordPrompt = "core.message.catalog_password.unlock_prompt";
+    public const string CatalogPasswordRetry = "core.message.catalog_password.retry_prompt";
+    public const string CatalogPasswordSetPrompt = "core.message.catalog_password.set_prompt";
+    public const string CatalogPasswordLocked = "core.message.add_to_list.catalog_locked";
+
     public const string Close = "core.common.close";
     public const string Adding = "core.window.general.adding";
     public const string ServerLogin = "core.dialog.server_login.title";

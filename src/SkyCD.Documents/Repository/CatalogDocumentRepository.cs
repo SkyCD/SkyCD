@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using SkyCD.Couchbase.Repository;
 using SkyCD.Documents.Enum;
@@ -6,6 +7,11 @@ namespace SkyCD.Documents.Repository;
 
 public class CatalogDocumentRepository : TreeRepository<CatalogDocument>
 {
+    public Func<CatalogDocument, CatalogDocument>? PrepareForStorage { get; set; }
+
+    public override void Save(string id, CatalogDocument value) =>
+        base.Save(id, PrepareForStorage?.Invoke(value) ?? value);
+
     public IReadOnlyList<CatalogDocument> CreateDefaultEntries()
     {
         return

@@ -228,6 +228,49 @@ public sealed class InternetSourceRefreshTests
         InternetSourceFile ResolveFile() => Assert.IsType<InternetSourceFile>(catalog.GetInternetSourceFile(file.Id));
     }
 
+    [Fact]
+    public async Task EnablingAutoSyncRequiresUnlockingTheCatalog()
+    {
+        var source = MakeRemoteRoot();
+        using var catalog = MainWindowViewModel.CreateForInMemoryCatalog([source]);
+        catalog.HasLockedCatalogProperties = true;
+        var prompts = 0;
+        catalog.UnlockCatalogPropertiesAsync = () =>
+        {
+            prompts++;
+            return Task.FromResult(false);
+        };
+
+        await catalog.ToggleInternetSourceRefreshCommand.ExecuteAsync(source.Id);
+        Assert.Equal(1, prompts);
+        Assert.False(InternetSourceRefreshSettings.IsEnabled(catalog.GetInternetSource(source.Id)!));
+
+        catalog.UnlockCatalogPropertiesAsync = () =>
+        {
+            catalog.HasLockedCatalogProperties = false;
+            return Task.FromResult(true);
+        };
+        await catalog.ToggleInternetSourceRefreshCommand.ExecuteAsync(source.Id);
+        Assert.True(InternetSourceRefreshSettings.IsEnabled(catalog.GetInternetSource(source.Id)!));
+    }
+
+    [Fact]
+    public void LockedCatalogBlocksAnOtherwiseValidAddToList()
+    {
+        using var dialog = new AddToListDialogViewModel
+        {
+            SourceMode = AddToListSourceMode.TitleOnly,
+            MediaName = "Catalog item",
+            IsCatalogLocked = true
+        };
+
+        Assert.False(dialog.CanConfirm);
+        Assert.False(dialog.ConfirmCommand.CanExecute(null));
+        Assert.False(string.IsNullOrWhiteSpace(dialog.ValidationMessage));
+        dialog.IsCatalogLocked = false;
+        Assert.True(dialog.CanConfirm);
+    }
+
     [Theory]
     [InlineData(null, null, "original folder/original.txt")]
     [InlineData(null, "/files/old-path.txt", "/files/old-path.txt")]

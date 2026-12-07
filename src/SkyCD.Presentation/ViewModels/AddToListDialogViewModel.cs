@@ -131,12 +131,17 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] private MediaDriveInfo? selectedDrive;
 
+    [ObservableProperty] private bool isCatalogLocked;
+
+    partial void OnIsCatalogLockedChanged(bool value) => RecomputeValidation();
+
     public bool CanConfirm =>
         CanAttemptConfirm &&
         string.IsNullOrWhiteSpace(ValidationMessage) &&
         (!IsSourceFromAccount || SelectedAccount is { Status.IsConnected: true });
 
     private bool CanAttemptConfirm =>
+        !IsCatalogLocked &&
         (!IsSourceMedia || !IsLoadingDrives) &&
         (!IsTargetSelectedFolder || CanTargetSelectedFolder) &&
         (!IsMagixSource || selectedAccountSource?.Connector is { ShowSignOut: true });
@@ -1134,6 +1139,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     public enum ValidationTarget
     {
+        Catalog,
         MediaName,
         Drive,
         FolderPath,
@@ -1233,6 +1239,13 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     private IEnumerable<(ValidationTarget Target, string Message)> FindValidationFailures()
     {
+        if (IsCatalogLocked)
+        {
+            yield return (ValidationTarget.Catalog, LocalizationService.Current.Get(UiKeys.CatalogPasswordLocked));
+            yield break;
+        }
+
+
         if (!IsSourceCapture && !IsMagixSource && TargetPlacement == AddToListTargetPlacement.NewMedia &&
             string.IsNullOrWhiteSpace(MediaName))
         {

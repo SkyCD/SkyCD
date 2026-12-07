@@ -6,8 +6,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Platform.Storage;
 using Microsoft.Extensions.Logging;
+using SkyCD.Documents;
+using SkyCD.Documents.Collections;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.Runtime.Exceptions;
+using SkyCD.Plugin.Runtime.Security;
+using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Plugins;
 
 namespace SkyCD.Plugin.Runtime.Managers;
@@ -16,8 +20,45 @@ namespace SkyCD.Plugin.Runtime.Managers;
 /// Shared catalog facade for file-format metadata and read/write operations.
 /// </summary>
 public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> fileFormatProviders,
-    ILogger<FileFormatManager>? logger = null)
+    ILogger<FileFormatManager>? logger = null, IEnumerable<IHasSecretProperties>? secretPropertyProviders = null,
+    Func<string?>? protectionPassword = null)
 {
+    private readonly HashSet<string> secretPropertyNames = (secretPropertyProviders ??
+        fileFormatProviders.OfType<IHasSecretProperties>()).SelectMany(provider => provider.SecretPropertiesNames)
+        .Where(name => !string.IsNullOrWhiteSpace(name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    public CatalogDocument ProtectForStorage(CatalogDocument document)
+    {
+        if (secretPropertyNames.Count == 0)
+        {
+            return document;
+        }
+
+        var password = protectionPassword is null
+            ? CatalogPropertyProtection.CatalogPassword ?? CatalogPropertyProtection.DefaultPassword
+            : protectionPassword();
+        var service = EncryptedPropertyService.Instance;
+        using var protection = service.Begin(password, secretPropertyNames);
+        PropertiesCollection? protectedProperties = null;
+        foreach (var (name, value) in document.Properties)
+        {
+            var protectedValue = service.Prepare(name, value);
+            if (!ReferenceEquals(protectedValue, value))
+            {
+                protectedProperties ??= new PropertiesCollection(document.Properties);
+                protectedProperties[name] = protectedValue;
+            }
+        }
+
+        if (protectedProperties is null)
+        {
+            return document;
+        }
+
+        CatalogPropertyProtection.UseCatalogPassword(password);
+        return document.WithProperties(protectedProperties);
+    }
+
     public FileFormatFilterCollection GetOpenFilters()
     {
         return BuildFilters(GetOpenFormats());
@@ -378,6 +419,9 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         FileFormatReadResult result;
         try
         {
+            using var protection = EncryptedPropertyService.Instance.Begin(
+                protectionPassword is null ? CatalogPropertyProtection.DefaultPassword : protectionPassword(),
+                secretPropertyNames);
             result = await formatHandler.ReadAsync(request, cancellationToken);
         }
         catch (OperationCanceledException)
@@ -557,6 +601,27 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         var formatId = formatHandler.SupportedFormat.FormatId;
         logger?.LogDebug("Writing catalog format {FormatId} with provider {Provider}.",
             formatId, formatHandler.GetType().FullName);
+        var currentPassword = protectionPassword is null ? CatalogPropertyProtection.CatalogPassword : protectionPassword();
+        var nextPassword = protectionPassword is null ? CatalogPropertyProtection.NextSavePassword : null;
+        var fallbackPassword = protectionPassword is null ? CatalogPropertyProtection.DefaultPassword : null;
+        using var protection = EncryptedPropertyService.Instance.Begin(
+            nextPassword ?? currentPassword ?? fallbackPassword,
+            secretPropertyNames, nextPassword is null ? null : currentPassword);
+        var preparedPayload = CatalogPropertyPayload.Prepare(request.Payload, EncryptedPropertyService.Instance);
+        if (!ReferenceEquals(preparedPayload, request.Payload))
+        {
+            request = new FileFormatWriteRequest
+            {
+                CatalogScopeItems = request.CatalogScopeItems,
+                FileName = request.FileName,
+                FormatId = request.FormatId,
+                Payload = preparedPayload,
+                PreserveInputOrder = request.PreserveInputOrder,
+                Progress = request.Progress,
+                Target = request.Target
+            };
+        }
+
         FileFormatWriteResult result;
         try
         {

@@ -1,4 +1,8 @@
 dialog:
+  catalog_password:
+    title: "Katalogo slaptažodis"
+    password: "Slaptažodis"
+    unlock: "Atrakinti"
   wizard:
     back: "< _Atgal"
     next: "_Toliau >"
@@ -574,6 +578,8 @@ window:
     operator: "Operatorius"
     key: "Raktas"
   options:
+    catalog_password:
+      button: "Keisti katalogo slaptažodį"
     title: "Parinktys"
   plugins:
     path: "Papildinių kelias:"
@@ -644,6 +650,10 @@ window:
     issues_save_as_text: "Išsaugoti tekstu…"
     issues_saved: "Nuskaitymo problemos išsaugotos."
 message:
+  catalog_password:
+    unlock_prompt: "Įveskite slaptažodį, kad atrakintumėte apsaugotas katalogo savybes."
+    retry_prompt: "Apsaugotų katalogo savybių atrakinti nepavyko. Bandykite kitą slaptažodį."
+    set_prompt: "Įveskite apsaugotų savybių slaptažodį. Atvertam ir atrakintam katalogui jis įsigalios kitą kartą išsaugojus."
   catalog_data_loss:
     field:
       windows_1252_names: "Įrašų pavadinimai, kuriuos pakeis „Windows-1252“ koduotė"
@@ -698,6 +708,8 @@ message:
     missing: "{0} nerastas nė viename šaltinio kelyje."
     no_source_status: "Elementui {0} neužfiksuota šaltinio vieta."
     access_denied: "Atveriant {0} nepakako teisių."
+  add_to_list:
+    catalog_locked: "Prieš pridėdami elementų, atrakinkite šį katalogą."
 toolbar:
   main:
     toolbars: "Įrankių juostos"

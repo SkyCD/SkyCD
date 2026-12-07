@@ -26,12 +26,14 @@ internal static class CatalogImport
 {
     internal static IReadOnlyList<CatalogDocument> ReplaceContents(RepositoryManager repositories,
         object? payload, string formatId, Action reportPropertyFallback, IProgress<int>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Action<IReadOnlyList<CatalogDocument>>? beforeReplace = null)
     {
         var statuses = formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase)
             ? ((StatusVariantDocumentRepository)repositories.For<StatusVariantDocument>()).GetOrdered()
             : null;
         var entries = ExtractCatalogEntriesForFormat(payload, formatId, reportPropertyFallback, statuses);
+        beforeReplace?.Invoke(entries);
         var tags = ExtractTagDefinitions(payload);
         var locations = CatalogLocationDefinitionRestoreService.Extract(payload);
         var catalog = (CatalogDocumentRepository)repositories.For<CatalogDocument>();

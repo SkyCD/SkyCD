@@ -78,6 +78,20 @@ and exposes the service contract the consumer asks for.
   - `OnActivateAsync`
   - `DisposeAsync`
 
+## Protected catalog properties
+
+A capability that generates sensitive catalog values can implement
+`IHasSecretProperties` and return their stable, plugin-specific names in
+`SecretPropertiesNames`. The host protects these values before catalog storage
+and serialization. Keep credentials and session data in the declared property
+values so the host can protect them together.
+
+A format with a custom payload can request `IEncryptedPropertyService` in its
+constructor. During a write, call `Prepare` with the stored property name and
+value. During a read, use `Parse` with that same name. When
+`IsPropertyEncrypted` returns true for the result of `Parse`, keep the returned
+envelope so the catalog can be unlocked later.
+
 ## Capability Interfaces
 - `IFileFormatPluginCapability`
   - Declares supported formats (`FileFormatDescriptor`)

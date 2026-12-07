@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Couchbase;
@@ -16,6 +17,8 @@ namespace SkyCD.Presentation.ViewModels;
 public partial class MainWindowViewModel
 {
     public event Action<string>? InternetSourceRefreshRequested;
+    public Func<Task<bool>>? UnlockCatalogPropertiesAsync { get; set; }
+    public bool HasLockedCatalogProperties { get; set; }
 
     public CatalogDocument? GetInternetSource(string id) =>
         !isDisposed && !IsCatalogLoading && FindCatalogDocument(id) is { } document &&
@@ -50,6 +53,11 @@ public partial class MainWindowViewModel
             return;
         }
 
+        foreach (var key in folder.Properties.Keys.Where(InternetSourceRefreshSettings.IsEncryptedConnectionKey).ToArray())
+        {
+            folder.Properties.Remove(key);
+        }
+
         folder.Properties[InternetSourceRefreshSettings.EncryptedConnectionKey] = string.Empty;
         InternetSourceRefreshSettings.NormalizeEncryptedConnection(folder.Properties);
         folder.Properties[CatalogAccountReader.ConnectedKey] = false;
@@ -59,14 +67,20 @@ public partial class MainWindowViewModel
     }
 
     [RelayCommand]
-    private void ToggleInternetSourceRefresh(string id)
+    private async Task ToggleInternetSourceRefresh(string id)
     {
+        var wasLocked = HasLockedCatalogProperties;
+        if (wasLocked && (UnlockCatalogPropertiesAsync is null || !await UnlockCatalogPropertiesAsync()))
+        {
+            return;
+        }
+
         if (GetInternetSource(id) is not { } folder)
         {
             return;
         }
 
-        folder.Properties[InternetSourceRefreshSettings.EnabledKey] = !InternetSourceRefreshSettings.IsEnabled(folder);
+        folder.Properties[InternetSourceRefreshSettings.EnabledKey] = wasLocked || !InternetSourceRefreshSettings.IsEnabled(folder);
         PersistCatalogDocument(folder);
         MarkCatalogEdited(isUndoRecorded: false);
         RefreshFeatureContextMenus();
@@ -104,7 +118,7 @@ public partial class MainWindowViewModel
         {
             Header = LocalizationService.Current.Get(UiKeys.InternetSourceKeepUpdated),
             ToggleType = MenuItemToggleType.CheckBox,
-            IsChecked = InternetSourceRefreshSettings.IsEnabled(folder),
+            IsChecked = !HasLockedCatalogProperties && InternetSourceRefreshSettings.IsEnabled(folder),
             Command = ToggleInternetSourceRefreshCommand,
             CommandParameter = id
         };
@@ -247,6 +261,14 @@ public partial class MainWindowViewModel
         string id, string? parentId)
     {
         var properties = previous is null ? new PropertiesCollection() : new PropertiesCollection(previous.Properties);
+        if (incoming.Properties.Keys.Any(InternetSourceRefreshSettings.IsEncryptedConnectionKey))
+        {
+            foreach (var key in properties.Keys.Where(InternetSourceRefreshSettings.IsEncryptedConnectionKey).ToArray())
+            {
+                properties.Remove(key);
+            }
+        }
+
         foreach (var property in incoming.Properties)
         {
             properties[property.Key] = property.Value;
