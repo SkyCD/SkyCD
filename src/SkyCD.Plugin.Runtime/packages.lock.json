@@ -96,6 +96,12 @@
         "resolved": "8.0.0",
         "contentHash": "BvQniE/cRs8wpEhR3iVWMab3LUgz7QStiVVzlOairH1a7VtqA8Wwsbf4HarVYq6gjoZ2max1U4XeaG/IAdAWIw=="
       },
+      "SkyCD.Plugin.Feature.Translation": {
+        "type": "Direct",
+        "requested": "[0.3.0, 0.3.0]",
+        "resolved": "0.3.0",
+        "contentHash": "L1189Npftl0llvAVfD6OB7smJf3wMpUxmMRI9EQ5jkXHul74t+uMEG9sWfkkxnDIFeK/hIUltJ63fN/OEOofYw=="
+      },
       "SkyCD.Plugin.Feature.Translation.Contracts": {
         "type": "Direct",
         "requested": "[0.2.0, 0.2.0]",

@@ -17,15 +17,18 @@ using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Cli;
 using SkyCD.TestSupport;
-using SkyCD.Plugin.Feature.Translation.Contracts;
+using SkyCD.Plugin.Feature.Translation.Provisioning;
 using Xunit;
+using LegacyTranslator = SkyCD.Plugin.Feature.Translation.Contracts.ITranslator;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Tests;
 
 public sealed class TranslationIntegrationTests
 {
-    [Fact]
-    public async Task HostSuppliesTranslationToAnIndependentPluginThroughTheContractHook()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HostSuppliesTranslationToAnIndependentPluginThroughTheContractHook(bool legacyProvider)
     {
         using var workspace = new TestWorkspace();
         using var database = new DatabaseManager();
@@ -33,7 +36,7 @@ public sealed class TranslationIntegrationTests
         var manager = new PluginManager(NullLogger<PluginManager>.Instance,
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
             new RepositoryManager(database).For<PluginDocument>());
-        var provider = new FixtureTranslator();
+        IPluginCapability provider = legacyProvider ? new LegacyFixtureTranslator() : new FixtureTranslator();
         var consumer = new TranslationConsumer();
         var hookOnly = new TranslationConsumer();
         var discovery = new PluginDiscovery(
@@ -131,8 +134,50 @@ public sealed class TranslationIntegrationTests
             var path = type.Assembly.Location;
             var target = Directory.CreateDirectory(Path.Combine(pluginRoot, folder));
             File.Copy(path, Path.Combine(target.FullName, Path.GetFileName(path)));
-            var contract = typeof(ITranslator).Assembly.Location;
-            File.Copy(contract, Path.Combine(target.FullName, Path.GetFileName(contract)));
+        }
+    }
+
+    [Fact]
+    public void InstalledProviderAndGenDescShareTheMergedContractAcrossPluginFolders()
+    {
+        using var workspace = new TestWorkspace();
+        var providerAssembly = typeof(ITranslator).Assembly;
+        var genDescAssembly = typeof(GenDescPlugin).Assembly;
+        var genDescFolder = workspace.CreateDirectory("GenDesc");
+        var translationFolder = workspace.CreateDirectory("Translation");
+        File.Copy(genDescAssembly.Location, Path.Combine(genDescFolder, Path.GetFileName(genDescAssembly.Location)));
+        File.Copy(providerAssembly.Location, Path.Combine(translationFolder, Path.GetFileName(providerAssembly.Location)));
+
+        var factory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance);
+        var assemblies = factory.BuildFromPaths([genDescFolder, translationFolder]);
+        var provider = Assert.Single(assemblies, assembly => assembly.GetName().Name == providerAssembly.GetName().Name);
+        var consumer = Assert.Single(assemblies, assembly => assembly.GetName().Name == genDescAssembly.GetName().Name);
+
+        var contract = Assert.Single(consumer.GetType(typeof(GenDescPlugin).FullName!, throwOnError: true)!
+            .GetInterfaces(), type => type.FullName == typeof(ITranslationConsumer).FullName);
+        Assert.NotSame(providerAssembly, provider);
+        Assert.Same(provider, contract.Assembly);
+
+        var discover = new DiscoveredPluginFactory();
+        var translation = discover.BuildFromAssembly(provider);
+        var genDesc = discover.BuildFromAssembly(consumer);
+        var genDescCapability = Assert.Single(genDesc.Capabilities,
+            capability => capability.GetType().FullName == typeof(GenDescPlugin).FullName);
+        var translator = Assert.Single(translation.Capabilities,
+            capability => capability.GetType().GetInterfaces().Any(type => type.FullName == typeof(ITranslator).FullName));
+        var containers = PluginServiceRegistrator.InitializeRequiredPluginConsumers([translation, genDesc]);
+
+        try
+        {
+            var field = genDescCapability.GetType().GetField("translator", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.Same(translator, field?.GetValue(genDescCapability));
+        }
+        finally
+        {
+            foreach (var container in containers)
+            {
+                container.Dispose();
+            }
         }
     }
 
@@ -141,6 +186,12 @@ public sealed class TranslationIntegrationTests
         public ITranslator? Translator { get; private set; }
 
         public void InitializeTranslation(ITranslator translator) => Translator = translator;
+    }
+
+    private sealed class LegacyFixtureTranslator : LegacyTranslator
+    {
+        public Task<IReadOnlyList<string>> TranslateAsync(IReadOnlyList<string> values, string language,
+            CancellationToken cancellationToken) => new FixtureTranslator().TranslateAsync(values, language, cancellationToken);
     }
 
     private sealed class FixtureTranslator : ITranslator
