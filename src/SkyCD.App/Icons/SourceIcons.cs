@@ -9,15 +9,15 @@ namespace SkyCD.App.Icons;
 /// </summary>
 public static class SourceIcons
 {
-    public static DrawingImage Media { get; } = IconArtworkResolver.Create(Twemoji.OpticalDisk);
+    public static IImage Media { get; } = IconArtworkResolver.Create(Twemoji.OpticalDisk);
 
-    public static DrawingImage Folder { get; } = IconArtworkResolver.Create(Twemoji.FileFolder);
+    public static IImage Folder { get; } = IconArtworkResolver.Create(Twemoji.FileFolder);
 
-    public static DrawingImage Internet { get; } = IconArtworkResolver.Create(Twemoji.GlobeShowingEuropeAfrica);
+    public static IImage Internet { get; } = IconArtworkResolver.Create(Twemoji.GlobeShowingEuropeAfrica);
 
-    public static DrawingImage TitleOnly { get; } = IconArtworkResolver.Create(Twemoji.LetterT);
+    public static IImage TitleOnly { get; } = IconArtworkResolver.Create(Twemoji.LetterT);
 
-    public static DrawingImage Account { get; } = IconArtworkResolver.Create(Twemoji.BustInSilhouette);
+    public static IImage Account { get; } = IconArtworkResolver.Create(Twemoji.BustInSilhouette);
 
-    public static DrawingImage Capture { get; } = IconArtworkResolver.Create(Twemoji.VideoCamera);
+    public static IImage Capture { get; } = IconArtworkResolver.Create(Twemoji.VideoCamera);
 }

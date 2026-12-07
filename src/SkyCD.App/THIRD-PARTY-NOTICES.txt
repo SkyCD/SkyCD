@@ -98,6 +98,8 @@ The Locations country picker uses the Twemoji flag artwork distributed by Flags.
 The capture folder uses the Twemoji video camera artwork distributed by Twitter.
 https://github.com/twitter/twemoji/blob/master/assets/72x72/1f4f9.png
 https://www.nuget.org/packages/IconifyBundle.Twemoji/0.3.1
+The Unicode character map is from @iconify-json/twemoji 1.2.5 (chars.json).
+https://www.npmjs.com/package/@iconify-json/twemoji/v/1.2.5
 
 IconifyBundle
 Copyright (c) Simon Cropp

@@ -59,7 +59,7 @@ internal static class TwemojiToolbarIcons
     internal static string IconNameFor(string key) => Artwork[key].Name;
 
     /// <summary>The colored image for a key, or null when the key has no colored artwork.</summary>
-    internal static DrawingImage? Load(string key)
+    internal static IImage? Load(string key)
     {
         if (LoaderOverride is { } loader)
         {

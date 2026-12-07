@@ -219,6 +219,20 @@ public sealed class IconResolutionIntegrationTests : IDisposable
         Assert.Same(globe, IconArtworkResolver.Shared.ResolveEmoji("🌐"));
     }
 
+    [Theory]
+    [InlineData("🚀", "rocket")]
+    [InlineData("👩‍💻", "woman-technologist")]
+    [InlineData("🛡️", "shield")]
+    [InlineData("🛡", "shield")]
+    public void IconArtworkResolver_ResolvesEmojiFromTheBundledCharacterMap(string emoji, string name)
+    {
+        Assert.Equal(name, TwemojiAssetCatalog.FindByEmoji(emoji)?.Name);
+        var image = Assert.IsAssignableFrom<Avalonia.Media.IImage>(IconArtworkResolver.Shared.ResolveEmoji(emoji));
+        Assert.True(image.Size.Width > 0);
+        Assert.True(image.Size.Height > 0);
+        Assert.Same(image, IconArtworkResolver.Shared.ResolveEmoji(emoji));
+    }
+
     [Fact]
     public void IconArtworkResolver_ReusesDecodedPluginArtworkForTheSameReference()
     {

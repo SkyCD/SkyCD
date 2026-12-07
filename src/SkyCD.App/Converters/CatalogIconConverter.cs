@@ -116,7 +116,7 @@ public sealed class CatalogIconConverter : IValueConverter
         return IconBitmapLoader.TryLoadEmbedded(key);
     }
 
-    private static DrawingImage? LoadEmoji(string key)
+    private static IImage? LoadEmoji(string key)
     {
         var icon = key.Equals(CatalogDocument.CaptureFolderIconGlyph, StringComparison.OrdinalIgnoreCase)
             ? CatalogDocument.CaptureFolderArtwork

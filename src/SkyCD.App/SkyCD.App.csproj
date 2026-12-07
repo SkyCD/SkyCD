@@ -71,4 +71,7 @@
         <PackageReference Include="SkyCD.Plugin.InternetSource.Smb" Version="[0.1.1]" />
         <PackageReference Include="SkyCD.Plugin.InternetSource.WebDav" Version="[0.1.1]" />
     </ItemGroup>
+    <ItemGroup>
+        <EmbeddedResource Include="Icons/TwemojiCharacters.json" LogicalName="SkyCD.App.TwemojiCharacters.json" />
+    </ItemGroup>
 </Project>
