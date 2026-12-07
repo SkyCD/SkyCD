@@ -11,5 +11,5 @@ public sealed class TestHostDialogService : IHostDialogService
     {
     }
 
-    public Task ShowAsync(HostWindowRequest request) => Task.CompletedTask;
+    public Task<string?> ShowAsync(HostWindowRequest request) => Task.FromResult<string?>(null);
 }

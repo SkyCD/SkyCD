@@ -14,18 +14,13 @@ namespace SkyCD.App.PluginHost;
 public sealed class AvaloniaHostDialogService(Func<Window?> ownerProvider) : IHostDialogService
 {
     /// <inheritdoc />
-    public async Task ShowAsync(HostWindowRequest request)
+    public async Task<string?> ShowAsync(HostWindowRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var owner = ownerProvider();
-        if (owner is null)
-        {
-            return;
-        }
-
-        await Dispatcher.UIThread
-            .InvokeAsync(() => ShowCoreAsync(request, owner))
-            .ConfigureAwait(false);
+        return await Dispatcher.UIThread.InvokeAsync(() =>
+            ownerProvider() is { } owner
+                ? ShowCoreAsync(request, owner)
+                : Task.FromResult<string?>(null)).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -38,16 +33,16 @@ public sealed class AvaloniaHostDialogService(Func<Window?> ownerProvider) : IHo
                 : Task.FromResult(QuestionResult.Cancel)).ConfigureAwait(false);
     }
 
-    private static async Task ShowCoreAsync(HostWindowRequest request, Window owner)
+    private static Task<string?> ShowCoreAsync(HostWindowRequest request, Window owner)
     {
         var window = new Window
         {
             Title = request.Title,
             Width = request.Width,
             Height = request.Height,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Content = request.CreateContent()
+            WindowStartupLocation = WindowStartupLocation.CenterOwner
         };
-        await window.ShowDialog(owner);
+        window.Content = request.CreateContent(buttonId => window.Close(buttonId));
+        return window.ShowDialog<string?>(owner);
     }
 }

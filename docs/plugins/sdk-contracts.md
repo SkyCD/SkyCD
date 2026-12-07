@@ -307,6 +307,9 @@ verifies the ICO and its sizes.
   or public constructors taking a single `IHostDialogService` parameter. Use the constructor to receive
   the service for showing host-managed modal windows and confirmation prompts. In headless hosts, the
   service declines to open windows and returns Cancel for confirmation requests.
+- For custom modal content, use the close callback provided to `HostWindowRequest.CreateContent`.
+  Pass a stable button ID to close the modal and return that ID from `ShowAsync`.
+  Window dismissal without a button ID or an unavailable host returns `null`.
 - Identity and version constraints come from assembly metadata; no manifest is required.
 - Compatibility gate: plugin loads only when `HostVersion >= MinHostVersion`.
 - Capabilities are discovered by implemented interfaces deriving from `IPluginCapability`.

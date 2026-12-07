@@ -97,10 +97,10 @@ internal sealed class RecordingDialogApi : IHostDialogService
 {
     public List<HostWindowRequest> Requests { get; } = [];
 
-    public Task ShowAsync(HostWindowRequest request)
+    public Task<string?> ShowAsync(HostWindowRequest request)
     {
         Requests.Add(request);
-        return Task.CompletedTask;
+        return Task.FromResult<string?>(null);
     }
 }
 

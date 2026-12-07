@@ -5,5 +5,5 @@ namespace SkyCD.Plugin.Runtime.Factories;
 
 internal sealed class HeadlessHostDialogService : IHostDialogService
 {
-    public Task ShowAsync(HostWindowRequest request) => Task.CompletedTask;
+    public Task<string?> ShowAsync(HostWindowRequest request) => Task.FromResult<string?>(null);
 }

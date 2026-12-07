@@ -42,17 +42,20 @@ public sealed class GenDescDialogTests
             LocalizationService.Current.Register(localizationNamespace,
                 Assert.Single(plugin.Capabilities.OfType<ITranslationProvider>()));
             var viewType = assembly.GetType($"SkyCD.Plugin.Feature.GenDesc.Views.{viewName}", throwOnError: true)!;
-            var content = Assert.IsAssignableFrom<Control>(Activator.CreateInstance(viewType));
+            Control? content = null;
             owner.Show();
 
             var (width, height) = viewName == "NfoSaveDialogView" ? (520, 240) : (640, 520);
-            var showing = api.ShowAsync(new HostWindowRequest("GenDesc", width, height, () => content));
+            var showing = api.ShowAsync(new HostWindowRequest("GenDesc", width, height, complete =>
+                content = Assert.IsAssignableFrom<Control>(
+                    Activator.CreateInstance(viewType, (Action)(() => complete("close"))))));
             Dispatcher.UIThread.RunJobs();
             if (showing.IsCompleted)
             {
                 await showing;
             }
 
+            Assert.NotNull(content);
             var dialog = Assert.IsType<Window>(TopLevel.GetTopLevel(content));
             Assert.Same(owner, dialog.Owner);
             Assert.Same(content, dialog.Content);
@@ -76,13 +79,36 @@ public sealed class GenDescDialogTests
             var close = Assert.Single(buttons, button => button.IsCancel);
             close.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.False(dialog.IsVisible);
-            await showing;
+            Assert.Equal("close", await showing);
         }
         finally
         {
             owner.Close();
             LocalizationService.Current.Unregister(localizationNamespace);
             context.Unload();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ClosingTheHostWindowWithoutAButtonReturnsNoResult()
+    {
+        var owner = new Window();
+        owner.Show();
+        try
+        {
+            var content = new TextBlock();
+            var service = new AvaloniaHostDialogService(() => owner);
+            var showing = service.ShowAsync(new HostWindowRequest("Dialog", 100, 100, _ => content));
+
+            Dispatcher.UIThread.RunJobs();
+            var dialog = Assert.IsType<Window>(TopLevel.GetTopLevel(content));
+            dialog.Close();
+
+            Assert.Null(await showing);
+        }
+        finally
+        {
+            owner.Close();
         }
     }
 }
