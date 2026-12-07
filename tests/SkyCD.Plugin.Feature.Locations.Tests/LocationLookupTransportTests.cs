@@ -8,6 +8,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Feature.Locations.Exceptions;
 using SkyCD.Plugin.Feature.Locations.Sources;
+using SkyCD.Plugin.Runtime.Factories;
+using SkyCD.SDK.Capabilities.Networking;
+using SkyCD.SDK.Services;
 using Xunit;
 
 namespace SkyCD.Plugin.Feature.Locations.Tests;
@@ -116,7 +119,7 @@ public sealed class LocationLookupTransportTests
     [Fact]
     public async Task ReportsAnUnreachableServiceAsAnUnavailableLookup()
     {
-        var client = LocationMapSource.CreateClient(new FaultHandler(new HttpRequestException("no route to host")));
+        var client = new FaultClient(new HttpRequestException("no route to host"));
 
         var exception = await Assert.ThrowsAsync<LocationLookupUnavailableException>(() =>
             LocationMapSource.FindAsync(client, Street, City, Country, CancellationToken.None));
@@ -128,8 +131,8 @@ public sealed class LocationLookupTransportTests
     [Fact]
     public async Task ReportsATimeoutAsAnUnavailableLookup()
     {
-        var client = LocationMapSource.CreateClient(new FaultHandler(new TaskCanceledException(
-            "The request timed out", new TimeoutException())));
+        var client = new FaultClient(new TaskCanceledException(
+            "The request timed out", new TimeoutException()));
 
         var exception = await Assert.ThrowsAsync<LocationLookupUnavailableException>(() =>
             LocationMapSource.FindAsync(client, Street, City, Country, CancellationToken.None));
@@ -149,6 +152,24 @@ public sealed class LocationLookupTransportTests
             LocationMapSource.FindAsync(client, Street, City, Country, cancelled.Token));
     }
 
+    [Fact]
+    public async Task CancelsPromptlyWhileTheHostClientWaitsForConnectivity()
+    {
+        var network = new OfflineNetwork();
+        var factory = new DiscoveredPluginFactory(networkAvailability: network, hostVersion: new Version(3, 0));
+        var plugin = Assert.Single(factory.BuildFromAssembly(typeof(LocationsPlugin).Assembly)
+            .Capabilities.OfType<LocationsPlugin>());
+        using var cancellation = new CancellationTokenSource();
+        var lookup = plugin.FindAddressAsync(Street, City, Country, cancellation.Token);
+
+        Assert.True(network.IsWaiting);
+        Assert.False(lookup.IsCompleted);
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => lookup.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.False(network.IsWaiting);
+    }
+
     /// <summary>
     /// The request URL carries a private street address and transport exceptions repeat it, so no failure may
     /// quote the address, the settlement or the endpoint back into a message or a log entry.
@@ -164,11 +185,11 @@ public sealed class LocationLookupTransportTests
         }
     }
 
-    private static (HttpClient Client, StubHandler Handler) Stub(
+    private static (IHttpClient Client, StubClient Stub) Stub(
         string body, HttpStatusCode status = HttpStatusCode.OK)
     {
-        var handler = new StubHandler(body, status);
-        return (LocationMapSource.CreateClient(handler), handler);
+        var client = new StubClient(body, status);
+        return (client, client);
     }
 
     private static Dictionary<string, string> Query(string query) =>
@@ -176,13 +197,14 @@ public sealed class LocationLookupTransportTests
             pair => pair[..pair.IndexOf('=')],
             pair => Uri.UnescapeDataString(pair[(pair.IndexOf('=') + 1)..]));
 
-    private sealed class StubHandler(string body, HttpStatusCode status) : HttpMessageHandler
+    private sealed class StubClient(string body, HttpStatusCode status) : IHttpClient
     {
         public List<HttpRequestMessage> Requests { get; } = [];
 
-        protected override Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request, CancellationToken cancellationToken)
+        public Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken,
+            TimeSpan minimumRequestInterval = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             Requests.Add(request);
             return Task.FromResult(new HttpResponseMessage(status)
             {
@@ -191,10 +213,24 @@ public sealed class LocationLookupTransportTests
         }
     }
 
-    private sealed class FaultHandler(Exception failure) : HttpMessageHandler
+    private sealed class FaultClient(Exception failure) : IHttpClient
     {
-        protected override Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request, CancellationToken cancellationToken) =>
+        public Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken,
+            TimeSpan minimumRequestInterval = default) =>
             Task.FromException<HttpResponseMessage>(failure);
+    }
+
+    private sealed class OfflineNetwork : INetworkAvailability
+    {
+        private EventHandler? changedState;
+
+        public bool IsOnline => false;
+        public bool IsWaiting => changedState is not null;
+
+        public event EventHandler? ChangedState
+        {
+            add => changedState += value;
+            remove => changedState -= value;
+        }
     }
 }

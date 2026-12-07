@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using SkyCD.Couchbase;
+using SkyCD.Core.Storage;
 using SkyCD.Presentation.Catalog;
-using SkyCD.Presentation.Storage;
 using SkyCD.SDK.Capabilities.Storage;
+using SkyCD.SDK.Capabilities;
+using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -59,6 +62,44 @@ public sealed class AppPluginStorageApiTests
             var marker = Assert.Single(other.GetAll());
             Assert.Equal("mine", marker.Fields["note"]);
         }
+    }
+
+    [Fact]
+    public void DiscoveredCapabilityOpensExistingSettingsForItsPluginId()
+    {
+        using var workspace = new TestWorkspace();
+        var assembly = typeof(SettingsCapability).Assembly;
+        var pluginId = assembly.GetName().Name!;
+
+        using (var original = new DatabaseManager())
+        {
+            original.Connect("default", workspace.Root);
+            var database = original.GetDatabase();
+            var legacyName = $"plugin-{pluginId.ToLowerInvariant().Replace('.', '-')}-trusted-hosts";
+            var legacy = database.CreateCollection(legacyName);
+            using var record = new global::Couchbase.Lite.MutableDocument("example.com:22");
+            record.SetString("Id", record.Id);
+            record.SetString("fingerprint", "SHA256:abc");
+            legacy.Save(record);
+        }
+
+        using var reopened = new DatabaseManager();
+        reopened.Connect("default", workspace.Root);
+        var storage = new AppPluginStorageApiFactory(reopened);
+        storage.ForPlugin("another-plugin").OpenCollection("trusted-hosts")
+            .Upsert("example.com:22", new Dictionary<string, object?> { ["fingerprint"] = "SHA256:other" });
+
+        var factory = new DiscoveredPluginFactory(resolveSettingsStorage: storage.ForPlugin);
+        var plugin = factory.BuildFromAssembly(assembly);
+        var capability = Assert.Single(plugin.Capabilities.OfType<SettingsCapability>());
+
+        Assert.Equal(pluginId, plugin.Id);
+        Assert.Equal("SHA256:abc", capability.Hosts.Get("example.com:22")?.Fields["fingerprint"]);
+    }
+
+    private sealed class SettingsCapability(IPluginSettingsStorage storage) : IPluginCapability
+    {
+        public IPluginCollection Hosts { get; } = storage.OpenCollection("trusted-hosts");
     }
 
     [Fact]

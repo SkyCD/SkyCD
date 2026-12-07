@@ -9,6 +9,7 @@ using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Networking;
+using SkyCD.SDK.Capabilities.Storage;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Services;
 using SkyCD.SDK.OAuth;
@@ -31,7 +32,8 @@ public sealed class DiscoveredPluginFactory
         new(typeof(IPluginIconResolver), (factory, _) => factory.resolveIconResolver),
         new(typeof(IHttpClient), (factory, _) => () => factory.httpClient.Value),
         new(typeof(INetworkAvailability), (factory, _) => () => factory.networkAvailability),
-        new(typeof(IOAuthService), (factory, id) => BindPluginService(factory.resolveOAuthService, id))
+        new(typeof(IOAuthService), (factory, id) => BindPluginService(factory.resolveOAuthService, id)),
+        new(typeof(IPluginSettingsStorage), (factory, id) => BindPluginService(factory.resolveSettingsStorage, id))
     ];
 
     internal static bool SupportsMetadataConstructor(Type capabilityType) =>
@@ -65,6 +67,7 @@ public sealed class DiscoveredPluginFactory
     private readonly Lazy<IHttpClient> httpClient;
     private readonly INetworkAvailability networkAvailability;
     private readonly Func<string, IOAuthService>? resolveOAuthService;
+    private readonly Func<string, IPluginSettingsStorage>? resolveSettingsStorage;
 
     public DiscoveredPluginFactory(
         Func<IPluginIconResolver>? resolveIconResolver = null,
@@ -72,11 +75,13 @@ public sealed class DiscoveredPluginFactory
         Version? hostVersion = null,
         INetworkAvailability? networkAvailability = null,
         Func<string, IOAuthService>? resolveOAuthService = null,
-        Func<IHttpClient>? resolveHttpClient = null)
+        Func<IHttpClient>? resolveHttpClient = null,
+        Func<string, IPluginSettingsStorage>? resolveSettingsStorage = null)
     {
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDialogService = resolveDialogService ?? (() => HeadlessDialogService);
         this.resolveOAuthService = resolveOAuthService;
+        this.resolveSettingsStorage = resolveSettingsStorage;
         this.networkAvailability = networkAvailability ?? PlatformNetworkAvailability.Instance;
         httpClient = new Lazy<IHttpClient>(resolveHttpClient ?? (() => SharedHttpClient.Create(
             hostVersion ?? Assembly.GetEntryAssembly()?.GetName().Version

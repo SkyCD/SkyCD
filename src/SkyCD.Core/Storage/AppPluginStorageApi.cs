@@ -2,14 +2,14 @@ using System;
 using SkyCD.SDK.Capabilities.Storage;
 using CblDatabase = Couchbase.Lite.Database;
 
-namespace SkyCD.Presentation.Storage;
+namespace SkyCD.Core.Storage;
 
 /// <summary>
 /// Host storage for one plugin identity, scoped to the application rather than the open catalog. Collections
 /// live in the host's persistent working database, so the data survives SkyCD restarts and stays available
 /// when no catalog is open. Namespacing and document semantics match the catalog-scoped storage exactly.
 /// </summary>
-public sealed class AppPluginStorageApi(CblDatabase database, string pluginId) : IPluginAppStorageApi
+public sealed class AppPluginStorageApi(CblDatabase database, string pluginId) : IPluginSettingsStorage
 {
     /// <inheritdoc />
     public IPluginCollection OpenCollection(string name)
