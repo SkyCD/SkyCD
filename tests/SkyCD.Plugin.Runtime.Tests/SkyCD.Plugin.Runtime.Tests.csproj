@@ -64,6 +64,18 @@
               DestinationFiles="$(OutDir)ProvisioningConsumer.dll"
               SkipUnchangedFiles="true"/>
     </Target>
+    <ItemGroup>
+        <Compile Remove="OAuthFixture/**/*.cs"/>
+        <None Include="OAuthFixture/**/*.cs"/>
+    </ItemGroup>
+    <Target Name="BuildOAuthFixture" AfterTargets="Build"
+            Inputs="$(MSBuildThisFileDirectory)OAuthFixture/OAuthCapability.cs;@(ReferencePath)"
+            Outputs="$(OutDir)SkyCD.Plugin.Accounts.OAuthFixture.dll">
+        <Csc Sources="$(MSBuildThisFileDirectory)OAuthFixture/OAuthCapability.cs"
+             OutputAssembly="$(OutDir)SkyCD.Plugin.Accounts.OAuthFixture.dll"
+             References="@(ReferencePath)"
+             TargetType="Library" LangVersion="$(LangVersion)" NoStandardLib="true" Deterministic="true"/>
+    </Target>
     <!-- The discovery fixture must intentionally share the Slice assembly identity. -->
     <Target Name="BuildIdentityTwinFixture" AfterTargets="Build"
             Inputs="$(MSBuildThisFileDirectory)Slice/IdentityTwin/IdentityTwinCapability.cs;@(ReferencePath)"

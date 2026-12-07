@@ -6,11 +6,15 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using DryIoc;
+using Microsoft.Extensions.Logging.Abstractions;
+using SkyCD.Plugin.Runtime.Factories;
+using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Core.OAuth;
 using SkyCD.SDK.Capabilities;
@@ -456,13 +460,87 @@ public sealed class OAuthTests
         Assert.Empty(await restarted.GetAccountsAsync(Provider()));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DiscoveredConstructor_ReceivesPluginScopedOAuthInDesktopAndHeadlessHosts(bool desktop)
+    {
+        const string fixtureName = "SkyCD.Plugin.Accounts.OAuthFixture.dll";
+        using var workspace = new TestWorkspace();
+        File.Copy(Path.Combine(AppContext.BaseDirectory, fixtureName), Path.Combine(workspace.Root, fixtureName));
+
+        using var http = new HttpClient(new TokenEndpoint());
+        var browser = new Browser();
+        var coordinator = new OAuthService(http, new MemoryStore(), browser, TimeProvider.System);
+        const string pluginId = "tests.runtime.oauth";
+        var service = DiscoverOAuthService(workspace.Root, pluginId, coordinator, desktop);
+        Assert.Empty(await service.GetAccountsAsync(Provider()));
+        Assert.Null(browser.AuthorizationUri);
+
+        await service.LoginAsync(Provider(), "account");
+
+        Assert.Equal("access-1", await coordinator.ForPlugin(pluginId).GetAccessTokenAsync(Provider(), "account"));
+        Assert.Empty(await coordinator.ForPlugin("other.plugin").GetAccountsAsync(Provider()));
+
+        // Windows holds the assembly file until the collectible context is collected.
+        if (OperatingSystem.IsWindows())
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static IOAuthService DiscoverOAuthService(string directory, string pluginId, OAuthService coordinator, bool desktop)
+    {
+        using var container = new Container();
+        new CommonRuntimeServiceRegistrator().RegisterServices(container);
+        new PluginServiceRegistrator().RegisterServices(container);
+        container.RegisterInstance(coordinator, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+        var dialogs = new TestDialogApi();
+        if (desktop)
+        {
+            container.RegisterInstance<IHostDialogService>(dialogs);
+        }
+
+        var assemblies = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance);
+        try
+        {
+            var assembly = Assert.Single(assemblies.BuildFromPaths([directory]));
+            var plugin = container.Resolve<DiscoveredPluginFactory>().BuildFromAssembly(assembly);
+            PluginServiceRegistrator.RegisterServices(container, [plugin], coordinator);
+
+            Assert.Equal(pluginId, plugin.Id);
+            var capability = Assert.Single(plugin.Capabilities);
+            var capabilityType = capability.GetType();
+            Assert.Same(capability, container.Resolve(capabilityType));
+            Assert.Same(desktop ? dialogs : DiscoveredPluginFactory.HeadlessDialogService,
+                capabilityType.GetProperty("Dialogs")!.GetValue(capability));
+            return Assert.IsAssignableFrom<IOAuthService>(capabilityType.GetProperty("OAuth")!.GetValue(capability));
+        }
+        finally
+        {
+            foreach (var context in assemblies.LoadedContexts)
+            {
+                context.Unload();
+            }
+        }
+    }
+
+    private sealed class TestDialogApi : IHostDialogService
+    {
+        public Task<QuestionResult> ShowAsync(string title, int width, int height,
+            Func<Action<QuestionResult>, object> createContent) => Task.FromResult(QuestionResult.Cancel);
+    }
+
     [Fact]
-    public async Task DiscoveredPlugin_ReceivesHostOAuthService()
+    public async Task LegacyCallback_ReceivesHostOAuthService()
     {
         using var http = new HttpClient(new TokenEndpoint());
         var oauth = new OAuthService(http, new MemoryStore(), new Browser(), TimeProvider.System);
         using var container = new Container();
-        var capability = new OAuthCapability();
+        var capability = new LegacyOAuthCapability();
         var plugin = new DiscoveredPlugin
         {
             Id = "test.oauth",
@@ -480,7 +558,7 @@ public sealed class OAuthTests
         Assert.Empty(await oauth.ForPlugin("other.plugin").GetAccountsAsync(Provider()));
     }
 
-    private sealed class OAuthCapability : IOAuthClient
+    private sealed class LegacyOAuthCapability : IOAuthClient
     {
         public IOAuthService? Service { get; private set; }
         public void InitializeOAuth(IOAuthService service) => Service = service;

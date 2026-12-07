@@ -11,6 +11,7 @@ using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Services;
+using SkyCD.SDK.OAuth;
 using SkyCD.SDK.Lifecycle;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
@@ -26,10 +27,11 @@ public sealed class DiscoveredPluginFactory
 
     private static readonly ConstructorService[] ConstructorServices =
     [
-        new(typeof(IHostDialogService), 8, factory => factory.resolveDialogService()),
-        new(typeof(IPluginIconResolver), 4, factory => factory.resolveIconResolver()),
-        new(typeof(IHttpClient), 2, factory => factory.httpClient.Value),
-        new(typeof(INetworkAvailability), 1, factory => factory.networkAvailability)
+        new(typeof(IHostDialogService), 8, (factory, _) => factory.resolveDialogService),
+        new(typeof(IPluginIconResolver), 4, (factory, _) => factory.resolveIconResolver),
+        new(typeof(IHttpClient), 2, (factory, _) => () => factory.httpClient.Value),
+        new(typeof(INetworkAvailability), 1, (factory, _) => () => factory.networkAvailability),
+        new(typeof(IOAuthService), 0, (factory, id) => BindPluginService(factory.resolveOAuthService, id))
     ];
 
     internal static bool SupportsMetadataConstructor(ConstructorInfo constructor) =>
@@ -38,21 +40,36 @@ public sealed class DiscoveredPluginFactory
             service.Contract.Assembly.GetName().Name == parameter.ParameterType.Assembly.GetName().Name));
 
     private sealed record ConstructorService(Type Contract, int Priority,
-        Func<DiscoveredPluginFactory, object> Resolve);
+        Func<DiscoveredPluginFactory, string, Func<object>?> Bind);
+
+    private static Func<object>? BindPluginService<TService>(Func<string, TService>? resolve, string pluginId)
+        where TService : class
+    {
+        if (resolve is null)
+        {
+            return null;
+        }
+
+        var service = new Lazy<TService>(() => resolve(pluginId));
+        return () => service.Value;
+    }
 
     private readonly Func<IPluginIconResolver> resolveIconResolver;
     private readonly Func<IHostDialogService> resolveDialogService;
     private readonly Lazy<IHttpClient> httpClient;
     private readonly INetworkAvailability networkAvailability;
+    private readonly Func<string, IOAuthService>? resolveOAuthService;
 
     public DiscoveredPluginFactory(
         Func<IPluginIconResolver>? resolveIconResolver = null,
         Func<IHostDialogService>? resolveDialogService = null,
         Version? hostVersion = null,
-        INetworkAvailability? networkAvailability = null)
+        INetworkAvailability? networkAvailability = null,
+        Func<string, IOAuthService>? resolveOAuthService = null)
     {
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDialogService = resolveDialogService ?? (() => HeadlessDialogService);
+        this.resolveOAuthService = resolveOAuthService;
         this.networkAvailability = networkAvailability ?? PlatformNetworkAvailability.Instance;
         httpClient = new Lazy<IHttpClient>(() => SharedHttpClient.Create(
             hostVersion ?? Assembly.GetEntryAssembly()?.GetName().Version
@@ -66,7 +83,7 @@ public sealed class DiscoveredPluginFactory
                        ?? throw new PluginAssemblyIdentityException(assembly.FullName ??
                                                                     assembly.GetName().Name ?? "unknown");
 
-        var capabilities = DiscoverCapabilitiesFromAssembly(assembly);
+        var capabilities = DiscoverCapabilitiesFromAssembly(assembly, metadata.Id);
         if (capabilities.Count == 0)
         {
             throw new PluginAssemblyCapabilitiesMissingException(assembly.FullName ??
@@ -199,7 +216,7 @@ public sealed class DiscoveredPluginFactory
         return string.IsNullOrWhiteSpace(candidate) ? null : candidate.ToLowerInvariant();
     }
 
-    private IReadOnlyList<IPluginCapability> DiscoverCapabilitiesFromAssembly(Assembly assembly)
+    private IReadOnlyList<IPluginCapability> DiscoverCapabilitiesFromAssembly(Assembly assembly, string pluginId)
     {
         Type[] types;
         try
@@ -212,7 +229,14 @@ public sealed class DiscoveredPluginFactory
                 exception);
         }
 
-        var services = ConstructorServices.ToDictionary(service => service.Contract);
+        var services = new Dictionary<Type, (int Priority, Func<object> Resolve)>();
+        foreach (var service in ConstructorServices)
+        {
+            if (service.Bind(this, pluginId) is { } resolve)
+            {
+                services.Add(service.Contract, (service.Priority, resolve));
+            }
+        }
         return types
             .Where(type => !type.IsAbstract && typeof(IPluginCapability).IsAssignableFrom(type))
             .OrderBy(type => type.FullName, StringComparer.Ordinal)
@@ -228,7 +252,7 @@ public sealed class DiscoveredPluginFactory
                         .FirstOrDefault();
 
                     return candidate.Constructor?.Invoke(candidate.Parameters
-                        .Select(parameter => services[parameter.ParameterType].Resolve(this)).ToArray()) as IPluginCapability;
+                        .Select(parameter => services[parameter.ParameterType].Resolve()).ToArray()) as IPluginCapability;
                 }
                 catch
                 {
