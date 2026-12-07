@@ -95,6 +95,9 @@ common:
   browse: "Naršyti..."
   save: "Įrašyti"
 window:
+  add_to_list:
+    account_sign_in:
+      offline_hint: "MAGIX prisijungimas nepasiekiamas be tinklo ryšio."
   general:
     adding: "Pridedama"
     finished: "Baigta"

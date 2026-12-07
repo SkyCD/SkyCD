@@ -219,6 +219,7 @@ public partial class MainWindow : Window
         {
             subscribedViewModel.AddToListRequested += OnAddToListRequested;
             subscribedViewModel.InternetSourceRefreshRequested += OnInternetSourceRefreshRequested;
+            subscribedViewModel.SetInternetSourceNetworkOnline(NetworkAvailability.Current.IsOnline);
             subscribedViewModel.NewCatalogRequested += OnNewCatalogRequested;
             subscribedViewModel.OpenCatalogRequested += OnOpenCatalogRequested;
             subscribedViewModel.SaveCatalogAsRequested += OnSaveCatalogAsRequested;
@@ -444,6 +445,7 @@ public partial class MainWindow : Window
     private void RefreshNetworkStatusIndicator()
     {
         MainStatusBar.IsNetworkOnline = NetworkAvailability.Current.IsOnline;
+        subscribedViewModel?.SetInternetSourceNetworkOnline(MainStatusBar.IsNetworkOnline);
         MainStatusBar.NetworkStatusDescription = LocalizationService.Current.Get(
             MainStatusBar.IsNetworkOnline ? TextKeys.NetworkOnline : TextKeys.NetworkOffline);
     }

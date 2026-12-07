@@ -114,6 +114,39 @@ public sealed class InternetSourceRefreshTests
     }
 
     [Fact]
+    public void MagixManualRefreshFollowsConnectivityWhileCatalogContentsRemainVisible()
+    {
+        var account = new CatalogDocument
+        {
+            Id = "magix-account",
+            Name = "MAGIX",
+            Type = CatalogDocumentType.Folder,
+            Properties = new PropertiesCollection
+            {
+                [CatalogAccountReader.ProviderKey] = "magix",
+                [CatalogAccountReader.KeyKey] = "saved-account"
+            }
+        };
+        var product = new CatalogDocument { Id = "product", Name = "Saved product", ParentId = account.Id, Type = CatalogDocumentType.File };
+        var remote = MakeRemoteRoot();
+        using var catalog = MainWindowViewModel.CreateForInMemoryCatalog([account, product, remote]);
+        var command = catalog.RefreshInternetSourceCommand;
+        var availabilityChanges = 0;
+        command.CanExecuteChanged += (_, _) => availabilityChanges++;
+
+        Assert.True(command.CanExecute(account.Id));
+
+        catalog.SetInternetSourceNetworkOnline(false);
+        Assert.False(command.CanExecute(account.Id));
+        Assert.True(command.CanExecute(remote.Id));
+        Assert.Contains(catalog.GetAllCatalogEntries(), entry => entry.Id == product.Id);
+
+        catalog.SetInternetSourceNetworkOnline(true);
+        Assert.True(command.CanExecute(account.Id));
+        Assert.Equal(2, availabilityChanges);
+    }
+
+    [Fact]
     public void AddDestinationRejectsSourceRootsAndTheirNestedFolders()
     {
         var source = MakeRemoteRoot();

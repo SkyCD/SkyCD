@@ -17,8 +17,13 @@ public sealed class MagixAccountSession : IAccountSession
 
     private readonly IPluginIconResolver iconResolver;
 
-    public MagixAccountSession(IPluginIconResolver iconResolver) =>
+    private readonly INetworkAvailability networkAvailability;
+
+    public MagixAccountSession(IPluginIconResolver iconResolver, INetworkAvailability networkAvailability)
+    {
         this.iconResolver = iconResolver ?? throw new ArgumentNullException(nameof(iconResolver));
+        this.networkAvailability = networkAvailability ?? throw new ArgumentNullException(nameof(networkAvailability));
+    }
 
     public object Icon => iconResolver.ResolvePluginIcon<MagixAccountSession>();
 
@@ -27,6 +32,11 @@ public sealed class MagixAccountSession : IAccountSession
         await Gate.WaitAsync(cancellationToken);
         try
         {
+            if (!networkAvailability.IsOnline)
+            {
+                return SignInFailure("MAGIX sign-in is unavailable while offline.");
+            }
+
             MagixServiceCenter.ConnectedAccount? connection;
             try
             {
@@ -110,6 +120,7 @@ public sealed class MagixAccountSession : IAccountSession
         await Gate.WaitAsync(cancellationToken);
         try
         {
+            EnsureRefreshAvailable();
             if (await Snapshot.Value.ReadAsync(cancellationToken) is not { BrowserState: { } state } snapshot)
             {
                 return;
@@ -163,9 +174,11 @@ public sealed class MagixAccountSession : IAccountSession
         }
     }
 
-    public static async Task<MagixFolderRefresh?> RefreshFolderAsync(string accountId, string encryptedConnection,
+    public async Task<MagixFolderRefresh?> RefreshFolderAsync(string accountId, string encryptedConnection,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        EnsureRefreshAvailable();
         var plaintext = OAuthDataProtectorFactory.Create().Unprotect(Convert.FromBase64String(encryptedConnection),
             FolderPurpose(accountId));
         string state;
@@ -187,6 +200,14 @@ public sealed class MagixAccountSession : IAccountSession
         var snapshot = new MagixSnapshot(accountId, string.Empty, renewedState, DateTimeOffset.UtcNow, names);
         return new MagixFolderRefresh(BuildStatus(snapshot), ProtectFolderState(accountId, renewedState),
             BuildCatalogProducts(products));
+    }
+
+    private void EnsureRefreshAvailable()
+    {
+        if (!networkAvailability.IsOnline)
+        {
+            throw new MagixOfflineException();
+        }
     }
 
     private static string ProtectFolderState(string accountId, string state)

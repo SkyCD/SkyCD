@@ -199,13 +199,13 @@ public sealed class InternetSourceRefreshService(
         if (account.ProviderId == "magix" &&
             InternetSourceRefreshSettings.TryReadEncryptedConnection(folder.Properties, out var savedConnection))
         {
-            if (savedConnection is not string { Length: > 0 } ciphertext ||
-                !pluginManager.GetCapabilities<IAccountSession>().OfType<MagixAccountSession>().Any())
+            var magixSession = pluginManager.GetCapabilities<IAccountSession>().OfType<MagixAccountSession>().FirstOrDefault();
+            if (savedConnection is not string { Length: > 0 } ciphertext || magixSession is null)
             {
                 return null;
             }
 
-            var refreshed = await MagixAccountSession.RefreshFolderAsync(account.AccountKey, ciphertext, cancellationToken);
+            var refreshed = await magixSession.RefreshFolderAsync(account.AccountKey, ciphertext, cancellationToken);
             return refreshed is null ? null : MagixCatalogEntries.BuildWithConnection(
                 AccountCatalogBuilder.BuildPlan(refreshed.Status), folder.ParentId, pluginManager, NetworkTraversal(),
                 refreshed.Products, refreshed.EncryptedConnection);

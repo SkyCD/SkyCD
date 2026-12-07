@@ -50,6 +50,7 @@ public partial class AccountConnectorItemViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowConnect))]
     [NotifyPropertyChangedFor(nameof(ConnectionStateText))]
+    [NotifyPropertyChangedFor(nameof(ShowOfflineSignInHint))]
     [NotifyPropertyChangedFor(nameof(IsManaging))]
     private bool isConnecting;
 
@@ -61,7 +62,15 @@ public partial class AccountConnectorItemViewModel : ObservableObject
 
     private bool RequiresFolderSignIn => ProviderId == "magix" && !AllowSignOut;
 
-    public bool CanConnect => (!IsConnected || RequiresFolderSignIn) && !IsBusy;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowOfflineSignInHint))]
+    [NotifyCanExecuteChangedFor(nameof(ConnectCommand))]
+    private bool isNetworkOnline = true;
+
+    public bool ShowOfflineSignInHint => IsMagixConnector && !IsNetworkOnline && ShowConnect;
+
+    public bool CanConnect => (!IsConnected || RequiresFolderSignIn) && !IsBusy &&
+                              (!IsMagixConnector || IsNetworkOnline);
 
     /// <summary>Sync and sign-out need a signed-in account.</summary>
     public bool CanManage => IsConnected && !IsBusy;
@@ -71,6 +80,7 @@ public partial class AccountConnectorItemViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowConnect))]
     [NotifyPropertyChangedFor(nameof(ShowSignOut))]
+    [NotifyPropertyChangedFor(nameof(ShowOfflineSignInHint))]
     [NotifyPropertyChangedFor(nameof(ConnectionStateText))]
     [NotifyCanExecuteChangedFor(nameof(ConnectCommand))]
     [NotifyCanExecuteChangedFor(nameof(SignOutCommand))]
@@ -203,6 +213,8 @@ public partial class AccountConnectorItemViewModel : ObservableObject
         Status = status;
         ProviderId = status.ProviderId;
         OnPropertyChanged(nameof(IsMagixConnector));
+        OnPropertyChanged(nameof(ShowOfflineSignInHint));
+        ConnectCommand.NotifyCanExecuteChanged();
         ProviderName = string.IsNullOrWhiteSpace(status.DisplayName)
             ? LocalizationService.Current.Get(UiKeys.AccountUnknownProvider)
             : status.DisplayName;
@@ -238,6 +250,7 @@ public partial class AccountConnectorItemViewModel : ObservableObject
     partial void OnIsConnectedChanged(bool value)
     {
         OnPropertyChanged(nameof(ShowConnect));
+        OnPropertyChanged(nameof(ShowOfflineSignInHint));
         OnPropertyChanged(nameof(ShowSignOut));
         OnPropertyChanged(nameof(ShowSync));
         OnPropertyChanged(nameof(ShowStatusDetails));

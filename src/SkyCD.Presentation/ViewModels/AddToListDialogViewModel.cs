@@ -608,6 +608,17 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         }
     }
 
+    private bool isAccountNetworkOnline = true;
+
+    public void SetAccountNetworkOnline(bool isOnline)
+    {
+        isAccountNetworkOnline = isOnline;
+        foreach (var connector in AvailableAccountConnectors)
+        {
+            connector.IsNetworkOnline = isOnline;
+        }
+    }
+
     /// <summary>Refreshes the inline account connectors (all discovered sessions).</summary>
     public async Task RefreshAvailableConnectorsAsync(CancellationToken cancellationToken = default)
     {
@@ -620,7 +631,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         foreach (var session in accountSessions)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var item = new AccountConnectorItemViewModel(session);
+            var item = new AccountConnectorItemViewModel(session) { IsNetworkOnline = isAccountNetworkOnline };
             item.StatusChanged += OnConnectorStatusChanged;
             AvailableAccountConnectors.Add(item);
             await item.RefreshAsync(cancellationToken);
