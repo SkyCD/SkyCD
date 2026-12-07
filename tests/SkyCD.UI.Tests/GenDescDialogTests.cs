@@ -46,9 +46,9 @@ public sealed class GenDescDialogTests
             owner.Show();
 
             var (width, height) = viewName == "NfoSaveDialogView" ? (520, 240) : (640, 520);
-            var showing = api.ShowAsync(new HostWindowRequest("GenDesc", width, height, complete =>
+            var showing = api.ShowAsync("GenDesc", width, height, complete =>
                 content = Assert.IsAssignableFrom<Control>(
-                    Activator.CreateInstance(viewType, (Action)(() => complete(QuestionResult.Cancel))))));
+                    Activator.CreateInstance(viewType, (Action)(() => complete(QuestionResult.Cancel)))));
             Dispatcher.UIThread.RunJobs();
             if (showing.IsCompleted)
             {
@@ -100,11 +100,11 @@ public sealed class GenDescDialogTests
         {
             var button = new Button();
             var service = new AvaloniaHostDialogService(() => owner);
-            var showing = service.ShowAsync(new HostWindowRequest("Dialog", 100, 100, complete =>
+            var showing = service.ShowAsync("Dialog", 100, 100, complete =>
             {
                 button.Click += (_, _) => complete(QuestionResult.Save);
                 return button;
-            }));
+            });
 
             Dispatcher.UIThread.RunJobs();
             var dialog = Assert.IsType<Window>(TopLevel.GetTopLevel(button));

@@ -135,15 +135,15 @@ public sealed class GenDescPlugin(IHostDialogService dialogService) :
         var viewModel = new NfoSaveDialogViewModel(title, suggestedName, result.Text,
             path => NotifyAsync(context, GenDescKeys.Text.Format(GenDescKeys.NfoSaved, path),
                 cancellationToken));
-        await dialogs.ShowAsync(new HostWindowRequest(title, 520, 240,
-            close => new NfoSaveDialogView(viewModel, () => close(QuestionResult.Cancel))));
+        await dialogs.ShowAsync(title, 520, 240,
+            close => new NfoSaveDialogView(viewModel, () => close(QuestionResult.Cancel)));
     }
 
     private async Task ShowDescriptionAsync(DescriptionEntryFacts entry, GenDescResult result)
     {
         var title = GenDescKeys.Text.Get(GenDescKeys.DescriptionTitle) + " - " + entry.FileName;
-        await dialogs.ShowAsync(new HostWindowRequest(title, 640, 520,
-            close => new DescriptionDialogView(title, result.Text, () => close(QuestionResult.Cancel))));
+        await dialogs.ShowAsync(title, 640, 520,
+            close => new DescriptionDialogView(title, result.Text, () => close(QuestionResult.Cancel)));
     }
 
     private static Task NotifyAsync(MenuCommandContext context, string message, CancellationToken cancellationToken) =>

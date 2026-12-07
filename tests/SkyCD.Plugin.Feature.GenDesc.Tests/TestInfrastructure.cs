@@ -95,11 +95,12 @@ internal sealed class RecordingFilePicker : IGenDescFilePicker
 
 internal sealed class RecordingDialogApi : IHostDialogService
 {
-    public List<HostWindowRequest> Requests { get; } = [];
+    public List<(string Title, int Width, int Height)> Requests { get; } = [];
 
-    public Task<QuestionResult> ShowAsync(HostWindowRequest request)
+    public Task<QuestionResult> ShowAsync(string title, int width, int height,
+            Func<Action<QuestionResult>, object> createContent)
     {
-        Requests.Add(request);
+        Requests.Add((title, width, height));
         return Task.FromResult(QuestionResult.Cancel);
     }
 }

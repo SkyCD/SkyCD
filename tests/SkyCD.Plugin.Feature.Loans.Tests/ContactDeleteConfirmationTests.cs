@@ -155,6 +155,8 @@ public sealed class ContactDeleteConfirmationTests
             return Task.FromResult(answer);
         }
 
-        public Task<QuestionResult> ShowAsync(HostWindowRequest request) => Task.FromResult(QuestionResult.Cancel);
+        public Task<QuestionResult> ShowAsync(string title, int width, int height,
+            Func<Action<QuestionResult>, object> createContent) =>
+            Task.FromResult(QuestionResult.Cancel);
     }
 }

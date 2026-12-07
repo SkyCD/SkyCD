@@ -307,7 +307,7 @@ verifies the ICO and its sizes.
   or public constructors taking a single `IHostDialogService` parameter. Use the constructor to receive
   the service for showing host-managed modal windows and confirmation prompts. In headless hosts, the
   service declines to open windows and returns Cancel for confirmation requests.
-- For custom modal content, use the close callback provided to `HostWindowRequest.CreateContent`.
+- For custom modal content, use the close callback passed to the `createContent` argument of `ShowAsync`.
   Pass the selected `QuestionResult` to close the modal and return it from `ShowAsync`.
   Window dismissal and unavailable hosts return `QuestionResult.Cancel`.
 - Identity and version constraints come from assembly metadata; no manifest is required.

@@ -578,7 +578,9 @@ public sealed class LocationsPluginTests
             return Task.FromResult(answer);
         }
 
-        public Task<QuestionResult> ShowAsync(HostWindowRequest request) => Task.FromResult(QuestionResult.Cancel);
+        public Task<QuestionResult> ShowAsync(string title, int width, int height,
+            Func<Action<QuestionResult>, object> createContent) =>
+            Task.FromResult(QuestionResult.Cancel);
     }
 
     private sealed class Stack : IDisposable
