@@ -14,6 +14,7 @@ using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Services;
 using SkyCD.SDK.OAuth;
 using SkyCD.SDK.Lifecycle;
+using SkyCD.SDK.Localization;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Exceptions;
@@ -32,8 +33,11 @@ public sealed class DiscoveredPluginFactory
         new(typeof(IPluginIconResolver), (factory, _) => factory.resolveIconResolver),
         new(typeof(IHttpClient), (factory, _) => () => factory.httpClient.Value),
         new(typeof(INetworkAvailability), (factory, _) => () => factory.networkAvailability),
-        new(typeof(IOAuthService), (factory, id) => BindPluginService(factory.resolveOAuthService, id)),
-        new(typeof(IPluginSettingsStorage), (factory, id) => BindPluginService(factory.resolveSettingsStorage, id))
+        new(typeof(IOAuthService), (factory, id) => BindPluginService(factory.resolveOAuthService, id.Id)),
+        new(typeof(IPluginSettingsStorage), (factory, id) => BindPluginService(factory.resolveSettingsStorage, id.Id)),
+        new(typeof(ITranslationProvider), (factory, plugin) =>
+            BindPluginService(factory.ResolveTranslations,
+                TranslationNamespace.FromAssemblyName(plugin.AssemblyName, plugin.Id)))
     ];
 
     internal static bool SupportsMetadataConstructor(Type capabilityType) =>
@@ -47,8 +51,10 @@ public sealed class DiscoveredPluginFactory
             ? constructor
             : null;
 
+    private sealed record PluginIdentity(string Id, string? AssemblyName);
+
     private sealed record ConstructorService(Type Contract,
-        Func<DiscoveredPluginFactory, string, Func<object>?> Bind);
+        Func<DiscoveredPluginFactory, PluginIdentity, Func<object>?> Bind);
 
     private static Func<object>? BindPluginService<TService>(Func<string, TService>? resolve, string pluginId)
         where TService : class
@@ -68,6 +74,7 @@ public sealed class DiscoveredPluginFactory
     private readonly INetworkAvailability networkAvailability;
     private readonly Func<string, IOAuthService>? resolveOAuthService;
     private readonly Func<string, IPluginSettingsStorage>? resolveSettingsStorage;
+    private readonly PluginTranslationResolver? resolveTranslations;
 
     public DiscoveredPluginFactory(
         Func<IPluginIconResolver>? resolveIconResolver = null,
@@ -76,18 +83,23 @@ public sealed class DiscoveredPluginFactory
         INetworkAvailability? networkAvailability = null,
         Func<string, IOAuthService>? resolveOAuthService = null,
         Func<IHttpClient>? resolveHttpClient = null,
-        Func<string, IPluginSettingsStorage>? resolveSettingsStorage = null)
+        Func<string, IPluginSettingsStorage>? resolveSettingsStorage = null,
+        PluginTranslationResolver? resolveTranslations = null)
     {
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDialogService = resolveDialogService ?? (() => HeadlessDialogService);
         this.resolveOAuthService = resolveOAuthService;
         this.resolveSettingsStorage = resolveSettingsStorage;
+        this.resolveTranslations = resolveTranslations;
         this.networkAvailability = networkAvailability ?? PlatformNetworkAvailability.Instance;
         httpClient = new Lazy<IHttpClient>(resolveHttpClient ?? (() => SharedHttpClient.Create(
             hostVersion ?? Assembly.GetEntryAssembly()?.GetName().Version
             ?? throw new InvalidOperationException("The host assembly version is unavailable."),
             this.networkAvailability)));
     }
+
+    private ITranslationProvider ResolveTranslations(string namespaceName) =>
+        resolveTranslations?.Invoke(namespaceName) ?? HeadlessTranslations.Instance;
 
     public DiscoveredPlugin BuildFromAssembly(Assembly assembly)
     {
@@ -242,9 +254,10 @@ public sealed class DiscoveredPluginFactory
         }
 
         var services = new Dictionary<Type, Func<object>>();
+        var identity = new PluginIdentity(pluginId, assembly.GetName().Name);
         foreach (var service in ConstructorServices)
         {
-            if (service.Bind(this, pluginId) is { } resolve)
+            if (service.Bind(this, identity) is { } resolve)
             {
                 services.Add(service.Contract, resolve);
             }
@@ -270,6 +283,14 @@ public sealed class DiscoveredPluginFactory
             .Where(static capability => IsInspectable(capability))
             .DistinctBy(static capability => capability.GetType())
             .ToList();
+    }
+
+    private sealed class HeadlessTranslations : ITranslationProvider
+    {
+        public static ITranslationProvider Instance { get; } = new HeadlessTranslations();
+
+        public IReadOnlyDictionary<string, string> GetTranslations() =>
+            System.Collections.ObjectModel.ReadOnlyDictionary<string, string>.Empty;
     }
 
     private sealed class PlatformNetworkAvailability : INetworkAvailability

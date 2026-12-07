@@ -10,6 +10,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Loading;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.TestSupport;
@@ -28,10 +29,9 @@ public sealed class GenDescOptionsTests
         try
         {
             var assembly = context.LoadEntry(Path.Combine(directory, "SkyCD.Plugin.Feature.GenDesc.dll"));
-            var configurationType = assembly.GetType(
-                "SkyCD.Plugin.Feature.GenDesc.Configuration.GenDescConfigurationPlugin", throwOnError: true)!;
-            var capability = Assert.IsAssignableFrom<IPluginConfigurationCapability>(Activator.CreateInstance(configurationType));
-            configurationType.GetProperty("TemplateDirectory", BindingFlags.Instance | BindingFlags.NonPublic)!
+            var plugin = new DiscoveredPluginFactory().BuildFromAssembly(assembly);
+            var capability = Assert.Single(plugin.Capabilities.OfType<IPluginConfigurationCapability>());
+            capability.GetType().GetProperty("TemplateDirectory", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .SetValue(capability, workspace.Root);
             using var page = await capability.CreatePageAsync(new PluginConfigurationRequest
             {
@@ -88,10 +88,9 @@ public sealed class GenDescOptionsTests
         try
         {
             var assembly = context.LoadEntry(Path.Combine(directory, "SkyCD.Plugin.Feature.GenDesc.dll"));
-            var configurationType = assembly.GetType(
-                "SkyCD.Plugin.Feature.GenDesc.Configuration.GenDescConfigurationPlugin", throwOnError: true)!;
-            var capability = Assert.IsAssignableFrom<IPluginConfigurationCapability>(Activator.CreateInstance(configurationType));
-            configurationType.GetProperty("TemplateDirectory", BindingFlags.Instance | BindingFlags.NonPublic)!
+            var plugin = new DiscoveredPluginFactory().BuildFromAssembly(assembly);
+            var capability = Assert.Single(plugin.Capabilities.OfType<IPluginConfigurationCapability>());
+            capability.GetType().GetProperty("TemplateDirectory", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .SetValue(capability, workspace.Root);
             using var page = await capability.CreatePageAsync(new PluginConfigurationRequest { ConfigurationId = configurationId });
             var view = Assert.IsAssignableFrom<UserControl>(page.Content);

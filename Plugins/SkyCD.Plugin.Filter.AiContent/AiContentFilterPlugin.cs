@@ -22,13 +22,15 @@ namespace SkyCD.Plugin.Filter.AiContent;
 /// lives on its own page under the Scan exclusions group. An empty prompt or any backend
 /// failure fails open so files are never lost to the filter.
 /// </summary>
-public sealed class AiContentFilterPlugin : IAiContentFilterCapability,
+public sealed class AiContentFilterPlugin(ITranslationProvider? translations = null) : IAiContentFilterCapability,
     IAiTextGenerationConsumer,
     IPluginSettingsConsumer,
     IPluginConfigurationCapability,
     ILocalizationPluginCapability,
     ITranslationRegistryConsumer
 {
+    private readonly ITranslationProvider text = translations ?? new ScopedTranslationProvider(AiContentFilterKeys.Text);
+
     internal const string ConfigurationId = "aicontent-filter";
 
     private readonly object gate = new();
@@ -59,7 +61,7 @@ public sealed class AiContentFilterPlugin : IAiContentFilterCapability,
     public IReadOnlyList<PluginConfigurationDescriptor> Configurations =>
     [
         new(ConfigurationId,
-            AiContentFilterKeys.Text.Get(AiContentFilterKeys.PageTitle),
+            text.Get(AiContentFilterKeys.PageTitle),
             LocalizationService.Current.Get(UiKeys.ScanExclusions),
             10)
     ];
@@ -127,12 +129,12 @@ public sealed class AiContentFilterPlugin : IAiContentFilterCapability,
 
         if (!AiContentFilterEvaluator.IsPromptActive(prompt))
         {
-            return AiContentFilterResult.Included(AiContentFilterKeys.Text.Get(AiContentFilterKeys.EmptyPrompt));
+            return AiContentFilterResult.Included(text.Get(AiContentFilterKeys.EmptyPrompt));
         }
 
         if (api is null)
         {
-            return AiContentFilterResult.Included(AiContentFilterKeys.Text.Get(AiContentFilterKeys.BackendUnavailable));
+            return AiContentFilterResult.Included(text.Get(AiContentFilterKeys.BackendUnavailable));
         }
 
         IReadOnlyList<AiTextTarget> targets;
@@ -147,7 +149,7 @@ public sealed class AiContentFilterPlugin : IAiContentFilterCapability,
 
         if (targets.Count == 0)
         {
-            return AiContentFilterResult.Included(AiContentFilterKeys.Text.Get(AiContentFilterKeys.BackendUnavailable));
+            return AiContentFilterResult.Included(text.Get(AiContentFilterKeys.BackendUnavailable));
         }
 
         var target = targets.FirstOrDefault(candidate =>
@@ -177,11 +179,11 @@ public sealed class AiContentFilterPlugin : IAiContentFilterCapability,
 
         if (!AiContentFilterEvaluator.TryParseVerdict(response, out var exclude))
         {
-            return AiContentFilterResult.Included(AiContentFilterKeys.Text.Get(AiContentFilterKeys.UnrecognizedVerdict));
+            return AiContentFilterResult.Included(text.Get(AiContentFilterKeys.UnrecognizedVerdict));
         }
 
         return exclude
-            ? AiContentFilterResult.Excluded(AiContentFilterKeys.Text.Get(AiContentFilterKeys.ExcludedReason))
+            ? AiContentFilterResult.Excluded(text.Get(AiContentFilterKeys.ExcludedReason))
             : AiContentFilterResult.Included();
     }
 
@@ -205,7 +207,7 @@ public sealed class AiContentFilterPlugin : IAiContentFilterCapability,
     }
 
     private string FormatEvaluationFailed(Exception exception) =>
-        AiContentFilterKeys.Text.Format(
+        text.Format(
             AiContentFilterKeys.EvaluationFailed,
             exception is AiContentFilterException or AiContentFilterUnavailableException
                 ? exception.Message

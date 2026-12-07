@@ -24,10 +24,12 @@ namespace SkyCD.Plugin.Feature.GenDesc;
 /// enabled only for one selected local file; facts come from the host's catalog entry and metadata cache. The
 /// template editors live in the Options dialog as two pages, one per output kind.
 /// </summary>
-public sealed class GenDescPlugin(IHostDialogService dialogService) :
+public sealed class GenDescPlugin(IHostDialogService dialogService, ITranslationProvider? translations = null) :
     IMenuPluginCapability, IDescriptionEntryFactsConsumer,
     ILocalizationPluginCapability, ITranslationConsumer, ITranslationRegistryConsumer
 {
+    private readonly ITranslationProvider text = translations ?? new ScopedTranslationProvider(GenDescKeys.Text);
+
     private readonly IHostDialogService dialogs =
         dialogService ?? throw new ArgumentNullException(nameof(dialogService));
 
@@ -53,8 +55,8 @@ public sealed class GenDescPlugin(IHostDialogService dialogService) :
     /// <inheritdoc />
     public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
     [
-        new(NfoCommandId, GenDescKeys.Text.Get(GenDescKeys.GenerateNfo), FileMenuLocation, 10, true),
-        new(DescriptionCommandId, GenDescKeys.Text.Get(GenDescKeys.GenerateDescription),
+        new(NfoCommandId, text.Get(GenDescKeys.GenerateNfo), FileMenuLocation, 10, true),
+        new(DescriptionCommandId, text.Get(GenDescKeys.GenerateDescription),
             FileMenuLocation, 20, true)
     ];
 
@@ -76,20 +78,20 @@ public sealed class GenDescPlugin(IHostDialogService dialogService) :
             : null;
         if (entryId is null)
         {
-            await NotifyAsync(context, GenDescKeys.Text.Get(GenDescKeys.NoSelection), cancellationToken);
+            await NotifyAsync(context, text.Get(GenDescKeys.NoSelection), cancellationToken);
             return;
         }
 
         if (entryFacts is null)
         {
-            await NotifyAsync(context, GenDescKeys.Text.Get(GenDescKeys.HostUnavailable), cancellationToken);
+            await NotifyAsync(context, text.Get(GenDescKeys.HostUnavailable), cancellationToken);
             return;
         }
 
         var entry = await entryFacts.GetEntryFactsAsync(entryId, cancellationToken);
         if (entry is null)
         {
-            await NotifyAsync(context, GenDescKeys.Text.Get(GenDescKeys.FileUnavailable), cancellationToken);
+            await NotifyAsync(context, text.Get(GenDescKeys.FileUnavailable), cancellationToken);
             return;
         }
 
@@ -105,7 +107,7 @@ public sealed class GenDescPlugin(IHostDialogService dialogService) :
         catch (Exception exception) when (exception is GenDescGenerationException or TemplateSyntaxException
                                               or IOException or UnauthorizedAccessException)
         {
-            await NotifyAsync(context, GenDescKeys.Text.Format(GenDescKeys.GenerationFailed,
+            await NotifyAsync(context, text.Format(GenDescKeys.GenerationFailed,
                 exception.Message), cancellationToken);
             return;
         }
@@ -130,10 +132,10 @@ public sealed class GenDescPlugin(IHostDialogService dialogService) :
     private async Task SaveNfoAsync(MenuCommandContext context, DescriptionEntryFacts entry, GenDescResult result,
         CancellationToken cancellationToken)
     {
-        var title = GenDescKeys.Text.Get(GenDescKeys.SaveNfoTitle) + " - " + entry.FileName;
+        var title = text.Get(GenDescKeys.SaveNfoTitle) + " - " + entry.FileName;
         var suggestedName = Path.GetFileNameWithoutExtension(entry.FileName) + ".nfo";
         var viewModel = new NfoSaveDialogViewModel(title, suggestedName, result.Text,
-            path => NotifyAsync(context, GenDescKeys.Text.Format(GenDescKeys.NfoSaved, path),
+            path => NotifyAsync(context, text.Format(GenDescKeys.NfoSaved, path),
                 cancellationToken));
         await dialogs.ShowAsync(title, 520, 240,
             close => new NfoSaveDialogView(viewModel, () => close(QuestionResult.Cancel)));
@@ -141,7 +143,7 @@ public sealed class GenDescPlugin(IHostDialogService dialogService) :
 
     private async Task ShowDescriptionAsync(DescriptionEntryFacts entry, GenDescResult result)
     {
-        var title = GenDescKeys.Text.Get(GenDescKeys.DescriptionTitle) + " - " + entry.FileName;
+        var title = text.Get(GenDescKeys.DescriptionTitle) + " - " + entry.FileName;
         await dialogs.ShowAsync(title, 640, 520,
             close => new DescriptionDialogView(title, result.Text, () => close(QuestionResult.Cancel)));
     }

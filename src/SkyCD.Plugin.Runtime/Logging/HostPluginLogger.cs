@@ -3,7 +3,7 @@ using SkyCD.SDK.Capabilities.Logging;
 
 namespace SkyCD.Plugin.Runtime.Logging;
 
-internal sealed class HostPluginLogger(ILogger logger) : IPluginLogger
+internal sealed class HostPluginLogger(Microsoft.Extensions.Logging.ILogger logger) : IPluginLogger
 {
     public PluginLogLevel MinimumLevel
     {

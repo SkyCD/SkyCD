@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Runtime.Factories;
+using SkyCD.SDK.Localization;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Capabilities.Networking;
@@ -128,6 +129,7 @@ public sealed class DiscoveredPluginFactoryTests
     [InlineData(typeof(NetworkCapability), true)]
     [InlineData(typeof(DialogCapability), true)]
     [InlineData(typeof(IconCapability), true)]
+    [InlineData(typeof(TranslationCapability), true)]
     [InlineData(typeof(UnsupportedCapability), false)]
     [InlineData(typeof(MultipleSupportedConstructors), false)]
     [InlineData(typeof(MultiplePublicConstructors), false)]
@@ -154,6 +156,11 @@ public sealed class DiscoveredPluginFactoryTests
     private sealed class NetworkOnlyCapability(INetworkAvailability network) : IPluginCapability
     {
         public INetworkAvailability Network { get; } = network;
+    }
+
+    private sealed class TranslationCapability(ITranslationProvider translations) : IPluginCapability
+    {
+        public ITranslationProvider Translations { get; } = translations;
     }
 
     private sealed class IconCapability(IPluginIconResolver icons) : IPluginCapability
