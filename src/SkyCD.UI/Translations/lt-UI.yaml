@@ -249,11 +249,7 @@ window:
     data_loss_field_legacy_normalized_path_collision: "Atveriant sujungiami elementai, kurių keliai tampa vienodi"
     data_loss_field_legacy_path_case_collision: "Atveriant sujungiami keliai, kurie skiriasi didžiosiomis ir mažosiomis raidėmis"
     data_loss_field_legacy_size_shaped_path: "Keliai pasikeičia, nes pavadinimai panašūs į senojo formato dydžio žymas"
-    data_loss_field_windows1252_names: "Įrašų pavadinimai, kuriuos pakeis „Windows-1252“ koduotė"
-    data_loss_field_legacy_network_kinds: "Tinklo įrašų tipai (nustatomi tik pagal kelius)"
-    data_loss_field_legacy_directory_sizes: "Išsaugoti aplankų dydžiai"
     data_loss_field_legacy_blank_ancestor: "Įrašai, kurių keliuose iš naujo atvėrus katalogą dings aplankas, pavadintas vien tarpais"
-    data_loss_field_legacy_path_names: "Įrašų pavadinimai, kuriuos pakeis senojo formato kelio sintaksė"
     data_loss_field_status: "Elementų būsenos"
     data_loss_field_contents_state: "Nuskaitymo būsena"
     data_loss_field_properties: "Pasirinktinės savybės"
@@ -645,6 +641,13 @@ window:
     issues_save_as_text: "Išsaugoti tekstu…"
     issues_saved: "Nuskaitymo problemos išsaugotos."
 message:
+  catalog_data_loss:
+    field:
+      windows_1252_names: "Įrašų pavadinimai, kuriuos pakeis „Windows-1252“ koduotė"
+      legacy_network_kinds: "Tinklo įrašų tipai (nustatomi tik pagal kelius)"
+      legacy_directory_sizes: "Išsaugoti aplankų dydžiai"
+      size_precision: "Dydžio tikslumas"
+      legacy_path_names: "Įrašų pavadinimai, kuriuos pakeis senojo formato kelio sintaksė"
   general:
     internet_file_drag_unavailable: "Šioje darbalaukio aplinkoje interneto šaltinių failų nuvilkti negalima."
     capture_name_required: "Įveskite fiksavimo aplanko pavadinimą."

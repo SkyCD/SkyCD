@@ -95,6 +95,7 @@ public static class CatalogDataLossText
             LegacyCatalogLossNames.Windows1252Names => localization.Get(UiKeys.DataLossFieldWindows1252Names),
             LegacyCatalogLossNames.NetworkKinds => localization.Get(UiKeys.DataLossFieldLegacyNetworkKinds),
             LegacyCatalogLossNames.DirectorySizes => localization.Get(UiKeys.DataLossFieldLegacyDirectorySizes),
+            LegacyCatalogLossNames.SizePrecision => localization.Get(UiKeys.DataLossFieldSizePrecision),
             LegacyPathLossNames.ReservedPathSyntax => localization.Get(UiKeys.DataLossFieldLegacyPathNames),
             FileFormatDataLossFields.Status => localization.Get(UiKeys.DataLossFieldStatus),
             FileFormatDataLossFields.ContentsState => localization.Get(UiKeys.DataLossFieldContentsState),

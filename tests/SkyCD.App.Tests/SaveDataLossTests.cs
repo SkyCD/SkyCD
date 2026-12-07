@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -275,6 +276,25 @@ public sealed class SaveDataLossTests
         Assert.Contains(lines, line => line.Contains("custom-property", StringComparison.Ordinal));
         Assert.Contains(lines, line => line.Contains("One, Two", StringComparison.Ordinal));
         Assert.All(lines, line => Assert.DoesNotContain('_', line));
+    }
+
+    [Fact]
+    public void LossLines_TranslateLegacySizePrecisionInLithuanian()
+    {
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        try
+        {
+            localization.SetCulture(CultureInfo.GetCultureInfo("lt"));
+            var lines = CatalogDataLossText.BuildLines(
+                [new(FileFormatDataLossCategories.Entries, "Size precision", 1)]);
+
+            Assert.Contains("Dydžio tikslumas", Assert.Single(lines), StringComparison.Ordinal);
+        }
+        finally
+        {
+            localization.SetCulture(previousCulture);
+        }
     }
 
     [Fact]
