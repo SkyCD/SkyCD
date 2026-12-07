@@ -71,8 +71,9 @@ public sealed class DiscoveredPluginFactoryTests
         Assert.Same(desktop ? dialogs : DiscoveredPluginFactory.HeadlessDialogService, capability.Dialogs);
         if (!desktop)
         {
-            Assert.Null(await capability.Dialogs.ShowAsync(new HostWindowRequest("Dialog", 100, 100,
-                _ => throw new InvalidOperationException("Headless discovery must not create dialog content."))));
+            Assert.Equal(QuestionResult.Cancel,
+                await capability.Dialogs.ShowAsync(new HostWindowRequest("Dialog", 100, 100,
+                    _ => throw new InvalidOperationException("Headless discovery must not create dialog content."))));
             Assert.Equal(QuestionResult.Cancel,
                 await capability.Dialogs.AskAsync(new QuestionRequest("Confirm", "Continue?", QuestionButtons.YesNo)));
         }
@@ -80,7 +81,7 @@ public sealed class DiscoveredPluginFactoryTests
 
     private sealed class TestDialogApi : IHostDialogService
     {
-        public Task<string?> ShowAsync(HostWindowRequest request) => Task.FromResult<string?>(null);
+        public Task<QuestionResult> ShowAsync(HostWindowRequest request) => Task.FromResult(QuestionResult.Cancel);
     }
 
     public sealed class DialogCapability(IHostDialogService dialogs) : IPluginCapability

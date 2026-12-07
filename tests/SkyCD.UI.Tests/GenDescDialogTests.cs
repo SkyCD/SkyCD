@@ -48,7 +48,7 @@ public sealed class GenDescDialogTests
             var (width, height) = viewName == "NfoSaveDialogView" ? (520, 240) : (640, 520);
             var showing = api.ShowAsync(new HostWindowRequest("GenDesc", width, height, complete =>
                 content = Assert.IsAssignableFrom<Control>(
-                    Activator.CreateInstance(viewType, (Action)(() => complete("close"))))));
+                    Activator.CreateInstance(viewType, (Action)(() => complete(QuestionResult.Cancel))))));
             Dispatcher.UIThread.RunJobs();
             if (showing.IsCompleted)
             {
@@ -79,7 +79,7 @@ public sealed class GenDescDialogTests
             var close = Assert.Single(buttons, button => button.IsCancel);
             close.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.False(dialog.IsVisible);
-            Assert.Equal("close", await showing);
+            Assert.Equal(QuestionResult.Cancel, await showing);
         }
         finally
         {
@@ -89,22 +89,35 @@ public sealed class GenDescDialogTests
         }
     }
 
-    [AvaloniaFact]
-    public async Task ClosingTheHostWindowWithoutAButtonReturnsNoResult()
+    [AvaloniaTheory]
+    [InlineData(true, QuestionResult.Save)]
+    [InlineData(false, QuestionResult.Cancel)]
+    public async Task ShowAsyncReturnsTheButtonResultOrCancelOnDismissal(bool pressButton, QuestionResult expected)
     {
         var owner = new Window();
         owner.Show();
         try
         {
-            var content = new TextBlock();
+            var button = new Button();
             var service = new AvaloniaHostDialogService(() => owner);
-            var showing = service.ShowAsync(new HostWindowRequest("Dialog", 100, 100, _ => content));
+            var showing = service.ShowAsync(new HostWindowRequest("Dialog", 100, 100, complete =>
+            {
+                button.Click += (_, _) => complete(QuestionResult.Save);
+                return button;
+            }));
 
             Dispatcher.UIThread.RunJobs();
-            var dialog = Assert.IsType<Window>(TopLevel.GetTopLevel(content));
-            dialog.Close();
+            var dialog = Assert.IsType<Window>(TopLevel.GetTopLevel(button));
+            if (pressButton)
+            {
+                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            }
+            else
+            {
+                dialog.Close();
+            }
 
-            Assert.Null(await showing);
+            Assert.Equal(expected, await showing);
         }
         finally
         {
