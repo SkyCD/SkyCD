@@ -41,7 +41,7 @@ public sealed class AniDbMetadataPlugin : IOnlineMetadataSourceCapability
     {
         if (TitleLookup.IsDetailUrl(request.Url, Hosts, GetDetailUrl)) return request.Url;
         if (!string.IsNullOrWhiteSpace(request.Query))
-            return $"https://anidb.net/search/?q={UrlHelpers.Encode(request.Query.Trim())}";
+            return $"https://anidb.net/search/?q={Uri.EscapeDataString(request.Query.Trim())}";
         return null;
     }
 

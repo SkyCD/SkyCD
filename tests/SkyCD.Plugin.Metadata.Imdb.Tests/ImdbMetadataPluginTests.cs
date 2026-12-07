@@ -61,11 +61,12 @@ public class ImdbMetadataPluginTests
         Assert.Empty(facts.Keys);
     }
 
-    [Fact]
-    public void UsesAnExplicitTitleUrl()
+    [Theory]
+    [InlineData("https://imdb.com/title/tt0133093/")]
+    [InlineData("https://WWW.IMDB.COM/title/tt0133093/")]
+    public void UsesAnExplicitTitleUrl(string url)
     {
-        Assert.Equal("https://www.imdb.com/title/tt0133093/",
-            Plugin().ResolveUrl(new OnlineMetadataRequest("The Matrix", "https://www.imdb.com/title/tt0133093/", "en")));
+        Assert.Equal(url, Plugin().ResolveUrl(new OnlineMetadataRequest("The Matrix", url, "en")));
     }
 
     [Fact]
@@ -76,10 +77,14 @@ public class ImdbMetadataPluginTests
         Assert.Equal("https://www.imdb.com/find/?q=The%20Matrix&s=tt", url);
     }
 
-    [Fact]
-    public void ForeignUrlWithoutAQueryResolvesNothing()
+    [Theory]
+    [InlineData("https://en.wikipedia.org/wiki/Example")]
+    [InlineData("https://fakeimdb.com/title/tt0133093/")]
+    [InlineData("https://imdb.com.example.org/title/tt0133093/")]
+    [InlineData("ftp://www.imdb.com/title/tt0133093/")]
+    public void UnsupportedUrlWithoutAQueryResolvesNothing(string url)
     {
-        Assert.Null(Plugin().ResolveUrl(new OnlineMetadataRequest("", "https://en.wikipedia.org/wiki/Example", "en")));
+        Assert.Null(Plugin().ResolveUrl(new OnlineMetadataRequest("", url, "en")));
     }
 
     [Fact]

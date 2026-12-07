@@ -41,7 +41,7 @@ public sealed class ImdbMetadataPlugin : IOnlineMetadataSourceCapability
     {
         if (TitleLookup.IsDetailUrl(request.Url, Hosts, GetDetailUrl)) return request.Url;
         if (!string.IsNullOrWhiteSpace(request.Query))
-            return $"https://www.imdb.com/find/?q={UrlHelpers.Encode(request.Query.Trim())}&s=tt";
+            return $"https://www.imdb.com/find/?q={Uri.EscapeDataString(request.Query.Trim())}&s=tt";
         return null;
     }
 

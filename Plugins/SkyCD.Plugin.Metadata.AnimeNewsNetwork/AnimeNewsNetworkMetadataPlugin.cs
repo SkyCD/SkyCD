@@ -41,7 +41,7 @@ public sealed class AnimeNewsNetworkMetadataPlugin : IOnlineMetadataSourceCapabi
     {
         if (TitleLookup.IsDetailUrl(request.Url, Hosts, GetDetailUrl)) return request.Url;
         if (!string.IsNullOrWhiteSpace(request.Query))
-            return $"https://www.animenewsnetwork.com/encyclopedia/search/name?q={UrlHelpers.Encode(request.Query.Trim())}";
+            return $"https://www.animenewsnetwork.com/encyclopedia/search/name?q={Uri.EscapeDataString(request.Query.Trim())}";
         return null;
     }
 
