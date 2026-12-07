@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using SkyCD.Plugin.Feature.Locations.Models;
+using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.SDK.Services;
 using SkyCD.UI.Configuration;
 
@@ -18,6 +19,8 @@ public partial class LocationsView : UserControl, IDeferredPluginSettings
     public LocationsView() => InitializeComponent();
 
     internal Func<string, string, string, CancellationToken, Task<LocationSearchResult[]>>? FindAddress { get; init; }
+
+    internal IHttpClient? TileHttpClient { get; init; }
 
     internal INetworkAvailability? NetworkAvailability { get; init; }
 
@@ -85,7 +88,7 @@ public partial class LocationsView : UserControl, IDeferredPluginSettings
 
         var dialog = new LocationEditorWindow(row?.Name, viewModel.GetGeography(row),
             (name, geography) => viewModel.SaveLocation(row, name, geography),
-            findAddress: FindAddress, networkAvailability: NetworkAvailability);
+            findAddress: FindAddress, networkAvailability: NetworkAvailability, tileHttpClient: TileHttpClient);
         await dialog.ShowDialog(owner);
     }
 

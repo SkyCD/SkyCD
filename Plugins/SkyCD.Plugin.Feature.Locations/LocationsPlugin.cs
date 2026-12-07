@@ -92,7 +92,8 @@ public sealed class LocationsPlugin(IHostDialogService dialogService, IHttpClien
             DataContext = viewModel,
             ApplyLocationEdits = draft.Apply,
             FindAddress = FindAddressAsync,
-            NetworkAvailability = networkAvailability
+            NetworkAvailability = networkAvailability,
+            TileHttpClient = httpClient
         };
         return Task.FromResult(new PluginConfigurationPage(
             () => view,
