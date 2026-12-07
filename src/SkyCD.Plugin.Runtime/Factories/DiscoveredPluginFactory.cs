@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net.NetworkInformation;
 using System.Reflection;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Configuration;
@@ -25,13 +26,20 @@ public sealed class DiscoveredPluginFactory
 
     private readonly Func<IPluginIconResolver> resolveIconResolver;
     private readonly Func<IHostDialogService> resolveDialogService;
+    private readonly Lazy<IHttpClient> httpClient;
 
     public DiscoveredPluginFactory(
         Func<IPluginIconResolver>? resolveIconResolver = null,
-        Func<IHostDialogService>? resolveDialogService = null)
+        Func<IHostDialogService>? resolveDialogService = null,
+        Version? hostVersion = null,
+        IPluginNetworkAvailability? networkAvailability = null)
     {
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDialogService = resolveDialogService ?? (() => HeadlessDialogService);
+        httpClient = new Lazy<IHttpClient>(() => PluginHttpClient.Create(
+            hostVersion ?? Assembly.GetEntryAssembly()?.GetName().Version
+            ?? throw new InvalidOperationException("The host assembly version is unavailable."),
+            networkAvailability is null ? NetworkInterface.GetIsNetworkAvailable : () => networkAvailability.IsOnline));
     }
 
     public DiscoveredPlugin BuildFromAssembly(Assembly assembly)
@@ -211,7 +219,7 @@ public sealed class DiscoveredPluginFactory
 
                     var httpConstructor = type.GetConstructor([typeof(IHttpClient)]);
                     return (httpConstructor is not null
-                        ? httpConstructor.Invoke([PluginHttpClient.Shared])
+                        ? httpConstructor.Invoke([httpClient.Value])
                         : type.GetConstructor(Type.EmptyTypes)?.Invoke(null)) as IPluginCapability;
                 }
                 catch

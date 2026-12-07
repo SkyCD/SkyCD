@@ -7,7 +7,8 @@ using SkyCD.SDK.Capabilities.Networking;
 
 namespace SkyCD.Plugin.Runtime.Factories;
 
-internal sealed class PluginHttpClient(HttpClient client, TimeProvider clock) : IHttpClient
+internal sealed class PluginHttpClient(HttpClient client, TimeProvider clock, Version hostVersion,
+    Func<bool> isNetworkAvailable) : IHttpClient
 {
     private static readonly HttpClient SharedClient = new(new SocketsHttpHandler
     {
@@ -18,7 +19,8 @@ internal sealed class PluginHttpClient(HttpClient client, TimeProvider clock) : 
         Timeout = Timeout.InfiniteTimeSpan
     };
 
-    public static IHttpClient Shared { get; } = new PluginHttpClient(SharedClient, TimeProvider.System);
+    public static IHttpClient Create(Version hostVersion, Func<bool> isNetworkAvailable) =>
+        new PluginHttpClient(SharedClient, TimeProvider.System, hostVersion, isNetworkAvailable);
 
     private readonly SemaphoreSlim requestSlot = new(1);
     private readonly Dictionary<string, RequestTiming> origins = new(StringComparer.OrdinalIgnoreCase);
@@ -34,9 +36,10 @@ internal sealed class PluginHttpClient(HttpClient client, TimeProvider clock) : 
             throw new ArgumentException("An absolute HTTP(S) URL is required.", nameof(request));
         }
 
+        EnsureNetworkAvailable(cancellationToken);
         if (request.Headers.UserAgent.Count == 0)
         {
-            request.Headers.UserAgent.ParseAdd("SkyCD/3.0 (+https://github.com/SkyCD/SkyCD)");
+            request.Headers.UserAgent.ParseAdd($"SkyCD/{hostVersion} (+https://github.com/SkyCD/SkyCD)");
         }
         var origin = url.GetComponents(UriComponents.SchemeAndServer, UriFormat.UriEscaped);
         Task<HttpResponseMessage>? pendingResponse = null;
@@ -56,7 +59,7 @@ internal sealed class PluginHttpClient(HttpClient client, TimeProvider clock) : 
 
                 if (remaining <= TimeSpan.Zero)
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
+                    EnsureNetworkAvailable(cancellationToken);
                     origins[origin] = new RequestTiming(clock.GetTimestamp(), minimumRequestInterval);
                     pendingResponse = client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead,
                         cancellationToken);
@@ -75,6 +78,15 @@ internal sealed class PluginHttpClient(HttpClient client, TimeProvider clock) : 
         }
 
         return await pendingResponse.ConfigureAwait(false);
+    }
+
+    private void EnsureNetworkAvailable(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!isNetworkAvailable())
+        {
+            throw new HttpRequestException(HttpRequestError.ConnectionError, "No network connection is available.");
+        }
     }
 
     private readonly record struct RequestTiming(long Timestamp, TimeSpan Interval);

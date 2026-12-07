@@ -11,16 +11,18 @@ namespace SkyCD.Plugin.Runtime.Tests;
 
 public sealed class PluginHttpClientTests
 {
+    private static readonly Version HostVersion = new(3, 7, 42);
+
     [Fact]
     public async Task RequestsShareOriginPacingAndHonorCancellation()
     {
         using var handler = new StubHandler();
         using var client = new HttpClient(handler);
-        IHttpClient http = new PluginHttpClient(client, TimeProvider.System);
+        IHttpClient http = new PluginHttpClient(client, TimeProvider.System, HostVersion, static () => true);
         var url = new Uri("https://openlibrary.org/search.json");
 
         Assert.Equal("{}", await http.GetStringAsync(url, CancellationToken.None, TimeSpan.FromMinutes(1)));
-        Assert.Contains("SkyCD/", handler.UserAgent);
+        Assert.Equal("SkyCD/3.7.42 (+https://github.com/SkyCD/SkyCD)", handler.UserAgent);
         using var cancellation = new CancellationTokenSource();
         var pending = http.GetStringAsync(url, cancellation.Token);
 
@@ -37,7 +39,7 @@ public sealed class PluginHttpClientTests
     {
         using var handler = new StubHandler { StatusCode = HttpStatusCode.BadRequest };
         using var client = new HttpClient(handler);
-        IHttpClient http = new PluginHttpClient(client, TimeProvider.System);
+        IHttpClient http = new PluginHttpClient(client, TimeProvider.System, HostVersion, static () => true);
         using var request = new HttpRequestMessage(HttpMethod.Post, "https://example.org/api");
         request.Headers.UserAgent.ParseAdd("PluginTest/1.0");
         request.Content = new ByteArrayContent([0, 255]);
@@ -55,11 +57,29 @@ public sealed class PluginHttpClientTests
     {
         using var handler = new StubHandler();
         using var client = new HttpClient(handler);
-        IHttpClient http = new PluginHttpClient(client, TimeProvider.System);
+        IHttpClient http = new PluginHttpClient(client, TimeProvider.System, HostVersion, static () => true);
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
             http.GetStringAsync(new Uri("file:///example"), CancellationToken.None));
         Assert.Equal(0, handler.RequestCount);
+    }
+
+    [Fact]
+    public async Task OfflineRequestsFailWithoutUsingTransportAndRecoverWhenOnline()
+    {
+        using var handler = new StubHandler();
+        using var client = new HttpClient(handler);
+        var isOnline = false;
+        IHttpClient http = new PluginHttpClient(client, TimeProvider.System, HostVersion, () => isOnline);
+        var url = new Uri("https://example.org/");
+
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() => http.GetStringAsync(url, CancellationToken.None));
+        Assert.Equal(HttpRequestError.ConnectionError, error.HttpRequestError);
+        Assert.Equal(0, handler.RequestCount);
+
+        isOnline = true;
+        Assert.Equal("{}", await http.GetStringAsync(url, CancellationToken.None));
+        Assert.Equal(1, handler.RequestCount);
     }
 
     private sealed class StubHandler : HttpMessageHandler

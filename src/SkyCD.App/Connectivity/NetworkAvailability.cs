@@ -2,11 +2,12 @@ using System;
 using System.Net.NetworkInformation;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Plugin.Runtime.Factories;
 
 namespace SkyCD.App.Connectivity;
 
 /// <summary>Shares the OS network signal. An available interface does not guarantee service reachability.</summary>
-internal sealed class NetworkAvailability
+internal sealed class NetworkAvailability : IPluginNetworkAvailability
 {
     private static readonly Lazy<NetworkAvailability> Platform = new(CreatePlatformMonitor);
     private readonly object gate = new();
