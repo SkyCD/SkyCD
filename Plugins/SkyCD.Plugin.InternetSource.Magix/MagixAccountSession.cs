@@ -5,23 +5,31 @@ using SkyCD.Plugin.InternetSource.Magix.Exceptions;
 using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.InternetSource.Magix.Sources;
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Accounts;
 
 namespace SkyCD.Plugin.InternetSource.Magix;
 
-public sealed class MagixAccountSession : IAccountSession
+public sealed class MagixAccountSession : IAccountSession, IHasSecretProperties
 {
     private static readonly SemaphoreSlim Gate = new(1);
     private static readonly Lazy<MagixSnapshotStore> Snapshot = new(static () => new MagixSnapshotStore());
     private const string Provider = "magix";
+    private const string SessionProperty = "skycd.magix_session";
+
+    public string[] SecretPropertiesNames => [SessionProperty];
 
     private readonly IPluginIconResolver iconResolver;
     private readonly INetworkAvailability networkAvailability;
+    private readonly IEncryptedPropertyService? protectedProperties;
 
-    public MagixAccountSession(IPluginIconResolver iconResolver, INetworkAvailability networkAvailability)
+    public MagixAccountSession(IPluginIconResolver iconResolver, INetworkAvailability networkAvailability,
+        IEncryptedPropertyService? protectedProperties = null)
     {
         this.iconResolver = iconResolver;
         this.networkAvailability = networkAvailability;
+        this.protectedProperties = protectedProperties;
     }
 
     public object Icon => iconResolver.ResolvePluginIcon<MagixAccountSession>();
@@ -178,16 +186,10 @@ public sealed class MagixAccountSession : IAccountSession
     {
         cancellationToken.ThrowIfCancellationRequested();
         EnsureRefreshAvailable();
-        var plaintext = OAuthDataProtectorFactory.Create().Unprotect(Convert.FromBase64String(encryptedConnection),
-            FolderPurpose(accountId));
-        string state;
-        try
+        var state = ReadFolderState(accountId, encryptedConnection);
+        if (state is null)
         {
-            state = Encoding.UTF8.GetString(plaintext);
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(plaintext);
+            return null;
         }
 
         var (names, renewedState, products) = await MagixHttpRefresh.ReadAsync(state, cancellationToken);
@@ -209,8 +211,35 @@ public sealed class MagixAccountSession : IAccountSession
         }
     }
 
-    private static string ProtectFolderState(string accountId, string state)
+    private string? ReadFolderState(string accountId, string connection)
     {
+        if (protectedProperties?.IsPropertyEncrypted(connection) == true)
+        {
+            var value = protectedProperties.Parse(SessionProperty, connection);
+            return ReferenceEquals(value, connection) ? null : value as string;
+        }
+
+        var plaintext = OAuthDataProtectorFactory.Create().Unprotect(Convert.FromBase64String(connection),
+            FolderPurpose(accountId));
+        try
+        {
+            return Encoding.UTF8.GetString(plaintext);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(plaintext);
+        }
+    }
+
+    private string ProtectFolderState(string accountId, string state)
+    {
+        var portable = protectedProperties?.Prepare(SessionProperty, state);
+        if (protectedProperties?.IsPropertyEncrypted(portable) == true)
+        {
+            return (string)portable!;
+        }
+
+
         var plaintext = Encoding.UTF8.GetBytes(state);
         try
         {

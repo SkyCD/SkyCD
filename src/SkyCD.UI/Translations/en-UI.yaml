@@ -1,4 +1,8 @@
 dialog:
+  catalog_password:
+    title: "Catalog password"
+    password: "Password"
+    unlock: "Unlock"
   wizard:
     back: "< _Back"
     next: "_Next >"
@@ -611,6 +615,8 @@ window:
     operator: "Operator"
     key: "Key"
   options:
+    catalog_password:
+      button: "Change catalog password"
     title: "Options"
   catalog:
     root: "Catalog root"
@@ -644,6 +650,10 @@ common:
   browse: "Browse..."
   save: "Save"
 message:
+  catalog_password:
+    unlock_prompt: "Enter the password to unlock this catalog’s protected properties."
+    retry_prompt: "The catalog’s protected properties could not be unlocked. Try another password."
+    set_prompt: "Enter a password for protected properties. For the open, unlocked catalog, it takes effect the next time you save."
   catalog_data_loss:
     field:
       windows_1252_names: "Entry names changed by Windows-1252 encoding"
@@ -698,6 +708,8 @@ message:
     missing: "{0} was not found on any source path."
     no_source_status: "No source location is recorded for {0}."
     access_denied: "Access was denied while opening {0}."
+  add_to_list:
+    catalog_locked: "Unlock this catalog before adding items."
 toolbar:
   main:
     toolbars: "Toolbars"

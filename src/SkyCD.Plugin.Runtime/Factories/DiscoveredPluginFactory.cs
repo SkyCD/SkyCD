@@ -23,6 +23,7 @@ using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Plugin.Runtime.Security;
 
 namespace SkyCD.Plugin.Runtime.Factories;
 
@@ -33,6 +34,7 @@ public sealed class DiscoveredPluginFactory
 
     private static readonly ConstructorService[] ConstructorServices =
     [
+        new(typeof(IEncryptedPropertyService), (_, _) => () => EncryptedPropertyService.Instance),
         new(typeof(IHostDialogService), (factory, _) => factory.resolveDialogService),
         new(typeof(IPluginIconResolver), (factory, _) => factory.resolveIconResolver),
         new(typeof(IHttpClient), (factory, _) => () => factory.httpClient.Value),

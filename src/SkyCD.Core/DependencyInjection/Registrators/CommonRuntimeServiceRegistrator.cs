@@ -5,9 +5,11 @@ using SkyCD.Plugin.Host.Modal;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Core.Versioning;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
 using SkyCD.Core.OAuth;
+using SkyCD.SDK.Capabilities.FileFormats;
 
 namespace SkyCD.Core.DependencyInjection.Registrators;
 
@@ -31,7 +33,10 @@ public sealed class CommonRuntimeServiceRegistrator
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.Register(typeof(ILogger<>), typeof(Logger<>), reuse: Reuse.Transient,
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
-        registrator.Register<FileFormatManager>(Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+        registrator.RegisterDelegate<FileFormatManager>(resolver => new FileFormatManager(
+                resolver.Resolve<IEnumerable<IFileFormatPluginCapability>>(),
+                resolver.Resolve<ILogger<FileFormatManager>>(IfUnresolved.ReturnDefault)),
+            Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.Register<ModalExtensionManager>(Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.Register<HostVersionProvider>(Reuse.Singleton,
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);

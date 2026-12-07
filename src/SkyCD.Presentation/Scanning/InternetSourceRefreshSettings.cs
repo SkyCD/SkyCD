@@ -18,16 +18,18 @@ public static class InternetSourceRefreshSettings
     public const string ErrorKey = "InternetSourceSyncError";
     internal const string FilePathKey = "skycd.internet_source_file_path";
     public const string EncryptedConnectionKey = "skycd.internet_source_encrypted_connection";
+    private const string MagixSessionKey = "skycd.magix_session";
     private const string LegacyEncryptedConnectionKey = "SkyCD.InternetSource.EncryptedConnection";
     public const int DefaultIntervalMinutes = 60;
     public const decimal MaximumIntervalMinutes = 10080;
 
     public static bool IsEncryptedConnectionKey(string key) =>
         key.Equals(EncryptedConnectionKey, StringComparison.OrdinalIgnoreCase) ||
-        key.Equals(LegacyEncryptedConnectionKey, StringComparison.OrdinalIgnoreCase);
+        key.Equals(LegacyEncryptedConnectionKey, StringComparison.OrdinalIgnoreCase) ||
+        key.Equals(MagixSessionKey, StringComparison.OrdinalIgnoreCase);
 
     public static bool TryReadEncryptedConnection(IReadOnlyDictionary<string, object?> properties, out object? value) =>
-        properties.TryGetValue(EncryptedConnectionKey, out value) ||
+        properties.TryGetValue(MagixSessionKey, out value) || properties.TryGetValue(EncryptedConnectionKey, out value) ||
         properties.TryGetValue(LegacyEncryptedConnectionKey, out value);
 
     public static object? ReadEncryptedConnection(IReadOnlyDictionary<string, object?> properties) =>

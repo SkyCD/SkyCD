@@ -23,12 +23,17 @@ public class AddToListWindowLayoutTests
         var targetPlacement = GetTargetPlacement(column);
         var actions = Assert.Single(column.Elements(Avalonia + "StackPanel"));
 
-        Assert.Equal("*,Auto", (string?)column.Attribute("RowDefinitions"));
+        var lockedMessage = Assert.Single(column.Elements(Avalonia + "TextBlock"),
+            text => (string?)text.Attribute("IsVisible") == "{Binding IsCatalogLocked}");
+
+        Assert.Equal("*,Auto,Auto", (string?)column.Attribute("RowDefinitions"));
         Assert.Equal("Auto,Auto,Auto", (string?)form.Attribute("RowDefinitions"));
         Assert.Equal("0", (string?)nameBlock.Attribute("Grid.Row") ?? "0");
         Assert.Equal("1", (string?)sourceDetails.Attribute("Grid.Row"));
         Assert.Equal("2", (string?)targetPlacement.Attribute("Grid.Row"));
-        Assert.Equal("1", (string?)actions.Attribute("Grid.Row"));
+        Assert.Equal("1", (string?)lockedMessage.Attribute("Grid.Row"));
+        Assert.Equal("Wrap", (string?)lockedMessage.Attribute("TextWrapping"));
+        Assert.Equal("2", (string?)actions.Attribute("Grid.Row"));
         Assert.Contains(actions.Elements(Avalonia + "Button"),
             button => (string?)button.Attribute("Command") == "{Binding ConfirmCommand}");
     }

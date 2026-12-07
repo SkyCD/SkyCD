@@ -2667,6 +2667,8 @@
             <StackPanel Orientation="Horizontal"
                         HorizontalAlignment="Right"
                         Spacing="{DynamicResource SkySpaceSm}">
+                <Button Classes="text-action" Name="ChangeCatalogPasswordButton"
+                        Content="{i18n:Translate {x:Static i18n:UiKeys.CatalogPasswordChange}}" />
                 <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Save}}"
                         IsDefault="True"
                         Command="{Binding ConfirmCommand}" />

@@ -5,6 +5,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
+using SkyCD.Plugin.Runtime.Security;
+using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Presentation.Catalog;
@@ -55,9 +57,14 @@ public sealed class CatalogApiAdapter(OpenCatalogState state) : ICatalogApi
             document.ParentId,
             MapKind(document.Type),
             document.Size,
-            document.Properties.ToDictionary(
+            document.Properties.Where(property => !InternetSourceRefreshSettings.IsEncryptedConnectionKey(property.Key))
+                .ToDictionary(
                 static property => property.Key,
-                static property => CatalogPropertyText.Format(property.Value),
+                static property =>
+                {
+                    var value = CatalogPropertyProtection.Read(property.Key, property.Value);
+                    return CatalogPropertyProtection.IsEncrypted(value) ? string.Empty : CatalogPropertyText.Format(value);
+                },
                 StringComparer.Ordinal));
 
     private static string BuildPath(CatalogDocument document, IReadOnlyDictionary<string, CatalogDocument> byId)

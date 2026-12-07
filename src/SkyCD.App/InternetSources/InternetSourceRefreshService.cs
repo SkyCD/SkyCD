@@ -20,6 +20,7 @@ using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.InternetSource.Magix;
 using SkyCD.Plugin.Runtime.Managers;
+using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Accounts;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Scanning;
@@ -109,7 +110,7 @@ public sealed class InternetSourceRefreshService(
         }
 
         if (schedule is null || lifetime.IsCancellationRequested ||
-            activeCatalog() is not { IsCatalogLoading: false } vm || !refreshGate.Wait(0))
+            activeCatalog() is not { IsCatalogLoading: false, HasLockedCatalogProperties: false } vm || !refreshGate.Wait(0))
         {
             return;
         }
@@ -118,7 +119,7 @@ public sealed class InternetSourceRefreshService(
         var cancellationToken = refreshCancellation.Token;
         var catalogPath = vm.CurrentCatalogPath;
         bool IsSameCatalog() => !cancellationToken.IsCancellationRequested && ReferenceEquals(activeCatalog(), vm) &&
-            !vm.IsCatalogLoading && vm.CurrentCatalogPath == catalogPath;
+            !vm.IsCatalogLoading && !vm.HasLockedCatalogProperties && vm.CurrentCatalogPath == catalogPath;
 
         try
         {
@@ -205,10 +206,11 @@ public sealed class InternetSourceRefreshService(
                 return null;
             }
 
-            var refreshed = await magixSession.RefreshFolderAsync(account.AccountKey, ciphertext, cancellationToken);
+            var refreshed = await CatalogPropertyProtection.RunForPropertiesAsync(magixSession.SecretPropertiesNames,
+                () => magixSession.RefreshFolderAsync(account.AccountKey, ciphertext, cancellationToken));
             return refreshed is null ? null : MagixCatalogEntries.BuildWithConnection(
                 AccountCatalogBuilder.BuildPlan(refreshed.Status), folder.ParentId, pluginManager, NetworkTraversal(),
-                refreshed.Products, refreshed.EncryptedConnection);
+                refreshed.Products, refreshed.EncryptedConnection, magixSession);
         }
 
         foreach (var session in pluginManager.GetCapabilities<IAccountSession>())
@@ -353,6 +355,15 @@ public sealed class InternetSourceRefreshService(
         var purpose = InternetSourceCredentialsPurpose(root.Id, address);
         var credentials = new RemoteCredentials(options.Username, options.Password, false, options.AuthMethod,
             options.KeyFilePath, options.KeyFilePassphrase, options.Domain);
+        if (!options.Anonymous &&
+            (CatalogPropertyProtection.CatalogPassword ?? CatalogPropertyProtection.DefaultPassword) is not null)
+        {
+            root.Properties[InternetSourceRefreshSettings.EncryptedConnectionKey] = await Task.Run(() =>
+                CatalogPropertyProtection.Protect(InternetSourceRefreshSettings.EncryptedConnectionKey,
+                    JsonSerializer.Serialize(credentials)), cancellationToken);
+            return;
+        }
+
         var plaintext = JsonSerializer.SerializeToUtf8Bytes(credentials);
         try
         {
@@ -377,6 +388,15 @@ public sealed class InternetSourceRefreshService(
             if (saved is not string { Length: > 0 } ciphertext)
             {
                 return null;
+            }
+
+            if (CatalogPropertyProtection.IsEncrypted(ciphertext))
+            {
+                var decoded = await Task.Run(() => CatalogPropertyProtection.Read(
+                    InternetSourceRefreshSettings.EncryptedConnectionKey, ciphertext), cancellationToken);
+                return decoded is string text && !ReferenceEquals(decoded, ciphertext)
+                    ? JsonSerializer.Deserialize<RemoteCredentials>(text)
+                    : null;
             }
 
             encrypted = Convert.FromBase64String(ciphertext);

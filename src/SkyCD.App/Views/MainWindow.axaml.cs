@@ -120,6 +120,7 @@ public partial class MainWindow : Window
         // File-format capabilities live in the plugin runtime container, never in the host container this
         // window is resolved from; a constructor-injected facade would stay empty for the whole session.
         fileFormatManager = ServiceProvider.Resolve<FileFormatManager>();
+        catalogRepository.PrepareForStorage = document => fileFormatManager.ProtectForStorage(document);
         scanCompletionService = new ScanCompletionService(
             mediaEjector,
             new DesktopMainWindowLocator(),
@@ -130,6 +131,7 @@ public partial class MainWindow : Window
         InitializeInternetFileDrag();
         NetworkAvailability.Current.ChangedState += OnNetworkAvailabilityChanged;
         RefreshNetworkStatusIndicator();
+        LoadCatalogPassword(LoadAppOptions());
         ApplyWindowBounds(LoadAppOptions());
         AttachPaneFocusHandlers();
         AddHandler(InputElement.KeyDownEvent, OnMainWindowKeyDown, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
@@ -147,7 +149,13 @@ public partial class MainWindow : Window
     }
 
     private void OnInternetSourceRefreshRequested(string id) =>
-        _ = RunUiActionAsync(() => internetSourceRefreshService.RefreshAsync(id));
+        _ = RunUiActionAsync(async () =>
+        {
+            if (DataContext is MainWindowViewModel vm && await UnlockCatalogAsync(vm))
+            {
+                await internetSourceRefreshService.RefreshAsync(id);
+            }
+        });
 
     private void OnPluginFailure(PluginFailure failure)
     {
@@ -219,6 +227,8 @@ public partial class MainWindow : Window
         {
             subscribedViewModel.AddToListRequested += OnAddToListRequested;
             subscribedViewModel.InternetSourceRefreshRequested += OnInternetSourceRefreshRequested;
+            var catalog = subscribedViewModel;
+            catalog.UnlockCatalogPropertiesAsync = () => UnlockCatalogAsync(catalog);
             subscribedViewModel.SetInternetSourceNetworkOnline(NetworkAvailability.Current.IsOnline);
             subscribedViewModel.NewCatalogRequested += OnNewCatalogRequested;
             subscribedViewModel.OpenCatalogRequested += OnOpenCatalogRequested;

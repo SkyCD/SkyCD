@@ -17,6 +17,7 @@ using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.UI.Controls.Properties;
 using SkyCD.UI.Localization;
+using SkyCD.Plugin.Runtime.Security;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -565,6 +566,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
         var cultureComparer = StringComparer.CurrentCultureIgnoreCase;
         var rawGroups = infoProperties.Keys.ToLookup(key => key, cultureComparer);
         var visible = infoProperties.Where(property => !excludedKeys.Contains(property.Key) &&
+                !CatalogPropertyProtection.IsEncrypted(property.Value) &&
                 !IsHiddenInfoProperty(property.Key, rawGroups[property.Key].Skip(1).Any()))
             .Select(property => (property.Key, property.Value, Label: MediaMetadataValueFormatter.ResolveLabel(property.Key)))
             .ToArray();

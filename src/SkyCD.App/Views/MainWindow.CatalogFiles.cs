@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using DryIoc;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
@@ -19,6 +20,7 @@ using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Plugin.Runtime.Exceptions;
+using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.ViewModels;
@@ -180,6 +182,8 @@ public partial class MainWindow
                 return;
             }
 
+            CatalogPropertyProtection.CatalogPassword = null;
+            CatalogPropertyProtection.NextSavePassword = null;
             newCatalog.AttachOpenCatalogState(window.openCatalogState);
             window.DataContext = newCatalog;
         }
@@ -557,6 +561,8 @@ public partial class MainWindow
             // be visible before the load callback runs. Update them on the UI thread to keep plugin event
             // handlers, which refresh decorations, off the worker thread.
             var previousCatalogPath = window.openCatalogState.Path;
+            var previousCatalogPassword = CatalogPropertyProtection.CatalogPassword;
+            var hasLockedProperties = false;
             window.openCatalogState.Path = localPath;
             window.openCatalogState.Attach(window.catalogRepository);
             var loaded = false;
@@ -566,7 +572,19 @@ public partial class MainWindow
                     () => new CatalogLoadService(window.fileFormatManager).LoadWithFormatAsync(localPath, (payload, formatId, importProgress) =>
                     {
                         var entries = CatalogImport.ReplaceContents(window.repositoryManager, payload, formatId,
-                            () => nativeJsonPropertyFallbackCount++, importProgress);
+                            () => nativeJsonPropertyFallbackCount++, importProgress, beforeReplace: documents =>
+                            {
+                                var protectedProperties = GetProtectedProperties(documents);
+                                var password = CatalogPropertyProtection.DefaultPassword;
+                                if (!CatalogPropertyProtection.CanUnlock(protectedProperties, password))
+                                {
+                                    password = Dispatcher.UIThread.InvokeAsync(() =>
+                                        window.RequestCatalogPasswordAsync(protectedProperties, null)).GetAwaiter().GetResult();
+                                }
+
+                                CatalogPropertyProtection.CatalogPassword = password;
+                                hasLockedProperties = protectedProperties.Length > 0 && password is null;
+                            });
 
                         // The plugin sees the entries after they are written, so its own storage and warnings stay
                         // a plugin concern; the host only folds the warnings into the status line.
@@ -595,6 +613,8 @@ public partial class MainWindow
                     options.Browser.SortDescending);
                 reloadedViewModel.ApplyDetailsColumnSettings(options.Browser.DetailsColumns);
                 reloadedViewModel.CurrentCatalogPath = localPath;
+                reloadedViewModel.HasLockedCatalogProperties = hasLockedProperties;
+                CatalogPropertyProtection.NextSavePassword = null;
                 options.LastOpenedCatalogPath = localPath;
                 window.SaveAppOptions(options);
                 reloadedViewModel.CompleteOpenCatalog();
@@ -633,6 +653,7 @@ public partial class MainWindow
             {
                 if (!loaded)
                 {
+                    CatalogPropertyProtection.CatalogPassword = previousCatalogPassword;
                     window.openCatalogState.Path = previousCatalogPath;
                 }
 

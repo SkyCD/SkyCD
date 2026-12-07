@@ -284,6 +284,7 @@ public partial class MainWindow
             IsLoadingLocations = true,
             DisconnectAccountFolder = vm.DisconnectInternetSourceAccount,
         };
+        dialogVm.IsCatalogLocked = vm.HasLockedCatalogProperties;
         dialogVm.SetTargetParent(targetParent.ParentId, targetParent.DisplayName,
             vm.CanAddToCatalogParent(targetParent.ParentId));
         dialogVm.RestoreInternetProtocol(savedSelection.AddToListInternetProtocol);
@@ -367,6 +368,35 @@ public partial class MainWindow
         {
             dialogVm.ClearInternetSecrets();
             return;
+        }
+
+        if (vm.HasLockedCatalogProperties)
+        {
+            dialogVm.ClearInternetSecrets();
+            return;
+        }
+
+        var needsPassword = dialogVm.IsSourceInternet && !dialogVm.InternetCredentials.UseAnonymous ||
+            dialogVm.SelectedAccount?.Session is MagixAccountSession && dialogVm.IsSourceFromAccount;
+        if (needsPassword)
+        {
+            var passwordReady = false;
+            try
+            {
+                passwordReady = await EnsureCatalogPasswordAsync();
+            }
+            finally
+            {
+                if (!passwordReady)
+                {
+                    dialogVm.ClearInternetSecrets();
+                }
+            }
+
+            if (!passwordReady)
+            {
+                return;
+            }
         }
 
         var options = LoadAppOptions();
