@@ -4,7 +4,6 @@
         <Project Path="Plugins/SkyCD.Plugin.InternetSource.Magix/SkyCD.Plugin.InternetSource.Magix.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Feature.GenDesc/SkyCD.Plugin.Feature.GenDesc.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Feature.Loans/SkyCD.Plugin.Feature.Loans.csproj"/>
-        <Project Path="Plugins/SkyCD.Plugin.Feature.Locations/SkyCD.Plugin.Feature.Locations.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.FileFormat.LegacySkyCD/SkyCD.Plugin.FileFormat.LegacySkyCD.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Filter.AiContent.Contracts/SkyCD.Plugin.Filter.AiContent.Contracts.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Filter.AiContent/SkyCD.Plugin.Filter.AiContent.csproj"/>
@@ -37,7 +36,6 @@
         <Project Path="tests/SkyCD.Plugin.InternetSource.Core.Tests/SkyCD.Plugin.InternetSource.Core.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Feature.GenDesc.Tests/SkyCD.Plugin.Feature.GenDesc.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Feature.Loans.Tests/SkyCD.Plugin.Feature.Loans.Tests.csproj"/>
-        <Project Path="tests/SkyCD.Plugin.Feature.Locations.Tests/SkyCD.Plugin.Feature.Locations.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.FileFormat.LegacySkyCD.Tests/SkyCD.Plugin.FileFormat.LegacySkyCD.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Host.Tests/SkyCD.Plugin.Host.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Filter.AiContent.Tests/SkyCD.Plugin.Filter.AiContent.Tests.csproj"/>

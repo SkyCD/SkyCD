@@ -47,6 +47,9 @@
             <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
         </PackageReference>
         <PackageReference Include="Couchbase.Lite" Version="4.1.3" />
+        <!-- Marketplace Locations uses the host flag and renderer types across load contexts. -->
+        <PackageReference Include="Flags.Icons.Avalonia" Version="3.4.3" />
+        <PackageReference Include="HarfBuzzSharp" Version="8.3.1.5" />
         <PackageReference Include="IconifyBundle.Twemoji" Version="0.3.1" />
         <PackageReference Include="SkyCD.Lookup.Twemoji" Version="0.1.0" />
         <PackageReference Include="IconPacks.Avalonia" Version="2.0.0" />
@@ -66,7 +69,6 @@
         <ProjectReference Include="..\SkyCD.Couchbase\SkyCD.Couchbase.csproj" />
         <ProjectReference Include="..\SkyCD.Formatting\SkyCD.Formatting.csproj" />
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Feature.Loans\SkyCD.Plugin.Feature.Loans.csproj" />
-        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Feature.Locations\SkyCD.Plugin.Feature.Locations.csproj" />
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.InternetSource.Magix\SkyCD.Plugin.InternetSource.Magix.csproj" />
         <PackageReference Include="SkyCD.Plugin.InternetSource.WebDav" Version="[0.1.1]" />
     </ItemGroup>
