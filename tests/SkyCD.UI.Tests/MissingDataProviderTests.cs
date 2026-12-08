@@ -121,7 +121,7 @@ public sealed class MissingDataProviderTests
     }
 
     private sealed class SuggestionProvider(string sourceId, string property, bool animeOnly,
-        IReadOnlyList<OnlineMetadataCandidate> candidates) : IOnlineMetadataSuggestionCapability
+        IReadOnlyList<OnlineMetadataCandidate> candidates) : IProvidesMetadataSuggestions
     {
         public string SourceId => sourceId;
         public string DisplayName => sourceId == "ann" ? "Anime News Network" : sourceId;

@@ -11,7 +11,7 @@ using SkyCD.Plugin.OnlineMetadata.Parsing;
 namespace SkyCD.Plugin.Metadata.AnimeNewsNetwork;
 
 /// <summary>Fetches an explicitly identified Anime News Network encyclopedia record and reads its structured data and profile table.</summary>
-public sealed class AnimeNewsNetworkMetadataPlugin : IOnlineMetadataSuggestionCapability
+public sealed class AnimeNewsNetworkMetadataPlugin : IProvidesMetadataSuggestions
 {
     /// <summary>Stable source id shared with saved GenDesc settings and template variables.</summary>
     public const string SourceIdValue = "ann";

@@ -16,13 +16,13 @@ public sealed record OnlineMetadataProvider(string PluginId, string PluginVersio
     public OnlineMetadataProvider(string pluginId, string pluginVersion, IMetadataGatherer gatherer)
         : this(pluginId, pluginVersion, new MetadataGathererAdapter(gatherer))
     {
-        Suggestions = gatherer as IOnlineMetadataSuggestionCapability;
+        Suggestions = gatherer as IProvidesMetadataSuggestions;
         ImplementationType = gatherer.GetType();
         Priority = MetadataPluginPriority.Read(gatherer) ?? 0;
         RequiredSourceId = MetadataPluginPriority.ReadAssemblyMetadata(gatherer, "SkyCD.OnlineMetadata.Requires");
     }
 
-    internal IOnlineMetadataSuggestionCapability? Suggestions { get; }
+    internal IProvidesMetadataSuggestions? Suggestions { get; }
 
     internal Type ImplementationType { get; } = Capability.GetType();
 
@@ -91,10 +91,10 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
         .Distinct(StringComparer.OrdinalIgnoreCase)
         .ToArray();
 
-    public IReadOnlyList<IOnlineMetadataSuggestionCapability> SuggestionProviders =>
+    public IReadOnlyList<IProvidesMetadataSuggestions> SuggestionProviders =>
         suggestionProviders.Select(static provider => provider.Suggestions!).ToArray();
 
-    public async Task<IReadOnlyList<OnlineMetadataCandidate>> SuggestAsync(IOnlineMetadataSuggestionCapability provider,
+    public async Task<IReadOnlyList<OnlineMetadataCandidate>> SuggestAsync(IProvidesMetadataSuggestions provider,
         string fileName, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

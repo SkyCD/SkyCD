@@ -15,7 +15,7 @@ namespace SkyCD.Plugin.Metadata.Imdb;
 /// Facts come primarily from the embedded JSON-LD and Open Graph data IMDb
 /// serves, with a light genre-anchor pass layered on when those are absent.
 /// </summary>
-public sealed class ImdbMetadataPlugin : IOnlineMetadataSuggestionCapability
+public sealed class ImdbMetadataPlugin : IProvidesMetadataSuggestions
 {
     /// <summary>Stable source id shared with saved GenDesc settings and template variables.</summary>
     public const string SourceIdValue = "imdb";

@@ -11,7 +11,7 @@ using SkyCD.Plugin.OnlineMetadata.Parsing;
 namespace SkyCD.Plugin.Metadata.AniDb;
 
 /// <summary>Fetches an explicitly identified AniDB record and reads its structured data and infobox.</summary>
-public sealed class AniDbMetadataPlugin : IOnlineMetadataSuggestionCapability
+public sealed class AniDbMetadataPlugin : IProvidesMetadataSuggestions
 {
     /// <summary>Stable source id shared with saved GenDesc settings and template variables.</summary>
     public const string SourceIdValue = "anidb";

@@ -93,11 +93,11 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMed
             await sources.SuggestAsync(provider, entry.Name, properties, cancellationToken).ConfigureAwait(false)))).ConfigureAwait(false);
     }
 
-    public bool IsProviderIdMissing(string entryId, IOnlineMetadataSuggestionCapability provider) =>
+    public bool IsProviderIdMissing(string entryId, IProvidesMetadataSuggestions provider) =>
         repository.Get(entryId) is { } entry && ReadCatalogValue(entry, provider.ProviderIdProperty) is null;
 
-    public IReadOnlyList<IOnlineMetadataSuggestionCapability> SaveProviderIds(string entryId,
-        IReadOnlyList<IOnlineMetadataSuggestionCapability> providers, IReadOnlyDictionary<string, string?> values)
+    public IReadOnlyList<IProvidesMetadataSuggestions> SaveProviderIds(string entryId,
+        IReadOnlyList<IProvidesMetadataSuggestions> providers, IReadOnlyDictionary<string, string?> values)
     {
         if (repository.Get(entryId) is not { } entry || !IsVideo(entry)) return [];
 
@@ -113,7 +113,7 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMed
     }
 
     public async Task FetchProviderMetadataAsync(string entryId, OnlineMetadataExtensionManager sources,
-        IReadOnlyList<IOnlineMetadataSuggestionCapability> providers, CancellationToken cancellationToken)
+        IReadOnlyList<IProvidesMetadataSuggestions> providers, CancellationToken cancellationToken)
     {
         if (repository.Get(entryId) is not { } entry || !IsVideo(entry)) return;
 
