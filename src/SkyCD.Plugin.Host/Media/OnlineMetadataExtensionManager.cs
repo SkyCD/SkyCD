@@ -93,46 +93,50 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
 
         var merged = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var results = new List<OnlineMetadataResult>();
-        var properties = new MetadataProperties(request.Properties);
+        var pipeline = new MetadataPipeline(request.Properties, merged);
 
         var selected = sourceIds
             .Select(sourceId => providers.FirstOrDefault(candidate =>
                 string.Equals(candidate.Capability.SourceId, sourceId, StringComparison.OrdinalIgnoreCase)))
-            .OfType<OnlineMetadataProvider>()
-            .OrderByDescending(static provider => provider.Priority);
-        foreach (var provider in selected)
+            .OfType<OnlineMetadataProvider>();
+        await pipeline.RunAsync(selected.Select(provider => new MetadataStage(provider.Priority,
+            (editable, token) => RunProviderAsync(provider, editable, token))), cancellationToken);
+
+        return new OnlineMetadataRun(merged, results) { CollectedProperties = pipeline.CollectedProperties };
+
+        async Task<Action<MetadataProperties>?> RunProviderAsync(OnlineMetadataProvider provider,
+            Dictionary<string, string> editable, CancellationToken token)
         {
             var sourceId = provider.Capability.SourceId;
             logger?.LogInformation("Looking up online metadata using {SourceId} from {PluginId}.", sourceId, provider.PluginId);
-            using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeoutSource.CancelAfter(timeout);
             try
             {
-                var editable = properties.Snapshot();
                 var result = await provider.Capability.FetchAsync(request with { Properties = editable }, timeoutSource.Token)
                     .WaitAsync(timeoutSource.Token).ConfigureAwait(false);
                 if (result is null)
                 {
                     logger?.LogWarning("Online metadata source {SourceId} returned no result.", sourceId);
                     results.Add(OnlineMetadataResult.Failure(sourceId, null, "the source returned no result"));
-                    continue;
+                    return null;
                 }
 
                 results.Add(result);
                 if (result.Succeeded)
                 {
-                    Merge(merged, result.Facts);
-                    properties.AcceptEdits(editable, merged);
-                    properties.Merge(result.Facts);
                     logger?.LogInformation("Online metadata source {SourceId} returned {FactCount} facts.",
                         sourceId, result.Facts.Count);
+                    return properties =>
+                    {
+                        Merge(merged, result.Facts);
+                        properties.Merge(result.Facts);
+                    };
                 }
-                else
-                {
-                    logger?.LogWarning("Online metadata source {SourceId} reported a lookup failure.", sourceId);
-                }
+
+                logger?.LogWarning("Online metadata source {SourceId} reported a lookup failure.", sourceId);
             }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
                 logger?.LogInformation("Online metadata lookup using {SourceId} was canceled.", sourceId);
                 throw;
@@ -145,9 +149,8 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
                 results.Add(OnlineMetadataResult.Failure(provider.Capability.SourceId, null,
                     $"{exception.GetType().Name}: {exception.Message}"));
             }
+            return null;
         }
-
-        return new OnlineMetadataRun(merged, results) { CollectedProperties = properties.Snapshot() };
     }
 
     /// <summary>Copies facts under first-wins precedence so an earlier source is never overwritten.</summary>

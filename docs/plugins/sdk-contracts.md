@@ -129,13 +129,13 @@ envelope so the catalog can be unlocked later.
   - Provides browser login, secure local sessions, multiple account slots and automatic token refresh.
   - See [OAuth foundation](oauth.md) for provider configuration, storage support and lifecycle details.
 - `IMetadataGatherer` (`Capabilities.Media`)
-  - Declares a stable `SourceId`, display name and optional owned hosts. `GatherAsync`
-    receives available file access and editable properties, then returns facts or a failure.
-  - The host also accepts the older lookup capability for existing plugin binaries.
-  - Sources are aggregated host-side and handed to generators through
-    `IOnlineMetadataConsumer.InitializeOnlineMetadata` and `IOnlineMetadataService`, so a
-    generator owns templates and rendering, never site parsing or fetching.
-  - See [online metadata sources](online-metadata.md) for the shipped source plugins.
+  - `Scopes` declares participation in file scans, media-root scans, explicit lookup, or
+    more than one of those operations. File and root gatherers supply the matching descriptor.
+  - `GatherAsync` receives available file access or the media target, plus editable properties.
+    It can return named facts, typed file extraction, or a typed media-root capture.
+  - The host runs eligible gatherers in priority order and passes successful edits to the next
+    gatherer. It adapts existing file, path, media-root and lookup capabilities for installed plugins.
+  - See [online metadata sources](online-metadata.md) for the shipped lookup plugins.
 - `IMediaTargetMetadataCapability` (`Capabilities.Media`)
   - Collects metadata addressed by a catalog media root instead of by file bytes. `MediaTarget` carries
     the medium `Kind` (volume, optical disc, folder, file, network folder, network resource or
