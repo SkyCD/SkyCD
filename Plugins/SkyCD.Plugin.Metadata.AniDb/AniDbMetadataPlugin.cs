@@ -7,7 +7,6 @@ using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.Plugin.Metadata.AniDb.Parsing;
 using SkyCD.Plugin.OnlineMetadata.Models;
 using SkyCD.Plugin.OnlineMetadata.Parsing;
-using SkyCD.Plugin.OnlineMetadata.Sources;
 
 namespace SkyCD.Plugin.Metadata.AniDb;
 
@@ -23,14 +22,10 @@ public sealed class AniDbMetadataPlugin : IOnlineMetadataSourceCapability
 
     private static readonly string[] Hosts = ["anidb.net", "anidb.info"];
 
-    private readonly IWebFetcher fetcher;
+    private readonly IHttpClient http;
 
-    public AniDbMetadataPlugin(IHttpClient httpClient) : this(new HttpWebFetcher(httpClient))
-    {
-    }
-
-    internal AniDbMetadataPlugin(IWebFetcher fetcher) =>
-        this.fetcher = fetcher ?? throw new ArgumentNullException(nameof(fetcher));
+    public AniDbMetadataPlugin(IHttpClient http) =>
+        this.http = http ?? throw new ArgumentNullException(nameof(http));
 
     public string SourceId => SourceIdValue;
 
@@ -52,7 +47,7 @@ public sealed class AniDbMetadataPlugin : IOnlineMetadataSourceCapability
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return TitleLookup.FetchAsync(fetcher, SourceId, ResolveUrl(request), request.Query, Hosts, GetDetailUrl,
+        return TitleLookup.FetchAsync(http, SourceId, ResolveUrl(request), request.Query, Hosts, GetDetailUrl,
             Parse, cancellationToken);
     }
 

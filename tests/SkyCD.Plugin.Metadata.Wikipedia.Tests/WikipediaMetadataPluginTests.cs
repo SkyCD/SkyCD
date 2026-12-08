@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,7 +13,7 @@ namespace SkyCD.Plugin.Metadata.Wikipedia.Tests;
 public class WikipediaMetadataPluginTests
 {
     private static WikipediaMetadataPlugin Plugin(string body = "") =>
-        new(new StubFetcher(body));
+        new(new StubMetadataHttpClient(body));
 
     [Fact]
     public void ActionApiExtractsTitlePlotAndImage()
@@ -68,15 +69,15 @@ public class WikipediaMetadataPluginTests
     [Fact]
     public async Task FetchReturnsFactsAndTheFetchedUrl()
     {
-        var fetcher = new StubFetcher(OnlineMetadataFixtures.Read("wikipedia-summary.json"));
-        var plugin = new WikipediaMetadataPlugin(fetcher);
+        var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read("wikipedia-summary.json"));
+        var plugin = new WikipediaMetadataPlugin(http);
         var request = new OnlineMetadataRequest("", "https://de.wikipedia.org/wiki/Example_Film", "en");
 
         var result = await plugin.FetchAsync(request, CancellationToken.None);
 
         Assert.True(result.Succeeded);
         Assert.Equal("wikipedia", result.SourceId);
-        Assert.Equal(fetcher.Requested.Single(), result.SourceUrl);
+        Assert.Equal(http.Requested.Single(), result.SourceUrl);
         Assert.Equal("https://de.wikipedia.org/api/rest_v1/page/summary/Example%20Film", result.SourceUrl);
         Assert.Equal("Example Film", result.Facts["Title"]);
     }
@@ -87,46 +88,46 @@ public class WikipediaMetadataPluginTests
     [InlineData("wikipedia-summary-disambiguation.json", null, "https://en.wikipedia.org/wiki/Example")]
     public async Task FetchMissingOrAmbiguousArticlesReturnsFailure(string fixture, string? query, string? url)
     {
-        var fetcher = new StubFetcher(OnlineMetadataFixtures.Read(fixture));
-        IOnlineMetadataSourceCapability plugin = new WikipediaMetadataPlugin(fetcher);
+        var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read(fixture));
+        IOnlineMetadataSourceCapability plugin = new WikipediaMetadataPlugin(http);
 
         var result = await plugin.FetchAsync(new OnlineMetadataRequest(query, url, "en"), CancellationToken.None);
 
         Assert.False(result.Succeeded);
         Assert.Empty(result.Facts);
-        Assert.Equal(Assert.Single(fetcher.Requested), result.SourceUrl);
+        Assert.Equal(Assert.Single(http.Requested), result.SourceUrl);
         Assert.False(string.IsNullOrWhiteSpace(result.Error));
     }
 
     [Fact]
     public async Task FetchActionApiArticleReturnsTitleAndPlot()
     {
-        var fetcher = new StubFetcher(OnlineMetadataFixtures.Read("wikipedia-action.json"));
-        var result = await new WikipediaMetadataPlugin(fetcher)
+        var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read("wikipedia-action.json"));
+        var result = await new WikipediaMetadataPlugin(http)
             .FetchAsync(new OnlineMetadataRequest("Example Film", null, "en"), CancellationToken.None);
 
         Assert.True(result.Succeeded);
         Assert.Equal("Example Film", result.Facts["Title"]);
         Assert.Contains("directed by Jane Doe", result.Facts["Plot"]);
-        Assert.Equal(Assert.Single(fetcher.Requested), result.SourceUrl);
+        Assert.Equal(Assert.Single(http.Requested), result.SourceUrl);
     }
 
     [Fact]
     public async Task FetchRejectsPipeDelimitedTitlesWithoutRequestingWikipedia()
     {
-        var fetcher = new StubFetcher("{}");
-        var result = await new WikipediaMetadataPlugin(fetcher)
+        var http = new StubMetadataHttpClient("{}");
+        var result = await new WikipediaMetadataPlugin(http)
             .FetchAsync(new OnlineMetadataRequest("The Matrix|Alien (film)", null, "en"), CancellationToken.None);
 
         Assert.False(result.Succeeded);
         Assert.Contains("single Wikipedia article title", result.Error);
-        Assert.Empty(fetcher.Requested);
+        Assert.Empty(http.Requested);
     }
 
     [Fact]
     public async Task FetchRejectsAnActionApiResponseWithMultiplePages()
     {
-        var plugin = new WikipediaMetadataPlugin(new StubFetcher("""
+        var plugin = new WikipediaMetadataPlugin(new StubMetadataHttpClient("""
             {"query":{"pages":{"1":{"title":"First","extract":"First plot"},
                                "2":{"title":"Second","extract":"Second plot"}}}}
             """));
@@ -139,19 +140,19 @@ public class WikipediaMetadataPluginTests
     [Fact]
     public async Task FetchWithoutALookupFailsWithoutFetching()
     {
-        var fetcher = new StubFetcher("{}");
-        var result = await new WikipediaMetadataPlugin(fetcher)
+        var http = new StubMetadataHttpClient("{}");
+        var result = await new WikipediaMetadataPlugin(http)
             .FetchAsync(new OnlineMetadataRequest(null, null, "en"), CancellationToken.None);
 
         Assert.False(result.Succeeded);
         Assert.Null(result.SourceUrl);
-        Assert.Empty(fetcher.Requested);
+        Assert.Empty(http.Requested);
     }
 
     [Fact]
     public async Task FetchConvertsFetcherFailureIntoAResult()
     {
-        var result = await new WikipediaMetadataPlugin(new StubFetcher(_ => null!))
+        var result = await new WikipediaMetadataPlugin(new StubMetadataHttpClient(_ => null!))
             .FetchAsync(new OnlineMetadataRequest("Example Film", null, "en"), CancellationToken.None);
 
         Assert.False(result.Succeeded);
@@ -173,7 +174,7 @@ public class WikipediaMetadataPluginTests
         var sent = Assert.Single(http.Requests);
         Assert.Equal("https://de.wikipedia.org/api/rest_v1/page/summary/Example%20Film", sent.Uri?.AbsoluteUri);
         Assert.Equal(System.Net.Http.HttpMethod.Get, sent.Method);
-        Assert.Equal("SkyCD/3.0 OnlineMetadata (+https://github.com/SkyCD/SkyCD)", sent.UserAgent);
+        Assert.Equal(TimeSpan.FromSeconds(1), sent.Interval);
         Assert.Equal(cancellation.Token, sent.Token);
     }
 

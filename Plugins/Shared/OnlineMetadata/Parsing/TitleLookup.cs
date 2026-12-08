@@ -4,8 +4,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using AngleSharp.Dom;
 using SkyCD.Plugin.OnlineMetadata.Models;
-using SkyCD.Plugin.OnlineMetadata.Sources;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Capabilities.Networking;
 
 namespace SkyCD.Plugin.OnlineMetadata.Parsing;
 
@@ -25,7 +25,7 @@ internal static class TitleLookup
     public static bool IsNumericId(string? id) => !string.IsNullOrEmpty(id) && id.All(char.IsAsciiDigit);
 
     public static async Task<OnlineMetadataResult> FetchAsync(
-        IWebFetcher fetcher, string sourceId, string? url, string? query, string[] hosts, Func<Uri, string?> detailUrl,
+        IHttpClient http, string sourceId, string? url, string? query, string[] hosts, Func<Uri, string?> detailUrl,
         Action<string, DescriptionFacts> parse, CancellationToken cancellationToken)
     {
         if (url is null)
@@ -33,8 +33,8 @@ internal static class TitleLookup
 
         try
         {
-            var body = await fetcher.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
             var requestUri = new Uri(url);
+            var body = await http.GetStringAsync(requestUri, cancellationToken).ConfigureAwait(false);
             var isSearch = detailUrl(requestUri) is null;
             if (isSearch)
             {
@@ -43,7 +43,7 @@ internal static class TitleLookup
                     return OnlineMetadataResult.Failure(sourceId, url, "the search found no unique exact title match");
 
                 url = match;
-                body = await fetcher.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
+                body = await http.GetStringAsync(new Uri(url), cancellationToken).ConfigureAwait(false);
             }
 
             var facts = new DescriptionFacts();
