@@ -29,17 +29,21 @@ public sealed class ContentFilterExtensionManager
     /// Returns true as soon as an enabled filter excludes the file.
     /// </summary>
     public async Task<bool> ShouldExcludeAsync(
-        ContentFilterQuery query,
+        string fileName,
+        string? fullPath,
+        long size,
+        string mimeType,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(fileName);
+        ArgumentNullException.ThrowIfNull(mimeType);
         cancellationToken.ThrowIfCancellationRequested();
 
         foreach (var capability in capabilities)
         {
             try
             {
-                if (await capability.ShouldExcludeAsync(query, cancellationToken).ConfigureAwait(false))
+                if (await capability.ShouldExcludeAsync(fileName, fullPath, size, mimeType, cancellationToken).ConfigureAwait(false))
                 {
                     return true;
                 }

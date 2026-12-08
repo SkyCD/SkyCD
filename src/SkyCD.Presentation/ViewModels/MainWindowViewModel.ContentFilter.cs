@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Net.Mime;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
-using SkyCD.SDK.Capabilities.ContentFiltering;
 using SkyCD.Plugin.Host.Filtering;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Presentation.Operations;
@@ -50,12 +50,13 @@ public partial class MainWindowViewModel
             }
 
             var fullPath = GetStringProperty(document, "FullName");
-            var mimeType = GetStringProperty(document, MediaMimeType.PropertyKey);
+            var mimeType = MediaMimeType.Normalize(GetStringProperty(document, MediaMimeType.PropertyKey))
+                ?? MediaTypeNames.Application.Octet;
             bool exclude;
             try
             {
                 exclude = await manager.ShouldExcludeAsync(
-                    new ContentFilterQuery(document.Name, fullPath, document.Size, mimeType),
+                    document.Name, fullPath, document.Size, mimeType,
                     cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

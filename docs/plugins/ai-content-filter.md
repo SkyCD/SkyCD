@@ -31,7 +31,7 @@ prompt and excluded when the verdict is `EXCLUDE`. An empty prompt disables the 
 
 ## Contracts
 
-The shared capability and file query live in `SkyCD.SDK.Capabilities.ContentFiltering`.
+The shared capability lives in `SkyCD.SDK.Capabilities.ContentFiltering`.
 The host uses the SDK contract to aggregate every enabled capability in `ContentFilterExtensionManager`; the desktop import funnel
 (`AddImportedDocumentsAsync`) consults it before metadata staging. The plugin receives
 the AI backend through the SDK `IAiTextGenerationConsumer` hook, so either AI backend
@@ -40,6 +40,7 @@ works without the filter knowing which one is installed.
 ## Custom filters
 
 Implement `IContentFilterCapability` to supply a filter through normal plugin discovery.
-Its query contains a filename, optional local path, size, and optional MIME type.
+`ShouldExcludeAsync` takes the filename, optional local path, size, and MIME type.
+Unknown MIME types are passed as `application/octet-stream`.
 The host calls enabled filters until one returns true to exclude the file. A filter
 can manage its own options and return false for files it does not exclude.

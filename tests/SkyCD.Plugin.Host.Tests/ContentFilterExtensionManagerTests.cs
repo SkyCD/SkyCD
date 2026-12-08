@@ -9,15 +9,12 @@ namespace SkyCD.Plugin.Host.Tests;
 
 public class ContentFilterExtensionManagerTests
 {
-    private static ContentFilterQuery Query(string name = "photo.png") =>
-        new(name, null, 12, "image/png");
-
     [Fact]
     public async Task ShouldExcludeAsync_NoEnabledFilters_Includes()
     {
         var manager = new ContentFilterExtensionManager([]);
 
-        Assert.False(await manager.ShouldExcludeAsync(Query()));
+        Assert.False(await manager.ShouldExcludeAsync("photo.png", null, 12, "image/png"));
     }
 
     [Fact]
@@ -25,7 +22,7 @@ public class ContentFilterExtensionManagerTests
     {
         var manager = new ContentFilterExtensionManager([new FakeFilter(exclude: true)]);
 
-        var result = await manager.ShouldExcludeAsync(Query());
+        var result = await manager.ShouldExcludeAsync("photo.png", null, 12, "image/png");
 
         Assert.True(result);
     }
@@ -38,7 +35,7 @@ public class ContentFilterExtensionManagerTests
             new FakeFilter(exclude: true)
         ]);
 
-        var result = await manager.ShouldExcludeAsync(Query());
+        var result = await manager.ShouldExcludeAsync("photo.png", null, 12, "image/png");
 
         Assert.True(result);
     }
@@ -48,7 +45,7 @@ public class ContentFilterExtensionManagerTests
     {
         var manager = new ContentFilterExtensionManager([new FakeFilter(throws: true)]);
 
-        var result = await manager.ShouldExcludeAsync(Query());
+        var result = await manager.ShouldExcludeAsync("photo.png", null, 12, "image/png");
 
         Assert.False(result);
     }
@@ -59,7 +56,7 @@ public class ContentFilterExtensionManagerTests
         var manager = new ContentFilterExtensionManager([new FakeFilter(exclude: true)]);
 
         await Assert.ThrowsAsync<OperationCanceledException>(() =>
-            manager.ShouldExcludeAsync(Query(), new CancellationToken(canceled: true)));
+            manager.ShouldExcludeAsync("photo.png", null, 12, "image/png", new CancellationToken(canceled: true)));
     }
 
     [Fact]
@@ -67,13 +64,16 @@ public class ContentFilterExtensionManagerTests
     {
         var manager = new ContentFilterExtensionManager([new FakeFilter(throws: true), new FakeFilter(exclude: true)]);
 
-        Assert.True(await manager.ShouldExcludeAsync(Query()));
+        Assert.True(await manager.ShouldExcludeAsync("photo.png", null, 12, "image/png"));
     }
 
     private sealed class FakeFilter(bool exclude = false, bool throws = false) : IContentFilterCapability
     {
         public Task<bool> ShouldExcludeAsync(
-            ContentFilterQuery query,
+            string fileName,
+            string? fullPath,
+            long size,
+            string mimeType,
             CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
