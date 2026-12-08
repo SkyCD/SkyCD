@@ -52,7 +52,6 @@
         <InternalsVisibleTo Include="SkyCD.UI.Tests" />
         <InternalsVisibleTo Include="SkyCD.App" />
         <InternalsVisibleTo Include="SkyCD.Cli" />
-        <InternalsVisibleTo Include="SkyCD.Plugin.InternetSource.Ftp" />
         <InternalsVisibleTo Include="SkyCD.Plugin.InternetSource.WebDav" />
     </ItemGroup>
 </Project>

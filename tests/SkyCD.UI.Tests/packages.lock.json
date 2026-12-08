@@ -226,11 +226,6 @@
           "Microsoft.IO.RecyclableMemoryStream": "3.0.1"
         }
       },
-      "BouncyCastle.Cryptography": {
-        "type": "Transitive",
-        "resolved": "2.7.0",
-        "contentHash": "U+12df8UEWHgBi04YVf/Lgi2dy3SItlIYvHjjEVa/BngCQIzDCDRBk50DDByCfDvSbe5pRNFr3b7UrVK2kMcLw=="
-      },
       "BruTile": {
         "type": "Transitive",
         "resolved": "6.0.0",
@@ -293,11 +288,6 @@
           "Flags.Icons": "3.4.3",
           "Svg.Controls.Skia.Avalonia": "12.0.0.13"
         }
-      },
-      "FluentFTP": {
-        "type": "Transitive",
-        "resolved": "55.1.0",
-        "contentHash": "RXA6WEaziJiSt/lrOxbpxfkOyTY1YaeQiCKzsVoQQxEwcoI0dtoTzGiqS47mrqq3zBuETMwaVjI7FLTCcJC80w=="
       },
       "GirCore.GdkPixbuf-2.0": {
         "type": "Transitive",
@@ -1311,17 +1301,6 @@
         "resolved": "0.3.0",
         "contentHash": "L1189Npftl0llvAVfD6OB7smJf3wMpUxmMRI9EQ5jkXHul74t+uMEG9sWfkkxnDIFeK/hIUltJ63fN/OEOofYw=="
       },
-      "SkyCD.Plugin.InternetSource.Ftp": {
-        "type": "Transitive",
-        "resolved": "0.1.4",
-        "contentHash": "YjxI6DyS47Z6lisndzBFFba50UrVzTHK/VLnrhb4no0PBu1UHRcZSG+oaaHr/mH8bSlqcyQhC5dVc3PAjC2uog==",
-        "dependencies": {
-          "Avalonia": "12.1.6",
-          "CommunityToolkit.Mvvm": "8.4.2",
-          "FluentFTP": "55.1.0",
-          "SSH.NET": "2026.0.1"
-        }
-      },
       "SkyCD.Plugin.InternetSource.WebDav": {
         "type": "Transitive",
         "resolved": "0.1.1",
@@ -1362,15 +1341,6 @@
         "contentHash": "LMgV9QqRhYn+mBkGurpAf7U5LOJJ1MviD9s0MjN/DXn7BdUNWRzhgNmqzjDdrEQBoYaKjS2VkEYlcJQx560BaQ==",
         "dependencies": {
           "ZString": "2.6.0"
-        }
-      },
-      "SSH.NET": {
-        "type": "Transitive",
-        "resolved": "2026.0.1",
-        "contentHash": "74/nnq/n7EZLGLsUTt4aEE+/iet3B6ahi2iFfXgRXb6rNAvxsxLwbhLZ6lzITfAEB1vkmuAI3gXxOp2HcUMa2g==",
-        "dependencies": {
-          "BouncyCastle.Cryptography": "2.7.0",
-          "Microsoft.Extensions.Logging.Abstractions": "8.0.3"
         }
       },
       "Svg.Animation": {
@@ -1714,7 +1684,6 @@
           "SkyCD.Plugin.Feature.Loans": "[1.0.0, )",
           "SkyCD.Plugin.Feature.Locations": "[1.0.0, )",
           "SkyCD.Plugin.Host": "[1.0.0, )",
-          "SkyCD.Plugin.InternetSource.Ftp": "[0.1.4, 0.1.4]",
           "SkyCD.Plugin.InternetSource.Magix": "[1.0.0, )",
           "SkyCD.Plugin.InternetSource.WebDav": "[0.1.1, 0.1.1]",
           "SkyCD.Presentation": "[1.0.0, )",

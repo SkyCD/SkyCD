@@ -6,7 +6,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.App.Connectivity;
 using SkyCD.Plugin.Host.Media;
-using SkyCD.Plugin.InternetSource.Ftp;
 using SkyCD.Plugin.InternetSource.WebDav;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.SDK.Services;
@@ -24,7 +23,6 @@ namespace SkyCD.App.Tests;
 public sealed class RemoteCatalogProviderTests
 {
     [Theory]
-    [InlineData(typeof(FtpInternetSource), "SkyCD.Plugin.InternetSource.Ftp", "ftp", "ftps", "sftp")]
     [InlineData(typeof(WebDavInternetSource), "SkyCD.Plugin.InternetSource.WebDav", "webdav", "webdavs")]
     public void DiscoverySuppliesTheRequiredConstructorServices(
         Type sourceType, string pluginId, params string[] schemes)
@@ -39,7 +37,7 @@ public sealed class RemoteCatalogProviderTests
         var provider = Assert.Single(plugin.Capabilities.OfType<IRemoteCatalogConnectorProvider>());
 
         Assert.Equal(pluginId, plugin.Id);
-        Assert.Equal(sourceType == typeof(FtpInternetSource) ? [pluginId] : [], requestedStorage);
+        Assert.Empty(requestedStorage);
         Assert.Equal(schemes, provider.Connectors.Select(connector => connector.Scheme));
         Assert.Throws<PluginIconResolutionException>(() => provider.Connectors[0].Icon);
     }
