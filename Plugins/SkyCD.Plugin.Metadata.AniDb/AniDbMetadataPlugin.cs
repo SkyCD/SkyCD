@@ -9,11 +9,7 @@ using SkyCD.Plugin.OnlineMetadata.Parsing;
 
 namespace SkyCD.Plugin.Metadata.AniDb;
 
-/// <summary>
-/// Looks anime entries up on AniDB. A pasted <c>/anime/...</c> URL is fetched directly; otherwise the site
-/// search is queried. It combines the shared JSON-LD / Open Graph extraction with AniDB's infobox definition
-/// list, which carries type, episodes, runtime, studio and staff that the structured data often omits.
-/// </summary>
+/// <summary>Fetches an explicitly identified AniDB record and reads its structured data and infobox.</summary>
 public sealed class AniDbMetadataPlugin : IOnlineMetadataSourceCapability
 {
     /// <summary>Stable source id shared with saved GenDesc settings and template variables.</summary>
@@ -32,13 +28,8 @@ public sealed class AniDbMetadataPlugin : IOnlineMetadataSourceCapability
 
     public IReadOnlyList<string> KnownHosts => Hosts;
 
-    internal string? ResolveUrl(OnlineMetadataRequest request)
-    {
-        if (TitleLookup.IsDetailUrl(request.Url, Hosts, GetDetailUrl)) return request.Url;
-        if (!string.IsNullOrWhiteSpace(request.Query))
-            return $"https://anidb.net/search/?q={Uri.EscapeDataString(request.Query.Trim())}";
-        return null;
-    }
+    internal string? ResolveUrl(OnlineMetadataRequest request) =>
+        TitleLookup.IsDetailUrl(request.Url, Hosts, GetDetailUrl) ? request.Url : null;
 
     internal void Parse(string body, Dictionary<string, string> facts) => AniDbPageParser.Parse(body, facts);
 
@@ -46,7 +37,7 @@ public sealed class AniDbMetadataPlugin : IOnlineMetadataSourceCapability
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return TitleLookup.FetchAsync(http, SourceId, ResolveUrl(request), request.Query, Hosts, GetDetailUrl,
+        return TitleLookup.FetchAsync(http, SourceId, ResolveUrl(request), null, Hosts, GetDetailUrl,
             Parse, cancellationToken);
     }
 

@@ -15,6 +15,7 @@ using SkyCD.Plugin.Host.Media;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Descriptions;
 using SkyCD.Presentation.MediaCache;
+using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.TestSupport;
@@ -845,6 +846,45 @@ public sealed class AiDescriptionTests : IDisposable
 
         Assert.Equal(["anidb"], online.LastSourceIds);
         Assert.Equal("https://anidb.net/anime/123", online.LastRequest!.Url);
+    }
+
+    [Theory]
+    [InlineData(null, null, null)]
+    [InlineData("anidb", "anidb", "https://anidb.net/anime/123")]
+    [InlineData("animenewsnetwork", "ann", "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=123")]
+    public async Task AnimeSources_RequireAnIdFromTheMatchingProvider(
+        string? sidecarProvider, string? expectedSource, string? expectedUrl)
+    {
+        using var stack = new Stack();
+        using var store = StoreOf(stack);
+        using var workspace = new TestWorkspace();
+        // The live-action Cowboy Bebop shares its title with the anime.
+        const string videoName = "Cowboy Bebop.mkv";
+        File.WriteAllBytes(Path.Combine(workspace.Root, videoName), [1]);
+        if (sidecarProvider is not null)
+        {
+            File.WriteAllText(Path.Combine(workspace.Root, "Cowboy Bebop.nfo"),
+                $"""<tvshow><uniqueid type="{sidecarProvider}">123</uniqueid></tvshow>""");
+        }
+
+        var documents = new FolderCatalogScanner().Scan(new FolderScanOptions(workspace.Root));
+        var entry = Assert.Single(documents, doc => doc.Name == videoName);
+        stack.Catalog.Save(entry.Id, entry);
+        var online = new FakeOnlineMetadataService(RunOf(), "anidb", "ann");
+        var service = new AiDescriptionService(stack.Catalog, store, new FakeCapability(), onlineMetadata: online);
+
+        await service.GenerateAsync(entry.Id, regenerate: false, CancellationToken.None);
+
+        if (expectedSource is null)
+        {
+            Assert.Equal(0, online.Calls);
+            return;
+        }
+
+        Assert.Equal(1, online.Calls);
+        Assert.Equal(expectedSource, Assert.Single(online.LastSourceIds!));
+        Assert.Equal(expectedUrl, online.LastRequest!.Url);
+        Assert.Null(online.LastRequest.Query);
     }
 
     [Theory]

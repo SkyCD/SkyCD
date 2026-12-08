@@ -99,8 +99,9 @@ verify the discovery and priority wiring.
 | `SkyCD.Plugin.Metadata.AniDb` | `anidb` | `anidb.net`, `anidb.info` | meta/JSON-LD plus infobox: type, episodes, runtime, studio, staff, synopsis |
 | `SkyCD.Plugin.Metadata.AnimeNewsNetwork` | `ann` | `animenewsnetwork.com` | meta/JSON-LD plus profile table: type, episodes, runtime, studio, staff, synopsis |
 
-A pasted URL on an owned host is fetched directly; otherwise the source's search endpoint is
-queried with the entry title. HTML parsing uses AngleSharp (MIT), the same parser the
+AniDB and Anime News Network require a provider record URL. Generate AI descriptions builds
+that URL from the corresponding provider ID. IMDb and Wikipedia also support title queries.
+HTML parsing uses AngleSharp (MIT), the same parser the
 DiskExplorer plugin uses; Wikipedia consumes only JSON. HTML/JSON-LD extraction, the fact
 bag and URL matching live in `Plugins/Shared/OnlineMetadata` and are compile-linked into the
 plugins, so they are not a runtime dependency and not duplicated as a packaged assembly.

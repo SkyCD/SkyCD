@@ -9,11 +9,7 @@ using SkyCD.Plugin.OnlineMetadata.Parsing;
 
 namespace SkyCD.Plugin.Metadata.AnimeNewsNetwork;
 
-/// <summary>
-/// Looks anime entries up on the Anime News Network encyclopedia. A pasted <c>anime.php?id=</c> URL is fetched
-/// directly; otherwise the encyclopedia search is queried. It uses the shared meta/JSON-LD extraction plus
-/// ANN's two-column profile table, whose label rows give type, episodes, runtime, studio and staff.
-/// </summary>
+/// <summary>Fetches an explicitly identified Anime News Network encyclopedia record and reads its structured data and profile table.</summary>
 public sealed class AnimeNewsNetworkMetadataPlugin : IOnlineMetadataSourceCapability
 {
     /// <summary>Stable source id shared with saved GenDesc settings and template variables.</summary>
@@ -32,13 +28,8 @@ public sealed class AnimeNewsNetworkMetadataPlugin : IOnlineMetadataSourceCapabi
 
     public IReadOnlyList<string> KnownHosts => Hosts;
 
-    internal string? ResolveUrl(OnlineMetadataRequest request)
-    {
-        if (TitleLookup.IsDetailUrl(request.Url, Hosts, GetDetailUrl)) return request.Url;
-        if (!string.IsNullOrWhiteSpace(request.Query))
-            return $"https://www.animenewsnetwork.com/encyclopedia/search/name?q={Uri.EscapeDataString(request.Query.Trim())}";
-        return null;
-    }
+    internal string? ResolveUrl(OnlineMetadataRequest request) =>
+        TitleLookup.IsDetailUrl(request.Url, Hosts, GetDetailUrl) ? request.Url : null;
 
     internal void Parse(string body, Dictionary<string, string> facts) => AnimeNewsNetworkPageParser.Parse(body, facts);
 
@@ -46,7 +37,7 @@ public sealed class AnimeNewsNetworkMetadataPlugin : IOnlineMetadataSourceCapabi
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return TitleLookup.FetchAsync(http, SourceId, ResolveUrl(request), request.Query, Hosts, GetDetailUrl,
+        return TitleLookup.FetchAsync(http, SourceId, ResolveUrl(request), null, Hosts, GetDetailUrl,
             Parse, cancellationToken);
     }
 
