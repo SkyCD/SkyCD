@@ -213,7 +213,8 @@ internal sealed class SkiaPageRenderer : IDisposable
         }
 
         using var image = _surface.Snapshot();
-        return PreviewArtifactEncoder.EncodePng(image);
+        using var encoded = image.Encode(SKEncodedImageFormat.Png, 100);
+        return encoded?.ToArray();
     }
 
     public void Dispose()

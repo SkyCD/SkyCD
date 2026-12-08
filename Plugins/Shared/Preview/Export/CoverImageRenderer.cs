@@ -61,7 +61,8 @@ internal static class CoverImageRenderer
         cancellationToken.ThrowIfCancellationRequested();
 
         using var snapshot = surface.Snapshot();
-        return PreviewArtifactEncoder.EncodeJpeg(snapshot, jpegQuality)
+        using var encoded = snapshot.Encode(SKEncodedImageFormat.Jpeg, jpegQuality);
+        return encoded?.ToArray()
                ?? throw createException($"{subject} could not be encoded");
     }
 
