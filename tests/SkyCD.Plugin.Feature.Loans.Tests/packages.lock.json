@@ -968,6 +968,14 @@
           "SkyCD.SDK": "[3.0.0-alpha.2]"
         }
       },
+      "SkyCD.Text.Encodings": {
+        "type": "Transitive",
+        "resolved": "1.0.0",
+        "contentHash": "TtWyKrU4egKeW3oU8JXgNhYLQCEuBBlHsHuaeAYkFrK/tn7anqPHjx8jMNCRvanqj1JGeWQVq6neScjIibs5Jw==",
+        "dependencies": {
+          "UTF.Unknown": "2.8.0"
+        }
+      },
       "SmartFormat": {
         "type": "Transitive",
         "resolved": "3.6.2",
@@ -1029,6 +1037,11 @@
         "type": "Transitive",
         "resolved": "0.95.2",
         "contentHash": "4zlJSYYZGCKnF5xE1L5VEm5YsfjLTz5jlWBgvBxHA7yk8Lnys/6WWpeD+CWmNm4QmawR+x0xIbGGZNcMxcy8nQ=="
+      },
+      "UTF.Unknown": {
+        "type": "Transitive",
+        "resolved": "2.8.0",
+        "contentHash": "bpDbg9Hjuenm/vMhxavOb/cLivRBQxhU4Dc6iRPPoEUM80qlAnRQ7c2niLQJPxLV/XBEGGhda5cNLkcQuHxULA=="
       },
       "vCardLib.dll": {
         "type": "Transitive",
@@ -1141,6 +1154,7 @@
           "SkyCD.Documents": "[1.0.0, )",
           "SkyCD.Presentation": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.34, 3.0.0-alpha.34]",
+          "SkyCD.Text.Encodings": "[1.0.0, )",
           "SkyCD.UI": "[1.0.0, )",
           "vCardLib.dll": "[6.3.2, )"
         }
@@ -1196,6 +1210,7 @@
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.Plugin.Runtime": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.34, 3.0.0-alpha.34]",
+          "SkyCD.Text.Encodings": "[1.0.0, )",
           "SkyCD.UI": "[1.0.0, )"
         }
       },
