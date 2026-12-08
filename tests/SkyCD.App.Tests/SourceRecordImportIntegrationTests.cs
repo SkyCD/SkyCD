@@ -550,11 +550,12 @@ public sealed class SourceRecordImportIntegrationTests : IDisposable
 
         private static string ResolveWorkspacePath(DirectoryInfo directory)
         {
-            if (directory.ResolveLinkTarget(returnFinalTarget: true) is DirectoryInfo target)
+            if (directory.Parent is not { } parent)
+                return directory.FullName;
+            if ((directory.Attributes & FileAttributes.ReparsePoint) != 0 &&
+                directory.ResolveLinkTarget(returnFinalTarget: true) is DirectoryInfo target)
                 return ResolveWorkspacePath(target);
-            return directory.Parent is { } parent
-                ? Path.Combine(ResolveWorkspacePath(parent), directory.Name)
-                : directory.FullName;
+            return Path.Combine(ResolveWorkspacePath(parent), directory.Name);
         }
 
         public void Dispose()
