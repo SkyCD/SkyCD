@@ -892,17 +892,17 @@
           "Microsoft.Extensions.Logging.EventLog": "[11.0.0, )"
         }
       },
+      "skycd.plugin.feature.licenseinventory": {
+        "type": "Project",
+        "dependencies": {
+          "CommandDotNet": "[8.1.1, )",
+          "SkyCD.SDK": "[3.0.0-alpha.43, 3.0.0-alpha.43]"
+        }
+      },
       "skycd.plugin.host": {
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.43, 3.0.0-alpha.43]"
-        }
-      },
-      "skycd.plugin.internetsource.core": {
-        "type": "Project",
-        "dependencies": {
-          "CommandDotNet": "[8.1.1, )",
           "SkyCD.SDK": "[3.0.0-alpha.43, 3.0.0-alpha.43]"
         }
       },

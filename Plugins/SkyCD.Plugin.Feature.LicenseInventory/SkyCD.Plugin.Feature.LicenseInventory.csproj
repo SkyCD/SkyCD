@@ -11,7 +11,7 @@
         <Nullable>enable</Nullable>
         <Company>SkyCD</Company>
         <Authors>SkyCD</Authors>
-        <AssemblyTitle>Internet Source Tools</AssemblyTitle>
-        <Description>Contributes the list licenses and list subscriptions CLI commands shared by the account sync plugins.</Description>
+        <AssemblyTitle>Software License Inventory</AssemblyTitle>
+        <Description>Provides CLI commands to import, list, and export software licenses and subscriptions.</Description>
     </PropertyGroup>
 </Project>

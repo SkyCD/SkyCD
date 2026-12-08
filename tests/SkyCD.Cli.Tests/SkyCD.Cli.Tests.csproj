@@ -22,7 +22,7 @@
         <ProjectReference Include="..\..\src\SkyCD.Cli\SkyCD.Cli.csproj"/>
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.LegacySkyCD\SkyCD.Plugin.FileFormat.LegacySkyCD.csproj"/>
         <PackageReference Include="SkyCD.Plugin.FileFormat.NativeSkyCD" Version="[3.0.1]" GeneratePathProperty="true"/>
-        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.InternetSource.Core\SkyCD.Plugin.InternetSource.Core.csproj"/>
+        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Feature.LicenseInventory\SkyCD.Plugin.Feature.LicenseInventory.csproj"/>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
         <ProjectReference Include="..\..\src\SkyCD.Plugin.Runtime\SkyCD.Plugin.Runtime.csproj"/>
         <ProjectReference Include="../SkyCD.TestSupport/SkyCD.TestSupport.csproj"/>

@@ -4,7 +4,7 @@ using System.Text.Json;
 using CommandDotNet;
 using SkyCD.SDK.Capabilities.Accounts;
 using SkyCD.SDK.Capabilities.Cli;
-using SkyCD.Plugin.InternetSource.Core;
+using SkyCD.Plugin.Feature.LicenseInventory;
 using SkyCD.TestSupport;
 using Xunit;
 
