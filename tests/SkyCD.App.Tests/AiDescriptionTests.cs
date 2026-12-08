@@ -690,6 +690,69 @@ public sealed class AiDescriptionTests : IDisposable
         Assert.Equal(0, online.Calls);
     }
 
+    [Theory]
+    [InlineData("application/pdf", true, false)]
+    [InlineData("application/pdf", true, true)]
+    [InlineData(null, true, true)]
+    [InlineData("video/mp4", false, true)]
+    public async Task VideoEnrichment_RequiresAnEligibleFileEvenWithCachedIdentityAndStoredIds(
+        string? contentType, bool isFile, bool fillMissingData)
+    {
+        using var stack = new Stack();
+        using var store = StoreOf(stack);
+        using var workspace = new TestWorkspace();
+        var entry = Entry("entry", "The Film.unknown-extension");
+        var path = Path.Combine(workspace.Root, entry.Name);
+        await File.WriteAllBytesAsync(path, [1]);
+        entry.Properties["FullName"] = path;
+        entry.Properties["ContentType"] = "video/mp4";
+        entry.Properties["ImdbId"] = "123";
+        entry.Properties["AniDbId"] = "456";
+        entry.Properties["ScannedAnimeNewsNetworkId"] = "789";
+        stack.Catalog.Save(entry.Id, entry);
+
+        var requested = new List<string>();
+        var online = new FakeOnlineMetadataService((ids, _) =>
+        {
+            requested.AddRange(ids);
+            return Task.FromResult(ids.Contains(VideoIdentityCache.IdentitySourceId)
+                ? RunOf(Ok(VideoIdentityCache.IdentitySourceId, null, ("ImdbId", "665202"), ("Title", "Matched Film")))
+                : RunOf());
+        }, VideoIdentityCache.IdentitySourceId, "imdb", "anidb", "ann", "wikipedia");
+        var service = new AiDescriptionService(stack.Catalog, store, new FakeCapability(), onlineMetadata: online);
+
+        await service.GenerateAsync(entry.Id, regenerate: true, CancellationToken.None, fillMissingData: fillMissingData);
+
+        Assert.Equal([VideoIdentityCache.IdentitySourceId, "imdb", "anidb", "ann", "wikipedia"], requested);
+        Assert.Equal("Matched Film", online.LastRequest!.Query);
+        Assert.Contains(store.GetRecordsForEntry(entry.Id), record => record.Capability == VideoIdentityCache.Capability);
+
+        entry = stack.Catalog.Get(entry.Id)!;
+        entry.Properties.Remove("ContentType");
+        entry.Properties.Remove(FileMimeTypeResolver.PropertyKey);
+        if (contentType is not null)
+        {
+            entry.Properties["ContentType"] = contentType;
+        }
+        if (!isFile)
+        {
+            entry = new CatalogDocument
+            {
+                Id = entry.Id,
+                Name = entry.Name,
+                Size = entry.Size,
+                Type = CatalogDocumentType.Folder,
+                Properties = entry.Properties
+            };
+        }
+        stack.Catalog.Save(entry.Id, entry);
+        requested.Clear();
+
+        await service.GenerateAsync(entry.Id, regenerate: true, CancellationToken.None, fillMissingData: fillMissingData);
+
+        Assert.Empty(requested);
+    }
+
     [Fact]
     public async Task VideoIdentityCapability_RunsBeforeEnrichmentAndSuppliesTheEpisodeId()
     {
