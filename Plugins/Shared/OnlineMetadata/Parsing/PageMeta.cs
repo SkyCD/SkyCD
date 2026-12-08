@@ -6,18 +6,25 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
-using SkyCD.Plugin.OnlineMetadata.Models;
 
 namespace SkyCD.Plugin.OnlineMetadata.Parsing;
 
 /// <summary>
 /// Extracts common media facts from arbitrary HTML using AngleSharp: Open Graph / description meta tags and,
 /// most reliably, schema.org JSON-LD blocks that IMDb, AniDB, Anime News Network and TV.com all embed. It fills
-/// a <see cref="DescriptionFacts"/> only where a value is found and never overwrites one, so a source-specific
-/// source plugin can layer extra selectors on top. Parse errors leave the facts untouched rather than throwing.
+/// a property dictionary only where a value is found and never overwrites one, so a
+/// source-specific plugin can layer extra selectors on top. Parse errors leave the facts untouched rather than throwing.
 /// </summary>
 internal static class PageMeta
 {
+    internal static void AddProperty(Dictionary<string, string> properties, string key, string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return;
+
+        var trimmed = value.Trim();
+        properties.TryAdd(key, trimmed.Length > 4000 ? trimmed[..4000] : trimmed);
+    }
+
     private static readonly string[] PreferredTypes = ["movie", "tvseries", "tvseason", "tvepisode", "series", "book", "game"];
     private static readonly string[] SecondaryTypes = ["creativework", "article", "webpage"];
     private static readonly Regex YearPattern = new(@"(1[89]\d{2}|20\d{2}|21\d{2})", RegexOptions.Compiled);
@@ -37,15 +44,15 @@ internal static class PageMeta
     }
 
     /// <summary>Applies the shared meta / JSON-LD extraction to the supplied facts.</summary>
-    public static void Apply(string html, DescriptionFacts facts)
+    public static void Apply(string html, Dictionary<string, string> facts)
     {
         var doc = Parse(html);
         if (doc is null) return;
 
         var ogTitle = Meta(doc, "og:title", "twitter:title");
         var ogDescription = Meta(doc, "og:description", "twitter:description", "description");
-        facts.Set("Title", ogTitle ?? CleanTitle(doc.QuerySelector("title")?.TextContent));
-        facts.Set("Plot", ogDescription);
+        AddProperty(facts, "Title", ogTitle ?? CleanTitle(doc.QuerySelector("title")?.TextContent));
+        AddProperty(facts, "Plot", ogDescription);
 
         // Facts keep their first value. Apply media-specific nodes before generic page nodes
         // so the latter only fill gaps. Equal-ranked nodes retain their document order.
@@ -103,32 +110,32 @@ internal static class PageMeta
             foreach (var nested in Flatten(graph)) yield return nested;
     }
 
-    private static void ApplyJsonLd(JsonElement node, DescriptionFacts facts)
+    private static void ApplyJsonLd(JsonElement node, Dictionary<string, string> facts)
     {
         var name = GetString(node, "name");
-        if (name is not null) facts.Set("Title", name);
-        facts.Set("OriginalTitle", GetString(node, "alternateName"));
-        facts.Set("Plot", GetString(node, "description"));
-        facts.Set("Rating", AggregateRating(node));
+        if (name is not null) AddProperty(facts, "Title", name);
+        AddProperty(facts, "OriginalTitle", GetString(node, "alternateName"));
+        AddProperty(facts, "Plot", GetString(node, "description"));
+        AddProperty(facts, "Rating", AggregateRating(node));
 
         var genre = string.Join("|", GetStringArray(node, "genre"));
-        facts.Set("Genre", genre.Length > 0 ? genre : null);
+        AddProperty(facts, "Genre", genre.Length > 0 ? genre : null);
 
         var year = YearFrom(GetString(node, "datePublished") ?? GetString(node, "startDate") ?? GetString(node, "uploadDate"));
-        facts.Set("Year", year);
+        AddProperty(facts, "Year", year);
 
         var duration = GetString(node, "duration");
-        if (duration is not null) facts.Set("Runtime", Iso8601Duration(duration));
+        if (duration is not null) AddProperty(facts, "Runtime", Iso8601Duration(duration));
 
         var director = Names(node, "director");
-        if (director.Length > 0) facts.Set("Director", director);
+        if (director.Length > 0) AddProperty(facts, "Director", director);
         var actors = Names(node, "actor");
-        if (actors.Length > 0) facts.Set("Cast", actors);
+        if (actors.Length > 0) AddProperty(facts, "Cast", actors);
         var studio = Names(node, "productionCompany");
-        if (studio.Length > 0) facts.Set("Studio", studio);
+        if (studio.Length > 0) AddProperty(facts, "Studio", studio);
 
         if (node.TryGetProperty("numberOfEpisodes", out var episodes) && episodes.ValueKind == JsonValueKind.Number)
-            facts.Set("Episodes", episodes.GetRawText());
+            AddProperty(facts, "Episodes", episodes.GetRawText());
     }
 
     private static int Rank(IReadOnlyList<string> types)

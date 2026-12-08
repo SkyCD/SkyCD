@@ -5,7 +5,6 @@ using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.Plugin.Metadata.Imdb.Parsing;
-using SkyCD.Plugin.OnlineMetadata.Models;
 using SkyCD.Plugin.OnlineMetadata.Parsing;
 
 namespace SkyCD.Plugin.Metadata.Imdb;
@@ -41,7 +40,7 @@ public sealed class ImdbMetadataPlugin : IOnlineMetadataSourceCapability
         return null;
     }
 
-    internal void Parse(string body, DescriptionFacts facts) => ImdbPageParser.Parse(body, facts);
+    internal void Parse(string body, Dictionary<string, string> facts) => ImdbPageParser.Parse(body, facts);
 
     public Task<OnlineMetadataResult> FetchAsync(OnlineMetadataRequest request,
         CancellationToken cancellationToken)

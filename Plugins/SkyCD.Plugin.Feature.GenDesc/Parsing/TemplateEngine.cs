@@ -1,9 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Scriban;
 using Scriban.Syntax;
 using SkyCD.Plugin.Feature.GenDesc.Exceptions;
-using SkyCD.Plugin.OnlineMetadata.Models;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Parsing;
 
@@ -50,7 +50,7 @@ public static class TemplateEngine
         node.Children.Any(ContainsLegacyOpener);
 
     /// <summary>Parses and renders a body against the supplied facts in one call.</summary>
-    public static string Render(string body, DescriptionFacts facts) => Compile(body).Render(facts);
+    public static string Render(string body, IReadOnlyDictionary<string, string> facts) => Compile(body).Render(facts);
 
     /// <summary>A reusable parsed template; render once per entry with that entry's facts.</summary>
     public sealed class CompiledTemplate
@@ -60,7 +60,7 @@ public static class TemplateEngine
         internal CompiledTemplate(Template template) => this.template = template;
 
         /// <summary>Renders the template and normalizes blank lines left by conditional blocks.</summary>
-        public string Render(DescriptionFacts facts, bool preserveLayout = false, Func<string, string>? translate = null)
+        public string Render(IReadOnlyDictionary<string, string> facts, bool preserveLayout = false, Func<string, string>? translate = null)
         {
             ArgumentNullException.ThrowIfNull(facts);
             var context = new TemplateContext();

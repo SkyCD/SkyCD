@@ -1,9 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Media;
-using SkyCD.Plugin.OnlineMetadata.Models;
 using SkyCD.Plugin.Runtime.Factories;
 using Xunit;
 using SkyCD.TestSupport;
@@ -18,24 +18,24 @@ public class WikipediaMetadataPluginTests
     [Fact]
     public void ActionApiExtractsTitlePlotAndImage()
     {
-        var facts = new DescriptionFacts();
+        var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         Plugin().Parse(OnlineMetadataFixtures.Read("wikipedia-action.json"), facts);
 
-        Assert.Equal("Example Film", facts.Get("Title"));
-        Assert.Contains("directed by Jane Doe", facts.Get("Plot"));
-        Assert.Contains("example.png", facts.Get("Image"));
-        Assert.False(facts.Has("Genre"));
+        Assert.Equal("Example Film", facts["Title"]);
+        Assert.Contains("directed by Jane Doe", facts["Plot"]);
+        Assert.Contains("example.png", facts["Image"]);
+        Assert.False(facts.ContainsKey("Genre"));
     }
 
     [Fact]
     public void SummaryExtractsDescriptionAsGenre()
     {
-        var facts = new DescriptionFacts();
+        var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         Plugin().Parse(OnlineMetadataFixtures.Read("wikipedia-summary.json"), facts);
 
-        Assert.Equal("Example Film", facts.Get("Title"));
-        Assert.Equal("1999 film", facts.Get("Genre"));
-        Assert.Contains("feature directed by Jane Doe", facts.Get("Plot"));
+        Assert.Equal("Example Film", facts["Title"]);
+        Assert.Equal("1999 film", facts["Genre"]);
+        Assert.Contains("feature directed by Jane Doe", facts["Plot"]);
     }
 
     [Theory]

@@ -1,9 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Media;
-using SkyCD.Plugin.OnlineMetadata.Models;
 using SkyCD.Plugin.Runtime.Factories;
 using Xunit;
 using SkyCD.TestSupport;
@@ -17,18 +17,18 @@ public class AnimeNewsNetworkMetadataPluginTests
     [Fact]
     public void ReadsProfileTable()
     {
-        var facts = new DescriptionFacts();
+        var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         Plugin().Parse(OnlineMetadataFixtures.Read("ann-encyclopedia.html"), facts);
 
-        Assert.Equal("Cowboy Bebop", facts.Get("Title"));
-        Assert.Equal("TV", facts.Get("Type"));
-        Assert.Equal("26", facts.Get("Episodes"));
-        Assert.Equal("Sunrise", facts.Get("Studio"));
-        Assert.Equal("Watanabe Shinichiro", facts.Get("Director"));
-        Assert.DoesNotContain("Aoi Tada", facts.Get("Episodes"));
-        Assert.DoesNotContain("Aoi Tada", facts.Get("Studio"));
-        Assert.DoesNotContain("Aoi Tada", facts.Get("Director"));
-        Assert.Contains("bounty hunters", facts.Get("Plot"));
+        Assert.Equal("Cowboy Bebop", facts["Title"]);
+        Assert.Equal("TV", facts["Type"]);
+        Assert.Equal("26", facts["Episodes"]);
+        Assert.Equal("Sunrise", facts["Studio"]);
+        Assert.Equal("Watanabe Shinichiro", facts["Director"]);
+        Assert.DoesNotContain("Aoi Tada", facts["Episodes"]);
+        Assert.DoesNotContain("Aoi Tada", facts["Studio"]);
+        Assert.DoesNotContain("Aoi Tada", facts["Director"]);
+        Assert.Contains("bounty hunters", facts["Plot"]);
     }
 
     [Fact]
