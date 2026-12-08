@@ -233,8 +233,12 @@ public sealed class PluginServiceRegistrator
         // Online metadata sources are aggregated host-side so a description generator consumes facts without
         // owning site parsing; only enabled plugins reach this list, which is what makes each source disable-able.
         registrator.RegisterDelegate<OnlineMetadataExtensionManager>(resolver => new OnlineMetadataExtensionManager(
-                plugins.SelectMany(plugin => plugin.Capabilities.OfType<IOnlineMetadataSourceCapability>()
-                    .Select(capability => new OnlineMetadataProvider(plugin.Id, plugin.Version.ToString(), capability))),
+                plugins.SelectMany(plugin => plugin.Capabilities.Select(capability => capability switch
+                {
+                    IMetadataGatherer gatherer => new OnlineMetadataProvider(plugin.Id, plugin.Version.ToString(), gatherer),
+                    IOnlineMetadataSourceCapability source => new OnlineMetadataProvider(plugin.Id, plugin.Version.ToString(), source),
+                    _ => null
+                }).OfType<OnlineMetadataProvider>()),
                 resolver.Resolve<ILogger<OnlineMetadataExtensionManager>>(IfUnresolved.ReturnDefault)),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 

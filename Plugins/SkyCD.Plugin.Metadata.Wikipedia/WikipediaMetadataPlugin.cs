@@ -13,7 +13,7 @@ namespace SkyCD.Plugin.Metadata.Wikipedia;
 /// direct <c>/wiki/Title</c> URL is resolved to the REST summary; otherwise the action API looks the title up
 /// (following redirects) and returns a plain-text lead section. Only JSON is consumed, so parsing is stable.
 /// </summary>
-public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
+public sealed class WikipediaMetadataPlugin : IMetadataGatherer
 {
     /// <summary>Stable source id shared with saved GenDesc settings and template variables.</summary>
     public const string SourceIdValue = "wikipedia";
@@ -31,10 +31,10 @@ public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
 
     public IReadOnlyList<string> KnownHosts => Hosts;
 
-    internal string? ResolveUrl(OnlineMetadataRequest request)
+    internal string? ResolveUrl(MetadataRequest request)
     {
         var language = string.IsNullOrWhiteSpace(request.Language) ? "en" : request.Language.Trim().ToLowerInvariant();
-        if (OnlineMetadataRequest.MatchesHost(request.Url, Hosts))
+        if (MetadataRequest.MatchesHost(request.Url, Hosts))
         {
             var article = new Uri(request.Url!, UriKind.Absolute);
             var title = WikipediaTitleFromPath(article.AbsolutePath);
@@ -57,13 +57,13 @@ public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
 
     internal void Parse(string body, Dictionary<string, string> facts) => WikipediaPageParser.Parse(body, facts);
 
-    public async Task<OnlineMetadataResult> FetchAsync(OnlineMetadataRequest request,
+    public async Task<MetadataGatheringResult> GatherAsync(MetadataRequest request,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var url = ResolveUrl(request);
         if (url is null)
-            return OnlineMetadataResult.Failure(SourceId, null, request.Query?.Contains('|') == true
+            return MetadataGatheringResult.Failure(SourceId, null, request.Query?.Contains('|') == true
                 ? "provide a single Wikipedia article title"
                 : "the source cannot serve this request");
 
@@ -73,8 +73,8 @@ public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
             var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             Parse(body, facts);
             return facts.Count == 0
-                ? OnlineMetadataResult.Failure(SourceId, url, "no unambiguous Wikipedia article supplied metadata")
-                : OnlineMetadataResult.Success(SourceId, url, facts);
+                ? MetadataGatheringResult.Failure(SourceId, url, "no unambiguous Wikipedia article supplied metadata")
+                : MetadataGatheringResult.Success(SourceId, url, facts);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -82,7 +82,7 @@ public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
         }
         catch (Exception exception)
         {
-            return OnlineMetadataResult.Failure(SourceId, url, $"{exception.GetType().Name}: {exception.Message}");
+            return MetadataGatheringResult.Failure(SourceId, url, $"{exception.GetType().Name}: {exception.Message}");
         }
     }
 

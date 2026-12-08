@@ -57,10 +57,7 @@ internal static class PluginReplacementPolicy
 
     private static bool IsFullyReplaced(DiscoveredPlugin target, IReadOnlyList<DiscoveredPlugin> discovered)
     {
-        var providedSources = target.Capabilities.OfType<IOnlineMetadataSourceCapability>()
-            .Select(static capability => capability.SourceId)
-            .Where(static sourceId => !string.IsNullOrWhiteSpace(sourceId))
-            .ToArray();
+        var providedSources = MetadataSourceIds(target).ToArray();
         if (providedSources.Length == 0)
         {
             return false;
@@ -68,9 +65,16 @@ internal static class PluginReplacementPolicy
 
         var replacementSources = discovered
             .Where(plugin => plugin.ReplacedPluginIds.Contains(target.Id, StringComparer.OrdinalIgnoreCase))
-            .SelectMany(static plugin => plugin.Capabilities.OfType<IOnlineMetadataSourceCapability>())
-            .Select(static capability => capability.SourceId)
+            .SelectMany(MetadataSourceIds)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         return providedSources.All(replacementSources.Contains);
     }
+
+    private static IEnumerable<string> MetadataSourceIds(DiscoveredPlugin plugin) =>
+        plugin.Capabilities.Select(static capability => capability switch
+        {
+            IMetadataGatherer gatherer => gatherer.SourceId,
+            IOnlineMetadataSourceCapability source => source.SourceId,
+            _ => null
+        }).OfType<string>().Where(static sourceId => !string.IsNullOrWhiteSpace(sourceId));
 }

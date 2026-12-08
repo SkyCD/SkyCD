@@ -14,7 +14,7 @@ namespace SkyCD.Plugin.Metadata.AnimeNewsNetwork;
 /// directly; otherwise the encyclopedia search is queried. It uses the shared meta/JSON-LD extraction plus
 /// ANN's two-column profile table, whose label rows give type, episodes, runtime, studio and staff.
 /// </summary>
-public sealed class AnimeNewsNetworkMetadataPlugin : IOnlineMetadataSourceCapability
+public sealed class AnimeNewsNetworkMetadataPlugin : IMetadataGatherer
 {
     /// <summary>Stable source id shared with saved GenDesc settings and template variables.</summary>
     public const string SourceIdValue = "ann";
@@ -32,7 +32,7 @@ public sealed class AnimeNewsNetworkMetadataPlugin : IOnlineMetadataSourceCapabi
 
     public IReadOnlyList<string> KnownHosts => Hosts;
 
-    internal string? ResolveUrl(OnlineMetadataRequest request)
+    internal string? ResolveUrl(MetadataRequest request)
     {
         if (TitleLookup.IsDetailUrl(request.Url, Hosts, GetDetailUrl)) return request.Url;
         if (request.Properties?.TryGetValue("AnimeNewsNetworkId", out var id) == true && TitleLookup.IsNumericId(id))
@@ -44,11 +44,11 @@ public sealed class AnimeNewsNetworkMetadataPlugin : IOnlineMetadataSourceCapabi
 
     internal void Parse(string body, Dictionary<string, string> facts) => AnimeNewsNetworkPageParser.Parse(body, facts);
 
-    public Task<OnlineMetadataResult> FetchAsync(OnlineMetadataRequest request,
+    public Task<MetadataGatheringResult> GatherAsync(MetadataRequest request,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return TitleLookup.FetchAsync(http, SourceId, ResolveUrl(request), request.Query, Hosts, GetDetailUrl,
+        return TitleLookup.GatherAsync(http, SourceId, ResolveUrl(request), request.Query, Hosts, GetDetailUrl,
             Parse, cancellationToken);
     }
 

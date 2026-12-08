@@ -14,7 +14,7 @@ namespace SkyCD.Plugin.Metadata.Imdb;
 /// Facts come primarily from the embedded JSON-LD and Open Graph data IMDb
 /// serves, with a light genre-anchor pass layered on when those are absent.
 /// </summary>
-public sealed class ImdbMetadataPlugin : IOnlineMetadataSourceCapability
+public sealed class ImdbMetadataPlugin : IMetadataGatherer
 {
     /// <summary>Stable source id shared with saved GenDesc settings and template variables.</summary>
     public const string SourceIdValue = "imdb";
@@ -32,7 +32,7 @@ public sealed class ImdbMetadataPlugin : IOnlineMetadataSourceCapability
 
     public IReadOnlyList<string> KnownHosts => Hosts;
 
-    internal string? ResolveUrl(OnlineMetadataRequest request)
+    internal string? ResolveUrl(MetadataRequest request)
     {
         if (TitleLookup.IsDetailUrl(request.Url, Hosts, GetDetailUrl)) return request.Url;
         if (request.Properties?.TryGetValue("ImdbId", out var storedId) == true &&
@@ -45,11 +45,11 @@ public sealed class ImdbMetadataPlugin : IOnlineMetadataSourceCapability
 
     internal void Parse(string body, Dictionary<string, string> facts) => ImdbPageParser.Parse(body, facts);
 
-    public Task<OnlineMetadataResult> FetchAsync(OnlineMetadataRequest request,
+    public Task<MetadataGatheringResult> GatherAsync(MetadataRequest request,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return TitleLookup.FetchAsync(http, SourceId, ResolveUrl(request), request.Query, Hosts, GetDetailUrl,
+        return TitleLookup.GatherAsync(http, SourceId, ResolveUrl(request), request.Query, Hosts, GetDetailUrl,
             Parse, cancellationToken);
     }
 

@@ -14,7 +14,7 @@ namespace SkyCD.Plugin.Metadata.AniDb;
 /// search is queried. It combines the shared JSON-LD / Open Graph extraction with AniDB's infobox definition
 /// list, which carries type, episodes, runtime, studio and staff that the structured data often omits.
 /// </summary>
-public sealed class AniDbMetadataPlugin : IOnlineMetadataSourceCapability
+public sealed class AniDbMetadataPlugin : IMetadataGatherer
 {
     /// <summary>Stable source id shared with saved GenDesc settings and template variables.</summary>
     public const string SourceIdValue = "anidb";
@@ -32,7 +32,7 @@ public sealed class AniDbMetadataPlugin : IOnlineMetadataSourceCapability
 
     public IReadOnlyList<string> KnownHosts => Hosts;
 
-    internal string? ResolveUrl(OnlineMetadataRequest request)
+    internal string? ResolveUrl(MetadataRequest request)
     {
         if (TitleLookup.IsDetailUrl(request.Url, Hosts, GetDetailUrl)) return request.Url;
         if (request.Properties?.TryGetValue("AniDbId", out var id) == true && TitleLookup.IsNumericId(id))
@@ -44,11 +44,11 @@ public sealed class AniDbMetadataPlugin : IOnlineMetadataSourceCapability
 
     internal void Parse(string body, Dictionary<string, string> facts) => AniDbPageParser.Parse(body, facts);
 
-    public Task<OnlineMetadataResult> FetchAsync(OnlineMetadataRequest request,
+    public Task<MetadataGatheringResult> GatherAsync(MetadataRequest request,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return TitleLookup.FetchAsync(http, SourceId, ResolveUrl(request), request.Query, Hosts, GetDetailUrl,
+        return TitleLookup.GatherAsync(http, SourceId, ResolveUrl(request), request.Query, Hosts, GetDetailUrl,
             Parse, cancellationToken);
     }
 

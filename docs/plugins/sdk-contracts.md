@@ -128,9 +128,10 @@ envelope so the catalog can be unlocked later.
   - Receives a plugin-scoped `IOAuthService` through `InitializeOAuth` before host service registration.
   - Provides browser login, secure local sessions, multiple account slots and automatic token refresh.
   - See [OAuth foundation](oauth.md) for provider configuration, storage support and lifecycle details.
-- `IOnlineMetadataSourceCapability` (`Capabilities.Media`)
-  - Declares a stable `SourceId`, display name and owned hosts; `FetchAsync` returns named
-    facts or a failure result for one lookup and never throws for ordinary site failures.
+- `IMetadataGatherer` (`Capabilities.Media`)
+  - Declares a stable `SourceId`, display name and optional owned hosts. `GatherAsync`
+    receives available file access and editable properties, then returns facts or a failure.
+  - The host also accepts the older lookup capability for existing plugin binaries.
   - Sources are aggregated host-side and handed to generators through
     `IOnlineMetadataConsumer.InitializeOnlineMetadata` and `IOnlineMetadataService`, so a
     generator owns templates and rendering, never site parsing or fetching.

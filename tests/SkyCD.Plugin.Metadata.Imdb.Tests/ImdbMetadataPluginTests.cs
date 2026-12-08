@@ -69,7 +69,7 @@ public class ImdbMetadataPluginTests
     [InlineData("https://WWW.IMDB.COM/title/tt0133093/")]
     public void UsesAnExplicitTitleUrl(string url)
     {
-        Assert.Equal(url, Plugin().ResolveUrl(new OnlineMetadataRequest("The Matrix", url, "en")));
+        Assert.Equal(url, Plugin().ResolveUrl(new MetadataRequest("The Matrix", url, "en")));
     }
 
     [Theory]
@@ -80,12 +80,12 @@ public class ImdbMetadataPluginTests
     {
         const string detailUrl = "https://www.imdb.com/title/tt0133093/";
         var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read("imdb-title.html"));
-        var request = new OnlineMetadataRequest("The Matrix", null, "en")
+        var request = new MetadataRequest("The Matrix", null, "en")
         {
             Properties = new Dictionary<string, string> { ["ImdbId"] = id }
         };
 
-        var result = await new ImdbMetadataPlugin(http).FetchAsync(request, CancellationToken.None);
+        var result = await new ImdbMetadataPlugin(http).GatherAsync(request, CancellationToken.None);
 
         Assert.True(result.Succeeded);
         Assert.Equal(detailUrl, result.SourceUrl);
@@ -99,7 +99,7 @@ public class ImdbMetadataPluginTests
     [InlineData("tt0133093/other")]
     public void AbsentOrMalformedStoredIdFallsBackToTheSearchPage(string? id)
     {
-        var request = new OnlineMetadataRequest("The Matrix", null, "en")
+        var request = new MetadataRequest("The Matrix", null, "en")
         {
             Properties = id is null ? new Dictionary<string, string>() : new Dictionary<string, string> { ["ImdbId"] = id }
         };
@@ -114,7 +114,7 @@ public class ImdbMetadataPluginTests
     [InlineData("ftp://www.imdb.com/title/tt0133093/")]
     public void UnsupportedUrlWithoutAQueryResolvesNothing(string url)
     {
-        Assert.Null(Plugin().ResolveUrl(new OnlineMetadataRequest("", url, "en")));
+        Assert.Null(Plugin().ResolveUrl(new MetadataRequest("", url, "en")));
     }
 
     [Fact]
@@ -122,9 +122,9 @@ public class ImdbMetadataPluginTests
     {
         var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read("imdb-title.html"));
         var plugin = new ImdbMetadataPlugin(http);
-        var request = new OnlineMetadataRequest("", "https://www.imdb.com/title/tt0133093/", "en");
+        var request = new MetadataRequest("", "https://www.imdb.com/title/tt0133093/", "en");
 
-        var result = await plugin.FetchAsync(request, CancellationToken.None);
+        var result = await plugin.GatherAsync(request, CancellationToken.None);
 
         Assert.True(result.Succeeded);
         Assert.Equal("imdb", result.SourceId);
@@ -139,7 +139,7 @@ public class ImdbMetadataPluginTests
         const string detailUrl = "https://www.imdb.com/title/tt0133093/";
         var plugin = Plugin("<html><body></body></html>");
 
-        var result = await plugin.FetchAsync(new OnlineMetadataRequest("", detailUrl, "en"),
+        var result = await plugin.GatherAsync(new MetadataRequest("", detailUrl, "en"),
             CancellationToken.None);
 
         Assert.False(result.Succeeded);
@@ -158,9 +158,9 @@ public class ImdbMetadataPluginTests
             detailUrl => OnlineMetadataFixtures.Read("imdb-title.html"),
             _ => null
         });
-        IOnlineMetadataSourceCapability plugin = new ImdbMetadataPlugin(http);
+        IMetadataGatherer plugin = new ImdbMetadataPlugin(http);
 
-        var result = await plugin.FetchAsync(new OnlineMetadataRequest("The Matrix", null, "en"),
+        var result = await plugin.GatherAsync(new MetadataRequest("The Matrix", null, "en"),
             CancellationToken.None);
 
         Assert.True(result.Succeeded, result.Error);
@@ -185,7 +185,7 @@ public class ImdbMetadataPluginTests
         var http = new StubMetadataHttpClient(body);
         var plugin = new ImdbMetadataPlugin(http);
 
-        var result = await plugin.FetchAsync(new OnlineMetadataRequest(query, null, "en"), CancellationToken.None);
+        var result = await plugin.GatherAsync(new MetadataRequest(query, null, "en"), CancellationToken.None);
 
         Assert.False(result.Succeeded);
         Assert.Single(http.Requested);
@@ -195,7 +195,7 @@ public class ImdbMetadataPluginTests
     public async Task FetchConvertsFetcherFailureIntoAResult()
     {
         var result = await new ImdbMetadataPlugin(new StubMetadataHttpClient(_ => null!))
-            .FetchAsync(new OnlineMetadataRequest("The Matrix", null, "en"), CancellationToken.None);
+            .GatherAsync(new MetadataRequest("The Matrix", null, "en"), CancellationToken.None);
 
         Assert.False(result.Succeeded);
         Assert.Contains("HttpRequestException", result.Error);
@@ -207,9 +207,9 @@ public class ImdbMetadataPluginTests
         var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read("imdb-title.html"));
         var plugin = OnlineMetadataDiscovery.Discover<ImdbMetadataPlugin>(http);
         using var cancellation = new CancellationTokenSource();
-        var request = new OnlineMetadataRequest("", "https://www.imdb.com/title/tt0133093/", "en");
+        var request = new MetadataRequest("", "https://www.imdb.com/title/tt0133093/", "en");
 
-        var result = await plugin.FetchAsync(request, cancellation.Token);
+        var result = await plugin.GatherAsync(request, cancellation.Token);
 
         Assert.True(result.Succeeded, result.Error);
         Assert.Equal("The Matrix", result.Facts["Title"]);
@@ -227,7 +227,7 @@ public class ImdbMetadataPluginTests
 
         Assert.Equal("skycd.metadata-imdb", plugin.Id);
         var capability = Assert.IsType<ImdbMetadataPlugin>(
-            Assert.Single(plugin.Capabilities.OfType<IOnlineMetadataSourceCapability>()));
+            Assert.Single(plugin.Capabilities.OfType<IMetadataGatherer>()));
         Assert.Equal("imdb", capability.SourceId);
         Assert.Contains("imdb.com", capability.KnownHosts);
     }

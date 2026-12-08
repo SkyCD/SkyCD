@@ -13,6 +13,16 @@ namespace SkyCD.Plugin.Host.Media;
 public sealed record OnlineMetadataProvider(string PluginId, string PluginVersion,
     IOnlineMetadataSourceCapability Capability)
 {
+    public OnlineMetadataProvider(string pluginId, string pluginVersion, IMetadataGatherer gatherer)
+        : this(pluginId, pluginVersion, new MetadataGathererAdapter(gatherer))
+    {
+        ImplementationType = gatherer.GetType();
+        Priority = MetadataPluginPriority.Read(gatherer) ?? 0;
+        RequiredSourceId = MetadataPluginPriority.ReadAssemblyMetadata(gatherer, "SkyCD.OnlineMetadata.Requires");
+    }
+
+    internal Type ImplementationType { get; } = Capability.GetType();
+
     public int Priority { get; init; } = MetadataPluginPriority.Read(Capability) ?? 0;
 
     public string? RequiredSourceId { get; init; } =
@@ -39,7 +49,7 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
             .Where(static provider => !string.IsNullOrWhiteSpace(provider.Capability.SourceId))
             .OrderByDescending(static provider => provider.Priority)
             .ThenBy(static provider => provider.PluginId, StringComparer.Ordinal)
-            .ThenBy(static provider => provider.Capability.GetType().FullName, StringComparer.Ordinal)
+            .ThenBy(static provider => provider.ImplementationType.FullName, StringComparer.Ordinal)
             .DistinctBy(static provider => provider.Capability.SourceId, StringComparer.OrdinalIgnoreCase)
             .ToArray();
         var admitted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -131,7 +141,7 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
             {
                 logger?.LogWarning("Online metadata lookup using {SourceId} failed (timeout: {TimedOut}, exception: {ExceptionType}).",
                     sourceId, timeoutSource.IsCancellationRequested, exception.GetType().Name);
-                PluginFailure.Publish(provider.Capability.GetType(), "online-metadata", exception);
+                PluginFailure.Publish(provider.ImplementationType, "online-metadata", exception);
                 results.Add(OnlineMetadataResult.Failure(provider.Capability.SourceId, null,
                     $"{exception.GetType().Name}: {exception.Message}"));
             }
