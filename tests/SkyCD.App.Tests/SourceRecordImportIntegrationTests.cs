@@ -56,6 +56,156 @@ public sealed class SourceRecordImportIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task CorrectionsUpdateInPlaceAndMaintainBothAncestorChains()
+    {
+        using var context = new TestContext();
+        using var viewModel = context.CreateViewModel();
+        var firstPath = Path.Combine(context.MediaDirectory, "first.bin");
+        var secondPath = Path.Combine(context.MediaDirectory, "second.bin");
+        File.WriteAllBytes(firstPath, new byte[17]);
+        File.WriteAllBytes(secondPath, new byte[31]);
+        var original = Record("one") with { FilePath = firstPath };
+        await viewModel.ImportSourceRecordsAsync(context.Request(original));
+        var file = Assert.Single(context.Catalog.GetAll(), entry => entry.Type == CatalogDocumentType.File);
+        var oldParent = file.ParentId!;
+        Assert.Equal(file.Id, Assert.Single(context.Queue.GetPending()).EntryId);
+        context.Queue.Remove(file.Id);
+        file.Status = "Reviewed";
+        file.UnresolvedAscdStatus = "Legacy status";
+        file.Properties["UserNote"] = "Keep me";
+        file.Properties["Author"] = "Retained author";
+        context.Catalog.Save(file.Id, file);
+        var correction = original with
+        {
+            Name = "Corrected.bin",
+            FolderSegments = ["Corrected", "Albums"],
+            FilePath = secondPath,
+            Properties = new Dictionary<string, string> { ["Title"] = "Corrected title", ["skycd.purchase_date"] = "2026-12-08" }
+        };
+        await viewModel.ImportSourceRecordsAsync(context.Request(correction));
+        var updated = Assert.Single(context.Catalog.GetAll(), entry => entry.Type == CatalogDocumentType.File);
+        Assert.Equal(file.Id, updated.Id);
+        Assert.Equal(correction.Name, updated.Name);
+        Assert.Equal(secondPath, updated.Properties["FullName"]);
+        Assert.Equal("Corrected title", updated.Properties["Title"]);
+        Assert.Equal("2026-12-08", updated.Properties["skycd.purchase_date"]);
+        Assert.Equal("Retained author", updated.Properties["Author"]);
+        Assert.Equal("Keep me", updated.Properties["UserNote"]);
+        Assert.Equal("Reviewed", updated.Status);
+        Assert.Equal("Legacy status", updated.UnresolvedAscdStatus);
+        Assert.NotEqual(oldParent, updated.ParentId);
+        Assert.Equal(0, context.Catalog.Get(oldParent)!.Size);
+        Assert.Equal(0, context.Catalog.Get(context.Catalog.Get(oldParent)!.ParentId!)!.Size);
+        Assert.Equal(31, context.Catalog.Get(updated.ParentId!)!.Size);
+        Assert.Equal(31, context.Catalog.Get(context.Catalog.Get(updated.ParentId!)!.ParentId!)!.Size);
+        Assert.Equal(31, context.Catalog.Get("library")!.Size);
+        Assert.Equal(file.Id, Assert.Single(context.Queue.GetPending()).EntryId);
+        context.Queue.Remove(file.Id);
+        correction = correction with { Name = "Metadata-only correction.bin" };
+        await viewModel.ImportSourceRecordsAsync(context.Request(correction));
+        Assert.Empty(context.Queue.GetPending());
+        await viewModel.ImportSourceRecordsAsync(context.Request(correction with { FilePath = null }));
+        Assert.Empty(context.Queue.GetPending());
+        updated = context.Catalog.Get(file.Id)!;
+        Assert.False(updated.Properties.ContainsKey("FullName"));
+        Assert.Equal(0, updated.Size);
+        Assert.Equal(0, context.Catalog.Get(updated.ParentId!)!.Size);
+        Assert.Equal(0, context.Catalog.Get("library")!.Size);
+    }
+
+    [Fact]
+    public async Task FingerprintIgnoresPropertyOrderLocalSizeAndUnacceptedProperties()
+    {
+        using var context = new TestContext();
+        using var viewModel = context.CreateViewModel();
+        var path = Path.Combine(context.MediaDirectory, "file.bin");
+        File.WriteAllBytes(path, new byte[17]);
+        var original = Record("one") with
+        {
+            FilePath = path,
+            Properties = new Dictionary<string, string> { ["Title"] = "Title", ["Author"] = "Author" }
+        };
+        await viewModel.ImportSourceRecordsAsync(context.Request(original));
+        var file = Assert.Single(context.Catalog.GetAll(), entry => entry.Type == CatalogDocumentType.File);
+        var hash = file.Properties["skycd.source_record_hash"];
+        file = file.WithName("Manual name");
+        file.Properties["Title"] = "Manual title";
+        context.Catalog.Save(file.Id, file);
+        File.WriteAllBytes(path, new byte[31]);
+        await viewModel.ImportSourceRecordsAsync(context.Request(original with
+        {
+            FilePath = Path.Combine(context.MediaDirectory, ".", "file.bin"),
+            Properties = new Dictionary<string, string>
+            {
+                ["Author"] = "Author",
+                ["Title"] = "Title",
+                ["AccessToken"] = "secret",
+                ["skycd.source_id"] = "forged",
+                ["skycd.source_record_id"] = "forged",
+                ["skycd.source_record_hash"] = "forged"
+            }
+        }));
+        var unchanged = context.Catalog.Get(file.Id)!;
+        Assert.Equal("Manual name", unchanged.Name);
+        Assert.Equal("Manual title", unchanged.Properties["Title"]);
+        Assert.Equal(17, unchanged.Size);
+        Assert.Equal(hash, unchanged.Properties["skycd.source_record_hash"]);
+        Assert.False(unchanged.Properties.ContainsKey("AccessToken"));
+    }
+
+    [Theory]
+    [InlineData("type")]
+    [InlineData("source")]
+    [InlineData("record")]
+    public async Task IdentityCollisionRejectsEntireBatch(string mismatch)
+    {
+        using var context = new TestContext();
+        using var viewModel = context.CreateViewModel();
+        await viewModel.ImportSourceRecordsAsync(context.Request(Record("one")));
+        var file = Assert.Single(context.Catalog.GetAll(), entry => entry.Type == CatalogDocumentType.File);
+        if (mismatch == "type")
+            file = new CatalogDocument { Id = file.Id, Name = "Unrelated", Type = CatalogDocumentType.Folder, Properties = file.Properties };
+        else file.Properties[mismatch == "source" ? "skycd.source_id" : "skycd.source_record_id"] = "unrelated";
+        context.Catalog.Save(file.Id, file);
+        var count = context.Catalog.GetAll().Count;
+        await Assert.ThrowsAsync<SourceRecordImportException>(() => viewModel.ImportSourceRecordsAsync(
+            context.Request(Record("new"), Record("one"))));
+        Assert.Equal(count, context.Catalog.GetAll().Count);
+        Assert.Equal(file.Name, context.Catalog.Get(file.Id)!.Name);
+        Assert.Empty(context.Queue.GetPending());
+    }
+
+    [Fact]
+    public async Task InvalidBatchDoesNotWritePlannedCorrectionsOrFolders()
+    {
+        using var context = new TestContext();
+        using var viewModel = context.CreateViewModel();
+        await viewModel.ImportSourceRecordsAsync(context.Request(Record("one")));
+        var file = Assert.Single(context.Catalog.GetAll(), entry => entry.Type == CatalogDocumentType.File);
+        var count = context.Catalog.GetAll().Count;
+        await Assert.ThrowsAsync<SourceRecordImportException>(() => viewModel.ImportSourceRecordsAsync(context.Request(
+            Record("one") with { Name = "Correction", FolderSegments = ["New parent"] },
+            Record("invalid") with { Name = ".." })));
+        Assert.Equal(count, context.Catalog.GetAll().Count);
+        Assert.Equal(file.Name, context.Catalog.Get(file.Id)!.Name);
+        Assert.Equal(file.ParentId, context.Catalog.Get(file.Id)!.ParentId);
+    }
+
+    [Fact]
+    public async Task OwnedDraftWithoutFingerprintIsRefreshedOnce()
+    {
+        using var context = new TestContext();
+        using var viewModel = context.CreateViewModel();
+        await viewModel.ImportSourceRecordsAsync(context.Request(Record("one")));
+        var file = Assert.Single(context.Catalog.GetAll(), entry => entry.Type == CatalogDocumentType.File);
+        file.Properties.Remove("skycd.source_record_hash");
+        context.Catalog.Save(file.Id, file.WithName("Draft"));
+        await viewModel.ImportSourceRecordsAsync(context.Request(Record("one")));
+        Assert.Equal("one.album", context.Catalog.Get(file.Id)!.Name);
+        Assert.True(context.Catalog.Get(file.Id)!.Properties.ContainsKey("skycd.source_record_hash"));
+    }
+
+    [Fact]
     public async Task ExistingFoldersAreReusedAndRecordIdentityIsScopedBySource()
     {
         using var context = new TestContext();
@@ -73,6 +223,10 @@ public sealed class SourceRecordImportIntegrationTests : IDisposable
         Assert.Equal("existing", Assert.Single(context.Catalog.GetChildrenOf("library")).Id);
         var albums = Assert.Single(context.Catalog.GetChildrenOf("existing"));
         Assert.Equal(2, context.Catalog.GetChildrenOf(albums.Id).Count);
+        await viewModel.ImportSourceRecordsAsync(context.Request(Record("same-record") with { Name = "Corrected" }));
+        var files = context.Catalog.GetChildrenOf(albums.Id);
+        Assert.Equal("Corrected", Assert.Single(files, entry => (string?)entry.Properties["skycd.source_id"] == request.SourceId).Name);
+        Assert.Equal("same-record.album", Assert.Single(files, entry => (string?)entry.Properties["skycd.source_id"] == "another-source").Name);
     }
 
     [Theory]
@@ -204,6 +358,8 @@ public sealed class SourceRecordImportIntegrationTests : IDisposable
                 ["Path"] = "/etc",
                 ["AccessToken"] = "secret",
                 ["skycd.source_id"] = "forged",
+                ["skycd.source_record_id"] = "forged",
+                ["skycd.source_record_hash"] = "forged",
                 ["Title"] = "Purchased album"
             }
         };
@@ -213,6 +369,8 @@ public sealed class SourceRecordImportIntegrationTests : IDisposable
         Assert.False(file.Properties.ContainsKey("Path"));
         Assert.False(file.Properties.ContainsKey("AccessToken"));
         Assert.Equal("purchase-source", file.Properties["skycd.source_id"]);
+        Assert.Equal("one", file.Properties["skycd.source_record_id"]);
+        Assert.NotEqual("forged", file.Properties["skycd.source_record_hash"]);
         Assert.Equal("Purchased album", file.Properties["Title"]);
     }
 

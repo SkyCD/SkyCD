@@ -26,6 +26,8 @@ public partial class MainWindowViewModel
 
     private const string SourceFolderMarker = "skycd.source_folder";
     private const string SourceIdProperty = "skycd.source_id";
+    private const string SourceRecordIdProperty = "skycd.source_record_id";
+    private const string SourceRecordHashProperty = "skycd.source_record_hash";
 
     public async Task<IReadOnlyList<SourceFolderState>> ReadSourceFoldersAsync(string catalogPath,
         CancellationToken cancellationToken = default)
@@ -130,6 +132,7 @@ public partial class MainWindowViewModel
 
             var planned = new Dictionary<string, CatalogDocument>(StringComparer.Ordinal);
             var recordIds = new HashSet<string>(StringComparer.Ordinal);
+            var oldParents = new List<string?>();
             foreach (var record in request.Records)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -140,10 +143,14 @@ public partial class MainWindowViewModel
                 var properties = new PropertiesCollection();
                 foreach (var property in record.Properties)
                 {
+                    if (property.Key is SourceIdProperty or SourceRecordIdProperty or SourceRecordHashProperty)
+                        continue;
                     if ((SourceRecordMetadataKeys.Contains(property.Key) ||
-                        property.Key.StartsWith("skycd.", StringComparison.Ordinal)) && property.Value is not null)
+                        property.Key.StartsWith("skycd.", StringComparison.Ordinal)) && property.Value is not null &&
+                        !CatalogPropertyProtection.IsEncrypted(property.Value))
                         properties[property.Key] = property.Value;
                 }
+                string? filePath = null;
                 long size = 0;
                 if (record.FilePath is not null)
                 {
@@ -154,12 +161,28 @@ public partial class MainWindowViewModel
                         ValidateSourceSegment(segment);
                     ValidateSourcePhysicalPath(path, directory: false);
                     size = new FileInfo(path).Length;
-                    properties["FullName"] = path;
+                    filePath = path;
                 }
-                properties["skycd.source_id"] = request.SourceId;
-                properties["skycd.source_record_id"] = record.Id;
+                // Length-prefixed components and separate sections make the fingerprint unambiguous.
+                // Only source data participates: never local sizes or mutable catalog state.
+                var hash = SourceRecordStableId(record.Name,
+                    SourceRecordStableId(record.FolderSegments.ToArray()), filePath ?? string.Empty,
+                    SourceRecordStableId(properties.OrderBy(property => property.Key, StringComparer.Ordinal)
+                        .SelectMany(property => new[] { property.Key, (string)property.Value! }).ToArray()));
                 var id = SourceRecordStableId("record", request.SourceId, record.Id);
-                if (repository.Get(id) is not null) continue;
+                var existing = repository.Get(id);
+                if (existing is not null)
+                {
+                    if (existing.Type != CatalogDocumentType.File ||
+                        existing.Properties.GetValueOrDefault(SourceIdProperty) as string != request.SourceId ||
+                        existing.Properties.GetValueOrDefault(SourceRecordIdProperty) as string != record.Id)
+                        throw new SourceRecordImportException();
+                    if (existing.Properties.GetValueOrDefault(SourceRecordHashProperty) as string == hash) continue;
+                }
+                // Pre-fingerprint drafts are refreshed once, but only after their ownership is verified.
+                properties[SourceIdProperty] = request.SourceId;
+                properties[SourceRecordIdProperty] = record.Id;
+                properties[SourceRecordHashProperty] = hash;
                 var folderId = parent.Id;
                 foreach (var segment in record.FolderSegments)
                 {
@@ -169,7 +192,8 @@ public partial class MainWindowViewModel
                             entry.Type == CatalogDocumentType.Folder && entry.Name == segment) ??
                         planned.Values.FirstOrDefault(entry => entry.Type == CatalogDocumentType.Folder &&
                             entry.ParentId == folderId && entry.Name == segment);
-                    if (folder is not null && folder.Type != CatalogDocumentType.Folder)
+                    if (folder is not null && (folder.Type != CatalogDocumentType.Folder ||
+                        folder.ParentId != folderId || folder.Name != segment))
                         throw new SourceRecordImportException();
                     if (folder is null)
                     {
@@ -185,6 +209,10 @@ public partial class MainWindowViewModel
                     }
                     folderId = folder.Id;
                 }
+                var merged = existing is null ? new PropertiesCollection() : new PropertiesCollection(existing.Properties);
+                foreach (var property in properties) merged[property.Key] = property.Value;
+                if (filePath is null) merged.Remove("FullName");
+                else merged["FullName"] = filePath;
                 planned.Add(id, new CatalogDocument
                 {
                     Id = id,
@@ -192,16 +220,22 @@ public partial class MainWindowViewModel
                     Name = record.Name,
                     Size = size,
                     Type = CatalogDocumentType.File,
-                    Properties = properties
+                    Status = existing?.Status,
+                    UnresolvedAscdStatus = existing?.UnresolvedAscdStatus,
+                    ContentsState = existing?.ContentsState ?? CatalogContentsState.Known,
+                    ChildrenCount = existing?.ChildrenCount ?? 0,
+                    Properties = merged
                 });
-                if (record.FilePath is not null) physicalEntries.Add(id);
+                oldParents.Add(existing?.ParentId);
+                if (filePath is not null && (existing is null || existing.Size != size ||
+                    existing.Properties.GetValueOrDefault("FullName") as string != filePath)) physicalEntries.Add(id);
             }
 
             GuardSourceRecordCatalog(repository, request.CatalogPath);
             cancellationToken.ThrowIfCancellationRequested();
             documents.AddRange(planned.Values);
             foreach (var document in documents) repository.Save(document.Id, document);
-            CatalogSizeMaintenance.RecalculateAncestors(repository, documents.Select(document => document.ParentId));
+            CatalogSizeMaintenance.RecalculateAncestors(repository, oldParents.Concat(documents.Select(document => document.ParentId)));
         }), cancellationToken).ConfigureAwait(false);
 
         void Refresh()
