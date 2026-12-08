@@ -24,7 +24,7 @@ public sealed class MacFilePromiseTests
         try
         {
             var destination = Path.Combine(directory.FullName, "promised.txt");
-            var url = Send(Class("NSURL"), Sel("fileURLWithPath:"), Text(destination));
+            var url = Send(Class("NSURL"), Sel("fileURLWithPath:"), MacFilePromiseDrag.Text(destination));
             var nativeError = MacFilePromiseCoordinator.Write(url, path => File.WriteAllText(path, "promised"), out var error);
 
             Assert.Null(error);

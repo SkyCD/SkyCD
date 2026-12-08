@@ -9,7 +9,6 @@ using SkyCD.Cli.Enum;
 using SkyCD.App.Views;
 using SkyCD.Logging;
 using SkyCD.Presentation.Operations;
-using SkyCD.Plugin.InternetSource.Ftp;
 using SkyCD.Plugin.InternetSource.WebDav;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
@@ -57,7 +56,6 @@ sealed class Program
                 capturedWriter ?? stderr,
                 bundledAssemblies:
                 [
-                    typeof(FtpInternetSource).Assembly,
                     typeof(WebDavInternetSource).Assembly
                 ]);
             if (cliResult.Handled)
