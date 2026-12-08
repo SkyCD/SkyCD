@@ -11,18 +11,19 @@ internal sealed class MetadataTargetAdapter(IMetadataGatherer gatherer) : IMedia
 {
     public MediaTargetDescriptor Descriptor => gatherer.TargetDescriptor ?? new();
 
-    public bool Supports(MediaTarget target) => gatherer.SupportsTarget(ToTarget(target));
+    public bool Supports(MediaTarget target) => true;
 
-    internal Task<MetadataGatheringResult> GatherAsync(MediaTarget target, IDictionary<string, string> properties,
-        CancellationToken cancellationToken) =>
+    internal Task<MetadataGatheringResult?> GatherAsync(MediaTarget target, IDictionary<string, string> properties,
+        CancellationToken cancellationToken, IProgress<MediaProgress>? progress = null) =>
         MetadataGathererInput.GatherAsync(gatherer, ToTarget(target), properties, cancellationToken,
+            new MetadataGatheringInput { MediaRoot = target, Progress = progress },
             ("MediaKind", target.Kind.ToString()), ("Name", target.Name));
 
     public async Task<MediaTargetCapture?> CaptureAsync(MediaTarget target, IProgress<MediaProgress>? progress,
         CancellationToken cancellationToken)
     {
-        var result = await GatherAsync(target, new Dictionary<string, string>(), cancellationToken).ConfigureAwait(false);
-        return result.Succeeded ? result.TargetCapture : null;
+        var result = await GatherAsync(target, new Dictionary<string, string>(), cancellationToken, progress).ConfigureAwait(false);
+        return result is { Succeeded: true } ? result.TargetCapture : null;
     }
 
     private static MetadataTarget ToTarget(MediaTarget target)
