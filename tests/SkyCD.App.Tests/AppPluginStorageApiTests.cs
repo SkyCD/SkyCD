@@ -34,6 +34,29 @@ public sealed class AppPluginStorageApiTests
     }
 
     [Fact]
+    public void TemporaryCollectionsAreIndependentAndRemovedWhenDisposed()
+    {
+        using var workspace = new TestWorkspace();
+        using var databaseManager = new DatabaseManager();
+        var database = databaseManager.Connect("default", workspace.Root);
+        var storage = new AppPluginStorageApiFactory(databaseManager).ForPlugin("skycd.test");
+        var persistent = storage.OpenCollection("scratch");
+        using var first = storage.CreateTemporaryCollection("scratch");
+        using var second = storage.CreateTemporaryCollection("scratch");
+        first.Upsert("record", new Dictionary<string, object?> { ["value"] = "temporary" });
+
+        Assert.Single(first.GetAll());
+        Assert.Empty(second.GetAll());
+        Assert.Empty(persistent.GetAll());
+
+        first.Dispose();
+        first.Dispose();
+        second.Dispose();
+
+        Assert.Empty(database.GetCollections("plugin-temporary"));
+    }
+
+    [Fact]
     public void AppStorageSurvivesRestartAndStaysIsolatedPerPlugin()
     {
         using var workspace = new TestWorkspace();
@@ -89,7 +112,7 @@ public sealed class AppPluginStorageApiTests
         storage.ForPlugin("another-plugin").OpenCollection("trusted-hosts")
             .Upsert("example.com:22", new Dictionary<string, object?> { ["fingerprint"] = "SHA256:other" });
 
-        var factory = new DiscoveredPluginFactory(resolveSettingsStorage: storage.ForPlugin);
+        var factory = new DiscoveredPluginFactory(resolveDataStorage: storage.ForPlugin);
         var plugin = factory.BuildFromAssembly(assembly);
         var capability = Assert.Single(plugin.Capabilities.OfType<SettingsCapability>());
 
@@ -97,7 +120,7 @@ public sealed class AppPluginStorageApiTests
         Assert.Equal("SHA256:abc", capability.Hosts.Get("example.com:22")?.Fields["fingerprint"]);
     }
 
-    private sealed class SettingsCapability(IPluginSettingsStorage storage) : IPluginCapability
+    private sealed class SettingsCapability(IPluginDataStorage storage) : IPluginCapability
     {
         public IPluginCollection Hosts { get; } = storage.OpenCollection("trusted-hosts");
     }
