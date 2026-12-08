@@ -3,6 +3,8 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Services;
+using Zio;
+using Zio.FileSystems;
 
 namespace SkyCD.Plugin.Runtime.Factories;
 
@@ -12,15 +14,29 @@ internal sealed class PluginTemporaryFileService : IPluginTemporaryFileService
 
     public IPluginTemporaryFileLease Create(string fileName)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
-        if (fileName is "." or ".." || fileName.Contains('/') || fileName.Contains('\\') ||
-            fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        ValidateFileName(fileName);
+        return new TemporaryFile(Directory.CreateTempSubdirectory("skycd-plugin-"), fileName);
+    }
+
+    public IPluginTemporaryDirectoryLease CreateDirectory(string? parentDirectory = null)
+    {
+        if (parentDirectory is null)
         {
-            throw new ArgumentException("A single file name is required.", nameof(fileName));
+            return new TemporaryDirectory(Directory.CreateTempSubdirectory("skycd-plugin-"));
         }
 
-        var directory = Directory.CreateTempSubdirectory("skycd-plugin-");
-        return new TemporaryFile(directory, fileName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(parentDirectory);
+        var parent = new DirectoryInfo(parentDirectory);
+        if (!parent.Exists)
+        {
+            throw new DirectoryNotFoundException(parent.FullName);
+        }
+
+        var path = Path.Combine(parent.FullName, $"skycd-plugin-{Guid.NewGuid():N}");
+        var directory = OperatingSystem.IsWindows()
+            ? Directory.CreateDirectory(path)
+            : Directory.CreateDirectory(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        return new TemporaryDirectory(directory);
     }
 
     public async Task<IPluginTemporaryFileLease> CopyFromAsync(
@@ -41,6 +57,69 @@ internal sealed class PluginTemporaryFileService : IPluginTemporaryFileService
         {
             lease.Dispose();
             throw;
+        }
+    }
+
+    private static void ValidateFileName(string fileName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
+        if (fileName is "." or ".." || fileName.Contains('/') || fileName.Contains('\\') ||
+            fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        {
+            throw new ArgumentException("A single file name is required.", nameof(fileName));
+        }
+    }
+
+    private sealed class TemporaryDirectory : IPluginTemporaryDirectoryLease
+    {
+        private readonly DirectoryInfo directory;
+        private readonly SubFileSystem fileSystem;
+
+        public TemporaryDirectory(DirectoryInfo directory)
+        {
+            this.directory = directory;
+            var physical = new PhysicalFileSystem();
+            fileSystem = new SubFileSystem(physical, physical.ConvertPathFromInternal(directory.FullName));
+        }
+
+        public string Path => directory.FullName;
+
+        public string GetFilePath(string relativePath) => fileSystem.ConvertPathToInternal(ToWorkspacePath(relativePath));
+
+        public Stream CreateFile(string relativePath) =>
+            fileSystem.OpenFile(ToWorkspacePath(relativePath), FileMode.CreateNew, FileAccess.Write, FileShare.None);
+
+        public string CreateSubdirectory(string relativePath)
+        {
+            var path = ToWorkspacePath(relativePath);
+            fileSystem.CreateDirectory(path);
+            return fileSystem.ConvertPathToInternal(path);
+        }
+
+        public void Dispose()
+        {
+            fileSystem.Dispose();
+            try
+            {
+                directory.Delete(recursive: true);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // Extraction cleanup is best effort when a file is still held by another process.
+            }
+        }
+
+        private static UPath ToWorkspacePath(string relativePath)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(relativePath);
+            var path = new UPath(relativePath);
+            if (path.IsEmpty || path.IsAbsolute || System.IO.Path.IsPathRooted(relativePath) ||
+                path.FullName is ".." || path.FullName?.StartsWith("../", StringComparison.Ordinal) == true)
+            {
+                throw new ArgumentException("A relative workspace path is required.", nameof(relativePath));
+            }
+
+            return UPath.Root / path;
         }
     }
 

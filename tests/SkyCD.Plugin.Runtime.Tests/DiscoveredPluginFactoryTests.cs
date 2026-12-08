@@ -75,6 +75,34 @@ public sealed class DiscoveredPluginFactoryTests
         }
     }
 
+    [Fact]
+    public void TemporaryFileService_LeasesADirectoryWithItsOwnFilesAndSubdirectories()
+    {
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
+        var capability = Assert.Single(plugin.Capabilities.OfType<TemporaryFileCapability>());
+        using var parent = capability.TemporaryFiles.CreateDirectory();
+        using var workspace = capability.TemporaryFiles.CreateDirectory(parent.Path);
+        Assert.Equal(parent.Path, Directory.GetParent(workspace.Path)!.FullName);
+
+        var destination = workspace.GetFilePath("catalog.mdb");
+        Assert.False(File.Exists(destination));
+
+        var nestedPath = workspace.CreateSubdirectory("extracted");
+        using (var file = workspace.CreateFile("extracted/entry.txt"))
+        {
+            file.WriteByte(42);
+        }
+
+        Assert.Equal(new byte[] { 42 }, File.ReadAllBytes(Path.Combine(nestedPath, "entry.txt")));
+        Assert.Throws<ArgumentException>(() => workspace.GetFilePath(Path.Combine(parent.Path, "outside.txt")));
+        Assert.Throws<ArgumentException>(() => workspace.CreateFile("../outside.txt"));
+        Assert.False(File.Exists(Path.Combine(parent.Path, "outside.txt")));
+
+        workspace.Dispose();
+        Assert.False(Directory.Exists(workspace.Path));
+        Assert.True(Directory.Exists(parent.Path));
+    }
+
     private sealed class TemporaryFileCapability(IPluginTemporaryFileService temporaryFiles) : IPluginCapability
     {
         public IPluginTemporaryFileService TemporaryFiles { get; } = temporaryFiles;
