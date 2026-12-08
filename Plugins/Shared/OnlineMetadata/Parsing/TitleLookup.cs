@@ -12,8 +12,12 @@ namespace SkyCD.Plugin.OnlineMetadata.Parsing;
 /// <summary>Resolves exact title searches to a single provider detail page before parsing metadata.</summary>
 internal static class TitleLookup
 {
+    public static string? ReadQuery(MetadataTarget target, IDictionary<string, string>? properties) =>
+        target.Kind == MetadataTargetKind.Text ? target.Value
+            : properties?.TryGetValue("Query", out var query) == true ? query : null;
+
     public static bool IsDetailUrl(string? url, string[] hosts, Func<Uri, string?> detailUrl) =>
-        OnlineMetadataRequest.MatchesHost(url, hosts) && detailUrl(new Uri(url!)) is not null;
+        MetadataTarget.MatchesHost(url, hosts) && detailUrl(new Uri(url!)) is not null;
 
     public static string? ReadNumericPathId(Uri uri, string prefix)
     {
@@ -24,12 +28,12 @@ internal static class TitleLookup
 
     public static bool IsNumericId(string? id) => !string.IsNullOrEmpty(id) && id.All(char.IsAsciiDigit);
 
-    public static async Task<OnlineMetadataResult> FetchAsync(
+    public static async Task<MetadataGatheringResult> GatherAsync(
         IHttpClient http, string sourceId, string? url, string? query, string[] hosts, Func<Uri, string?> detailUrl,
         Action<string, Dictionary<string, string>> parse, CancellationToken cancellationToken)
     {
         if (url is null)
-            return OnlineMetadataResult.Failure(sourceId, null, "the source cannot serve this request");
+            return MetadataGatheringResult.Failure(sourceId, null, "the source cannot serve this request");
 
         try
         {
@@ -40,7 +44,7 @@ internal static class TitleLookup
             {
                 var match = FindExactDetailUrl(body, requestUri, query, hosts, detailUrl);
                 if (match is null)
-                    return OnlineMetadataResult.Failure(sourceId, url, "the search found no unique exact title match");
+                    return MetadataGatheringResult.Failure(sourceId, url, "the search found no unique exact title match");
 
                 url = match;
                 body = await http.GetStringAsync(new Uri(url), cancellationToken).ConfigureAwait(false);
@@ -49,11 +53,11 @@ internal static class TitleLookup
             var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             parse(body, facts);
             if (isSearch && !facts.ContainsKey("Title"))
-                return OnlineMetadataResult.Failure(sourceId, url, "the detail page did not provide a title");
+                return MetadataGatheringResult.Failure(sourceId, url, "the detail page did not provide a title");
 
             return facts.Count == 0
-                ? OnlineMetadataResult.Failure(sourceId, url, "the detail page did not provide metadata facts")
-                : OnlineMetadataResult.Success(sourceId, url, facts);
+                ? MetadataGatheringResult.Failure(sourceId, url, "the detail page did not provide metadata facts")
+                : MetadataGatheringResult.Success(sourceId, url, facts);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -61,7 +65,7 @@ internal static class TitleLookup
         }
         catch (Exception exception)
         {
-            return OnlineMetadataResult.Failure(sourceId, url, $"{exception.GetType().Name}: {exception.Message}");
+            return MetadataGatheringResult.Failure(sourceId, url, $"{exception.GetType().Name}: {exception.Message}");
         }
     }
 
@@ -80,7 +84,7 @@ internal static class TitleLookup
             if (!string.Equals(title, NormalizeTitle(link.TextContent), StringComparison.OrdinalIgnoreCase) ||
                 string.IsNullOrWhiteSpace(href) ||
                 !Uri.TryCreate(searchUrl, href, out var uri) ||
-                !OnlineMetadataRequest.MatchesHost(uri.AbsoluteUri, hosts) ||
+                !MetadataTarget.MatchesHost(uri.AbsoluteUri, hosts) ||
                 detailUrl(uri) is not { } candidate)
             {
                 continue;

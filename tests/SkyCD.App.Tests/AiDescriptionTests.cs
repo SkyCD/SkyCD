@@ -673,22 +673,80 @@ public sealed class AiDescriptionTests : IDisposable
     }
 
     [Theory]
-    [InlineData("application/pdf", "entry.mkv")]
-    [InlineData("video/x-matroska", "The.Office.S02E03.mkv")]
-    public async Task BuiltInSources_SkipNonVideoAndUnidentifiedEpisodes(string contentType, string name)
+    [InlineData("application/pdf", true, false)]
+    [InlineData("application/pdf", true, true)]
+    [InlineData(null, true, true)]
+    [InlineData("video/mp4", false, true)]
+    public async Task VideoEnrichment_PassesCurrentFileContextToProvidersWithStoredIds(
+        string? contentType, bool isFile, bool fillMissingData)
     {
         using var stack = new Stack();
         using var store = StoreOf(stack);
-        var entry = Entry("entry", name);
-        entry.Properties["ContentType"] = contentType;
-        stack.Catalog.Save("entry", entry);
-        var online = new FakeOnlineMetadataService(RunOf(), "anidb", "ann", "imdb", "wikipedia");
+        using var workspace = new TestWorkspace();
+        var entry = Entry("entry", "The Film.unknown-extension");
+        var path = Path.Combine(workspace.Root, entry.Name);
+        await File.WriteAllBytesAsync(path, [1]);
+        entry.Properties["FullName"] = path;
+        entry.Properties["ContentType"] = "video/mp4";
+        entry.Properties["ImdbId"] = "123";
+        entry.Properties["AniDbId"] = "456";
+        entry.Properties["ScannedAnimeNewsNetworkId"] = "789";
+        stack.Catalog.Save(entry.Id, entry);
+
+        var requested = new List<string>();
+        var online = new FakeOnlineMetadataService((ids, _) =>
+        {
+            requested.AddRange(ids);
+            return Task.FromResult(ids.Contains(VideoIdentityCache.IdentitySourceId)
+                ? RunOf(Ok(VideoIdentityCache.IdentitySourceId, null, ("ImdbId", "665202"), ("Title", "Matched Film")))
+                : RunOf());
+        }, VideoIdentityCache.IdentitySourceId, "imdb", "anidb", "ann", "wikipedia");
         var service = new AiDescriptionService(stack.Catalog, store, new FakeCapability(), onlineMetadata: online);
 
-        var outcome = await service.GenerateAsync("entry", regenerate: false, CancellationToken.None);
+        await service.GenerateAsync(entry.Id, regenerate: true, CancellationToken.None, fillMissingData: fillMissingData);
 
-        Assert.False(outcome.Skipped);
-        Assert.Equal(0, online.Calls);
+        Assert.Equal([VideoIdentityCache.IdentitySourceId, "imdb", "anidb", "ann", "wikipedia"], requested);
+        Assert.Equal("Matched Film", online.LastRequest!.Query);
+        Assert.Equal("665202", online.LastRequest.Properties["ImdbId"]);
+        Assert.Equal("video/mp4", online.LastRequest.File?.ContentType);
+        Assert.Equal(0, online.LastRequest.File!.Source.RemainingReadBytes);
+        Assert.Contains(store.GetRecordsForEntry(entry.Id), record => record.Capability == VideoIdentityCache.Capability);
+
+        entry = stack.Catalog.Get(entry.Id)!;
+        entry.Properties.Remove("ContentType");
+        entry.Properties.Remove(FileMimeTypeResolver.PropertyKey);
+        if (contentType is not null)
+        {
+            entry.Properties["ContentType"] = contentType;
+        }
+        if (!isFile)
+        {
+            entry = new CatalogDocument
+            {
+                Id = entry.Id,
+                Name = entry.Name,
+                Size = entry.Size,
+                Type = CatalogDocumentType.Folder,
+                Properties = entry.Properties
+            };
+        }
+        stack.Catalog.Save(entry.Id, entry);
+        requested.Clear();
+
+        await service.GenerateAsync(entry.Id, regenerate: true, CancellationToken.None, fillMissingData: fillMissingData);
+
+        Assert.Equal(["imdb", "anidb", "ann", "wikipedia"], requested);
+        Assert.Equal("The Film", online.LastRequest!.Query);
+        Assert.Equal("123", online.LastRequest.Properties["ImdbId"]);
+        if (isFile)
+        {
+            Assert.NotNull(online.LastRequest.File);
+            Assert.Equal(contentType, online.LastRequest.File.ContentType);
+        }
+        else
+        {
+            Assert.Null(online.LastRequest.File);
+        }
     }
 
     [Fact]
@@ -717,7 +775,10 @@ public sealed class AiDescriptionTests : IDisposable
         await service.GenerateAsync("entry", regenerate: false, CancellationToken.None);
 
         Assert.Equal([identity.SourceId, "imdb"], order);
-        Assert.Equal("https://www.imdb.com/title/tt0665202/", imdb.Url);
+        Assert.Equal("665202", imdb.ObservedProperties!["ImdbId"]);
+        Assert.Equal("video/x-matroska", imdb.ObservedProperties["ContentType"]);
+        Assert.Equal("1", imdb.ObservedProperties["Length"]);
+        Assert.Equal(MetadataTargetKind.Text, imdb.Target?.Kind);
         Assert.Equal("Office Olympics", Fields(store, "entry")["Title"]);
     }
 
@@ -735,18 +796,22 @@ public sealed class AiDescriptionTests : IDisposable
         }
     }
 
-    private sealed class RecordingImdbSource(List<string> order) : IOnlineMetadataSourceCapability
+    private sealed class RecordingImdbSource(List<string> order) : IMetadataGatherer
     {
         public string SourceId => "imdb";
         public string DisplayName => "IMDb";
         public IReadOnlyList<string> KnownHosts => ["imdb.com"];
-        public string? Url { get; private set; }
+        public MetadataTarget? Target { get; private set; }
+        public Dictionary<string, string>? ObservedProperties { get; private set; }
 
-        public Task<OnlineMetadataResult> FetchAsync(OnlineMetadataRequest request, CancellationToken cancellationToken)
+        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, string> properties,
+            CancellationToken cancellationToken)
         {
             order.Add(SourceId);
-            Url = request.Url;
-            return Task.FromResult(Ok(SourceId, null, ("Title", "Office Olympics")));
+            Target = target;
+            ObservedProperties = new Dictionary<string, string>(properties);
+            return Task.FromResult(MetadataGatheringResult.Success(SourceId, null,
+                new Dictionary<string, string> { ["Title"] = "Office Olympics" }));
         }
     }
 
@@ -812,6 +877,8 @@ public sealed class AiDescriptionTests : IDisposable
 
         Assert.Equal([source], online.LastSourceIds);
         Assert.Contains(queryEvidence, online.LastRequest!.Query);
+        Assert.NotEmpty(online.LastRequest.Properties);
+        Assert.Null(online.LastRequest.File);
         Assert.Equal("Matched title", Fields(store, entry.Id)["Title"]);
     }
 
@@ -831,7 +898,7 @@ public sealed class AiDescriptionTests : IDisposable
     }
 
     [Fact]
-    public async Task AnimeId_RoutesToItsProviderUsingPersistedContentType()
+    public async Task CatalogRequest_PassesStoredIdentifierAndResolvedContentType()
     {
         using var stack = new Stack();
         using var store = StoreOf(stack);
@@ -844,47 +911,38 @@ public sealed class AiDescriptionTests : IDisposable
 
         await service.GenerateAsync("entry", regenerate: false, CancellationToken.None);
 
-        Assert.Equal(["anidb"], online.LastSourceIds);
-        Assert.Equal("https://anidb.net/anime/123", online.LastRequest!.Url);
+        Assert.Equal("123", online.LastRequest!.Properties["AniDbId"]);
+        Assert.Equal("Series.S01E01", online.LastRequest.Properties["FileName"]);
+        Assert.Equal("video/x-msvideo", online.LastRequest.File?.ContentType);
+        Assert.Null(online.LastRequest.Url);
     }
 
     [Theory]
-    [InlineData(null, null, null)]
-    [InlineData("anidb", "anidb", "https://anidb.net/anime/123")]
-    [InlineData("animenewsnetwork", "ann", "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=123")]
-    public async Task AnimeSources_RequireAnIdFromTheMatchingProvider(
-        string? sidecarProvider, string? expectedSource, string? expectedUrl)
+    [InlineData("anidb", "anidb", "ScannedAniDbId")]
+    [InlineData("animenewsnetwork", "ann", "ScannedAnimeNewsNetworkId")]
+    public async Task CatalogRequest_PassesScannedAnimeIdentifier(
+        string sidecarProvider, string source, string propertyKey)
     {
         using var stack = new Stack();
         using var store = StoreOf(stack);
         using var workspace = new TestWorkspace();
-        // The live-action Cowboy Bebop shares its title with the anime.
-        const string videoName = "Cowboy Bebop.mkv";
+        const string videoName = "Example Anime.mkv";
         File.WriteAllBytes(Path.Combine(workspace.Root, videoName), [1]);
-        if (sidecarProvider is not null)
-        {
-            File.WriteAllText(Path.Combine(workspace.Root, "Cowboy Bebop.nfo"),
-                $"""<tvshow><uniqueid type="{sidecarProvider}">123</uniqueid></tvshow>""");
-        }
+        File.WriteAllText(Path.Combine(workspace.Root, "Example Anime.nfo"),
+            $"""<tvshow><uniqueid type="{sidecarProvider}">123</uniqueid></tvshow>""");
 
         var documents = new FolderCatalogScanner().Scan(new FolderScanOptions(workspace.Root));
         var entry = Assert.Single(documents, doc => doc.Name == videoName);
         stack.Catalog.Save(entry.Id, entry);
-        var online = new FakeOnlineMetadataService(RunOf(), "anidb", "ann");
+        var online = new FakeOnlineMetadataService(RunOf(), source);
         var service = new AiDescriptionService(stack.Catalog, store, new FakeCapability(), onlineMetadata: online);
 
         await service.GenerateAsync(entry.Id, regenerate: false, CancellationToken.None);
 
-        if (expectedSource is null)
-        {
-            Assert.Equal(0, online.Calls);
-            return;
-        }
-
         Assert.Equal(1, online.Calls);
-        Assert.Equal(expectedSource, Assert.Single(online.LastSourceIds!));
-        Assert.Equal(expectedUrl, online.LastRequest!.Url);
-        Assert.Null(online.LastRequest.Query);
+        Assert.Equal(source, Assert.Single(online.LastSourceIds!));
+        Assert.Equal("123", online.LastRequest!.Properties[propertyKey]);
+        Assert.Equal(videoName, online.LastRequest.Properties["FileName"]);
     }
 
     [Theory]

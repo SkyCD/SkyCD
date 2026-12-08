@@ -2,21 +2,23 @@
 
 Description generators such as GenDesc templates render user-editable text from facts
 collected on public web sites. The site lookup itself is not part of the generator: each
-site is a separate `Metadata` plugin that implements `IOnlineMetadataSourceCapability`, so
+site is a separate `Metadata` plugin that implements `IMetadataGatherer`, so
 every source can be installed, disabled, replaced and versioned on its own.
 
 ## Host aggregate
 
-`IOnlineMetadataSourceCapability` (namespace `SkyCD.SDK.Capabilities.Media`) exposes:
+`IMetadataGatherer` (namespace `SkyCD.SDK.Capabilities.Media`) exposes:
 
 - a stable `SourceId` (`wikipedia`, `imdb`, `anidb`, `ann`), shared with saved
   generator settings and template variables;
 - a `DisplayName` for diagnostics;
 - the `KnownHosts` it owns, so a pasted URL can be attributed to the right source;
-- `FetchAsync(OnlineMetadataRequest, CancellationToken)`, which resolves the request to a
-  document, fetches it and returns either `OnlineMetadataResult.Success` with named facts
-  and the fetched URL or `OnlineMetadataResult.Failure` with a sanitized reason. Ordinary
-  failures are data, never exceptions; caller cancellation propagates.
+- `GatherAsync(MetadataTarget, IDictionary<string, string>, CancellationToken)`, which receives a
+  text value, a filesystem path, or a URL, plus editable properties. It can return named facts and provenance through
+  `MetadataGatheringResult.Success`, or report a lookup failure through
+  `MetadataGatheringResult.Failure`. Caller cancellation propagates.
+
+The host still accepts the older lookup capability for previously published plugin versions.
 
 `OnlineMetadataExtensionManager` (host) aggregates enabled sources and resolves their
 prerequisites. Plugins can declare `SkyCD.Metadata.Priority` (integer, default zero)
@@ -54,10 +56,10 @@ by entry fingerprint. Two independently identified neighboring episodes with the
 filename series stem can supply a series ID when the current episode has no direct match.
 The series ID does not establish the current episode ID.
 
-The four built-in web description sources require the OpenSubtitles plugin to be enabled.
-They apply only to video files. AniDB and Anime
+AniDB, Anime News Network and Wikipedia require OpenSubtitles to be enabled.
+The built-in lookups apply to video files. AniDB and Anime
 News Network require a catalog property containing the respective provider ID
-(`AniDbId` or `AnimeNewsNetworkId`). IMDb requires a resolved ID. An unresolved episode
+(`AniDbId` or `AnimeNewsNetworkId`). IMDb can use a cataloged ID with OpenSubtitles disabled. An unresolved episode
 skips Wikipedia title lookup.
 
 Two independent plugins use current cataloged file metadata and replace the earlier
@@ -99,8 +101,8 @@ verify the discovery and priority wiring.
 | `SkyCD.Plugin.Metadata.AniDb` | `anidb` | `anidb.net`, `anidb.info` | meta/JSON-LD plus infobox: type, episodes, runtime, studio, staff, synopsis |
 | `SkyCD.Plugin.Metadata.AnimeNewsNetwork` | `ann` | `animenewsnetwork.com` | meta/JSON-LD plus profile table: type, episodes, runtime, studio, staff, synopsis |
 
-AniDB and Anime News Network require a provider record URL. Generate AI descriptions builds
-that URL from the corresponding provider ID. IMDb and Wikipedia also support title queries.
+AniDB and Anime News Network use an explicit provider record URL or the corresponding provider
+ID, including IDs captured during scans. IMDb and Wikipedia also support title queries.
 HTML parsing uses AngleSharp (MIT), the same parser the
 DiskExplorer plugin uses; Wikipedia consumes only JSON. HTML/JSON-LD extraction, the fact
 bag and URL matching live in `Plugins/Shared/OnlineMetadata` and are compile-linked into the

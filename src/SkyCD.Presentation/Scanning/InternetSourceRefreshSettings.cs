@@ -17,6 +17,8 @@ public static class InternetSourceRefreshSettings
     public const string LastAttemptKey = "InternetSourceLastSyncAttempt";
     public const string ErrorKey = "InternetSourceSyncError";
     internal const string FilePathKey = "skycd.internet_source_file_path";
+    public const string ProtectedCredentialReferenceKey = "skycd.internet_source_credential_reference";
+    public const string PluginManagedCredentialsKey = "skycd.internet_source_plugin_credentials";
     public const string EncryptedConnectionKey = "skycd.internet_source_encrypted_connection";
     private const string MagixSessionKey = "skycd.magix_session";
     private const string LegacyEncryptedConnectionKey = "SkyCD.InternetSource.EncryptedConnection";
@@ -27,6 +29,10 @@ public static class InternetSourceRefreshSettings
         key.Equals(EncryptedConnectionKey, StringComparison.OrdinalIgnoreCase) ||
         key.Equals(LegacyEncryptedConnectionKey, StringComparison.OrdinalIgnoreCase) ||
         key.Equals(MagixSessionKey, StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsCredentialStorageProperty(string key) =>
+        IsEncryptedConnectionKey(key) ||
+        key.Equals(ProtectedCredentialReferenceKey, StringComparison.OrdinalIgnoreCase);
 
     public static bool TryReadEncryptedConnection(IReadOnlyDictionary<string, object?> properties, out object? value) =>
         properties.TryGetValue(MagixSessionKey, out value) || properties.TryGetValue(EncryptedConnectionKey, out value) ||
@@ -44,7 +50,10 @@ public static class InternetSourceRefreshSettings
     }
 
     public static bool IsAccount(CatalogDocument document) =>
-        document.Type == CatalogDocumentType.Folder &&
+        document.Type == CatalogDocumentType.Folder && IsAccountConnection(document);
+
+    internal static bool IsAccountConnection(CatalogDocument document) =>
+        document.Type is CatalogDocumentType.Folder or CatalogDocumentType.NetworkFolder &&
         document.Properties.TryGetValue(CatalogAccountReader.ProviderKey, out var provider) &&
         provider is string { Length: > 0 } &&
         document.Properties.TryGetValue(CatalogAccountReader.KeyKey, out var account) &&
@@ -64,7 +73,10 @@ public static class InternetSourceRefreshSettings
     }
 
     public static bool IsEnabled(CatalogDocument document) =>
-        ReadBoolean(document, EnabledKey) ?? IsAccount(document);
+        ReadBoolean(document, EnabledKey) ?? IsAccountConnection(document);
+
+    public static bool UsesPluginCredentials(CatalogDocument document) =>
+        ReadBoolean(document, PluginManagedCredentialsKey) == true;
 
     public static bool IsAnonymous(CatalogDocument document) =>
         ReadBoolean(document, AnonymousKey) ?? false;
@@ -84,13 +96,14 @@ public static class InternetSourceRefreshSettings
 
     public static bool IsDue(CatalogDocument document, DateTimeOffset now)
     {
-        if (!SupportsRefresh(document) || !IsEnabled(document))
+        if (!SupportsRefresh(document) || !IsEnabled(document) ||
+            UsesPluginCredentials(document) && Equals(document.Properties.GetValueOrDefault(CatalogAccountReader.ConnectedKey), false))
         {
             return false;
         }
 
         document.Properties.TryGetValue(LastAttemptKey, out var attempt);
-        if (attempt is null && IsAccount(document))
+        if (attempt is null && IsAccountConnection(document))
         {
             document.Properties.TryGetValue(CatalogAccountReader.LastSyncKey, out attempt);
         }

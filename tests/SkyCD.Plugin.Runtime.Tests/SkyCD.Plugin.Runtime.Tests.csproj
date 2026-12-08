@@ -92,4 +92,7 @@
         <Copy SourceFiles="$(IntermediateOutputPath)IdentityTwin/SkyCD.Plugin.SlipSlice.dll"
               DestinationFiles="$(OutDir)IdentityTwin.dll"/>
     </Target>
+    <ItemGroup>
+        <Compile Include="../Shared/OnlineMetadata/OnlineMetadataStubs.cs" Link="Shared/OnlineMetadata/OnlineMetadataStubs.cs"/>
+    </ItemGroup>
 </Project>

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
+using Avalonia.Controls;
 using Microsoft.Extensions.Logging;
 using SkyCD.Core.OAuth;
 using SkyCD.Documents;
@@ -83,7 +84,7 @@ public partial class MainWindow
         }
     }
 
-    private async Task<bool> EnsureCatalogPasswordAsync()
+    private async Task<bool> EnsureCatalogPasswordAsync(Window? owner = null)
     {
         if ((CatalogPropertyProtection.CatalogPassword ?? CatalogPropertyProtection.DefaultPassword) is not null)
         {
@@ -91,7 +92,7 @@ public partial class MainWindow
         }
 
         var password = await new CatalogPasswordWindow(UiKeys.CatalogPasswordTitle,
-            UiKeys.CatalogPasswordSetPrompt, UiKeys.Save).ShowDialog<string?>(this);
+            UiKeys.CatalogPasswordSetPrompt, UiKeys.Save).ShowDialog<string?>(owner ?? this);
         if (password is null)
         {
             return false;
@@ -101,6 +102,17 @@ public partial class MainWindow
         options.ProtectedCatalogPassword = ProtectCatalogPassword(password);
         SaveAppOptions(options);
         CatalogPropertyProtection.DefaultPassword = password;
+        return true;
+    }
+
+    private async Task<bool> EnsureActiveCatalogPasswordAsync(Window? owner = null)
+    {
+        if (!await EnsureCatalogPasswordAsync(owner))
+        {
+            return false;
+        }
+
+        CatalogPropertyProtection.CatalogPassword ??= CatalogPropertyProtection.DefaultPassword;
         return true;
     }
 

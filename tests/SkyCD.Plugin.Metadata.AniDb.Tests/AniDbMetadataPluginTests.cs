@@ -14,6 +14,66 @@ public class AniDbMetadataPluginTests
 {
     private static AniDbMetadataPlugin Plugin(string body = "") => new(new StubMetadataHttpClient(body));
 
+    [Theory]
+    [InlineData("AniDbId", "123")]
+    [InlineData("ScannedAniDbId", "123")]
+    public async Task CatalogLookupFetchesStoredRecordDirectly(string key, string id)
+    {
+        var http = new StubMetadataHttpClient("""<html><head><meta property="og:title" content="Example"></head></html>""");
+        var target = MetadataTarget.Text("Example");
+        var properties = OnlineMetadataTestRequest.VideoProperties();
+        properties["FileName"] = "Example.mkv";
+        properties[key] = id;
+
+        var result = await new AniDbMetadataPlugin(http).GatherAsync(target, properties, CancellationToken.None);
+
+        Assert.True(result.Succeeded, result.Error);
+        Assert.Equal("https://anidb.net/anime/123", Assert.Single(http.Requested));
+    }
+
+    [Fact]
+    public async Task CatalogLookupSkipsTitleSearchWithoutConfirmedId()
+    {
+        var http = new StubMetadataHttpClient("");
+        var target = MetadataTarget.Text("Example");
+        var properties = OnlineMetadataTestRequest.VideoProperties();
+        properties["FileName"] = "Example.mkv";
+
+        var result = await new AniDbMetadataPlugin(http).GatherAsync(target, properties, CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Empty(http.Requests);
+    }
+
+    [Theory]
+    [InlineData("application/pdf", true)]
+    [InlineData("audio/mpeg", false)]
+    [InlineData("video/*", false)]
+    [InlineData(null, true)]
+    [InlineData(null, false)]
+    public async Task GatherSkipsIneligibleFilesBeforeMakingRequests(string? contentType, bool direct)
+    {
+        var http = new StubMetadataHttpClient("");
+        var target = direct ? MetadataTarget.Url("https://anidb.net/anime/1") : MetadataTarget.Text("Example Film");
+        var properties = new Dictionary<string, string>();
+        if (contentType is not null) properties["ContentType"] = contentType;
+
+        var result = await new AniDbMetadataPlugin(http).GatherAsync(target, properties, CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Null(result.SourceUrl);
+        Assert.Empty(http.Requests);
+    }
+
+    [Fact]
+    public void StoredIdResolvesWithATitleTarget()
+    {
+        var request = MetadataTarget.Text("An ambiguous title");
+        var properties = new Dictionary<string, string> { ["AniDbId"] = "1" };
+
+        Assert.Equal("https://anidb.net/anime/1", Plugin().ResolveUrl(request, properties));
+    }
+
     [Fact]
     public void ReadsInfoboxDefinitionList()
     {
@@ -33,20 +93,20 @@ public class AniDbMetadataPluginTests
     public void UsesAnExplicitAnimeUrl()
     {
         Assert.Equal("https://anidb.net/anime/1",
-            Plugin().ResolveUrl(new OnlineMetadataRequest("Evangelion", "https://anidb.net/anime/1", "en")));
+            Plugin().ResolveUrl(MetadataTarget.Url("https://anidb.net/anime/1")));
     }
 
     [Fact]
     public void AcceptsTheMirrorHost()
     {
         Assert.Equal("https://anidb.info/anime/1",
-            Plugin().ResolveUrl(new OnlineMetadataRequest("", "https://anidb.info/anime/1", "en")));
+            Plugin().ResolveUrl(MetadataTarget.Url("https://anidb.info/anime/1")));
     }
 
     [Fact]
     public void EmptyRequestResolvesNothing()
     {
-        Assert.Null(Plugin().ResolveUrl(new OnlineMetadataRequest("", null, "en")));
+        Assert.Null(Plugin().ResolveUrl(MetadataTarget.Text("")));
     }
 
     [Fact]
@@ -54,14 +114,14 @@ public class AniDbMetadataPluginTests
     {
         var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read("anidb-anime.html"));
         var plugin = new AniDbMetadataPlugin(http);
-        var request = new OnlineMetadataRequest("", "https://anidb.net/anime/1", "en");
+        var request = MetadataTarget.Url("https://anidb.net/anime/1");
 
-        var result = await plugin.FetchAsync(request, CancellationToken.None);
+        var result = await plugin.GatherAsync(request, OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
 
         Assert.True(result.Succeeded);
         Assert.Equal("anidb", result.SourceId);
-        Assert.Equal(request.Url, result.SourceUrl);
-        Assert.Equal(request.Url, http.Requested.Single());
+        Assert.Equal(request.Value, result.SourceUrl);
+        Assert.Equal(request.Value, http.Requested.Single());
         Assert.Equal("Neon Genesis Evangelion", result.Facts["Title"]);
     }
 
@@ -72,9 +132,11 @@ public class AniDbMetadataPluginTests
     {
         var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read("anidb-search.html"));
         var plugin = new AniDbMetadataPlugin(http);
+        var target = url is null ? MetadataTarget.Text("Neon Genesis Evangelion") : MetadataTarget.Url(url);
+        var properties = OnlineMetadataTestRequest.VideoProperties();
+        properties["Query"] = "Neon Genesis Evangelion";
 
-        var result = await plugin.FetchAsync(new OnlineMetadataRequest("Neon Genesis Evangelion", url, "en"),
-            CancellationToken.None);
+        var result = await plugin.GatherAsync(target, properties, CancellationToken.None);
 
         Assert.False(result.Succeeded);
         Assert.Empty(result.Facts);
@@ -85,7 +147,7 @@ public class AniDbMetadataPluginTests
     public async Task FetchConvertsFetcherFailureIntoAResult()
     {
         var result = await new AniDbMetadataPlugin(new StubMetadataHttpClient(_ => null!))
-            .FetchAsync(new OnlineMetadataRequest(null, "https://anidb.net/anime/1", "en"), CancellationToken.None);
+            .GatherAsync(MetadataTarget.Url("https://anidb.net/anime/1"), OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
 
         Assert.False(result.Succeeded);
         Assert.Contains("HttpRequestException", result.Error);
@@ -97,9 +159,9 @@ public class AniDbMetadataPluginTests
         var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read("anidb-anime.html"));
         var plugin = OnlineMetadataDiscovery.Discover<AniDbMetadataPlugin>(http);
         using var cancellation = new CancellationTokenSource();
-        var request = new OnlineMetadataRequest("", "https://anidb.net/anime/1", "en");
+        var request = MetadataTarget.Url("https://anidb.net/anime/1");
 
-        var result = await plugin.FetchAsync(request, cancellation.Token);
+        var result = await plugin.GatherAsync(request, OnlineMetadataTestRequest.VideoProperties(), cancellation.Token);
 
         Assert.True(result.Succeeded, result.Error);
         Assert.Equal("Neon Genesis Evangelion", result.Facts["Title"]);
@@ -117,7 +179,7 @@ public class AniDbMetadataPluginTests
 
         Assert.Equal("skycd.metadata-anidb", plugin.Id);
         var capability = Assert.IsType<AniDbMetadataPlugin>(
-            Assert.Single(plugin.Capabilities.OfType<IOnlineMetadataSourceCapability>()));
+            Assert.Single(plugin.Capabilities.OfType<IMetadataGatherer>()));
         Assert.Equal("anidb", capability.SourceId);
         Assert.Contains("anidb.net", capability.KnownHosts);
     }
