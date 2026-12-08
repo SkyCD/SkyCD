@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.SDK.Capabilities.FileFormats;
 
 namespace SkyCD.Plugin.Runtime.Security;
 
@@ -9,6 +10,14 @@ namespace SkyCD.Plugin.Runtime.Security;
 public static class CatalogPropertyProtection
 {
     private static readonly EncryptedPropertyService Service = EncryptedPropertyService.Instance;
+    public static IEncryptedPropertyService Properties => Service;
+
+    public static T RunWithPassword<T>(string password, string propertyName, Func<T> action)
+    {
+        using var operation = Service.Begin(password, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { propertyName });
+        return action();
+    }
+
     private static string? defaultPassword;
     private static string? catalogPassword;
     private static string? nextSavePassword;

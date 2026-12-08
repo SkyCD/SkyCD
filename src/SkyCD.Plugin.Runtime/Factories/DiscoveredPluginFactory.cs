@@ -34,15 +34,14 @@ public sealed class DiscoveredPluginFactory
 
     private static readonly ConstructorService[] ConstructorServices =
     [
-        new(typeof(IEncryptedPropertyService), (_, _) => () => EncryptedPropertyService.Instance),
+        new(typeof(IEncryptedPropertyService), (factory, id) =>
+            BindPluginService(factory.resolveEncryptedProperties, id.Id) ?? (() => EncryptedPropertyService.Instance)),
         new(typeof(IHostDialogService), (factory, _) => factory.resolveDialogService),
         new(typeof(IPluginTemporaryFileService), (_, _) => () => PluginTemporaryFileService.Instance),
         new(typeof(IPluginIconResolver), (factory, _) => factory.resolveIconResolver),
         new(typeof(IHttpClient), (factory, _) => () => factory.httpClient.Value),
         new(typeof(INetworkAvailability), (factory, _) => () => factory.networkAvailability),
         new(typeof(IOAuthService), (factory, id) => BindPluginService(factory.resolveOAuthService, id.Id)),
-        new(typeof(ILocalDataProtector), (factory, _) => factory.resolveLocalDataProtector),
-        new(typeof(IPluginSettingsStore), (factory, id) => BindPluginService(factory.resolveSettingsStore, id.Id)),
         new(typeof(IPluginDataStorage), (factory, id) => BindPluginService(factory.resolveDataStorage, id.Id)),
         new(typeof(ITranslationProvider), (factory, plugin) =>
             BindPluginService(factory.ResolveTranslations,
@@ -84,8 +83,7 @@ public sealed class DiscoveredPluginFactory
     private readonly INetworkAvailability networkAvailability;
     private readonly Func<string, IOAuthService>? resolveOAuthService;
     private readonly Func<string, IPluginDataStorage>? resolveDataStorage;
-    private readonly Func<ILocalDataProtector>? resolveLocalDataProtector;
-    private readonly Func<string, IPluginSettingsStore>? resolveSettingsStore;
+    private readonly Func<string, IEncryptedPropertyService>? resolveEncryptedProperties;
     private readonly PluginTranslationResolver? resolveTranslations;
 
     private readonly ILoggerFactory loggerFactory;
@@ -103,15 +101,13 @@ public sealed class DiscoveredPluginFactory
         Func<string, IPluginDataStorage>? resolveDataStorage = null,
         PluginTranslationResolver? resolveTranslations = null,
         ILoggerFactory? loggerFactory = null,
-        Func<ILocalDataProtector>? resolveLocalDataProtector = null,
-        Func<string, IPluginSettingsStore>? resolveSettingsStore = null)
+        Func<string, IEncryptedPropertyService>? resolveEncryptedProperties = null)
     {
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDialogService = resolveDialogService ?? (() => HeadlessDialogService);
         this.resolveOAuthService = resolveOAuthService;
         this.resolveDataStorage = resolveDataStorage;
-        this.resolveLocalDataProtector = resolveLocalDataProtector;
-        this.resolveSettingsStore = resolveSettingsStore;
+        this.resolveEncryptedProperties = resolveEncryptedProperties;
         this.resolveTranslations = resolveTranslations;
         this.loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
         this.networkAvailability = networkAvailability ?? PlatformNetworkAvailability.Instance;

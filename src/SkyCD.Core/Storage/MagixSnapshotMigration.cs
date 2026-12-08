@@ -1,0 +1,82 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using SkyCD.Core.OAuth;
+using SkyCD.Plugin.Runtime.Configuration;
+using SkyCD.SDK.Capabilities.Storage;
+
+namespace SkyCD.Core.Storage;
+
+internal sealed class MagixSnapshotMigration(IPluginDataStorage storage, Func<PluginConfigurationStore> settings,
+    Func<IOAuthDataProtector> resolveProtector, string legacyPath)
+    : IPluginDataStorage
+{
+    private const string PluginId = "SkyCD.Plugin.InternetSource.Magix";
+    private const string CollectionName = "account";
+    private const string RecordId = "current";
+    private const string SnapshotKey = "skycd.magix_snapshot";
+    private const string LegacyKey = "encryptedSnapshot";
+    private static readonly object MigrationGate = new();
+    private static readonly string LegacyPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SkyCD", "Magix", "snapshot");
+
+    public static IPluginDataStorage Wrap(string pluginId, IPluginDataStorage storage,
+        Func<PluginConfigurationStore> settings) =>
+        string.Equals(pluginId, PluginId, StringComparison.OrdinalIgnoreCase)
+            ? new MagixSnapshotMigration(storage, settings, OAuthDataProtectorFactory.Create, LegacyPath)
+            : storage;
+
+    public IPluginTemporaryCollection CreateTemporaryCollection(string name) => storage.CreateTemporaryCollection(name);
+
+    public IPluginCollection OpenCollection(string name)
+    {
+        var collection = storage.OpenCollection(name);
+        if (name != CollectionName)
+        {
+            return collection;
+        }
+
+        lock (MigrationGate)
+        {
+            if (collection.Get(RecordId) is null)
+            {
+                Migrate(collection);
+            }
+        }
+
+        return collection;
+    }
+
+    private void Migrate(IPluginCollection collection)
+    {
+        var encrypted = ReadLegacySnapshot();
+        var fields = new Dictionary<string, object?>();
+        if (encrypted is not null)
+        {
+            var plaintext = resolveProtector().Unprotect(encrypted, "SkyCD.Magix.ServiceCenter"u8.ToArray());
+            try
+            {
+                fields[SnapshotKey] = new ApplicationProtectedProperties(PluginId, () => storage, resolveProtector)
+                    .Prepare(SnapshotKey, Encoding.UTF8.GetString(plaintext));
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(plaintext);
+            }
+        }
+
+        collection.Upsert(RecordId, fields);
+    }
+
+    private byte[]? ReadLegacySnapshot()
+    {
+        if (settings().GetSettings(PluginId).TryGetValue(LegacyKey, out var saved))
+        {
+            return string.IsNullOrEmpty(saved) ? null : Convert.FromBase64String(saved);
+        }
+
+        return File.Exists(legacyPath) ? File.ReadAllBytes(legacyPath) : null;
+    }
+}

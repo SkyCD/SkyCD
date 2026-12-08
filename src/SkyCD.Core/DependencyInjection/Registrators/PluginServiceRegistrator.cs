@@ -72,12 +72,17 @@ public sealed class PluginServiceRegistrator
                 resolver.Resolve<HostVersionProvider>().Current,
                 resolver.Resolve<INetworkAvailability>(IfUnresolved.ReturnDefault),
                 pluginId => resolver.Resolve<OAuthService>().ForPlugin(pluginId),
-                resolveDataStorage: pluginId => resolver.Resolve<AppPluginStorageApiFactory>().ForPlugin(pluginId),
+                resolveDataStorage: pluginId =>
+                {
+                    var storage = resolver.Resolve<AppPluginStorageApiFactory>().ForPlugin(pluginId);
+                    return MagixSnapshotMigration.Wrap(pluginId, storage,
+                        () => resolver.Resolve<PluginConfigurationStore>());
+                },
                 resolveTranslations: namespaceName => resolver
                     .Resolve<PluginTranslationResolver>(IfUnresolved.ReturnDefault)?.Invoke(namespaceName),
                 loggerFactory: resolver.Resolve<ILoggerFactory>(IfUnresolved.ReturnDefault),
-                resolveLocalDataProtector: () => OAuthDataProtectorFactory.Create(),
-                resolveSettingsStore: pluginId => new PluginSettingsStore(resolver.Resolve<PluginConfigurationStore>(), pluginId)),
+                resolveEncryptedProperties: pluginId => new PluginProtectedProperties(pluginId,
+                    () => resolver.Resolve<AppPluginStorageApiFactory>().ForPlugin(pluginId))),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IRepository<PluginDocument>>(static resolver =>
         {

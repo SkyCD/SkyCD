@@ -59,19 +59,6 @@ public sealed class PluginConfigurationStore(IRepository<PluginConfigurationDocu
         });
     }
 
-    internal void SetValue(string pluginId, string key, string? value)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        DatabaseGate.InBatch(repository.Collection.Database, () =>
-        {
-            var settings = new Dictionary<string, string?>(GetSettings(pluginId), StringComparer.OrdinalIgnoreCase)
-            {
-                [key] = value
-            };
-            SaveSettings(pluginId, settings);
-        });
-    }
-
     /// <summary>Persists all validated Options drafts atomically, leaving existing settings intact on failure.</summary>
     public void SaveBatch(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string?>> settings)
     {

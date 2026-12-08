@@ -20,6 +20,11 @@ namespace SkyCD.App.InternetSources;
 
 internal static class MagixCatalogEntries
 {
+    internal static bool HasLegacyConnection(CatalogDocument? folder) =>
+        folder is not null && Equals(folder.Properties.GetValueOrDefault(CatalogAccountReader.ProviderKey), "magix") &&
+        InternetSourceRefreshSettings.ReadEncryptedConnection(folder.Properties) is string { Length: > 0 } connection &&
+        !CatalogPropertyProtection.IsEncrypted(connection);
+
     public static async Task<IReadOnlyList<CatalogDocument>> BuildAsync(AccountFolderPlan plan, string? parentId,
         IAccountCatalogSession session, PluginManager plugins, ScanTraversalOptions traversal, CancellationToken token)
     {
@@ -38,10 +43,7 @@ internal static class MagixCatalogEntries
         var documents = Build(plan, parentId, icon, products, traversal);
         if (encryptedConnection is not null)
         {
-            var connectionKey = CatalogPropertyProtection.IsEncrypted(encryptedConnection)
-                ? session.SecretPropertiesNames.Single()
-                : InternetSourceRefreshSettings.EncryptedConnectionKey;
-            documents[0].Properties[connectionKey] = encryptedConnection;
+            documents[0].Properties[session.SecretPropertiesNames.Single()] = encryptedConnection;
         }
 
         return documents;

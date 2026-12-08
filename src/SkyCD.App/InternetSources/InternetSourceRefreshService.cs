@@ -206,6 +206,17 @@ public sealed class InternetSourceRefreshService(
                 return null;
             }
 
+            if (!CatalogPropertyProtection.IsEncrypted(ciphertext))
+            {
+                if ((CatalogPropertyProtection.CatalogPassword ?? CatalogPropertyProtection.DefaultPassword) is null)
+                {
+                    return null;
+                }
+
+                ciphertext = await Task.Run(() => MigrateMagixConnection(account.AccountKey, ciphertext,
+                    magixSession.SecretPropertiesNames.Single()), cancellationToken);
+            }
+
             var refreshed = await CatalogPropertyProtection.RunForPropertiesAsync(magixSession.SecretPropertiesNames,
                 () => magixSession.RefreshFolderAsync(account.AccountKey, ciphertext, cancellationToken));
             return refreshed is null ? null : MagixCatalogEntries.BuildWithConnection(
@@ -253,6 +264,20 @@ public sealed class InternetSourceRefreshService(
         bool MatchesAccount(AccountSessionStatus status) => status.IsConnected &&
             string.Equals(status.ProviderId, account.ProviderId, StringComparison.OrdinalIgnoreCase) &&
             string.Equals(status.AccountId, account.AccountKey, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string MigrateMagixConnection(string accountId, string ciphertext, string propertyName)
+    {
+        var plaintext = OAuthDataProtectorFactory.Create().Unprotect(Convert.FromBase64String(ciphertext),
+            Encoding.UTF8.GetBytes($"SkyCD.Magix.Folder:{accountId}"));
+        try
+        {
+            return CatalogPropertyProtection.Protect(propertyName, Encoding.UTF8.GetString(plaintext));
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(plaintext);
+        }
     }
 
     internal static async Task CopyInternetSourceFileAsync(
