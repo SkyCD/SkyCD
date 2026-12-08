@@ -78,8 +78,7 @@ reader.
 The package declares only a legacy license URL rather than an SPDX expression, so the Trivy scan in
 [dependency-policy.md](../legal/dependency-policy.md) reports it as UNKNOWN and does not fail; Adobe's
 XMP SDK `LICENSE` and the upstream project README are the BSD-3-Clause evidence. The standalone [XMP plugin repository](https://github.com/SkyCD/SkyCD.Plugin.Metadata.Xmp)
-owns the packet reader. The Image plugin declares XMP as a required plugin. SkyCD resolves the
-reader from the installed XMP plugin assembly.
+owns the packet reader. Image requests the reader through the existing plugin service container.
 
 ## Tests
 

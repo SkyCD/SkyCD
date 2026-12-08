@@ -68,16 +68,9 @@ public sealed class PluginLoadContext : AssemblyLoadContext
         "HarfBuzzSharp",
     };
 
-    private static readonly HashSet<string> InstalledProviderAssemblies = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "SkyCD.Plugin.Feature.Translation",
-        "SkyCD.Plugin.Metadata.Xmp",
-    };
+    internal const string TranslationAssemblyName = "SkyCD.Plugin.Feature.Translation";
 
-    internal static bool IsInstalledProviderAssembly(string? name) =>
-        name is not null && InstalledProviderAssemblies.Contains(name);
-
-    private readonly Func<string, Assembly?>? resolveInstalledProvider;
+    private readonly Func<Assembly?>? resolveInstalledTranslation;
     private AssemblyDependencyResolver? resolver;
 
     public string PluginDirectory { get; }
@@ -86,7 +79,7 @@ public sealed class PluginLoadContext : AssemblyLoadContext
     {
     }
 
-    internal PluginLoadContext(string pluginDirectory, Func<string, Assembly?>? resolveInstalledProvider)
+    internal PluginLoadContext(string pluginDirectory, Func<Assembly?>? resolveInstalledTranslation)
         : base($"SkyCD plugin: {pluginDirectory}", isCollectible: true)
     {
         if (string.IsNullOrWhiteSpace(pluginDirectory))
@@ -95,7 +88,7 @@ public sealed class PluginLoadContext : AssemblyLoadContext
         }
 
         PluginDirectory = Path.GetFullPath(pluginDirectory);
-        this.resolveInstalledProvider = resolveInstalledProvider;
+        this.resolveInstalledTranslation = resolveInstalledTranslation;
     }
 
     public static bool IsSharedHostAssembly(string? assemblyName) =>
@@ -120,9 +113,11 @@ public sealed class PluginLoadContext : AssemblyLoadContext
             return null;
         }
 
-        if (assemblyName.Name is { } providerName && IsInstalledProviderAssembly(providerName))
+        if (string.Equals(assemblyName.Name, TranslationAssemblyName, StringComparison.OrdinalIgnoreCase))
         {
-            var provider = resolveInstalledProvider?.Invoke(providerName);
+            // GenDesc and the installed provider need the same CLR type for service provisioning.
+            // When the provider is absent, the host copy keeps GenDesc discoverable.
+            var provider = resolveInstalledTranslation?.Invoke();
             return provider?.GetName().Version >= assemblyName.Version ? provider : null;
         }
 
