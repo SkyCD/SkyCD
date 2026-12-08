@@ -8,7 +8,7 @@ internal sealed class PluginTemporaryFileService : IPluginTemporaryFileService
 {
     internal static PluginTemporaryFileService Instance { get; } = new();
 
-    public IPluginTemporaryFile Create(string fileName)
+    public IPluginTemporaryFileLease Create(string fileName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
         if (fileName is "." or ".." || fileName.Contains('/') || fileName.Contains('\\') ||
@@ -21,7 +21,7 @@ internal sealed class PluginTemporaryFileService : IPluginTemporaryFileService
         return new TemporaryFile(directory, fileName);
     }
 
-    private sealed class TemporaryFile(DirectoryInfo directory, string fileName) : IPluginTemporaryFile
+    private sealed class TemporaryFile(DirectoryInfo directory, string fileName) : IPluginTemporaryFileLease
     {
         public string Path { get; } = System.IO.Path.Combine(directory.FullName, fileName);
 
