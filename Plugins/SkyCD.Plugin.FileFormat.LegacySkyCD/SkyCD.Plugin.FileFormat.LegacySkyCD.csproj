@@ -7,7 +7,7 @@
         <Compile Include="..\Shared\FileFormatLoss\LegacyHttpsPaths.cs" Link="Shared/FileFormatLoss/LegacyHttpsPaths.cs" />
         <Compile Include="..\Shared\FileFormatLoss\LegacyHttpsDotSegmentException.cs" Link="Shared/FileFormatLoss/LegacyHttpsDotSegmentException.cs" />
         <Compile Include="..\Shared\FileFormatLoss\LegacyScdBinaryPaths.cs" Link="Shared/FileFormatLoss/LegacyScdBinaryPaths.cs" />
-        <Compile Include="..\Shared\EncodingProfiles\LegacyEncoding.cs" Link="Shared\EncodingProfiles\LegacyEncoding.cs" />
+        <PackageReference Include="SkyCD.Text.Encodings" Version="1.0.0" />
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>

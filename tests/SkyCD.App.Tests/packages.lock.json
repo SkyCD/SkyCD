@@ -1450,6 +1450,14 @@
           "SkyCD.SDK": "[3.0.0-alpha.2]"
         }
       },
+      "SkyCD.Text.Encodings": {
+        "type": "Transitive",
+        "resolved": "1.0.0",
+        "contentHash": "TtWyKrU4egKeW3oU8JXgNhYLQCEuBBlHsHuaeAYkFrK/tn7anqPHjx8jMNCRvanqj1JGeWQVq6neScjIibs5Jw==",
+        "dependencies": {
+          "UTF.Unknown": "2.8.0"
+        }
+      },
       "SmartFormat": {
         "type": "Transitive",
         "resolved": "3.6.2",
@@ -1924,6 +1932,7 @@
           "SkyCD.Documents": "[1.0.0, )",
           "SkyCD.Presentation": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.34, 3.0.0-alpha.34]",
+          "SkyCD.Text.Encodings": "[1.0.0, )",
           "SkyCD.UI": "[1.0.0, )",
           "vCardLib.dll": "[6.3.2, )"
         }
@@ -1942,7 +1951,8 @@
       "skycd.plugin.fileformat.legacyskycd": {
         "type": "Project",
         "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.34, 3.0.0-alpha.34]"
+          "SkyCD.SDK": "[3.0.0-alpha.34, 3.0.0-alpha.34]",
+          "SkyCD.Text.Encodings": "[1.0.0, )"
         }
       },
       "skycd.plugin.filter.aicontent.contracts": {
@@ -2004,6 +2014,7 @@
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.Plugin.Runtime": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.34, 3.0.0-alpha.34]",
+          "SkyCD.Text.Encodings": "[1.0.0, )",
           "SkyCD.UI": "[1.0.0, )"
         }
       },

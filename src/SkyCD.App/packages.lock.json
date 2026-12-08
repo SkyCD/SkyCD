@@ -1239,6 +1239,14 @@
         "resolved": "3.0.0-alpha.34",
         "contentHash": "+7hj6ZkxE9gw/Ds1oW7AERIVt1Mrc8UlLo70N+dGV800VRXlEz93WRrUzSdeXDlX5UNceOwq/9Qo+uuF+W0jWQ=="
       },
+      "SkyCD.Text.Encodings": {
+        "type": "Transitive",
+        "resolved": "1.0.0",
+        "contentHash": "TtWyKrU4egKeW3oU8JXgNhYLQCEuBBlHsHuaeAYkFrK/tn7anqPHjx8jMNCRvanqj1JGeWQVq6neScjIibs5Jw==",
+        "dependencies": {
+          "UTF.Unknown": "2.8.0"
+        }
+      },
       "SmartFormat": {
         "type": "Transitive",
         "resolved": "3.6.2",
@@ -1383,6 +1391,11 @@
           "SkiaSharp.HarfBuzz": "2.88.7",
           "SkiaSharp.NativeAssets.Linux": "2.88.7"
         }
+      },
+      "UTF.Unknown": {
+        "type": "Transitive",
+        "resolved": "2.8.0",
+        "contentHash": "bpDbg9Hjuenm/vMhxavOb/cLivRBQxhU4Dc6iRPPoEUM80qlAnRQ7c2niLQJPxLV/XBEGGhda5cNLkcQuHxULA=="
       },
       "Vanara.Core": {
         "type": "Transitive",
@@ -1585,6 +1598,7 @@
           "SkyCD.Documents": "[1.0.0, )",
           "SkyCD.Presentation": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.34, 3.0.0-alpha.34]",
+          "SkyCD.Text.Encodings": "[1.0.0, )",
           "SkyCD.UI": "[1.0.0, )",
           "vCardLib.dll": "[6.3.2, )"
         }
@@ -1659,6 +1673,7 @@
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.Plugin.Runtime": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.34, 3.0.0-alpha.34]",
+          "SkyCD.Text.Encodings": "[1.0.0, )",
           "SkyCD.UI": "[1.0.0, )"
         }
       },
