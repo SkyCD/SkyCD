@@ -5,7 +5,6 @@ using System.Threading.Tasks;
 using SkyCD.App.InternetSources;
 using SkyCD.Documents;
 using SkyCD.Plugin.FileFormat.Json.Export;
-using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Presentation.Accounts;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MediaCache;
@@ -51,7 +50,7 @@ public sealed class MagixCatalogEntriesTests
             IsConnected = true,
             Products = [new AccountOwnedProduct { Id = "test-product", Product = "Example", Status = "active" }]
         });
-        var products = new Dictionary<string, MagixCatalogProduct>
+        var products = new Dictionary<string, AccountCatalogProduct>
         {
             ["test-product"] = new("test-serial", [new("Installer", installer, true), new("Manual", manual, false)])
         };

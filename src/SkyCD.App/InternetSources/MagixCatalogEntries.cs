@@ -7,11 +7,10 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.SDK.Capabilities.Accounts;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
-using SkyCD.Plugin.InternetSource.Magix;
-using SkyCD.Plugin.InternetSource.Magix.Models;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Accounts;
@@ -22,7 +21,7 @@ namespace SkyCD.App.InternetSources;
 internal static class MagixCatalogEntries
 {
     public static async Task<IReadOnlyList<CatalogDocument>> BuildAsync(AccountFolderPlan plan, string? parentId,
-        MagixAccountSession session, PluginManager plugins, ScanTraversalOptions traversal, CancellationToken token)
+        IAccountCatalogSession session, PluginManager plugins, ScanTraversalOptions traversal, CancellationToken token)
     {
         var products = await session.GetCatalogProductsAsync(plan.AccountKey, token);
         var connection = await CatalogPropertyProtection.RunForPropertiesAsync(session.SecretPropertiesNames,
@@ -31,10 +30,10 @@ internal static class MagixCatalogEntries
     }
 
     public static IReadOnlyList<CatalogDocument> BuildWithConnection(AccountFolderPlan plan, string? parentId,
-        PluginManager plugins, ScanTraversalOptions traversal, IReadOnlyDictionary<string, MagixCatalogProduct> products,
-        string? encryptedConnection, MagixAccountSession session)
+        PluginManager plugins, ScanTraversalOptions traversal, IReadOnlyDictionary<string, AccountCatalogProduct> products,
+        string? encryptedConnection, IAccountCatalogSession session)
     {
-        var icon = plugins.AvailablePlugins.FirstOrDefault(plugin => plugin.Id == "SkyCD.Plugin.InternetSource.Magix")
+        var icon = plugins.AvailablePlugins.FirstOrDefault(plugin => plugin.Capabilities.Contains(session))
             ?.GetIconNearest(32);
         var documents = Build(plan, parentId, icon, products, traversal);
         if (encryptedConnection is not null)
@@ -49,7 +48,7 @@ internal static class MagixCatalogEntries
     }
 
     internal static IReadOnlyList<CatalogDocument> Build(AccountFolderPlan plan, string? parentId, byte[]? icon,
-        IReadOnlyDictionary<string, MagixCatalogProduct> products, ScanTraversalOptions traversal)
+        IReadOnlyDictionary<string, AccountCatalogProduct> products, ScanTraversalOptions traversal)
     {
         var documents = AccountCatalogBuilder.BuildDocuments(plan, parentId);
         var root = documents[0];

@@ -18,7 +18,6 @@ using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Host.Media;
-using SkyCD.Plugin.InternetSource.Magix;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Accounts;
@@ -200,7 +199,8 @@ public sealed class InternetSourceRefreshService(
         if (account.ProviderId == "magix" &&
             InternetSourceRefreshSettings.TryReadEncryptedConnection(folder.Properties, out var savedConnection))
         {
-            var magixSession = pluginManager.GetCapabilities<IAccountSession>().OfType<MagixAccountSession>().FirstOrDefault();
+            var magixSession = pluginManager.GetCapabilities<IAccountCatalogSession>().FirstOrDefault(session =>
+                string.Equals(session.ProviderId, account.ProviderId, StringComparison.OrdinalIgnoreCase));
             if (savedConnection is not string { Length: > 0 } ciphertext || magixSession is null)
             {
                 return null;
@@ -239,7 +239,7 @@ public sealed class InternetSourceRefreshService(
             }
 
             var plan = AccountCatalogBuilder.BuildPlan(status);
-            if (session is not MagixAccountSession magix)
+            if (session is not IAccountCatalogSession { ProviderId: "magix" } magix)
             {
                 return AccountCatalogBuilder.BuildDocuments(plan, folder.ParentId);
             }

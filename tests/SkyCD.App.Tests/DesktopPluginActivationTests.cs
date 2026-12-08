@@ -56,6 +56,31 @@ public sealed class DesktopPluginActivationTests
         }
     }
 
+    [Fact]
+    public void PluginSettingsStoreRetainsExistingSettingsAndScopesWritesToThePlugin()
+    {
+        using var workspace = new TestWorkspace();
+        using var database = new DatabaseManager();
+        database.Connect("default", workspace.Root);
+        var repositories = new RepositoryManager(database);
+        var configuration = new PluginConfigurationStore(repositories.For<PluginConfigurationDocument>());
+        configuration.SaveSettings("test.enabled", new Dictionary<string, string?>
+        {
+            ["encryptedSnapshot"] = "previous",
+            ["otherSetting"] = "keep"
+        });
+        var plugin = new PluginSettingsStore(configuration, "test.enabled");
+        var otherPlugin = new PluginSettingsStore(configuration, "test.disabled");
+
+        Assert.True(plugin.TryGetValue("encryptedSnapshot", out var previous));
+        Assert.Equal("previous", previous);
+        plugin.SetValue("encryptedSnapshot", string.Empty);
+
+        Assert.Equal(string.Empty, configuration.GetSettings("test.enabled")["encryptedSnapshot"]);
+        Assert.Equal("keep", configuration.GetSettings("test.enabled")["otherSetting"]);
+        Assert.False(otherPlugin.TryGetValue("encryptedSnapshot", out _));
+    }
+
     private static DiscoveredPlugin Plugin(string id, SettingsAwareCapability capability) => new()
     {
         Id = id,

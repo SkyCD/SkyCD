@@ -19,7 +19,6 @@ using SkyCD.Presentation.Accounts;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Plugin.Host.Media;
-using SkyCD.Plugin.InternetSource.Magix;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Accounts;
 using SkyCD.SDK.Capabilities.Sources;
@@ -33,7 +32,7 @@ public partial class MainWindow
     private void TrackAddingDialog(AddingProgressDialogViewModel progressVm) => openAddingDialogs.Add(progressVm);
 
     private async Task AddMagixCatalogAsync(MainWindowViewModel vm, AccountFolderPlan plan, string? parentId,
-        string mediaName, MagixAccountSession session)
+        string mediaName, IAccountCatalogSession session)
     {
         var includeMetadata = LoadAppOptions().IncludeMetadata;
         var traversal = BuildScanTraversalOptions(ScanSourceProfile.Network);
@@ -377,7 +376,7 @@ public partial class MainWindow
         }
 
         var needsPassword = dialogVm.IsSourceInternet && !dialogVm.InternetCredentials.UseAnonymous ||
-            dialogVm.SelectedAccount?.Session is MagixAccountSession && dialogVm.IsSourceFromAccount;
+            dialogVm.SelectedAccount?.Session is IAccountCatalogSession { ProviderId: "magix" } && dialogVm.IsSourceFromAccount;
         if (needsPassword)
         {
             var passwordReady = false;
@@ -454,7 +453,7 @@ public partial class MainWindow
 
             try
             {
-                if (account.Session is MagixAccountSession magix)
+                if (account.Session is IAccountCatalogSession { ProviderId: "magix" } magix)
                 {
                     await AddMagixCatalogAsync(vm, account.Plan, targetParentId, dialogVm.MediaName, magix);
                 }
