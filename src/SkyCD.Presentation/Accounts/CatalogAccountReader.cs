@@ -69,7 +69,7 @@ public static class CatalogAccountReader
 
         foreach (var document in documents)
         {
-            if (document.Type != Documents.Enum.CatalogDocumentType.Folder)
+            if (!InternetSourceRefreshSettings.IsAccountConnection(document))
             {
                 continue;
             }

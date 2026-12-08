@@ -145,7 +145,8 @@ public sealed class RemoteCatalogScanner
             return new CatalogScanResult
             {
                 Documents = documents,
-                Statistics = context.Statistics
+                Statistics = context.Statistics,
+                UpdatedRemoteCredentials = scope.GetCredentialsForStorage()
             };
         }
         catch (OperationCanceledException)
@@ -184,7 +185,8 @@ public sealed class RemoteCatalogScanner
         bool isRoot,
         HashSet<string> visited,
         ref int listedRef,
-        string? visitedIdentity = null)
+        string? visitedIdentity = null,
+        IReadOnlyDictionary<string, object?>? properties = null)
     {
         context.ThrowIfCancellationRequested();
         var normalized = scope.NormalizePath(path);
@@ -267,7 +269,8 @@ public sealed class RemoteCatalogScanner
             Name = name,
             FullName = normalized,
             Permission = permission,
-            ModifiedUtc = modifiedUtc
+            ModifiedUtc = modifiedUtc,
+            Properties = properties
         };
 
         foreach (var entry in entries)
@@ -297,7 +300,8 @@ public sealed class RemoteCatalogScanner
                 isRoot: false,
                 visited,
                 ref listedRef,
-                entry.VisitedIdentity);
+                entry.VisitedIdentity,
+                entry.Properties);
 
             if (child is not null)
             {
@@ -319,7 +323,7 @@ public sealed class RemoteCatalogScanner
         var emittedChildren = 0;
         foreach (var file in directory.Files)
         {
-            var properties = new PropertiesCollection();
+            var properties = CopyEntryProperties(file.Properties);
             if (options.PreserveFileTransferPaths)
             {
                 properties[InternetSourceRefreshSettings.FilePathKey] = file.FullName;
@@ -372,7 +376,7 @@ public sealed class RemoteCatalogScanner
                 continue;
             }
 
-            var properties = new PropertiesCollection();
+            var properties = CopyEntryProperties(child.Properties);
             if (options.IncludeExtendedInfo)
             {
                 properties["RealPath"] = child.FullName;
@@ -405,6 +409,9 @@ public sealed class RemoteCatalogScanner
 
         return (total, emittedChildren);
     }
+
+    private static PropertiesCollection CopyEntryProperties(IReadOnlyDictionary<string, object?>? values) =>
+        values is null ? new PropertiesCollection() : new PropertiesCollection(new Dictionary<string, object?>(values));
 
     private static string ResolveRootName(RemoteScanOptions options, RemoteLocation location)
     {
@@ -550,6 +557,8 @@ public sealed class RemoteCatalogScanner
             }
         }
 
+        public RemoteCredentials? GetCredentialsForStorage() => session?.GetCredentialsForStorage();
+
         public void Dispose() => Reset();
 
         private void Reset()
@@ -586,6 +595,7 @@ public sealed class RemoteCatalogScanner
         public string? Permission { get; init; }
 
         public DateTime? ModifiedUtc { get; init; }
+        public IReadOnlyDictionary<string, object?>? Properties { get; init; }
 
         public List<RemoteDirectory> Directories { get; } = [];
 

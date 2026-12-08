@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Accounts;
+using SkyCD.SDK.Capabilities;
 
 namespace SkyCD.Plugin.Runtime.Security;
 
@@ -55,7 +56,7 @@ public static class CatalogPropertyProtection
     }
 
     public static Task<T> RunForAccountAsync<T>(IAccountSession session, Func<Task<T>> action) =>
-        session is IAccountCatalogSession catalogSession && CatalogPassword is { } password
+        session is IHasSecretProperties catalogSession && CatalogPassword is { } password
             ? RunWithPasswordAsync(password, catalogSession.SecretPropertiesNames, action)
             : action();
 

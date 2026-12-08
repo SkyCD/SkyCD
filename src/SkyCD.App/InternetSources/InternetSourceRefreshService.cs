@@ -19,6 +19,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Runtime.Managers;
+using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Accounts;
 using SkyCD.Presentation.Operations;
@@ -159,6 +160,10 @@ public sealed class InternetSourceRefreshService(
                     logger.LogInformation("Refresh of internet source {SourceId} was canceled.", id);
                     break;
                 }
+                catch (RemoteAuthenticationException) when (InternetSourceRefreshSettings.IsAccountConnection(folder))
+                {
+                    error = LocalizationService.Current.Get(UiKeys.InternetSourceSignInRequired);
+                }
                 catch (Exception exception)
                 {
                     logger.LogWarning("Refresh of internet source {SourceId} failed: {Error}.",
@@ -196,32 +201,19 @@ public sealed class InternetSourceRefreshService(
         CatalogDocument folder, CancellationToken cancellationToken)
     {
         var account = CatalogAccountReader.ReadAccountFolders([folder]).Single();
-        if (account.ProviderId == "magix" &&
-            InternetSourceRefreshSettings.TryReadEncryptedConnection(folder.Properties, out var savedConnection))
+        if (account.ProviderId == "magix")
         {
-            var magixSession = pluginManager.GetCapabilities<IAccountCatalogSession>().FirstOrDefault(session =>
-                string.Equals(session.ProviderId, account.ProviderId, StringComparison.OrdinalIgnoreCase));
-            if (savedConnection is not string { Length: > 0 } ciphertext || magixSession is null)
+            if (InternetSourceRefreshSettings.ReadEncryptedConnection(folder.Properties) is not string { Length: > 0 } encrypted ||
+                MagixCatalogMigration.ReadConnection(account.AccountKey, encrypted) is not { } state)
             {
                 return null;
             }
 
-            if (!CatalogPropertyProtection.IsEncrypted(ciphertext))
-            {
-                if (CatalogPropertyProtection.CatalogPassword is null)
-                {
-                    return null;
-                }
-
-                ciphertext = await Task.Run(() => MigrateMagixConnection(account.AccountKey, ciphertext,
-                    magixSession.SecretPropertiesNames.Single()), cancellationToken);
-            }
-
-            var refreshed = await CatalogPropertyProtection.RunForAccountAsync(magixSession,
-                () => magixSession.RefreshFolderAsync(account.AccountKey, ciphertext, cancellationToken));
-            return refreshed is null ? null : MagixCatalogEntries.BuildWithConnection(
-                AccountCatalogBuilder.BuildPlan(refreshed.Status), folder.ParentId, pluginManager, NetworkTraversal(),
-                refreshed.Products, refreshed.EncryptedConnection, magixSession);
+            var address = AccountAddress(account.ProviderId);
+            var credentials = new RemoteCredentials(account.AccountKey, state, anonymous: false);
+            var documents = await ScanRemoteSourceAsync(folder, folder.Id, address, credentials, cancellationToken);
+            MagixCatalogMigration.MatchLegacyEntries(folder, documents);
+            return documents;
         }
 
         foreach (var session in pluginManager.GetCapabilities<IAccountSession>())
@@ -253,14 +245,7 @@ public sealed class InternetSourceRefreshService(
                 return null;
             }
 
-            var plan = AccountCatalogBuilder.BuildPlan(status);
-            if (session is not IAccountCatalogSession { ProviderId: "magix" } magix)
-            {
-                return AccountCatalogBuilder.BuildDocuments(plan, folder.ParentId);
-            }
-
-            return await MagixCatalogEntries.BuildAsync(plan, folder.ParentId, magix, pluginManager, NetworkTraversal(),
-                cancellationToken);
+            return AccountCatalogBuilder.BuildDocuments(AccountCatalogBuilder.BuildPlan(status), folder.ParentId);
         }
 
         return null;
@@ -268,20 +253,6 @@ public sealed class InternetSourceRefreshService(
         bool MatchesAccount(AccountSessionStatus status) => status.IsConnected &&
             string.Equals(status.ProviderId, account.ProviderId, StringComparison.OrdinalIgnoreCase) &&
             string.Equals(status.AccountId, account.AccountKey, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static string MigrateMagixConnection(string accountId, string ciphertext, string propertyName)
-    {
-        var plaintext = OAuthDataProtectorFactory.Create().Unprotect(Convert.FromBase64String(ciphertext),
-            Encoding.UTF8.GetBytes($"SkyCD.Magix.Folder:{accountId}"));
-        try
-        {
-            return CatalogPropertyProtection.Protect(propertyName, Encoding.UTF8.GetString(plaintext));
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(plaintext);
-        }
     }
 
     internal static async Task CopyInternetSourceFileAsync(
@@ -335,9 +306,16 @@ public sealed class InternetSourceRefreshService(
             return null;
         }
 
-        var traversal = NetworkTraversal();
-        var options = new RemoteScanOptions(address, credentials.Username, credentials.Password, anonymous,
-            folder.Name, folder.ParentId, folder.Properties.ContainsKey("URL"), traversal,
+        return await ScanRemoteSourceAsync(folder, owner, address, credentials, cancellationToken);
+    }
+
+    internal static string AccountAddress(string scheme) => new UriBuilder(scheme, "account").Uri.AbsoluteUri;
+
+    private async Task<IReadOnlyList<CatalogDocument>> ScanRemoteSourceAsync(CatalogDocument folder, string owner,
+        string address, RemoteCredentials credentials, CancellationToken cancellationToken)
+    {
+        var options = new RemoteScanOptions(address, credentials.Username, credentials.Password, credentials.Anonymous,
+            folder.Name, folder.ParentId, folder.Properties.ContainsKey("URL"), NetworkTraversal(),
             credentials.AuthMethod, credentials.KeyFilePath, credentials.KeyFilePassphrase, credentials.Domain)
         {
             PreserveFileTransferPaths = true,
@@ -349,13 +327,19 @@ public sealed class InternetSourceRefreshService(
             throw new InvalidOperationException(LocalizationService.Current.Get(UiKeys.InternetSourceRefreshFailed));
         }
 
-        foreach (var document in result.Documents)
+        var documents = result.Documents;
+        SetSourceOwnership(documents, owner, address, credentials.Anonymous);
+        if (result.UpdatedRemoteCredentials is { } updated)
         {
-            document.Properties[InternetSourceRefreshSettings.OwnerKey] = owner;
-            document.Properties[InternetSourceRefreshSettings.EntryNameKey] = document.Name;
+            if (CatalogPropertyProtection.CatalogPassword is null)
+            {
+                throw new CatalogProtectionPasswordRequiredException();
+            }
+
+            await SaveRemoteCredentialsAsync(documents[0], owner, address, updated, cancellationToken);
         }
 
-        return result.Documents;
+        return documents;
     }
 
     private ScanTraversalOptions NetworkTraversal()
@@ -367,24 +351,43 @@ public sealed class InternetSourceRefreshService(
     }
 
     internal static async Task SaveConnectionAsync(IReadOnlyList<CatalogDocument> documents,
-        RemoteScanOptions options, CancellationToken cancellationToken)
+        RemoteScanOptions options, CancellationToken cancellationToken, RemoteCredentials? updatedCredentials = null,
+        string? existingOwner = null)
     {
+        if (updatedCredentials is not null && CatalogPropertyProtection.CatalogPassword is null)
+        {
+            throw new CatalogProtectionPasswordRequiredException();
+        }
+
         var root = documents[0];
         var location = RemoteLocationParser.Parse(options.Address);
         var tls = location.TlsMode.ToString().ToLowerInvariant();
         var address = location.Scheme is "ftp" or "ftps" ? $"{location.PublicUrl}?tls={tls}" : location.PublicUrl;
+        var owner = existingOwner ?? root.Id;
+        var credentials = updatedCredentials ?? new RemoteCredentials(options.Username, options.Password, options.Anonymous,
+            options.AuthMethod, options.KeyFilePath, options.KeyFilePassphrase, options.Domain);
+        SetSourceOwnership(documents, owner, address, credentials.Anonymous);
+        await SaveRemoteCredentialsAsync(root, owner, address, credentials, cancellationToken);
+    }
+
+    private static void SetSourceOwnership(IReadOnlyList<CatalogDocument> documents,
+        string owner, string address, bool anonymous)
+    {
+        var root = documents[0];
         root.Properties[InternetSourceRefreshSettings.AddressKey] = address;
-        root.Properties[InternetSourceRefreshSettings.AnonymousKey] = options.Anonymous;
+        root.Properties[InternetSourceRefreshSettings.AnonymousKey] = anonymous;
         foreach (var document in documents)
         {
-            document.Properties[InternetSourceRefreshSettings.OwnerKey] = root.Id;
+            document.Properties[InternetSourceRefreshSettings.OwnerKey] = owner;
             document.Properties[InternetSourceRefreshSettings.EntryNameKey] = document.Name;
         }
+    }
 
-        var purpose = InternetSourceCredentialsPurpose(root.Id, address);
-        var credentials = new RemoteCredentials(options.Username, options.Password, false, options.AuthMethod,
-            options.KeyFilePath, options.KeyFilePassphrase, options.Domain);
-        if (!options.Anonymous &&
+    private static async Task SaveRemoteCredentialsAsync(CatalogDocument root, string owner, string address,
+        RemoteCredentials credentials, CancellationToken cancellationToken)
+    {
+        var purpose = InternetSourceCredentialsPurpose(owner, address);
+        if (!credentials.Anonymous &&
             (CatalogPropertyProtection.CatalogPassword ?? CatalogPropertyProtection.DefaultPassword) is not null)
         {
             root.Properties[InternetSourceRefreshSettings.EncryptedConnectionKey] = await Task.Run(() =>
@@ -396,7 +399,7 @@ public sealed class InternetSourceRefreshService(
         var plaintext = JsonSerializer.SerializeToUtf8Bytes(credentials);
         try
         {
-            var encrypted = options.Anonymous
+            var encrypted = credentials.Anonymous
                 ? SHA256.HashData(purpose)
                 : await Task.Run(() => OAuthDataProtectorFactory.Create().Protect(plaintext, purpose), cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();

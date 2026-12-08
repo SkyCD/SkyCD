@@ -44,7 +44,10 @@ public static class InternetSourceRefreshSettings
     }
 
     public static bool IsAccount(CatalogDocument document) =>
-        document.Type == CatalogDocumentType.Folder &&
+        document.Type == CatalogDocumentType.Folder && IsAccountConnection(document);
+
+    internal static bool IsAccountConnection(CatalogDocument document) =>
+        document.Type is CatalogDocumentType.Folder or CatalogDocumentType.NetworkFolder &&
         document.Properties.TryGetValue(CatalogAccountReader.ProviderKey, out var provider) &&
         provider is string { Length: > 0 } &&
         document.Properties.TryGetValue(CatalogAccountReader.KeyKey, out var account) &&
@@ -64,7 +67,7 @@ public static class InternetSourceRefreshSettings
     }
 
     public static bool IsEnabled(CatalogDocument document) =>
-        ReadBoolean(document, EnabledKey) ?? IsAccount(document);
+        ReadBoolean(document, EnabledKey) ?? IsAccountConnection(document);
 
     public static bool IsAnonymous(CatalogDocument document) =>
         ReadBoolean(document, AnonymousKey) ?? false;
@@ -90,7 +93,7 @@ public static class InternetSourceRefreshSettings
         }
 
         document.Properties.TryGetValue(LastAttemptKey, out var attempt);
-        if (attempt is null && IsAccount(document))
+        if (attempt is null && IsAccountConnection(document))
         {
             document.Properties.TryGetValue(CatalogAccountReader.LastSyncKey, out attempt);
         }

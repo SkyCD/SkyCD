@@ -96,16 +96,15 @@ Set or unlock the catalog password when prompted, then complete sign-in in the i
 MAGIX browser window opened by the plugin.
 The browser closes when SkyCD has read the registered product names.
 
-The MAGIX source uses the existing Internet source refresh settings. After
-sign-in, SkyCD fetches My Products over HTTPS using the MAGIX cookies. SkyCD
-encrypts the session and product snapshot before saving them in SkyCD's
-internal database. Imported folders keep a separate encrypted refresh
-connection in a hidden catalog property, so refresh can use that folder's
-account. The catalog
-stores MAGIX installer links and serial numbers as installer properties.
-Manuals and other downloads have separate file entries. If the
-session expires, SkyCD keeps the last successful catalog contents and reports
-that sign-in is required. Reconnect to the same MAGIX account to resume
-refresh. A different account receives a separate source identity.
+MAGIX uses the same remote scanner and Internet source refresh settings as FTP.
+SkyCD saves the interactive session in protected plugin storage. Each imported
+folder keeps its own refresh connection, encrypted with the catalog password.
+Refresh updates that connection when MAGIX renews the session.
+
+Installer entries retain their links and serial numbers. Manuals and other
+downloads are separate files. If the session expires, SkyCD keeps the last
+successful catalog contents and reports that sign-in is required. Reconnect
+to the same MAGIX account to resume refresh. A different account receives a
+separate source identity.
 
 The CLI file import providers continue to sync against local records.

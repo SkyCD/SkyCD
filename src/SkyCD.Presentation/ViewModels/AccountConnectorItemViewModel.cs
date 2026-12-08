@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.SDK.Capabilities.Accounts;
+using SkyCD.SDK.Capabilities;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.UI.Localization;
 
@@ -131,7 +132,7 @@ public partial class AccountConnectorItemViewModel : ObservableObject
         {
             await RunAsync(async token =>
             {
-                if (session is IAccountCatalogSession && PrepareCatalogSignInAsync is { } prepare && !await prepare())
+                if (session is IHasSecretProperties && PrepareCatalogSignInAsync is { } prepare && !await prepare())
                 {
                     return false;
                 }

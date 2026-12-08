@@ -39,7 +39,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         this.driveProvider = driveProvider ?? new SystemMediaDriveProvider();
         this.accountSessions = accountSessions ?? [];
         InternetProviders = internetProviders ?? RemoteCatalogProviderRegistry.Default;
-        InternetProtocols = InternetProviders.Schemes.ToArray();
+        InternetProtocols = InternetProviders.ManualSchemes;
         ProtocolSources = InternetProtocols.Select(protocol => new AddToListInternetSource(
             protocol, protocol, SourceIcon: ReadIcon(() => InternetProviders.Get(protocol).Icon))).ToArray();
         InternetSources = ProtocolSources;

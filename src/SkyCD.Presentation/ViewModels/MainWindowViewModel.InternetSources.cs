@@ -48,7 +48,7 @@ public partial class MainWindowViewModel
 
     public void DisconnectInternetSourceAccount(string id)
     {
-        if (GetInternetSource(id) is not { } folder || !InternetSourceRefreshSettings.IsAccount(folder))
+        if (GetInternetSource(id) is not { } folder || !InternetSourceRefreshSettings.IsAccountConnection(folder))
         {
             return;
         }
@@ -239,7 +239,10 @@ public partial class MainWindowViewModel
             var retained = new HashSet<string>(StringComparer.Ordinal);
             foreach (var item in incomingByParent[incomingParent])
             {
+                var path = item.Properties.GetValueOrDefault(InternetSourceRefreshSettings.FilePathKey);
                 var match = existing[SourceKey(item)].OrderByDescending(candidate => candidate.Id == item.Id)
+                    .ThenByDescending(candidate => path is not null &&
+                        Equals(candidate.Properties.GetValueOrDefault(InternetSourceRefreshSettings.FilePathKey), path))
                     .FirstOrDefault(candidate => candidate.Type == item.Type && !retained.Contains(candidate.Id));
                 var childId = match?.Id ?? (existingIds.Add(item.Id) ? item.Id : Guid.NewGuid().ToString("N"));
                 retained.Add(childId);
@@ -276,7 +279,8 @@ public partial class MainWindowViewModel
         InternetSourceRefreshSettings.NormalizeEncryptedConnection(properties);
 
         var name = previous?.Name ?? incoming.Name;
-        if (previous is not null && Equals(incoming.Properties.GetValueOrDefault(CatalogAccountReader.ProviderKey), "magix"))
+        if (previous is not null && (Equals(incoming.Properties.GetValueOrDefault(CatalogAccountReader.ProviderKey), "magix") ||
+            Equals(previous.Properties.GetValueOrDefault(CatalogAccountReader.ProviderKey), "magix")))
         {
             if (previous.Name == "MAGIX — MAGIX Service Center" ||
                 string.Equals(previous.Name + ".exe", incoming.Name, StringComparison.Ordinal))
