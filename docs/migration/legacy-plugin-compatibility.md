@@ -14,5 +14,5 @@
 
 ## Known Compatibility Limits
 - `.scd` output normalizes size formatting (`KB/MB/GB`) and skips comment/empty lines.
-- `.ascd` importer accepts original 1.0 SQL-style rows and JSON rows from v3 builds.
+- `.ascd` importer accepts original 1.0 SQL-style rows and 2.0 JSON rows.
 - `.ascd` payload is parsed as data only; no SQL execution, additional SQL statements, or script batches are supported.

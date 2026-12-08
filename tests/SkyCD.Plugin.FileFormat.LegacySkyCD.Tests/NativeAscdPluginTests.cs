@@ -326,6 +326,37 @@ public class NativeAscdPluginTests
     }
 
     [Fact]
+    public async Task Version2_RoundTripsEveryJsonPropertyType()
+    {
+        using var input = JsonDocument.Parse("""
+            [{"id":"json","name":"JSON","properties":{
+                "text":"value","number":1.00000000000000000000000000001,"large":1e500,
+                "boolean":true,"null":null,"array":[1,false,null],
+                "object":{"Key":1,"key":2},"control\u0001":42
+            }}]
+            """);
+        var row = await RoundTripSingleRowAsync(input.RootElement);
+        var properties = Assert.IsType<Dictionary<string, JsonElement>>(row["properties"]);
+        foreach (var member in input.RootElement[0].GetProperty("properties").EnumerateObject())
+        {
+            Assert.True(JsonElement.DeepEquals(member.Value, properties[member.Name]), member.Name);
+        }
+    }
+
+    [Theory]
+    [InlineData("""{"name":"Empty key","properties":{"":true}}""")]
+    [InlineData("""{"name":"Duplicate key","properties":{"test":1,"test":2}}""")]
+    [InlineData("""{"name":"XML","properties":"<properties />"}""")]
+    public async Task Version2_RejectsInvalidPropertyObjects(string record)
+    {
+        await using var source = new MemoryStream(CompressText($"# format: skycd-nf 2.0\n{record}"));
+        var result = await LegacyAscdReaderFixture.CreateReader().ReadAsync(
+            new FileFormatReadRequest { FormatId = "legacy-ascd", Source = source });
+
+        Assert.False(result.Success);
+    }
+
+    [Fact]
     public async Task ReadAsync_AcceptsOriginalUnquotedParentAndSize()
     {
         const string text = """

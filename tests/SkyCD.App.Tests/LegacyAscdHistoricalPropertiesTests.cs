@@ -405,9 +405,7 @@ public sealed class LegacyAscdHistoricalPropertiesTests
     [InlineData("""{"same":1,"same":2}""", "duplicate key 'same'")]
     [InlineData("""{"nested":{"same":1,"same":2}}""", "duplicate key 'same'")]
     [InlineData("""{"":42}""", "cannot be represented without data loss")]
-    [InlineData("""{"bad\u0001":99}""", "cannot be represented without data loss")]
-    [InlineData("""{"amount":1.00000000000000000000000000001}""", "cannot be represented without data loss")]
-    [InlineData("""{"I":1,"i":2}""", "cannot be represented without data loss")]
+    [InlineData("""{"nested":{"":42}}""", "cannot be represented without data loss")]
     public async Task DirectJsonWriterRejectsInvalidPropertiesBeforeWriting(string properties, string message)
     {
         using var source = JsonDocument.Parse(
@@ -465,7 +463,7 @@ public sealed class LegacyAscdHistoricalPropertiesTests
     }
 
     [Fact]
-    public async Task DirectJsonWriterPassesLegacyXmlPropertyTextThroughUnchanged()
+    public async Task DirectJsonWriterConvertsLegacyXmlPropertiesToJson()
     {
         const string xml = """<properties><property name="old" value="&lt;text&gt;" /></properties>""";
         var source = JsonSerializer.SerializeToElement(new[] { new { id = "direct", name = "Direct input", Properties = xml } });
@@ -487,7 +485,8 @@ public sealed class LegacyAscdHistoricalPropertiesTests
         });
         Assert.True(read.Success, read.Error);
         var row = Assert.Single(Assert.IsType<List<Dictionary<string, object?>>>(read.Payload));
-        Assert.Equal(xml, row["properties"]);
+        var properties = Assert.IsType<Dictionary<string, JsonElement>>(row["properties"]);
+        Assert.Equal("<text>", properties["old"].GetString());
     }
 
     [Theory]

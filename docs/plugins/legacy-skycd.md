@@ -63,18 +63,15 @@ is added. Reading and writing share the text format's parser and formatter, so a
 The separate `SkyCD.Plugin.FileFormat.NativeSkyCD` plugin provides `legacy-ascd`.
 Original catalogs use deflate-compressed text with the `# format: skycd-nf 1.0` header
 and SQL-style `INSERT INTO list (...) VALUES (...)` rows. The reader parses those rows as
-data. It also reads JSON rows and catalog metadata written under the 1.0 header by early v3 builds.
+data.
 Legacy type names are normalized when read and retained through the `legacyType` field.
 
 Every save writes `# format: skycd-nf 2.0`, optional catalog metadata and one JSON
-document per entry. Entry properties keep their existing XML form.
-New property values with a `skycd-json-v1` encoding marker are decoded as JSON instead of plain
-text, preserving booleans, numbers, arrays, nested objects and null. Whole JSON numbers read as
-signed or unsigned 64-bit integers when they fit. Other JSON numbers are stored as finite doubles
-only when the round-trip text retains their value. Couchbase does not store CLR decimals.
-Nested object keys are case-sensitive and use ordinal comparison regardless of locale. Earlier
-readers still see the XML attribute text, and unmarked values in historical files stay as text. Before saving or splitting, SkyCD warns about entry properties outside this value set,
-including malformed Unicode, colliding object keys and multidimensional arrays.
+document per entry. Version 2.0 stores entry properties as a JSON object with non-empty string keys.
+Values can be strings, numbers, booleans, null, arrays or objects. The reader also decodes property
+XML in version 1.0 catalogs. The desktop database supports signed and unsigned 64-bit integers
+and finite doubles. SkyCD reports data loss when saving desktop property values that the app
+cannot round-trip in their original form.
 
 Entry status names are stored in the internal JSON field `skycd.status_name`. On open, SkyCD
 resolves the name case-insensitively against the app’s status definitions. Unmatched names are

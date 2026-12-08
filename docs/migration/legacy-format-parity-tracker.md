@@ -16,7 +16,7 @@ This tracker records migration parity status for legacy file formats and related
 |---|---|---|---|---|---|
 | `.scd` | `SkyCD.Plugin.FileFormat.LegacySkyCD` | Text + VB6 binary | Text + VB6 binary | `gamez.scd`, owned binary/text trees, malformed binaries, independent binary decoder | Save As offers distinct text and binary choices; directories and sizes are retained |
 | `.cscd` | `SkyCD.Plugin.FileFormat.LegacySkyCD` | Yes | Yes | synthetic compressed round-trip | Shares the `.scd` line grammar and size parsing with a deflate wrapper |
-| `.ascd` | `SkyCD.Plugin.FileFormat.NativeSkyCD` | 1.0 and 2.0 | 2.0 | `My Documents.ascd`, `ftpz.ascd`, round-trip | Reads original SQL-style rows and early v3 JSON rows |
+| `.ascd` | `SkyCD.Plugin.FileFormat.NativeSkyCD` | 1.0 and 2.0 | 2.0 | `My Documents.ascd`, `ftpz.ascd`, round-trip | Reads original SQL-style rows |
 
 ## Host Integration Status
 - Legacy file format handling is routed through `IFileFormatPluginCapability` in plugin host.
