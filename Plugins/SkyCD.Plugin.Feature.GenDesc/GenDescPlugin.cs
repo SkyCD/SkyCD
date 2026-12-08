@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Plugin.Feature.Translation.Provisioning;
+using SkyCD.Plugin.Feature.Translation.Contracts;
 using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.Plugin.Feature.GenDesc.Localization;
 using SkyCD.Plugin.Feature.GenDesc.Models;
@@ -12,6 +12,7 @@ using SkyCD.Plugin.Feature.GenDesc.Rendering;
 using SkyCD.Plugin.Feature.GenDesc.ViewModels;
 using SkyCD.Plugin.Feature.GenDesc.Views;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Capabilities.Provisioning;
 using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Localization;
@@ -26,7 +27,7 @@ namespace SkyCD.Plugin.Feature.GenDesc;
 /// </summary>
 public sealed class GenDescPlugin(IHostDialogService dialogService, ITranslationProvider? translations = null) :
     IMenuPluginCapability, IDescriptionEntryFactsConsumer,
-    ILocalizationPluginCapability, ITranslationConsumer, ITranslationRegistryConsumer
+    ILocalizationPluginCapability, IRequiredPluginConsumer, ITranslationRegistryConsumer
 {
     private readonly ITranslationProvider text = translations ?? new ScopedTranslationProvider(GenDescKeys.Text);
 
@@ -43,7 +44,12 @@ public sealed class GenDescPlugin(IHostDialogService dialogService, ITranslation
 
     private ITranslator? translator;
 
-    public void InitializeTranslation(ITranslator value) => translator = value;
+    internal const string TranslationProviderId = "skycd.translation";
+
+    string IRequiredPluginConsumer.ProviderId => TranslationProviderId;
+
+    void IRequiredPluginConsumer.InitializeRequiredPlugin(IPluginServiceContainer? provider) =>
+        translator = provider?.GetService<ITranslator>();
 
     /// <summary>Overrides the user template directory in tests; production uses the shared default.</summary>
     internal string? TemplateDirectory { get; set; }

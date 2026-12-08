@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.Connectivity;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.InternetSource.WebDav;
@@ -22,23 +23,30 @@ namespace SkyCD.App.Tests;
 
 public sealed class RemoteCatalogProviderTests
 {
-    [Theory]
-    [InlineData(typeof(WebDavInternetSource), "SkyCD.Plugin.InternetSource.WebDav", "webdav", "webdavs")]
-    public void DiscoverySuppliesTheRequiredConstructorServices(
-        Type sourceType, string pluginId, params string[] schemes)
+    [Fact]
+    public void InstalledWebDavProviderIsDiscoveredFromItsPluginFolder()
     {
+        using var workspace = new TestWorkspace();
+        var pluginPath = workspace.CreateDirectory("WebDav");
+        var assemblyFactory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance);
+        Assert.Empty(assemblyFactory.BuildFromPaths([pluginPath]));
+
+        var fixtureAssembly = typeof(WebDavInternetSource).Assembly;
+        File.Copy(fixtureAssembly.Location, Path.Combine(pluginPath, Path.GetFileName(fixtureAssembly.Location)));
+        var installedAssembly = Assert.Single(assemblyFactory.BuildFromPaths([pluginPath]));
+
         var requestedStorage = new List<string>();
         var factory = new DiscoveredPluginFactory(resolveSettingsStorage: id =>
         {
             requestedStorage.Add(id);
             return new InMemoryPluginSettingsStorage();
         });
-        var plugin = factory.BuildFromAssembly(sourceType.Assembly);
+        var plugin = factory.BuildFromAssembly(installedAssembly);
         var provider = Assert.Single(plugin.Capabilities.OfType<IRemoteCatalogConnectorProvider>());
 
-        Assert.Equal(pluginId, plugin.Id);
+        Assert.Equal("SkyCD.Plugin.InternetSource.WebDav", plugin.Id);
         Assert.Empty(requestedStorage);
-        Assert.Equal(schemes, provider.Connectors.Select(connector => connector.Scheme));
+        Assert.Equal(["webdav", "webdavs"], provider.Connectors.Select(connector => connector.Scheme));
         Assert.Throws<PluginIconResolutionException>(() => provider.Connectors[0].Icon);
     }
 

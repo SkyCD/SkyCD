@@ -43,6 +43,15 @@
         "resolved": "0.2.0",
         "contentHash": "Li+3w5IKjYFbmQjKTJQhoJokHn72Rz0d34it0JydUZfbxA4flk29b972CyNEOd/46K04SL/R5xxpFF8FtHFzOg=="
       },
+      "SkyCD.Plugin.InternetSource.WebDav": {
+        "type": "Direct",
+        "requested": "[0.1.1, 0.1.1]",
+        "resolved": "0.1.1",
+        "contentHash": "nEhjkR+0BlorTWwFmwVjCgpGJSLBGWMcQswJDHS5vJR8CrANalK2SC6BxsjzGOgRAZnzpyVKrosF/8Sos2c6IQ==",
+        "dependencies": {
+          "WebDav.Client": "2.9.0"
+        }
+      },
       "SkyCD.SDK": {
         "type": "Direct",
         "requested": "[3.0.0-alpha.34, 3.0.0-alpha.34]",
@@ -1296,19 +1305,6 @@
           "IconifyBundle.Twemoji": "0.3.1"
         }
       },
-      "SkyCD.Plugin.Feature.Translation": {
-        "type": "Transitive",
-        "resolved": "0.3.0",
-        "contentHash": "L1189Npftl0llvAVfD6OB7smJf3wMpUxmMRI9EQ5jkXHul74t+uMEG9sWfkkxnDIFeK/hIUltJ63fN/OEOofYw=="
-      },
-      "SkyCD.Plugin.InternetSource.WebDav": {
-        "type": "Transitive",
-        "resolved": "0.1.1",
-        "contentHash": "nEhjkR+0BlorTWwFmwVjCgpGJSLBGWMcQswJDHS5vJR8CrANalK2SC6BxsjzGOgRAZnzpyVKrosF/8Sos2c6IQ==",
-        "dependencies": {
-          "WebDav.Client": "2.9.0"
-        }
-      },
       "SkyCD.Resource.Icons.LlmBackends": {
         "type": "Transitive",
         "resolved": "0.2.0",
@@ -1685,7 +1681,6 @@
           "SkyCD.Plugin.Feature.Locations": "[1.0.0, )",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.Plugin.InternetSource.Magix": "[1.0.0, )",
-          "SkyCD.Plugin.InternetSource.WebDav": "[0.1.1, 0.1.1]",
           "SkyCD.Presentation": "[1.0.0, )",
           "SkyCD.Resource.Icons.LlmBackends": "[0.2.0, )",
           "SkyCD.UI": "[1.0.0, )"
@@ -1836,7 +1831,6 @@
           "SkyCD.Couchbase": "[1.0.0, )",
           "SkyCD.Documents": "[1.0.0, )",
           "SkyCD.Logging": "[1.0.0, )",
-          "SkyCD.Plugin.Feature.Translation": "[0.3.0, 0.3.0]",
           "SkyCD.Plugin.Feature.Translation.Contracts": "[0.2.0, 0.2.0]",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.34, 3.0.0-alpha.34]",

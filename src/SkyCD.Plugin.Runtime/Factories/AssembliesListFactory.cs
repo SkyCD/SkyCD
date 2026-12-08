@@ -94,8 +94,8 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
             var alreadyLoaded = AssemblyLoadContext.Default.Assemblies.FirstOrDefault(assembly =>
                 string.Equals(assembly.GetName().Name, assemblyName, StringComparison.OrdinalIgnoreCase) &&
                 assembly.ManifestModule.ModuleVersionId == moduleVersionId);
-            // The host carries GenDesc's compile-time dependency, but an installed version can
-            // differ. Bind GenDesc in its plugin context so it sees the installed provider.
+            // Load Translation independently. Older GenDesc binaries reference its implementation
+            // assembly and need their plugin context to bind to the installed provider.
             if (alreadyLoaded is not null && !string.Equals(
                     assemblyName, "SkyCD.Plugin.Feature.GenDesc", StringComparison.OrdinalIgnoreCase) &&
                 !IsTranslationAssembly(assemblyName))

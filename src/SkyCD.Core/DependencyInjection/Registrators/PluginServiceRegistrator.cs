@@ -38,8 +38,6 @@ using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Capabilities.Provisioning;
 using SkyCD.SDK.Services;
 using SkyCD.SDK.Capabilities.Ui;
-using SkyCD.Plugin.Feature.Translation.Provisioning;
-using LegacyTranslator = SkyCD.Plugin.Feature.Translation.Contracts.ITranslator;
 
 namespace SkyCD.Core.DependencyInjection.Registrators;
 
@@ -152,12 +150,6 @@ public sealed class PluginServiceRegistrator
         {
             var container = new Container();
             plugin.RegisterPluginServices(container);
-            if (string.Equals(plugin.Id, ITranslator.ProviderId, StringComparison.OrdinalIgnoreCase) &&
-                container.Resolve<ITranslator>(IfUnresolved.ReturnDefault) is null &&
-                container.Resolve<LegacyTranslator>(IfUnresolved.ReturnDefault) is { } legacyTranslator)
-            {
-                container.RegisterInstance<ITranslator>(new LegacyTranslationAdapter(legacyTranslator));
-            }
             containers[plugin.Id] = container;
         }
 

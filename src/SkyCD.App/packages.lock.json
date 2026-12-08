@@ -169,15 +169,6 @@
           "IconifyBundle.Twemoji": "0.3.1"
         }
       },
-      "SkyCD.Plugin.InternetSource.WebDav": {
-        "type": "Direct",
-        "requested": "[0.1.1, 0.1.1]",
-        "resolved": "0.1.1",
-        "contentHash": "nEhjkR+0BlorTWwFmwVjCgpGJSLBGWMcQswJDHS5vJR8CrANalK2SC6BxsjzGOgRAZnzpyVKrosF/8Sos2c6IQ==",
-        "dependencies": {
-          "WebDav.Client": "2.9.0"
-        }
-      },
       "SkyCD.Resource.Icons.LlmBackends": {
         "type": "Direct",
         "requested": "[0.2.0, )",
@@ -1197,11 +1188,6 @@
         "resolved": "3.119.4",
         "contentHash": "XOpbx/4CReO2wYsq2s6rbvdauc6dntG4Zv499sHGTJ87bwZaFXszFkwql3+FIZMc8kUPeaj3Mx2ezIJmo8a1Kg=="
       },
-      "SkyCD.Plugin.Feature.Translation": {
-        "type": "Transitive",
-        "resolved": "0.3.0",
-        "contentHash": "L1189Npftl0llvAVfD6OB7smJf3wMpUxmMRI9EQ5jkXHul74t+uMEG9sWfkkxnDIFeK/hIUltJ63fN/OEOofYw=="
-      },
       "SkyCD.Plugin.Feature.Translation.Contracts": {
         "type": "Transitive",
         "resolved": "0.2.0",
@@ -1467,11 +1453,6 @@
         "resolved": "6.3.2",
         "contentHash": "t0EynAcq1IhhLmFIkVeiIHt1Rj2XVH2qGcPaHi2VrRVLYEcMRZQmJ9BcYN3h6GhYN+TSHANRzMLgFIk4AHji1A=="
       },
-      "WebDav.Client": {
-        "type": "Transitive",
-        "resolved": "2.9.0",
-        "contentHash": "GLhd1tQAJeuVO1sj3Wm/dkg0GEVWxk+XGl6rdegMSMHenZuOaWQw4PifWDsjNEC1dtV1/C8JJfK0qfdkM+VIgA=="
-      },
       "YamlDotNet": {
         "type": "Transitive",
         "resolved": "18.1.0",
@@ -1620,7 +1601,6 @@
           "SkyCD.Couchbase": "[1.0.0, )",
           "SkyCD.Documents": "[1.0.0, )",
           "SkyCD.Logging": "[1.0.0, )",
-          "SkyCD.Plugin.Feature.Translation": "[0.3.0, 0.3.0]",
           "SkyCD.Plugin.Feature.Translation.Contracts": "[0.2.0, 0.2.0]",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.34, 3.0.0-alpha.34]",

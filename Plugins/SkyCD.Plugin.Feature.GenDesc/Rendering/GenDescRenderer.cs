@@ -5,7 +5,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Formatting;
-using SkyCD.Plugin.Feature.Translation.Provisioning;
+using SkyCD.Plugin.Feature.Translation.Contracts;
 using SkyCD.Plugin.OnlineMetadata.Models;
 using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.Plugin.Feature.GenDesc.Models;

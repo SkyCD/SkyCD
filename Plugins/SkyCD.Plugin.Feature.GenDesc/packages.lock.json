@@ -55,11 +55,11 @@
         "resolved": "7.6.0",
         "contentHash": "Ka3LakuFhLhhZ3JcGr4srWpDnYu6FIQnyR7jsKR6YeZnHqnq6jicrXcMa2jDFbK9X/kwkvsrx1wgMC7nJPhpUQ=="
       },
-      "SkyCD.Plugin.Feature.Translation": {
+      "SkyCD.Plugin.Feature.Translation.Contracts": {
         "type": "Direct",
-        "requested": "[0.3.0, 0.3.0]",
-        "resolved": "0.3.0",
-        "contentHash": "L1189Npftl0llvAVfD6OB7smJf3wMpUxmMRI9EQ5jkXHul74t+uMEG9sWfkkxnDIFeK/hIUltJ63fN/OEOofYw=="
+        "requested": "[0.2.0, 0.2.0]",
+        "resolved": "0.2.0",
+        "contentHash": "Li+3w5IKjYFbmQjKTJQhoJokHn72Rz0d34it0JydUZfbxA4flk29b972CyNEOd/46K04SL/R5xxpFF8FtHFzOg=="
       },
       "SkyCD.SDK": {
         "type": "Direct",

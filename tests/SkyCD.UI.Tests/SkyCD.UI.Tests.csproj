@@ -10,6 +10,7 @@
         <AssemblyVersion>3.0.0.0</AssemblyVersion>
     </PropertyGroup>
     <ItemGroup>
+        <PackageReference Include="SkyCD.Plugin.InternetSource.WebDav" Version="[0.1.1]" />
         <PackageReference Include="Avalonia.Headless.XUnit" Version="12.1.6"/>
         <PackageReference Include="Avalonia.Themes.Simple" Version="12.1.6"/>
         <PackageReference Include="coverlet.collector" Version="10.1.0"/>

@@ -17,18 +17,17 @@ using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Cli;
 using SkyCD.TestSupport;
-using SkyCD.Plugin.Feature.Translation.Provisioning;
+using SkyCD.Plugin.Feature.Translation.Contracts;
+using SkyCD.SDK.Capabilities.Provisioning;
+using InstalledTranslator = SkyCD.Plugin.Feature.Translation.Provisioning.ITranslator;
 using Xunit;
-using LegacyTranslator = SkyCD.Plugin.Feature.Translation.Contracts.ITranslator;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Tests;
 
 public sealed class TranslationIntegrationTests
 {
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task HostSuppliesTranslationToAnIndependentPluginThroughTheContractHook(bool legacyProvider)
+    [Fact]
+    public async Task HostSuppliesTranslationToAnIndependentPluginThroughTheContractHook()
     {
         using var workspace = new TestWorkspace();
         using var database = new DatabaseManager();
@@ -36,13 +35,13 @@ public sealed class TranslationIntegrationTests
         var manager = new PluginManager(NullLogger<PluginManager>.Instance,
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
             new RepositoryManager(database).For<PluginDocument>());
-        IPluginCapability provider = legacyProvider ? new LegacyFixtureTranslator() : new FixtureTranslator();
+        var provider = new FixtureTranslator();
         var consumer = new TranslationConsumer();
         var hookOnly = new TranslationConsumer();
         var discovery = new PluginDiscovery(
         [
-            Plugin(ITranslator.ProviderId, provider),
-            Plugin("test.translation-consumer", consumer, [ITranslator.ProviderId]),
+            Plugin(GenDescPlugin.TranslationProviderId, provider),
+            Plugin("test.translation-consumer", consumer, [GenDescPlugin.TranslationProviderId]),
             Plugin("test.hook-only-consumer", hookOnly)
         ], []);
 
@@ -106,7 +105,7 @@ public sealed class TranslationIntegrationTests
             packagedGenerator,
             new DiscoveredPlugin
             {
-                Id = ITranslator.ProviderId,
+                Id = GenDescPlugin.TranslationProviderId,
                 Name = "Fixture translator",
                 Version = new Version(1, 0),
                 MinHostVersion = new Version(3, 0),
@@ -115,13 +114,13 @@ public sealed class TranslationIntegrationTests
             }
         ], []);
         manager.ApplyDiscovery(discovery);
-        manager.SavePluginEnabledStates([(ITranslator.ProviderId, false)]);
+        manager.SavePluginEnabledStates([(GenDescPlugin.TranslationProviderId, false)]);
         manager.ApplyDiscovery(discovery);
         Assert.DoesNotContain(manager.Plugins, plugin => plugin.Id == "skycd.ai-gendesc");
 
-        manager.SavePluginEnabledStates([(ITranslator.ProviderId, true)]);
+        manager.SavePluginEnabledStates([(GenDescPlugin.TranslationProviderId, true)]);
         manager.ApplyDiscovery(discovery);
-        var provider = Assert.Single(manager.Plugins, plugin => plugin.Id == ITranslator.ProviderId);
+        var provider = Assert.Single(manager.Plugins, plugin => plugin.Id == GenDescPlugin.TranslationProviderId);
         Assert.Single(provider.Capabilities.OfType<ITranslator>());
         var generator = Assert.Single(manager.Plugins, plugin => plugin.Id == "skycd.ai-gendesc");
         Assert.NotEmpty(generator.Capabilities.OfType<ICliPluginCapability>());
@@ -138,10 +137,10 @@ public sealed class TranslationIntegrationTests
     }
 
     [Fact]
-    public void InstalledProviderAndGenDescShareTheMergedContractAcrossPluginFolders()
+    public void InstalledProviderAndGenDescShareTheContractAcrossPluginFolders()
     {
         using var workspace = new TestWorkspace();
-        var providerAssembly = typeof(ITranslator).Assembly;
+        var providerAssembly = typeof(InstalledTranslator).Assembly;
         var genDescAssembly = typeof(GenDescPlugin).Assembly;
         var genDescFolder = workspace.CreateDirectory("GenDesc");
         var translationFolder = workspace.CreateDirectory("Translation");
@@ -153,18 +152,15 @@ public sealed class TranslationIntegrationTests
         var provider = Assert.Single(assemblies, assembly => assembly.GetName().Name == providerAssembly.GetName().Name);
         var consumer = Assert.Single(assemblies, assembly => assembly.GetName().Name == genDescAssembly.GetName().Name);
 
-        var contract = Assert.Single(consumer.GetType(typeof(GenDescPlugin).FullName!, throwOnError: true)!
-            .GetInterfaces(), type => type.FullName == typeof(ITranslationConsumer).FullName);
         Assert.NotSame(providerAssembly, provider);
-        Assert.Same(provider, contract.Assembly);
+        Assert.DoesNotContain(consumer.GetReferencedAssemblies(), reference => reference.Name == providerAssembly.GetName().Name);
 
         var discover = new DiscoveredPluginFactory();
         var translation = discover.BuildFromAssembly(provider);
         var genDesc = discover.BuildFromAssembly(consumer);
         var genDescCapability = Assert.Single(genDesc.Capabilities,
             capability => capability.GetType().FullName == typeof(GenDescPlugin).FullName);
-        var translator = Assert.Single(translation.Capabilities,
-            capability => capability.GetType().GetInterfaces().Any(type => type.FullName == typeof(ITranslator).FullName));
+        var translator = Assert.Single(translation.Capabilities.OfType<ITranslator>());
         var containers = PluginServiceRegistrator.InitializeRequiredPluginConsumers([translation, genDesc]);
 
         try
@@ -181,17 +177,14 @@ public sealed class TranslationIntegrationTests
         }
     }
 
-    private sealed class TranslationConsumer : ITranslationConsumer, IPluginCapability
+    private sealed class TranslationConsumer : IRequiredPluginConsumer, IPluginCapability
     {
         public ITranslator? Translator { get; private set; }
 
-        public void InitializeTranslation(ITranslator translator) => Translator = translator;
-    }
+        public string ProviderId => GenDescPlugin.TranslationProviderId;
 
-    private sealed class LegacyFixtureTranslator : LegacyTranslator
-    {
-        public Task<IReadOnlyList<string>> TranslateAsync(IReadOnlyList<string> values, string language,
-            CancellationToken cancellationToken) => new FixtureTranslator().TranslateAsync(values, language, cancellationToken);
+        public void InitializeRequiredPlugin(IPluginServiceContainer? provider) =>
+            Translator = provider?.GetService<ITranslator>();
     }
 
     private sealed class FixtureTranslator : ITranslator
