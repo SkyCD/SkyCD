@@ -12,6 +12,8 @@ using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.Plugin.Runtime.Security;
+using SkyCD.SDK.Capabilities;
 using SkyCD.Documents.Enum;
 using SkyCD.SDK.Capabilities.FileFormats;
 using Xunit;
@@ -51,7 +53,6 @@ public sealed class MagixCatalogEntriesTests
             PreserveFileTransferPaths = true
         });
         var entries = scan.Documents;
-        Assert.Equal("renewed-session", scan.UpdatedRemoteCredentials?.Password);
         Assert.Equal(CatalogDocumentType.NetworkFolder, entries[0].Type);
         entries[0].Properties["Icon"] = "data:image/png;base64,AQID";
         entries[0].Properties[CatalogAccountReader.ProviderKey] = "magix";
@@ -125,7 +126,7 @@ public sealed class MagixCatalogEntriesTests
                 ["Comment"] = "Keep this note"
             }
         };
-        var address = InternetSourceRefreshService.AccountAddress("magix");
+        var address = InternetSourceRefreshService.AccountAddress("magix", "account");
         var incoming = new RemoteCatalogScanner(new TestConnector(
             new Uri("https://dl03-cdn-1.magix.com/setup.exe"), new Uri("https://dl03-cdn-1.magix.com/manual.pdf")))
             .Scan(new RemoteScanOptions(address, "account", null, false, "MAGIX", null, false)
@@ -151,8 +152,70 @@ public sealed class MagixCatalogEntriesTests
         Assert.Equal("/product", catalog.GetInternetSourceFile(oldEntry.Id)?.Path);
     }
 
-    private sealed class TestConnector(Uri installer, Uri manual) : IRemoteCatalogConnector, IRemoteCatalogSession
+    [Fact]
+    public async Task ManagedConnectorRequestsSignInOnDemandAndPropagatesAuthenticationFailures()
     {
+        var connector = new TestConnector(new Uri("https://downloads.invalid/setup.exe"),
+            new Uri("https://downloads.invalid/manual.pdf"))
+        {
+            SignedIn = false
+        };
+        var registry = new RemoteCatalogProviderRegistry([connector]);
+        var address = InternetSourceRefreshService.AccountAddress("magix", "account");
+        var location = RemoteLocationParser.Parse(address, registry);
+        var scanner = new RemoteCatalogScanner(registry);
+        var options = new RemoteScanOptions(address, null, null, false, "MAGIX", null, false);
+        Task<CatalogScanResult> ScanAsync() => Task.FromResult(scanner.ScanDetailed(options));
+
+        await Assert.ThrowsAsync<RemoteAuthenticationException>(() => RemoteCatalogScanner.RunWithAuthenticationAsync(
+            connector, location, ScanAsync, allowCredentialRequest: false, requestCredentials: false, default));
+        Assert.Equal(0, connector.Requests);
+
+        connector.SignInFails = true;
+        await Assert.ThrowsAsync<RemoteAuthenticationException>(() => RemoteCatalogScanner.RunWithAuthenticationAsync(
+            connector, location, ScanAsync, allowCredentialRequest: true, requestCredentials: false, default));
+        Assert.Equal(1, connector.Requests);
+
+        connector.SignInFails = false;
+        var result = await RemoteCatalogScanner.RunWithAuthenticationAsync(connector, location, ScanAsync,
+            allowCredentialRequest: true, requestCredentials: false, default);
+        Assert.Equal(2, connector.Requests);
+        Assert.Equal(3, result.Documents.Count);
+    }
+
+    [Fact]
+    public void CatalogProtectsOnlyThePublicSourceReference()
+    {
+        var connector = new TestConnector(new Uri("https://downloads.invalid/setup.exe"),
+            new Uri("https://downloads.invalid/manual.pdf"));
+        var address = InternetSourceRefreshService.AccountAddress("magix", "account");
+        var root = new CatalogDocument();
+        var previous = CatalogPropertyProtection.CatalogPassword;
+
+        try
+        {
+            CatalogPropertyProtection.CatalogPassword = "catalog password";
+            InternetSourceRefreshService.ProtectCredentialReference(root, connector, address);
+            var value = root.Properties[InternetSourceRefreshSettings.ProtectedCredentialReferenceKey];
+            Assert.True(CatalogPropertyProtection.IsEncrypted(value));
+            Assert.Equal(address, CatalogPropertyProtection.Read(InternetSourceRefreshSettings.ProtectedCredentialReferenceKey, value));
+            Assert.False(InternetSourceRefreshSettings.TryReadEncryptedConnection(root.Properties, out _));
+            Assert.False(CatalogPropertyProtection.CanUnlock(root.Properties, "different password"));
+        }
+        finally
+        {
+            CatalogPropertyProtection.CatalogPassword = previous;
+        }
+    }
+
+    private sealed class TestConnector(Uri installer, Uri manual)
+        : IRemoteCatalogConnector, IRemoteCatalogSession, IHasSecretProperties
+    {
+        public bool SignedIn { get; set; } = true;
+        public bool SignInFails { get; set; }
+        public int Requests { get; private set; }
+        public bool ManagesCredentials => true;
+        public string[] SecretPropertiesNames => [];
         public string Scheme => "magix";
         public int DefaultPort => 443;
         public RemoteTlsMode DefaultTlsMode => RemoteTlsMode.Implicit;
@@ -161,13 +224,29 @@ public sealed class MagixCatalogEntriesTests
         public string NormalizePath(string? path) => path ?? "/";
         public bool CanConfirmCredentials(RemoteCredentials credentials) => true;
         public (string Username, string Password) ResolveCredentials(RemoteCredentials credentials) =>
-            (credentials.Username ?? "", credentials.Password ?? "");
+            throw new InvalidOperationException("The connector owns the credentials.");
 
         public RemoteConnectionException ConnectionFailed(RemoteLocation location, Exception? cause = null,
             string? detail = null) => new(Scheme, location.PublicUrl, cause, detail);
 
         public IRemoteCatalogSession Connect(RemoteLocation location, RemoteCredentials credentials,
-            CancellationToken cancellationToken) => this;
+            CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("The connector owns the credentials.");
+
+        public IRemoteCatalogSession Connect(RemoteLocation location, CancellationToken cancellationToken) =>
+            SignedIn ? this : throw new RemoteAuthenticationException(Scheme);
+
+        public Task RequestCredentialsAsync(RemoteLocation location, CancellationToken cancellationToken)
+        {
+            Requests++;
+            if (SignInFails)
+            {
+                throw new RemoteAuthenticationException(Scheme);
+            }
+
+            SignedIn = true;
+            return Task.CompletedTask;
+        }
 
         public IReadOnlyList<RemoteEntry> ListDirectory(string path) =>
         [
@@ -191,8 +270,6 @@ public sealed class MagixCatalogEntriesTests
                 }
             }
         ];
-
-        public RemoteCredentials GetCredentialsForStorage() => new("account", "renewed-session", false);
 
         public void Dispose()
         {

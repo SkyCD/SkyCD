@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Capabilities;
 using SkyCD.UI.Localization;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
@@ -32,10 +33,14 @@ public partial class LoginDialogViewModel : ObservableObject, IRemoteConnectionT
             : null;
     }
 
-    public bool CanConfirm => provider?.CanConfirmCredentials(
+    public bool ManagesCredentials => provider?.ManagesCredentials == true;
+
+    public bool NeedsCatalogPassword => ManagesCredentials && provider is IHasSecretProperties;
+
+    public bool CanConfirm => ManagesCredentials || provider?.CanConfirmCredentials(
         new RemoteCredentials(Username, Password, UseAnonymous, AuthMethod, KeyFilePath, KeyFilePassphrase, Domain)) == true;
 
-    public bool IsCredentialEntryEnabled => !UseAnonymous;
+    public bool IsCredentialEntryEnabled => !ManagesCredentials && !UseAnonymous;
 
     public bool IsSftp => string.Equals(provider?.Scheme, "sftp", StringComparison.OrdinalIgnoreCase);
 
@@ -49,7 +54,7 @@ public partial class LoginDialogViewModel : ObservableObject, IRemoteConnectionT
         string.Equals(provider?.Scheme, "webdav", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(provider?.Scheme, "webdavs", StringComparison.OrdinalIgnoreCase);
 
-    public bool IsAnonymousAvailable => IsFtp || IsWebDav;
+    public bool IsAnonymousAvailable => !ManagesCredentials && (IsFtp || IsWebDav);
 
     public string Host => location?.Host ?? string.Empty;
 
@@ -146,7 +151,7 @@ public partial class LoginDialogViewModel : ObservableObject, IRemoteConnectionT
             Port = location.Port,
             TlsModeIndex = (int)location.TlsMode,
         };
-        if (RemoteLocationParser.TryReadUserInfo(address, out var username, out var password))
+        if (!viewModel.ManagesCredentials && RemoteLocationParser.TryReadUserInfo(address, out var username, out var password))
         {
             viewModel.Username = username;
             viewModel.Password = password;
@@ -172,6 +177,8 @@ public partial class LoginDialogViewModel : ObservableObject, IRemoteConnectionT
         OnPropertyChanged(nameof(IsSmb));
         OnPropertyChanged(nameof(IsSftp));
         OnPropertyChanged(nameof(IsAnonymousAvailable));
+        OnPropertyChanged(nameof(IsCredentialEntryEnabled));
+        OnPropertyChanged(nameof(ManagesCredentials));
         ConfirmCommand.NotifyCanExecuteChanged();
     }
 

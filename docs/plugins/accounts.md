@@ -97,9 +97,9 @@ MAGIX browser window opened by the plugin.
 The browser closes when SkyCD has read the registered product names.
 
 MAGIX uses the same remote scanner and Internet source refresh settings as FTP.
-SkyCD saves the interactive session in protected plugin storage. Each imported
-folder keeps its own refresh connection, encrypted with the catalog password.
-Refresh updates that connection when MAGIX renews the session.
+MAGIX keeps and renews its sessions in plugin storage protected by the catalog
+password. Imported folders contain a source reference. When refresh requires a
+new login, the plugin opens its sign-in window during manual refresh.
 
 Installer entries retain their links and serial numbers. Manuals and other
 downloads are separate files. If the session expires, SkyCD keeps the last

@@ -17,6 +17,8 @@ public static class InternetSourceRefreshSettings
     public const string LastAttemptKey = "InternetSourceLastSyncAttempt";
     public const string ErrorKey = "InternetSourceSyncError";
     internal const string FilePathKey = "skycd.internet_source_file_path";
+    public const string ProtectedCredentialReferenceKey = "skycd.internet_source_credential_reference";
+    public const string PluginManagedCredentialsKey = "skycd.internet_source_plugin_credentials";
     public const string EncryptedConnectionKey = "skycd.internet_source_encrypted_connection";
     private const string MagixSessionKey = "skycd.magix_session";
     private const string LegacyEncryptedConnectionKey = "SkyCD.InternetSource.EncryptedConnection";
@@ -27,6 +29,10 @@ public static class InternetSourceRefreshSettings
         key.Equals(EncryptedConnectionKey, StringComparison.OrdinalIgnoreCase) ||
         key.Equals(LegacyEncryptedConnectionKey, StringComparison.OrdinalIgnoreCase) ||
         key.Equals(MagixSessionKey, StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsCredentialStorageProperty(string key) =>
+        IsEncryptedConnectionKey(key) ||
+        key.Equals(ProtectedCredentialReferenceKey, StringComparison.OrdinalIgnoreCase);
 
     public static bool TryReadEncryptedConnection(IReadOnlyDictionary<string, object?> properties, out object? value) =>
         properties.TryGetValue(MagixSessionKey, out value) || properties.TryGetValue(EncryptedConnectionKey, out value) ||
@@ -69,6 +75,9 @@ public static class InternetSourceRefreshSettings
     public static bool IsEnabled(CatalogDocument document) =>
         ReadBoolean(document, EnabledKey) ?? IsAccountConnection(document);
 
+    public static bool UsesPluginCredentials(CatalogDocument document) =>
+        ReadBoolean(document, PluginManagedCredentialsKey) == true;
+
     public static bool IsAnonymous(CatalogDocument document) =>
         ReadBoolean(document, AnonymousKey) ?? false;
 
@@ -87,7 +96,8 @@ public static class InternetSourceRefreshSettings
 
     public static bool IsDue(CatalogDocument document, DateTimeOffset now)
     {
-        if (!SupportsRefresh(document) || !IsEnabled(document))
+        if (!SupportsRefresh(document) || !IsEnabled(document) ||
+            UsesPluginCredentials(document) && Equals(document.Properties.GetValueOrDefault(CatalogAccountReader.ConnectedKey), false))
         {
             return false;
         }

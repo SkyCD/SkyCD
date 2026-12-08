@@ -58,8 +58,10 @@ public partial class MainWindowViewModel
             folder.Properties.Remove(key);
         }
 
-        folder.Properties[InternetSourceRefreshSettings.EncryptedConnectionKey] = string.Empty;
-        InternetSourceRefreshSettings.NormalizeEncryptedConnection(folder.Properties);
+        if (!InternetSourceRefreshSettings.UsesPluginCredentials(folder))
+        {
+            folder.Properties[InternetSourceRefreshSettings.EncryptedConnectionKey] = string.Empty;
+        }
         folder.Properties[CatalogAccountReader.ConnectedKey] = false;
         PersistCatalogDocument(folder);
         MarkCatalogEdited(isUndoRecorded: false);
@@ -141,7 +143,10 @@ public partial class MainWindowViewModel
             !Equals(folder.Properties.GetValueOrDefault(CatalogAccountReader.KeyKey),
                 source.Properties.GetValueOrDefault(CatalogAccountReader.KeyKey)) ||
             !Equals(InternetSourceRefreshSettings.ReadEncryptedConnection(folder.Properties),
-                InternetSourceRefreshSettings.ReadEncryptedConnection(source.Properties)))
+                InternetSourceRefreshSettings.ReadEncryptedConnection(source.Properties)) ||
+            InternetSourceRefreshSettings.UsesPluginCredentials(folder) &&
+                !Equals(folder.Properties.GetValueOrDefault(CatalogAccountReader.ConnectedKey),
+                    source.Properties.GetValueOrDefault(CatalogAccountReader.ConnectedKey)))
         {
             return;
         }
@@ -264,7 +269,8 @@ public partial class MainWindowViewModel
         string id, string? parentId)
     {
         var properties = previous is null ? new PropertiesCollection() : new PropertiesCollection(previous.Properties);
-        if (incoming.Properties.Keys.Any(InternetSourceRefreshSettings.IsEncryptedConnectionKey))
+        if (InternetSourceRefreshSettings.UsesPluginCredentials(incoming) ||
+            incoming.Properties.Keys.Any(InternetSourceRefreshSettings.IsEncryptedConnectionKey))
         {
             foreach (var key in properties.Keys.Where(InternetSourceRefreshSettings.IsEncryptedConnectionKey).ToArray())
             {

@@ -152,7 +152,7 @@ public partial class MainWindow : Window
         _ = RunUiActionAsync(async () =>
         {
             if (DataContext is MainWindowViewModel vm && await UnlockCatalogAsync(vm) &&
-                (!MagixCatalogMigration.HasLegacyConnection(vm.GetInternetSource(id)) ||
+                (!InternetSourceRefreshService.NeedsCatalogPassword(vm.GetInternetSource(id)) ||
                     await EnsureActiveCatalogPasswordAsync()) && ReferenceEquals(DataContext, vm))
             {
                 await internetSourceRefreshService.RefreshAsync(id);

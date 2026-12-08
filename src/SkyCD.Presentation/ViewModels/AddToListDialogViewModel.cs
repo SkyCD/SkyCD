@@ -676,8 +676,9 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
             var linked = catalogAccountFolders?.FirstOrDefault(folder => folder.ProviderId == "magix" &&
                 folder.FolderId == TargetParentId && folder.IsConnected && folder.HasFolderConnection &&
                 string.Equals(folder.AccountKey, accountId, StringComparison.OrdinalIgnoreCase));
-            connector.AllowSignOut = accountId is { Length: > 0 } &&
-                string.Equals(connector.AccountConnectedHere, accountId, StringComparison.OrdinalIgnoreCase);
+            connector.AllowSignOut = connector.ManagesRemoteCredentials && connector.Status?.IsConnected == true ||
+                accountId is { Length: > 0 } &&
+                    string.Equals(connector.AccountConnectedHere, accountId, StringComparison.OrdinalIgnoreCase);
             connector.DisconnectFolder = linked is null ? null : () =>
             {
                 DisconnectAccountFolder?.Invoke(linked.FolderId);

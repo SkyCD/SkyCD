@@ -5,6 +5,9 @@ using System.IO;
 using System.IO.Enumeration;
 using System.Net.Sockets;
 using System.Threading;
+using System.Threading.Tasks;
+using SkyCD.Plugin.Runtime.Security;
+using SkyCD.SDK.Capabilities;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
@@ -38,6 +41,32 @@ public sealed class RemoteCatalogScanner
     {
     }
 
+    internal static Task<T> RunWithAuthenticationAsync<T>(IRemoteCatalogConnector connector, RemoteLocation location,
+        Func<Task<T>> scan, bool allowCredentialRequest, bool requestCredentials, CancellationToken cancellationToken) =>
+        CatalogPropertyProtection.RunForPluginPropertiesAsync(connector as IHasSecretProperties, async () =>
+        {
+            if (requestCredentials)
+            {
+                if (!allowCredentialRequest || !connector.ManagesCredentials)
+                {
+                    throw new RemoteAuthenticationException(location.Scheme);
+                }
+
+                await connector.RequestCredentialsAsync(location, cancellationToken);
+            }
+
+            try
+            {
+                return await scan();
+            }
+            catch (RemoteAuthenticationException) when (allowCredentialRequest && connector.ManagesCredentials &&
+                !requestCredentials && !cancellationToken.IsCancellationRequested)
+            {
+                await connector.RequestCredentialsAsync(location, cancellationToken);
+                return await scan();
+            }
+        });
+
     public IReadOnlyList<CatalogDocument> Scan(
         RemoteScanOptions options,
         IOperationProgress? progress = null,
@@ -61,7 +90,10 @@ public sealed class RemoteCatalogScanner
             options.KeyFilePath,
             options.KeyFilePassphrase,
             options.Domain);
-        connector.ResolveCredentials(credentials);
+        if (!connector.ManagesCredentials)
+        {
+            connector.ResolveCredentials(credentials);
+        }
         using var context = new ScanOperationContext(
             options.Traversal,
             progress,
@@ -145,8 +177,7 @@ public sealed class RemoteCatalogScanner
             return new CatalogScanResult
             {
                 Documents = documents,
-                Statistics = context.Statistics,
-                UpdatedRemoteCredentials = scope.GetCredentialsForStorage()
+                Statistics = context.Statistics
             };
         }
         catch (OperationCanceledException)
@@ -530,7 +561,9 @@ public sealed class RemoteCatalogScanner
         public IRemoteCatalogSession Open()
         {
             Reset();
-            session = connector.Connect(location, credentials, context.CancellationToken);
+            session = connector.ManagesCredentials
+                ? connector.Connect(location, context.CancellationToken)
+                : connector.Connect(location, credentials, context.CancellationToken);
             return session;
         }
 
@@ -556,8 +589,6 @@ public sealed class RemoteCatalogScanner
                 throw connector.ConnectionFailed(location, ex);
             }
         }
-
-        public RemoteCredentials? GetCredentialsForStorage() => session?.GetCredentialsForStorage();
 
         public void Dispose() => Reset();
 

@@ -19,6 +19,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Runtime.Managers;
+using SkyCD.SDK.Capabilities;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Accounts;
@@ -147,15 +148,15 @@ public sealed class InternetSourceRefreshService(
                 try
                 {
                     result = InternetSourceRefreshSettings.IsAccount(folder)
-                        ? await ReadRefreshedAccountAsync(folder, cancellationToken)
-                        : await ReadRefreshedRemoteAsync(folder, cancellationToken);
+                        ? await ReadRefreshedAccountAsync(folder, requestedId is not null, cancellationToken)
+                        : await ReadRefreshedRemoteAsync(folder, requestedId is not null, cancellationToken);
                     error = result is null ? LocalizationService.Current.Get(UiKeys.InternetSourceSignInRequired) : null;
                     if (result is null)
                     {
                         logger.LogWarning("Internet source {SourceId} requires sign-in before it can refresh.", id);
                     }
                 }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested || requestedId is not null)
                 {
                     logger.LogInformation("Refresh of internet source {SourceId} was canceled.", id);
                     break;
@@ -198,20 +199,13 @@ public sealed class InternetSourceRefreshService(
     }
 
     private async Task<IReadOnlyList<CatalogDocument>?> ReadRefreshedAccountAsync(
-        CatalogDocument folder, CancellationToken cancellationToken)
+        CatalogDocument folder, bool allowCredentialRequest, CancellationToken cancellationToken)
     {
         var account = CatalogAccountReader.ReadAccountFolders([folder]).Single();
-        if (account.ProviderId == "magix")
+        if (RemoteCatalogProviderRegistry.Default.Find(account.ProviderId) is { ManagesCredentials: true })
         {
-            if (InternetSourceRefreshSettings.ReadEncryptedConnection(folder.Properties) is not string { Length: > 0 } encrypted ||
-                MagixCatalogMigration.ReadConnection(account.AccountKey, encrypted) is not { } state)
-            {
-                return null;
-            }
-
-            var address = AccountAddress(account.ProviderId);
-            var credentials = new RemoteCredentials(account.AccountKey, state, anonymous: false);
-            var documents = await ScanRemoteSourceAsync(folder, folder.Id, address, credentials, cancellationToken);
+            var address = AccountAddress(account.ProviderId, account.AccountKey);
+            var documents = await ScanRemoteSourceAsync(folder, folder.Id, address, null, allowCredentialRequest, cancellationToken);
             MagixCatalogMigration.MatchLegacyEntries(folder, documents);
             return documents;
         }
@@ -271,27 +265,37 @@ public sealed class InternetSourceRefreshService(
 
         var providers = RemoteCatalogProviderRegistry.Default;
         var location = RemoteLocationParser.Parse(file.Address, providers);
-        var credentials = await ReadInternetSourceCredentialsAsync(file.Source, owner, file.Address,
-            InternetSourceRefreshSettings.IsAnonymous(file.Source), cancellationToken).ConfigureAwait(false)
+        var connector = providers.Get(location.Scheme);
+        if (connector.ManagesCredentials && IsDisconnected(file.Source))
+        {
+            throw new RemoteAuthenticationException(location.Scheme);
+        }
+
+        var credentials = connector.ManagesCredentials ? null :
+            await ReadInternetSourceCredentialsAsync(file.Source, owner, file.Address,
+                InternetSourceRefreshSettings.IsAnonymous(file.Source), cancellationToken).ConfigureAwait(false)
             ?? throw new RemoteAuthenticationException(location.Scheme);
         var path = sourcePath.StartsWith('/')
             ? sourcePath
             : location.Path.TrimEnd('/') + "/" + sourcePath;
-        var connector = providers.Get(location.Scheme);
-        await Task.Run(async () =>
-        {
-            using var session = connector.Connect(location, credentials, cancellationToken);
-            if (session is not IRemoteCatalogFileSession fileSession)
+        await CatalogPropertyProtection.RunForPluginPropertiesAsync(connector as IHasSecretProperties,
+            () => Task.Run(async () =>
             {
-                throw new RemotePlatformNotSupportedException(location.Scheme);
-            }
+                using var session = credentials is null
+                    ? connector.Connect(location, cancellationToken)
+                    : connector.Connect(location, credentials, cancellationToken);
+                if (session is not IRemoteCatalogFileSession fileSession)
+                {
+                    throw new RemotePlatformNotSupportedException(location.Scheme);
+                }
 
-            await fileSession.CopyFileToAsync(path, destination, cancellationToken).ConfigureAwait(false);
-        }, cancellationToken).ConfigureAwait(false);
+                await fileSession.CopyFileToAsync(path, destination, cancellationToken).ConfigureAwait(false);
+                return true;
+            }, cancellationToken)).ConfigureAwait(false);
     }
 
     private async Task<IReadOnlyList<CatalogDocument>?> ReadRefreshedRemoteAsync(
-        CatalogDocument folder, CancellationToken cancellationToken)
+        CatalogDocument folder, bool allowCredentialRequest, CancellationToken cancellationToken)
     {
         if (!folder.Properties.TryGetValue(InternetSourceRefreshSettings.OwnerKey, out var ownerValue) ||
             ownerValue is not string owner || InternetSourceRefreshSettings.ReadAddress(folder) is not { } address)
@@ -299,44 +303,69 @@ public sealed class InternetSourceRefreshService(
             return null;
         }
 
-        var anonymous = InternetSourceRefreshSettings.IsAnonymous(folder);
-        var credentials = await ReadInternetSourceCredentialsAsync(folder, owner, address, anonymous, cancellationToken);
-        if (credentials is null)
+        var location = RemoteLocationParser.Parse(address);
+        if (RemoteCatalogProviderRegistry.Default.Find(location.Scheme)?.ManagesCredentials == true)
         {
-            return null;
+            return await ScanRemoteSourceAsync(folder, owner, address, null, allowCredentialRequest, cancellationToken);
         }
 
-        return await ScanRemoteSourceAsync(folder, owner, address, credentials, cancellationToken);
+        var anonymous = InternetSourceRefreshSettings.IsAnonymous(folder);
+        var credentials = await ReadInternetSourceCredentialsAsync(folder, owner, address, anonymous, cancellationToken);
+        return credentials is null ? null :
+            await ScanRemoteSourceAsync(folder, owner, address, credentials, allowCredentialRequest, cancellationToken);
     }
 
-    internal static string AccountAddress(string scheme) => new UriBuilder(scheme, "account").Uri.AbsoluteUri;
+    internal static string AccountAddress(string scheme, string accountId) =>
+        new UriBuilder(scheme, "account") { Path = "/" + Uri.EscapeDataString(accountId) }.Uri.AbsoluteUri;
+
+    internal static bool NeedsCatalogPassword(CatalogDocument? folder)
+    {
+        if (folder is null)
+        {
+            return false;
+        }
+
+        var providers = RemoteCatalogProviderRegistry.Default;
+        var connector = InternetSourceRefreshSettings.ReadAddress(folder) is { } address
+            ? providers.Find(RemoteLocationParser.Parse(address, providers).Scheme)
+            : InternetSourceRefreshSettings.IsAccount(folder) &&
+              folder.Properties.GetValueOrDefault(CatalogAccountReader.ProviderKey) is string provider
+                ? providers.Find(provider)
+                : null;
+        return connector is IHasSecretProperties && connector.ManagesCredentials;
+    }
+
+    private static bool IsDisconnected(CatalogDocument folder) =>
+        Equals(folder.Properties.GetValueOrDefault(CatalogAccountReader.ConnectedKey), false);
 
     private async Task<IReadOnlyList<CatalogDocument>> ScanRemoteSourceAsync(CatalogDocument folder, string owner,
-        string address, RemoteCredentials credentials, CancellationToken cancellationToken)
+        string address, RemoteCredentials? credentials, bool allowCredentialRequest, CancellationToken cancellationToken)
     {
-        var options = new RemoteScanOptions(address, credentials.Username, credentials.Password, credentials.Anonymous,
+        var providers = RemoteCatalogProviderRegistry.Default;
+        var location = RemoteLocationParser.Parse(address, providers);
+        var connector = providers.Get(location.Scheme);
+        var anonymous = credentials?.Anonymous ?? false;
+        var options = new RemoteScanOptions(address, credentials?.Username, credentials?.Password, anonymous,
             folder.Name, folder.ParentId, folder.Properties.ContainsKey("URL"), NetworkTraversal(),
-            credentials.AuthMethod, credentials.KeyFilePath, credentials.KeyFilePassphrase, credentials.Domain)
+            credentials?.AuthMethod ?? RemoteAuthMethod.Password, credentials?.KeyFilePath,
+            credentials?.KeyFilePassphrase, credentials?.Domain)
         {
             PreserveFileTransferPaths = true,
         };
-        var scanner = new RemoteCatalogScanner(ServiceProvider.Resolve<IMediaTargetMetadataProvider>());
-        var result = await Task.Run(() => scanner.ScanDetailed(options, cancellationToken: cancellationToken), cancellationToken);
+        var scanner = new RemoteCatalogScanner(providers, ServiceProvider.Resolve<IMediaTargetMetadataProvider>());
+        var result = await RemoteCatalogScanner.RunWithAuthenticationAsync(connector, location,
+            () => Task.Run(() => scanner.ScanDetailed(options, cancellationToken: cancellationToken), cancellationToken),
+            allowCredentialRequest, connector.ManagesCredentials && IsDisconnected(folder), cancellationToken);
         if (result.Statistics.Failed > 0)
         {
             throw new InvalidOperationException(LocalizationService.Current.Get(UiKeys.InternetSourceRefreshFailed));
         }
 
         var documents = result.Documents;
-        SetSourceOwnership(documents, owner, address, credentials.Anonymous);
-        if (result.UpdatedRemoteCredentials is { } updated)
+        SetSourceOwnership(documents, owner, address, anonymous, connector.ManagesCredentials);
+        if (!folder.Properties.ContainsKey(InternetSourceRefreshSettings.ProtectedCredentialReferenceKey))
         {
-            if (CatalogPropertyProtection.CatalogPassword is null)
-            {
-                throw new CatalogProtectionPasswordRequiredException();
-            }
-
-            await SaveRemoteCredentialsAsync(documents[0], owner, address, updated, cancellationToken);
+            ProtectCredentialReference(documents[0], connector, address);
         }
 
         return documents;
@@ -351,36 +380,62 @@ public sealed class InternetSourceRefreshService(
     }
 
     internal static async Task SaveConnectionAsync(IReadOnlyList<CatalogDocument> documents,
-        RemoteScanOptions options, CancellationToken cancellationToken, RemoteCredentials? updatedCredentials = null,
-        string? existingOwner = null)
+        RemoteScanOptions options, CancellationToken cancellationToken, string? existingOwner = null)
     {
-        if (updatedCredentials is not null && CatalogPropertyProtection.CatalogPassword is null)
-        {
-            throw new CatalogProtectionPasswordRequiredException();
-        }
-
         var root = documents[0];
-        var location = RemoteLocationParser.Parse(options.Address);
+        var providers = RemoteCatalogProviderRegistry.Default;
+        var location = RemoteLocationParser.Parse(options.Address, providers);
         var tls = location.TlsMode.ToString().ToLowerInvariant();
         var address = location.Scheme is "ftp" or "ftps" ? $"{location.PublicUrl}?tls={tls}" : location.PublicUrl;
         var owner = existingOwner ?? root.Id;
-        var credentials = updatedCredentials ?? new RemoteCredentials(options.Username, options.Password, options.Anonymous,
+        var connector = providers.Get(location.Scheme);
+        var managed = connector.ManagesCredentials;
+        SetSourceOwnership(documents, owner, address, options.Anonymous, managed);
+        if (managed)
+        {
+            ProtectCredentialReference(root, connector, address);
+            return;
+        }
+
+        var credentials = new RemoteCredentials(options.Username, options.Password, options.Anonymous,
             options.AuthMethod, options.KeyFilePath, options.KeyFilePassphrase, options.Domain);
-        SetSourceOwnership(documents, owner, address, credentials.Anonymous);
         await SaveRemoteCredentialsAsync(root, owner, address, credentials, cancellationToken);
     }
 
     private static void SetSourceOwnership(IReadOnlyList<CatalogDocument> documents,
-        string owner, string address, bool anonymous)
+        string owner, string address, bool anonymous, bool pluginManaged)
     {
         var root = documents[0];
         root.Properties[InternetSourceRefreshSettings.AddressKey] = address;
         root.Properties[InternetSourceRefreshSettings.AnonymousKey] = anonymous;
+        if (pluginManaged)
+        {
+            root.Properties[InternetSourceRefreshSettings.PluginManagedCredentialsKey] = true;
+            root.Properties[CatalogAccountReader.ConnectedKey] = true;
+        }
+
         foreach (var document in documents)
         {
             document.Properties[InternetSourceRefreshSettings.OwnerKey] = owner;
             document.Properties[InternetSourceRefreshSettings.EntryNameKey] = document.Name;
         }
+    }
+
+    internal static void ProtectCredentialReference(CatalogDocument root, IRemoteCatalogConnector connector, string address)
+    {
+        if (!connector.ManagesCredentials || connector is not IHasSecretProperties)
+        {
+            return;
+        }
+
+        if (CatalogPropertyProtection.CatalogPassword is null)
+        {
+            throw new CatalogProtectionPasswordRequiredException();
+        }
+
+        // A protected public address makes the catalog unlockable without embedding the plugin's login.
+        const string key = InternetSourceRefreshSettings.ProtectedCredentialReferenceKey;
+        root.Properties[key] = CatalogPropertyProtection.Protect(key, address);
     }
 
     private static async Task SaveRemoteCredentialsAsync(CatalogDocument root, string owner, string address,

@@ -56,8 +56,11 @@ public static class CatalogPropertyProtection
     }
 
     public static Task<T> RunForAccountAsync<T>(IAccountSession session, Func<Task<T>> action) =>
-        session is IHasSecretProperties catalogSession && CatalogPassword is { } password
-            ? RunWithPasswordAsync(password, catalogSession.SecretPropertiesNames, action)
+        RunForPluginPropertiesAsync(session as IHasSecretProperties, action);
+
+    public static Task<T> RunForPluginPropertiesAsync<T>(IHasSecretProperties? plugin, Func<Task<T>> action) =>
+        plugin is not null && CatalogPassword is { } password
+            ? RunWithPasswordAsync(password, plugin.SecretPropertiesNames, action)
             : action();
 
     public static Task RunForAccountAsync(IAccountSession session, Func<Task> action) =>

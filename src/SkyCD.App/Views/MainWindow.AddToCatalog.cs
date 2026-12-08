@@ -318,14 +318,18 @@ public partial class MainWindow
             return;
         }
 
-        var needsPassword = dialogVm.IsSourceInternet && !dialogVm.InternetCredentials.UseAnonymous ||
+        var needsPassword = dialogVm.IsSourceInternet &&
+            (dialogVm.InternetCredentials.NeedsCatalogPassword ||
+                !dialogVm.InternetCredentials.ManagesCredentials && !dialogVm.InternetCredentials.UseAnonymous) ||
             dialogVm.SelectedAccount?.Session is IHasSecretProperties && dialogVm.IsSourceFromAccount;
         if (needsPassword)
         {
             var passwordReady = false;
             try
             {
-                passwordReady = await EnsureCatalogPasswordAsync();
+                passwordReady = dialogVm.IsSourceInternet && !dialogVm.InternetCredentials.NeedsCatalogPassword
+                    ? await EnsureCatalogPasswordAsync()
+                    : await EnsureActiveCatalogPasswordAsync();
             }
             finally
             {
@@ -422,8 +426,8 @@ public partial class MainWindow
                 .FirstOrDefault(folder => folder is not null);
             var scanOptions = accountConnector is null
                 ? dialogVm.CreateInternetScanOptions(targetParentId, scanTraversal, scanErrorOptions.IncludeMetadata)
-                : new RemoteScanOptions(InternetSourceRefreshService.AccountAddress(accountConnector.Scheme),
-                    account!.Status.AccountId, null, false,
+                : new RemoteScanOptions(InternetSourceRefreshService.AccountAddress(accountConnector.Scheme, account!.Status.AccountId),
+                    null, null, false,
                     string.IsNullOrWhiteSpace(dialogVm.MediaName) ? existing?.Name ?? account.Plan.FolderName : dialogVm.MediaName,
                     existing?.ParentId ?? targetParentId, includeExtendedInfo: false, scanTraversal)
                 {
@@ -451,9 +455,11 @@ public partial class MainWindow
                 Task<CatalogScanResult> ScanAsync(CancellationToken token) =>
                     Task.Run(() => scanner.ScanDetailed(scanOptions, progressVm, token), token);
 
+                var location = RemoteLocationParser.Parse(scanOptions.Address);
+                var remoteConnector = RemoteCatalogProviderRegistry.Default.Get(location.Scheme);
                 var scanResult = await NetworkAvailability.Current.RunWhenOnlineAsync(
-                    token => account is null ? ScanAsync(token) :
-                        CatalogPropertyProtection.RunForAccountAsync(account.Session, () => ScanAsync(token)),
+                    token => RemoteCatalogScanner.RunWithAuthenticationAsync(remoteConnector, location, () => ScanAsync(token),
+                        allowCredentialRequest: true, requestCredentials: false, token),
                     () => progressVm.ReportWarning(LocalizationService.Current.Get(TextKeys.NetworkScanWaiting)),
                     () =>
                     {
@@ -465,16 +471,10 @@ public partial class MainWindow
                 progressVm.ReportScanStatistics(scanResult.Statistics);
                 scanIssues = progressVm.GetScanIssues();
                 var scannedDocuments = scanResult.Documents;
-                if (account is not null && scanResult.UpdatedRemoteCredentials is null)
-                {
-                    throw new RemoteAuthenticationException(account.Status.ProviderId);
-                }
-
                 var owner = existing?.Properties.GetValueOrDefault(InternetSourceRefreshSettings.OwnerKey) as string ?? existing?.Id;
                 try
                 {
-                    await InternetSourceRefreshService.SaveConnectionAsync(scannedDocuments, scanOptions, progressVm.CancellationToken,
-                        scanResult.UpdatedRemoteCredentials, owner);
+                    await InternetSourceRefreshService.SaveConnectionAsync(scannedDocuments, scanOptions, progressVm.CancellationToken, owner);
                 }
                 catch (Exception) when (account is null && !progressVm.CancellationToken.IsCancellationRequested)
                 {
@@ -516,12 +516,6 @@ public partial class MainWindow
                 {
                     await vm.AddImportedDocumentsAsync(scannedDocuments, progressVm.CancellationToken, progressVm,
                         scanTraversal, scanErrorOptions.IncludeMetadata);
-                }
-
-                if (account is not null && !progressVm.CancellationToken.IsCancellationRequested)
-                {
-                    await CatalogPropertyProtection.RunForAccountAsync(account.Session,
-                        () => account.Session.SignOutAsync(progressVm.CancellationToken));
                 }
 
                 progressVm.CanCancel = false;

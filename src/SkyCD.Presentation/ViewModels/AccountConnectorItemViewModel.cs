@@ -1,9 +1,11 @@
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.SDK.Capabilities.Accounts;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using SkyCD.SDK.Capabilities;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.UI.Localization;
@@ -61,6 +63,9 @@ public partial class AccountConnectorItemViewModel : ObservableObject
         : RequiresFolderSignIn ? LocalizationService.Current.Get(UiKeys.AccountNotSignedIn) : StateText;
 
     public bool IsManaging => IsBusy && !IsConnecting;
+
+    internal bool ManagesRemoteCredentials => session is IRemoteCatalogConnectorProvider provider &&
+        provider.Connectors.Any(connector => connector.ManagesCredentials);
 
     private bool RequiresFolderSignIn => ProviderId == "magix" && !AllowSignOut;
 

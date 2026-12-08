@@ -158,19 +158,21 @@ public partial class AddToListDialogViewModel
         ScanTraversalOptions? traversal = null,
         bool includeExtendedInfo = false) =>
         new(InternetCredentials.EffectiveAddress,
-            InternetCredentials.UseAnonymous ? null : InternetCredentials.Username,
+            InternetCredentials.ManagesCredentials || InternetCredentials.UseAnonymous ? null : InternetCredentials.Username,
             InternetCredentials.IsCredentialEntryEnabled && InternetCredentials.IsPasswordAuthentication
                 ? InternetCredentials.Password
                 : null,
-            InternetCredentials.UseAnonymous,
+            !InternetCredentials.ManagesCredentials && InternetCredentials.UseAnonymous,
             string.IsNullOrWhiteSpace(MediaName) ? null : MediaName,
             targetParentId,
             includeExtendedInfo,
             traversal: traversal,
             authMethod: InternetCredentials.AuthMethod,
-            keyFilePath: InternetCredentials.IsKeyAuthentication ? InternetCredentials.KeyFilePath : null,
-            keyFilePassphrase: InternetCredentials.IsKeyAuthentication ? InternetCredentials.KeyFilePassphrase : null,
-            domain: IsSmbInternetProtocol ? InternetCredentials.Domain : null)
+            keyFilePath: InternetCredentials.IsCredentialEntryEnabled && InternetCredentials.IsKeyAuthentication
+                ? InternetCredentials.KeyFilePath : null,
+            keyFilePassphrase: InternetCredentials.IsCredentialEntryEnabled && InternetCredentials.IsKeyAuthentication
+                ? InternetCredentials.KeyFilePassphrase : null,
+            domain: InternetCredentials.IsCredentialEntryEnabled && IsSmbInternetProtocol ? InternetCredentials.Domain : null)
         {
             PreserveFileTransferPaths = true,
         };
@@ -237,7 +239,10 @@ public partial class AddToListDialogViewModel
             ? location.Port.ToString(CultureInfo.InvariantCulture)
             : string.Empty;
         InternetPath = location.Path;
-        var hasCredentials = RemoteLocationParser.TryReadUserInfo(address, out var username, out var password);
+        var username = string.Empty;
+        var password = string.Empty;
+        var hasCredentials = !InternetCredentials.ManagesCredentials &&
+            RemoteLocationParser.TryReadUserInfo(address, out username, out password);
         InternetCredentials.AuthMethodIndex = 0;
         InternetCredentials.KeyFilePath = string.Empty;
         InternetCredentials.KeyFilePassphrase = string.Empty;
@@ -312,16 +317,34 @@ public partial class AddToListDialogViewModel
         string statusKey;
         try
         {
-            await Task.Run(() =>
+            if (InternetCredentials.NeedsCatalogPassword && PrepareCatalogSignInAsync is { } prepare && !await prepare())
             {
-                var location = RemoteLocationParser.Parse(options.Address, InternetProviders);
-                var connector = InternetProviders.Get(location.Scheme);
-                var credentials = new RemoteCredentials(options.Username, options.Password, options.Anonymous, domain: options.Domain);
-                using var session = connector.Connect(location, credentials, cancellationToken);
+                InternetCheckStatus = null;
+                return;
+            }
+
+            var location = RemoteLocationParser.Parse(options.Address, InternetProviders);
+            var connector = InternetProviders.Get(location.Scheme);
+            await RemoteCatalogScanner.RunWithAuthenticationAsync(connector, location, () => Task.Run(() =>
+            {
+                using var session = connector.ManagesCredentials
+                    ? connector.Connect(location, cancellationToken)
+                    : connector.Connect(location,
+                        new RemoteCredentials(options.Username, options.Password, options.Anonymous, options.AuthMethod,
+                            options.KeyFilePath, options.KeyFilePassphrase, options.Domain), cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
-                session.ListDirectory(location.Path);
-            }, cancellationToken);
+                return session.ListDirectory(location.Path);
+            }, cancellationToken), allowCredentialRequest: true, requestCredentials: false, cancellationToken);
             statusKey = UiKeys.InternetCheckSucceeded;
+        }
+        catch (OperationCanceledException)
+        {
+            if (revision == internetSettingsRevision)
+            {
+                InternetCheckStatus = null;
+            }
+
+            return;
         }
         catch (RemoteAuthenticationException)
         {
