@@ -6,14 +6,14 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.Plugin.FileFormat.LegacySkyCD;
-using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
+using SkyCD.Plugin.FileFormat.NativeSkyCD;
+using SkyCD.Plugin.FileFormat.NativeSkyCD.Models;
 using Xunit;
 using SkyCD.TestFixtures;
 
 namespace SkyCD.LegacyFormats.Tests;
 
-public class LegacyAscdPluginTests
+public class NativeAscdPluginTests
 {
     [Fact]
     public async Task ReadAsync_ParsesOwnedAscdFixture()
@@ -320,9 +320,39 @@ public class LegacyAscdPluginTests
         using var reader = new StreamReader(decompressed);
         var content = await reader.ReadToEndAsync();
 
-        Assert.Contains("# format: skycd-nf", content, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("# format: skycd-nf 2.0", content.Split('\n')[0].TrimEnd('\r'));
         Assert.Contains("\"id\":\"1\"", content, StringComparison.Ordinal);
         Assert.DoesNotContain("INSERT INTO", content, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task ReadAsync_AcceptsOriginalUnquotedParentAndSize()
+    {
+        const string text = """
+            # format: skycd-nf 1.0
+            INSERT INTO list (`ID`, `Name`, `ParentID`, `Type`, `Properties`, `Size`, `AID`) VALUES ('2', 'File', 1, 'scdFile', '', 42, '<?Application_ID?>')
+            """;
+        await using var source = new MemoryStream(CompressText(text));
+        var result = await LegacyAscdReaderFixture.CreateReader().ReadAsync(
+            new FileFormatReadRequest { FormatId = "legacy-ascd", Source = source });
+
+        Assert.True(result.Success, result.Error);
+        var row = Assert.Single(Assert.IsType<List<Dictionary<string, object?>>>(result.Payload));
+        Assert.Equal("1", row["parentId"]);
+        Assert.Equal(42L, row["size"]);
+    }
+
+    [Theory]
+    [InlineData("# format: skycd-nf 3.0")]
+    [InlineData("# format: skycd-nf2.0")]
+    [InlineData("# format: skycd-nf 2.0\nINSERT INTO list VALUES ('0', 'Root', '-1', 'scdFolder', '', '0', '')")]
+    public async Task ReadAsync_RejectsUnsupportedVersionsAndLegacyRowsInVersion2(string text)
+    {
+        await using var source = new MemoryStream(CompressText(text));
+        var result = await LegacyAscdReaderFixture.CreateReader().ReadAsync(
+            new FileFormatReadRequest { FormatId = "legacy-ascd", Source = source });
+
+        Assert.False(result.Success);
     }
 
     [Theory]

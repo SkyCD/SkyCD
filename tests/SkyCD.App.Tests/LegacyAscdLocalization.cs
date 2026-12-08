@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Linq;
 using Microsoft.Extensions.Logging.Abstractions;
-using SkyCD.Plugin.FileFormat.LegacySkyCD;
+using SkyCD.Plugin.FileFormat.NativeSkyCD;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.UI.Localization;
 using SkyCD.Presentation.Localization;
@@ -10,7 +10,7 @@ namespace SkyCD.App.Tests;
 
 internal static class LegacyAscdLocalization
 {
-    internal static LegacyAscdPlugin CreateReader(string cultureName)
+    internal static NativeAscdPlugin CreateReader(string cultureName)
     {
         var localizer = new LocalizationService();
         var originalCulture = CultureInfo.CurrentCulture;
@@ -31,8 +31,8 @@ internal static class LegacyAscdLocalization
 
         var factory = new DiscoveredPluginFactory(resolveTranslations: namespaceName =>
             new ScopedTranslationProvider(localizer.ForNamespace(namespaceName)));
-        var plugin = factory.BuildFromAssembly(typeof(LegacyAscdPlugin).Assembly);
+        var plugin = factory.BuildFromAssembly(typeof(NativeAscdPlugin).Assembly);
         new PluginTranslationRegistry(localizer, NullLogger<PluginTranslationRegistry>.Instance).Refresh([plugin]);
-        return plugin.Capabilities.OfType<LegacyAscdPlugin>().Single();
+        return plugin.Capabilities.OfType<NativeAscdPlugin>().Single();
     }
 }

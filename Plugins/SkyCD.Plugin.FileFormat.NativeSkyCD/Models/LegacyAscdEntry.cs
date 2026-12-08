@@ -1,4 +1,4 @@
-namespace SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
+namespace SkyCD.Plugin.FileFormat.NativeSkyCD.Models;
 
 public sealed class LegacyAscdEntry
 {

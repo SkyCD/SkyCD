@@ -1,12 +1,12 @@
 using System.Collections.Generic;
 using SkyCD.SDK.Localization;
 
-namespace SkyCD.Plugin.FileFormat.LegacySkyCD;
+namespace SkyCD.Plugin.FileFormat.NativeSkyCD;
 
-public sealed class LegacyAscdTranslations : ILocalizationPluginCapability
+public sealed class NativeAscdTranslations : ILocalizationPluginCapability
 {
     private static readonly EmbeddedTranslationCatalog Catalogs =
-        new(typeof(LegacyAscdTranslations).Assembly, "SkyCD.Plugin.FileFormat.LegacySkyCD.Translations.");
+        new(typeof(NativeAscdTranslations).Assembly, "SkyCD.Plugin.FileFormat.NativeSkyCD.Translations.");
 
     public IReadOnlyDictionary<string, string> GetTranslations() => Catalogs.GetTranslations();
 

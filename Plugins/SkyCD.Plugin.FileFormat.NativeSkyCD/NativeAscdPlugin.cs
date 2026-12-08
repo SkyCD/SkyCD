@@ -11,12 +11,12 @@ using System.Threading.Tasks;
 using SkyCD.FileFormats;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Localization;
-using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
-using SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
+using SkyCD.Plugin.FileFormat.NativeSkyCD.Models;
+using SkyCD.Plugin.FileFormat.NativeSkyCD.Parsing;
 
-namespace SkyCD.Plugin.FileFormat.LegacySkyCD;
+namespace SkyCD.Plugin.FileFormat.NativeSkyCD;
 
-public sealed class LegacyAscdPlugin(ITranslationProvider localization) :
+public sealed class NativeAscdPlugin(ITranslationProvider localization) :
     IFileFormatPluginCapability, IDataLossAwareFileFormatCapability
 {
     private const string StatusNameKey = "skycd.status_name";
@@ -27,6 +27,8 @@ public sealed class LegacyAscdPlugin(ITranslationProvider localization) :
     };
 
     private const string FormatHeaderPrefix = "# format: skycd-nf";
+    private const string LegacyVersion = "1.0";
+    private const string CurrentVersion = "2.0";
     private static readonly StringComparer KeyComparer = StringComparer.OrdinalIgnoreCase;
 
     public FileFormatDescriptor SupportedFormat =>
@@ -91,6 +93,7 @@ public sealed class LegacyAscdPlugin(ITranslationProvider localization) :
                 };
             }
 
+            // Earlier SkyCD 3 builds also wrote JSON and metadata under the 1.0 header.
             var documents = new List<Dictionary<string, object?>>();
             Dictionary<string, object?>? metadata = null;
             string? line;
@@ -162,6 +165,15 @@ public sealed class LegacyAscdPlugin(ITranslationProvider localization) :
                     continue;
                 }
 
+                if (version != LegacyVersion)
+                {
+                    return new FileFormatReadResult
+                    {
+                        Success = false,
+                        Error = FormatLineError(lineNumber, localization.Get("message.ascd_reader.unsupported_record"))
+                    };
+                }
+
                 if (!TryParseLegacyRecord(trimmedLine, out var entry, out var legacyError))
                 {
                     return new FileFormatReadResult
@@ -213,12 +225,11 @@ public sealed class LegacyAscdPlugin(ITranslationProvider localization) :
         try
         {
             var (rows, metadata) = UnwrapPayload(request.Payload);
-            var entries = ResolveEntries(rows, out var versionHint);
+            var entries = ResolveEntries(rows);
             using var compressed = new DeflateStream(request.Target, CompressionMode.Compress, leaveOpen: true);
             using var writer = new StreamWriter(compressed, Encoding.UTF8, leaveOpen: true);
 
-            var version = string.IsNullOrWhiteSpace(versionHint) ? "1.0" : versionHint.Trim();
-            await writer.WriteLineAsync($"{FormatHeaderPrefix} {version}".AsMemory(), cancellationToken);
+            await writer.WriteLineAsync($"{FormatHeaderPrefix} {CurrentVersion}".AsMemory(), cancellationToken);
 
             if (metadata.Count > 0)
             {
@@ -288,21 +299,22 @@ public sealed class LegacyAscdPlugin(ITranslationProvider localization) :
     private static bool TryParseHeaderVersion(string headerLine, out string version)
     {
         var trimmed = headerLine.Trim();
-        if (!trimmed.StartsWith(FormatHeaderPrefix, StringComparison.OrdinalIgnoreCase))
+        if (trimmed.Equals(FormatHeaderPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            version = LegacyVersion;
+            return true;
+        }
+
+        if (trimmed.Length <= FormatHeaderPrefix.Length ||
+            !trimmed.StartsWith(FormatHeaderPrefix, StringComparison.OrdinalIgnoreCase) ||
+            !char.IsWhiteSpace(trimmed[FormatHeaderPrefix.Length]))
         {
             version = string.Empty;
             return false;
         }
 
-        version = trimmed.Length == FormatHeaderPrefix.Length
-            ? "1.0"
-            : trimmed[FormatHeaderPrefix.Length..].Trim();
-        if (string.IsNullOrWhiteSpace(version))
-        {
-            version = "1.0";
-        }
-
-        return true;
+        version = trimmed[FormatHeaderPrefix.Length..].Trim();
+        return version is LegacyVersion or CurrentVersion;
     }
 
     private bool TryParseLegacyRecord(string line, out LegacyAscdEntry entry, out string error)
@@ -351,7 +363,7 @@ public sealed class LegacyAscdPlugin(ITranslationProvider localization) :
             return false;
         }
 
-        if (!TryParseQuotedFields(line, openParen + 1, closeParen - 1, out var values, out error))
+        if (!TryParseLegacyFields(line, openParen + 1, closeParen - 1, out var values, out error))
         {
             entry = null!;
             return false;
@@ -384,7 +396,7 @@ public sealed class LegacyAscdPlugin(ITranslationProvider localization) :
         return true;
     }
 
-    private bool TryParseQuotedFields(string text, int startIndex, int endIndex, out List<string> values,
+    private bool TryParseLegacyFields(string text, int startIndex, int endIndex, out List<string> values,
         out string error)
     {
         values = [];
@@ -397,43 +409,59 @@ public sealed class LegacyAscdPlugin(ITranslationProvider localization) :
                 index++;
             }
 
-            if (index > endIndex || text[index] != '\'')
+            if (index <= endIndex && text[index] == '\'')
             {
-                error = localization.Get("message.ascd_reader.expected_quoted_value");
-                return false;
-            }
-
-            index++;
-            var builder = new StringBuilder();
-            var closed = false;
-            while (index <= endIndex)
-            {
-                var ch = text[index];
-                if (ch == '\'')
+                index++;
+                var builder = new StringBuilder();
+                var closed = false;
+                while (index <= endIndex)
                 {
-                    if (index + 1 <= endIndex && text[index + 1] == '\'')
+                    var ch = text[index];
+                    if (ch == '\'')
                     {
-                        builder.Append('\'');
-                        index += 2;
-                        continue;
+                        if (index + 1 <= endIndex && text[index + 1] == '\'')
+                        {
+                            builder.Append('\'');
+                            index += 2;
+                            continue;
+                        }
+
+                        closed = true;
+                        index++;
+                        break;
                     }
 
-                    closed = true;
+                    builder.Append(ch);
                     index++;
-                    break;
                 }
 
-                builder.Append(ch);
-                index++;
-            }
+                if (!closed)
+                {
+                    error = localization.Get("message.ascd_reader.unterminated_quoted_value");
+                    return false;
+                }
 
-            if (!closed)
+                values.Add(builder.ToString());
+
+            }
+            else
             {
-                error = localization.Get("message.ascd_reader.unterminated_quoted_value");
-                return false;
-            }
+                // Some original writers left ParentID and Size unquoted.
+                var start = index;
+                while (index <= endIndex && text[index] != ',')
+                {
+                    index++;
+                }
 
-            values.Add(builder.ToString());
+                var number = text.AsSpan(start, index - start).Trim();
+                if (values.Count is not (2 or 5) || !long.TryParse(number, out _))
+                {
+                    error = localization.Get("message.ascd_reader.expected_quoted_value");
+                    return false;
+                }
+
+                values.Add(number.ToString());
+            }
 
             while (index <= endIndex && char.IsWhiteSpace(text[index]))
             {
@@ -580,13 +608,10 @@ public sealed class LegacyAscdPlugin(ITranslationProvider localization) :
         return openParen >= 0;
     }
 
-    private static List<LegacyAscdEntry> ResolveEntries(object? payload, out string? headerVersion)
+    private static List<LegacyAscdEntry> ResolveEntries(object? payload)
     {
-        headerVersion = "1.0";
-
         if (payload is LegacyAscdCatalog catalog)
         {
-            headerVersion = catalog.HeaderVersion;
             return catalog.Entries;
         }
 

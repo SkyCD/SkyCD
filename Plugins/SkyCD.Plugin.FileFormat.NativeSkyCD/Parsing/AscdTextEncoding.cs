@@ -4,7 +4,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
+namespace SkyCD.Plugin.FileFormat.NativeSkyCD.Parsing;
 
 internal static class AscdTextEncoding
 {

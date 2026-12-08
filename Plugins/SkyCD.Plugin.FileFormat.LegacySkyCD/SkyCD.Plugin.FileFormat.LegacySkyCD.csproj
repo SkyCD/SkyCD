@@ -1,8 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <ItemGroup>
-        <Compile Include="..\Shared\FileFormatLoss\DuplicateLegacyAscdPropertyException.cs" Link="Shared/FileFormatLoss/DuplicateLegacyAscdPropertyException.cs" />
-        <Compile Include="..\Shared\FileFormatLoss\UnsupportedHistoricalAscdPropertyException.cs" Link="Shared/FileFormatLoss/UnsupportedHistoricalAscdPropertyException.cs" />
-        <Compile Include="..\Shared\FileFormatLoss\LegacyAscdPropertyValueCodec.cs" Link="Shared/FileFormatLoss/LegacyAscdPropertyValueCodec.cs" />
         <Compile Include="..\Shared\FileFormatLoss\LegacyWriteErrorData.cs" Link="Shared/FileFormatLoss/LegacyWriteErrorData.cs" />
         <Compile Include="..\Shared\FileFormatLoss\LegacyHttpsPaths.cs" Link="Shared/FileFormatLoss/LegacyHttpsPaths.cs" />
         <Compile Include="..\Shared\FileFormatLoss\LegacyHttpsDotSegmentException.cs" Link="Shared/FileFormatLoss/LegacyHttpsDotSegmentException.cs" />
@@ -19,10 +16,9 @@
         <Company>SkyCD</Company>
         <Authors>SkyCD</Authors>
         <AssemblyTitle>Legacy SkyCD Formats</AssemblyTitle>
-        <Description>Reads and writes the legacy SkyCD text (.scd), compressed text (.cscd), advanced (.ascd) and VB6 binary (.scd) catalog formats.</Description>
+        <Description>Reads and writes the legacy SkyCD text (.scd), compressed text (.cscd) and VB6 binary (.scd) catalog formats.</Description>
     </PropertyGroup>
     <ItemGroup>
-        <EmbeddedResource Include="Translations\*.yaml" />
         <AssemblyMetadata Include="AuthorUrl" Value="https://sourceforge.net/projects/skycd/"/>
     </ItemGroup>
 </Project>
