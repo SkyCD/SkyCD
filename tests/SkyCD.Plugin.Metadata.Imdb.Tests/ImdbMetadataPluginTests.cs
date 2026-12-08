@@ -101,7 +101,7 @@ public class ImdbMetadataPluginTests
     {
         var request = new OnlineMetadataRequest("The Matrix", null, "en")
         {
-            Properties = id is null ? null : new Dictionary<string, string> { ["ImdbId"] = id }
+            Properties = id is null ? new Dictionary<string, string>() : new Dictionary<string, string> { ["ImdbId"] = id }
         };
 
         Assert.Equal("https://www.imdb.com/find/?q=The%20Matrix&s=tt", Plugin().ResolveUrl(request));

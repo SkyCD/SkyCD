@@ -127,15 +127,12 @@ internal sealed class CatalogMetadataEnrichment(CatalogDocumentRepository reposi
         async Task FetchSourcesAsync(IReadOnlyList<string> sourceIds, OnlineMetadataRequest request)
         {
             var properties = new Dictionary<string, string>(collectedProperties, StringComparer.OrdinalIgnoreCase);
-            if (request.Properties is not null)
-            {
-                foreach (var (key, value) in request.Properties) properties[key] = value;
-            }
+            foreach (var (key, value) in request.Properties) properties[key] = value;
 
             using var file = sourcePath is null ? null : new OnlineMetadataFileSource(sourcePath, entry.Size);
             var input = request with
             {
-                Properties = properties.Count == 0 ? null : properties,
+                Properties = properties,
                 File = file is null ? null : new OnlineMetadataFile(contentType, file)
             };
             Merge(await sources.FetchAsync(sourceIds, input, onlineMetadataTimeout, cancellationToken)
@@ -144,10 +141,21 @@ internal sealed class CatalogMetadataEnrichment(CatalogDocumentRepository reposi
 
         void Merge(OnlineMetadataRun metadata)
         {
+            if (metadata.CollectedProperties is { } updated)
+            {
+                foreach (var key in facts.Keys.ToArray())
+                {
+                    if (updated.TryGetValue(key, out var value)) facts[key] = value;
+                    else facts.Remove(key);
+                }
+
+                collectedProperties.Clear();
+                foreach (var (key, value) in updated) collectedProperties[key] = value;
+            }
             foreach (var (key, value) in metadata.Facts)
             {
                 facts.TryAdd(key, value);
-                collectedProperties.TryAdd(key, value);
+                if (metadata.CollectedProperties is null) collectedProperties.TryAdd(key, value);
             }
             results.AddRange(metadata.Results);
         }

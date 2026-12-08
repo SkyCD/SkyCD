@@ -38,8 +38,12 @@ public sealed class MetadataProviderPriorityTests
     {
         var manager = new MediaExtensionManager([
             new MediaProvider("stream", "1", new StreamMetadata(() => { }, properties =>
-                Assert.Equal("tt0133093", properties!["ImdbId"]))),
-            new MediaProvider("path", "1", new LocalMetadata(() => { }, "tt0133093"))
+            {
+                Assert.Equal("tt0133093", properties["ImdbId"]);
+                Assert.Equal("The Matrix", properties["Title"]);
+            })),
+            new MediaProvider("path", "1", new LocalMetadata(() => { }, "tt0133093",
+                properties => properties["Title"] = "The Matrix"))
             {
                 PriorityOverride = 100
             }]);
@@ -54,7 +58,7 @@ public sealed class MetadataProviderPriorityTests
     private static MediaDescriptor Descriptor(int priority) =>
         new([".test"], [], new MediaMetadataSchema("test.priority", 1, [new("ImdbId", MediaMetadataType.Text)]), Priority: priority);
 
-    private sealed class StreamMetadata(Action onExtract, Action<IReadOnlyDictionary<string, string>?>? inspect = null) : IMediaMetadataCapability
+    private sealed class StreamMetadata(Action onExtract, Action<IDictionary<string, string>>? inspect = null) : IMediaMetadataCapability
     {
         public MediaDescriptor Descriptor => MetadataProviderPriorityTests.Descriptor(20);
 
@@ -67,7 +71,8 @@ public sealed class MetadataProviderPriorityTests
         }
     }
 
-    private sealed class LocalMetadata(Action onExtract, string? id = null) : ILocalMediaMetadataCapability
+    private sealed class LocalMetadata(Action onExtract, string? id = null,
+        Action<IDictionary<string, string>>? edit = null) : ILocalMediaMetadataCapability
     {
         public MediaDescriptor Descriptor => MetadataProviderPriorityTests.Descriptor(-10);
 
@@ -75,6 +80,7 @@ public sealed class MetadataProviderPriorityTests
             IProgress<MediaProgress>? progress, CancellationToken cancellationToken)
         {
             onExtract();
+            edit?.Invoke(context.Properties);
             return Task.FromResult(new MediaExtractionResult(id is null ? [] : [new("ImdbId", MediaMetadataType.Text, Text: id)]));
         }
     }

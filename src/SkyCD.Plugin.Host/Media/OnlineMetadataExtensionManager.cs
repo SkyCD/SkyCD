@@ -98,7 +98,8 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
             timeoutSource.CancelAfter(timeout);
             try
             {
-                var result = await provider.Capability.FetchAsync(request with { Properties = properties.Snapshot() }, timeoutSource.Token)
+                var editable = properties.Snapshot();
+                var result = await provider.Capability.FetchAsync(request with { Properties = editable }, timeoutSource.Token)
                     .WaitAsync(timeoutSource.Token).ConfigureAwait(false);
                 if (result is null)
                 {
@@ -111,6 +112,7 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
                 if (result.Succeeded)
                 {
                     Merge(merged, result.Facts);
+                    properties.AcceptEdits(editable, merged);
                     properties.Merge(result.Facts);
                     logger?.LogInformation("Online metadata source {SourceId} returned {FactCount} facts.",
                         sourceId, result.Facts.Count);
@@ -135,7 +137,7 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
             }
         }
 
-        return new OnlineMetadataRun(merged, results);
+        return new OnlineMetadataRun(merged, results) { CollectedProperties = properties.Snapshot() };
     }
 
     /// <summary>Copies facts under first-wins precedence so an earlier source is never overwritten.</summary>

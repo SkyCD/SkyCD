@@ -108,7 +108,8 @@ public sealed class MediaExtensionManager
             foreach (var (provider, descriptor) in detectors)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var executed = await ExecuteAsync(provider, descriptor, item with { Properties = properties.Snapshot() },
+                var editable = properties.Snapshot();
+                var executed = await ExecuteAsync(provider, descriptor, item with { Properties = editable },
                     openSource, progress, cancellationToken, effective, selection, sourcePath, bestEffort: true);
                 if (executed is not { } detection)
                 {
@@ -116,6 +117,7 @@ public sealed class MediaExtensionManager
                 }
 
                 results.Add(detection);
+                properties.AcceptEdits(editable);
                 properties.Merge(detection.Result.Metadata?.Values);
                 detections.Add(MediaMimeType.ReadDetected(detection.Result.Schema, detection.Result.Metadata));
             }
@@ -142,11 +144,13 @@ public sealed class MediaExtensionManager
         foreach (var (provider, descriptor) in collectors)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var executed = await ExecuteAsync(provider, descriptor, item with { Properties = properties.Snapshot() },
+            var editable = properties.Snapshot();
+            var executed = await ExecuteAsync(provider, descriptor, item with { Properties = editable },
                 openSource, progress, cancellationToken, effective, selection, sourcePath, bestEffort: false);
             if (executed is { } result)
             {
                 results.Add(result);
+                if (!result.Result.Failed && IsMetadataProvider(provider)) properties.AcceptEdits(editable);
                 properties.Merge(result.Result.Metadata?.Values);
             }
         }

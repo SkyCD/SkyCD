@@ -47,7 +47,8 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
         {
             cancellationToken.ThrowIfCancellationRequested();
             var facts = target.Facts;
-            if (properties.Snapshot() is { } collected)
+            var collected = properties.Snapshot();
+            if (collected.Count > 0)
             {
                 var combined = facts is null
                     ? new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)

@@ -102,6 +102,46 @@ public class OnlineMetadataExtensionManagerTests
     }
 
     [Fact]
+    public async Task OnlySuccessfulPropertyEditsCarryForward()
+    {
+        var request = Request();
+        request.Properties["Obsolete"] = "old";
+        var first = Provider("first", new StubSource("first", (input, _) =>
+        {
+            input.Properties.Remove("Obsolete");
+            input.Properties["ImdbId"] = "tt0133093";
+            return Task.FromResult(OnlineMetadataResult.Success("first", null,
+                new Dictionary<string, string> { ["Title"] = "The Matrix" }));
+        })) with
+        {
+            Priority = 20
+        };
+        var failed = Provider("failed", new StubSource("failed", (input, _) =>
+        {
+            input.Properties["ImdbId"] = "tt9999999";
+            return Task.FromResult(OnlineMetadataResult.Failure("failed", null, "failed"));
+        })) with
+        {
+            Priority = 10
+        };
+        var last = Provider("last", new StubSource("last", (input, _) =>
+        {
+            Assert.False(input.Properties.ContainsKey("Obsolete"));
+            Assert.Equal("tt0133093", input.Properties["ImdbId"]);
+            return Task.FromResult(OnlineMetadataResult.Success("last", null,
+                new Dictionary<string, string> { ["Year"] = "1999" }));
+        }));
+        var manager = new OnlineMetadataExtensionManager([last, failed, first]);
+
+        var run = await manager.FetchAsync(["last", "failed", "first"], request, LookupTimeout, CancellationToken.None);
+
+        Assert.True(run.Results[2].Succeeded);
+        Assert.Equal("tt0133093", run.CollectedProperties!["ImdbId"]);
+        Assert.False(run.CollectedProperties.ContainsKey("Obsolete"));
+        Assert.Equal("old", request.Properties["Obsolete"]);
+    }
+
+    [Fact]
     public async Task PrerequisiteMustBeEnabledAndHigherPriorityRunsFirst()
     {
         var metadata = Provider("imdb", Succeeds("imdb", null, "Title", "IMDb")) with
