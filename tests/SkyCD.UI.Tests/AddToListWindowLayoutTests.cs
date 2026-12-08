@@ -924,7 +924,7 @@ public sealed class AddToListWindowLayoutTests
         public object CreateConnectionFields(RemoteConnectionUiContext context) =>
             new ComboBox { Classes = { "source-field" } };
 
-        public object CreateConnectionActions(RemoteConnectionUiContext context) => context.CreateStandardAction();
+        public object? CreateConnectionActions(RemoteConnectionUiContext context) => context.CreateStandardAction();
     }
 
     private static double IconInset(PackIconControl icon, Control container) =>
