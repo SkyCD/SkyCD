@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using AngleSharp.Dom;
@@ -16,6 +17,10 @@ internal static class TitleLookup
         target.Kind == MetadataTargetKind.Text ? target.Value
             : properties?.TryGetValue("Query", out var query) == true ? query : null;
 
+    public static string ReadSuggestionTitle(string fileName, IReadOnlyDictionary<string, string> properties) =>
+        properties.TryGetValue("Title", out var title) && !string.IsNullOrWhiteSpace(title)
+            ? title.Trim() : Path.GetFileNameWithoutExtension(fileName);
+
     public static bool IsDetailUrl(string? url, string[] hosts, Func<Uri, string?> detailUrl) =>
         MetadataTarget.MatchesHost(url, hosts) && detailUrl(new Uri(url!)) is not null;
 
@@ -27,6 +32,47 @@ internal static class TitleLookup
     }
 
     public static bool IsNumericId(string? id) => !string.IsNullOrEmpty(id) && id.All(char.IsAsciiDigit);
+
+    public static async Task<IReadOnlyList<OnlineMetadataCandidate>> SearchAsync(IHttpClient http,
+        Uri searchUrl, string query, string[] hosts, Func<Uri, string?> readId, CancellationToken cancellationToken)
+    {
+        var document = PageMeta.Parse(await http.GetStringAsync(searchUrl, cancellationToken).ConfigureAwait(false));
+        if (document is null) return [];
+
+        var title = NormalizeTitle(query);
+        var candidates = new Dictionary<string, OnlineMetadataCandidate>(StringComparer.Ordinal);
+        foreach (var link in document.QuerySelectorAll("a[href]"))
+        {
+            var label = NormalizeTitle(link.TextContent);
+            if (label.Length == 0 || !Uri.TryCreate(searchUrl, link.GetAttribute("href"), out var uri) ||
+                !MetadataTarget.MatchesHost(uri.AbsoluteUri, hosts))
+                continue;
+
+            var id = readId(uri);
+            if (!IsNumericId(id) || id!.TrimStart('0').Length == 0) continue;
+
+            // ANN includes the work type in the link. IMDb and AniDB can list additional
+            // information in the result row beside the title link.
+            var qualifier = link.QuerySelector("i");
+            var details = NormalizeTitle(qualifier?.TextContent ?? string.Empty);
+            if (details.Length > 0 && label.EndsWith(details, StringComparison.Ordinal))
+                label = label[..^details.Length].TrimEnd();
+            else if (link.Closest("li.ipc-metadata-list-summary-item, tr") is { } row)
+            {
+                details = NormalizeTitle(row.TextContent);
+                if (details.StartsWith(label, StringComparison.Ordinal))
+                    details = details[label.Length..].TrimStart();
+            }
+            var exact = string.Equals(label, title, StringComparison.OrdinalIgnoreCase);
+            if (label.Length > 0 && (!candidates.TryGetValue(id, out var previous) ||
+                (!previous.IsExactTitleMatch && exact)))
+            {
+                candidates[id] = new(id, label, details.Length == 0 || details == label ? null : details, exact);
+            }
+        }
+
+        return candidates.Values.ToArray();
+    }
 
     public static async Task<MetadataGatheringResult> GatherAsync(
         IHttpClient http, string sourceId, string? url, string? query, string[] hosts, Func<Uri, string?> detailUrl,

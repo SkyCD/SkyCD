@@ -31,6 +31,54 @@ public class AnimeNewsNetworkMetadataPluginTests
         Assert.Equal("https://www.animenewsnetwork.com/encyclopedia/anime.php?id=123", Assert.Single(http.Requested));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [InlineData(null)]
+    public async Task TitleLookupRequiresAnimeEvidence(bool? anime)
+    {
+        var http = new StubMetadataHttpClient("""<a href="/encyclopedia/anime.php?id=13">Cowboy Bebop</a>""");
+        var plugin = new AnimeNewsNetworkMetadataPlugin(http);
+        var properties = new Dictionary<string, string>();
+        if (anime.HasValue) properties["IsAnime"] = anime.Value.ToString();
+
+        var results = await plugin.SuggestAsync("Cowboy Bebop.mkv", properties, CancellationToken.None);
+
+        if (anime == true)
+        {
+            Assert.True(Assert.Single(results).CanApplyAutomatically);
+            Assert.Single(http.Requested);
+        }
+        else
+        {
+            Assert.Empty(results);
+            Assert.Empty(http.Requested);
+        }
+    }
+
+    [Fact]
+    public async Task SearchReturnsDistinctProviderRecordsAndMarksExactTitles()
+    {
+        var plugin = Plugin(OnlineMetadataFixtures.Read("ann-search.html"));
+
+        var results = await plugin.SuggestAsync("Cowboy Bebop.mkv",
+            new Dictionary<string, string> { ["Genre"] = "Anime" }, CancellationToken.None);
+
+        Assert.Collection(results,
+            exact =>
+            {
+                Assert.Equal("13", exact.ProviderId);
+                Assert.Equal("Cowboy Bebop", exact.Title);
+                Assert.True(exact.IsExactTitleMatch);
+                Assert.False(exact.CanApplyAutomatically);
+            },
+            alternative =>
+            {
+                Assert.Equal("9999", alternative.ProviderId);
+                Assert.False(alternative.IsExactTitleMatch);
+            });
+    }
+
     [Fact]
     public async Task CatalogLookupSkipsTitleSearchWithoutConfirmedId()
     {

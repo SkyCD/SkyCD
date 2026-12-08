@@ -56,14 +56,22 @@ by entry fingerprint. Two independently identified neighboring episodes with the
 filename series stem can supply a series ID when the current episode has no direct match.
 The series ID does not establish the current episode ID.
 
-AniDB, Anime News Network and Wikipedia require OpenSubtitles to be enabled.
-The built-in lookups apply to video files. AniDB and Anime
-News Network require a catalog property containing the respective provider ID
-(`AniDbId` or `AnimeNewsNetworkId`). IMDb can use a cataloged ID with OpenSubtitles disabled. An unresolved episode
-skips Wikipedia title lookup. Automatic Wikipedia lookup requires a single exact-title
-article with compatible work type and genre evidence in the lead. Missing, conflicting,
-or ambiguous evidence leaves the match for the Fill missing data wizard (#2711).
+The catalog metadata workflow requires OpenSubtitles for AniDB, Anime News Network and
+Wikipedia. IMDb can use a cataloged ID with OpenSubtitles disabled. An unresolved
+episode skips Wikipedia title lookup. Automatic Wikipedia lookup requires a single
+exact-title article with compatible work type and genre evidence in the lead.
 Confirmed Wikipedia article URLs can be fetched directly.
+
+For video files, the Fill missing data wizard uses enabled IMDb, AniDB and Anime News
+Network suggestion providers even when description generation and OpenSubtitles are
+disabled. Providers receive the filename and metadata properties and can suggest a
+scanned provider ID without running a title search. IMDb suggestions require
+confirmation. AniDB and Anime News Network search by title only when existing
+metadata identifies the video as anime. The wizard can automatically save a sole
+exact title match from either provider. The video page allows a candidate
+selection or manual ID entry. Blank inputs skip the provider. The wizard stores
+`ImdbId`, `AniDbId` and `AnimeNewsNetworkId` independently and uses them for
+direct lookups.
 
 Two independent plugins use current cataloged file metadata and replace the earlier
 combined Music and Book Lookup plugin. Each has an Options page that explains the media it

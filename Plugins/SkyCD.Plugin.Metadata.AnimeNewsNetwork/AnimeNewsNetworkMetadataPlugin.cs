@@ -11,7 +11,7 @@ using SkyCD.Plugin.OnlineMetadata.Parsing;
 namespace SkyCD.Plugin.Metadata.AnimeNewsNetwork;
 
 /// <summary>Fetches an explicitly identified Anime News Network encyclopedia record and reads its structured data and profile table.</summary>
-public sealed class AnimeNewsNetworkMetadataPlugin : IMetadataGatherer
+public sealed class AnimeNewsNetworkMetadataPlugin : IProvidesMetadataSuggestions
 {
     /// <summary>Stable source id shared with saved GenDesc settings and template variables.</summary>
     public const string SourceIdValue = "ann";
@@ -28,6 +28,23 @@ public sealed class AnimeNewsNetworkMetadataPlugin : IMetadataGatherer
     public string DisplayName => "Anime News Network";
 
     public IReadOnlyList<string> KnownHosts => Hosts;
+
+    public string ProviderIdProperty => "AnimeNewsNetworkId";
+
+    public Task<IReadOnlyList<OnlineMetadataCandidate>> SuggestAsync(string fileName,
+        IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
+    {
+        var title = TitleLookup.ReadSuggestionTitle(fileName, properties);
+        if (ReadStoredId(properties.GetValueOrDefault("ScannedAnimeNewsNetworkId")) is { } scannedId)
+            return Task.FromResult<IReadOnlyList<OnlineMetadataCandidate>>([new(scannedId, title, null, false)]);
+
+        if (string.IsNullOrWhiteSpace(title) || !AnimeTitleLookup.HasAnimeClassification(properties))
+            return Task.FromResult<IReadOnlyList<OnlineMetadataCandidate>>([]);
+
+        var query = Uri.EscapeDataString(title);
+        return AnimeTitleLookup.SearchAsync(http, new Uri($"https://www.animenewsnetwork.com/encyclopedia/search/name?q={query}"), title,
+            Hosts, static uri => uri.AbsolutePath == "/encyclopedia/anime.php" ? System.Web.HttpUtility.ParseQueryString(uri.Query)["id"] : null, cancellationToken);
+    }
 
     internal string? ResolveUrl(MetadataTarget target, IDictionary<string, string>? properties = null)
     {
@@ -61,7 +78,11 @@ public sealed class AnimeNewsNetworkMetadataPlugin : IMetadataGatherer
 
     private static string? ReadStoredId(IDictionary<string, string>? properties, string key)
     {
-        if (properties?.TryGetValue(key, out var value) != true) return null;
+        return properties?.TryGetValue(key, out var value) == true ? ReadStoredId(value) : null;
+    }
+
+    private static string? ReadStoredId(string? value)
+    {
         var id = value?.Trim();
         return TitleLookup.IsNumericId(id) && id!.TrimStart('0').Length > 0 ? id : null;
     }
