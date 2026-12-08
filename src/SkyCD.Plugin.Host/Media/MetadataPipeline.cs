@@ -10,7 +10,7 @@ internal sealed record MetadataStage(int Priority,
     Func<Dictionary<string, string>, CancellationToken, Task<Action<MetadataProperties>?>> RunAsync);
 
 /// <summary>Executes metadata gatherers in priority order with an isolated, editable input per gatherer.</summary>
-internal sealed class MetadataPipeline(IEnumerable<KeyValuePair<string, string>>? initial,
+internal sealed class MetadataPipeline(MetadataWorkQueue queue, IEnumerable<KeyValuePair<string, string>>? initial,
     Dictionary<string, string>? editedFacts = null)
 {
     private readonly MetadataProperties properties = new(initial);
@@ -23,7 +23,8 @@ internal sealed class MetadataPipeline(IEnumerable<KeyValuePair<string, string>>
         {
             cancellationToken.ThrowIfCancellationRequested();
             var editable = properties.Snapshot();
-            var publish = await stage.RunAsync(editable, cancellationToken).ConfigureAwait(false);
+            var publish = await queue.EnqueueAsync(stage.Priority, token => stage.RunAsync(editable, token), cancellationToken)
+                .ConfigureAwait(false);
             if (publish is null) continue;
             cancellationToken.ThrowIfCancellationRequested();
             properties.AcceptEdits(editable, editedFacts);

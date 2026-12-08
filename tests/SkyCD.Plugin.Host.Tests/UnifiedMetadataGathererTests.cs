@@ -40,6 +40,108 @@ public sealed class UnifiedMetadataGathererTests
         Assert.Equal(["file", "lookup", "root"], gatherer.Operations);
     }
 
+    [Fact]
+    public async Task FileRootAndLookupWorkShareOnePriorityQueue()
+    {
+        var queue = new MetadataWorkQueue(concurrency: 1);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var order = new List<string>();
+        var root = new MediaTargetExtensionManager([
+            new MediaTargetProvider("root", "1", new BlockingRootGatherer(started, release))
+        ], metadataQueue: queue);
+        var file = new MediaExtensionManager([
+            new MediaProvider("file", "1", new LegacyFileGatherer(() => order.Add("file"))) { PriorityOverride = 10 }
+        ], metadataQueue: queue);
+        var lookup = new OnlineMetadataExtensionManager([
+            new OnlineMetadataProvider("lookup", "1", new LookupGatherer(() => order.Add("lookup"))) { Priority = 90 }
+        ], metadataQueue: queue);
+        var rootTask = root.CaptureAsync(new MediaTarget(MediaTargetKind.Volume, Name: "Root"), CancellationToken.None);
+        try
+        {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            using var cancel = new CancellationTokenSource();
+            var canceled = file.ProcessAsync(new MediaItem(".test", null, 0),
+                _ => Task.FromResult<Stream>(new MemoryStream()), cancellationToken: cancel.Token);
+            var fileTask = file.ProcessAsync(new MediaItem(".test", null, 0),
+                _ => Task.FromResult<Stream>(new MemoryStream()));
+            var lookupTask = lookup.FetchAsync(["lookup"], new OnlineMetadataRequest("Entry", null, "en"),
+                TimeSpan.FromSeconds(5), CancellationToken.None);
+
+            await cancel.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => canceled.WaitAsync(TimeSpan.FromSeconds(5)));
+            Assert.Empty(order);
+
+            release.TrySetResult();
+            await Task.WhenAll(rootTask, fileTask, lookupTask).WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(["lookup", "file"], order);
+        }
+        finally
+        {
+            release.TrySetResult();
+            await rootTask;
+        }
+    }
+
+    [Fact]
+    public async Task GathererCanAwaitAnotherLookupOnTheSameQueue()
+    {
+        var queue = new MetadataWorkQueue(concurrency: 1);
+        var nestedSource = new LookupGatherer(() => { });
+        var nested = new OnlineMetadataExtensionManager([new("nested", "1", nestedSource)], metadataQueue: queue);
+        var outer = new OnlineMetadataExtensionManager([
+            new("outer", "1", new NestedLookupGatherer(nested))
+        ], metadataQueue: queue);
+
+        var results = await outer.FetchAsync(["outer"], new OnlineMetadataRequest("Entry", null, "en"),
+            TimeSpan.FromSeconds(5), CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.True(Assert.Single(results.Results).Succeeded);
+    }
+
+    private sealed class NestedLookupGatherer(OnlineMetadataExtensionManager nested) : IMetadataGatherer
+    {
+        public string SourceId => "outer";
+        public string DisplayName => "Outer lookup";
+
+        public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, string> properties,
+            CancellationToken cancellationToken)
+        {
+            var result = await nested.FetchAsync(["lookup"], new OnlineMetadataRequest(target.Value, null, "en"),
+                TimeSpan.FromSeconds(5), cancellationToken);
+            Assert.True(Assert.Single(result.Results).Succeeded);
+            return MetadataGatheringResult.Success(SourceId, null, result.Facts);
+        }
+    }
+
+    private sealed class BlockingRootGatherer(TaskCompletionSource started, TaskCompletionSource release)
+        : IMediaTargetMetadataCapability
+    {
+        public MediaTargetDescriptor Descriptor => new();
+        public bool Supports(MediaTarget target) => true;
+
+        public async Task<MediaTargetCapture?> CaptureAsync(MediaTarget target, IProgress<MediaProgress>? progress,
+            CancellationToken cancellationToken)
+        {
+            started.TrySetResult();
+            await release.Task.WaitAsync(cancellationToken);
+            return null;
+        }
+    }
+
+    private sealed class LookupGatherer(Action invoke) : IMetadataGatherer
+    {
+        public string SourceId => "lookup";
+        public string DisplayName => "Lookup";
+
+        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, string> properties,
+            CancellationToken cancellationToken)
+        {
+            invoke();
+            return Task.FromResult(MetadataGatheringResult.Success(SourceId, null, new Dictionary<string, string>()));
+        }
+    }
+
     private sealed class Gatherer : IMetadataGatherer
     {
         public string SourceId => "gatherer";
@@ -86,14 +188,17 @@ public sealed class UnifiedMetadataGathererTests
         }
     }
 
-    private sealed class LegacyFileGatherer : IMediaMetadataCapability
+    private sealed class LegacyFileGatherer(Action? invoke = null) : IMediaMetadataCapability
     {
         public MediaDescriptor Descriptor => new([".test"], [], Schema with { Id = "test.legacy" }, Priority: 90);
 
         public Task<MediaExtractionResult> ExtractAsync(MediaItem item, IMediaSource source,
-            IProgress<MediaProgress>? progress, CancellationToken cancellationToken) =>
-            Task.FromResult(new MediaExtractionResult([
+            IProgress<MediaProgress>? progress, CancellationToken cancellationToken)
+        {
+            invoke?.Invoke();
+            return Task.FromResult(new MediaExtractionResult([
                 new("Title", MediaMetadataType.Text, Text: "From an earlier file provider")
             ]));
+        }
     }
 }

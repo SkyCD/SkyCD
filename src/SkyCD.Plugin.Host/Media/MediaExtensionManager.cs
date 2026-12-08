@@ -28,9 +28,11 @@ public sealed class MediaExtensionManager
     private readonly SemaphoreSlim slots;
     private readonly ILogger<MediaExtensionManager>? logger;
 
+    internal MetadataWorkQueue MetadataQueue { get; }
+
     public MediaExtensionManager(IEnumerable<MediaProvider> providers, MediaExecutionLimits? limits = null,
         Func<string, IReadOnlyDictionary<string, string?>>? settingsSource = null,
-        ILogger<MediaExtensionManager>? logger = null)
+        ILogger<MediaExtensionManager>? logger = null, MetadataWorkQueue? metadataQueue = null)
     {
         this.providers = providers.Where(provider => IsMetadataProvider(provider) ||
             provider.Capability is IMediaPreviewCapability or ILocalMediaPreviewCapability).ToArray();
@@ -44,6 +46,7 @@ public sealed class MediaExtensionManager
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(this.limits.ProbeBytes);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(this.limits.ProbeTimeoutMilliseconds);
         slots = new SemaphoreSlim(this.limits.Concurrency);
+        MetadataQueue = metadataQueue ?? new MetadataWorkQueue(this.limits.Concurrency);
     }
 
     public bool HasMetadataProviders => providers.Any(IsMetadataProvider);
@@ -100,7 +103,7 @@ public sealed class MediaExtensionManager
         var collectors = resolved.Where(candidate => !IsContentTypeProvider(candidate.Provider, candidate.Descriptor))
             .ToList();
         var results = new List<(int Priority, MediaProviderResult Result)>();
-        var pipeline = new MetadataPipeline(item.Properties);
+        var pipeline = new MetadataPipeline(MetadataQueue, item.Properties);
 
         if (detectors.Length > 0)
         {
