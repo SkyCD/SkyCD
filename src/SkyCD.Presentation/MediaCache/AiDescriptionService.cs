@@ -1,12 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Documents;
-using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Presentation.MediaCache.Exceptions;
@@ -23,33 +19,23 @@ public sealed class AiDescriptionService
     /// <summary>Bounded parallelism for a batch generation pass.</summary>
     public const int MaxBatchConcurrency = 2;
 
-    /// <summary>Per-source bound for the online metadata lookups a generation pass makes.</summary>
-    public static readonly TimeSpan DefaultOnlineMetadataTimeout = TimeSpan.FromSeconds(10);
-
     private const string ContextFingerprintKey = "AiDescriptionContextFingerprint";
 
     private readonly CatalogDocumentRepository repository;
     private readonly IMediaCacheStore store;
     private readonly IDescriptionGeneratorCapability? capability;
     private readonly Func<AiScanPolicy>? scanPolicyFactory;
-    private readonly IOnlineMetadataService? onlineMetadata;
-    private readonly TimeSpan onlineMetadataTimeout;
 
     public AiDescriptionService(
         CatalogDocumentRepository repository,
         IMediaCacheStore store,
         IDescriptionGeneratorCapability? capability = null,
-        Func<AiScanPolicy>? scanPolicyFactory = null,
-        IOnlineMetadataService? onlineMetadata = null,
-        TimeSpan? onlineMetadataTimeout = null)
+        Func<AiScanPolicy>? scanPolicyFactory = null)
     {
         this.repository = repository ?? throw new ArgumentNullException(nameof(repository));
         this.store = store ?? throw new ArgumentNullException(nameof(store));
         this.capability = capability;
         this.scanPolicyFactory = scanPolicyFactory;
-        this.onlineMetadata = onlineMetadata;
-        this.onlineMetadataTimeout = onlineMetadataTimeout ?? DefaultOnlineMetadataTimeout;
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(this.onlineMetadataTimeout, TimeSpan.Zero);
     }
 
     /// <summary>Reports the configured provider and the context an explicit pass would use.</summary>
@@ -160,15 +146,6 @@ public sealed class AiDescriptionService
             return new AiDescriptionGenerationOutcome(Read(entryId), Skipped: true);
         }
 
-        if (entry is not null && onlineMetadata is { SourceIds.Count: > 0 } sources)
-        {
-            var run = await GatherOnlineMetadataAsync(entry, context.SourceFingerprint, sources, cancellationToken)
-                .ConfigureAwait(false);
-            descriptions.SaveOnlineMetadata(entryId, context.SourceFingerprint, run, DateTimeOffset.UtcNow,
-                preserveMissingFacts: fillMissingData);
-            context = attachOriginalFile ? descriptions.BuildOriginal(entryId, options) : descriptions.Build(entryId, options);
-        }
-
         if (fillMissingData && (Read(entryId).HasText ||
             (entry?.Properties.TryGetValue("Description", out var existing) == true &&
                 !string.IsNullOrWhiteSpace(existing?.ToString()))))
@@ -182,133 +159,6 @@ public sealed class AiDescriptionService
         cancellationToken.ThrowIfCancellationRequested();
         descriptions.Save(context, description);
         return new AiDescriptionGenerationOutcome(Read(entryId), Skipped: false);
-    }
-
-    private async Task<OnlineMetadataRun> GatherOnlineMetadataAsync(CatalogDocument entry, string fingerprint,
-        IOnlineMetadataService sources, CancellationToken cancellationToken)
-    {
-        var contentType = FileMimeTypeResolver.Resolve(entry);
-        var match = await VideoIdentityCache.ResolveAsync(store, entry, fingerprint, contentType, sources,
-            onlineMetadataTimeout, cancellationToken).ConfigureAwait(false);
-
-        var properties = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var record in store.GetRecordsForEntry(entry.Id).Where(record =>
-                     record.Fingerprint == fingerprint && record.State == MediaCacheRecordState.Captured &&
-                     record.PluginId != MediaCacheRecord.HostPluginId &&
-                     !CatalogDescriptionService.IsGeneratedDescriptionRecord(record))
-                     .OrderByDescending(record => record.Priority).ThenBy(record => record.Id, StringComparer.Ordinal))
-        {
-            foreach (var field in record.Metadata)
-            {
-                if (field.GetPayload() is { } value &&
-                    Convert.ToString(value, CultureInfo.InvariantCulture) is { Length: > 0 } text)
-                {
-                    properties.TryAdd(field.Key, text);
-                }
-            }
-        }
-
-        properties["FileName"] = entry.Name;
-        foreach (var key in new[] { "ImdbId", "ScannedImdbId", "AniDbId", "ScannedAniDbId",
-                     "AnimeNewsNetworkId", "ScannedAnimeNewsNetworkId" })
-        {
-            if (entry.Properties.TryGetValue(key, out var value) &&
-                Convert.ToString(value, CultureInfo.InvariantCulture) is { Length: > 0 } text)
-            {
-                properties[key] = text;
-            }
-        }
-
-        if (match is not null)
-        {
-            properties["ImdbId"] = match.ImdbId.ToString(CultureInfo.InvariantCulture);
-        }
-        var seriesId = match?.SeriesImdbId ?? (match is null && VideoIdentityCache.IsEpisode(entry.Name)
-            ? VideoIdentityCache.FindNeighborSeries(store, entry, contentType, repository.GetAll())
-            : null);
-        if (seriesId is { } id)
-        {
-            properties["SeriesImdbId"] = id.ToString(CultureInfo.InvariantCulture);
-        }
-
-        var title = Path.GetFileNameWithoutExtension(entry.Name);
-        var query = match?.Title ?? (string.IsNullOrWhiteSpace(title) ? entry.Name : title);
-        var language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
-        var catalogFile = entry.Type == CatalogDocumentType.File
-            ? new OnlineMetadataFile(contentType, new CatalogMetadataSource(entry.Size))
-            : null;
-        var wikipediaTitle = ReadCatalogText("Title") ?? properties.GetValueOrDefault("Title") ?? query;
-        foreach (var key in new[] { "Genre", "Type" })
-        {
-            if (ReadCatalogText(key) is { } value) properties[key] = value;
-        }
-        var sourceIds = sources.SourceIds;
-        var tagged = sourceIds.Any(source =>
-            source.Equals(TaggedMediaLookup.MusicSource, StringComparison.OrdinalIgnoreCase) ||
-            source.Equals(TaggedMediaLookup.BookSource, StringComparison.OrdinalIgnoreCase))
-            ? TaggedMediaLookup.Resolve(store, entry, fingerprint, contentType)
-            : null;
-        var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        var results = new List<OnlineMetadataResult>();
-
-        foreach (var source in sourceIds)
-        {
-            var sourceId = source.ToLowerInvariant();
-            if (sourceId == VideoIdentityCache.IdentitySourceId ||
-                (sourceId is TaggedMediaLookup.MusicSource or TaggedMediaLookup.BookSource && tagged?.Source != sourceId))
-            {
-                continue;
-            }
-
-            properties.Remove("ContentType");
-            var requestQuery = sourceId == "wikipedia" ? wikipediaTitle
-                : tagged is { } lookup && lookup.Source == sourceId ? lookup.Query : query;
-            var request = new OnlineMetadataRequest(requestQuery, null,
-                language.Length == 2 && language != "iv" ? language : "en")
-            {
-                File = sourceId is TaggedMediaLookup.MusicSource or TaggedMediaLookup.BookSource ? null : catalogFile,
-                Properties = new Dictionary<string, string>(properties, StringComparer.OrdinalIgnoreCase)
-            };
-            var run = await sources.FetchAsync([source], request, onlineMetadataTimeout, cancellationToken)
-                .ConfigureAwait(false);
-            if (run.CollectedProperties is { } collected)
-            {
-                foreach (var key in facts.Keys.ToArray())
-                {
-                    if (collected.TryGetValue(key, out var value)) facts[key] = value;
-                    else facts.Remove(key);
-                }
-
-                properties.Clear();
-                foreach (var (key, value) in collected) properties[key] = value;
-            }
-
-            foreach (var (key, value) in run.Facts)
-            {
-                facts.TryAdd(key, value);
-                if (run.CollectedProperties is null) properties.TryAdd(key, value);
-            }
-            results.AddRange(run.Results);
-        }
-
-        return new OnlineMetadataRun(facts, results);
-
-        string? ReadCatalogText(string key) =>
-            entry.Properties.TryGetValue(key, out var value) && value is string text && !string.IsNullOrWhiteSpace(text)
-                ? text
-                : null;
-    }
-
-    private sealed class CatalogMetadataSource(long length) : IMediaSource
-    {
-        public long Length => length;
-        public long RemainingReadBytes => 0;
-
-        public ValueTask<ReadOnlyMemory<byte>> ReadAsync(long offset, int count, CancellationToken cancellationToken)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            return ValueTask.FromResult(ReadOnlyMemory<byte>.Empty);
-        }
     }
 
     /// <summary>

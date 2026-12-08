@@ -17,18 +17,20 @@ public sealed partial class MissingDataWindow : Window
     private readonly CatalogDocument[] files;
     private readonly MissingDataEditor editor;
     private readonly AiDescriptionService? descriptions;
+    private readonly CatalogMetadataWorkflow? metadata;
     private readonly Dictionary<string, TextBox> inputs = new(StringComparer.OrdinalIgnoreCase);
     private int step;
-    private int pluginCompleted;
     private bool busy;
     private bool pluginAttempted;
     private string pluginStatus = string.Empty;
 
-    public MissingDataWindow(CatalogDocument[] files, MissingDataEditor editor, AiDescriptionService? descriptions)
+    public MissingDataWindow(CatalogDocument[] files, MissingDataEditor editor, AiDescriptionService? descriptions,
+        CatalogMetadataWorkflow? metadata = null)
     {
         this.files = files;
         this.editor = editor;
         this.descriptions = descriptions;
+        this.metadata = metadata;
         InitializeComponent();
         Closing += (_, args) => args.Cancel = busy || !SaveCurrent();
         RenderStep();
@@ -145,7 +147,9 @@ public sealed partial class MissingDataWindow : Window
     private async Task RunPluginsAsync()
     {
         pluginAttempted = true;
-        if (descriptions?.GetProviderInfo().IsEnabled != true)
+        var canEnrich = metadata?.IsAvailable == true;
+        var canDescribe = descriptions?.GetProviderInfo().IsEnabled == true;
+        if (!canEnrich && !canDescribe)
         {
             pluginStatus = Text(UiKeys.MissingDataUnavailable);
             RenderStep();
@@ -159,19 +163,39 @@ public sealed partial class MissingDataWindow : Window
         {
             var ids = files.Where(file => editor.GetMissingFields(file.Id).Count > 0)
                 .Select(file => file.Id).ToArray();
-            var progress = new Progress<AiDescriptionBatchProgress>(value =>
+            var completed = 0;
+            var failed = 0;
+            IProgress<int> progress = new Progress<int>(count =>
             {
                 if (busy)
                 {
-                    pluginCompleted = Math.Max(pluginCompleted, value.Completed);
-                    StepRing.Value = 1d + (double)pluginCompleted / value.Total;
+                    StepRing.Value = Math.Max(StepRing.Value, 1d + (double)count / ids.Length);
                 }
             });
-            var result = await Task.Run(() => descriptions.GenerateBatchAsync(ids, regenerate: true, progress,
-                CancellationToken.None, fillMissingData: true));
-            pluginStatus = result.FailedCount == 0
+            await Parallel.ForEachAsync(ids, new ParallelOptions { MaxDegreeOfParallelism = 2 },
+                async (id, cancellationToken) =>
+                {
+                    try
+                    {
+                        if (canEnrich)
+                        {
+                            await metadata!.EnrichAsync(id, cancellationToken, preserveMissingFacts: true);
+                        }
+                        if (canDescribe)
+                        {
+                            await descriptions!.GenerateAsync(id, regenerate: true, cancellationToken,
+                                fillMissingData: true);
+                        }
+                    }
+                    catch (Exception)
+                    {
+                        Interlocked.Increment(ref failed);
+                    }
+                    progress.Report(Interlocked.Increment(ref completed));
+                });
+            pluginStatus = failed == 0
                 ? Text(UiKeys.MissingDataAutomaticDone)
-                : Format(UiKeys.MissingDataAutomaticResult, result.FailedCount);
+                : Format(UiKeys.MissingDataAutomaticResult, failed);
         }
         catch (Exception)
         {

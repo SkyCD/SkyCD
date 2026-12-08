@@ -9,7 +9,7 @@ namespace SkyCD.Presentation.ViewModels;
 
 public partial class MainWindowViewModel
 {
-    public event Action<CatalogDocument[], MissingDataEditor, AiDescriptionService?>? FillMissingDataRequested;
+    public event Action<CatalogDocument[], MissingDataEditor, AiDescriptionService?, CatalogMetadataWorkflow?>? FillMissingDataRequested;
 
     private bool CanFillMissingData() =>
         catalogRepository is not null && GetSelectedBrowserItems().Any(item => item.Type == CatalogDocumentType.File);
@@ -26,7 +26,7 @@ public partial class MainWindowViewModel
         if (files.Length > 0)
         {
             FillMissingDataRequested?.Invoke(files, new MissingDataEditor(catalogRepository, mediaCacheStore),
-                aiDescriptionService);
+                aiDescriptionService, catalogMetadataWorkflow);
         }
     }
 
