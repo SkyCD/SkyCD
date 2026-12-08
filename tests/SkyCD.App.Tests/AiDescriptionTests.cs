@@ -774,7 +774,10 @@ public sealed class AiDescriptionTests : IDisposable
         await service.GenerateAsync("entry", regenerate: false, CancellationToken.None);
 
         Assert.Equal([identity.SourceId, "imdb"], order);
-        Assert.Equal("665202", imdb.ImdbId);
+        Assert.Equal("665202", imdb.ObservedProperties!["ImdbId"]);
+        Assert.Equal("video/x-matroska", imdb.ObservedProperties["ContentType"]);
+        Assert.Equal("1", imdb.ObservedProperties["Length"]);
+        Assert.Equal(MetadataTargetKind.Text, imdb.Target?.Kind);
         Assert.Equal("Office Olympics", Fields(store, "entry")["Title"]);
     }
 
@@ -792,18 +795,22 @@ public sealed class AiDescriptionTests : IDisposable
         }
     }
 
-    private sealed class RecordingImdbSource(List<string> order) : IOnlineMetadataSourceCapability
+    private sealed class RecordingImdbSource(List<string> order) : IMetadataGatherer
     {
         public string SourceId => "imdb";
         public string DisplayName => "IMDb";
         public IReadOnlyList<string> KnownHosts => ["imdb.com"];
-        public string? ImdbId { get; private set; }
+        public MetadataTarget? Target { get; private set; }
+        public Dictionary<string, string>? ObservedProperties { get; private set; }
 
-        public Task<OnlineMetadataResult> FetchAsync(OnlineMetadataRequest request, CancellationToken cancellationToken)
+        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, string> properties,
+            CancellationToken cancellationToken)
         {
             order.Add(SourceId);
-            ImdbId = request.Properties["ImdbId"];
-            return Task.FromResult(Ok(SourceId, null, ("Title", "Office Olympics")));
+            Target = target;
+            ObservedProperties = new Dictionary<string, string>(properties);
+            return Task.FromResult(MetadataGatheringResult.Success(SourceId, null,
+                new Dictionary<string, string> { ["Title"] = "Office Olympics" }));
         }
     }
 
@@ -869,6 +876,8 @@ public sealed class AiDescriptionTests : IDisposable
 
         Assert.Equal([source], online.LastSourceIds);
         Assert.Contains(queryEvidence, online.LastRequest!.Query);
+        Assert.NotEmpty(online.LastRequest.Properties);
+        Assert.Null(online.LastRequest.File);
         Assert.Equal("Matched title", Fields(store, entry.Id)["Title"]);
     }
 

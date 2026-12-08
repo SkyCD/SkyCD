@@ -25,18 +25,10 @@ internal static class OnlineMetadataFixtures
 
 internal static class OnlineMetadataTestRequest
 {
-    internal static OnlineMetadataRequest ForVideo(string? query, string? url, string language) =>
-        new(query, url, language) { File = FileWithType("Video/mp4") };
-
-    internal static OnlineMetadataFile FileWithType(string? contentType) => new(contentType, new StubMediaSource());
-
-    private sealed class StubMediaSource : IMediaSource
+    internal static Dictionary<string, string> VideoProperties() => new(StringComparer.OrdinalIgnoreCase)
     {
-        public long Length => 1;
-
-        public ValueTask<ReadOnlyMemory<byte>> ReadAsync(long offset, int count, CancellationToken cancellationToken) =>
-            throw new InvalidOperationException("The online lookup must not read file bytes.");
-    }
+        ["ContentType"] = "Video/mp4"
+    };
 }
 
 internal sealed class StubMetadataHttpClient(Func<string, string?> handler) : IHttpClient
@@ -63,8 +55,8 @@ internal sealed class StubMetadataHttpClient(Func<string, string?> handler) : IH
 
 internal static class OnlineMetadataDiscovery
 {
-    public static IOnlineMetadataSourceCapability Discover<TPlugin>(IHttpClient http)
-        where TPlugin : IOnlineMetadataSourceCapability
+    public static IMetadataGatherer Discover<TPlugin>(IHttpClient http)
+        where TPlugin : IMetadataGatherer
     {
         var assembly = typeof(TPlugin).Assembly;
         var platformAssemblies = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
@@ -74,6 +66,6 @@ internal static class OnlineMetadataDiscovery
         Assert.Contains(assembly.Location, entries);
 
         var plugin = new DiscoveredPluginFactory(resolveHttpClient: () => http).BuildFromAssembly(assembly);
-        return Assert.IsType<TPlugin>(Assert.Single(plugin.Capabilities.OfType<IOnlineMetadataSourceCapability>()));
+        return Assert.IsType<TPlugin>(Assert.Single(plugin.Capabilities.OfType<IMetadataGatherer>()));
     }
 }

@@ -1,10 +1,14 @@
+using System.Collections.Generic;
 using SkyCD.SDK.Capabilities.Media;
 
 namespace SkyCD.Plugin.Host.Media;
 
 public sealed record MediaProviderResult(string PluginId, string PluginVersion, string Capability,
     MediaMetadataSchema? Schema, MediaExtractionResult? Metadata, MediaPreviewResult? Preview,
-    bool Failed, bool TimedOut, string? FailureReason = null);
+    bool Failed, bool TimedOut, string? FailureReason = null)
+{
+    internal IReadOnlyDictionary<string, string>? GatheredFacts { get; init; }
+}
 
 /// <summary>
 /// Per-provider execution budget. <paramref name="ProbeBytes"/> and <paramref name="ProbeTimeoutMilliseconds"/>

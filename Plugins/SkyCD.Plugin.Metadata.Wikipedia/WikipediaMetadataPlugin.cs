@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Net.Http.Headers;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -15,7 +16,7 @@ namespace SkyCD.Plugin.Metadata.Wikipedia;
 /// direct <c>/wiki/Title</c> URL is resolved to the REST summary; otherwise the action API looks the title up
 /// (following redirects) and returns a plain-text lead section. Only JSON is consumed, so parsing is stable.
 /// </summary>
-public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
+public sealed class WikipediaMetadataPlugin : IMetadataGatherer
 {
     /// <summary>Stable source id shared with saved GenDesc settings and template variables.</summary>
     public const string SourceIdValue = "wikipedia";
@@ -37,12 +38,16 @@ public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
 
     public IReadOnlyList<string> KnownHosts => Hosts;
 
-    internal string? ResolveUrl(OnlineMetadataRequest request)
+    internal string? ResolveUrl(MetadataTarget target, IDictionary<string, string>? properties = null)
     {
-        var language = string.IsNullOrWhiteSpace(request.Language) ? "en" : request.Language.Trim().ToLowerInvariant();
-        if (OnlineMetadataRequest.MatchesHost(request.Url, Hosts))
+        var language = properties?.TryGetValue("Language", out var requestedLanguage) == true
+            ? requestedLanguage.Trim().ToLowerInvariant()
+            : "en";
+        if (language.Length == 0 || !language.All(character => char.IsAsciiLetterOrDigit(character) || character == '-'))
+            language = "en";
+        if (target.Kind == MetadataTargetKind.Url && MetadataTarget.MatchesHost(target.Value, Hosts))
         {
-            var article = new Uri(request.Url!, UriKind.Absolute);
+            var article = new Uri(target.Value, UriKind.Absolute);
             var title = WikipediaTitleFromPath(article.AbsolutePath);
             if (!string.IsNullOrWhiteSpace(title))
             {
@@ -55,36 +60,38 @@ public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
                 return $"https://{edition}.wikipedia.org/api/rest_v1/page/summary/{Uri.EscapeDataString(title)}";
             }
         }
-        if (request.Properties.TryGetValue("FileName", out var fileName) &&
-            (EpisodeFileName.IsMatch(fileName) || request.Properties.ContainsKey("SeriesImdbId")))
+        if (properties?.TryGetValue("FileName", out var fileName) == true &&
+            (EpisodeFileName.IsMatch(fileName) || properties.ContainsKey("SeriesImdbId")))
         {
             return null;
         }
 
-        if (!string.IsNullOrWhiteSpace(request.Query) && !request.Query.Contains('|'))
+        var query = ReadQuery(target, properties);
+        if (!string.IsNullOrWhiteSpace(query) && !query.Contains('|'))
             return $"https://{language}.wikipedia.org/w/api.php?action=query&format=json&redirects=1" +
-                   $"&prop=extracts|pageimages|pageprops&ppprop=disambiguation&exintro&explaintext&piprop=thumbnail&pithumbsize=640&titles={Uri.EscapeDataString(request.Query.Trim())}";
+                   $"&prop=extracts|pageimages|pageprops&ppprop=disambiguation&exintro&explaintext&piprop=thumbnail&pithumbsize=640&titles={Uri.EscapeDataString(query.Trim())}";
         return null;
     }
 
     internal void Parse(string body, Dictionary<string, string> facts) => WikipediaPageParser.Parse(body, facts);
 
-    public async Task<OnlineMetadataResult> FetchAsync(OnlineMetadataRequest request,
+    public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, string> properties,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        if (!MediaTypeHeaderValue.TryParse(request.File?.ContentType, out var contentType) ||
+        ArgumentNullException.ThrowIfNull(target);
+        if (!properties.TryGetValue("ContentType", out var value) ||
+            !MediaTypeHeaderValue.TryParse(value, out var contentType) ||
             contentType.MediaType is not { } mediaType ||
             !mediaType.StartsWith("video/", StringComparison.OrdinalIgnoreCase) ||
             mediaType.AsSpan("video/".Length).Contains('*'))
         {
-            return OnlineMetadataResult.Failure(SourceId, null,
+            return MetadataGatheringResult.Failure(SourceId, null,
                 "the source requires a video file with a resolved MIME type");
         }
 
-        var url = ResolveUrl(request);
+        var url = ResolveUrl(target, properties);
         if (url is null)
-            return OnlineMetadataResult.Failure(SourceId, null, request.Query?.Contains('|') == true
+            return MetadataGatheringResult.Failure(SourceId, null, ReadQuery(target, properties)?.Contains('|') == true
                 ? "provide a single Wikipedia article title"
                 : "the source cannot serve this request");
 
@@ -94,8 +101,8 @@ public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
             var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             Parse(body, facts);
             return facts.Count == 0
-                ? OnlineMetadataResult.Failure(SourceId, url, "no unambiguous Wikipedia article supplied metadata")
-                : OnlineMetadataResult.Success(SourceId, url, facts);
+                ? MetadataGatheringResult.Failure(SourceId, url, "no unambiguous Wikipedia article supplied metadata")
+                : MetadataGatheringResult.Success(SourceId, url, facts);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -103,9 +110,13 @@ public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
         }
         catch (Exception exception)
         {
-            return OnlineMetadataResult.Failure(SourceId, url, $"{exception.GetType().Name}: {exception.Message}");
+            return MetadataGatheringResult.Failure(SourceId, url, $"{exception.GetType().Name}: {exception.Message}");
         }
     }
+
+    private static string? ReadQuery(MetadataTarget target, IDictionary<string, string>? properties) =>
+        target.Kind == MetadataTargetKind.Text ? target.Value
+            : properties?.TryGetValue("Query", out var query) == true ? query : null;
 
     private static string WikipediaTitleFromPath(string path)
     {

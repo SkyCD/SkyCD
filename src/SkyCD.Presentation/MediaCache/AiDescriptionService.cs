@@ -191,8 +191,24 @@ public sealed class AiDescriptionService
         var match = await VideoIdentityCache.ResolveAsync(store, entry, fingerprint, contentType, sources,
             onlineMetadataTimeout, cancellationToken).ConfigureAwait(false);
 
-        // Only lookup evidence is forwarded, so local paths and unrelated catalog properties stay private.
-        var properties = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["FileName"] = entry.Name };
+        var properties = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var record in store.GetRecordsForEntry(entry.Id).Where(record =>
+                     record.Fingerprint == fingerprint && record.State == MediaCacheRecordState.Captured &&
+                     record.PluginId != MediaCacheRecord.HostPluginId &&
+                     !CatalogDescriptionService.IsGeneratedDescriptionRecord(record))
+                     .OrderByDescending(record => record.Priority).ThenBy(record => record.Id, StringComparer.Ordinal))
+        {
+            foreach (var field in record.Metadata)
+            {
+                if (field.GetPayload() is { } value &&
+                    Convert.ToString(value, CultureInfo.InvariantCulture) is { Length: > 0 } text)
+                {
+                    properties.TryAdd(field.Key, text);
+                }
+            }
+        }
+
+        properties["FileName"] = entry.Name;
         foreach (var key in new[] { "ImdbId", "ScannedImdbId", "AniDbId", "ScannedAniDbId",
                      "AnimeNewsNetworkId", "ScannedAnimeNewsNetworkId" })
         {
@@ -239,15 +255,32 @@ public sealed class AiDescriptionService
                 continue;
             }
 
+            properties.Remove("ContentType");
             var request = new OnlineMetadataRequest(tagged is { } lookup && lookup.Source == sourceId ? lookup.Query : query, null,
                 language.Length == 2 && language != "iv" ? language : "en")
             {
-                File = catalogFile,
+                File = sourceId is TaggedMediaLookup.MusicSource or TaggedMediaLookup.BookSource ? null : catalogFile,
                 Properties = new Dictionary<string, string>(properties, StringComparer.OrdinalIgnoreCase)
             };
             var run = await sources.FetchAsync([source], request, onlineMetadataTimeout, cancellationToken)
                 .ConfigureAwait(false);
-            foreach (var (key, value) in run.Facts) facts.TryAdd(key, value);
+            if (run.CollectedProperties is { } collected)
+            {
+                foreach (var key in facts.Keys.ToArray())
+                {
+                    if (collected.TryGetValue(key, out var value)) facts[key] = value;
+                    else facts.Remove(key);
+                }
+
+                properties.Clear();
+                foreach (var (key, value) in collected) properties[key] = value;
+            }
+
+            foreach (var (key, value) in run.Facts)
+            {
+                facts.TryAdd(key, value);
+                if (run.CollectedProperties is null) properties.TryAdd(key, value);
+            }
             results.AddRange(run.Results);
         }
 

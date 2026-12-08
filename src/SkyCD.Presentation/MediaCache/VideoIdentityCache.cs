@@ -44,7 +44,8 @@ internal static class VideoIdentityCache
         using var file = new OnlineMetadataFileSource(path, entry.Size);
         var request = new OnlineMetadataRequest(null, null, "en")
         {
-            File = new OnlineMetadataFile(contentType, file)
+            File = new OnlineMetadataFile(contentType, file),
+            FilePath = path
         };
         var run = await sources.FetchAsync([IdentitySourceId], request, timeout, cancellationToken)
             .ConfigureAwait(false);
