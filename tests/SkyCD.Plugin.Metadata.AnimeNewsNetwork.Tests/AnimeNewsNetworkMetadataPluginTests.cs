@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,7 +12,7 @@ namespace SkyCD.Plugin.Metadata.AnimeNewsNetwork.Tests;
 
 public class AnimeNewsNetworkMetadataPluginTests
 {
-    private static AnimeNewsNetworkMetadataPlugin Plugin(string body = "") => new(new StubFetcher(body));
+    private static AnimeNewsNetworkMetadataPlugin Plugin(string body = "") => new(new StubMetadataHttpClient(body));
 
     [Fact]
     public void ReadsProfileTable()
@@ -54,8 +55,8 @@ public class AnimeNewsNetworkMetadataPluginTests
     [Fact]
     public async Task FetchReturnsFactsAndTheFetchedUrl()
     {
-        var fetcher = new StubFetcher(OnlineMetadataFixtures.Read("ann-encyclopedia.html"));
-        var plugin = new AnimeNewsNetworkMetadataPlugin(fetcher);
+        var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read("ann-encyclopedia.html"));
+        var plugin = new AnimeNewsNetworkMetadataPlugin(http);
         var request = new OnlineMetadataRequest("", "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=1", "en");
 
         var result = await plugin.FetchAsync(request, CancellationToken.None);
@@ -63,7 +64,7 @@ public class AnimeNewsNetworkMetadataPluginTests
         Assert.True(result.Succeeded);
         Assert.Equal("ann", result.SourceId);
         Assert.Equal(request.Url, result.SourceUrl);
-        Assert.Equal(request.Url, fetcher.Requested.Single());
+        Assert.Equal(request.Url, http.Requested.Single());
         Assert.Equal("Cowboy Bebop", result.Facts["Title"]);
     }
 
@@ -75,7 +76,7 @@ public class AnimeNewsNetworkMetadataPluginTests
     {
         var searchUrl = "https://www.animenewsnetwork.com/encyclopedia/search/name?q=" + encodedQuery;
         const string detailUrl = "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=13";
-        var fetcher = new StubFetcher(url => url switch
+        var http = new StubMetadataHttpClient(url => url switch
         {
             _ when url == searchUrl => $"""
                 <a href="/encyclopedia/anime.php?id=99">Another series</a>
@@ -84,7 +85,7 @@ public class AnimeNewsNetworkMetadataPluginTests
             detailUrl => OnlineMetadataFixtures.Read("ann-encyclopedia.html"),
             _ => null
         });
-        IOnlineMetadataSourceCapability plugin = new AnimeNewsNetworkMetadataPlugin(fetcher);
+        IOnlineMetadataSourceCapability plugin = new AnimeNewsNetworkMetadataPlugin(http);
 
         var result = await plugin.FetchAsync(new OnlineMetadataRequest(title + qualifier, null, "en"),
             CancellationToken.None);
@@ -92,7 +93,7 @@ public class AnimeNewsNetworkMetadataPluginTests
         Assert.True(result.Succeeded, result.Error);
         Assert.Equal(detailUrl, result.SourceUrl);
         Assert.Equal("Cowboy Bebop", result.Facts["Title"]);
-        Assert.Equal([searchUrl, detailUrl], fetcher.Requested);
+        Assert.Equal([searchUrl, detailUrl], http.Requested);
     }
 
     [Theory]
@@ -108,19 +109,19 @@ public class AnimeNewsNetworkMetadataPluginTests
                 </body>
                 """);
         }
-        var fetcher = new StubFetcher(body);
-        var plugin = new AnimeNewsNetworkMetadataPlugin(fetcher);
+        var http = new StubMetadataHttpClient(body);
+        var plugin = new AnimeNewsNetworkMetadataPlugin(http);
 
         var result = await plugin.FetchAsync(new OnlineMetadataRequest(query, null, "en"), CancellationToken.None);
 
         Assert.False(result.Succeeded);
-        Assert.Single(fetcher.Requested);
+        Assert.Single(http.Requested);
     }
 
     [Fact]
     public async Task FetchConvertsFetcherFailureIntoAResult()
     {
-        var result = await new AnimeNewsNetworkMetadataPlugin(new StubFetcher(_ => null!))
+        var result = await new AnimeNewsNetworkMetadataPlugin(new StubMetadataHttpClient(_ => null!))
             .FetchAsync(new OnlineMetadataRequest("Cowboy Bebop", null, "en"), CancellationToken.None);
 
         Assert.False(result.Succeeded);
@@ -142,7 +143,7 @@ public class AnimeNewsNetworkMetadataPluginTests
         var sent = Assert.Single(http.Requests);
         Assert.Equal("https://www.animenewsnetwork.com/encyclopedia/anime.php?id=1", sent.Uri?.AbsoluteUri);
         Assert.Equal(System.Net.Http.HttpMethod.Get, sent.Method);
-        Assert.Equal("SkyCD/3.0 OnlineMetadata (+https://github.com/SkyCD/SkyCD)", sent.UserAgent);
+        Assert.Equal(TimeSpan.Zero, sent.Interval);
         Assert.Equal(cancellation.Token, sent.Token);
     }
 

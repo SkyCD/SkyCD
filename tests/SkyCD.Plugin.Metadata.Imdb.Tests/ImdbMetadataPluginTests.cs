@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,7 +12,7 @@ namespace SkyCD.Plugin.Metadata.Imdb.Tests;
 
 public class ImdbMetadataPluginTests
 {
-    private static ImdbMetadataPlugin Plugin(string body = "") => new(new StubFetcher(body));
+    private static ImdbMetadataPlugin Plugin(string body = "") => new(new StubMetadataHttpClient(body));
 
     [Fact]
     public void ReadsJsonLdFacts()
@@ -90,8 +91,8 @@ public class ImdbMetadataPluginTests
     [Fact]
     public async Task FetchReturnsFactsAndTheFetchedUrl()
     {
-        var fetcher = new StubFetcher(OnlineMetadataFixtures.Read("imdb-title.html"));
-        var plugin = new ImdbMetadataPlugin(fetcher);
+        var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read("imdb-title.html"));
+        var plugin = new ImdbMetadataPlugin(http);
         var request = new OnlineMetadataRequest("", "https://www.imdb.com/title/tt0133093/", "en");
 
         var result = await plugin.FetchAsync(request, CancellationToken.None);
@@ -99,7 +100,7 @@ public class ImdbMetadataPluginTests
         Assert.True(result.Succeeded);
         Assert.Equal("imdb", result.SourceId);
         Assert.Equal(request.Url, result.SourceUrl);
-        Assert.Equal(request.Url, fetcher.Requested.Single());
+        Assert.Equal(request.Url, http.Requested.Single());
         Assert.Equal("The Matrix", result.Facts["Title"]);
     }
 
@@ -122,13 +123,13 @@ public class ImdbMetadataPluginTests
     {
         const string searchUrl = "https://www.imdb.com/find/?q=The%20Matrix&s=tt";
         const string detailUrl = "https://www.imdb.com/title/tt0133093/";
-        var fetcher = new StubFetcher(url => url switch
+        var http = new StubMetadataHttpClient(url => url switch
         {
             searchUrl => OnlineMetadataFixtures.Read("imdb-search.html"),
             detailUrl => OnlineMetadataFixtures.Read("imdb-title.html"),
             _ => null
         });
-        IOnlineMetadataSourceCapability plugin = new ImdbMetadataPlugin(fetcher);
+        IOnlineMetadataSourceCapability plugin = new ImdbMetadataPlugin(http);
 
         var result = await plugin.FetchAsync(new OnlineMetadataRequest("The Matrix", null, "en"),
             CancellationToken.None);
@@ -136,7 +137,7 @@ public class ImdbMetadataPluginTests
         Assert.True(result.Succeeded, result.Error);
         Assert.Equal(detailUrl, result.SourceUrl);
         Assert.Equal("The Matrix", result.Facts["Title"]);
-        Assert.Equal([searchUrl, detailUrl], fetcher.Requested);
+        Assert.Equal([searchUrl, detailUrl], http.Requested);
     }
 
     [Theory]
@@ -152,19 +153,19 @@ public class ImdbMetadataPluginTests
                 </body>
                 """);
         }
-        var fetcher = new StubFetcher(body);
-        var plugin = new ImdbMetadataPlugin(fetcher);
+        var http = new StubMetadataHttpClient(body);
+        var plugin = new ImdbMetadataPlugin(http);
 
         var result = await plugin.FetchAsync(new OnlineMetadataRequest(query, null, "en"), CancellationToken.None);
 
         Assert.False(result.Succeeded);
-        Assert.Single(fetcher.Requested);
+        Assert.Single(http.Requested);
     }
 
     [Fact]
     public async Task FetchConvertsFetcherFailureIntoAResult()
     {
-        var result = await new ImdbMetadataPlugin(new StubFetcher(_ => null!))
+        var result = await new ImdbMetadataPlugin(new StubMetadataHttpClient(_ => null!))
             .FetchAsync(new OnlineMetadataRequest("The Matrix", null, "en"), CancellationToken.None);
 
         Assert.False(result.Succeeded);
@@ -186,7 +187,7 @@ public class ImdbMetadataPluginTests
         var sent = Assert.Single(http.Requests);
         Assert.Equal("https://www.imdb.com/title/tt0133093/", sent.Uri?.AbsoluteUri);
         Assert.Equal(System.Net.Http.HttpMethod.Get, sent.Method);
-        Assert.Equal("SkyCD/3.0 OnlineMetadata (+https://github.com/SkyCD/SkyCD)", sent.UserAgent);
+        Assert.Equal(TimeSpan.Zero, sent.Interval);
         Assert.Equal(cancellation.Token, sent.Token);
     }
 
