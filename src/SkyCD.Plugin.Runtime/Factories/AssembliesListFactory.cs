@@ -22,7 +22,7 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
     {
         var assemblies = new List<Assembly>();
         var contexts = new List<PluginLoadContext>();
-        var installedProviders = new Dictionary<string, Assembly>(StringComparer.OrdinalIgnoreCase);
+        var installedPlugins = new Dictionary<string, WeakReference<Assembly>>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var directory in directories.Distinct(StringComparer.OrdinalIgnoreCase))
         {
@@ -42,7 +42,7 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
                         unreadable);
                 }
 
-                BuildFromDirectory(directory, resolver, assemblies, contexts, installedProviders, cancellationToken);
+                BuildFromDirectory(directory, resolver, assemblies, contexts, installedPlugins, cancellationToken);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
@@ -60,7 +60,7 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
         PathAssemblyResolver resolver,
         List<Assembly> assemblies,
         List<PluginLoadContext> contexts,
-        Dictionary<string, Assembly> installedProviders,
+        Dictionary<string, WeakReference<Assembly>> installedPlugins,
         CancellationToken cancellationToken)
     {
         // Same-named entries in DIFFERENT folders must all load (side-by-side versions); only
@@ -94,15 +94,18 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
             // differ. Bind GenDesc in its plugin context so it sees the installed provider.
             if (alreadyLoaded is not null && !string.Equals(
                     assemblyName, "SkyCD.Plugin.Feature.GenDesc", StringComparison.OrdinalIgnoreCase) &&
-                !PluginLoadContext.IsInstalledProviderAssembly(assemblyName))
+                !string.Equals(assemblyName, "SkyCD.Plugin.Feature.Translation", StringComparison.OrdinalIgnoreCase))
             {
                 assemblies.Add(alreadyLoaded);
+                RegisterInstalledPlugin(alreadyLoaded);
                 continue;
             }
 
             if (!contextsByFolder.TryGetValue(folder, out var context))
             {
-                context = new PluginLoadContext(folder, name => installedProviders.GetValueOrDefault(name));
+                context = new PluginLoadContext(folder, id =>
+                    installedPlugins.TryGetValue(id, out var reference) && reference.TryGetTarget(out var plugin)
+                        ? plugin : null);
                 contextsByFolder.Add(folder, context);
                 contexts.Add(context);
             }
@@ -111,15 +114,21 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
             {
                 var assembly = context.LoadEntry(entryPath);
                 assemblies.Add(assembly);
-                if (PluginLoadContext.IsInstalledProviderAssembly(assemblyName))
-                {
-                    installedProviders.TryAdd(assemblyName, assembly);
-                }
+                RegisterInstalledPlugin(assembly);
             }
             catch (Exception exception)
             {
                 logger.LogWarning(exception, "Skipped '{AssemblyPath}' while scanning plugin assemblies.",
                     entryPath);
+            }
+        }
+
+        void RegisterInstalledPlugin(Assembly assembly)
+        {
+            if (DiscoveredPluginFactory.ResolvePluginId(assembly) is { } id)
+            {
+                // A context can outlive a discovery pass. Keep unrelated collectible assemblies unloadable.
+                installedPlugins.TryAdd(id, new WeakReference<Assembly>(assembly));
             }
         }
     }

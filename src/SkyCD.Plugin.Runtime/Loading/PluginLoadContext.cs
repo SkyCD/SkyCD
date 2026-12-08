@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
+using SkyCD.SDK.Lifecycle;
 
 namespace SkyCD.Plugin.Runtime.Loading;
 
@@ -68,16 +70,8 @@ public sealed class PluginLoadContext : AssemblyLoadContext
         "HarfBuzzSharp",
     };
 
-    private static readonly HashSet<string> InstalledProviderAssemblies = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "SkyCD.Plugin.Feature.Translation",
-        "SkyCD.Plugin.Metadata.Xmp",
-    };
-
-    internal static bool IsInstalledProviderAssembly(string? name) =>
-        name is not null && InstalledProviderAssemblies.Contains(name);
-
-    private readonly Func<string, Assembly?>? resolveInstalledProvider;
+    private readonly Func<string, Assembly?>? resolveInstalledPlugin;
+    private readonly HashSet<string> requiredPluginIds = new(StringComparer.OrdinalIgnoreCase);
     private AssemblyDependencyResolver? resolver;
 
     public string PluginDirectory { get; }
@@ -86,7 +80,7 @@ public sealed class PluginLoadContext : AssemblyLoadContext
     {
     }
 
-    internal PluginLoadContext(string pluginDirectory, Func<string, Assembly?>? resolveInstalledProvider)
+    internal PluginLoadContext(string pluginDirectory, Func<string, Assembly?>? resolveInstalledPlugin)
         : base($"SkyCD plugin: {pluginDirectory}", isCollectible: true)
     {
         if (string.IsNullOrWhiteSpace(pluginDirectory))
@@ -95,7 +89,7 @@ public sealed class PluginLoadContext : AssemblyLoadContext
         }
 
         PluginDirectory = Path.GetFullPath(pluginDirectory);
-        this.resolveInstalledProvider = resolveInstalledProvider;
+        this.resolveInstalledPlugin = resolveInstalledPlugin;
     }
 
     public static bool IsSharedHostAssembly(string? assemblyName) =>
@@ -109,6 +103,8 @@ public sealed class PluginLoadContext : AssemblyLoadContext
         // The resolver reads the entry's .deps.json. A directory path never matches one.
         resolver ??= new AssemblyDependencyResolver(fullPath);
         var entry = LoadFromAssemblyPath(fullPath);
+        requiredPluginIds.UnionWith(entry.GetCustomAttributes<RequiredPluginAttribute>()
+            .Select(attribute => attribute.PluginId));
         EntryContexts.GetValue(entry, _ => this);
         return entry;
     }
@@ -120,10 +116,15 @@ public sealed class PluginLoadContext : AssemblyLoadContext
             return null;
         }
 
-        if (assemblyName.Name is { } providerName && IsInstalledProviderAssembly(providerName))
+        foreach (var pluginId in requiredPluginIds)
         {
-            var provider = resolveInstalledProvider?.Invoke(providerName);
-            return provider?.GetName().Version >= assemblyName.Version ? provider : null;
+            var provider = resolveInstalledPlugin?.Invoke(pluginId);
+            if (provider?.GetName() is { } providerName &&
+                AssemblyName.ReferenceMatchesDefinition(assemblyName, providerName) &&
+                providerName.Version >= assemblyName.Version)
+            {
+                return provider;
+            }
         }
 
         var path = resolver?.ResolveAssemblyToPath(assemblyName);
