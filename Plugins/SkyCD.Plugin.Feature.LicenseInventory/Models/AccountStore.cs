@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using SkyCD.SDK.Capabilities.Accounts;
 
-namespace SkyCD.Plugin.InternetSource.Core.Models;
+namespace SkyCD.Plugin.Feature.LicenseInventory.Models;
 
 /// <summary>
 /// JSON-file backed ownership/account store. Writes are atomic (temp file + move).

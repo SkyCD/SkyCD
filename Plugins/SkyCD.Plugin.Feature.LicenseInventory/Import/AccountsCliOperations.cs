@@ -5,9 +5,9 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Accounts;
-using SkyCD.Plugin.InternetSource.Core.Models;
+using SkyCD.Plugin.Feature.LicenseInventory.Models;
 
-namespace SkyCD.Plugin.InternetSource.Core.Import;
+namespace SkyCD.Plugin.Feature.LicenseInventory.Import;
 
 /// <summary>
 /// Shared, host-independent implementation behind the account CLI commands.

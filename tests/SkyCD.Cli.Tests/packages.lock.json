@@ -1108,7 +1108,7 @@
           "SkyCD.SDK": "[3.0.0-alpha.44, 3.0.0-alpha.44]"
         }
       },
-      "skycd.plugin.internetsource.core": {
+      "skycd.plugin.feature.licenseinventory": {
         "type": "Project",
         "dependencies": {
           "CommandDotNet": "[8.1.1, )",

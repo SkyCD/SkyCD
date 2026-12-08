@@ -5,9 +5,9 @@ using System.Threading.Tasks;
 using CommandDotNet;
 using SkyCD.SDK.Capabilities.Cli;
 using SkyCD.SDK.Capabilities.Accounts;
-using SkyCD.Plugin.InternetSource.Core.Import;
+using SkyCD.Plugin.Feature.LicenseInventory.Import;
 
-namespace SkyCD.Plugin.InternetSource.Core;
+namespace SkyCD.Plugin.Feature.LicenseInventory;
 
 [Command("sync", Description = "Sync licenses and subscriptions from an account provider or an import file.")]
 public sealed class AccountsSyncCommand : ICliPluginCapability, ISupportsJsonOutput, IAccountSyncProviderConsumer

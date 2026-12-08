@@ -100,7 +100,7 @@ is [`Feature.WebBrowser`](https://github.com/SkyCD/SkyCD.Plugin.Feature.WebBrows
 | `SkyCD.Plugin.WebBrowser` | `SkyCD.Plugin.Feature.WebBrowser` | User-facing tool window. |
 | `SkyCD.Plugin.AiDescription` | `SkyCD.Plugin.Ai.Description` | Description implementation. |
 | `SkyCD.Plugin.AiProvider` | `SkyCD.Plugin.Ai.Provider` | Provider settings and planner. |
-| `SkyCD.Plugin.Accounts.Core` | `SkyCD.Plugin.InternetSource.Core` | Core account commands. |
+| `SkyCD.Plugin.Accounts.Core` | `SkyCD.Plugin.InternetSource.Core` | Originally the core account commands. Now named `SkyCD.Plugin.Feature.LicenseInventory`. |
 | `SkyCD.Plugin.Sample.Configuration` | `SkyCD.Plugin.Sample.Config` | Sample of the config capability. |
 | `SkyCD.Plugin.Sample.Menu` | `SkyCD.Plugin.Sample.Menu` | Sample of the menu surface. |
 
