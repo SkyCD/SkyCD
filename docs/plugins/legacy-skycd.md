@@ -1,8 +1,7 @@
 # Legacy SkyCD Catalog Formats (`legacy-skycd`)
 
 `SkyCD.Plugin.FileFormat.LegacySkyCD` handles both SCD catalog variants.
-`SkyCD.Plugin.FileFormat.CompressedTextSkyCD` handles CSCD catalogs and has its own entry in
-Options → Plugins.
+`SkyCD.Plugin.FileFormat.CompressedTextSkyCD` handles CSCD catalogs. Install **SkyCD Compressed Text Format** from the plugin marketplace.
 
 | Format id | Extension | Display name | Read | Write |
 | --- | --- | --- | --- | --- |
@@ -86,5 +85,5 @@ The Native SkyCD Format plugin handles ASCD separately.
 ## Tests
 
 `tests/SkyCD.Plugin.FileFormat.LegacySkyCD.Tests` covers the owned text/binary `.scd` fixtures, the
-historical `gamez.scd` sample, malformed binary trees, size parsing and padding, `.cscd` round-trips,
-and registration of the SCD, CSCD and installed ASCD capabilities.
+historical `gamez.scd` sample, malformed binary trees, size parsing and padding, and registration of
+the SCD, CSCD and ASCD capabilities. CSCD format tests live in the standalone plugin repository.

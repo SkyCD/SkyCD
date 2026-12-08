@@ -11,15 +11,17 @@ namespace SkyCD.Cli.Tests;
 
 public sealed class PluginPathDiscoveryTests
 {
-    [Fact]
-    public void LocalBuild_DiscoversPluginOutputsBeyondTheAppSourceFolder()
+    [Theory]
+    [InlineData("SkyCD.Plugin.FileFormat.LegacySkyCD", "legacy-scd-binary", false)]
+    [InlineData("SkyCD.Plugin.FileFormat.CompressedTextSkyCD", "legacy-cscd", true)]
+    public void LocalBuild_DiscoversPluginOutputsBeyondTheAppSourceFolder(
+        string pluginProject, string formatId, bool canRead)
     {
         using var workspace = new TestWorkspace();
         File.WriteAllText(workspace.GetPath("SkyCD.slnx"), "<Solution />");
         var appSourcePlugins = workspace.CreateDirectory(Path.Combine("src", "SkyCD.App", "Plugins"));
         File.WriteAllText(Path.Combine(appSourcePlugins, "PluginRuntimeSynchronizer.cs"), "// App source");
         var buildDirectory = workspace.CreateDirectory(Path.Combine("src", "SkyCD.App", "bin", "Release", "net10.0"));
-        const string pluginProject = "SkyCD.Plugin.FileFormat.LegacySkyCD";
         var project = workspace.CreateDirectory(Path.Combine("Plugins", pluginProject));
         File.WriteAllText(Path.Combine(project, pluginProject + ".csproj"), "<Project />");
         var output = workspace.CreateDirectory(Path.Combine("Plugins", pluginProject, "bin", "Release", "net10.0"));
@@ -38,7 +40,7 @@ public sealed class PluginPathDiscoveryTests
             var plugin = new DiscoveredPluginFactory().BuildFromAssembly(discoveredAssembly);
             var formats = plugin.Capabilities.OfType<IFileFormatPluginCapability>()
                 .Select(capability => capability.SupportedFormat).ToArray();
-            Assert.Contains(formats, format => format.FormatId == "legacy-scd-binary" && !format.CanRead && format.CanWrite);
+            Assert.Contains(formats, format => format.FormatId == formatId && format.CanRead == canRead && format.CanWrite);
         }
         finally
         {
