@@ -21,9 +21,13 @@ internal sealed class MetadataGathererAdapter(IMetadataGatherer gatherer) : IOnl
             : MetadataTarget.Text(string.Empty);
         var file = request.File;
         var result = await MetadataGathererInput.GatherAsync(gatherer, target, request.Properties, cancellationToken,
+            new MetadataGatheringInput(),
             ("Language", request.Language), ("Query", target.Kind == MetadataTargetKind.Url ? request.Query : null),
             ("ContentType", file?.ContentType), ("Length", file?.Source.Length.ToString(CultureInfo.InvariantCulture)))
             .ConfigureAwait(false);
+        if (result is null)
+            return OnlineMetadataResult.Success(SourceId, null, new Dictionary<string, string>());
+
         return result.Succeeded
             ? OnlineMetadataResult.Success(result.SourceId, result.SourceUrl, result.Facts)
             : OnlineMetadataResult.Failure(result.SourceId, result.SourceUrl, result.Error);

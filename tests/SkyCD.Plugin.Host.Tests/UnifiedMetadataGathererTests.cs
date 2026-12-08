@@ -4,7 +4,9 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
+using SkyCD.SDK.Capabilities.Indexing;
 using SkyCD.SDK.Capabilities.Media;
 using Xunit;
 
@@ -97,6 +99,90 @@ public sealed class UnifiedMetadataGathererTests
             TimeSpan.FromSeconds(5), CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.True(Assert.Single(results.Results).Succeeded);
+    }
+
+    [Fact]
+    public async Task APathCallbackCanReadMetadataWithoutOpeningTheFileData()
+    {
+        var gatherer = new Gatherer();
+        var manager = new MediaExtensionManager([new("gatherer", "1", gatherer)]);
+        var item = new MediaItem(".test", null, 0)
+        {
+            Properties = new Dictionary<string, string> { ["Title"] = "Known title" }
+        };
+
+        var results = await manager.ProcessAsync(item, _ => throw new InvalidOperationException(),
+            sourcePath: Path.GetFullPath("fixture.test"));
+
+        Assert.Equal("file: Known title", Assert.Single(Assert.Single(results).Metadata!.Values).Text);
+        var pathless = await manager.ProcessAsync(item, _ => throw new InvalidOperationException());
+        Assert.Empty(pathless);
+        Assert.Equal(["file"], gatherer.Operations);
+    }
+
+    [Fact]
+    public async Task GathererReadsBoundedDataFromAnIndexContributionWithoutALocalPath()
+    {
+        var gatherer = new IndexAndFileGatherer();
+        var manager = new MediaExtensionManager([new("gatherer", "1", gatherer)],
+            limits: new MediaExecutionLimits(SourceBytes: 2));
+        var sequence = new IndexWorkItemSequence(manager, [gatherer]);
+        var indexed = await sequence.ProcessAsync(new IndexWorkItemRequest
+        {
+            FileName = "fixture.archive",
+            OpenSource = _ => Task.FromResult<Stream>(new MemoryStream())
+        });
+
+        var item = Assert.Single(indexed);
+        Assert.Equal("entry.test", item.Name);
+        Assert.Equal("42", Assert.Single(Assert.Single(item.Results).Metadata!.Values).Text);
+        Assert.True(gatherer.Disposed);
+    }
+
+    private sealed class IndexAndFileGatherer : IMetadataGatherer, IMediaFormatProbe
+    {
+        public string SourceId => "index-file";
+        public string DisplayName => "Index and file";
+        public MetadataGatheringScope Scopes => MetadataGatheringScope.Index | MetadataGatheringScope.File;
+        public MediaDescriptor FileDescriptor => new([".test"], [], Schema);
+        public bool Disposed { get; private set; }
+
+        public bool IsSupported(MetadataTarget target, MetadataGatheringInput input) =>
+            input.IndexSource is not null || input.FileSource is not null;
+
+        public async ValueTask<bool> CanHandleAsync(MediaItem item, IMediaSource source, CancellationToken cancellationToken) =>
+            (await source.ReadAsync(0, 1, cancellationToken)).ToArray()[0] == 42;
+
+        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, string> properties,
+            CancellationToken cancellationToken) => throw new InvalidOperationException();
+
+        public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, string> properties,
+            MetadataGatheringInput input, CancellationToken cancellationToken)
+        {
+            Assert.Equal(MetadataTargetKind.Text, target.Kind);
+            if (input.IndexSource is { } request)
+            {
+                Assert.Equal(request.FileName, target.Value);
+                Assert.IsAssignableFrom<IIndexWorkItemQueue>(input.IndexQueue).Enqueue(new IndexWorkItemSet([
+                    new("entry.test", 3, _ => Task.FromResult<Stream>(new MemoryStream([42, 0, 0])))
+                ], () =>
+                {
+                    Disposed = true;
+                    return ValueTask.CompletedTask;
+                }));
+                return MetadataGatheringResult.Success(SourceId, null, new Dictionary<string, string>());
+            }
+
+            Assert.Equal(".test", input.File!.Extension);
+            var source = Assert.IsAssignableFrom<IMediaSource>(input.FileSource);
+            Assert.Equal(2, source.RemainingReadBytes);
+            var bytes = await source.ReadAsync(0, 2, cancellationToken);
+            Assert.Equal(0, source.RemainingReadBytes);
+            return MetadataGatheringResult.Success(SourceId, null, new Dictionary<string, string>()) with
+            {
+                Extraction = new MediaExtractionResult([new("Title", MediaMetadataType.Text, Text: bytes.ToArray()[0].ToString())])
+            };
+        }
     }
 
     private sealed class NestedLookupGatherer(OnlineMetadataExtensionManager nested) : IMetadataGatherer
