@@ -17,7 +17,7 @@ public partial class MainWindowViewModel
 
     /// <summary>
     /// Rebinds the content filters after plugins are discovered or reloaded.
-    /// When no filter is configured, imports proceed without a filtering pass.
+    /// When no filter is enabled, imports proceed without a filtering pass.
     /// </summary>
     public void RefreshContentFilterServices(ContentFilterExtensionManager updatedManager)
     {
@@ -25,7 +25,7 @@ public partial class MainWindowViewModel
     }
 
     /// <summary>
-    /// Asks configured filters about each newly added file and skips excluded files
+    /// Asks enabled filters about each newly added file and skips excluded files
     /// before metadata staging.
     /// </summary>
     private async Task<IReadOnlyList<CatalogDocument>> ApplyContentFiltersAsync(
@@ -34,7 +34,7 @@ public partial class MainWindowViewModel
         CancellationToken cancellationToken)
     {
         var manager = contentFilterExtensionManager;
-        if (manager is null || !manager.HasConfiguredFilters)
+        if (manager is null || manager.Capabilities.Count == 0)
         {
             return documents;
         }

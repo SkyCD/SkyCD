@@ -225,7 +225,7 @@ public sealed class PluginServiceRegistrator
             plugin.Capabilities.OfType<IDescriptionGeneratorCapability>())),
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
-        // Aggregate enabled filter plugins, each of which can declare its own readiness.
+        // Aggregate enabled filter plugins.
         registrator.RegisterInstance(new ContentFilterExtensionManager(plugins.SelectMany(plugin =>
             plugin.Capabilities.OfType<IContentFilterCapability>())),
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);

@@ -13,30 +13,18 @@ public class ContentFilterExtensionManagerTests
         new(name, null, 12, "image/png");
 
     [Fact]
-    public void HasConfiguredFilters_FalseWithoutCapabilities()
+    public async Task ShouldExcludeAsync_NoEnabledFilters_Includes()
     {
         var manager = new ContentFilterExtensionManager([]);
 
-        Assert.False(manager.HasConfiguredFilters);
+        Assert.False(await manager.ShouldExcludeAsync(Query()));
     }
 
     [Fact]
-    public async Task ShouldExcludeAsync_NoConfiguredFilters_Includes()
+    public async Task ShouldExcludeAsync_EnabledFilterExcludes()
     {
-        var manager = new ContentFilterExtensionManager([new FakeFilter(configured: false, exclude: true)]);
+        var manager = new ContentFilterExtensionManager([new FakeFilter(exclude: true)]);
 
-        Assert.False(manager.HasConfiguredFilters);
-        var result = await manager.ShouldExcludeAsync(Query());
-
-        Assert.False(result);
-    }
-
-    [Fact]
-    public async Task ShouldExcludeAsync_ConfiguredFilterExcludes()
-    {
-        var manager = new ContentFilterExtensionManager([new FakeFilter(configured: true, exclude: true)]);
-
-        Assert.True(manager.HasConfiguredFilters);
         var result = await manager.ShouldExcludeAsync(Query());
 
         Assert.True(result);
@@ -46,8 +34,8 @@ public class ContentFilterExtensionManagerTests
     public async Task ShouldExcludeAsync_UnionAcrossFilters()
     {
         var manager = new ContentFilterExtensionManager([
-            new FakeFilter(configured: true, exclude: false),
-            new FakeFilter(configured: true, exclude: true)
+            new FakeFilter(exclude: false),
+            new FakeFilter(exclude: true)
         ]);
 
         var result = await manager.ShouldExcludeAsync(Query());
@@ -58,7 +46,7 @@ public class ContentFilterExtensionManagerTests
     [Fact]
     public async Task ShouldExcludeAsync_FilterFailureFailsOpen()
     {
-        var manager = new ContentFilterExtensionManager([new FakeFilter(configured: true, throws: true)]);
+        var manager = new ContentFilterExtensionManager([new FakeFilter(throws: true)]);
 
         var result = await manager.ShouldExcludeAsync(Query());
 
@@ -68,30 +56,22 @@ public class ContentFilterExtensionManagerTests
     [Fact]
     public async Task ShouldExcludeAsync_CancellationPropagates()
     {
-        var manager = new ContentFilterExtensionManager([new FakeFilter(configured: true, exclude: true)]);
+        var manager = new ContentFilterExtensionManager([new FakeFilter(exclude: true)]);
 
         await Assert.ThrowsAsync<OperationCanceledException>(() =>
             manager.ShouldExcludeAsync(Query(), new CancellationToken(canceled: true)));
     }
 
     [Fact]
-    public void HasConfiguredFilters_FailingProbeCountsAsUnconfigured()
+    public async Task ShouldExcludeAsync_FilterFailureDoesNotSkipLaterFilter()
     {
-        var manager = new ContentFilterExtensionManager([new FakeFilter(configuredThrows: true)]);
+        var manager = new ContentFilterExtensionManager([new FakeFilter(throws: true), new FakeFilter(exclude: true)]);
 
-        Assert.False(manager.HasConfiguredFilters);
+        Assert.True(await manager.ShouldExcludeAsync(Query()));
     }
 
-    private sealed class FakeFilter(
-        bool configured = true,
-        bool exclude = false,
-        bool throws = false,
-        bool configuredThrows = false) : IContentFilterCapability
+    private sealed class FakeFilter(bool exclude = false, bool throws = false) : IContentFilterCapability
     {
-        public bool IsConfigured => configuredThrows
-            ? throw new InvalidOperationException("probe failed")
-            : configured;
-
         public Task<bool> ShouldExcludeAsync(
             ContentFilterQuery query,
             CancellationToken cancellationToken = default)

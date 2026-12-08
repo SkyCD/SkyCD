@@ -41,5 +41,5 @@ works without the filter knowing which one is installed.
 
 Implement `IContentFilterCapability` to supply a filter through normal plugin discovery.
 Its query contains a filename, optional local path, size, and optional MIME type.
-Return true to exclude a file. Always-on filters can use the default readiness check. Filters with settings or other
-dependencies can override `IsConfigured` and manage their own options.
+The host calls enabled filters until one returns true to exclude the file. A filter
+can manage its own options and return false for files it does not exclude.

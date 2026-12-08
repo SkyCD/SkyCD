@@ -51,7 +51,7 @@ public sealed class ContentFilterImportTests : IDisposable
     }
 
     [Fact]
-    public async Task AddImportedDocumentsAsync_NoConfiguredFilter_KeepsEverything()
+    public async Task AddImportedDocumentsAsync_NoEnabledFilter_KeepsEverything()
     {
         File.WriteAllText(Path.Combine(workspace.Root, "keep.txt"), "kept content");
         File.WriteAllText(Path.Combine(workspace.Root, "secret.txt"), "secret content");
