@@ -15,6 +15,17 @@ public class AniDbMetadataPluginTests
     private static AniDbMetadataPlugin Plugin(string body = "") => new(new StubMetadataHttpClient(body));
 
     [Fact]
+    public void StoredIdTakesPrecedenceOverTitleSearch()
+    {
+        var request = new OnlineMetadataRequest("An ambiguous title", null, "en")
+        {
+            Properties = new Dictionary<string, string> { ["AniDbId"] = "1" }
+        };
+
+        Assert.Equal("https://anidb.net/anime/1", Plugin().ResolveUrl(request));
+    }
+
+    [Fact]
     public void ReadsInfoboxDefinitionList()
     {
         var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

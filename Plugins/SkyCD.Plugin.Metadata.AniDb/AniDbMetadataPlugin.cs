@@ -35,6 +35,8 @@ public sealed class AniDbMetadataPlugin : IOnlineMetadataSourceCapability
     internal string? ResolveUrl(OnlineMetadataRequest request)
     {
         if (TitleLookup.IsDetailUrl(request.Url, Hosts, GetDetailUrl)) return request.Url;
+        if (request.Properties?.TryGetValue("AniDbId", out var id) == true && TitleLookup.IsNumericId(id))
+            return $"https://anidb.net/anime/{id}";
         if (!string.IsNullOrWhiteSpace(request.Query))
             return $"https://anidb.net/search/?q={Uri.EscapeDataString(request.Query.Trim())}";
         return null;

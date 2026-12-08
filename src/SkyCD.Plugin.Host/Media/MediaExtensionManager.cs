@@ -100,6 +100,7 @@ public sealed class MediaExtensionManager
         var collectors = resolved.Where(candidate => !IsContentTypeProvider(candidate.Provider, candidate.Descriptor))
             .ToList();
         var results = new List<(int Priority, MediaProviderResult Result)>();
+        var properties = new MetadataProperties(item.Properties);
 
         if (detectors.Length > 0)
         {
@@ -107,14 +108,15 @@ public sealed class MediaExtensionManager
             foreach (var (provider, descriptor) in detectors)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var executed = await ExecuteAsync(provider, descriptor, item, openSource, progress, cancellationToken,
-                    effective, selection, sourcePath, bestEffort: true);
+                var executed = await ExecuteAsync(provider, descriptor, item with { Properties = properties.Snapshot() },
+                    openSource, progress, cancellationToken, effective, selection, sourcePath, bestEffort: true);
                 if (executed is not { } detection)
                 {
                     continue;
                 }
 
                 results.Add(detection);
+                properties.Merge(detection.Result.Metadata?.Values);
                 detections.Add(MediaMimeType.ReadDetected(detection.Result.Schema, detection.Result.Metadata));
             }
 
@@ -140,11 +142,12 @@ public sealed class MediaExtensionManager
         foreach (var (provider, descriptor) in collectors)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var executed = await ExecuteAsync(provider, descriptor, item, openSource, progress, cancellationToken,
-                effective, selection, sourcePath, bestEffort: false);
+            var executed = await ExecuteAsync(provider, descriptor, item with { Properties = properties.Snapshot() },
+                openSource, progress, cancellationToken, effective, selection, sourcePath, bestEffort: false);
             if (executed is { } result)
             {
                 results.Add(result);
+                properties.Merge(result.Result.Metadata?.Values);
             }
         }
 
@@ -397,7 +400,10 @@ public sealed class MediaExtensionManager
                     // Path-addressed metadata and artwork are unavailable to a provider without a validated
                     // local source; reporting a failure would wrongly downgrade cached values.
                     if (string.IsNullOrWhiteSpace(sourcePath)) return null;
-                    var context = new LocalMediaContext(sourcePath, item.Extension, item.ContentType, item.Length);
+                    var context = new LocalMediaContext(sourcePath, item.Extension, item.ContentType, item.Length)
+                    {
+                        Properties = item.Properties
+                    };
                     if (provider.Capability is ILocalMediaFormatProbe localProbe &&
                         !await ProbeAsync(probeToken => localProbe.CanHandleAsync(context, probeToken),
                             limits, token, pending => pendingProbe = pending))

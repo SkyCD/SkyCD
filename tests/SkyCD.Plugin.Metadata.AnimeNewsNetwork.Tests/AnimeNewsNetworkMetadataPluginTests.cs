@@ -15,6 +15,17 @@ public class AnimeNewsNetworkMetadataPluginTests
     private static AnimeNewsNetworkMetadataPlugin Plugin(string body = "") => new(new StubMetadataHttpClient(body));
 
     [Fact]
+    public void StoredIdTakesPrecedenceOverTitleSearch()
+    {
+        var request = new OnlineMetadataRequest("An ambiguous title", null, "en")
+        {
+            Properties = new Dictionary<string, string> { ["AnimeNewsNetworkId"] = "1" }
+        };
+
+        Assert.Equal("https://www.animenewsnetwork.com/encyclopedia/anime.php?id=1", Plugin().ResolveUrl(request));
+    }
+
+    [Fact]
     public void ReadsProfileTable()
     {
         var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

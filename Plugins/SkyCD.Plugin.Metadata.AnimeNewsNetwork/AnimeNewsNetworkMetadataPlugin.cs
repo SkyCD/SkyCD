@@ -35,6 +35,8 @@ public sealed class AnimeNewsNetworkMetadataPlugin : IOnlineMetadataSourceCapabi
     internal string? ResolveUrl(OnlineMetadataRequest request)
     {
         if (TitleLookup.IsDetailUrl(request.Url, Hosts, GetDetailUrl)) return request.Url;
+        if (request.Properties?.TryGetValue("AnimeNewsNetworkId", out var id) == true && TitleLookup.IsNumericId(id))
+            return $"https://www.animenewsnetwork.com/encyclopedia/anime.php?id={id}";
         if (!string.IsNullOrWhiteSpace(request.Query))
             return $"https://www.animenewsnetwork.com/encyclopedia/search/name?q={Uri.EscapeDataString(request.Query.Trim())}";
         return null;

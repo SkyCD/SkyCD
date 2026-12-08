@@ -83,6 +83,7 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
 
         var merged = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var results = new List<OnlineMetadataResult>();
+        var properties = new MetadataProperties(request.Properties);
 
         var selected = sourceIds
             .Select(sourceId => providers.FirstOrDefault(candidate =>
@@ -97,7 +98,7 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
             timeoutSource.CancelAfter(timeout);
             try
             {
-                var result = await provider.Capability.FetchAsync(request, timeoutSource.Token)
+                var result = await provider.Capability.FetchAsync(request with { Properties = properties.Snapshot() }, timeoutSource.Token)
                     .WaitAsync(timeoutSource.Token).ConfigureAwait(false);
                 if (result is null)
                 {
@@ -110,6 +111,7 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
                 if (result.Succeeded)
                 {
                     Merge(merged, result.Facts);
+                    properties.Merge(result.Facts);
                     logger?.LogInformation("Online metadata source {SourceId} returned {FactCount} facts.",
                         sourceId, result.Facts.Count);
                 }

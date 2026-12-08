@@ -42,10 +42,21 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
         ArgumentNullException.ThrowIfNull(target);
 
         var captures = new List<MediaTargetProviderCapture>();
+        var properties = new MetadataProperties(null);
         foreach (var provider in OrderedProviders(cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var providerTarget = target with { Settings = ResolveSettings(provider.PluginId) };
+            var facts = target.Facts;
+            if (properties.Snapshot() is { } collected)
+            {
+                var combined = facts is null
+                    ? new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+                    : new Dictionary<string, string?>(facts, StringComparer.OrdinalIgnoreCase);
+                foreach (var (key, value) in collected) combined.TryAdd(key, value);
+                facts = combined;
+            }
+
+            var providerTarget = target with { Settings = ResolveSettings(provider.PluginId), Facts = facts };
             try
             {
                 if (!provider.Capability.Supports(providerTarget))
@@ -57,6 +68,7 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
                     .ConfigureAwait(false);
                 if (capture is not null)
                 {
+                    properties.Merge(capture.Values);
                     captures.Add(new MediaTargetProviderCapture(provider.PluginId, provider.PluginVersion,
                         provider.Capability.GetType().FullName ?? provider.PluginId, capture));
                 }

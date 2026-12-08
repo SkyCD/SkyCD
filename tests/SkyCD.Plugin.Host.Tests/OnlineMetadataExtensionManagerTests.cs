@@ -81,6 +81,27 @@ public class OnlineMetadataExtensionManagerTests
     }
 
     [Fact]
+    public async Task HigherPrioritySourcePassesItsFactsAndTheFileToTheNextSource()
+    {
+        var file = new OnlineMetadataFile("video/mp4", null!);
+        var request = Request() with { File = file };
+        var first = Provider("first", Succeeds("first", null, "ImdbId", "tt0133093")) with { Priority = 100 };
+        var next = Provider("next", new StubSource("next", (input, _) =>
+        {
+            Assert.Same(file, input.File);
+            Assert.Equal("tt0133093", input.Properties!["ImdbId"]);
+            return Task.FromResult(OnlineMetadataResult.Success("next", null,
+                new Dictionary<string, string> { ["Title"] = "The Matrix" }));
+        }));
+        var manager = new OnlineMetadataExtensionManager([next, first]);
+
+        var run = await manager.FetchAsync(["next", "first"], request, LookupTimeout, CancellationToken.None);
+
+        Assert.All(run.Results, result => Assert.True(result.Succeeded));
+        Assert.Equal("The Matrix", run.Facts["Title"]);
+    }
+
+    [Fact]
     public async Task PrerequisiteMustBeEnabledAndHigherPriorityRunsFirst()
     {
         var metadata = Provider("imdb", Succeeds("imdb", null, "Title", "IMDb")) with
