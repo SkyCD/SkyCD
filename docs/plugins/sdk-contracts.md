@@ -268,7 +268,7 @@ Options closes.
 - Other feature code reads host state through SDK contracts (for example `ILocationApi.IsCatalogOpen`) and
   renders its own empty/unavailable states; the host stays feature-agnostic.
 
-See `Plugins/SkyCD.Plugin.Feature.Locations/LocationsPlugin.cs` and
+See [the Locations plugin](https://github.com/SkyCD/SkyCD.Plugin.Feature.Locations/blob/main/src/SkyCD.Plugin.Feature.Locations/LocationsPlugin.cs) and
 `Plugins/SkyCD.Plugin.Feature.Loans/LoansPlugin.cs` for reference implementations.
 
 ## Catalog data-loss preflight (SDK 3.0)
