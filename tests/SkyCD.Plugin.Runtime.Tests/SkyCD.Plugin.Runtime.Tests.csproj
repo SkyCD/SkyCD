@@ -39,7 +39,7 @@
     </ItemGroup>
     <ItemGroup>
         <!-- Exercises the icon resource the host reads from every plugin assembly. -->
-        <EmbeddedResource Include="../../Plugins/SkyCD.Plugin.FileFormat.LegacySkyCD/Assets/icon.ico" LogicalName="SkyCD.Plugin.Icon.ico"/>
+        <EmbeddedResource Include="Fixtures/icon.ico" LogicalName="SkyCD.Plugin.Icon.ico"/>
     </ItemGroup>
     <ItemGroup>
         <!-- Slice plugin assemblies packaged by staged-install fixtures and copied next to the tests. -->
