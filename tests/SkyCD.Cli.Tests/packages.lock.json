@@ -48,6 +48,15 @@
           "SkyCD.SDK": "[3.0.0-alpha.14]"
         }
       },
+      "SkyCD.Plugin.FileFormat.NativeSkyCD": {
+        "type": "Direct",
+        "requested": "[3.0.0, 3.0.0]",
+        "resolved": "3.0.0",
+        "contentHash": "WMImeAiLGFpxFTYmbDB9dAYUNmZKD+7DxeZTdUiyAsqDp18M1MFob8oJj5Vd9XjZ+nn1UBw00f+hPu221SLoyA==",
+        "dependencies": {
+          "SkyCD.SDK": "[3.0.0-alpha.38]"
+        }
+      },
       "SkyCD.Plugin.FileFormat.Toml.Export": {
         "type": "Direct",
         "requested": "[0.1.0, 0.1.0]",
@@ -1079,12 +1088,6 @@
         "dependencies": {
           "SkyCD.SDK": "[3.0.0-alpha.38, 3.0.0-alpha.38]",
           "SkyCD.Text.Encodings": "[1.0.0, )"
-        }
-      },
-      "skycd.plugin.fileformat.nativeskycd": {
-        "type": "Project",
-        "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.38, 3.0.0-alpha.38]"
         }
       },
       "skycd.plugin.filter.aicontent.contracts": {

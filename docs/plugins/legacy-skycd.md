@@ -60,7 +60,8 @@ is added. Reading and writing share the text format's parser and formatter, so a
 
 ## Advanced format (`.ascd`)
 
-The separate `SkyCD.Plugin.FileFormat.NativeSkyCD` plugin provides `legacy-ascd`.
+Install **Native SkyCD Format** from the marketplace to open and save ASCD catalogs. The plugin
+source and format tests live in [SkyCD.Plugin.FileFormat.NativeSkyCD](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.NativeSkyCD).
 Original catalogs use deflate-compressed text with the `# format: skycd-nf 1.0` header
 and SQL-style `INSERT INTO list (...) VALUES (...)` rows. The reader parses those rows as
 data.
@@ -91,5 +92,4 @@ creating another `Legacy.*` project.
 
 `tests/SkyCD.Plugin.FileFormat.LegacySkyCD.Tests` covers the owned text/binary `.scd` fixtures, the
 historical `gamez.scd` sample, malformed binary trees, size parsing and padding, `.cscd` round-trips,
-`.ascd` header validation, legacy type normalization, and that Save As still exposes all four format
-ids.
+and registration of the SCD, CSCD and installed ASCD capabilities.
