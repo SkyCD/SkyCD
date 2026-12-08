@@ -54,11 +54,21 @@ public sealed class DiscoveredPluginFactory
             service.Contract.FullName == parameterType.FullName &&
             service.Contract.Assembly.GetName().Name == parameterType.Assembly.GetName().Name)) is not null;
 
-    private static ConstructorInfo? GetCapabilityConstructor(Type capabilityType, Func<Type, bool> supportsService) =>
-        capabilityType.GetConstructors() is [var constructor] &&
-        constructor.GetParameters().All(parameter => supportsService(parameter.ParameterType))
-            ? constructor
-            : null;
+    private static ConstructorInfo? GetCapabilityConstructor(Type capabilityType, Func<Type, bool> supportsService)
+    {
+        var constructors = capabilityType.GetConstructors();
+        // Gatherers may also expose constructors that accept parser options or test fixtures.
+        // Discover the unambiguous constructor whose services the host can supply.
+        if (capabilityType.GetInterfaces().Any(contract =>
+                contract.FullName == typeof(IMetadataGatherer).FullName &&
+                contract.Assembly.GetName().Name == typeof(IMetadataGatherer).Assembly.GetName().Name))
+            constructors = constructors.Where(Supported).ToArray();
+
+        return constructors is [var constructor] && Supported(constructor) ? constructor : null;
+
+        bool Supported(ConstructorInfo constructor) =>
+            constructor.GetParameters().All(parameter => supportsService(parameter.ParameterType));
+    }
 
     private sealed record PluginIdentity(string Id, string? AssemblyName);
 

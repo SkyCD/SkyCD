@@ -17,7 +17,6 @@ using SkyCD.Couchbase.Repository;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Capabilities.Indexing;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.ContentFiltering;
 using SkyCD.Plugin.Host.Catalog;
@@ -227,7 +226,7 @@ public sealed class PluginServiceRegistrator
 
         registrator.RegisterDelegate<IndexWorkItemSequence>(resolver => new IndexWorkItemSequence(
                 resolver.Resolve<MediaExtensionManager>(),
-                plugins.SelectMany(plugin => plugin.Capabilities.OfType<IIndexWorkItemProvider>())),
+                plugins.SelectMany(plugin => plugin.Capabilities)),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         registrator.RegisterInstance(new DescriptionExtensionManager(plugins.SelectMany(plugin =>
