@@ -1,0 +1,248 @@
+name: Standalone plugin release
+
+on:
+  workflow_call:
+    inputs:
+      publish:
+        description: Explicitly permit publication on a tag push or a manual version request
+        type: boolean
+        default: false
+      version:
+        description: Existing published version to mirror, without the v prefix
+        type: string
+        default: ''
+      package-id:
+        description: Package ID; defaults to the caller repository name
+        type: string
+        default: ''
+      project:
+        description: Repository-relative csproj; defaults to src/<package-id>/<package-id>.csproj or the root project
+        type: string
+        default: ''
+      skycd-ref:
+        description: Optional compatible SkyCD revision for plugin projects that build against host source
+        type: string
+        default: ''
+      test-script:
+        description: Optional repository-local ps1 extension, invoked on each OS with -Configuration Release
+        type: string
+        default: ''
+      native-package-check:
+        description: Optional validation mode for plugins that ship native libraries
+        type: string
+        default: ''
+      package-check-script:
+        description: Optional repository-local ps1 validator, invoked with -PackagePath for the selected artifact
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+  packages: read
+
+env:
+  PLUGIN_PUBLISH: ${{ inputs.publish }}
+  PLUGIN_VERSION: ${{ inputs.version }}
+  PLUGIN_PACKAGE_ID: ${{ inputs.package-id }}
+  PLUGIN_PROJECT: ${{ inputs.project }}
+  PLUGIN_TEST_SCRIPT: ${{ inputs.test-script }}
+  PLUGIN_PACKAGE_CHECK_SCRIPT: ${{ inputs.package-check-script }}
+  NuGetPackageSourceCredentials_skycd: Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic
+
+jobs:
+  test:
+    name: Plugin tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # macOS CI is paused (SkyCD/SkyCD#2738).
+        # os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: plugin
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.version && format('v{0}', inputs.version) || github.ref }}
+          path: plugin
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: release-tools
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        if: inputs.skycd-ref != ''
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ inputs.skycd-ref || job.workflow_sha }}
+          path: plugin/.host/SkyCD
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore, format, build and test
+        run: |
+          dotnet restore "$env:GITHUB_WORKSPACE/release-tools/tools/SkyCD.Plugin.Release/SkyCD.Plugin.Release.csproj" --configfile "$env:GITHUB_WORKSPACE/release-tools/tools/SkyCD.Plugin.Release/NuGet.Config"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --project "$env:GITHUB_WORKSPACE/release-tools/tools/SkyCD.Plugin.Release/SkyCD.Plugin.Release.csproj" --configuration Release --no-restore -- test
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: plugin-tests-${{ matrix.os }}
+          path: ${{ runner.temp }}/plugin-test-results
+          if-no-files-found: ignore
+
+  pack:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: plugin
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.version && format('v{0}', inputs.version) || github.ref }}
+          path: plugin
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: release-tools
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        if: inputs.skycd-ref != ''
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ inputs.skycd-ref || job.workflow_sha }}
+          path: plugin/.host/SkyCD
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Build and verify the selected immutable package
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          dotnet restore "$env:GITHUB_WORKSPACE/release-tools/tools/SkyCD.Plugin.Release/SkyCD.Plugin.Release.csproj" --configfile "$env:GITHUB_WORKSPACE/release-tools/tools/SkyCD.Plugin.Release/NuGet.Config"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --project "$env:GITHUB_WORKSPACE/release-tools/tools/SkyCD.Plugin.Release/SkyCD.Plugin.Release.csproj" --configuration Release --no-restore -- pack
+      - uses: actions/upload-artifact@v7
+        with:
+          # Namespaced per package so one caller run can release several packages (for example a
+          # plugin beside its contracts package) without the artifacts colliding.
+          name: plugin-release-${{ inputs.package-id || github.event.repository.name }}
+          path: plugin/.plugin-release-selected/*
+          if-no-files-found: error
+          include-hidden-files: true
+
+  host-package:
+    needs: pack
+    # Companion contracts are libraries. The plugin's own release job installs the plugin.
+    if: inputs.package-id != format('{0}.Contracts', github.event.repository.name)
+    uses: ./.github/workflows/plugin-package-host.yml
+    with:
+      artifact: plugin-release-${{ inputs.package-id || github.event.repository.name }}
+
+  verify:
+    name: Selected package (${{ matrix.os }})
+    needs: [pack, host-package]
+    if: ${{ !cancelled() && needs.pack.result == 'success' && (needs.host-package.result == 'success' || inputs.package-id == format('{0}.Contracts', github.event.repository.name)) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # macOS CI is paused (SkyCD/SkyCD#2738).
+        # os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: plugin
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.version && format('v{0}', inputs.version) || github.ref }}
+          path: plugin
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: release-tools
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        if: inputs.skycd-ref != ''
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ inputs.skycd-ref || job.workflow_sha }}
+          path: plugin/.host/SkyCD
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v8
+        with:
+          name: plugin-release-${{ inputs.package-id || github.event.repository.name }}
+          path: selected-package
+      - name: Verify the selected package and run native extension
+        env:
+          PLUGIN_ARTIFACT_DIRECTORY: ${{ github.workspace }}/selected-package
+        run: |
+          dotnet restore "$env:GITHUB_WORKSPACE/release-tools/tools/SkyCD.Plugin.Release/SkyCD.Plugin.Release.csproj" --configfile "$env:GITHUB_WORKSPACE/release-tools/tools/SkyCD.Plugin.Release/NuGet.Config"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --project "$env:GITHUB_WORKSPACE/release-tools/tools/SkyCD.Plugin.Release/SkyCD.Plugin.Release.csproj" --configuration Release --no-restore -- verify
+
+      - name: Validate selected native package
+        if: inputs.native-package-check != ''
+        uses: SkyCD/plugin-package-validation-action@main
+        with:
+          package-path: ${{ github.workspace }}/selected-package
+          validation-mode: ${{ inputs.native-package-check }}
+          package-id: ${{ inputs.package-id || github.event.repository.name }}
+
+  publish:
+    if: inputs.publish && ((github.event_name == 'push' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && inputs.version != ''))
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: plugin-release-${{ github.repository }}-${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      # Only trusted workflow helpers run with a write-capable token; plugin hooks run in pack/test.
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: release-tools
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v8
+        with:
+          name: plugin-release-${{ inputs.package-id || github.event.repository.name }}
+          path: publish
+      - name: Publish verified package without replacing release assets
+        working-directory: publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          dotnet restore "$env:GITHUB_WORKSPACE/release-tools/tools/SkyCD.Plugin.Release/SkyCD.Plugin.Release.csproj" --configfile "$env:GITHUB_WORKSPACE/release-tools/tools/SkyCD.Plugin.Release/NuGet.Config"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --project "$env:GITHUB_WORKSPACE/release-tools/tools/SkyCD.Plugin.Release/SkyCD.Plugin.Release.csproj" --configuration Release --no-restore -- publish
