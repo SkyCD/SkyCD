@@ -30,7 +30,7 @@ public sealed class RemoteCatalogProviderTests
         Type sourceType, string pluginId, params string[] schemes)
     {
         var requestedStorage = new List<string>();
-        var factory = new DiscoveredPluginFactory(resolveSettingsStorage: id =>
+        var factory = new DiscoveredPluginFactory(resolveDataStorage: id =>
         {
             requestedStorage.Add(id);
             return new InMemoryPluginSettingsStorage();
