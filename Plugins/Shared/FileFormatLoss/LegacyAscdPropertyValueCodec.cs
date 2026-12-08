@@ -19,16 +19,13 @@ internal static class LegacyAscdPropertyValueCodec
     internal static bool IsHistoricalPropertiesMarkup(string markup) => markup.TrimStart().StartsWith(
         $"<properties {HistoricalJsonObjectAttribute}=\"1\"", StringComparison.Ordinal);
 
-    internal static string WriteHistoricalProperties(JsonElement properties, bool validateDesktopNames = false)
+    internal static string WriteHistoricalProperties(JsonElement properties)
     {
         ValidateUniqueJsonKeys(properties);
         var root = new XElement("properties", new XAttribute(HistoricalJsonObjectAttribute, "1"));
-        var saveNames = validateDesktopNames ? new HashSet<string>(StringComparer.OrdinalIgnoreCase) : null;
-        var storageNames = validateDesktopNames ? new HashSet<string>(StringComparer.CurrentCultureIgnoreCase) : null;
         foreach (var member in properties.EnumerateObject())
         {
-            if (saveNames?.Add(member.Name) == false || storageNames?.Add(member.Name) == false ||
-                !CanPreserve(member.Name, member.Value) ||
+            if (!CanPreserve(member.Name, member.Value) ||
                 WriteProperty(member.Name, member.Value) is not { } property)
             {
                 throw new UnsupportedHistoricalAscdPropertyException(member.Name);
@@ -67,19 +64,10 @@ internal static class LegacyAscdPropertyValueCodec
     internal static bool CanPreserve(string name, object? value) =>
         name.Length > 0 && IsXmlText(name) && CanEncode(value, 0);
 
-    internal static string WriteProperties(IDictionary dictionary)
-    {
-        var root = new XElement("properties");
-        foreach (DictionaryEntry entry in dictionary)
-        {
-            if (entry.Key?.ToString() is { } name && WriteProperty(name, entry.Value) is { } property)
-            {
-                root.Add(property);
-            }
-        }
+    internal static bool IsJsonPropertyName(string name) => name.Length > 0 && IsValidUnicode(name);
 
-        return root.ToString(SaveOptions.DisableFormatting);
-    }
+    internal static bool CanPreserveJson(string name, object? value) =>
+        IsJsonPropertyName(name) && CanEncode(value, 0);
 
     private static XElement? WriteProperty(string name, object? value)
     {
@@ -115,6 +103,60 @@ internal static class LegacyAscdPropertyValueCodec
         }
 
         return CreateElement(name, fallback);
+    }
+
+    internal static bool IsOriginalPropertiesMarkup(string xml)
+    {
+        var trimmed = xml.TrimStart();
+        return trimmed.StartsWith("<ArrayOfScdPropertyItem", StringComparison.Ordinal) ||
+            trimmed.StartsWith("<?xml", StringComparison.Ordinal) &&
+            trimmed.Contains("<ArrayOfScdPropertyItem", StringComparison.Ordinal);
+    }
+
+    internal static Dictionary<string, object?> ReadOriginalProperties(XElement root)
+    {
+        var result = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var item in root.Elements("scdPropertyItem"))
+        {
+            if ((string?)item.Element("Key") is { Length: > 0 } key)
+            {
+                result[key] = ReadOriginalValue(item.Element("Value"));
+            }
+        }
+
+        return result;
+    }
+
+    private static object? ReadOriginalValue(XElement? element)
+    {
+        XNamespace schemaInstance = "http://www.w3.org/2001/XMLSchema-instance";
+        if (element is null || (string?)element.Attribute(schemaInstance + "nil") is "true" or "1")
+        {
+            return null;
+        }
+
+        var text = element.Value;
+        var type = (string?)element.Attribute(schemaInstance + "type");
+        var separator = type?.IndexOf(':') ?? -1;
+        if (separator < 0 ||
+            element.GetNamespaceOfPrefix(type![..separator])?.NamespaceName != "http://www.w3.org/2001/XMLSchema")
+        {
+            return text;
+        }
+
+        return type[(separator + 1)..] switch
+        {
+            "boolean" when text.Trim() is "true" or "1" => true,
+            "boolean" when text.Trim() is "false" or "0" => false,
+            "byte" or "short" or "int" or "long" or "integer" or "unsignedByte" or "unsignedShort" or
+                "unsignedInt" or "unsignedLong" when long.TryParse(text, NumberStyles.Integer,
+                    CultureInfo.InvariantCulture, out var signed) => signed,
+            "unsignedLong" when ulong.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture,
+                out var unsigned) => unsigned,
+            "float" or "double" when double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture,
+                out var floating) && double.IsFinite(floating) => floating,
+            _ => text
+        };
     }
 
     internal static object? ReadProperty(XElement property, string value)
@@ -165,7 +207,7 @@ internal static class LegacyAscdPropertyValueCodec
         var keys = new HashSet<string>(StringComparer.Ordinal);
         foreach (DictionaryEntry entry in dictionary)
         {
-            if (entry.Key is not string key || !IsValidUnicode(key) || !keys.Add(key) ||
+            if (entry.Key is not string key || !IsJsonPropertyName(key) || !keys.Add(key) ||
                 !CanEncode(entry.Value, depth + 1))
             {
                 return false;
@@ -201,7 +243,7 @@ internal static class LegacyAscdPropertyValueCodec
     private static bool CanEncodeJsonObject(JsonElement value, int depth)
     {
         var keys = new HashSet<string>(StringComparer.Ordinal);
-        return value.EnumerateObject().All(property => IsValidUnicode(property.Name) && keys.Add(property.Name) &&
+        return value.EnumerateObject().All(property => IsJsonPropertyName(property.Name) && keys.Add(property.Name) &&
             CanEncode(property.Value, depth + 1));
     }
 

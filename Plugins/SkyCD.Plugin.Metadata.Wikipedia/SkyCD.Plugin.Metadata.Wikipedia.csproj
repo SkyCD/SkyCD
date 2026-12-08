@@ -12,9 +12,6 @@
         <Description>Looks media entries up on Wikipedia through its public JSON APIs and returns title, summary and image facts to description generators.</Description>
     </PropertyGroup>
     <ItemGroup>
-        <Compile Include="..\Shared\OnlineMetadata\Models\DescriptionFacts.cs" Link="Shared\OnlineMetadata\Models\DescriptionFacts.cs"/>
-    </ItemGroup>
-    <ItemGroup>
         <InternalsVisibleTo Include="SkyCD.Plugin.Metadata.Wikipedia.Tests"/>
     </ItemGroup>
 </Project>

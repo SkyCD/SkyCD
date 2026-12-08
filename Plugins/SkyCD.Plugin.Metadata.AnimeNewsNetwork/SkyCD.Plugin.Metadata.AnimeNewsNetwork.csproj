@@ -16,7 +16,6 @@
         <PackageReference Include="AngleSharp" Version="1.10.4"/>
     </ItemGroup>
     <ItemGroup>
-        <Compile Include="..\Shared\OnlineMetadata\Models\DescriptionFacts.cs" Link="Shared\OnlineMetadata\Models\DescriptionFacts.cs"/>
         <Compile Include="..\Shared\OnlineMetadata\Parsing\PageMeta.cs" Link="Shared\OnlineMetadata\Parsing\PageMeta.cs"/>
         <Compile Include="..\Shared\OnlineMetadata\Parsing\Infobox.cs" Link="Shared\OnlineMetadata\Parsing\Infobox.cs"/>
         <Compile Include="..\Shared\OnlineMetadata\Parsing\TitleLookup.cs" Link="Shared\OnlineMetadata\Parsing\TitleLookup.cs"/>

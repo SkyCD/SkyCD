@@ -1080,6 +1080,12 @@
           "SkyCD.Text.Encodings": "[1.0.0, )"
         }
       },
+      "skycd.plugin.fileformat.nativeskycd": {
+        "type": "Project",
+        "dependencies": {
+          "SkyCD.SDK": "[3.0.0-alpha.39, 3.0.0-alpha.39]"
+        }
+      },
       "skycd.plugin.host": {
         "type": "Project",
         "dependencies": {

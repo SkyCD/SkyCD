@@ -1,9 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Media;
-using SkyCD.Plugin.OnlineMetadata.Models;
 using SkyCD.Plugin.Runtime.Factories;
 using Xunit;
 using SkyCD.TestSupport;
@@ -17,46 +17,48 @@ public class ImdbMetadataPluginTests
     [Fact]
     public void ReadsJsonLdFacts()
     {
-        var facts = new DescriptionFacts();
+        var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         Plugin().Parse(OnlineMetadataFixtures.Read("imdb-title.html"), facts);
 
-        Assert.Equal("The Matrix", facts.Get("Title"));
-        Assert.Equal("Action|Sci-Fi", facts.Get("Genre"));
-        Assert.Equal("1999", facts.Get("Year"));
-        Assert.Equal("2 h 11 min", facts.Get("Runtime"));
-        Assert.Equal("Lana Wachowski|Lilly Wachowski", facts.Get("Director"));
-        Assert.Contains("Keanu Reeves", facts.Get("Cast"));
-        Assert.Equal("8.7/10", facts.Get("Rating"));
-        Assert.Equal("Matrix", facts.Get("OriginalTitle"));
+        Assert.Equal("The Matrix", facts["Title"]);
+        Assert.Equal("Action|Sci-Fi", facts["Genre"]);
+        Assert.Equal("1999", facts["Year"]);
+        Assert.Equal("2 h 11 min", facts["Runtime"]);
+        Assert.Equal("Lana Wachowski|Lilly Wachowski", facts["Director"]);
+        Assert.Contains("Keanu Reeves", facts["Cast"]);
+        Assert.Equal("8.7/10", facts["Rating"]);
+        Assert.Equal("Matrix", facts["OriginalTitle"]);
     }
 
     [Fact]
     public void MovieFactsTakePrecedenceOverEarlierWebPageFacts()
     {
-        var facts = new DescriptionFacts();
+        var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         Plugin().Parse(OnlineMetadataFixtures.Read("imdb-title-mixed-graph.html"), facts);
 
-        Assert.Equal("Film Title", facts.Get("Title"));
-        Assert.Equal("Film plot", facts.Get("Plot"));
-        Assert.Equal("2024", facts.Get("Year"));
-        Assert.Equal("Drama", facts.Get("Genre"));
+        Assert.Equal("Film Title", facts["Title"]);
+        Assert.Equal("Film plot", facts["Plot"]);
+        Assert.Equal("2024", facts["Year"]);
+        Assert.Equal("Drama", facts["Genre"]);
     }
 
     [Fact]
     public void ParseNeverOverwritesAnExistingFact()
     {
-        var facts = new DescriptionFacts();
-        facts.Force("Title", "Existing");
+        var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["title"] = "Existing"
+        };
 
         Plugin().Parse(OnlineMetadataFixtures.Read("imdb-title.html"), facts);
 
-        Assert.Equal("Existing", facts.Get("Title"));
+        Assert.Equal("Existing", facts["Title"]);
     }
 
     [Fact]
     public void GarbageBodyProducesNoFacts()
     {
-        var facts = new DescriptionFacts();
+        var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         Plugin().Parse("<<<not html>>>", facts);
 
         Assert.Empty(facts.Keys);

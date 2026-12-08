@@ -1,6 +1,6 @@
 using System.IO;
 using Microsoft.Extensions.Logging.Abstractions;
-using SkyCD.Plugin.Feature.Locations;
+using SkyCD.Plugin.Feature.Loans;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.TestSupport;
 using Xunit;
@@ -13,7 +13,7 @@ public sealed class DialogPluginDiscoveryTests
     public void FolderDiscoveryFindsPluginWithDialogConstructor()
     {
         using var workspace = new TestWorkspace();
-        var assemblyPath = typeof(LocationsPlugin).Assembly.Location;
+        var assemblyPath = typeof(LoansPlugin).Assembly.Location;
         File.Copy(assemblyPath, workspace.GetPath(Path.GetFileName(assemblyPath)));
 
         var assemblies = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance)
@@ -21,6 +21,6 @@ public sealed class DialogPluginDiscoveryTests
         var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assert.Single(assemblies));
 
         Assert.Contains(plugin.Capabilities,
-            capability => capability.GetType().FullName == typeof(LocationsPlugin).FullName);
+            capability => capability.GetType().FullName == typeof(LoansPlugin).FullName);
     }
 }

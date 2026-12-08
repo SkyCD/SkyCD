@@ -1,6 +1,6 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
-using SkyCD.Plugin.OnlineMetadata.Models;
 using SkyCD.Plugin.OnlineMetadata.Parsing;
 
 namespace SkyCD.Plugin.Metadata.Imdb.Parsing;
@@ -8,13 +8,13 @@ namespace SkyCD.Plugin.Metadata.Imdb.Parsing;
 /// <summary>Applies the shared meta / JSON-LD extraction and IMDb's own genre anchors and heading fallback.</summary>
 internal static class ImdbPageParser
 {
-    public static void Parse(string body, DescriptionFacts facts)
+    public static void Parse(string body, Dictionary<string, string> facts)
     {
         var doc = PageMeta.Parse(body);
         if (doc is null) return;
         PageMeta.Apply(body, facts);
 
-        if (!facts.Has("Genre"))
+        if (!facts.ContainsKey("Genre"))
         {
             var genres = doc.QuerySelectorAll("a[href*=\"search/title/?genres=\"]")
                 .Select(anchor => anchor.TextContent.Trim())
@@ -22,13 +22,13 @@ internal static class ImdbPageParser
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .Take(6)
                 .ToArray();
-            if (genres.Length > 0) facts.Set("Genre", string.Join("|", genres));
+            if (genres.Length > 0) PageMeta.AddProperty(facts, "Genre", string.Join("|", genres));
         }
 
-        if (!facts.Has("Title"))
+        if (!facts.ContainsKey("Title"))
         {
             var heading = doc.QuerySelector("h1")?.TextContent;
-            if (!string.IsNullOrWhiteSpace(heading)) facts.Set("Title", heading);
+            if (!string.IsNullOrWhiteSpace(heading)) PageMeta.AddProperty(facts, "Title", heading);
         }
     }
 }
