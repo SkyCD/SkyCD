@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Plugin.Runtime.Factories;
+using SkyCD.Plugin.Metadata.Wikipedia.Parsing;
 using Xunit;
 using SkyCD.TestSupport;
 
@@ -53,22 +54,10 @@ public class WikipediaMetadataPluginTests
     }
 
     [Fact]
-    public void ActionApiExtractsTitlePlotAndImage()
-    {
-        var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        Plugin().Parse(OnlineMetadataFixtures.Read("wikipedia-action.json"), facts);
-
-        Assert.Equal("Example Film", facts["Title"]);
-        Assert.Contains("directed by Jane Doe", facts["Plot"]);
-        Assert.Contains("example.png", facts["Image"]);
-        Assert.False(facts.ContainsKey("Genre"));
-    }
-
-    [Fact]
     public void SummaryExtractsDescriptionAsGenre()
     {
         var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        Plugin().Parse(OnlineMetadataFixtures.Read("wikipedia-summary.json"), facts);
+        WikipediaPageParser.ParseSummary(OnlineMetadataFixtures.Read("wikipedia-summary.json"), facts);
 
         Assert.Equal("Example Film", facts["Title"]);
         Assert.Equal("1999 film", facts["Genre"]);
@@ -95,7 +84,7 @@ public class WikipediaMetadataPluginTests
 
         Assert.NotNull(url);
         Assert.StartsWith("https://lt.wikipedia.org/w/api.php", url);
-        Assert.Contains("titles=Example%20Film", url);
+        Assert.Contains("gapprefix=Example%20Film", url);
     }
 
     [Fact]
@@ -121,15 +110,16 @@ public class WikipediaMetadataPluginTests
     }
 
     [Theory]
+    [InlineData("wikipedia-action.json", "Example Film", null)]
     [InlineData("wikipedia-action-missing.json", "Missing film", null)]
     [InlineData("wikipedia-action-disambiguation.json", "Example", null)]
     [InlineData("wikipedia-summary-disambiguation.json", null, "https://en.wikipedia.org/wiki/Example")]
-    public async Task FetchMissingOrAmbiguousArticlesReturnsFailure(string fixture, string? query, string? url)
+    public async Task FetchMissingDisambiguationOrInsufficientArticlesReturnsFailure(string fixture, string? query, string? url)
     {
         var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read(fixture));
         IMetadataGatherer plugin = new WikipediaMetadataPlugin(http);
 
-        var result = await plugin.GatherAsync((url is null ? MetadataTarget.Text(query ?? string.Empty) : MetadataTarget.Url(url)), OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
+        var result = await plugin.GatherAsync((url is null ? MetadataTarget.Text(query ?? string.Empty) : MetadataTarget.Url(url)), GenreProperties(), CancellationToken.None);
 
         Assert.False(result.Succeeded);
         Assert.Empty(result.Facts);
@@ -138,16 +128,84 @@ public class WikipediaMetadataPluginTests
     }
 
     [Fact]
-    public async Task FetchActionApiArticleReturnsTitleAndPlot()
+    public async Task FetchSelectsTheSameTitleWorkWithMatchingGenres()
     {
-        var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read("wikipedia-action.json"));
+        var http = new StubMetadataHttpClient("""
+            {"query":{"pages":{
+                "1":{"title":"Example","pageprops":{"disambiguation":""},"extract":"Example is a horror film."},
+                "2":{"title":"Example (1990 film)","extract":"Example is a 1990 romantic comedy film."},
+                "3":{"title":"Example (1999 film)","extract":"Example is a 1999 supernatural horror film directed by Jane Doe.",
+                     "thumbnail":{"source":"https://upload.wikimedia.org/wikipedia/en/example.png"}},
+                "4":{"title":"Example Two","extract":"Example Two is a horror film."}
+            }}}
+            """);
         var result = await new WikipediaMetadataPlugin(http)
-            .GatherAsync(MetadataTarget.Text("Example Film"), OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
+            .GatherAsync(MetadataTarget.Text("Example"), GenreProperties("Action|Horror"), CancellationToken.None);
 
-        Assert.True(result.Succeeded);
-        Assert.Equal("Example Film", result.Facts["Title"]);
+        Assert.True(result.Succeeded, result.Error);
+        Assert.Equal("Example (1999 film)", result.Facts["Title"]);
         Assert.Contains("directed by Jane Doe", result.Facts["Plot"]);
-        Assert.Equal(Assert.Single(http.Requested), result.SourceUrl);
+        Assert.EndsWith("/example.png", result.Facts["Image"]);
+        Assert.EndsWith("/wiki/Example_%281999_film%29", result.SourceUrl);
+        Assert.Single(http.Requested);
+    }
+
+    [Theory]
+    [InlineData("Example is a romantic comedy film.", "Horror", null)]
+    [InlineData("Example is a romantic drama film.", "Horror|Drama", null)]
+    [InlineData("Example is a horror film festival.", "Horror", null)]
+    [InlineData("Example is a horror novel adapted into a horror film.", "Horror", null)]
+    [InlineData("Example is a film. Its protagonist enjoys horror novels.", "Horror", null)]
+    [InlineData("Example is a horror television series.", "Horror", "Movie")]
+    [InlineData("Example is a horror film.", "Horror", "Anime")]
+    [InlineData("Example is a science-fiction television series.", "Sci-Fi", "TVSeries", true)]
+    [InlineData("Example is a Japanese animated horror film.", "Horror", "Anime", true)]
+    public async Task FetchRequiresGenreEvidenceAndCompatibleWorkType(string lead, string genre, string? type,
+        bool succeeds = false)
+    {
+        var plugin = Plugin(System.Text.Json.JsonSerializer.Serialize(new
+        {
+            query = new { pages = new Dictionary<string, object> { ["1"] = new { title = "Example", extract = lead } } }
+        }));
+        var properties = GenreProperties(genre);
+        if (type is not null) properties["Type"] = type;
+
+        var result = await plugin.GatherAsync(MetadataTarget.Text("Example"), properties, CancellationToken.None);
+
+        Assert.Equal(succeeds, result.Succeeded);
+        if (!succeeds) Assert.Empty(result.Facts);
+    }
+
+    [Fact]
+    public async Task FetchDefersWithoutRequestingWikipediaWhenCatalogGenresAreMissing()
+    {
+        var http = new StubMetadataHttpClient("");
+        var result = await new WikipediaMetadataPlugin(http)
+            .GatherAsync(MetadataTarget.Text("Example"), OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Empty(http.Requests);
+    }
+
+    [Fact]
+    public async Task FetchDefersWhenCandidatesMayBeIncomplete()
+    {
+        var plugin = Plugin("""
+            {"continue":{"gapcontinue":"Example_(2001_film)"},"query":{"pages":{
+                "1":{"title":"Example (1999 film)","extract":"Example is a 1999 horror film."}
+            }}}
+            """);
+        var result = await plugin.GatherAsync(MetadataTarget.Text("Example"), GenreProperties(), CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Empty(result.Facts);
+    }
+
+    private static IDictionary<string, string> GenreProperties(string genre = "Horror")
+    {
+        var properties = OnlineMetadataTestRequest.VideoProperties();
+        properties["Genre"] = genre;
+        return properties;
     }
 
     [Fact]
@@ -163,13 +221,13 @@ public class WikipediaMetadataPluginTests
     }
 
     [Fact]
-    public async Task FetchRejectsAnActionApiResponseWithMultiplePages()
+    public async Task FetchDefersWhenMoreThanOneCandidateQualifies()
     {
         var plugin = new WikipediaMetadataPlugin(new StubMetadataHttpClient("""
-            {"query":{"pages":{"1":{"title":"First","extract":"First plot"},
-                               "2":{"title":"Second","extract":"Second plot"}}}}
+            {"query":{"pages":{"1":{"title":"Example (1999 film)","extract":"Example is a 1999 horror film."},
+                               "2":{"title":"Example (2001 film)","extract":"Example is a 2001 horror film."}}}}
             """));
-        var result = await plugin.GatherAsync(MetadataTarget.Text("First"), OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
+        var result = await plugin.GatherAsync(MetadataTarget.Text("Example"), GenreProperties(), CancellationToken.None);
 
         Assert.False(result.Succeeded);
         Assert.Empty(result.Facts);
@@ -191,7 +249,7 @@ public class WikipediaMetadataPluginTests
     public async Task FetchConvertsFetcherFailureIntoAResult()
     {
         var result = await new WikipediaMetadataPlugin(new StubMetadataHttpClient(_ => null!))
-            .GatherAsync(MetadataTarget.Text("Example Film"), OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
+            .GatherAsync(MetadataTarget.Text("Example Film"), GenreProperties(), CancellationToken.None);
 
         Assert.False(result.Succeeded);
         Assert.Contains("HttpRequestException", result.Error);

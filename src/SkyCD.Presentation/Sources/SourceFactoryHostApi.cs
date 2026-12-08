@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Services;
 using SkyCD.UI.Capture;
 
 namespace SkyCD.Presentation.Sources;
@@ -13,8 +14,21 @@ namespace SkyCD.Presentation.Sources;
 /// call because the host window can be rebuilt while a source keeps running.
 /// </summary>
 public sealed class SourceFactoryHostApi(Func<MainWindowViewModel> resolveViewModel) :
-    ISourceFactoryHostApi, ICaptureFolderPauseState, ICaptureRetentionHost, ISourceFactoryFolderHost
+    ISourceFactoryHostApi, ICaptureFolderPauseState, ICaptureRetentionHost, ISourceFactoryFolderHost, ISourceRecordImporter
 {
+    public string? CatalogPath => resolveViewModel().WritableSourceCatalogPath;
+
+    public Task ImportAsync(SourceRecordImport request, CancellationToken cancellationToken = default) =>
+        resolveViewModel().ImportSourceRecordsAsync(request, cancellationToken);
+
+    public Task<IReadOnlyList<SourceFolderState>> ReadFoldersAsync(string catalogPath,
+        CancellationToken cancellationToken = default) =>
+        resolveViewModel().ReadSourceFoldersAsync(catalogPath, cancellationToken);
+
+    public Task SaveFolderAsync(string catalogPath, SourceFolderState folder,
+        CancellationToken cancellationToken = default) =>
+        resolveViewModel().SaveSourceFolderAsync(catalogPath, folder, cancellationToken);
+
     /// <inheritdoc />
     public bool IsCatalogOpen => resolveViewModel().IsCaptureCatalogOpen;
 

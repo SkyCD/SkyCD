@@ -15,6 +15,7 @@ using SkyCD.Plugin.Host.Media;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Descriptions;
 using SkyCD.Presentation.MediaCache;
+using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.TestSupport;
@@ -563,6 +564,28 @@ public sealed class AiDescriptionTests : IDisposable
     }
 
     [Fact]
+    public async Task Generation_PassesExistingVideoTitleGenreAndTypeToWikipedia()
+    {
+        using var stack = new Stack();
+        using var store = StoreOf(stack);
+        var entry = Entry("entry", name: "video.mkv");
+        entry.Properties["Title"] = "Example";
+        entry.Properties["Genre"] = "Drama|Horror";
+        entry.Properties["Type"] = "Movie";
+        stack.Catalog.Save("entry", entry);
+        var online = new FakeOnlineMetadataService(RunOf(), "wikipedia");
+        var service = new AiDescriptionService(stack.Catalog, store, new FakeCapability(), onlineMetadata: online);
+
+        await service.GenerateAsync("entry", regenerate: false, CancellationToken.None);
+
+        var request = Assert.IsType<OnlineMetadataRequest>(online.LastRequest);
+        Assert.Equal("Example", request.Query);
+        Assert.Equal("Drama|Horror", request.Properties["Genre"]);
+        Assert.Equal("Movie", request.Properties["Type"]);
+        Assert.Equal("video/x-matroska", request.File?.ContentType);
+    }
+
+    [Fact]
     public async Task Generation_CapturesOnlineFacts_IntoContextAndCache()
     {
         using var stack = new Stack();
@@ -914,6 +937,34 @@ public sealed class AiDescriptionTests : IDisposable
         Assert.Equal("Series.S01E01", online.LastRequest.Properties["FileName"]);
         Assert.Equal("video/x-msvideo", online.LastRequest.File?.ContentType);
         Assert.Null(online.LastRequest.Url);
+    }
+
+    [Theory]
+    [InlineData("anidb", "anidb", "ScannedAniDbId")]
+    [InlineData("animenewsnetwork", "ann", "ScannedAnimeNewsNetworkId")]
+    public async Task CatalogRequest_PassesScannedAnimeIdentifier(
+        string sidecarProvider, string source, string propertyKey)
+    {
+        using var stack = new Stack();
+        using var store = StoreOf(stack);
+        using var workspace = new TestWorkspace();
+        const string videoName = "Example Anime.mkv";
+        File.WriteAllBytes(Path.Combine(workspace.Root, videoName), [1]);
+        File.WriteAllText(Path.Combine(workspace.Root, "Example Anime.nfo"),
+            $"""<tvshow><uniqueid type="{sidecarProvider}">123</uniqueid></tvshow>""");
+
+        var documents = new FolderCatalogScanner().Scan(new FolderScanOptions(workspace.Root));
+        var entry = Assert.Single(documents, doc => doc.Name == videoName);
+        stack.Catalog.Save(entry.Id, entry);
+        var online = new FakeOnlineMetadataService(RunOf(), source);
+        var service = new AiDescriptionService(stack.Catalog, store, new FakeCapability(), onlineMetadata: online);
+
+        await service.GenerateAsync(entry.Id, regenerate: false, CancellationToken.None);
+
+        Assert.Equal(1, online.Calls);
+        Assert.Equal(source, Assert.Single(online.LastSourceIds!));
+        Assert.Equal("123", online.LastRequest!.Properties[propertyKey]);
+        Assert.Equal(videoName, online.LastRequest.Properties["FileName"]);
     }
 
     [Theory]

@@ -17,6 +17,7 @@
     </ItemGroup>
     <ItemGroup>
         <Compile Include="..\SkyCD.Plugin.FileFormat.LegacySkyCD.Tests\LegacyAscdReaderFixture.cs" Link="LegacyAscdReaderFixture.cs" />
+        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.CompressedTextSkyCD\SkyCD.Plugin.FileFormat.CompressedTextSkyCD.csproj" />
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.LegacySkyCD\SkyCD.Plugin.FileFormat.LegacySkyCD.csproj" />
         <PackageReference Include="SkyCD.Plugin.FileFormat.NativeSkyCD" Version="[3.0.1]"/>
         <PackageReference Include="SkyCD.Plugin.Feature.Split" Version="[0.1.0]" />

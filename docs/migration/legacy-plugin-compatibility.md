@@ -6,7 +6,7 @@
 | CompressedTextFormat | `.cscd` | Implemented | Same v3 plugin; compressed round-trip tests (#72) |
 | SkyCDNativeFormat | `.ascd` | Implemented | `SkyCD.Plugin.FileFormat.NativeSkyCD`; reads 1.0 and 2.0, writes 2.0 (#2701) |
 
-`SkyCD.Plugin.FileFormat.LegacySkyCD` keeps the `SkyCD.Plugin.Legacy.Scd` id and exposes the SCD and CSCD formats. NativeSkyCD exposes ASCD through its own toggle.
+`SkyCD.Plugin.FileFormat.LegacySkyCD` keeps the `SkyCD.Plugin.Legacy.Scd` id and exposes both SCD formats. `SkyCD.Plugin.FileFormat.CompressedTextSkyCD` exposes CSCD through its own toggle. NativeSkyCD exposes ASCD through its own toggle.
 
 ## Binary Compatibility
 - v2 `.NET Framework` plugin binaries are **not** loaded in v3 runtime.

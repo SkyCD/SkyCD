@@ -1,4 +1,6 @@
+using Avalonia.Controls;
 using Avalonia.Media;
+using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.Documents;
 using SkyCD.Presentation.Accounts;
 using SkyCD.Presentation.Scanning;
@@ -200,16 +202,119 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] private bool isCapturePreviewRunning;
 
+    public string? CatalogPath { get; set; }
+    public bool HasCaptureSetup => SelectedCaptureProvider is ISourceFactorySetupCapability;
+    public bool ShowLegacyCaptureFields => !HasCaptureSetup;
+    [ObservableProperty] private object? captureSetupContent;
+    private PluginConfigurationPage? captureSetupPage;
+    private CancellationTokenSource? captureSetupCancellation;
+    private Task? captureSetupTask;
+    private IReadOnlyDictionary<string, string?>? acceptedCaptureSettings;
+
+    public Task LoadCaptureSetupAsync()
+    {
+        if (isDisposed || !IsSourceCapture || SelectedCaptureProvider is not ISourceFactorySetupCapability provider)
+            return Task.CompletedTask;
+        if (captureSetupTask is not null) return captureSetupTask;
+        var cancellation = new CancellationTokenSource();
+        captureSetupCancellation = cancellation;
+        captureSetupTask = LoadCaptureSetupCoreAsync(provider, cancellation.Token);
+        return captureSetupTask;
+    }
+
+    private async Task LoadCaptureSetupCoreAsync(ISourceFactorySetupCapability provider, CancellationToken token)
+    {
+        PluginConfigurationPage? created = null;
+        try
+        {
+            created = await provider.CreateSetupPageAsync(new SourceSetupContext(CatalogPath, TargetParentId), token);
+            if (token.IsCancellationRequested || isDisposed) return;
+            if (created.Content is not Control view || view is Window)
+            {
+                CaptureMessage = LocalizationService.Current.Format(TextKeys.PluginConfigurationPageNotEmbeddable, provider.DisplayName);
+                return;
+            }
+            captureSetupPage = created;
+            CaptureSetupContent = view;
+            created = null;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception)
+        {
+            if (!token.IsCancellationRequested && !isDisposed)
+                CaptureMessage = LocalizationService.Current.Format(TextKeys.PluginConfigurationPageUnavailable, provider.DisplayName);
+        }
+        finally
+        {
+            DisposeCaptureSetupPage(created);
+        }
+    }
+
+    private static void DisposeCaptureSetupPage(PluginConfigurationPage? page)
+    {
+        try { page?.Dispose(); }
+        catch (Exception) { /* Plugin cleanup must not prevent the host from closing. */ }
+    }
+
+    private void ReleaseCaptureSetup()
+    {
+        var cancellation = captureSetupCancellation;
+        captureSetupCancellation = null;
+        try { cancellation?.Cancel(); }
+        catch (Exception) { /* A plugin cancellation callback must not prevent cleanup. */ }
+        CaptureSetupContent = null;
+        DisposeCaptureSetupPage(captureSetupPage);
+        captureSetupPage = null;
+        captureSetupTask = null;
+        cancellation?.Dispose();
+    }
+
+    public async Task<bool> PrepareCaptureSetupAsync(CancellationToken cancellationToken = default)
+    {
+        if (!HasCaptureSetup) return true;
+        if (acceptedCaptureSettings is not null) return true;
+        var selectedProvider = SelectedCaptureProvider;
+        var pending = LoadCaptureSetupAsync();
+        await pending;
+        if (!ReferenceEquals(selectedProvider, SelectedCaptureProvider) || !ReferenceEquals(pending, captureSetupTask)) return false;
+        if (isDisposed || captureSetupPage is not { } page || captureSetupCancellation is not { } lifetime)
+            return false;
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lifetime.Token);
+        var token = cancellation.Token;
+        var provider = SelectedCaptureProvider!;
+        try
+        {
+            var result = await page.AcceptAsync(token);
+            if (token.IsCancellationRequested || isDisposed || !ReferenceEquals(page, captureSetupPage)) return false;
+            if (!result.Success || result.Canceled)
+            {
+                CaptureMessage = result.Error ?? LocalizationService.Current.Format(
+                    result.Canceled ? TextKeys.PluginConfigurationCanceled : TextKeys.PluginConfigurationRejected, provider.DisplayName);
+                return false;
+            }
+            acceptedCaptureSettings = new Dictionary<string, string?>(result.Settings);
+            CaptureMessage = null;
+            return true;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { return false; }
+        catch (Exception)
+        {
+            if (!token.IsCancellationRequested && !isDisposed)
+                CaptureMessage = LocalizationService.Current.Format(TextKeys.PluginConfigurationRejected, provider.DisplayName);
+            return false;
+        }
+    }
+
     public bool HasCaptureProviders => CaptureProviders.Count > 0;
 
     public bool IsCaptureProviderPickerVisible => IsSourceCapture && CaptureProviders.Count > 1;
 
-    public bool ShowCaptureDevicePicker => IsSourceCapture && SelectedCaptureKind?.UseDevicePicker == true;
+    public bool ShowCaptureDevicePicker => IsSourceCapture && !HasCaptureSetup && SelectedCaptureKind?.UseDevicePicker == true;
 
-    public bool ShowCaptureFilePicker => IsSourceCapture && SelectedCaptureKind?.UseFilePicker == true;
+    public bool ShowCaptureFilePicker => IsSourceCapture && !HasCaptureSetup && SelectedCaptureKind?.UseFilePicker == true;
 
     public bool ShowCaptureLocationField =>
-        IsSourceCapture && SelectedCaptureKind is { UseDevicePicker: false, UseFilePicker: false };
+        IsSourceCapture && !HasCaptureSetup && SelectedCaptureKind is { UseDevicePicker: false, UseFilePicker: false };
 
     public string CaptureLocationLabel => SelectedCaptureKind?.LocationLabel ?? string.Empty;
     private ICaptureUrlExamples? loadedCaptureUrlProvider;
@@ -784,6 +889,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         }
 
         isDisposed = true;
+        ReleaseCaptureSetup();
         driveProvider.DrivesChanged -= OnDrivesChanged;
         InternetCredentials.ConfirmCommand.CanExecuteChanged -= OnInternetCredentialsChanged;
         InternetCredentials.PropertyChanged -= OnInternetCredentialPropertyChanged;
@@ -821,7 +927,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(CanAttemptConfirm))]
-    private void Confirm()
+    private async Task ConfirmAsync()
     {
         if (!CanAttemptConfirm)
         {
@@ -829,7 +935,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         }
 
         RefreshValidationMessages(FindValidationFailures());
-        if (CanConfirm)
+        if (CanConfirm && (!IsSourceCapture || await PrepareCaptureSetupAsync()) && !isDisposed)
         {
             DialogAccepted = true;
         }
@@ -910,6 +1016,10 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     partial void OnSelectedCaptureProviderChanged(ISourceFactoryPluginCapability? value)
     {
+        ReleaseCaptureSetup();
+        acceptedCaptureSettings = null;
+        OnPropertyChanged(nameof(HasCaptureSetup));
+        OnPropertyChanged(nameof(ShowLegacyCaptureFields));
         CaptureKinds.Clear();
         CaptureDevices.Clear();
         CaptureMessage = null;
@@ -923,6 +1033,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
         SelectedCaptureKind = CaptureKinds.FirstOrDefault();
         NotifyCaptureStateChanged();
+        _ = LoadCaptureSetupAsync();
     }
 
     partial void OnSelectedCaptureKindChanged(SourceKind? value)
@@ -931,7 +1042,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         CaptureDevices.Clear();
         CaptureLocation = string.Empty;
         CaptureMessage = null;
-        if (value is { UseDevicePicker: true } && SelectedCaptureProvider is { } provider)
+        if (!HasCaptureSetup && value is { UseDevicePicker: true } && SelectedCaptureProvider is { } provider)
         {
             foreach (var device in provider.GetDevices(value.Id))
             {
@@ -976,7 +1087,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>The chosen location for the current kind: a device id, a file path or a stream URL.</summary>
-    public string ResolveCaptureLocation() => SelectedCaptureKind switch
+    public string ResolveCaptureLocation() => HasCaptureSetup ? SelectedCaptureProvider!.ProviderId : SelectedCaptureKind switch
     {
         { UseDevicePicker: true } => SelectedCaptureDevice?.Id ?? string.Empty,
         _ => CaptureLocation.Trim()
@@ -987,11 +1098,15 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         ResolveCaptureLocation(),
         CaptureDestination.Trim(),
         CatalogFolder: CaptureLabel.Trim(),
-        CaptureLabel.Trim());
+        CaptureLabel.Trim())
+    {
+        Settings = acceptedCaptureSettings ?? new Dictionary<string, string?>()
+    };
 
     /// <summary>Captures one frame through the plugin so its detector overlay can be inspected inline.</summary>
     public async Task<SourcePreviewResult?> CapturePreviewAsync(CancellationToken cancellationToken = default)
     {
+        if (HasCaptureSetup) return null;
         if (SelectedCaptureProvider is not { } provider || SelectedCaptureKind is not { } kind)
         {
             CaptureMessage = LocalizationService.Current.Get(UiKeys.CaptureUnavailable);
@@ -1032,6 +1147,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     public async Task StreamCapturePreviewAsync(Func<SourcePreviewResult, Task> publish,
         CancellationToken cancellationToken)
     {
+        if (HasCaptureSetup) return;
         if (SelectedCaptureProvider is not ILiveCapturePreview preview)
         {
             if (await CapturePreviewAsync(cancellationToken) is { } result)
@@ -1068,21 +1184,30 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Persists the configured source through the selected plugin, which owns its capture loop.</summary>
-    public Task<SourceConfiguration> AddCaptureSourceAsync(CancellationToken cancellationToken = default)
+    public async Task<SourceConfiguration> AddCaptureSourceAsync(CancellationToken cancellationToken = default)
     {
         if (GetCaptureValidationFailures().FirstOrDefault().Message is { } message)
         {
             throw new InvalidOperationException(message);
         }
 
+        if (!await PrepareCaptureSetupAsync(cancellationToken))
+            throw new OperationCanceledException(cancellationToken);
         var draft = CreateCaptureDraft();
         return SelectedCaptureProvider is ICaptureCatalogPlacement placement
-            ? placement.AddSourceAsync(draft, TargetParentId, cancellationToken)
-            : SelectedCaptureProvider!.AddSourceAsync(draft, cancellationToken);
+            ? await placement.AddSourceAsync(draft, TargetParentId, cancellationToken)
+            : await SelectedCaptureProvider!.AddSourceAsync(draft, cancellationToken);
     }
 
     partial void OnSourceModeChanged(AddToListSourceMode value)
     {
+        if (value == AddToListSourceMode.CaptureSource)
+            _ = LoadCaptureSetupAsync();
+        else
+        {
+            ReleaseCaptureSetup();
+            acceptedCaptureSettings = null;
+        }
         ClearValidationMessages();
         CheckInternetConnectionCommand.NotifyCanExecuteChanged();
 
@@ -1302,7 +1427,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     private IEnumerable<(ValidationTarget Target, string Message)> GetCaptureValidationFailures()
     {
-        if (string.IsNullOrWhiteSpace(CaptureLabel))
+        if (SelectedCaptureProvider is not ISourceFactorySetupCapability && string.IsNullOrWhiteSpace(CaptureLabel))
         {
             yield return (ValidationTarget.CaptureName, LocalizationService.Current.Get(UiKeys.CaptureNameRequired));
         }
@@ -1328,7 +1453,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
                 LocalizationService.Current.Get(TextKeys.CaptureDestinationNotAbsolute));
         }
 
-        if (SelectedCaptureKind is not { } kind)
+        if (HasCaptureSetup || SelectedCaptureKind is not { } kind)
         {
             yield break;
         }

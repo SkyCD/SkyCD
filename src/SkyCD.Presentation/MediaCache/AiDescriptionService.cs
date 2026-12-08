@@ -237,6 +237,11 @@ public sealed class AiDescriptionService
         var catalogFile = entry.Type == CatalogDocumentType.File
             ? new OnlineMetadataFile(contentType, new CatalogMetadataSource(entry.Size))
             : null;
+        var wikipediaTitle = ReadCatalogText("Title") ?? properties.GetValueOrDefault("Title") ?? query;
+        foreach (var key in new[] { "Genre", "Type" })
+        {
+            if (ReadCatalogText(key) is { } value) properties[key] = value;
+        }
         var sourceIds = sources.SourceIds;
         var tagged = sourceIds.Any(source =>
             source.Equals(TaggedMediaLookup.MusicSource, StringComparison.OrdinalIgnoreCase) ||
@@ -256,7 +261,9 @@ public sealed class AiDescriptionService
             }
 
             properties.Remove("ContentType");
-            var request = new OnlineMetadataRequest(tagged is { } lookup && lookup.Source == sourceId ? lookup.Query : query, null,
+            var requestQuery = sourceId == "wikipedia" ? wikipediaTitle
+                : tagged is { } lookup && lookup.Source == sourceId ? lookup.Query : query;
+            var request = new OnlineMetadataRequest(requestQuery, null,
                 language.Length == 2 && language != "iv" ? language : "en")
             {
                 File = sourceId is TaggedMediaLookup.MusicSource or TaggedMediaLookup.BookSource ? null : catalogFile,
@@ -285,6 +292,11 @@ public sealed class AiDescriptionService
         }
 
         return new OnlineMetadataRun(facts, results);
+
+        string? ReadCatalogText(string key) =>
+            entry.Properties.TryGetValue(key, out var value) && value is string text && !string.IsNullOrWhiteSpace(text)
+                ? text
+                : null;
     }
 
     private sealed class CatalogMetadataSource(long length) : IMediaSource

@@ -10,11 +10,7 @@ using SkyCD.Plugin.OnlineMetadata.Parsing;
 
 namespace SkyCD.Plugin.Metadata.AnimeNewsNetwork;
 
-/// <summary>
-/// Looks anime entries up on the Anime News Network encyclopedia. A pasted <c>anime.php?id=</c> URL is fetched
-/// directly; otherwise the encyclopedia search is queried. It uses the shared meta/JSON-LD extraction plus
-/// ANN's two-column profile table, whose label rows give type, episodes, runtime, studio and staff.
-/// </summary>
+/// <summary>Fetches an explicitly identified Anime News Network encyclopedia record and reads its structured data and profile table.</summary>
 public sealed class AnimeNewsNetworkMetadataPlugin : IMetadataGatherer
 {
     /// <summary>Stable source id shared with saved GenDesc settings and template variables.</summary>
@@ -39,11 +35,6 @@ public sealed class AnimeNewsNetworkMetadataPlugin : IMetadataGatherer
             return target.Value;
         if ((ReadStoredId(properties, "AnimeNewsNetworkId") ?? ReadStoredId(properties, "ScannedAnimeNewsNetworkId")) is { } id)
             return $"https://www.animenewsnetwork.com/encyclopedia/anime.php?id={id}";
-        // Catalog enrichment uses confirmed identifiers. Explicit title requests remain available.
-        if (properties?.ContainsKey("FileName") == true) return null;
-        var query = TitleLookup.ReadQuery(target, properties);
-        if (!string.IsNullOrWhiteSpace(query))
-            return $"https://www.animenewsnetwork.com/encyclopedia/search/name?q={Uri.EscapeDataString(query.Trim())}";
         return null;
     }
 
@@ -64,7 +55,7 @@ public sealed class AnimeNewsNetworkMetadataPlugin : IMetadataGatherer
         }
 
         return TitleLookup.GatherAsync(http, SourceId, ResolveUrl(target, properties),
-            TitleLookup.ReadQuery(target, properties), Hosts, GetDetailUrl,
+            null, Hosts, GetDetailUrl,
             Parse, cancellationToken);
     }
 

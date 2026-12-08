@@ -60,7 +60,10 @@ AniDB, Anime News Network and Wikipedia require OpenSubtitles to be enabled.
 The built-in lookups apply to video files. AniDB and Anime
 News Network require a catalog property containing the respective provider ID
 (`AniDbId` or `AnimeNewsNetworkId`). IMDb can use a cataloged ID with OpenSubtitles disabled. An unresolved episode
-skips Wikipedia title lookup.
+skips Wikipedia title lookup. Automatic Wikipedia lookup requires a single exact-title
+article with compatible work type and genre evidence in the lead. Missing, conflicting,
+or ambiguous evidence leaves the match for the Fill missing data wizard (#2711).
+Confirmed Wikipedia article URLs can be fetched directly.
 
 Two independent plugins use current cataloged file metadata and replace the earlier
 combined Music and Book Lookup plugin. Each has an Options page that explains the media it
@@ -101,8 +104,9 @@ verify the discovery and priority wiring.
 | `SkyCD.Plugin.Metadata.AniDb` | `anidb` | `anidb.net`, `anidb.info` | meta/JSON-LD plus infobox: type, episodes, runtime, studio, staff, synopsis |
 | `SkyCD.Plugin.Metadata.AnimeNewsNetwork` | `ann` | `animenewsnetwork.com` | meta/JSON-LD plus profile table: type, episodes, runtime, studio, staff, synopsis |
 
-A pasted URL on an owned host is fetched directly; otherwise the source's search endpoint is
-queried with the entry title. HTML parsing uses AngleSharp (MIT), the same parser the
+AniDB and Anime News Network use an explicit provider record URL or the corresponding provider
+ID, including IDs captured during scans. IMDb and Wikipedia also support title queries.
+HTML parsing uses AngleSharp (MIT), the same parser the
 DiskExplorer plugin uses; Wikipedia consumes only JSON. HTML/JSON-LD extraction, the fact
 bag and URL matching live in `Plugins/Shared/OnlineMetadata` and are compile-linked into the
 plugins, so they are not a runtime dependency and not duplicated as a packaged assembly.
