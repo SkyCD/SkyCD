@@ -1,6 +1,6 @@
 # Legacy SkyCD Catalog Formats (`legacy-skycd`)
 
-`SkyCD.Plugin.FileFormat.LegacySkyCD` handles both SCD catalog variants.
+Install **Legacy SkyCD Formats** from the plugin marketplace to open and save both SCD catalog variants.
 `SkyCD.Plugin.FileFormat.CompressedTextSkyCD` handles CSCD catalogs. Install **SkyCD Compressed Text Format** from the plugin marketplace.
 
 | Format id | Extension | Display name | Read | Write |
