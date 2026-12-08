@@ -10,11 +10,7 @@ using SkyCD.Plugin.OnlineMetadata.Parsing;
 
 namespace SkyCD.Plugin.Metadata.AniDb;
 
-/// <summary>
-/// Looks anime entries up on AniDB. A pasted <c>/anime/...</c> URL is fetched directly; otherwise the site
-/// search is queried. It combines the shared JSON-LD / Open Graph extraction with AniDB's infobox definition
-/// list, which carries type, episodes, runtime, studio and staff that the structured data often omits.
-/// </summary>
+/// <summary>Fetches an explicitly identified AniDB record and reads its structured data and infobox.</summary>
 public sealed class AniDbMetadataPlugin : IMetadataGatherer
 {
     /// <summary>Stable source id shared with saved GenDesc settings and template variables.</summary>
@@ -39,11 +35,6 @@ public sealed class AniDbMetadataPlugin : IMetadataGatherer
             return target.Value;
         if ((ReadStoredId(properties, "AniDbId") ?? ReadStoredId(properties, "ScannedAniDbId")) is { } id)
             return $"https://anidb.net/anime/{id}";
-        // Catalog enrichment uses confirmed identifiers. Explicit title requests remain available.
-        if (properties?.ContainsKey("FileName") == true) return null;
-        var query = TitleLookup.ReadQuery(target, properties);
-        if (!string.IsNullOrWhiteSpace(query))
-            return $"https://anidb.net/search/?q={Uri.EscapeDataString(query.Trim())}";
         return null;
     }
 
@@ -64,7 +55,7 @@ public sealed class AniDbMetadataPlugin : IMetadataGatherer
         }
 
         return TitleLookup.GatherAsync(http, SourceId, ResolveUrl(target, properties),
-            TitleLookup.ReadQuery(target, properties), Hosts, GetDetailUrl,
+            null, Hosts, GetDetailUrl,
             Parse, cancellationToken);
     }
 

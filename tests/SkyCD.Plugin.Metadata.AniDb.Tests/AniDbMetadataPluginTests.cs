@@ -66,7 +66,7 @@ public class AniDbMetadataPluginTests
     }
 
     [Fact]
-    public void StoredIdTakesPrecedenceOverTitleSearch()
+    public void StoredIdResolvesWithATitleTarget()
     {
         var request = MetadataTarget.Text("An ambiguous title");
         var properties = new Dictionary<string, string> { ["AniDbId"] = "1" };
@@ -104,13 +104,6 @@ public class AniDbMetadataPluginTests
     }
 
     [Fact]
-    public void QueryFallsBackToTheSearchPage()
-    {
-        Assert.Equal("https://anidb.net/search/?q=Neon%20Genesis%20Evangelion",
-            Plugin().ResolveUrl(MetadataTarget.Text("Neon Genesis Evangelion")));
-    }
-
-    [Fact]
     public void EmptyRequestResolvesNothing()
     {
         Assert.Null(Plugin().ResolveUrl(MetadataTarget.Text("")));
@@ -132,55 +125,29 @@ public class AniDbMetadataPluginTests
         Assert.Equal("Neon Genesis Evangelion", result.Facts["Title"]);
     }
 
-    [Fact]
-    public async Task TitleSearch_FetchesTheUniqueDetailPage()
-    {
-        const string searchUrl = "https://anidb.net/search/?q=Neon%20Genesis%20Evangelion";
-        const string detailUrl = "https://anidb.net/anime/1";
-        var http = new StubMetadataHttpClient(url => url switch
-        {
-            searchUrl => OnlineMetadataFixtures.Read("anidb-search.html"),
-            detailUrl => OnlineMetadataFixtures.Read("anidb-anime.html"),
-            _ => null
-        });
-        IMetadataGatherer plugin = new AniDbMetadataPlugin(http);
-
-        var result = await plugin.GatherAsync(MetadataTarget.Text("Neon Genesis Evangelion"),
-            OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
-
-        Assert.True(result.Succeeded, result.Error);
-        Assert.Equal(detailUrl, result.SourceUrl);
-        Assert.Equal("Neon Genesis Evangelion", result.Facts["Title"]);
-        Assert.Equal([searchUrl, detailUrl], http.Requested);
-    }
-
     [Theory]
-    [InlineData("Neon Genesis Evangelion", true)]
-    [InlineData("Unmatched Title", false)]
-    public async Task TitleSearch_FailsWithoutAUniqueExactMatch(string query, bool ambiguous)
+    [InlineData(null)]
+    [InlineData("https://example.com/anime/1")]
+    public async Task TitleMatchWithoutAProviderRecordUrl_SkipsLookup(string? url)
     {
-        var body = OnlineMetadataFixtures.Read("anidb-search.html");
-        if (ambiguous)
-        {
-            body = body.Replace("</body>", """
-                <a href="/anime/9999">Neon Genesis Evangelion</a>
-                </body>
-                """);
-        }
-        var http = new StubMetadataHttpClient(body);
+        var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read("anidb-search.html"));
         var plugin = new AniDbMetadataPlugin(http);
+        var target = url is null ? MetadataTarget.Text("Neon Genesis Evangelion") : MetadataTarget.Url(url);
+        var properties = OnlineMetadataTestRequest.VideoProperties();
+        properties["Query"] = "Neon Genesis Evangelion";
 
-        var result = await plugin.GatherAsync(MetadataTarget.Text(query), OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
+        var result = await plugin.GatherAsync(target, properties, CancellationToken.None);
 
         Assert.False(result.Succeeded);
-        Assert.Single(http.Requested);
+        Assert.Empty(result.Facts);
+        Assert.Empty(http.Requested);
     }
 
     [Fact]
     public async Task FetchConvertsFetcherFailureIntoAResult()
     {
         var result = await new AniDbMetadataPlugin(new StubMetadataHttpClient(_ => null!))
-            .GatherAsync(MetadataTarget.Text("Evangelion"), OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
+            .GatherAsync(MetadataTarget.Url("https://anidb.net/anime/1"), OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
 
         Assert.False(result.Succeeded);
         Assert.Contains("HttpRequestException", result.Error);

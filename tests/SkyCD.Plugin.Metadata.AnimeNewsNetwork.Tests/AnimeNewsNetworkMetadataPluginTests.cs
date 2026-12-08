@@ -35,9 +35,9 @@ public class AnimeNewsNetworkMetadataPluginTests
     public async Task CatalogLookupSkipsTitleSearchWithoutConfirmedId()
     {
         var http = new StubMetadataHttpClient("");
-        var target = MetadataTarget.Text("Example");
+        var target = MetadataTarget.Text("Cowboy Bebop");
         var properties = OnlineMetadataTestRequest.VideoProperties();
-        properties["FileName"] = "Example.mkv";
+        properties["FileName"] = "Cowboy Bebop.mkv";
 
         var result = await new AnimeNewsNetworkMetadataPlugin(http).GatherAsync(target, properties, CancellationToken.None);
 
@@ -66,7 +66,7 @@ public class AnimeNewsNetworkMetadataPluginTests
     }
 
     [Fact]
-    public void StoredIdTakesPrecedenceOverTitleSearch()
+    public void StoredIdResolvesWithATitleTarget()
     {
         var request = MetadataTarget.Text("An ambiguous title");
         var properties = new Dictionary<string, string> { ["AnimeNewsNetworkId"] = "1" };
@@ -99,13 +99,6 @@ public class AnimeNewsNetworkMetadataPluginTests
     }
 
     [Fact]
-    public void QueryFallsBackToTheSearchPage()
-    {
-        Assert.Equal("https://www.animenewsnetwork.com/encyclopedia/search/name?q=Cowboy%20Bebop",
-            Plugin().ResolveUrl(MetadataTarget.Text("Cowboy Bebop")));
-    }
-
-    [Fact]
     public void EmptyRequestResolvesNothing()
     {
         Assert.Null(Plugin().ResolveUrl(MetadataTarget.Text("")));
@@ -128,60 +121,28 @@ public class AnimeNewsNetworkMetadataPluginTests
     }
 
     [Theory]
-    [InlineData("Cowboy Bebop", "Cowboy%20Bebop", "")]
-    [InlineData("Cowboy Bebop", "Cowboy%20Bebop%20%28TV%29", " (TV)")]
-    [InlineData("カウボーイビバップ", "%E3%82%AB%E3%82%A6%E3%83%9C%E3%83%BC%E3%82%A4%E3%83%93%E3%83%90%E3%83%83%E3%83%97%20%28TV%29", " (TV)")]
-    public async Task TitleSearch_FetchesTheUniqueDetailPage(string title, string encodedQuery, string qualifier)
+    [InlineData(null)]
+    [InlineData("https://example.com/anime/1")]
+    public async Task TitleMatchWithoutAProviderRecordUrl_SkipsLookup(string? url)
     {
-        var searchUrl = "https://www.animenewsnetwork.com/encyclopedia/search/name?q=" + encodedQuery;
-        const string detailUrl = "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=13";
-        var http = new StubMetadataHttpClient(url => url switch
-        {
-            _ when url == searchUrl => $"""
-                <a href="/encyclopedia/anime.php?id=99">Another series</a>
-                <a href="/encyclopedia/anime.php?id=13"><b>{title}</b><i>{qualifier}</i></a>
-                """,
-            detailUrl => OnlineMetadataFixtures.Read("ann-encyclopedia.html"),
-            _ => null
-        });
-        IMetadataGatherer plugin = new AnimeNewsNetworkMetadataPlugin(http);
-
-        var result = await plugin.GatherAsync(MetadataTarget.Text(title + qualifier),
-            OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
-
-        Assert.True(result.Succeeded, result.Error);
-        Assert.Equal(detailUrl, result.SourceUrl);
-        Assert.Equal("Cowboy Bebop", result.Facts["Title"]);
-        Assert.Equal([searchUrl, detailUrl], http.Requested);
-    }
-
-    [Theory]
-    [InlineData("Cowboy Bebop", true)]
-    [InlineData("Unmatched Title", false)]
-    public async Task TitleSearch_FailsWithoutAUniqueExactMatch(string query, bool ambiguous)
-    {
-        var body = OnlineMetadataFixtures.Read("ann-search.html");
-        if (ambiguous)
-        {
-            body = body.Replace("</body>", """
-                <a href="/encyclopedia/anime.php?id=9999">Cowboy Bebop</a>
-                </body>
-                """);
-        }
-        var http = new StubMetadataHttpClient(body);
+        var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read("ann-search.html"));
         var plugin = new AnimeNewsNetworkMetadataPlugin(http);
+        var target = url is null ? MetadataTarget.Text("Cowboy Bebop") : MetadataTarget.Url(url);
+        var properties = OnlineMetadataTestRequest.VideoProperties();
+        properties["Query"] = "Cowboy Bebop";
 
-        var result = await plugin.GatherAsync(MetadataTarget.Text(query), OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
+        var result = await plugin.GatherAsync(target, properties, CancellationToken.None);
 
         Assert.False(result.Succeeded);
-        Assert.Single(http.Requested);
+        Assert.Empty(result.Facts);
+        Assert.Empty(http.Requested);
     }
 
     [Fact]
     public async Task FetchConvertsFetcherFailureIntoAResult()
     {
         var result = await new AnimeNewsNetworkMetadataPlugin(new StubMetadataHttpClient(_ => null!))
-            .GatherAsync(MetadataTarget.Text("Cowboy Bebop"), OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
+            .GatherAsync(MetadataTarget.Url("https://www.animenewsnetwork.com/encyclopedia/anime.php?id=1"), OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
 
         Assert.False(result.Succeeded);
         Assert.Contains("HttpRequestException", result.Error);
