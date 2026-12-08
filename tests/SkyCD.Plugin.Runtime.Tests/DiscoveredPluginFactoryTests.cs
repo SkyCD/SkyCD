@@ -94,12 +94,15 @@ public sealed class DiscoveredPluginFactoryTests
         }
 
         Assert.Equal(new byte[] { 42 }, File.ReadAllBytes(Path.Combine(nestedPath, "entry.txt")));
+        var extractedFile = new FileInfo(Path.Combine(nestedPath, "entry.txt")) { IsReadOnly = true };
         Assert.Throws<ArgumentException>(() => workspace.GetFilePath(Path.Combine(parent.Path, "outside.txt")));
         Assert.Throws<ArgumentException>(() => workspace.CreateFile("../outside.txt"));
         Assert.False(File.Exists(Path.Combine(parent.Path, "outside.txt")));
 
         workspace.Dispose();
         Assert.False(Directory.Exists(workspace.Path));
+        extractedFile.Refresh();
+        Assert.False(extractedFile.Exists);
         Assert.True(Directory.Exists(parent.Path));
     }
 

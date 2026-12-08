@@ -101,11 +101,32 @@ internal sealed class PluginTemporaryFileService : IPluginTemporaryFileService
             fileSystem.Dispose();
             try
             {
+                if (OperatingSystem.IsWindows() && directory.Exists)
+                {
+                    ClearReadOnlyFiles(directory);
+                }
+
                 directory.Delete(recursive: true);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 // Extraction cleanup is best effort when a file is still held by another process.
+            }
+        }
+
+        private static void ClearReadOnlyFiles(DirectoryInfo directory)
+        {
+            var options = new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                AttributesToSkip = FileAttributes.ReparsePoint
+            };
+            foreach (var file in directory.EnumerateFiles("*", options))
+            {
+                if (file.IsReadOnly)
+                {
+                    file.IsReadOnly = false;
+                }
             }
         }
 
