@@ -91,33 +91,24 @@ it depends on.
 Only the necessary public lookup terms are sent. Both plugins are rate-limited to one
 request per second. The source file can be disconnected once its metadata is cached.
 
-MusicBrainz, Open Library and OpenSubtitles are distributed from their own repositories,
-installed from **Options → Plugins → Browse** and versioned through their marketplace feeds:
-[SkyCD.Plugin.Metadata.MusicBrainz](https://github.com/SkyCD/SkyCD.Plugin.Metadata.MusicBrainz),
-[SkyCD.Plugin.Metadata.OpenLibrary](https://github.com/SkyCD/SkyCD.Plugin.Metadata.OpenLibrary)
-and
-[SkyCD.Plugin.Metadata.OpenSubtitles](https://github.com/SkyCD/SkyCD.Plugin.Metadata.OpenSubtitles).
-This repository keeps only the host integration tests that render their Options pages and
-verify the discovery and priority wiring.
+Install the online metadata plugins from **Options → Plugins → Browse**.
+Each plugin is distributed from its own repository and versioned through its marketplace feed.
 
 ## Source plugins
 
 | Plugin | Source id | Hosts | Facts |
 | --- | --- | --- | --- |
-| `SkyCD.Plugin.Metadata.MusicBrainz` | `musicbrainz` | `musicbrainz.org` | Track title, artist, recording ID |
-| `SkyCD.Plugin.Metadata.OpenLibrary` | `openlibrary` | `openlibrary.org` | Book or comic title, authors, matched ISBN |
-| `SkyCD.Plugin.Metadata.OpenSubtitles` | `opensubtitles` | `opensubtitles.com` | Release-hash identity with IMDb title and optional series ID |
-| `SkyCD.Plugin.Metadata.Wikipedia` | `wikipedia` | `wikipedia.org` | JSON REST summary or action-API extract: title, plot, image, description-as-genre |
-| `SkyCD.Plugin.Metadata.Imdb` | `imdb` | `imdb.com` | JSON-LD/Open Graph: title, genre, year, runtime, director, cast, rating, original title |
-| `SkyCD.Plugin.Metadata.AniDb` | `anidb` | `anidb.net`, `anidb.info` | meta/JSON-LD plus infobox: type, episodes, runtime, studio, staff, synopsis |
-| `SkyCD.Plugin.Metadata.AnimeNewsNetwork` | `ann` | `animenewsnetwork.com` | meta/JSON-LD plus profile table: type, episodes, runtime, studio, staff, synopsis |
+| [SkyCD.Plugin.Metadata.MusicBrainz](https://github.com/SkyCD/SkyCD.Plugin.Metadata.MusicBrainz) | `musicbrainz` | `musicbrainz.org` | Track title, artist, recording ID |
+| [SkyCD.Plugin.Metadata.OpenLibrary](https://github.com/SkyCD/SkyCD.Plugin.Metadata.OpenLibrary) | `openlibrary` | `openlibrary.org` | Book or comic title, authors, matched ISBN |
+| [SkyCD.Plugin.Metadata.OpenSubtitles](https://github.com/SkyCD/SkyCD.Plugin.Metadata.OpenSubtitles) | `opensubtitles` | `opensubtitles.com` | Release-hash identity with IMDb title and optional series ID |
+| [SkyCD.Plugin.Metadata.Wikipedia](https://github.com/SkyCD/SkyCD.Plugin.Metadata.Wikipedia) | `wikipedia` | `wikipedia.org` | JSON REST summary or action-API extract: title, plot, image, description-as-genre |
+| [SkyCD.Plugin.Metadata.Imdb](https://github.com/SkyCD/SkyCD.Plugin.Metadata.Imdb) | `imdb` | `imdb.com` | JSON-LD/Open Graph: title, genre, year, runtime, director, cast, rating, original title |
+| [SkyCD.Plugin.Metadata.AniDb](https://github.com/SkyCD/SkyCD.Plugin.Metadata.AniDb) | `anidb` | `anidb.net`, `anidb.info` | meta/JSON-LD plus infobox: type, episodes, runtime, studio, staff, synopsis |
+| [SkyCD.Plugin.Metadata.AnimeNewsNetwork](https://github.com/SkyCD/SkyCD.Plugin.Metadata.AnimeNewsNetwork) | `ann` | `animenewsnetwork.com` | meta/JSON-LD plus profile table: type, episodes, runtime, studio, staff, synopsis |
 
 AniDB and Anime News Network use an explicit provider record URL or the corresponding provider
 ID, including IDs captured during scans. IMDb and Wikipedia also support title queries.
-HTML parsing uses AngleSharp (MIT), the same parser the
-DiskExplorer plugin uses; Wikipedia consumes only JSON. HTML/JSON-LD extraction, the fact
-bag and URL matching live in `Plugins/Shared/OnlineMetadata` and are compile-linked into the
-plugins, so they are not a runtime dependency and not duplicated as a packaged assembly.
+AniDB, Anime News Network and IMDb parse HTML with AngleSharp (MIT). Wikipedia uses JSON.
 
 ## Consumer settings
 
