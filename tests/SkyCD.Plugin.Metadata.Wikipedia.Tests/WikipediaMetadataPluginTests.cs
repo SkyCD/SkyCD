@@ -15,6 +15,43 @@ public class WikipediaMetadataPluginTests
     private static WikipediaMetadataPlugin Plugin(string body = "") =>
         new(new StubMetadataHttpClient(body));
 
+    [Theory]
+    [InlineData("Series.S02E03.mkv", null)]
+    [InlineData("Series.mkv", "123")]
+    public async Task CatalogLookupSkipsEpisodeTitleSearch(string fileName, string? seriesId)
+    {
+        var http = new StubMetadataHttpClient("");
+        var target = MetadataTarget.Text("Series");
+        var properties = OnlineMetadataTestRequest.VideoProperties();
+        properties["FileName"] = fileName;
+        if (seriesId is not null) properties["SeriesImdbId"] = seriesId;
+
+        var result = await new WikipediaMetadataPlugin(http).GatherAsync(target, properties, CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Empty(http.Requests);
+    }
+
+    [Theory]
+    [InlineData("application/pdf", true)]
+    [InlineData("audio/mpeg", false)]
+    [InlineData("video/*", false)]
+    [InlineData(null, true)]
+    [InlineData(null, false)]
+    public async Task GatherSkipsIneligibleFilesBeforeMakingRequests(string? contentType, bool direct)
+    {
+        var http = new StubMetadataHttpClient("");
+        var target = direct ? MetadataTarget.Url("https://en.wikipedia.org/wiki/Example_Film") : MetadataTarget.Text("Example Film");
+        var properties = new Dictionary<string, string>();
+        if (contentType is not null) properties["ContentType"] = contentType;
+
+        var result = await new WikipediaMetadataPlugin(http).GatherAsync(target, properties, CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Null(result.SourceUrl);
+        Assert.Empty(http.Requests);
+    }
+
     [Fact]
     public void ActionApiExtractsTitlePlotAndImage()
     {
@@ -74,7 +111,7 @@ public class WikipediaMetadataPluginTests
         var plugin = new WikipediaMetadataPlugin(http);
         var request = MetadataTarget.Url("https://de.wikipedia.org/wiki/Example_Film");
 
-        var result = await plugin.GatherAsync(request, new Dictionary<string, string>(), CancellationToken.None);
+        var result = await plugin.GatherAsync(request, OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
 
         Assert.True(result.Succeeded);
         Assert.Equal("wikipedia", result.SourceId);
@@ -92,7 +129,7 @@ public class WikipediaMetadataPluginTests
         var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read(fixture));
         IMetadataGatherer plugin = new WikipediaMetadataPlugin(http);
 
-        var result = await plugin.GatherAsync((url is null ? MetadataTarget.Text(query ?? string.Empty) : MetadataTarget.Url(url)), new Dictionary<string, string>(), CancellationToken.None);
+        var result = await plugin.GatherAsync((url is null ? MetadataTarget.Text(query ?? string.Empty) : MetadataTarget.Url(url)), OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
 
         Assert.False(result.Succeeded);
         Assert.Empty(result.Facts);
@@ -105,7 +142,7 @@ public class WikipediaMetadataPluginTests
     {
         var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read("wikipedia-action.json"));
         var result = await new WikipediaMetadataPlugin(http)
-            .GatherAsync(MetadataTarget.Text("Example Film"), new Dictionary<string, string>(), CancellationToken.None);
+            .GatherAsync(MetadataTarget.Text("Example Film"), OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
 
         Assert.True(result.Succeeded);
         Assert.Equal("Example Film", result.Facts["Title"]);
@@ -118,7 +155,7 @@ public class WikipediaMetadataPluginTests
     {
         var http = new StubMetadataHttpClient("{}");
         var result = await new WikipediaMetadataPlugin(http)
-            .GatherAsync(MetadataTarget.Text("The Matrix|Alien (film)"), new Dictionary<string, string>(), CancellationToken.None);
+            .GatherAsync(MetadataTarget.Text("The Matrix|Alien (film)"), OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
 
         Assert.False(result.Succeeded);
         Assert.Contains("single Wikipedia article title", result.Error);
@@ -132,7 +169,7 @@ public class WikipediaMetadataPluginTests
             {"query":{"pages":{"1":{"title":"First","extract":"First plot"},
                                "2":{"title":"Second","extract":"Second plot"}}}}
             """));
-        var result = await plugin.GatherAsync(MetadataTarget.Text("First"), new Dictionary<string, string>(), CancellationToken.None);
+        var result = await plugin.GatherAsync(MetadataTarget.Text("First"), OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
 
         Assert.False(result.Succeeded);
         Assert.Empty(result.Facts);
@@ -143,7 +180,7 @@ public class WikipediaMetadataPluginTests
     {
         var http = new StubMetadataHttpClient("{}");
         var result = await new WikipediaMetadataPlugin(http)
-            .GatherAsync(MetadataTarget.Text(string.Empty), new Dictionary<string, string>(), CancellationToken.None);
+            .GatherAsync(MetadataTarget.Text(string.Empty), OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
 
         Assert.False(result.Succeeded);
         Assert.Null(result.SourceUrl);
@@ -154,7 +191,7 @@ public class WikipediaMetadataPluginTests
     public async Task FetchConvertsFetcherFailureIntoAResult()
     {
         var result = await new WikipediaMetadataPlugin(new StubMetadataHttpClient(_ => null!))
-            .GatherAsync(MetadataTarget.Text("Example Film"), new Dictionary<string, string>(), CancellationToken.None);
+            .GatherAsync(MetadataTarget.Text("Example Film"), OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
 
         Assert.False(result.Succeeded);
         Assert.Contains("HttpRequestException", result.Error);
@@ -168,7 +205,7 @@ public class WikipediaMetadataPluginTests
         using var cancellation = new CancellationTokenSource();
         var request = MetadataTarget.Url("https://de.wikipedia.org/wiki/Example_Film");
 
-        var result = await plugin.GatherAsync(request, new Dictionary<string, string>(), cancellation.Token);
+        var result = await plugin.GatherAsync(request, OnlineMetadataTestRequest.VideoProperties(), cancellation.Token);
 
         Assert.True(result.Succeeded, result.Error);
         Assert.Equal("Example Film", result.Facts["Title"]);

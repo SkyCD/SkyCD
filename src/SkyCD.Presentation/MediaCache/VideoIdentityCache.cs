@@ -8,6 +8,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
+using SkyCD.Documents.Enum;
 using SkyCD.SDK.Capabilities.Media;
 
 namespace SkyCD.Presentation.MediaCache;
@@ -28,6 +29,8 @@ internal static class VideoIdentityCache
         CatalogDocument entry, string fingerprint, string? contentType, IOnlineMetadataService sources, TimeSpan timeout,
         CancellationToken cancellationToken)
     {
+        if (!IsVideoFile(entry, contentType)) return null;
+
         var existing = ReadMatch(store.GetRecord(RecordId(fingerprint)));
         if (existing is not null) return existing;
 
@@ -76,9 +79,9 @@ internal static class VideoIdentityCache
     }
 
     internal static int? FindNeighborSeries(IMediaCacheStore store, CatalogDocument entry,
-        IReadOnlyList<CatalogDocument> catalog)
+        string? contentType, IReadOnlyList<CatalogDocument> catalog)
     {
-        if (string.IsNullOrWhiteSpace(entry.ParentId)) return null;
+        if (!IsVideoFile(entry, contentType) || string.IsNullOrWhiteSpace(entry.ParentId)) return null;
         var series = SeriesName(entry);
         if (series is null) return null;
 
@@ -100,6 +103,10 @@ internal static class VideoIdentityCache
         // Neighboring episodes establish a series ID. Only a direct match can establish an episode ID.
         return episodeIds.Count >= 2 ? seriesId : null;
     }
+
+    private static bool IsVideoFile(CatalogDocument entry, string? contentType) =>
+        entry.Type == CatalogDocumentType.File &&
+        contentType?.StartsWith("video/", StringComparison.OrdinalIgnoreCase) == true;
 
     private static string? SeriesName(CatalogDocument entry)
     {

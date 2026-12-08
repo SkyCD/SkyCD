@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Net.Http.Headers;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Media;
@@ -36,9 +37,11 @@ public sealed class ImdbMetadataPlugin : IMetadataGatherer
     {
         if (target.Kind == MetadataTargetKind.Url && TitleLookup.IsDetailUrl(target.Value, Hosts, GetDetailUrl))
             return target.Value;
-        if (properties?.TryGetValue("ImdbId", out var storedId) == true &&
-            ResolveStoredId(storedId) is { } id)
+        if ((ReadStoredId(properties, "ImdbId") ?? ReadStoredId(properties, "ScannedImdbId") ??
+             ReadStoredId(properties, "SeriesImdbId")) is { } id)
             return $"https://www.imdb.com/title/tt{id}/";
+        // Catalog enrichment uses confirmed identifiers. Explicit title requests remain available.
+        if (properties?.ContainsKey("FileName") == true) return null;
         var query = TitleLookup.ReadQuery(target, properties);
         if (!string.IsNullOrWhiteSpace(query))
             return $"https://www.imdb.com/find/?q={Uri.EscapeDataString(query.Trim())}&s=tt";
@@ -51,13 +54,24 @@ public sealed class ImdbMetadataPlugin : IMetadataGatherer
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(target);
+        if (!properties.TryGetValue("ContentType", out var value) ||
+            !MediaTypeHeaderValue.TryParse(value, out var contentType) ||
+            contentType.MediaType is not { } mediaType ||
+            !mediaType.StartsWith("video/", StringComparison.OrdinalIgnoreCase) ||
+            mediaType.AsSpan("video/".Length).Contains('*'))
+        {
+            return Task.FromResult(MetadataGatheringResult.Failure(SourceId, null,
+                "the source requires a video file with a resolved MIME type"));
+        }
+
         return TitleLookup.GatherAsync(http, SourceId, ResolveUrl(target, properties),
             TitleLookup.ReadQuery(target, properties), Hosts, GetDetailUrl,
             Parse, cancellationToken);
     }
 
-    private static string? ResolveStoredId(string? value)
+    private static string? ReadStoredId(IDictionary<string, string>? properties, string key)
     {
+        if (properties?.TryGetValue(key, out var value) != true) return null;
         var id = value?.Trim();
         if (id?.StartsWith("tt", StringComparison.OrdinalIgnoreCase) == true) id = id[2..];
         return TitleLookup.IsNumericId(id) && id!.TrimStart('0').Length > 0 ? id.PadLeft(7, '0') : null;

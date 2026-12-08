@@ -19,7 +19,7 @@ internal sealed class MetadataGathererAdapter(IMetadataGatherer gatherer) : IOnl
             : request.Query is { Length: > 0 } query ? MetadataTarget.Text(query)
             : request.FilePath is { Length: > 0 } path ? MetadataTarget.FilePath(path)
             : MetadataTarget.Text(string.Empty);
-        var file = target.Kind == MetadataTargetKind.FilePath ? request.File : null;
+        var file = request.File;
         var result = await MetadataGathererInput.GatherAsync(gatherer, target, request.Properties, cancellationToken,
             ("Language", request.Language), ("Query", target.Kind == MetadataTargetKind.Url ? request.Query : null),
             ("ContentType", file?.ContentType), ("Length", file?.Source.Length.ToString(CultureInfo.InvariantCulture)))

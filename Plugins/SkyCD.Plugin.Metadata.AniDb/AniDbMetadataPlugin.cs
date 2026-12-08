@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Net.Http.Headers;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Media;
@@ -36,8 +37,10 @@ public sealed class AniDbMetadataPlugin : IMetadataGatherer
     {
         if (target.Kind == MetadataTargetKind.Url && TitleLookup.IsDetailUrl(target.Value, Hosts, GetDetailUrl))
             return target.Value;
-        if (properties?.TryGetValue("AniDbId", out var id) == true && TitleLookup.IsNumericId(id))
+        if ((ReadStoredId(properties, "AniDbId") ?? ReadStoredId(properties, "ScannedAniDbId")) is { } id)
             return $"https://anidb.net/anime/{id}";
+        // Catalog enrichment uses confirmed identifiers. Explicit title requests remain available.
+        if (properties?.ContainsKey("FileName") == true) return null;
         var query = TitleLookup.ReadQuery(target, properties);
         if (!string.IsNullOrWhiteSpace(query))
             return $"https://anidb.net/search/?q={Uri.EscapeDataString(query.Trim())}";
@@ -50,9 +53,26 @@ public sealed class AniDbMetadataPlugin : IMetadataGatherer
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(target);
+        if (!properties.TryGetValue("ContentType", out var value) ||
+            !MediaTypeHeaderValue.TryParse(value, out var contentType) ||
+            contentType.MediaType is not { } mediaType ||
+            !mediaType.StartsWith("video/", StringComparison.OrdinalIgnoreCase) ||
+            mediaType.AsSpan("video/".Length).Contains('*'))
+        {
+            return Task.FromResult(MetadataGatheringResult.Failure(SourceId, null,
+                "the source requires a video file with a resolved MIME type"));
+        }
+
         return TitleLookup.GatherAsync(http, SourceId, ResolveUrl(target, properties),
             TitleLookup.ReadQuery(target, properties), Hosts, GetDetailUrl,
             Parse, cancellationToken);
+    }
+
+    private static string? ReadStoredId(IDictionary<string, string>? properties, string key)
+    {
+        if (properties?.TryGetValue(key, out var value) != true) return null;
+        var id = value?.Trim();
+        return TitleLookup.IsNumericId(id) && id!.TrimStart('0').Length > 0 ? id : null;
     }
 
     private static string? GetDetailUrl(Uri uri) =>

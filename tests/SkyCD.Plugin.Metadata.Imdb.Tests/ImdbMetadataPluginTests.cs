@@ -14,6 +14,57 @@ public class ImdbMetadataPluginTests
 {
     private static ImdbMetadataPlugin Plugin(string body = "") => new(new StubMetadataHttpClient(body));
 
+    [Theory]
+    [InlineData("ImdbId", "123")]
+    [InlineData("ScannedImdbId", "123")]
+    public async Task CatalogLookupFetchesStoredRecordDirectly(string key, string id)
+    {
+        var http = new StubMetadataHttpClient("""<html><head><meta property="og:title" content="Example"></head></html>""");
+        var target = MetadataTarget.Text("Example");
+        var properties = OnlineMetadataTestRequest.VideoProperties();
+        properties["FileName"] = "Example.mkv";
+        properties[key] = id;
+
+        var result = await new ImdbMetadataPlugin(http).GatherAsync(target, properties, CancellationToken.None);
+
+        Assert.True(result.Succeeded, result.Error);
+        Assert.Equal("https://www.imdb.com/title/tt0000123/", Assert.Single(http.Requested));
+    }
+
+    [Fact]
+    public async Task CatalogLookupSkipsTitleSearchWithoutConfirmedId()
+    {
+        var http = new StubMetadataHttpClient("");
+        var target = MetadataTarget.Text("Example");
+        var properties = OnlineMetadataTestRequest.VideoProperties();
+        properties["FileName"] = "Example.mkv";
+
+        var result = await new ImdbMetadataPlugin(http).GatherAsync(target, properties, CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Empty(http.Requests);
+    }
+
+    [Theory]
+    [InlineData("application/pdf", true)]
+    [InlineData("audio/mpeg", false)]
+    [InlineData("video/*", false)]
+    [InlineData(null, true)]
+    [InlineData(null, false)]
+    public async Task GatherSkipsIneligibleFilesBeforeMakingRequests(string? contentType, bool direct)
+    {
+        var http = new StubMetadataHttpClient("");
+        var target = direct ? MetadataTarget.Url("https://www.imdb.com/title/tt0133093/") : MetadataTarget.Text("Example Film");
+        var properties = new Dictionary<string, string>();
+        if (contentType is not null) properties["ContentType"] = contentType;
+
+        var result = await new ImdbMetadataPlugin(http).GatherAsync(target, properties, CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Null(result.SourceUrl);
+        Assert.Empty(http.Requests);
+    }
+
     [Fact]
     public void ReadsJsonLdFacts()
     {
@@ -81,7 +132,8 @@ public class ImdbMetadataPluginTests
         const string detailUrl = "https://www.imdb.com/title/tt0133093/";
         var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read("imdb-title.html"));
         var request = MetadataTarget.Text("The Matrix");
-        var properties = new Dictionary<string, string> { ["ImdbId"] = id };
+        var properties = OnlineMetadataTestRequest.VideoProperties();
+        properties["ImdbId"] = id;
 
         var result = await new ImdbMetadataPlugin(http).GatherAsync(request, properties, CancellationToken.None);
 
@@ -120,7 +172,7 @@ public class ImdbMetadataPluginTests
         var plugin = new ImdbMetadataPlugin(http);
         var request = MetadataTarget.Url("https://www.imdb.com/title/tt0133093/");
 
-        var result = await plugin.GatherAsync(request, new Dictionary<string, string>(), CancellationToken.None);
+        var result = await plugin.GatherAsync(request, OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
 
         Assert.True(result.Succeeded);
         Assert.Equal("imdb", result.SourceId);
@@ -136,7 +188,7 @@ public class ImdbMetadataPluginTests
         var plugin = Plugin("<html><body></body></html>");
 
         var result = await plugin.GatherAsync(MetadataTarget.Url(detailUrl),
-            new Dictionary<string, string>(), CancellationToken.None);
+            OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
 
         Assert.False(result.Succeeded);
         Assert.Equal(detailUrl, result.SourceUrl);
@@ -157,7 +209,7 @@ public class ImdbMetadataPluginTests
         IMetadataGatherer plugin = new ImdbMetadataPlugin(http);
 
         var result = await plugin.GatherAsync(MetadataTarget.Text("The Matrix"),
-            new Dictionary<string, string>(), CancellationToken.None);
+            OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
 
         Assert.True(result.Succeeded, result.Error);
         Assert.Equal(detailUrl, result.SourceUrl);
@@ -181,7 +233,7 @@ public class ImdbMetadataPluginTests
         var http = new StubMetadataHttpClient(body);
         var plugin = new ImdbMetadataPlugin(http);
 
-        var result = await plugin.GatherAsync(MetadataTarget.Text(query), new Dictionary<string, string>(), CancellationToken.None);
+        var result = await plugin.GatherAsync(MetadataTarget.Text(query), OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
 
         Assert.False(result.Succeeded);
         Assert.Single(http.Requested);
@@ -191,7 +243,7 @@ public class ImdbMetadataPluginTests
     public async Task FetchConvertsFetcherFailureIntoAResult()
     {
         var result = await new ImdbMetadataPlugin(new StubMetadataHttpClient(_ => null!))
-            .GatherAsync(MetadataTarget.Text("The Matrix"), new Dictionary<string, string>(), CancellationToken.None);
+            .GatherAsync(MetadataTarget.Text("The Matrix"), OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
 
         Assert.False(result.Succeeded);
         Assert.Contains("HttpRequestException", result.Error);
@@ -205,7 +257,7 @@ public class ImdbMetadataPluginTests
         using var cancellation = new CancellationTokenSource();
         var request = MetadataTarget.Url("https://www.imdb.com/title/tt0133093/");
 
-        var result = await plugin.GatherAsync(request, new Dictionary<string, string>(), cancellation.Token);
+        var result = await plugin.GatherAsync(request, OnlineMetadataTestRequest.VideoProperties(), cancellation.Token);
 
         Assert.True(result.Succeeded, result.Error);
         Assert.Equal("The Matrix", result.Facts["Title"]);

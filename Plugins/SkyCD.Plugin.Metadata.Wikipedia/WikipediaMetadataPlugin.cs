@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Net.Http.Headers;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Media;
@@ -20,6 +22,10 @@ public sealed class WikipediaMetadataPlugin : IMetadataGatherer
     public const string SourceIdValue = "wikipedia";
 
     private static readonly string[] Hosts = ["wikipedia.org"];
+
+    private static readonly Regex EpisodeFileName = new(
+        @"^.+?[ ._-]+(?:S\d{1,3}E\d{1,4}|\d{1,3}x\d{1,4})(?:$|[ ._-])",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
 
     private readonly IHttpClient http;
 
@@ -54,6 +60,12 @@ public sealed class WikipediaMetadataPlugin : IMetadataGatherer
                 return $"https://{edition}.wikipedia.org/api/rest_v1/page/summary/{Uri.EscapeDataString(title)}";
             }
         }
+        if (properties?.TryGetValue("FileName", out var fileName) == true &&
+            (EpisodeFileName.IsMatch(fileName) || properties.ContainsKey("SeriesImdbId")))
+        {
+            return null;
+        }
+
         var query = ReadQuery(target, properties);
         if (!string.IsNullOrWhiteSpace(query) && !query.Contains('|'))
             return $"https://{language}.wikipedia.org/w/api.php?action=query&format=json&redirects=1" +
@@ -67,6 +79,16 @@ public sealed class WikipediaMetadataPlugin : IMetadataGatherer
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(target);
+        if (!properties.TryGetValue("ContentType", out var value) ||
+            !MediaTypeHeaderValue.TryParse(value, out var contentType) ||
+            contentType.MediaType is not { } mediaType ||
+            !mediaType.StartsWith("video/", StringComparison.OrdinalIgnoreCase) ||
+            mediaType.AsSpan("video/".Length).Contains('*'))
+        {
+            return MetadataGatheringResult.Failure(SourceId, null,
+                "the source requires a video file with a resolved MIME type");
+        }
+
         var url = ResolveUrl(target, properties);
         if (url is null)
             return MetadataGatheringResult.Failure(SourceId, null, ReadQuery(target, properties)?.Contains('|') == true

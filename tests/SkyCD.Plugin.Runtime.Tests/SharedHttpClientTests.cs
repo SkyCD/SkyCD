@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System;
 using System.Net;
 using System.Net.Http;
@@ -12,6 +11,7 @@ using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.SDK.Services;
+using SkyCD.TestSupport;
 using Xunit;
 
 namespace SkyCD.Plugin.Runtime.Tests;
@@ -134,20 +134,20 @@ public sealed class SharedHttpClientTests
         var request = MetadataTarget.Url(url);
         using var cancellation = new CancellationTokenSource();
 
-        var pending = plugin.GatherAsync(request, new Dictionary<string, string>(), cancellation.Token);
+        var pending = plugin.GatherAsync(request, OnlineMetadataTestRequest.VideoProperties(), cancellation.Token);
         Assert.False(pending.IsCompleted);
         await cancellation.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending.WaitAsync(TimeSpan.FromSeconds(5)));
         Assert.Equal(0, handler.RequestCount);
 
         network.SetOnline(true);
-        var success = await plugin.GatherAsync(request, new Dictionary<string, string>(), CancellationToken.None);
+        var success = await plugin.GatherAsync(request, OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
         Assert.True(success.Succeeded, success.Error);
         Assert.Equal(title, success.Facts["Title"]);
         Assert.Equal($"SkyCD/{HostVersion} (+https://github.com/SkyCD/SkyCD)", handler.UserAgent);
 
         handler.StatusCode = HttpStatusCode.ServiceUnavailable;
-        var failure = await plugin.GatherAsync(request, new Dictionary<string, string>(), CancellationToken.None);
+        var failure = await plugin.GatherAsync(request, OnlineMetadataTestRequest.VideoProperties(), CancellationToken.None);
         Assert.False(failure.Succeeded);
         Assert.Contains("HttpRequestException", failure.Error);
         Assert.Contains("503", failure.Error);

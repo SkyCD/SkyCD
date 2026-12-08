@@ -23,6 +23,14 @@ internal static class OnlineMetadataFixtures
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "OnlineMetadata", name));
 }
 
+internal static class OnlineMetadataTestRequest
+{
+    internal static Dictionary<string, string> VideoProperties() => new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["ContentType"] = "Video/mp4"
+    };
+}
+
 internal sealed class StubMetadataHttpClient(Func<string, string?> handler) : IHttpClient
 {
     public StubMetadataHttpClient(string body) : this(_ => body)
