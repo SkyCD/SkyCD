@@ -233,8 +233,13 @@ public sealed class PluginServiceRegistrator
         // Online metadata sources are aggregated host-side so a description generator consumes facts without
         // owning site parsing; only enabled plugins reach this list, which is what makes each source disable-able.
         registrator.RegisterDelegate<OnlineMetadataExtensionManager>(resolver => new OnlineMetadataExtensionManager(
-                plugins.SelectMany(plugin => plugin.Capabilities.OfType<IOnlineMetadataSourceCapability>()
-                    .Select(capability => new OnlineMetadataProvider(plugin.Id, plugin.Version.ToString(), capability))),
+                plugins.SelectMany(plugin => plugin.Capabilities.Select(capability => capability switch
+                {
+                    IMetadataGatherer gatherer when gatherer.Scopes.HasFlag(MetadataGatheringScope.Lookup) =>
+                        new OnlineMetadataProvider(plugin.Id, plugin.Version.ToString(), gatherer),
+                    IOnlineMetadataSourceCapability source => new OnlineMetadataProvider(plugin.Id, plugin.Version.ToString(), source),
+                    _ => null
+                }).OfType<OnlineMetadataProvider>()),
                 resolver.Resolve<ILogger<OnlineMetadataExtensionManager>>(IfUnresolved.ReturnDefault)),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
@@ -251,8 +256,14 @@ public sealed class PluginServiceRegistrator
         // Capture-time settings are read from the configuration store so a persisted change applies to the
         // next scan without restarting the host. Every medium (volume, optical disc) runs through one seam.
         registrator.RegisterDelegate<MediaTargetExtensionManager>(resolver => new MediaTargetExtensionManager(
-                plugins.SelectMany(plugin => plugin.Capabilities.OfType<IMediaTargetMetadataCapability>()
-                    .Select(capability => new MediaTargetProvider(plugin.Id, plugin.Version.ToString(), capability))),
+                plugins.SelectMany(plugin => plugin.Capabilities.Select(capability => capability switch
+                {
+                    IMetadataGatherer gatherer when gatherer.Scopes.HasFlag(MetadataGatheringScope.Target) =>
+                        new MediaTargetProvider(plugin.Id, plugin.Version.ToString(), gatherer),
+                    IMediaTargetMetadataCapability target =>
+                        new MediaTargetProvider(plugin.Id, plugin.Version.ToString(), target),
+                    _ => null
+                }).OfType<MediaTargetProvider>()),
                 resolver.Resolve<PluginConfigurationStore>().GetSettings),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IMediaTargetMetadataProvider>(

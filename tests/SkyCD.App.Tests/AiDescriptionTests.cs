@@ -716,7 +716,9 @@ public sealed class AiDescriptionTests : IDisposable
         await service.GenerateAsync("entry", regenerate: false, CancellationToken.None);
 
         Assert.Equal([identity.SourceId, "imdb"], order);
-        Assert.Equal("https://www.imdb.com/title/tt0665202/", imdb.Url);
+        Assert.Equal("665202", imdb.Request!.Properties!["ImdbId"]);
+        Assert.Null(imdb.Request.Url);
+        Assert.Equal(1, imdb.Request.File?.Source.Length);
         Assert.Equal("Office Olympics", Fields(store, "entry")["Title"]);
     }
 
@@ -739,12 +741,12 @@ public sealed class AiDescriptionTests : IDisposable
         public string SourceId => "imdb";
         public string DisplayName => "IMDb";
         public IReadOnlyList<string> KnownHosts => ["imdb.com"];
-        public string? Url { get; private set; }
+        public OnlineMetadataRequest? Request { get; private set; }
 
         public Task<OnlineMetadataResult> FetchAsync(OnlineMetadataRequest request, CancellationToken cancellationToken)
         {
             order.Add(SourceId);
-            Url = request.Url;
+            Request = request;
             return Task.FromResult(Ok(SourceId, null, ("Title", "Office Olympics")));
         }
     }
@@ -811,6 +813,8 @@ public sealed class AiDescriptionTests : IDisposable
 
         Assert.Equal([source], online.LastSourceIds);
         Assert.Contains(queryEvidence, online.LastRequest!.Query);
+        Assert.NotEmpty(online.LastRequest.Properties!);
+        Assert.Null(online.LastRequest.File);
         Assert.Equal("Matched title", Fields(store, entry.Id)["Title"]);
     }
 
@@ -844,7 +848,8 @@ public sealed class AiDescriptionTests : IDisposable
         await service.GenerateAsync("entry", regenerate: false, CancellationToken.None);
 
         Assert.Equal(["anidb"], online.LastSourceIds);
-        Assert.Equal("https://anidb.net/anime/123", online.LastRequest!.Url);
+        Assert.Equal("123", online.LastRequest!.Properties!["AniDbId"]);
+        Assert.Null(online.LastRequest.Url);
     }
 
     [Theory]

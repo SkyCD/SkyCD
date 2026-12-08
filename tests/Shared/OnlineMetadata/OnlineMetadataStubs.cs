@@ -47,8 +47,8 @@ internal sealed class StubMetadataHttpClient(Func<string, string?> handler) : IH
 
 internal static class OnlineMetadataDiscovery
 {
-    public static IOnlineMetadataSourceCapability Discover<TPlugin>(IHttpClient http)
-        where TPlugin : IOnlineMetadataSourceCapability
+    public static IMetadataGatherer Discover<TPlugin>(IHttpClient http)
+        where TPlugin : IMetadataGatherer
     {
         var assembly = typeof(TPlugin).Assembly;
         var platformAssemblies = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
@@ -58,6 +58,6 @@ internal static class OnlineMetadataDiscovery
         Assert.Contains(assembly.Location, entries);
 
         var plugin = new DiscoveredPluginFactory(resolveHttpClient: () => http).BuildFromAssembly(assembly);
-        return Assert.IsType<TPlugin>(Assert.Single(plugin.Capabilities.OfType<IOnlineMetadataSourceCapability>()));
+        return Assert.IsType<TPlugin>(Assert.Single(plugin.Capabilities.OfType<IMetadataGatherer>()));
     }
 }
