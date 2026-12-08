@@ -17,6 +17,30 @@ namespace SkyCD.Plugin.Runtime.Tests;
 public sealed class DiscoveredPluginFactoryTests
 {
     [Fact]
+    public void BuildFromAssembly_InjectsTemporaryFileServiceAndCleansUpSidecars()
+    {
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
+        var capability = Assert.Single(plugin.Capabilities.OfType<TemporaryFileCapability>());
+        using var first = capability.TemporaryFiles.Create("catalog.db");
+        using var second = capability.TemporaryFiles.Create("catalog.db");
+        var directory = Path.GetDirectoryName(first.Path)!;
+        Assert.NotEqual(first.Path, second.Path);
+        File.WriteAllText(first.Path, "snapshot");
+        File.WriteAllText(first.Path + "-wal", "sidecar");
+
+        first.Dispose();
+
+        Assert.False(Directory.Exists(directory));
+        Assert.True(Directory.Exists(Path.GetDirectoryName(second.Path)));
+        Assert.Throws<ArgumentException>(() => capability.TemporaryFiles.Create("../catalog.db"));
+    }
+
+    private sealed class TemporaryFileCapability(IPluginTemporaryFileService temporaryFiles) : IPluginCapability
+    {
+        public IPluginTemporaryFileService TemporaryFiles { get; } = temporaryFiles;
+    }
+
+    [Fact]
     public void BuildFromAssembly_ReturnsDiscoveredPlugin_WhenAssemblyIsCompatible()
     {
         var factory = new DiscoveredPluginFactory();
