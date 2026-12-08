@@ -46,7 +46,6 @@
         <Project Path="tests/SkyCD.Plugin.Metadata.Imdb.Tests/SkyCD.Plugin.Metadata.Imdb.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Metadata.Wikipedia.Tests/SkyCD.Plugin.Metadata.Wikipedia.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Runtime.Tests/SkyCD.Plugin.Runtime.Tests.csproj"/>
-        <Project Path="tests/SkyCD.Plugin.Storage.Tests/SkyCD.Plugin.Storage.Tests.csproj"/>
         <Project Path="tests/SkyCD.TestSupport.Tests/SkyCD.TestSupport.Tests.csproj"/>
         <Project Path="tests/SkyCD.TestSupport/SkyCD.TestSupport.csproj"/>
         <Project Path="tests/SkyCD.UI.Tests/SkyCD.UI.Tests.csproj"/>
