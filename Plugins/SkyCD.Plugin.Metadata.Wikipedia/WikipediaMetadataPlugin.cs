@@ -13,8 +13,8 @@ namespace SkyCD.Plugin.Metadata.Wikipedia;
 
 /// <summary>
 /// Looks media entries up on Wikipedia through its public JSON APIs, which avoid HTML scraping entirely. A
-/// direct <c>/wiki/Title</c> URL is resolved to the REST summary; otherwise the action API looks the title up
-/// (following redirects) and returns a plain-text lead section. Only JSON is consumed, so parsing is stable.
+/// direct <c>/wiki/Title</c> URL is resolved to the REST summary; otherwise the action API looks the title
+/// and its parenthetically qualified variants up and validates their plain-text lead sections.
 /// </summary>
 public sealed class WikipediaMetadataPlugin : IMetadataGatherer
 {
@@ -68,12 +68,14 @@ public sealed class WikipediaMetadataPlugin : IMetadataGatherer
 
         var query = ReadQuery(target, properties);
         if (!string.IsNullOrWhiteSpace(query) && !query.Contains('|'))
-            return $"https://{language}.wikipedia.org/w/api.php?action=query&format=json&redirects=1" +
-                   $"&prop=extracts|pageimages|pageprops&ppprop=disambiguation&exintro&explaintext&piprop=thumbnail&pithumbsize=640&titles={Uri.EscapeDataString(query.Trim())}";
+        {
+            // Include the bare title and titles whose parenthetical qualifier starts after it.
+            var title = query.Trim();
+            return $"https://{language}.wikipedia.org/w/api.php?action=query&format=json&generator=allpages&gaplimit=20&gapfilterredir=nonredirects" +
+                   $"&prop=extracts|pageimages|pageprops&ppprop=disambiguation&exintro&explaintext&exlimit=max&piprop=thumbnail&pithumbsize=640&gapprefix={Uri.EscapeDataString(title)}&gapto={Uri.EscapeDataString(title + " )")}";
+        }
         return null;
     }
-
-    internal void Parse(string body, Dictionary<string, string> facts) => WikipediaPageParser.Parse(body, facts);
 
     public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, string> properties,
         CancellationToken cancellationToken)
@@ -95,11 +97,24 @@ public sealed class WikipediaMetadataPlugin : IMetadataGatherer
                 ? "provide a single Wikipedia article title"
                 : "the source cannot serve this request");
 
+        var requestUri = new Uri(url);
+        var direct = requestUri.AbsolutePath.StartsWith("/api/rest_v1/", StringComparison.Ordinal);
+        var genres = WikipediaTitleMatch.ReadGenres(properties);
+        if (!direct && genres.Count == 0)
+            return MetadataGatheringResult.Failure(SourceId, null, "Wikipedia title matching requires catalog genres");
+
         try
         {
-            var body = await http.GetStringAsync(new Uri(url), cancellationToken, TimeSpan.FromSeconds(1)).ConfigureAwait(false);
+            var body = await http.GetStringAsync(requestUri, cancellationToken, TimeSpan.FromSeconds(1)).ConfigureAwait(false);
             var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            Parse(body, facts);
+            if (direct)
+            {
+                WikipediaPageParser.ParseSummary(body, facts);
+            }
+            else if (WikipediaPageParser.ParseMatch(body, ReadQuery(target, properties)!, genres, properties, facts) is { } title)
+            {
+                url = new Uri(requestUri, "/wiki/" + Uri.EscapeDataString(title.Replace(' ', '_'))).AbsoluteUri;
+            }
             return facts.Count == 0
                 ? MetadataGatheringResult.Failure(SourceId, url, "no unambiguous Wikipedia article supplied metadata")
                 : MetadataGatheringResult.Success(SourceId, url, facts);

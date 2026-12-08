@@ -60,7 +60,10 @@ AniDB, Anime News Network and Wikipedia require OpenSubtitles to be enabled.
 The built-in lookups apply to video files. AniDB and Anime
 News Network require a catalog property containing the respective provider ID
 (`AniDbId` or `AnimeNewsNetworkId`). IMDb can use a cataloged ID with OpenSubtitles disabled. An unresolved episode
-skips Wikipedia title lookup.
+skips Wikipedia title lookup. Automatic Wikipedia lookup requires a single exact-title
+article with compatible work type and genre evidence in the lead. Missing, conflicting,
+or ambiguous evidence leaves the match for the Fill missing data wizard (#2711).
+Confirmed Wikipedia article URLs can be fetched directly.
 
 Two independent plugins use current cataloged file metadata and replace the earlier
 combined Music and Book Lookup plugin. Each has an Options page that explains the media it

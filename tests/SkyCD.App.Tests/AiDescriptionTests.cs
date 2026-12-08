@@ -563,6 +563,28 @@ public sealed class AiDescriptionTests : IDisposable
     }
 
     [Fact]
+    public async Task Generation_PassesExistingVideoTitleGenreAndTypeToWikipedia()
+    {
+        using var stack = new Stack();
+        using var store = StoreOf(stack);
+        var entry = Entry("entry", name: "video.mkv");
+        entry.Properties["Title"] = "Example";
+        entry.Properties["Genre"] = "Drama|Horror";
+        entry.Properties["Type"] = "Movie";
+        stack.Catalog.Save("entry", entry);
+        var online = new FakeOnlineMetadataService(RunOf(), "wikipedia");
+        var service = new AiDescriptionService(stack.Catalog, store, new FakeCapability(), onlineMetadata: online);
+
+        await service.GenerateAsync("entry", regenerate: false, CancellationToken.None);
+
+        var request = Assert.IsType<OnlineMetadataRequest>(online.LastRequest);
+        Assert.Equal("Example", request.Query);
+        Assert.Equal("Drama|Horror", request.Properties["Genre"]);
+        Assert.Equal("Movie", request.Properties["Type"]);
+        Assert.Equal("video/x-matroska", request.File?.ContentType);
+    }
+
+    [Fact]
     public async Task Generation_CapturesOnlineFacts_IntoContextAndCache()
     {
         using var stack = new Stack();
