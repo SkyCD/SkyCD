@@ -20,9 +20,9 @@
       },
       "SkyCD.Plugin.FileFormat.NativeSkyCD": {
         "type": "Direct",
-        "requested": "[3.0.0, 3.0.0]",
-        "resolved": "3.0.0",
-        "contentHash": "WMImeAiLGFpxFTYmbDB9dAYUNmZKD+7DxeZTdUiyAsqDp18M1MFob8oJj5Vd9XjZ+nn1UBw00f+hPu221SLoyA==",
+        "requested": "[3.0.1, 3.0.1]",
+        "resolved": "3.0.1",
+        "contentHash": "gAbhHa7Q8g788zGcJk4SYUY1wKXBo2uywJA2SjQxICqsQwgF1XQCYWyZm8newSGl/7heY72wNsXw9815tV1fBw==",
         "dependencies": {
           "SkyCD.SDK": "[3.0.0-alpha.38]"
         }
