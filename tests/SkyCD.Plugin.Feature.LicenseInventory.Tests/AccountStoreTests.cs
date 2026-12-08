@@ -2,10 +2,10 @@ using SkyCD.SDK.Capabilities.Accounts;
 using System;
 using System.IO;
 using Xunit;
-using SkyCD.Plugin.InternetSource.Core.Models;
+using SkyCD.Plugin.Feature.LicenseInventory.Models;
 using SkyCD.TestSupport;
 
-namespace SkyCD.Plugin.InternetSource.Core.Tests;
+namespace SkyCD.Plugin.Feature.LicenseInventory.Tests;
 
 public sealed class AccountStoreTests
 {

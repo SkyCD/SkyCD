@@ -7,9 +7,9 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using SkyCD.TestSupport;
 using Xunit;
-using SkyCD.Plugin.InternetSource.Core.Models;
+using SkyCD.Plugin.Feature.LicenseInventory.Models;
 
-namespace SkyCD.Plugin.InternetSource.Core.Tests;
+namespace SkyCD.Plugin.Feature.LicenseInventory.Tests;
 
 [Collection("Console capture")]
 public sealed class AccountsCommandTests : IDisposable
