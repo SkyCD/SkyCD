@@ -1,3 +1,4 @@
+using SkyCD.Plugin.Runtime.Security;
 using SkyCD.UI.Localization;
 using SkyCD.UI.Capture;
 using System;
@@ -2018,7 +2019,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             SDK.Capabilities.Accounts.AccountSessionStatus status;
             try
             {
-                status = await session.GetStatusAsync(cancellationToken);
+                status = await CatalogPropertyProtection.RunForAccountAsync(session,
+                    () => session.GetStatusAsync(cancellationToken));
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {

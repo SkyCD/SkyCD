@@ -41,7 +41,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         this.driveProvider = driveProvider ?? new SystemMediaDriveProvider();
         this.accountSessions = accountSessions ?? [];
         InternetProviders = internetProviders ?? RemoteCatalogProviderRegistry.Default;
-        InternetProtocols = InternetProviders.Schemes.ToArray();
+        InternetProtocols = InternetProviders.ManualSchemes;
         ProtocolSources = InternetProtocols.Select(protocol => new AddToListInternetSource(
             protocol, protocol, SourceIcon: ReadIcon(() => InternetProviders.Get(protocol).Icon))).ToArray();
         InternetSources = ProtocolSources;
@@ -729,6 +729,8 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         }
     }
 
+    public Func<Task<bool>>? PrepareCatalogSignInAsync { get; set; }
+
     /// <summary>Refreshes the inline account connectors (all discovered sessions).</summary>
     public async Task RefreshAvailableConnectorsAsync(CancellationToken cancellationToken = default)
     {
@@ -741,7 +743,11 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         foreach (var session in accountSessions)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var item = new AccountConnectorItemViewModel(session) { IsNetworkOnline = isAccountNetworkOnline };
+            var item = new AccountConnectorItemViewModel(session)
+            {
+                IsNetworkOnline = isAccountNetworkOnline,
+                PrepareCatalogSignInAsync = PrepareCatalogSignInAsync
+            };
             item.StatusChanged += OnConnectorStatusChanged;
             AvailableAccountConnectors.Add(item);
             await item.RefreshAsync(cancellationToken);
@@ -775,8 +781,9 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
             var linked = catalogAccountFolders?.FirstOrDefault(folder => folder.ProviderId == "magix" &&
                 folder.FolderId == TargetParentId && folder.IsConnected && folder.HasFolderConnection &&
                 string.Equals(folder.AccountKey, accountId, StringComparison.OrdinalIgnoreCase));
-            connector.AllowSignOut = accountId is { Length: > 0 } &&
-                string.Equals(connector.AccountConnectedHere, accountId, StringComparison.OrdinalIgnoreCase);
+            connector.AllowSignOut = connector.ManagesRemoteCredentials && connector.Status?.IsConnected == true ||
+                accountId is { Length: > 0 } &&
+                    string.Equals(connector.AccountConnectedHere, accountId, StringComparison.OrdinalIgnoreCase);
             connector.DisconnectFolder = linked is null ? null : () =>
             {
                 DisconnectAccountFolder?.Invoke(linked.FolderId);

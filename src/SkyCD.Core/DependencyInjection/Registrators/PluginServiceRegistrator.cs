@@ -45,6 +45,8 @@ namespace SkyCD.Core.DependencyInjection.Registrators;
 
 public sealed class PluginServiceRegistrator
 {
+    private static readonly MetadataWorkQueue ProcessMetadataQueue = new();
+
     /// <summary>Overrides local application data for the catalog plugin root, staging area and receipts.</summary>
     public const string PluginStateDirectoryEnvironmentVariable = "SKYCD_PLUGIN_STATE_DIRECTORY";
 
@@ -72,7 +74,12 @@ public sealed class PluginServiceRegistrator
                 resolver.Resolve<HostVersionProvider>().Current,
                 resolver.Resolve<INetworkAvailability>(IfUnresolved.ReturnDefault),
                 pluginId => resolver.Resolve<OAuthService>().ForPlugin(pluginId),
-                resolveDataStorage: pluginId => resolver.Resolve<AppPluginStorageApiFactory>().ForPlugin(pluginId),
+                resolveDataStorage: pluginId =>
+                {
+                    var storage = resolver.Resolve<AppPluginStorageApiFactory>().ForPlugin(pluginId);
+                    return MagixSnapshotMigration.Wrap(pluginId, storage,
+                        () => resolver.Resolve<PluginConfigurationStore>());
+                },
                 resolveTranslations: namespaceName => resolver
                     .Resolve<PluginTranslationResolver>(IfUnresolved.ReturnDefault)?.Invoke(namespaceName),
                 loggerFactory: resolver.Resolve<ILoggerFactory>(IfUnresolved.ReturnDefault),
@@ -214,7 +221,8 @@ public sealed class PluginServiceRegistrator
                 plugins.SelectMany(plugin => plugin.Capabilities
                     .Select(capability => new MediaProvider(plugin.Id, plugin.Version.ToString(), capability))),
                 settingsSource: configurationStore is null ? null : configurationStore.GetSettings,
-                logger: resolver.Resolve<ILogger<MediaExtensionManager>>(IfUnresolved.ReturnDefault)),
+                logger: resolver.Resolve<ILogger<MediaExtensionManager>>(IfUnresolved.ReturnDefault),
+                metadataQueue: ProcessMetadataQueue),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         registrator.RegisterDelegate<IndexWorkItemSequence>(resolver => new IndexWorkItemSequence(
@@ -234,9 +242,14 @@ public sealed class PluginServiceRegistrator
         // Online metadata sources are aggregated host-side so a description generator consumes facts without
         // owning site parsing; only enabled plugins reach this list, which is what makes each source disable-able.
         registrator.RegisterDelegate<OnlineMetadataExtensionManager>(resolver => new OnlineMetadataExtensionManager(
-                plugins.SelectMany(plugin => plugin.Capabilities.OfType<IOnlineMetadataSourceCapability>()
-                    .Select(capability => new OnlineMetadataProvider(plugin.Id, plugin.Version.ToString(), capability))),
-                resolver.Resolve<ILogger<OnlineMetadataExtensionManager>>(IfUnresolved.ReturnDefault)),
+                plugins.SelectMany(plugin => plugin.Capabilities.Select(capability => capability switch
+                {
+                    IMetadataGatherer gatherer when gatherer.Scopes.HasFlag(MetadataGatheringScope.Lookup) =>
+                        new OnlineMetadataProvider(plugin.Id, plugin.Version.ToString(), gatherer),
+                    IOnlineMetadataSourceCapability source => new OnlineMetadataProvider(plugin.Id, plugin.Version.ToString(), source),
+                    _ => null
+                }).OfType<OnlineMetadataProvider>()),
+                resolver.Resolve<ILogger<OnlineMetadataExtensionManager>>(IfUnresolved.ReturnDefault), ProcessMetadataQueue),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         // Catalog feature contributions (decorations, columns, search fields, entry commands) and post-import
@@ -252,9 +265,15 @@ public sealed class PluginServiceRegistrator
         // Capture-time settings are read from the configuration store so a persisted change applies to the
         // next scan without restarting the host. Every medium (volume, optical disc) runs through one seam.
         registrator.RegisterDelegate<MediaTargetExtensionManager>(resolver => new MediaTargetExtensionManager(
-                plugins.SelectMany(plugin => plugin.Capabilities.OfType<IMediaTargetMetadataCapability>()
-                    .Select(capability => new MediaTargetProvider(plugin.Id, plugin.Version.ToString(), capability))),
-                resolver.Resolve<PluginConfigurationStore>().GetSettings),
+                plugins.SelectMany(plugin => plugin.Capabilities.Select(capability => capability switch
+                {
+                    IMetadataGatherer gatherer when gatherer.Scopes.HasFlag(MetadataGatheringScope.Target) =>
+                        new MediaTargetProvider(plugin.Id, plugin.Version.ToString(), gatherer),
+                    IMediaTargetMetadataCapability target =>
+                        new MediaTargetProvider(plugin.Id, plugin.Version.ToString(), target),
+                    _ => null
+                }).OfType<MediaTargetProvider>()),
+                resolver.Resolve<PluginConfigurationStore>().GetSettings, ProcessMetadataQueue),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IMediaTargetMetadataProvider>(
             resolver => resolver.Resolve<MediaTargetExtensionManager>(),
