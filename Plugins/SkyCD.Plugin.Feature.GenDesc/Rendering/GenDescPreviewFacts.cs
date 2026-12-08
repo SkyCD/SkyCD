@@ -1,35 +1,38 @@
+using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using SkyCD.Formatting;
 using SkyCD.Plugin.Feature.GenDesc.Models;
-using SkyCD.Plugin.OnlineMetadata.Models;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Rendering;
 
 /// <summary>Representative local facts for the template editor's preview.</summary>
 internal static class GenDescPreviewFacts
 {
-    internal static DescriptionFacts Create(string? category)
+    internal static Dictionary<string, string> Create(string? category)
     {
         var categoryKey = string.IsNullOrWhiteSpace(category)
             ? TemplateInfo.GeneralCategory
             : category.Trim().ToLowerInvariant();
         var sample = ForCategory(categoryKey);
         var extension = Path.GetExtension(sample.FileName);
-        var facts = new DescriptionFacts();
-        facts.Force("Name", Path.GetFileNameWithoutExtension(sample.FileName));
-        facts.Force("Title", sample.Title);
-        facts.Force("FileName", sample.FileName);
-        facts.Force("Extension", extension);
-        facts.Force("MimeType", GenDescCategory.MimeFromExtension(extension));
-        facts.Force("SizeBytes", sample.SizeBytes.ToString(CultureInfo.InvariantCulture));
-        facts.Force("Size", SizeFormatting.FormatBytesInvariant(sample.SizeBytes));
-        facts.Force("Category", categoryKey);
-        facts.Force("CategoryTitle", GenDescCategory.TitleFor(categoryKey));
+        var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Name"] = Path.GetFileNameWithoutExtension(sample.FileName),
+            ["Title"] = sample.Title,
+            ["FileName"] = sample.FileName,
+            ["Extension"] = extension,
+            ["MimeType"] = GenDescCategory.MimeFromExtension(extension),
+            ["SizeBytes"] = sample.SizeBytes.ToString(CultureInfo.InvariantCulture),
+            ["Size"] = SizeFormatting.FormatBytesInvariant(sample.SizeBytes),
+            ["Category"] = categoryKey,
+            ["CategoryTitle"] = GenDescCategory.TitleFor(categoryKey)
+        };
 
         foreach (var (key, value) in sample.Fields)
         {
-            facts.Force(key, value);
+            facts[key] = value;
         }
 
         return facts;

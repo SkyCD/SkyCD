@@ -1,6 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json;
-using SkyCD.Plugin.OnlineMetadata.Models;
+using SkyCD.Plugin.Shared.MediaMetadata;
 
 namespace SkyCD.Plugin.Metadata.Wikipedia.Parsing;
 
@@ -10,7 +11,7 @@ namespace SkyCD.Plugin.Metadata.Wikipedia.Parsing;
 /// </summary>
 internal static class WikipediaPageParser
 {
-    public static void Parse(string body, DescriptionFacts facts)
+    public static void Parse(string body, Dictionary<string, string> facts)
     {
         if (string.IsNullOrWhiteSpace(body)) return;
         JsonElement root;
@@ -27,11 +28,11 @@ internal static class WikipediaPageParser
         if (root.TryGetProperty("extract", out var summaryExtract))
         {
             if (String(root, "type") == "disambiguation") return;
-            facts.Set("Title", String(root, "title"));
-            facts.Set("Genre", String(root, "description"));
-            facts.Set("Plot", summaryExtract.ToString());
+            facts.SetIfMissing("Title", String(root, "title"));
+            facts.SetIfMissing("Genre", String(root, "description"));
+            facts.SetIfMissing("Plot", summaryExtract.ToString());
             if (root.TryGetProperty("thumbnail", out var thumb) && thumb.ValueKind == JsonValueKind.Object)
-                facts.Set("Image", String(thumb, "source"));
+                facts.SetIfMissing("Image", String(thumb, "source"));
             return;
         }
 
@@ -49,11 +50,11 @@ internal static class WikipediaPageParser
 
         if (page.TryGetProperty("title", out var title) &&
             !title.ToString().StartsWith("No title", StringComparison.OrdinalIgnoreCase))
-            facts.Set("Title", title.ToString());
+            facts.SetIfMissing("Title", title.ToString());
         if (page.TryGetProperty("extract", out var extract))
-            facts.Set("Plot", extract.ToString());
+            facts.SetIfMissing("Plot", extract.ToString());
         if (page.TryGetProperty("thumbnail", out var thumbnail) && thumbnail.ValueKind == JsonValueKind.Object)
-            facts.Set("Image", String(thumbnail, "source"));
+            facts.SetIfMissing("Image", String(thumbnail, "source"));
     }
 
     private static string? String(JsonElement element, string property) =>

@@ -6,11 +6,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Formatting;
 using SkyCD.Plugin.Feature.Translation.Provisioning;
-using SkyCD.Plugin.OnlineMetadata.Models;
 using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.Plugin.Feature.GenDesc.Models;
 using SkyCD.Plugin.Feature.GenDesc.Parsing;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.Plugin.Shared.MediaMetadata;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Rendering;
 
@@ -103,24 +103,23 @@ public sealed class GenDescRenderer
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        var facts = new DescriptionFacts();
+        var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var pair in context.Facts)
         {
-            facts.Force(pair.Key, pair.Value);
+            facts.SetValue(pair.Key, pair.Value);
         }
 
         var baseName = Path.GetFileNameWithoutExtension(context.FileName);
         if (baseName.Length == 0) baseName = context.FileName;
-        facts.Force("Name", baseName);
-        facts.Force("Title", facts.Has("Title") ? facts.Get("Title") : baseName);
-        facts.Force("FileName", context.FileName);
-        facts.Force("Extension", context.Extension);
-        facts.Force("MimeType", context.MimeType);
-        facts.Force("SizeBytes", facts.Has("SizeBytes") ? facts.Get("SizeBytes") : string.Empty);
+        facts.SetValue("Name", baseName);
+        facts.SetIfMissing("Title", baseName);
+        facts.SetValue("FileName", context.FileName);
+        facts.SetValue("Extension", context.Extension);
+        facts.SetValue("MimeType", context.MimeType);
 
         var category = GenDescCategory.Detect(context.Extension, context.MimeType, context.Facts);
-        facts.Force("Category", category.Key);
-        facts.Force("CategoryTitle", category.Title);
+        facts.SetValue("Category", category.Key);
+        facts.SetValue("CategoryTitle", category.Title);
 
         var languageKey = string.IsNullOrWhiteSpace(language)
             ? CultureInfo.CurrentUICulture.TwoLetterISOLanguageName

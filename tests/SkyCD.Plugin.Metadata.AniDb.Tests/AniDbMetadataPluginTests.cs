@@ -1,9 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Media;
-using SkyCD.Plugin.OnlineMetadata.Models;
 using SkyCD.Plugin.Runtime.Factories;
 using Xunit;
 using SkyCD.TestSupport;
@@ -17,16 +17,16 @@ public class AniDbMetadataPluginTests
     [Fact]
     public void ReadsInfoboxDefinitionList()
     {
-        var facts = new DescriptionFacts();
+        var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         Plugin().Parse(OnlineMetadataFixtures.Read("anidb-anime.html"), facts);
 
-        Assert.Equal("Neon Genesis Evangelion", facts.Get("Title"));
-        Assert.Equal("TV", facts.Get("Type"));
-        Assert.Equal("26", facts.Get("Episodes"));
-        Assert.Equal("24 min per ep", facts.Get("Runtime"));
-        Assert.Equal("Anno Hideaki", facts.Get("Director"));
-        Assert.Equal("Gainax", facts.Get("Studio"));
-        Assert.Contains("giant cyborgs", facts.Get("Plot"));
+        Assert.Equal("Neon Genesis Evangelion", facts["Title"]);
+        Assert.Equal("TV", facts["Type"]);
+        Assert.Equal("26", facts["Episodes"]);
+        Assert.Equal("24 min per ep", facts["Runtime"]);
+        Assert.Equal("Anno Hideaki", facts["Director"]);
+        Assert.Equal("Gainax", facts["Studio"]);
+        Assert.Contains("giant cyborgs", facts["Plot"]);
     }
 
     [Fact]

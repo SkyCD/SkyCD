@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using Scriban;
 using Scriban.Parsing;
 using Scriban.Runtime;
-using SkyCD.Plugin.OnlineMetadata.Models;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Parsing;
 
@@ -16,12 +15,12 @@ internal sealed class TemplateScope : ScriptObject
 {
     private readonly Dictionary<string, string> facts = new(StringComparer.OrdinalIgnoreCase);
 
-    public TemplateScope(DescriptionFacts facts, Func<string, string>? translate = null)
+    public TemplateScope(IReadOnlyDictionary<string, string> facts, Func<string, string>? translate = null)
     {
         ArgumentNullException.ThrowIfNull(facts);
-        foreach (var key in facts.Keys)
+        foreach (var (key, value) in facts)
         {
-            this.facts[key] = facts.Get(key);
+            this.facts[key] = value;
         }
 
         this.Import(typeof(TemplateFunctions), renamer: member => member.Name.ToLowerInvariant());

@@ -6,15 +6,15 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
-using SkyCD.Plugin.OnlineMetadata.Models;
+using SkyCD.Plugin.Shared.MediaMetadata;
 
 namespace SkyCD.Plugin.OnlineMetadata.Parsing;
 
 /// <summary>
 /// Extracts common media facts from arbitrary HTML using AngleSharp: Open Graph / description meta tags and,
 /// most reliably, schema.org JSON-LD blocks that IMDb, AniDB, Anime News Network and TV.com all embed. It fills
-/// a <see cref="DescriptionFacts"/> only where a value is found and never overwrites one, so a source-specific
-/// source plugin can layer extra selectors on top. Parse errors leave the facts untouched rather than throwing.
+/// a property dictionary only where a value is found and never overwrites one, so a
+/// source-specific plugin can layer extra selectors on top. Parse errors leave the facts untouched rather than throwing.
 /// </summary>
 internal static class PageMeta
 {
@@ -37,15 +37,15 @@ internal static class PageMeta
     }
 
     /// <summary>Applies the shared meta / JSON-LD extraction to the supplied facts.</summary>
-    public static void Apply(string html, DescriptionFacts facts)
+    public static void Apply(string html, Dictionary<string, string> facts)
     {
         var doc = Parse(html);
         if (doc is null) return;
 
         var ogTitle = Meta(doc, "og:title", "twitter:title");
         var ogDescription = Meta(doc, "og:description", "twitter:description", "description");
-        facts.Set("Title", ogTitle ?? CleanTitle(doc.QuerySelector("title")?.TextContent));
-        facts.Set("Plot", ogDescription);
+        facts.SetIfMissing("Title", ogTitle ?? CleanTitle(doc.QuerySelector("title")?.TextContent));
+        facts.SetIfMissing("Plot", ogDescription);
 
         // Facts keep their first value. Apply media-specific nodes before generic page nodes
         // so the latter only fill gaps. Equal-ranked nodes retain their document order.
@@ -103,32 +103,32 @@ internal static class PageMeta
             foreach (var nested in Flatten(graph)) yield return nested;
     }
 
-    private static void ApplyJsonLd(JsonElement node, DescriptionFacts facts)
+    private static void ApplyJsonLd(JsonElement node, Dictionary<string, string> facts)
     {
         var name = GetString(node, "name");
-        if (name is not null) facts.Set("Title", name);
-        facts.Set("OriginalTitle", GetString(node, "alternateName"));
-        facts.Set("Plot", GetString(node, "description"));
-        facts.Set("Rating", AggregateRating(node));
+        if (name is not null) facts.SetIfMissing("Title", name);
+        facts.SetIfMissing("OriginalTitle", GetString(node, "alternateName"));
+        facts.SetIfMissing("Plot", GetString(node, "description"));
+        facts.SetIfMissing("Rating", AggregateRating(node));
 
         var genre = string.Join("|", GetStringArray(node, "genre"));
-        facts.Set("Genre", genre.Length > 0 ? genre : null);
+        facts.SetIfMissing("Genre", genre.Length > 0 ? genre : null);
 
         var year = YearFrom(GetString(node, "datePublished") ?? GetString(node, "startDate") ?? GetString(node, "uploadDate"));
-        facts.Set("Year", year);
+        facts.SetIfMissing("Year", year);
 
         var duration = GetString(node, "duration");
-        if (duration is not null) facts.Set("Runtime", Iso8601Duration(duration));
+        if (duration is not null) facts.SetIfMissing("Runtime", Iso8601Duration(duration));
 
         var director = Names(node, "director");
-        if (director.Length > 0) facts.Set("Director", director);
+        if (director.Length > 0) facts.SetIfMissing("Director", director);
         var actors = Names(node, "actor");
-        if (actors.Length > 0) facts.Set("Cast", actors);
+        if (actors.Length > 0) facts.SetIfMissing("Cast", actors);
         var studio = Names(node, "productionCompany");
-        if (studio.Length > 0) facts.Set("Studio", studio);
+        if (studio.Length > 0) facts.SetIfMissing("Studio", studio);
 
         if (node.TryGetProperty("numberOfEpisodes", out var episodes) && episodes.ValueKind == JsonValueKind.Number)
-            facts.Set("Episodes", episodes.GetRawText());
+            facts.SetIfMissing("Episodes", episodes.GetRawText());
     }
 
     private static int Rank(IReadOnlyList<string> types)
