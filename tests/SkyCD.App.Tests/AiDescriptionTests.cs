@@ -671,21 +671,6 @@ public sealed class AiDescriptionTests : IDisposable
         Assert.Equal(1, online.Calls);
     }
 
-    [Fact]
-    public async Task BuiltInSources_SkipUnidentifiedEpisodes()
-    {
-        using var stack = new Stack();
-        using var store = StoreOf(stack);
-        stack.Catalog.Save("entry", Entry("entry", "The.Office.S02E03.mkv"));
-        var online = new FakeOnlineMetadataService(RunOf(), "anidb", "ann", "imdb", "wikipedia");
-        var service = new AiDescriptionService(stack.Catalog, store, new FakeCapability(), onlineMetadata: online);
-
-        var outcome = await service.GenerateAsync("entry", regenerate: false, CancellationToken.None);
-
-        Assert.False(outcome.Skipped);
-        Assert.Equal(0, online.Calls);
-    }
-
     [Theory]
     [InlineData("application/pdf", true, false)]
     [InlineData("application/pdf", true, true)]
@@ -721,6 +706,7 @@ public sealed class AiDescriptionTests : IDisposable
 
         Assert.Equal([VideoIdentityCache.IdentitySourceId, "imdb", "anidb", "ann", "wikipedia"], requested);
         Assert.Equal("Matched Film", online.LastRequest!.Query);
+        Assert.Equal("665202", online.LastRequest.Properties["ImdbId"]);
         Assert.Equal("video/mp4", online.LastRequest.File?.ContentType);
         Assert.Equal(0, online.LastRequest.File!.Source.RemainingReadBytes);
         Assert.Contains(store.GetRecordsForEntry(entry.Id), record => record.Capability == VideoIdentityCache.Capability);
@@ -750,6 +736,7 @@ public sealed class AiDescriptionTests : IDisposable
 
         Assert.Equal(["imdb", "anidb", "ann", "wikipedia"], requested);
         Assert.Equal("The Film", online.LastRequest!.Query);
+        Assert.Equal("123", online.LastRequest.Properties["ImdbId"]);
         if (isFile)
         {
             Assert.NotNull(online.LastRequest.File);
@@ -787,7 +774,7 @@ public sealed class AiDescriptionTests : IDisposable
         await service.GenerateAsync("entry", regenerate: false, CancellationToken.None);
 
         Assert.Equal([identity.SourceId, "imdb"], order);
-        Assert.Equal("https://www.imdb.com/title/tt0665202/", imdb.Url);
+        Assert.Equal("665202", imdb.ImdbId);
         Assert.Equal("Office Olympics", Fields(store, "entry")["Title"]);
     }
 
@@ -810,12 +797,12 @@ public sealed class AiDescriptionTests : IDisposable
         public string SourceId => "imdb";
         public string DisplayName => "IMDb";
         public IReadOnlyList<string> KnownHosts => ["imdb.com"];
-        public string? Url { get; private set; }
+        public string? ImdbId { get; private set; }
 
         public Task<OnlineMetadataResult> FetchAsync(OnlineMetadataRequest request, CancellationToken cancellationToken)
         {
             order.Add(SourceId);
-            Url = request.Url;
+            ImdbId = request.Properties["ImdbId"];
             return Task.FromResult(Ok(SourceId, null, ("Title", "Office Olympics")));
         }
     }
@@ -901,7 +888,7 @@ public sealed class AiDescriptionTests : IDisposable
     }
 
     [Fact]
-    public async Task AnimeId_RoutesToItsProviderUsingPersistedContentType()
+    public async Task CatalogRequest_PassesStoredIdentifierAndResolvedContentType()
     {
         using var stack = new Stack();
         using var store = StoreOf(stack);
@@ -914,8 +901,10 @@ public sealed class AiDescriptionTests : IDisposable
 
         await service.GenerateAsync("entry", regenerate: false, CancellationToken.None);
 
-        Assert.Equal(["anidb"], online.LastSourceIds);
-        Assert.Equal("https://anidb.net/anime/123", online.LastRequest!.Url);
+        Assert.Equal("123", online.LastRequest!.Properties["AniDbId"]);
+        Assert.Equal("Series.S01E01", online.LastRequest.Properties["FileName"]);
+        Assert.Equal("video/x-msvideo", online.LastRequest.File?.ContentType);
+        Assert.Null(online.LastRequest.Url);
     }
 
     [Theory]

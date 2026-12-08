@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Net.Http.Headers;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Plugin.Shared.OnlineMetadata;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.Plugin.Metadata.AnimeNewsNetwork.Parsing;
@@ -36,6 +36,10 @@ public sealed class AnimeNewsNetworkMetadataPlugin : IOnlineMetadataSourceCapabi
     internal string? ResolveUrl(OnlineMetadataRequest request)
     {
         if (TitleLookup.IsDetailUrl(request.Url, Hosts, GetDetailUrl)) return request.Url;
+        if ((ReadStoredId(request, "AnimeNewsNetworkId") ?? ReadStoredId(request, "ScannedAnimeNewsNetworkId")) is { } id)
+            return $"https://www.animenewsnetwork.com/encyclopedia/anime.php?id={id}";
+        // Catalog enrichment uses confirmed identifiers. Explicit title requests remain available.
+        if (request.Properties.ContainsKey("FileName")) return null;
         if (!string.IsNullOrWhiteSpace(request.Query))
             return $"https://www.animenewsnetwork.com/encyclopedia/search/name?q={Uri.EscapeDataString(request.Query.Trim())}";
         return null;
@@ -47,11 +51,24 @@ public sealed class AnimeNewsNetworkMetadataPlugin : IOnlineMetadataSourceCapabi
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (!VideoLookupEligibility.IsEligible(request))
-            return Task.FromResult(VideoLookupEligibility.Ineligible(SourceId));
+        if (!MediaTypeHeaderValue.TryParse(request.File?.ContentType, out var contentType) ||
+            contentType.MediaType is not { } mediaType ||
+            !mediaType.StartsWith("video/", StringComparison.OrdinalIgnoreCase) ||
+            mediaType.AsSpan("video/".Length).Contains('*'))
+        {
+            return Task.FromResult(OnlineMetadataResult.Failure(SourceId, null,
+                "the source requires a video file with a resolved MIME type"));
+        }
 
         return TitleLookup.FetchAsync(http, SourceId, ResolveUrl(request), request.Query, Hosts, GetDetailUrl,
             Parse, cancellationToken);
+    }
+
+    private static string? ReadStoredId(OnlineMetadataRequest request, string key)
+    {
+        if (!request.Properties.TryGetValue(key, out var value)) return null;
+        var id = value?.Trim();
+        return TitleLookup.IsNumericId(id) && id!.TrimStart('0').Length > 0 ? id : null;
     }
 
     private static string? GetDetailUrl(Uri uri)

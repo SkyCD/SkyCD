@@ -15,6 +15,35 @@ public class AnimeNewsNetworkMetadataPluginTests
     private static AnimeNewsNetworkMetadataPlugin Plugin(string body = "") => new(new StubMetadataHttpClient(body));
 
     [Theory]
+    [InlineData("AnimeNewsNetworkId", "123")]
+    [InlineData("ScannedAnimeNewsNetworkId", "123")]
+    public async Task CatalogLookupFetchesStoredRecordDirectly(string key, string id)
+    {
+        var http = new StubMetadataHttpClient("""<html><head><meta property="og:title" content="Example"></head></html>""");
+        var request = OnlineMetadataTestRequest.ForVideo("Example", null, "en");
+        request.Properties["FileName"] = "Example.mkv";
+        request.Properties[key] = id;
+
+        var result = await new AnimeNewsNetworkMetadataPlugin(http).FetchAsync(request, CancellationToken.None);
+
+        Assert.True(result.Succeeded, result.Error);
+        Assert.Equal("https://www.animenewsnetwork.com/encyclopedia/anime.php?id=123", Assert.Single(http.Requested));
+    }
+
+    [Fact]
+    public async Task CatalogLookupSkipsTitleSearchWithoutConfirmedId()
+    {
+        var http = new StubMetadataHttpClient("");
+        var request = OnlineMetadataTestRequest.ForVideo("Example", null, "en");
+        request.Properties["FileName"] = "Example.mkv";
+
+        var result = await new AnimeNewsNetworkMetadataPlugin(http).FetchAsync(request, CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Empty(http.Requests);
+    }
+
+    [Theory]
     [InlineData("application/pdf", true, true)]
     [InlineData("audio/mpeg", true, false)]
     [InlineData("video/*", true, false)]

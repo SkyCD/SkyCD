@@ -16,6 +16,22 @@ public class WikipediaMetadataPluginTests
         new(new StubMetadataHttpClient(body));
 
     [Theory]
+    [InlineData("Series.S02E03.mkv", null)]
+    [InlineData("Series.mkv", "123")]
+    public async Task CatalogLookupSkipsEpisodeTitleSearch(string fileName, string? seriesId)
+    {
+        var http = new StubMetadataHttpClient("");
+        var request = OnlineMetadataTestRequest.ForVideo("Series", null, "en");
+        request.Properties["FileName"] = fileName;
+        if (seriesId is not null) request.Properties["SeriesImdbId"] = seriesId;
+
+        var result = await new WikipediaMetadataPlugin(http).FetchAsync(request, CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Empty(http.Requests);
+    }
+
+    [Theory]
     [InlineData("application/pdf", true, true)]
     [InlineData("audio/mpeg", true, false)]
     [InlineData("video/*", true, false)]

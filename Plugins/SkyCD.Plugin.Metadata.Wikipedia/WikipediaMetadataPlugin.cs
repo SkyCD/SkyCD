@@ -1,8 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Net.Http.Headers;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Plugin.Shared.OnlineMetadata;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.Plugin.Metadata.Wikipedia.Parsing;
@@ -20,6 +21,10 @@ public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
     public const string SourceIdValue = "wikipedia";
 
     private static readonly string[] Hosts = ["wikipedia.org"];
+
+    private static readonly Regex EpisodeFileName = new(
+        @"^.+?[ ._-]+(?:S\d{1,3}E\d{1,4}|\d{1,3}x\d{1,4})(?:$|[ ._-])",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
 
     private readonly IHttpClient http;
 
@@ -50,6 +55,12 @@ public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
                 return $"https://{edition}.wikipedia.org/api/rest_v1/page/summary/{Uri.EscapeDataString(title)}";
             }
         }
+        if (request.Properties.TryGetValue("FileName", out var fileName) &&
+            (EpisodeFileName.IsMatch(fileName) || request.Properties.ContainsKey("SeriesImdbId")))
+        {
+            return null;
+        }
+
         if (!string.IsNullOrWhiteSpace(request.Query) && !request.Query.Contains('|'))
             return $"https://{language}.wikipedia.org/w/api.php?action=query&format=json&redirects=1" +
                    $"&prop=extracts|pageimages|pageprops&ppprop=disambiguation&exintro&explaintext&piprop=thumbnail&pithumbsize=640&titles={Uri.EscapeDataString(request.Query.Trim())}";
@@ -62,8 +73,14 @@ public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (!VideoLookupEligibility.IsEligible(request))
-            return VideoLookupEligibility.Ineligible(SourceId);
+        if (!MediaTypeHeaderValue.TryParse(request.File?.ContentType, out var contentType) ||
+            contentType.MediaType is not { } mediaType ||
+            !mediaType.StartsWith("video/", StringComparison.OrdinalIgnoreCase) ||
+            mediaType.AsSpan("video/".Length).Contains('*'))
+        {
+            return OnlineMetadataResult.Failure(SourceId, null,
+                "the source requires a video file with a resolved MIME type");
+        }
 
         var url = ResolveUrl(request);
         if (url is null)
