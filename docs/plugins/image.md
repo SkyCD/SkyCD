@@ -72,7 +72,7 @@ compresses its caption still reaches the catalog. XMP provides `dc:subject`, `pd
 the EXIF directory, PNG text chunks, JPEG COM — so a caption or rating written by a photo editor wins,
 while keywords from every carrier merge. MetadataExtractor reads the
 container directories. The standalone [Image plugin](https://github.com/SkyCD/SkyCD.Plugin.Metadata.Image)
-uses the installed XMP plugin to read the portable properties of embedded XMP packets.
+reads the portable properties of embedded XMP packets through the XMP plugin’s service container.
 
 ## Tags from TIFF
 

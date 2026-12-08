@@ -51,9 +51,6 @@ GenDesc compiles against that package. At runtime, SkyCD binds it to the install
 assembly and only activates GenDesc when the provider is enabled. SkyCD still supports the
 0.2.0 contracts assembly for older Translation installations and consumers.
 
-For assembly references, the loader matches the consumer's declared `RequiredPlugin` IDs
-to discovered plugin IDs and checks the requested assembly identity and version.
-
 ## Plugin-to-plugin capability provisioning
 
 A plugin that builds on another plugin adds a NuGet reference to the package that exposes the provider's contract and

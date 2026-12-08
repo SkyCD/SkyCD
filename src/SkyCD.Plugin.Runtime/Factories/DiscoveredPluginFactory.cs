@@ -341,12 +341,6 @@ public sealed class DiscoveredPluginFactory
         }
     }
 
-    internal static string? ResolvePluginId(Assembly assembly) =>
-        ResolvePluginId(assembly, TryReadFileBackedIdentity(assembly));
-
-    private static string? ResolvePluginId(Assembly assembly, PluginAssemblyAttributes? fileBacked) =>
-        fileBacked?.PluginId ?? assembly.GetCustomAttribute<PluginIdAttribute>()?.Id ?? assembly.GetName().Name;
-
     private static (string Id, string Name, string AuthorName, string? AuthorUrl, string? ProjectUrl, System.Version
         Version, System.Version MinHostVersion, System.Version? MaxHostVersion, string Description, string FileName)?
         ResolveAssemblyMetadata(Assembly assembly)
@@ -359,7 +353,9 @@ public sealed class DiscoveredPluginFactory
         }
 
         var fileBacked = TryReadFileBackedIdentity(assembly);
-        var id = ResolvePluginId(assembly, fileBacked) ?? assemblySimpleName;
+        var id = fileBacked?.PluginId
+            ?? assembly.GetCustomAttribute<PluginIdAttribute>()?.Id
+            ?? assemblySimpleName;
         var name = assembly.GetCustomAttribute<AssemblyTitleAttribute>()?.Title ?? assemblySimpleName;
         var authorName = NormalizeAuthor(assembly.GetCustomAttribute<AssemblyCompanyAttribute>()?.Company, name, id);
         var authorUrl = ResolveAuthorUrl(assembly);

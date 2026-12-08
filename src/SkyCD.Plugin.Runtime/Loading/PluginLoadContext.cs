@@ -1,11 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
-using SkyCD.SDK.Lifecycle;
 
 namespace SkyCD.Plugin.Runtime.Loading;
 
@@ -70,8 +68,9 @@ public sealed class PluginLoadContext : AssemblyLoadContext
         "HarfBuzzSharp",
     };
 
-    private readonly Func<string, Assembly?>? resolveInstalledPlugin;
-    private readonly HashSet<string> requiredPluginIds = new(StringComparer.OrdinalIgnoreCase);
+    internal const string TranslationAssemblyName = "SkyCD.Plugin.Feature.Translation";
+
+    private readonly Func<Assembly?>? resolveInstalledTranslation;
     private AssemblyDependencyResolver? resolver;
 
     public string PluginDirectory { get; }
@@ -80,7 +79,7 @@ public sealed class PluginLoadContext : AssemblyLoadContext
     {
     }
 
-    internal PluginLoadContext(string pluginDirectory, Func<string, Assembly?>? resolveInstalledPlugin)
+    internal PluginLoadContext(string pluginDirectory, Func<Assembly?>? resolveInstalledTranslation)
         : base($"SkyCD plugin: {pluginDirectory}", isCollectible: true)
     {
         if (string.IsNullOrWhiteSpace(pluginDirectory))
@@ -89,7 +88,7 @@ public sealed class PluginLoadContext : AssemblyLoadContext
         }
 
         PluginDirectory = Path.GetFullPath(pluginDirectory);
-        this.resolveInstalledPlugin = resolveInstalledPlugin;
+        this.resolveInstalledTranslation = resolveInstalledTranslation;
     }
 
     public static bool IsSharedHostAssembly(string? assemblyName) =>
@@ -103,8 +102,6 @@ public sealed class PluginLoadContext : AssemblyLoadContext
         // The resolver reads the entry's .deps.json. A directory path never matches one.
         resolver ??= new AssemblyDependencyResolver(fullPath);
         var entry = LoadFromAssemblyPath(fullPath);
-        requiredPluginIds.UnionWith(entry.GetCustomAttributes<RequiredPluginAttribute>()
-            .Select(attribute => attribute.PluginId));
         EntryContexts.GetValue(entry, _ => this);
         return entry;
     }
@@ -116,15 +113,12 @@ public sealed class PluginLoadContext : AssemblyLoadContext
             return null;
         }
 
-        foreach (var pluginId in requiredPluginIds)
+        if (string.Equals(assemblyName.Name, TranslationAssemblyName, StringComparison.OrdinalIgnoreCase))
         {
-            var provider = resolveInstalledPlugin?.Invoke(pluginId);
-            if (provider?.GetName() is { } providerName &&
-                AssemblyName.ReferenceMatchesDefinition(assemblyName, providerName) &&
-                providerName.Version >= assemblyName.Version)
-            {
-                return provider;
-            }
+            // GenDesc and the installed provider need the same CLR type for service provisioning.
+            // When the provider is absent, the host copy keeps GenDesc discoverable.
+            var provider = resolveInstalledTranslation?.Invoke();
+            return provider?.GetName().Version >= assemblyName.Version ? provider : null;
         }
 
         var path = resolver?.ResolveAssemblyToPath(assemblyName);

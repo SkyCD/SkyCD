@@ -40,28 +40,6 @@ public sealed class PluginProvisioningLoadingTests : IDisposable
     }
 
     [Fact]
-    public void DeclaredDependency_ResolvesInstalledAssemblyByPluginId()
-    {
-        var consumerRoot = workspace.CreateDirectory("dependent");
-        var providerRoot = workspace.CreateDirectory("dependency");
-        CopyPlugin(consumerRoot, "consumer", "ProvisioningConsumer.dll");
-        CopyPlugin(providerRoot, "provider", "ProvisioningProvider.dll");
-
-        var factory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance);
-        var assemblies = factory.BuildFromPaths([consumerRoot, providerRoot]);
-        var consumer = Assert.Single(assemblies,
-            assembly => assembly.GetName().Name == "SkyCD.Plugin.ProvisioningConsumer");
-        var provider = Assert.Single(assemblies,
-            assembly => assembly.GetName().Name == "SkyCD.Plugin.ProvisioningProvider");
-
-        var consumerContext = AssemblyLoadContext.GetLoadContext(consumer)!;
-        var providerContext = AssemblyLoadContext.GetLoadContext(provider)!;
-        Assert.NotSame(consumerContext, providerContext);
-        Assert.Same(provider, consumerContext.LoadFromAssemblyName(provider.GetName()));
-        Assert.Throws<FileNotFoundException>(() => providerContext.LoadFromAssemblyName(consumer.GetName()));
-    }
-
-    [Fact]
     public void InstalledProvider_IsInjectedReinjectedAndDroppedAtRuntime()
     {
         var root = workspace.CreateDirectory("plugins");
