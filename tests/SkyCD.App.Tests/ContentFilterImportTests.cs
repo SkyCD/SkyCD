@@ -18,7 +18,7 @@ using Xunit;
 
 namespace SkyCD.App.Tests;
 
-public sealed class AiContentFilterImportTests : IDisposable
+public sealed class ContentFilterImportTests : IDisposable
 {
     private readonly AppDataSandbox sandbox = new();
     private readonly TestWorkspace workspace = new();
@@ -30,7 +30,7 @@ public sealed class AiContentFilterImportTests : IDisposable
     }
 
     [Fact]
-    public async Task AddImportedDocumentsAsync_ConfiguredFilter_DropsExcludedFiles()
+    public async Task AddImportedDocumentsAsync_CustomFilter_DropsExcludedFiles()
     {
         File.WriteAllText(Path.Combine(workspace.Root, "keep.txt"), "kept content");
         File.WriteAllText(Path.Combine(workspace.Root, "secret.txt"), "secret content");
@@ -59,7 +59,7 @@ public sealed class AiContentFilterImportTests : IDisposable
         new CouchbaseServiceRegistrator().RegisterServices(provider);
         using var viewModel = MainWindowViewModel.CreateNewCatalog(provider.Resolve<RepositoryManager>());
         viewModel.RefreshContentFilterServices(new ContentFilterExtensionManager(
-            [new NameMatchingFilter("secret", configured: false)]));
+            []));
 
         var parentId = viewModel.ResolveAddToListParentId(
             AddToListTargetPlacement.SelectedFolder, DropDestination.LibraryRootId);
@@ -71,18 +71,14 @@ public sealed class AiContentFilterImportTests : IDisposable
         Assert.Contains(files, entry => entry.Name == "secret.txt");
     }
 
-    private sealed class NameMatchingFilter(string marker, bool configured = true) : IAiContentFilterCapability
+    private sealed class NameMatchingFilter(string marker) : IContentFilterCapability
     {
-        public bool IsConfigured => configured;
-
-        public Task<AiContentFilterResult> ShouldExcludeAsync(
-            AiContentFilterQuery query,
+        public Task<bool> ShouldExcludeAsync(
+            ContentFilterQuery query,
             CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(query);
-            return Task.FromResult(query.FileName.Contains(marker, StringComparison.OrdinalIgnoreCase)
-                ? AiContentFilterResult.Excluded("Excluded by the AI content filter.")
-                : AiContentFilterResult.Included());
+            return Task.FromResult(query.FileName.Contains(marker, StringComparison.OrdinalIgnoreCase));
         }
     }
 }

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.ContentFiltering;
@@ -10,8 +9,8 @@ namespace SkyCD.Plugin.Host.Tests;
 
 public class ContentFilterExtensionManagerTests
 {
-    private static AiContentFilterQuery Query(string name = "photo.png") =>
-        new(name, null, 12, "image/png", "Exclude screenshots", "first");
+    private static ContentFilterQuery Query(string name = "photo.png") =>
+        new(name, null, 12, "image/png");
 
     [Fact]
     public void HasConfiguredFilters_FalseWithoutCapabilities()
@@ -29,7 +28,7 @@ public class ContentFilterExtensionManagerTests
         Assert.False(manager.HasConfiguredFilters);
         var result = await manager.ShouldExcludeAsync(Query());
 
-        Assert.False(result.IsExcluded);
+        Assert.False(result);
     }
 
     [Fact]
@@ -40,7 +39,7 @@ public class ContentFilterExtensionManagerTests
         Assert.True(manager.HasConfiguredFilters);
         var result = await manager.ShouldExcludeAsync(Query());
 
-        Assert.True(result.IsExcluded);
+        Assert.True(result);
     }
 
     [Fact]
@@ -48,13 +47,12 @@ public class ContentFilterExtensionManagerTests
     {
         var manager = new ContentFilterExtensionManager([
             new FakeFilter(configured: true, exclude: false),
-            new FakeFilter(configured: true, exclude: true, reason: "second")
+            new FakeFilter(configured: true, exclude: true)
         ]);
 
         var result = await manager.ShouldExcludeAsync(Query());
 
-        Assert.True(result.IsExcluded);
-        Assert.Equal("second", result.Reason);
+        Assert.True(result);
     }
 
     [Fact]
@@ -64,7 +62,7 @@ public class ContentFilterExtensionManagerTests
 
         var result = await manager.ShouldExcludeAsync(Query());
 
-        Assert.False(result.IsExcluded);
+        Assert.False(result);
     }
 
     [Fact]
@@ -87,16 +85,15 @@ public class ContentFilterExtensionManagerTests
     private sealed class FakeFilter(
         bool configured = true,
         bool exclude = false,
-        string? reason = null,
         bool throws = false,
-        bool configuredThrows = false) : IAiContentFilterCapability
+        bool configuredThrows = false) : IContentFilterCapability
     {
         public bool IsConfigured => configuredThrows
             ? throw new InvalidOperationException("probe failed")
             : configured;
 
-        public Task<AiContentFilterResult> ShouldExcludeAsync(
-            AiContentFilterQuery query,
+        public Task<bool> ShouldExcludeAsync(
+            ContentFilterQuery query,
             CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -105,9 +102,7 @@ public class ContentFilterExtensionManagerTests
                 throw new InvalidOperationException("filter failed");
             }
 
-            return Task.FromResult(exclude
-                ? AiContentFilterResult.Excluded(reason ?? "excluded")
-                : AiContentFilterResult.Included());
+            return Task.FromResult(exclude);
         }
     }
 }

@@ -16,8 +16,8 @@ public partial class MainWindowViewModel
     private ContentFilterExtensionManager? contentFilterExtensionManager;
 
     /// <summary>
-    /// Rebinds the AI content filter capability after plugins are discovered or reloaded.
-    /// An empty prompt or a missing backend keeps the import funnel a no-op.
+    /// Rebinds the content filters after plugins are discovered or reloaded.
+    /// When no filter is configured, imports proceed without a filtering pass.
     /// </summary>
     public void RefreshContentFilterServices(ContentFilterExtensionManager updatedManager)
     {
@@ -25,10 +25,10 @@ public partial class MainWindowViewModel
     }
 
     /// <summary>
-    /// Extra exclusion pass over freshly added documents: every file is evaluated against the
-    /// configured AI filter prompt and dropped before metadata staging when the verdict excludes it.
+    /// Asks configured filters about each newly added file and skips excluded files
+    /// before metadata staging.
     /// </summary>
-    private async Task<IReadOnlyList<CatalogDocument>> ApplyAiContentFilterAsync(
+    private async Task<IReadOnlyList<CatalogDocument>> ApplyContentFiltersAsync(
         IReadOnlyList<CatalogDocument> documents,
         IOperationProgress? progress,
         CancellationToken cancellationToken)
@@ -51,11 +51,11 @@ public partial class MainWindowViewModel
 
             var fullPath = GetStringProperty(document, "FullName");
             var mimeType = GetStringProperty(document, MediaMimeType.PropertyKey);
-            AiContentFilterResult verdict;
+            bool exclude;
             try
             {
-                verdict = await manager.ShouldExcludeAsync(
-                    new AiContentFilterQuery(document.Name, fullPath, document.Size, mimeType, string.Empty, string.Empty),
+                exclude = await manager.ShouldExcludeAsync(
+                    new ContentFilterQuery(document.Name, fullPath, document.Size, mimeType),
                     cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -69,12 +69,12 @@ public partial class MainWindowViewModel
                 continue;
             }
 
-            if (verdict is not null && verdict.IsExcluded)
+            if (exclude)
             {
                 progress?.ReportSkipped(
                     fullPath ?? document.Name,
-                    verdict.Reason ?? "Excluded by the AI content filter.",
-                    "ai-content-filter");
+                    "Excluded by a content filter.",
+                    "content-filter");
                 continue;
             }
 

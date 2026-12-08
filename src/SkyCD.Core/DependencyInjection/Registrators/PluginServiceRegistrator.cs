@@ -225,10 +225,9 @@ public sealed class PluginServiceRegistrator
             plugin.Capabilities.OfType<IDescriptionGeneratorCapability>())),
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
-        // Content-based exclusion aggregates every enabled filter plugin. Only configured filters
-        // (with an active prompt) take part, so the funnel stays a no-op without the filter plugin.
+        // Aggregate enabled filter plugins, each of which can declare its own readiness.
         registrator.RegisterInstance(new ContentFilterExtensionManager(plugins.SelectMany(plugin =>
-            plugin.Capabilities.OfType<IAiContentFilterCapability>())),
+            plugin.Capabilities.OfType<IContentFilterCapability>())),
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         // Online metadata sources are aggregated host-side so a description generator consumes facts without

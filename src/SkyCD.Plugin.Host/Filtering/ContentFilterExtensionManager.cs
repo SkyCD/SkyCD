@@ -15,25 +15,24 @@ namespace SkyCD.Plugin.Host.Filtering;
 /// </summary>
 public sealed class ContentFilterExtensionManager
 {
-    private readonly IReadOnlyList<IAiContentFilterCapability> capabilities;
+    private readonly IReadOnlyList<IContentFilterCapability> capabilities;
 
-    public ContentFilterExtensionManager(IEnumerable<IAiContentFilterCapability> capabilities)
+    public ContentFilterExtensionManager(IEnumerable<IContentFilterCapability> capabilities)
     {
         ArgumentNullException.ThrowIfNull(capabilities);
         this.capabilities = capabilities.ToArray();
     }
 
-    public IReadOnlyList<IAiContentFilterCapability> Capabilities => capabilities;
+    public IReadOnlyList<IContentFilterCapability> Capabilities => capabilities;
 
-    /// <summary>True while at least one enabled filter has an active prompt to evaluate.</summary>
+    /// <summary>True while at least one enabled filter is ready to evaluate files.</summary>
     public bool HasConfiguredFilters => capabilities.Any(SafeIsConfigured);
 
     /// <summary>
-    /// Asks every configured filter about one file. Returns the first exclusion verdict,
-    /// or an included result when no filter excludes the file.
+    /// Returns true as soon as a configured filter excludes the file.
     /// </summary>
-    public async Task<AiContentFilterResult> ShouldExcludeAsync(
-        AiContentFilterQuery query,
+    public async Task<bool> ShouldExcludeAsync(
+        ContentFilterQuery query,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
@@ -46,10 +45,12 @@ public sealed class ContentFilterExtensionManager
                 continue;
             }
 
-            AiContentFilterResult verdict;
             try
             {
-                verdict = await capability.ShouldExcludeAsync(query, cancellationToken).ConfigureAwait(false);
+                if (await capability.ShouldExcludeAsync(query, cancellationToken).ConfigureAwait(false))
+                {
+                    return true;
+                }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -58,19 +59,13 @@ public sealed class ContentFilterExtensionManager
             catch (Exception exception)
             {
                 PluginFailure.Publish(capability.GetType(), "filter", exception);
-                continue;
-            }
-
-            if (verdict is not null && verdict.IsExcluded)
-            {
-                return verdict;
             }
         }
 
-        return AiContentFilterResult.Included();
+        return false;
     }
 
-    private static bool SafeIsConfigured(IAiContentFilterCapability capability)
+    private static bool SafeIsConfigured(IContentFilterCapability capability)
     {
         try
         {
