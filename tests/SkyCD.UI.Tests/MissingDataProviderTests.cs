@@ -52,7 +52,7 @@ public sealed class MissingDataProviderTests
             new("imdb", "1", imdb), new("anidb", "1", aniDb), new("ann", "1", ann)
         ]);
 
-        var window = new MissingDataWindow([file], new MissingDataEditor(catalog, store), null, sources)
+        var window = new MissingDataWindow([file], new MissingDataEditor(catalog, store), null, sources: sources)
         {
             Width = 480,
             Height = 360

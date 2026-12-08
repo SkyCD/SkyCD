@@ -137,7 +137,7 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMed
         };
         var fingerprint = MediaSourceFingerprint.ForCatalogEntry(entry, repository.GetAll());
         var run = await sources.FetchConfirmedAsync(sourceIds, request, cancellationToken).ConfigureAwait(false);
-        new CatalogDescriptionService(repository, store).SaveOnlineMetadata(entryId, fingerprint, run,
+        new CatalogMetadataWorkflow(repository, store, sources).SaveOnlineMetadata(entryId, fingerprint, run,
             DateTimeOffset.UtcNow, preserveMissingFacts: true);
     }
 

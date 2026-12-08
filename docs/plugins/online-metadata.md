@@ -56,7 +56,7 @@ by entry fingerprint. Two independently identified neighboring episodes with the
 filename series stem can supply a series ID when the current episode has no direct match.
 The series ID does not establish the current episode ID.
 
-The description pipeline requires OpenSubtitles for AniDB, Anime News Network and
+The catalog metadata workflow requires OpenSubtitles for AniDB, Anime News Network and
 Wikipedia. IMDb can use a cataloged ID with OpenSubtitles disabled. An unresolved
 episode skips Wikipedia title lookup. Automatic Wikipedia lookup requires a single
 exact-title article with compatible work type and genre evidence in the lead.
