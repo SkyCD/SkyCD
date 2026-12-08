@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Plugin.Shared.OnlineMetadata;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.Plugin.Metadata.AnimeNewsNetwork.Parsing;
@@ -46,6 +47,9 @@ public sealed class AnimeNewsNetworkMetadataPlugin : IOnlineMetadataSourceCapabi
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (!VideoLookupEligibility.IsEligible(request))
+            return Task.FromResult(VideoLookupEligibility.Ineligible(SourceId));
+
         return TitleLookup.FetchAsync(http, SourceId, ResolveUrl(request), request.Query, Hosts, GetDetailUrl,
             Parse, cancellationToken);
     }

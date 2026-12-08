@@ -23,6 +23,22 @@ internal static class OnlineMetadataFixtures
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "OnlineMetadata", name));
 }
 
+internal static class OnlineMetadataTestRequest
+{
+    internal static OnlineMetadataRequest ForVideo(string? query, string? url, string language) =>
+        new(query, url, language) { File = FileWithType("Video/mp4") };
+
+    internal static OnlineMetadataFile FileWithType(string? contentType) => new(contentType, new StubMediaSource());
+
+    private sealed class StubMediaSource : IMediaSource
+    {
+        public long Length => 1;
+
+        public ValueTask<ReadOnlyMemory<byte>> ReadAsync(long offset, int count, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("The online lookup must not read file bytes.");
+    }
+}
+
 internal sealed class StubMetadataHttpClient(Func<string, string?> handler) : IHttpClient
 {
     public StubMetadataHttpClient(string body) : this(_ => body)

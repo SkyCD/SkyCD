@@ -671,16 +671,12 @@ public sealed class AiDescriptionTests : IDisposable
         Assert.Equal(1, online.Calls);
     }
 
-    [Theory]
-    [InlineData("application/pdf", "entry.mkv")]
-    [InlineData("video/x-matroska", "The.Office.S02E03.mkv")]
-    public async Task BuiltInSources_SkipNonVideoAndUnidentifiedEpisodes(string contentType, string name)
+    [Fact]
+    public async Task BuiltInSources_SkipUnidentifiedEpisodes()
     {
         using var stack = new Stack();
         using var store = StoreOf(stack);
-        var entry = Entry("entry", name);
-        entry.Properties["ContentType"] = contentType;
-        stack.Catalog.Save("entry", entry);
+        stack.Catalog.Save("entry", Entry("entry", "The.Office.S02E03.mkv"));
         var online = new FakeOnlineMetadataService(RunOf(), "anidb", "ann", "imdb", "wikipedia");
         var service = new AiDescriptionService(stack.Catalog, store, new FakeCapability(), onlineMetadata: online);
 
@@ -695,7 +691,7 @@ public sealed class AiDescriptionTests : IDisposable
     [InlineData("application/pdf", true, true)]
     [InlineData(null, true, true)]
     [InlineData("video/mp4", false, true)]
-    public async Task VideoEnrichment_RequiresAnEligibleFileEvenWithCachedIdentityAndStoredIds(
+    public async Task VideoEnrichment_PassesCurrentFileContextToProvidersWithStoredIds(
         string? contentType, bool isFile, bool fillMissingData)
     {
         using var stack = new Stack();
@@ -725,6 +721,8 @@ public sealed class AiDescriptionTests : IDisposable
 
         Assert.Equal([VideoIdentityCache.IdentitySourceId, "imdb", "anidb", "ann", "wikipedia"], requested);
         Assert.Equal("Matched Film", online.LastRequest!.Query);
+        Assert.Equal("video/mp4", online.LastRequest.File?.ContentType);
+        Assert.Equal(0, online.LastRequest.File!.Source.RemainingReadBytes);
         Assert.Contains(store.GetRecordsForEntry(entry.Id), record => record.Capability == VideoIdentityCache.Capability);
 
         entry = stack.Catalog.Get(entry.Id)!;
@@ -750,7 +748,17 @@ public sealed class AiDescriptionTests : IDisposable
 
         await service.GenerateAsync(entry.Id, regenerate: true, CancellationToken.None, fillMissingData: fillMissingData);
 
-        Assert.Empty(requested);
+        Assert.Equal(["imdb", "anidb", "ann", "wikipedia"], requested);
+        Assert.Equal("The Film", online.LastRequest!.Query);
+        if (isFile)
+        {
+            Assert.NotNull(online.LastRequest.File);
+            Assert.Equal(contentType, online.LastRequest.File.ContentType);
+        }
+        else
+        {
+            Assert.Null(online.LastRequest.File);
+        }
     }
 
     [Fact]

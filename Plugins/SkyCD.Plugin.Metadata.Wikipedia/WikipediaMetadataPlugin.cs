@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Plugin.Shared.OnlineMetadata;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.Plugin.Metadata.Wikipedia.Parsing;
@@ -61,6 +62,9 @@ public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (!VideoLookupEligibility.IsEligible(request))
+            return VideoLookupEligibility.Ineligible(SourceId);
+
         var url = ResolveUrl(request);
         if (url is null)
             return OnlineMetadataResult.Failure(SourceId, null, request.Query?.Contains('|') == true

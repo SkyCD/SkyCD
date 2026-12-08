@@ -11,6 +11,7 @@ using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.SDK.Services;
+using SkyCD.TestSupport;
 using Xunit;
 
 namespace SkyCD.Plugin.Runtime.Tests;
@@ -130,7 +131,7 @@ public sealed class SharedHttpClientTests
             "imdb" => new ImdbMetadataPlugin(http),
             _ => new WikipediaMetadataPlugin(http)
         };
-        var request = new OnlineMetadataRequest(null, url, "en");
+        var request = OnlineMetadataTestRequest.ForVideo(null, url, "en");
         using var cancellation = new CancellationTokenSource();
 
         var pending = plugin.FetchAsync(request, cancellation.Token);

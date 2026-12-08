@@ -34,21 +34,20 @@ internal sealed class CatalogOnlineMetadataWorkflow(
         var title = Path.GetFileNameWithoutExtension(entry.Name);
         var contentType = FileMimeTypeResolver.Resolve(entry);
         FileMimeTypeResolver.SaveResolvedType(repository, entry, contentType);
-        var isVideo = entry.Type == CatalogDocumentType.File &&
-            contentType?.StartsWith("video/", StringComparison.OrdinalIgnoreCase) == true;
+        // Enrichment providers get the catalog file context without access to the user's file bytes.
+        var catalogFile = entry.Type == CatalogDocumentType.File
+            ? new OnlineMetadataFile(contentType, new CatalogMetadataSource(entry.Size))
+            : null;
         var taggedLookup = sources.SourceIds.Any(source =>
             source.Equals(TaggedMediaLookup.MusicSource, StringComparison.OrdinalIgnoreCase) ||
             source.Equals(TaggedMediaLookup.BookSource, StringComparison.OrdinalIgnoreCase))
             ? TaggedMediaLookup.Resolve(store, entry, context.SourceFingerprint, contentType)
             : null;
         var hasEpisodeNumber = VideoIdentityCache.IsEpisode(entry.Name);
-        var match = isVideo
-            ? await VideoIdentityCache.ResolveAsync(store, entry, context.SourceFingerprint, contentType, sources,
-                timeout, cancellationToken)
-                .ConfigureAwait(false)
-            : null;
-        var imdbId = match?.ImdbId ?? (isVideo ? ReadPositiveId("ImdbId") : null) ?? (isVideo && hasEpisodeNumber
-            ? VideoIdentityCache.FindNeighborSeries(store, entry, repository.GetAll())
+        var match = await VideoIdentityCache.ResolveAsync(store, entry, context.SourceFingerprint, contentType,
+            sources, timeout, cancellationToken).ConfigureAwait(false);
+        var imdbId = match?.ImdbId ?? ReadPositiveId("ImdbId") ?? (hasEpisodeNumber
+            ? VideoIdentityCache.FindNeighborSeries(store, entry, contentType, repository.GetAll())
             : null);
         var language = ResolveLookupLanguage();
         var query = match?.Title ?? (string.IsNullOrWhiteSpace(title) ? entry.Name : title);
@@ -57,13 +56,7 @@ internal sealed class CatalogOnlineMetadataWorkflow(
         var results = new List<OnlineMetadataResult>();
         foreach (var source in sources.SourceIds)
         {
-            var sourceId = source.ToLowerInvariant();
-            if (!isVideo && sourceId is ("imdb" or "anidb" or "ann" or "wikipedia"))
-            {
-                continue;
-            }
-
-            switch (sourceId)
+            switch (source.ToLowerInvariant())
             {
                 case "anidb" when ReadPositiveId("AniDbId") is { } aid:
                     await FetchDirectAsync(source, $"https://anidb.net/anime/{aid}").ConfigureAwait(false);
@@ -112,15 +105,16 @@ internal sealed class CatalogOnlineMetadataWorkflow(
         async Task FetchSourceAsync(string source, OnlineMetadataRequest request)
         {
             await FlushGeneralSourcesAsync().ConfigureAwait(false);
-            Merge(await sources.FetchAsync([source], request,
+            Merge(await sources.FetchAsync([source], request with { File = catalogFile },
                 timeout, cancellationToken).ConfigureAwait(false));
         }
 
         async Task FlushGeneralSourcesAsync()
         {
             if (generalSources.Count == 0) return;
-            Merge(await sources.FetchAsync(generalSources.ToArray(), new OnlineMetadataRequest(query, null, language),
-                timeout, cancellationToken).ConfigureAwait(false));
+            var request = new OnlineMetadataRequest(query, null, language) { File = catalogFile };
+            Merge(await sources.FetchAsync(generalSources.ToArray(), request, timeout, cancellationToken)
+                .ConfigureAwait(false));
             generalSources.Clear();
         }
 
@@ -135,5 +129,17 @@ internal sealed class CatalogOnlineMetadataWorkflow(
     {
         var language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
         return language.Length == 2 && !string.Equals(language, "iv", StringComparison.Ordinal) ? language : "en";
+    }
+
+    private sealed class CatalogMetadataSource(long length) : IMediaSource
+    {
+        public long Length => length;
+        public long RemainingReadBytes => 0;
+
+        public ValueTask<ReadOnlyMemory<byte>> ReadAsync(long offset, int count, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return ValueTask.FromResult(ReadOnlyMemory<byte>.Empty);
+        }
     }
 }

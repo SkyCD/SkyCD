@@ -21,6 +21,7 @@
         <Compile Include="..\Shared\OnlineMetadata\Parsing\TitleLookup.cs" Link="Shared\OnlineMetadata\Parsing\TitleLookup.cs"/>
     </ItemGroup>
     <ItemGroup>
+        <Compile Include="..\Shared\OnlineMetadata\VideoLookupEligibility.cs" Link="Shared\OnlineMetadata\VideoLookupEligibility.cs"/>
         <InternalsVisibleTo Include="SkyCD.Plugin.Metadata.AniDb.Tests"/>
     </ItemGroup>
 </Project>
