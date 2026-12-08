@@ -27,9 +27,16 @@ public sealed class NativeAscdPlugin(ITranslationProvider localization) :
     };
 
     private const string FormatHeaderPrefix = "# format: skycd-nf";
-    private const string LegacyVersion = "1.0";
-    private const string CurrentVersion = "2.0";
     private static readonly StringComparer KeyComparer = StringComparer.OrdinalIgnoreCase;
+
+    private enum AscdVersion
+    {
+        // Original SQL-style rows. Early SkyCD 3 builds also used this header for JSON and catalog metadata.
+        V1 = 1,
+
+        // JSON rows with optional catalog metadata. All new saves use this version.
+        V2 = 2
+    }
 
     public FileFormatDescriptor SupportedFormat =>
         new(
@@ -84,7 +91,7 @@ public sealed class NativeAscdPlugin(ITranslationProvider localization) :
                 }
             }
 
-            if (header is null || !TryParseHeaderVersion(header, out var version))
+            if (header is null || ParseHeaderVersion(header) is not { } version)
             {
                 return new FileFormatReadResult
                 {
@@ -93,7 +100,6 @@ public sealed class NativeAscdPlugin(ITranslationProvider localization) :
                 };
             }
 
-            // Earlier SkyCD 3 builds also wrote JSON and metadata under the 1.0 header.
             var documents = new List<Dictionary<string, object?>>();
             Dictionary<string, object?>? metadata = null;
             string? line;
@@ -165,7 +171,7 @@ public sealed class NativeAscdPlugin(ITranslationProvider localization) :
                     continue;
                 }
 
-                if (version != LegacyVersion)
+                if (version != AscdVersion.V1)
                 {
                     return new FileFormatReadResult
                     {
@@ -229,7 +235,8 @@ public sealed class NativeAscdPlugin(ITranslationProvider localization) :
             using var compressed = new DeflateStream(request.Target, CompressionMode.Compress, leaveOpen: true);
             using var writer = new StreamWriter(compressed, Encoding.UTF8, leaveOpen: true);
 
-            await writer.WriteLineAsync($"{FormatHeaderPrefix} {CurrentVersion}".AsMemory(), cancellationToken);
+            var header = FormattableString.Invariant($"{FormatHeaderPrefix} {(int)AscdVersion.V2}.0");
+            await writer.WriteLineAsync(header.AsMemory(), cancellationToken);
 
             if (metadata.Count > 0)
             {
@@ -296,25 +303,27 @@ public sealed class NativeAscdPlugin(ITranslationProvider localization) :
         return (payload, []);
     }
 
-    private static bool TryParseHeaderVersion(string headerLine, out string version)
+    private static AscdVersion? ParseHeaderVersion(string headerLine)
     {
         var trimmed = headerLine.Trim();
         if (trimmed.Equals(FormatHeaderPrefix, StringComparison.OrdinalIgnoreCase))
         {
-            version = LegacyVersion;
-            return true;
+            return AscdVersion.V1;
         }
 
         if (trimmed.Length <= FormatHeaderPrefix.Length ||
             !trimmed.StartsWith(FormatHeaderPrefix, StringComparison.OrdinalIgnoreCase) ||
             !char.IsWhiteSpace(trimmed[FormatHeaderPrefix.Length]))
         {
-            version = string.Empty;
-            return false;
+            return null;
         }
 
-        version = trimmed[FormatHeaderPrefix.Length..].Trim();
-        return version is LegacyVersion or CurrentVersion;
+        return trimmed[FormatHeaderPrefix.Length..].Trim() switch
+        {
+            "1.0" => AscdVersion.V1,
+            "2.0" => AscdVersion.V2,
+            _ => null
+        };
     }
 
     private bool TryParseLegacyRecord(string line, out LegacyAscdEntry entry, out string error)
