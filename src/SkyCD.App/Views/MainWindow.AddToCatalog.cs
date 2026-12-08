@@ -19,6 +19,7 @@ using SkyCD.Presentation.Accounts;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Plugin.Host.Media;
+using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Accounts;
 using SkyCD.SDK.Capabilities.Sources;
@@ -302,6 +303,10 @@ public partial class MainWindow
             DataContext = dialogVm
         };
 
+        dialogVm.PrepareCatalogSignInAsync = async () =>
+            !vm.HasLockedCatalogProperties && ReferenceEquals(DataContext, vm) &&
+            await EnsureActiveCatalogPasswordAsync(dialog) && ReferenceEquals(DataContext, vm);
+
         using var preparation = new CancellationTokenSource();
         var preparationToken = preparation.Token;
         dialog.Opened += (_, _) => _ = RunUiActionAsync(() => Task.WhenAll(LoadLocationsAsync(), LoadAccountsAsync()));
@@ -455,7 +460,8 @@ public partial class MainWindow
             {
                 if (account.Session is IAccountCatalogSession { ProviderId: "magix" } magix)
                 {
-                    await AddMagixCatalogAsync(vm, account.Plan, targetParentId, dialogVm.MediaName, magix);
+                    await CatalogPropertyProtection.RunForAccountAsync(magix,
+                        () => AddMagixCatalogAsync(vm, account.Plan, targetParentId, dialogVm.MediaName, magix));
                 }
                 else
                 {

@@ -80,9 +80,7 @@ public sealed class PluginServiceRegistrator
                 },
                 resolveTranslations: namespaceName => resolver
                     .Resolve<PluginTranslationResolver>(IfUnresolved.ReturnDefault)?.Invoke(namespaceName),
-                loggerFactory: resolver.Resolve<ILoggerFactory>(IfUnresolved.ReturnDefault),
-                resolveEncryptedProperties: pluginId => new PluginProtectedProperties(pluginId,
-                    () => resolver.Resolve<AppPluginStorageApiFactory>().ForPlugin(pluginId))),
+                loggerFactory: resolver.Resolve<ILoggerFactory>(IfUnresolved.ReturnDefault)),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IRepository<PluginDocument>>(static resolver =>
         {

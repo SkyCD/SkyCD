@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Capabilities.Accounts;
 
 namespace SkyCD.Plugin.Runtime.Security;
 
@@ -10,14 +10,6 @@ namespace SkyCD.Plugin.Runtime.Security;
 public static class CatalogPropertyProtection
 {
     private static readonly EncryptedPropertyService Service = EncryptedPropertyService.Instance;
-    public static IEncryptedPropertyService Properties => Service;
-
-    public static T RunWithPassword<T>(string password, string propertyName, Func<T> action)
-    {
-        using var operation = Service.Begin(password, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { propertyName });
-        return action();
-    }
-
     private static string? defaultPassword;
     private static string? catalogPassword;
     private static string? nextSavePassword;
@@ -51,11 +43,28 @@ public static class CatalogPropertyProtection
             return await action();
         }
 
-        using var operation = Service.Begin(password, new HashSet<string>(names, StringComparer.OrdinalIgnoreCase));
-        var result = await action();
+        var result = await RunWithPasswordAsync(password, names, action);
         UseCatalogPassword(password);
         return result;
     }
+
+    private static async Task<T> RunWithPasswordAsync<T>(string password, IEnumerable<string> names, Func<Task<T>> action)
+    {
+        using var operation = Service.Begin(password, new HashSet<string>(names, StringComparer.OrdinalIgnoreCase));
+        return await action();
+    }
+
+    public static Task<T> RunForAccountAsync<T>(IAccountSession session, Func<Task<T>> action) =>
+        session is IAccountCatalogSession catalogSession && CatalogPassword is { } password
+            ? RunWithPasswordAsync(password, catalogSession.SecretPropertiesNames, action)
+            : action();
+
+    public static Task RunForAccountAsync(IAccountSession session, Func<Task> action) =>
+        RunForAccountAsync(session, async () =>
+        {
+            await action();
+            return true;
+        });
 
     public static bool IsEncrypted(object? value) => Service.IsPropertyEncrypted(value);
 

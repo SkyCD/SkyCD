@@ -208,7 +208,7 @@ public sealed class InternetSourceRefreshService(
 
             if (!CatalogPropertyProtection.IsEncrypted(ciphertext))
             {
-                if ((CatalogPropertyProtection.CatalogPassword ?? CatalogPropertyProtection.DefaultPassword) is null)
+                if (CatalogPropertyProtection.CatalogPassword is null)
                 {
                     return null;
                 }
@@ -217,7 +217,7 @@ public sealed class InternetSourceRefreshService(
                     magixSession.SecretPropertiesNames.Single()), cancellationToken);
             }
 
-            var refreshed = await CatalogPropertyProtection.RunForPropertiesAsync(magixSession.SecretPropertiesNames,
+            var refreshed = await CatalogPropertyProtection.RunForAccountAsync(magixSession,
                 () => magixSession.RefreshFolderAsync(account.AccountKey, ciphertext, cancellationToken));
             return refreshed is null ? null : MagixCatalogEntries.BuildWithConnection(
                 AccountCatalogBuilder.BuildPlan(refreshed.Status), folder.ParentId, pluginManager, NetworkTraversal(),
@@ -229,7 +229,8 @@ public sealed class InternetSourceRefreshService(
             AccountSessionStatus status;
             try
             {
-                status = await session.GetStatusAsync(cancellationToken);
+                status = await CatalogPropertyProtection.RunForAccountAsync(session,
+                    () => session.GetStatusAsync(cancellationToken));
             }
             catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
@@ -242,8 +243,11 @@ public sealed class InternetSourceRefreshService(
                 continue;
             }
 
-            await session.SyncAsync(cancellationToken);
-            status = await session.GetStatusAsync(cancellationToken);
+            status = await CatalogPropertyProtection.RunForAccountAsync(session, async () =>
+            {
+                await session.SyncAsync(cancellationToken);
+                return await session.GetStatusAsync(cancellationToken);
+            });
             if (!MatchesAccount(status))
             {
                 return null;

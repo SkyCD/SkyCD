@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using SkyCD.Core.OAuth;
 using SkyCD.Plugin.Runtime.Configuration;
+using SkyCD.Plugin.Runtime.Security;
 using SkyCD.SDK.Capabilities.Storage;
 
 namespace SkyCD.Core.Storage;
@@ -16,7 +17,7 @@ internal sealed class MagixSnapshotMigration(IPluginDataStorage storage, Func<Pl
     private const string PluginId = "SkyCD.Plugin.InternetSource.Magix";
     private const string CollectionName = "account";
     private const string RecordId = "current";
-    private const string SnapshotKey = "skycd.magix_snapshot";
+    private const string SnapshotKey = "skycd.magix_session";
     private const string LegacyKey = "encryptedSnapshot";
     private static readonly object MigrationGate = new();
     private static readonly string LegacyPath = Path.Combine(
@@ -40,7 +41,8 @@ internal sealed class MagixSnapshotMigration(IPluginDataStorage storage, Func<Pl
 
         lock (MigrationGate)
         {
-            if (collection.Get(RecordId) is null)
+            if (CatalogPropertyProtection.CatalogPassword is not null &&
+                collection.Get(RecordId) is null)
             {
                 Migrate(collection);
             }
@@ -58,8 +60,7 @@ internal sealed class MagixSnapshotMigration(IPluginDataStorage storage, Func<Pl
             var plaintext = resolveProtector().Unprotect(encrypted, "SkyCD.Magix.ServiceCenter"u8.ToArray());
             try
             {
-                fields[SnapshotKey] = new ApplicationProtectedProperties(PluginId, () => storage, resolveProtector)
-                    .Prepare(SnapshotKey, Encoding.UTF8.GetString(plaintext));
+                fields[SnapshotKey] = CatalogPropertyProtection.Protect(SnapshotKey, Encoding.UTF8.GetString(plaintext));
             }
             finally
             {

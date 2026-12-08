@@ -28,10 +28,12 @@ internal static class MagixCatalogEntries
     public static async Task<IReadOnlyList<CatalogDocument>> BuildAsync(AccountFolderPlan plan, string? parentId,
         IAccountCatalogSession session, PluginManager plugins, ScanTraversalOptions traversal, CancellationToken token)
     {
-        var products = await session.GetCatalogProductsAsync(plan.AccountKey, token);
-        var connection = await CatalogPropertyProtection.RunForPropertiesAsync(session.SecretPropertiesNames,
-            () => session.ExportFolderConnectionAsync(plan.AccountKey, token));
-        return BuildWithConnection(plan, parentId, plugins, traversal, products, connection, session);
+        return await CatalogPropertyProtection.RunForAccountAsync(session, async () =>
+        {
+            var products = await session.GetCatalogProductsAsync(plan.AccountKey, token);
+            var connection = await session.ExportFolderConnectionAsync(plan.AccountKey, token);
+            return BuildWithConnection(plan, parentId, plugins, traversal, products, connection, session);
+        });
     }
 
     public static IReadOnlyList<CatalogDocument> BuildWithConnection(AccountFolderPlan plan, string? parentId,

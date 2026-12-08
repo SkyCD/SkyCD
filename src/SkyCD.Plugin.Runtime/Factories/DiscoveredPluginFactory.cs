@@ -34,8 +34,7 @@ public sealed class DiscoveredPluginFactory
 
     private static readonly ConstructorService[] ConstructorServices =
     [
-        new(typeof(IEncryptedPropertyService), (factory, id) =>
-            BindPluginService(factory.resolveEncryptedProperties, id.Id) ?? (() => EncryptedPropertyService.Instance)),
+        new(typeof(IEncryptedPropertyService), (_, _) => () => EncryptedPropertyService.Instance),
         new(typeof(IHostDialogService), (factory, _) => factory.resolveDialogService),
         new(typeof(IPluginTemporaryFileService), (_, _) => () => PluginTemporaryFileService.Instance),
         new(typeof(IPluginIconResolver), (factory, _) => factory.resolveIconResolver),
@@ -83,7 +82,6 @@ public sealed class DiscoveredPluginFactory
     private readonly INetworkAvailability networkAvailability;
     private readonly Func<string, IOAuthService>? resolveOAuthService;
     private readonly Func<string, IPluginDataStorage>? resolveDataStorage;
-    private readonly Func<string, IEncryptedPropertyService>? resolveEncryptedProperties;
     private readonly PluginTranslationResolver? resolveTranslations;
 
     private readonly ILoggerFactory loggerFactory;
@@ -100,14 +98,12 @@ public sealed class DiscoveredPluginFactory
         Func<IHttpClient>? resolveHttpClient = null,
         Func<string, IPluginDataStorage>? resolveDataStorage = null,
         PluginTranslationResolver? resolveTranslations = null,
-        ILoggerFactory? loggerFactory = null,
-        Func<string, IEncryptedPropertyService>? resolveEncryptedProperties = null)
+        ILoggerFactory? loggerFactory = null)
     {
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDialogService = resolveDialogService ?? (() => HeadlessDialogService);
         this.resolveOAuthService = resolveOAuthService;
         this.resolveDataStorage = resolveDataStorage;
-        this.resolveEncryptedProperties = resolveEncryptedProperties;
         this.resolveTranslations = resolveTranslations;
         this.loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
         this.networkAvailability = networkAvailability ?? PlatformNetworkAvailability.Instance;

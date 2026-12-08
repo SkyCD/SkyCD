@@ -624,6 +624,8 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         }
     }
 
+    public Func<Task<bool>>? PrepareCatalogSignInAsync { get; set; }
+
     /// <summary>Refreshes the inline account connectors (all discovered sessions).</summary>
     public async Task RefreshAvailableConnectorsAsync(CancellationToken cancellationToken = default)
     {
@@ -636,7 +638,11 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         foreach (var session in accountSessions)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var item = new AccountConnectorItemViewModel(session) { IsNetworkOnline = isAccountNetworkOnline };
+            var item = new AccountConnectorItemViewModel(session)
+            {
+                IsNetworkOnline = isAccountNetworkOnline,
+                PrepareCatalogSignInAsync = PrepareCatalogSignInAsync
+            };
             item.StatusChanged += OnConnectorStatusChanged;
             AvailableAccountConnectors.Add(item);
             await item.RefreshAsync(cancellationToken);
