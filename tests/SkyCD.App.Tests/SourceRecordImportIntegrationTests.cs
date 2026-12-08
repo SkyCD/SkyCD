@@ -531,6 +531,8 @@ public sealed class SourceRecordImportIntegrationTests : IDisposable
 
         public TestContext()
         {
+            // macOS may expose the temporary directory through a symlink such as /var.
+            MediaDirectory = ResolveWorkspacePath(new DirectoryInfo(workspace.Root));
             new CouchbaseServiceRegistrator().RegisterServices(container);
             Repositories = container.Resolve<RepositoryManager>();
             Catalog = (CatalogDocumentRepository)Repositories.For<CatalogDocument>();
@@ -541,10 +543,19 @@ public sealed class SourceRecordImportIntegrationTests : IDisposable
         public RepositoryManager Repositories { get; }
         public CatalogDocumentRepository Catalog { get; }
         public CaptureMetadataQueueRepository Queue { get; }
-        public string MediaDirectory => workspace.Root;
+        public string MediaDirectory { get; }
         public string CatalogPath => Path.Combine(MediaDirectory, "purchases.scd");
         public MainWindowViewModel CreateViewModel() => new(Repositories) { CurrentCatalogPath = CatalogPath };
         public SourceRecordImport Request(params SourceRecord[] records) => new(CatalogPath, "purchase-source", null, MediaDirectory, records);
+
+        private static string ResolveWorkspacePath(DirectoryInfo directory)
+        {
+            if (directory.ResolveLinkTarget(returnFinalTarget: true) is DirectoryInfo target)
+                return ResolveWorkspacePath(target);
+            return directory.Parent is { } parent
+                ? Path.Combine(ResolveWorkspacePath(parent), directory.Name)
+                : directory.FullName;
+        }
 
         public void Dispose()
         {
