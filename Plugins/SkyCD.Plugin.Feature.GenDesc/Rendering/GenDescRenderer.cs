@@ -10,7 +10,6 @@ using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.Plugin.Feature.GenDesc.Models;
 using SkyCD.Plugin.Feature.GenDesc.Parsing;
 using SkyCD.SDK.Capabilities.Media;
-using SkyCD.Plugin.Shared.MediaMetadata;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Rendering;
 
@@ -106,20 +105,20 @@ public sealed class GenDescRenderer
         var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var pair in context.Facts)
         {
-            facts.SetValue(pair.Key, pair.Value);
+            SetProperty(facts, pair.Key, pair.Value);
         }
 
         var baseName = Path.GetFileNameWithoutExtension(context.FileName);
         if (baseName.Length == 0) baseName = context.FileName;
-        facts.SetValue("Name", baseName);
-        facts.SetIfMissing("Title", baseName);
-        facts.SetValue("FileName", context.FileName);
-        facts.SetValue("Extension", context.Extension);
-        facts.SetValue("MimeType", context.MimeType);
+        SetProperty(facts, "Name", baseName);
+        if (!facts.ContainsKey("Title")) SetProperty(facts, "Title", baseName);
+        SetProperty(facts, "FileName", context.FileName);
+        SetProperty(facts, "Extension", context.Extension);
+        SetProperty(facts, "MimeType", context.MimeType);
 
         var category = GenDescCategory.Detect(context.Extension, context.MimeType, context.Facts);
-        facts.SetValue("Category", category.Key);
-        facts.SetValue("CategoryTitle", category.Title);
+        SetProperty(facts, "Category", category.Key);
+        SetProperty(facts, "CategoryTitle", category.Title);
 
         var languageKey = string.IsNullOrWhiteSpace(language)
             ? CultureInfo.CurrentUICulture.TwoLetterISOLanguageName
@@ -138,6 +137,14 @@ public sealed class GenDescRenderer
         }
 
         return new GenDescResult(text, template, category.Key, category.Title);
+    }
+
+    private static void SetProperty(Dictionary<string, string> properties, string key, string? value)
+    {
+        if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(value)) return;
+
+        var trimmed = value.Trim();
+        properties[key] = trimmed.Length > 4000 ? trimmed[..4000] : trimmed;
     }
 
     private static void EnsureHasText(string text, TemplateInfo template, DescriptionEntryFacts context)

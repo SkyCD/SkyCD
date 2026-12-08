@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
-using SkyCD.Plugin.Shared.MediaMetadata;
 
 namespace SkyCD.Plugin.Metadata.Wikipedia.Parsing;
 
@@ -11,6 +10,14 @@ namespace SkyCD.Plugin.Metadata.Wikipedia.Parsing;
 /// </summary>
 internal static class WikipediaPageParser
 {
+    private static void AddProperty(Dictionary<string, string> properties, string key, string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return;
+
+        var trimmed = value.Trim();
+        properties.TryAdd(key, trimmed.Length > 4000 ? trimmed[..4000] : trimmed);
+    }
+
     public static void Parse(string body, Dictionary<string, string> facts)
     {
         if (string.IsNullOrWhiteSpace(body)) return;
@@ -28,11 +35,11 @@ internal static class WikipediaPageParser
         if (root.TryGetProperty("extract", out var summaryExtract))
         {
             if (String(root, "type") == "disambiguation") return;
-            facts.SetIfMissing("Title", String(root, "title"));
-            facts.SetIfMissing("Genre", String(root, "description"));
-            facts.SetIfMissing("Plot", summaryExtract.ToString());
+            AddProperty(facts, "Title", String(root, "title"));
+            AddProperty(facts, "Genre", String(root, "description"));
+            AddProperty(facts, "Plot", summaryExtract.ToString());
             if (root.TryGetProperty("thumbnail", out var thumb) && thumb.ValueKind == JsonValueKind.Object)
-                facts.SetIfMissing("Image", String(thumb, "source"));
+                AddProperty(facts, "Image", String(thumb, "source"));
             return;
         }
 
@@ -50,11 +57,11 @@ internal static class WikipediaPageParser
 
         if (page.TryGetProperty("title", out var title) &&
             !title.ToString().StartsWith("No title", StringComparison.OrdinalIgnoreCase))
-            facts.SetIfMissing("Title", title.ToString());
+            AddProperty(facts, "Title", title.ToString());
         if (page.TryGetProperty("extract", out var extract))
-            facts.SetIfMissing("Plot", extract.ToString());
+            AddProperty(facts, "Plot", extract.ToString());
         if (page.TryGetProperty("thumbnail", out var thumbnail) && thumbnail.ValueKind == JsonValueKind.Object)
-            facts.SetIfMissing("Image", String(thumbnail, "source"));
+            AddProperty(facts, "Image", String(thumbnail, "source"));
     }
 
     private static string? String(JsonElement element, string property) =>

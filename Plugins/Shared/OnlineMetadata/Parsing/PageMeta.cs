@@ -6,7 +6,6 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
-using SkyCD.Plugin.Shared.MediaMetadata;
 
 namespace SkyCD.Plugin.OnlineMetadata.Parsing;
 
@@ -18,6 +17,14 @@ namespace SkyCD.Plugin.OnlineMetadata.Parsing;
 /// </summary>
 internal static class PageMeta
 {
+    internal static void AddProperty(Dictionary<string, string> properties, string key, string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return;
+
+        var trimmed = value.Trim();
+        properties.TryAdd(key, trimmed.Length > 4000 ? trimmed[..4000] : trimmed);
+    }
+
     private static readonly string[] PreferredTypes = ["movie", "tvseries", "tvseason", "tvepisode", "series", "book", "game"];
     private static readonly string[] SecondaryTypes = ["creativework", "article", "webpage"];
     private static readonly Regex YearPattern = new(@"(1[89]\d{2}|20\d{2}|21\d{2})", RegexOptions.Compiled);
@@ -44,8 +51,8 @@ internal static class PageMeta
 
         var ogTitle = Meta(doc, "og:title", "twitter:title");
         var ogDescription = Meta(doc, "og:description", "twitter:description", "description");
-        facts.SetIfMissing("Title", ogTitle ?? CleanTitle(doc.QuerySelector("title")?.TextContent));
-        facts.SetIfMissing("Plot", ogDescription);
+        AddProperty(facts, "Title", ogTitle ?? CleanTitle(doc.QuerySelector("title")?.TextContent));
+        AddProperty(facts, "Plot", ogDescription);
 
         // Facts keep their first value. Apply media-specific nodes before generic page nodes
         // so the latter only fill gaps. Equal-ranked nodes retain their document order.
@@ -106,29 +113,29 @@ internal static class PageMeta
     private static void ApplyJsonLd(JsonElement node, Dictionary<string, string> facts)
     {
         var name = GetString(node, "name");
-        if (name is not null) facts.SetIfMissing("Title", name);
-        facts.SetIfMissing("OriginalTitle", GetString(node, "alternateName"));
-        facts.SetIfMissing("Plot", GetString(node, "description"));
-        facts.SetIfMissing("Rating", AggregateRating(node));
+        if (name is not null) AddProperty(facts, "Title", name);
+        AddProperty(facts, "OriginalTitle", GetString(node, "alternateName"));
+        AddProperty(facts, "Plot", GetString(node, "description"));
+        AddProperty(facts, "Rating", AggregateRating(node));
 
         var genre = string.Join("|", GetStringArray(node, "genre"));
-        facts.SetIfMissing("Genre", genre.Length > 0 ? genre : null);
+        AddProperty(facts, "Genre", genre.Length > 0 ? genre : null);
 
         var year = YearFrom(GetString(node, "datePublished") ?? GetString(node, "startDate") ?? GetString(node, "uploadDate"));
-        facts.SetIfMissing("Year", year);
+        AddProperty(facts, "Year", year);
 
         var duration = GetString(node, "duration");
-        if (duration is not null) facts.SetIfMissing("Runtime", Iso8601Duration(duration));
+        if (duration is not null) AddProperty(facts, "Runtime", Iso8601Duration(duration));
 
         var director = Names(node, "director");
-        if (director.Length > 0) facts.SetIfMissing("Director", director);
+        if (director.Length > 0) AddProperty(facts, "Director", director);
         var actors = Names(node, "actor");
-        if (actors.Length > 0) facts.SetIfMissing("Cast", actors);
+        if (actors.Length > 0) AddProperty(facts, "Cast", actors);
         var studio = Names(node, "productionCompany");
-        if (studio.Length > 0) facts.SetIfMissing("Studio", studio);
+        if (studio.Length > 0) AddProperty(facts, "Studio", studio);
 
         if (node.TryGetProperty("numberOfEpisodes", out var episodes) && episodes.ValueKind == JsonValueKind.Number)
-            facts.SetIfMissing("Episodes", episodes.GetRawText());
+            AddProperty(facts, "Episodes", episodes.GetRawText());
     }
 
     private static int Rank(IReadOnlyList<string> types)

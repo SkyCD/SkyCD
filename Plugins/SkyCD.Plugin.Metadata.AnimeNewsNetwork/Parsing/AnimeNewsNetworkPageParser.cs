@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using SkyCD.Plugin.OnlineMetadata.Parsing;
 using System;
 using System.Linq;
-using SkyCD.Plugin.Shared.MediaMetadata;
 
 namespace SkyCD.Plugin.Metadata.AnimeNewsNetwork.Parsing;
 
@@ -16,12 +15,12 @@ internal static class AnimeNewsNetworkPageParser
         PageMeta.Apply(body, facts);
 
         var box = Infobox.Read(doc);
-        if (!facts.ContainsKey("Type")) facts.SetIfMissing("Type", Infobox.Find(box, "type", "format"));
-        if (!facts.ContainsKey("Episodes")) facts.SetIfMissing("Episodes", ReadInfoValue(doc, "#infotype-3"));
-        if (!facts.ContainsKey("Runtime")) facts.SetIfMissing("Runtime", ReadInfoValue(doc, "#infotype-4"));
-        if (!facts.ContainsKey("Studio")) facts.SetIfMissing("Studio", ReadCredit(doc, "company", "Animation Production", "Studio"));
-        if (!facts.ContainsKey("Director")) facts.SetIfMissing("Director", ReadCredit(doc, "staff", "Director", "Series Director"));
-        if (!facts.ContainsKey("Plot")) facts.SetIfMissing("Plot", Infobox.Find(box, "plotsummary", "description"));
+        if (!facts.ContainsKey("Type")) PageMeta.AddProperty(facts, "Type", Infobox.Find(box, "type", "format"));
+        if (!facts.ContainsKey("Episodes")) PageMeta.AddProperty(facts, "Episodes", ReadInfoValue(doc, "#infotype-3"));
+        if (!facts.ContainsKey("Runtime")) PageMeta.AddProperty(facts, "Runtime", ReadInfoValue(doc, "#infotype-4"));
+        if (!facts.ContainsKey("Studio")) PageMeta.AddProperty(facts, "Studio", ReadCredit(doc, "company", "Animation Production", "Studio"));
+        if (!facts.ContainsKey("Director")) PageMeta.AddProperty(facts, "Director", ReadCredit(doc, "staff", "Director", "Series Director"));
+        if (!facts.ContainsKey("Plot")) PageMeta.AddProperty(facts, "Plot", Infobox.Find(box, "plotsummary", "description"));
     }
 
     private static string? ReadInfoValue(AngleSharp.Dom.IDocument doc, string selector)
