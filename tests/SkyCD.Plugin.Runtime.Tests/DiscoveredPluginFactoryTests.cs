@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using SkyCD.SDK.Capabilities.Sources;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -226,6 +228,7 @@ public sealed class DiscoveredPluginFactoryTests
     [InlineData(typeof(DialogCapability), true)]
     [InlineData(typeof(IconCapability), true)]
     [InlineData(typeof(TranslationCapability), true)]
+    [InlineData(typeof(SourceRecordCapability), true)]
     [InlineData(typeof(UnsupportedCapability), false)]
     [InlineData(typeof(MultipleSupportedConstructors), false)]
     [InlineData(typeof(MultiplePublicConstructors), false)]
@@ -245,8 +248,48 @@ public sealed class DiscoveredPluginFactoryTests
         var candidates = PluginEntryScanner.FindEntryAssemblyPaths(AppContext.BaseDirectory, resolver);
         Assert.Contains(assembly.Location, candidates);
 
-        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(assembly);
+        var plugin = new DiscoveredPluginFactory(
+            resolveSourceRecordImporter: () => new StubSourceRecordImporter()).BuildFromAssembly(assembly);
         Assert.Equal(supported, plugin.Capabilities.Any(capability => capability.GetType() == capabilityType));
+    }
+
+    [Fact]
+    public void BuildFromAssembly_InjectsExactSourceRecordImporter()
+    {
+        var importer = new StubSourceRecordImporter();
+        var factory = new DiscoveredPluginFactory(resolveSourceRecordImporter: () => importer);
+
+        var plugin = factory.BuildFromAssembly(Assembly.GetExecutingAssembly());
+
+        Assert.Same(importer, Assert.Single(plugin.Capabilities.OfType<SourceRecordCapability>()).Importer);
+    }
+
+    [Fact]
+    public void BuildFromAssembly_DoesNotProvideFallbackImportService()
+    {
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
+
+        Assert.Empty(plugin.Capabilities.OfType<SourceRecordCapability>());
+    }
+
+    private sealed class StubSourceRecordImporter : ISourceRecordImporter
+    {
+        public string? CatalogPath => null;
+
+        public Task ImportAsync(SourceRecordImport request, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
+        public Task<IReadOnlyList<SourceFolderState>> ReadFoldersAsync(string catalogPath,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<SourceFolderState>>([]);
+
+        public Task SaveFolderAsync(string catalogPath, SourceFolderState folder,
+            CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
+    private sealed class SourceRecordCapability(ISourceRecordImporter importer) : IPluginCapability
+    {
+        public ISourceRecordImporter Importer { get; } = importer;
     }
 
     private sealed class NetworkOnlyCapability(INetworkAvailability network) : IPluginCapability

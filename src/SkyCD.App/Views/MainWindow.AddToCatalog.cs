@@ -218,6 +218,7 @@ public partial class MainWindow
             deferDriveEnumeration: true,
             initialDrives: initialDrives)
         {
+            CatalogPath = vm.CurrentCatalogPath,
             IsLoadingAccounts = accounts.Count > 0,
             IsLoadingLocations = true,
             DisconnectAccountFolder = vm.DisconnectInternetSourceAccount,
@@ -321,7 +322,9 @@ public partial class MainWindow
         var needsPassword = dialogVm.IsSourceInternet &&
             (dialogVm.InternetCredentials.NeedsCatalogPassword ||
                 !dialogVm.InternetCredentials.ManagesCredentials && !dialogVm.InternetCredentials.UseAnonymous) ||
-            dialogVm.SelectedAccount?.Session is IHasSecretProperties && dialogVm.IsSourceFromAccount;
+            dialogVm.SelectedAccount?.Session is IHasSecretProperties && dialogVm.IsSourceFromAccount ||
+            dialogVm.IsSourceCapture && dialogVm.SelectedCaptureProvider is IHasSecretProperties
+            { SecretPropertiesNames.Length: > 0 };
         if (needsPassword)
         {
             var passwordReady = false;
@@ -375,10 +378,11 @@ public partial class MainWindow
             try
             {
                 var source = await dialogVm.AddCaptureSourceAsync();
-                var captureParentId = dialogVm.SelectedCaptureProvider is SkyCD.UI.Capture.ICaptureCatalogPlacement
+                var captureParentId = (dialogVm.HasCaptureSetup ||
+                    dialogVm.SelectedCaptureProvider is SkyCD.UI.Capture.ICaptureCatalogPlacement)
                     && dialogVm.CanTargetSelectedFolder ? dialogVm.TargetParentId
                     : null;
-                if (vm.CurrentCatalogPath == catalogPath && !string.IsNullOrWhiteSpace(source.CatalogFolder))
+                if (!dialogVm.HasCaptureSetup && vm.CurrentCatalogPath == catalogPath && !string.IsNullOrWhiteSpace(source.CatalogFolder))
                 {
                     await vm.EnsureCaptureFolderAsync(source.CatalogFolder, captureParentId, source.SourceId);
                 }

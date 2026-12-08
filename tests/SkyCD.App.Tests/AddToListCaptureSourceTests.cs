@@ -1,4 +1,6 @@
 using System;
+using Avalonia.Controls;
+using SkyCD.SDK.Capabilities.Configuration;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -26,7 +28,7 @@ public class AddToListCaptureSourceTests
         public MediaDriveInfo? GetDrive(string drivePathOrName) => null;
     }
 
-    private sealed class FakeCaptureProvider(IReadOnlyList<SourceDevice>? devices = null, string providerId = "fake-capture")
+    private class FakeCaptureProvider(IReadOnlyList<SourceDevice>? devices = null, string providerId = "fake-capture")
         : ISourceFactoryPluginCapability
     {
         public SourceDraft? LastDraft { get; private set; }
@@ -77,6 +79,106 @@ public class AddToListCaptureSourceTests
             add { }
             remove { }
         }
+    }
+
+    private sealed class SetupProvider : FakeCaptureProvider, ISourceFactorySetupCapability
+    {
+        public int Disposals { get; private set; }
+        public bool Invalid { get; set; }
+        public SourceSetupContext? Context { get; private set; }
+        public TaskCompletionSource<PluginConfigurationPage>? Pending { get; set; }
+        public CancellationToken SetupToken { get; private set; }
+
+        public PluginConfigurationPage CreatePage() => new(() => new Control(), _ =>
+            Task.FromResult(new PluginConfigurationResult
+            {
+                Success = !Invalid,
+                Error = Invalid ? "Invalid test draft" : null,
+                Settings = new Dictionary<string, string?> { ["account_id"] = "account-1" }
+            }), () => Disposals++);
+
+        public Task<PluginConfigurationPage> CreateSetupPageAsync(SourceSetupContext context,
+            CancellationToken cancellationToken = default)
+        {
+            Context = context;
+            SetupToken = cancellationToken;
+            return Pending?.Task ?? Task.FromResult(CreatePage());
+        }
+    }
+
+    [Fact]
+    public async Task SetupProvider_SwitchAndCloseDisposePages()
+    {
+        var first = new SetupProvider();
+        var second = new SetupProvider();
+        using var vm = new AddToListDialogViewModel(new FakeDriveProvider(), captureProviders: [first, second]);
+        vm.SourceMode = AddToListSourceMode.CaptureSource;
+        await vm.LoadCaptureSetupAsync();
+        Assert.NotNull(vm.CaptureSetupContent);
+        vm.SelectedCaptureProvider = second;
+        await vm.LoadCaptureSetupAsync();
+        Assert.Equal(1, first.Disposals);
+        Assert.True(first.SetupToken.IsCancellationRequested);
+        vm.Dispose();
+        Assert.Equal(1, second.Disposals);
+        Assert.Null(vm.CaptureSetupContent);
+    }
+
+    [Fact]
+    public async Task SetupProvider_LateCreationIsDisposedAfterSwitch()
+    {
+        var provider = new SetupProvider { Pending = new TaskCompletionSource<PluginConfigurationPage>() };
+        var legacy = new FakeCaptureProvider();
+        using var vm = new AddToListDialogViewModel(new FakeDriveProvider(), captureProviders: [provider, legacy]);
+        vm.SourceMode = AddToListSourceMode.CaptureSource;
+        var loading = vm.LoadCaptureSetupAsync();
+        vm.SelectedCaptureProvider = legacy;
+        provider.Pending.SetResult(provider.CreatePage());
+        await loading;
+        Assert.Equal(1, provider.Disposals);
+        Assert.Null(vm.CaptureSetupContent);
+        Assert.True(vm.ShowLegacyCaptureFields);
+    }
+
+    [Fact]
+    public async Task SetupProvider_InvalidDraftStaysOpenAndDoesNotAddSource()
+    {
+        var provider = new SetupProvider { Invalid = true };
+        using var vm = CreateViewModel(provider);
+        vm.SourceMode = AddToListSourceMode.CaptureSource;
+        vm.CaptureLabel = "Purchases";
+        vm.CaptureDestination = Destination;
+        await vm.ConfirmCommand.ExecuteAsync(null);
+        Assert.False(vm.DialogAccepted);
+        Assert.Equal("Invalid test draft", vm.CaptureMessage);
+        await Assert.ThrowsAsync<OperationCanceledException>(() => vm.AddCaptureSourceAsync());
+        Assert.Null(provider.LastDraft);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Purchases")]
+    public async Task SetupProvider_AcceptedSettingsAndContextSurviveDialogClose(string label)
+    {
+        var provider = new SetupProvider();
+        using var vm = CreateViewModel(provider);
+        vm.CatalogPath = "/catalog.skycd";
+        vm.SetTargetParent("parent-1", "Purchases");
+        vm.SourceMode = AddToListSourceMode.CaptureSource;
+        vm.CaptureLabel = label;
+        vm.CaptureDestination = Destination;
+        await vm.ConfirmCommand.ExecuteAsync(null);
+        Assert.True(vm.DialogAccepted);
+        Assert.Equal(new SourceSetupContext("/catalog.skycd", "parent-1"), provider.Context);
+        Assert.False(vm.ShowLegacyCaptureFields);
+        Assert.False(vm.ShowCaptureFilePicker);
+        Assert.Null(await vm.CapturePreviewAsync());
+        vm.Dispose();
+        await vm.AddCaptureSourceAsync();
+        Assert.Equal("account-1", provider.LastDraft!.Settings["account_id"]);
+        Assert.Equal(provider.ProviderId, provider.LastDraft.Location);
+        Assert.Equal(label, provider.LastDraft.Label);
+        Assert.Equal(Destination, provider.LastDraft.DestinationFolder);
     }
 
     private static string Destination => Path.GetFullPath(Path.Combine(Path.GetTempPath(), "skycd-captures"));
@@ -261,6 +363,20 @@ public class AddToListCaptureSourceTests
         Assert.NotNull(provider.LastDraft);
         Assert.Equal("Front door", provider.LastDraft!.Label);
         Assert.Equal(Destination, provider.LastDraft.DestinationFolder);
+    }
+
+    [Fact]
+    public async Task LegacyProvider_ConfirmAndAddAfterClosePreserveLocation()
+    {
+        var provider = new FakeCaptureProvider();
+        using var vm = CreateUrlViewModel(provider);
+        await vm.ConfirmCommand.ExecuteAsync(null);
+        Assert.True(vm.DialogAccepted);
+        Assert.True(vm.ShowLegacyCaptureFields);
+        vm.Dispose();
+        await vm.AddCaptureSourceAsync();
+        Assert.Equal("http://example.com/stream.mjpg", provider.LastDraft!.Location);
+        Assert.Empty(provider.LastDraft.Settings);
     }
 
     [Fact]
