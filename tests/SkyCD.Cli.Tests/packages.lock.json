@@ -29,6 +29,16 @@
           "Microsoft.TestPlatform.TestHost": "18.11.0"
         }
       },
+      "SkyCD.Plugin.Feature.LicenseInventory": {
+        "type": "Direct",
+        "requested": "[0.1.0, 0.1.0]",
+        "resolved": "0.1.0",
+        "contentHash": "q3SQM/l2pEmlisQnCPJ4xTSXCXf+7PHsI4KUisOMbcK8GDy3gf6bUwYkwRUwm55SXPmrmqzL9yUvFhUzZ9AbGg==",
+        "dependencies": {
+          "CommandDotNet": "8.1.1",
+          "SkyCD.SDK": "[3.0.0-alpha.43]"
+        }
+      },
       "SkyCD.Plugin.FileFormat.CompressedTextSkyCD": {
         "type": "Direct",
         "requested": "[3.0.0, 3.0.0]",
@@ -1105,13 +1115,6 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.43, 3.0.0-alpha.43]"
-        }
-      },
-      "skycd.plugin.feature.licenseinventory": {
-        "type": "Project",
-        "dependencies": {
-          "CommandDotNet": "[8.1.1, )",
           "SkyCD.SDK": "[3.0.0-alpha.43, 3.0.0-alpha.43]"
         }
       },

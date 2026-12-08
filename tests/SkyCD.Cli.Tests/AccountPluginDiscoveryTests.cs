@@ -5,15 +5,15 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommandDotNet;
 using CommandDotNet.Builders;
-using SkyCD.SDK.Capabilities.Accounts;
+using SkyCD.Plugin.Feature.LicenseInventory;
+using SkyCD.Plugin.Feature.LicenseInventory.Models;
 using SkyCD.Plugin.Runtime.Factories;
+using SkyCD.SDK.Capabilities.Accounts;
 using SkyCD.TestSupport;
 using Xunit;
-using SkyCD.Plugin.Feature.LicenseInventory.Models;
 
-namespace SkyCD.Plugin.Feature.LicenseInventory.Tests;
+namespace SkyCD.Cli.Tests;
 
-[Collection("Console capture")]
 public sealed class AccountPluginDiscoveryTests
 {
     [Fact]
@@ -27,11 +27,11 @@ public sealed class AccountPluginDiscoveryTests
         };
         using var workspace = new TestWorkspace();
         var directory = workspace.Root;
-        var previousOut = Console.Out;
+        var previousOut = System.Console.Out;
         using var output = new StringWriter();
         try
         {
-            Console.SetOut(output);
+            System.Console.SetOut(output);
             var import = Path.Combine(directory, "import.json");
             await File.WriteAllTextAsync(import, """[{"product":"Independent Tool"}]""");
             var store = Path.Combine(directory, "accounts.json");
@@ -44,7 +44,7 @@ public sealed class AccountPluginDiscoveryTests
         }
         finally
         {
-            Console.SetOut(previousOut);
+            System.Console.SetOut(previousOut);
         }
     }
 
@@ -61,18 +61,18 @@ public sealed class AccountPluginDiscoveryTests
         {
             Providers = duplicate ? [new ThirdPartyAccountProvider(), new ThirdPartyAccountProvider()] : []
         };
-        var previousError = Console.Error;
+        var previousError = System.Console.Error;
         using var error = new StringWriter();
         try
         {
-            Console.SetError(error);
+            System.Console.SetError(error);
             Assert.Equal(2, await command.Execute("thirdparty", storePath: path));
             Assert.Equal("existing data", await File.ReadAllTextAsync(path));
             Assert.Contains(duplicate ? "Multiple" : "not installed", error.ToString(), StringComparison.Ordinal);
         }
         finally
         {
-            Console.SetError(previousError);
+            System.Console.SetError(previousError);
         }
     }
 }

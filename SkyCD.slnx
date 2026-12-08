@@ -1,6 +1,5 @@
 <Solution>
     <Folder Name="/Plugins/">
-        <Project Path="Plugins/SkyCD.Plugin.Feature.LicenseInventory/SkyCD.Plugin.Feature.LicenseInventory.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Feature.GenDesc/SkyCD.Plugin.Feature.GenDesc.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Feature.Loans/SkyCD.Plugin.Feature.Loans.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Metadata.AniDb/SkyCD.Plugin.Metadata.AniDb.csproj"/>
@@ -29,7 +28,6 @@
         <Project Path="tests/SkyCD.Couchbase.Tests/SkyCD.Couchbase.Tests.csproj"/>
         <Project Path="tests/SkyCD.Formatting.Tests/SkyCD.Formatting.Tests.csproj"/>
         <Project Path="tests/SkyCD.Logging.Tests/SkyCD.Logging.Tests.csproj"/>
-        <Project Path="tests/SkyCD.Plugin.Feature.LicenseInventory.Tests/SkyCD.Plugin.Feature.LicenseInventory.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Feature.GenDesc.Tests/SkyCD.Plugin.Feature.GenDesc.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Feature.Loans.Tests/SkyCD.Plugin.Feature.Loans.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.FileFormat.LegacySkyCD.Tests/SkyCD.Plugin.FileFormat.LegacySkyCD.Tests.csproj"/>

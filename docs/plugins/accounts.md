@@ -1,7 +1,7 @@
 # Ownership and account CLI commands
 
-The `SkyCD.Plugin.Feature.LicenseInventory` plugin exposes ownership and account features through
-the existing SkyCD CLI. Commands are plugin-defined (`ICliPluginCapability`) and
+The [Software License Inventory plugin](https://github.com/SkyCD/SkyCD.Plugin.Feature.LicenseInventory)
+adds software license and subscription inventory commands to the SkyCD CLI. Commands are plugin-defined (`ICliPluginCapability`) and
 discovered like any other plugin capability; no changes to the host command tree
 were needed. Global `--json` output is honoured through the `ISupportsJsonOutput`
 contract: the host sets it before dispatch, and the command emits JSON instead
@@ -11,10 +11,9 @@ of human-readable text.
 
 `SkyCD.Plugin.Feature.LicenseInventory` supplies the shared CLI and store. Providers are separate
 assemblies that implement `IAccountSyncProvider`; no provider ships in the core repository.
-Enabled account sessions appear in
-**Add to list → From Internet** alongside the built-in protocols. Install the shared plugin
-and the desired provider assemblies in the configured plugin directory. Disabled or
-unavailable plugins do not participate in sync.
+Install Software License Inventory and the desired providers from the Marketplace. Enable provider
+plugins to use them with `sync`. Enabled account sessions appear in **Add to list → From Internet**
+alongside the built-in protocols.
 
 For a manual upgrade, replace the old core assembly with `SkyCD.Plugin.Feature.LicenseInventory.dll`
 and use the current Internet Source assemblies for any separate providers.
