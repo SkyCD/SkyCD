@@ -6,7 +6,6 @@ using System.Linq;
 using System.Text.Json;
 using Couchbase.Lite;
 using SkyCD.Documents;
-using SkyCD.FileFormats;
 using SkyCD.SDK.Capabilities.FileFormats;
 
 namespace SkyCD.Presentation.Catalog;
