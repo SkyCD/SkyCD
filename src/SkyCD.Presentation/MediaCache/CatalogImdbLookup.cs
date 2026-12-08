@@ -21,7 +21,7 @@ internal static class CatalogImdbLookup
 
         return id is null ? null : new OnlineMetadataRequest(title, null, language)
         {
-            SourceIdentifiers = new Dictionary<string, string> { ["imdb"] = id }
+            Properties = new Dictionary<string, string> { ["ImdbId"] = id }
         };
     }
 

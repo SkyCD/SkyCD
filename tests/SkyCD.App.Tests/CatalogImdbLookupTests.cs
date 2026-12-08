@@ -19,7 +19,7 @@ public sealed class CatalogImdbLookupTests
         var request = CatalogImdbLookup.CreateRequest(entry, "The Matrix", "en", isVideo: true);
 
         Assert.NotNull(request);
-        Assert.Equal(id, request.SourceIdentifiers!["imdb"]);
+        Assert.Equal(id, request.Properties!["ImdbId"]);
         Assert.Equal("The Matrix", request.Query);
         Assert.Null(request.Url);
     }

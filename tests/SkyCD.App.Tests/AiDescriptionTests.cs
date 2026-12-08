@@ -716,7 +716,7 @@ public sealed class AiDescriptionTests : IDisposable
         await service.GenerateAsync("entry", regenerate: false, CancellationToken.None);
 
         Assert.Equal([identity.SourceId, "imdb"], order);
-        Assert.Equal("665202", imdb.Request!.SourceIdentifiers!["imdb"]);
+        Assert.Equal("665202", imdb.Request!.Properties!["ImdbId"]);
         Assert.Null(imdb.Request.Url);
         Assert.Equal("Office Olympics", Fields(store, "entry")["Title"]);
     }

@@ -82,7 +82,7 @@ public class ImdbMetadataPluginTests
         var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read("imdb-title.html"));
         var request = new OnlineMetadataRequest("The Matrix", null, "en")
         {
-            SourceIdentifiers = new Dictionary<string, string> { ["imdb"] = id }
+            Properties = new Dictionary<string, string> { ["ImdbId"] = id }
         };
 
         var result = await new ImdbMetadataPlugin(http).FetchAsync(request, CancellationToken.None);
@@ -101,7 +101,7 @@ public class ImdbMetadataPluginTests
     {
         var request = new OnlineMetadataRequest("The Matrix", null, "en")
         {
-            SourceIdentifiers = id is null ? null : new Dictionary<string, string> { ["imdb"] = id }
+            Properties = id is null ? null : new Dictionary<string, string> { ["ImdbId"] = id }
         };
 
         Assert.Equal("https://www.imdb.com/find/?q=The%20Matrix&s=tt", Plugin().ResolveUrl(request));

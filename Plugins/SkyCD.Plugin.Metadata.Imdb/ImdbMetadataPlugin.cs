@@ -35,7 +35,7 @@ public sealed class ImdbMetadataPlugin : IOnlineMetadataSourceCapability
     internal string? ResolveUrl(OnlineMetadataRequest request)
     {
         if (TitleLookup.IsDetailUrl(request.Url, Hosts, GetDetailUrl)) return request.Url;
-        if (request.SourceIdentifiers?.TryGetValue(SourceIdValue, out var storedId) == true &&
+        if (request.Properties?.TryGetValue("ImdbId", out var storedId) == true &&
             ResolveStoredId(storedId) is { } id)
             return $"https://www.imdb.com/title/tt{id}/";
         if (!string.IsNullOrWhiteSpace(request.Query))
