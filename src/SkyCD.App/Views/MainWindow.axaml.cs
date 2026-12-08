@@ -151,7 +151,9 @@ public partial class MainWindow : Window
     private void OnInternetSourceRefreshRequested(string id) =>
         _ = RunUiActionAsync(async () =>
         {
-            if (DataContext is MainWindowViewModel vm && await UnlockCatalogAsync(vm))
+            if (DataContext is MainWindowViewModel vm && await UnlockCatalogAsync(vm) &&
+                (!InternetSourceRefreshService.NeedsCatalogPassword(vm.GetInternetSource(id)) ||
+                    await EnsureActiveCatalogPasswordAsync()) && ReferenceEquals(DataContext, vm))
             {
                 await internetSourceRefreshService.RefreshAsync(id);
             }

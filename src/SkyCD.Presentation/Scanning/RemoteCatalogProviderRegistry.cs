@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Capabilities.Accounts;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Presentation.Scanning;
@@ -11,6 +12,8 @@ public sealed class RemoteCatalogProviderRegistry
     private readonly Dictionary<string, IRemoteCatalogConnector> providers = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly Dictionary<string, IRemoteConnectionUiCapability> uiProviders = new(StringComparer.OrdinalIgnoreCase);
+
+    private readonly HashSet<string> accountSchemes = new(StringComparer.OrdinalIgnoreCase);
 
     private static volatile RemoteCatalogProviderRegistry current = new([]);
 
@@ -28,8 +31,11 @@ public sealed class RemoteCatalogProviderRegistry
         var providers = enabledProviders.ToArray();
         var connectors = providers.SelectMany(provider => provider.Connectors)
             .DistinctBy(connector => connector.Scheme, StringComparer.OrdinalIgnoreCase);
-        return new RemoteCatalogProviderRegistry(
+        var registry = new RemoteCatalogProviderRegistry(
             connectors, enabledUiProviders ?? providers.OfType<IRemoteConnectionUiCapability>());
+        registry.accountSchemes.UnionWith(providers.Where(provider => provider is IAccountSession)
+            .SelectMany(provider => provider.Connectors).Select(connector => connector.Scheme));
+        return registry;
     }
 
     public RemoteCatalogProviderRegistry(
@@ -56,6 +62,8 @@ public sealed class RemoteCatalogProviderRegistry
     public IRemoteConnectionUiCapability? FindUi(string scheme) => uiProviders.GetValueOrDefault(scheme);
 
     public IReadOnlyCollection<string> Schemes => providers.Keys;
+
+    internal IReadOnlyCollection<string> ManualSchemes => providers.Keys.Where(scheme => !accountSchemes.Contains(scheme)).ToArray();
 
     public IRemoteCatalogConnector? Find(string scheme) => providers.GetValueOrDefault(scheme);
 

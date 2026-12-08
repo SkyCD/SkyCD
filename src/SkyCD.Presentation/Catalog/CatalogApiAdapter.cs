@@ -57,7 +57,7 @@ public sealed class CatalogApiAdapter(OpenCatalogState state) : ICatalogApi
             document.ParentId,
             MapKind(document.Type),
             document.Size,
-            document.Properties.Where(property => !InternetSourceRefreshSettings.IsEncryptedConnectionKey(property.Key))
+            document.Properties.Where(property => !InternetSourceRefreshSettings.IsCredentialStorageProperty(property.Key))
                 .ToDictionary(
                 static property => property.Key,
                 static property =>
