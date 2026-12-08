@@ -3,7 +3,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
+namespace SkyCD.Plugin.FileFormat.NativeSkyCD.Parsing;
 
 /// <summary>Replays the bytes read while determining the encoding of a nonseekable ASCD stream.</summary>
 internal sealed class AscdTextPrefixStream(Stream source, ReadOnlyMemory<byte> prefix) : Stream

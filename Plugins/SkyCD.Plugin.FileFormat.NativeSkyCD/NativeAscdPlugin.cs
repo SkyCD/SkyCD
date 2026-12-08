@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -11,12 +10,12 @@ using System.Threading.Tasks;
 using SkyCD.FileFormats;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Localization;
-using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
-using SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
+using SkyCD.Plugin.FileFormat.NativeSkyCD.Models;
+using SkyCD.Plugin.FileFormat.NativeSkyCD.Parsing;
 
-namespace SkyCD.Plugin.FileFormat.LegacySkyCD;
+namespace SkyCD.Plugin.FileFormat.NativeSkyCD;
 
-public sealed class LegacyAscdPlugin(ITranslationProvider localization) :
+public sealed class NativeAscdPlugin(ITranslationProvider localization) :
     IFileFormatPluginCapability, IDataLossAwareFileFormatCapability
 {
     private const string StatusNameKey = "skycd.status_name";
@@ -82,7 +81,7 @@ public sealed class LegacyAscdPlugin(ITranslationProvider localization) :
                 }
             }
 
-            if (header is null || !TryParseHeaderVersion(header, out var version))
+            if (header is null || GetRecordParser(header) is not { } parser)
             {
                 return new FileFormatReadResult
                 {
@@ -119,11 +118,11 @@ public sealed class LegacyAscdPlugin(ITranslationProvider localization) :
                     continue;
                 }
 
-                Dictionary<string, object?> document;
-                bool parsedDocument;
+                Dictionary<string, object?>? document;
+                string? error;
                 try
                 {
-                    parsedDocument = TryParseDocumentRecord(trimmedLine, out document);
+                    (document, error) = parser.Read(trimmedLine);
                 }
                 catch (Exception exception) when (exception is DuplicateLegacyAscdPropertyException or
                     UnsupportedHistoricalAscdPropertyException or InvalidOperationException)
@@ -135,43 +134,26 @@ public sealed class LegacyAscdPlugin(ITranslationProvider localization) :
                     };
                 }
 
-                if (parsedDocument)
-                {
-                    if (document.Remove(StatusNameKey, out var statusName))
-                    {
-                        document["status"] = statusName;
-                    }
-
-                    documents.Add(document);
-                    processed++;
-                    request.Progress?.Report(Math.Min(99, processed % 100));
-                    continue;
-                }
-
-                if (trimmedLine.StartsWith('{'))
+                if (error is not null)
                 {
                     return new FileFormatReadResult
                     {
                         Success = false,
-                        Error = FormatLineError(lineNumber, localization.Get("message.ascd_reader.invalid_json"))
+                        Error = FormatLineError(lineNumber, error)
                     };
                 }
 
-                if (!LooksLikeLegacyRecord(trimmedLine))
+                if (document is null)
                 {
                     continue;
                 }
 
-                if (!TryParseLegacyRecord(trimmedLine, out var entry, out var legacyError))
+                if (document.Remove(StatusNameKey, out var statusName))
                 {
-                    return new FileFormatReadResult
-                    {
-                        Success = false,
-                        Error = FormatLineError(lineNumber, legacyError!)
-                    };
+                    document["status"] = statusName;
                 }
 
-                documents.Add(ToDocument(entry));
+                documents.Add(document);
                 processed++;
                 request.Progress?.Report(Math.Min(99, processed % 100));
             }
@@ -213,12 +195,13 @@ public sealed class LegacyAscdPlugin(ITranslationProvider localization) :
         try
         {
             var (rows, metadata) = UnwrapPayload(request.Payload);
-            var entries = ResolveEntries(rows, out var versionHint);
+            var entries = ResolveEntries(rows);
+            var properties = entries.Select(entry => AscdJsonProperties.FromPayload(entry.Properties)).ToArray();
             using var compressed = new DeflateStream(request.Target, CompressionMode.Compress, leaveOpen: true);
             using var writer = new StreamWriter(compressed, Encoding.UTF8, leaveOpen: true);
 
-            var version = string.IsNullOrWhiteSpace(versionHint) ? "1.0" : versionHint.Trim();
-            await writer.WriteLineAsync($"{FormatHeaderPrefix} {version}".AsMemory(), cancellationToken);
+            var header = $"{FormatHeaderPrefix} {AscdV2RecordParser.Version}";
+            await writer.WriteLineAsync(header.AsMemory(), cancellationToken);
 
             if (metadata.Count > 0)
             {
@@ -230,7 +213,7 @@ public sealed class LegacyAscdPlugin(ITranslationProvider localization) :
 
             for (var index = 0; index < entries.Count; index++)
             {
-                var line = BuildDocumentRecordLine(entries[index]);
+                var line = BuildDocumentRecordLine(entries[index], properties[index]);
                 await writer.WriteLineAsync(line.AsMemory(), cancellationToken);
 
                 request.Progress?.Report((int)((index + 1d) / Math.Max(1, entries.Count) * 100d));
@@ -285,281 +268,34 @@ public sealed class LegacyAscdPlugin(ITranslationProvider localization) :
         return (payload, []);
     }
 
-    private static bool TryParseHeaderVersion(string headerLine, out string version)
+    private AscdRecordParser? GetRecordParser(string headerLine)
     {
         var trimmed = headerLine.Trim();
-        if (!trimmed.StartsWith(FormatHeaderPrefix, StringComparison.OrdinalIgnoreCase))
+        if (trimmed.Equals(FormatHeaderPrefix, StringComparison.OrdinalIgnoreCase))
         {
-            version = string.Empty;
-            return false;
+            return new AscdV1RecordParser(localization);
         }
 
-        version = trimmed.Length == FormatHeaderPrefix.Length
-            ? "1.0"
-            : trimmed[FormatHeaderPrefix.Length..].Trim();
-        if (string.IsNullOrWhiteSpace(version))
+        if (trimmed.Length <= FormatHeaderPrefix.Length ||
+            !trimmed.StartsWith(FormatHeaderPrefix, StringComparison.OrdinalIgnoreCase) ||
+            !char.IsWhiteSpace(trimmed[FormatHeaderPrefix.Length]))
         {
-            version = "1.0";
+            return null;
         }
 
-        return true;
-    }
-
-    private bool TryParseLegacyRecord(string line, out LegacyAscdEntry entry, out string error)
-    {
-        if (!LooksLikeLegacyRecord(line))
+        return trimmed[FormatHeaderPrefix.Length..].Trim() switch
         {
-            entry = null!;
-            error = localization.Get("message.ascd_reader.unsupported_record");
-            return false;
-        }
-
-        // Trim trailing semicolons and whitespaces for legacy parser tolerance
-        line = line.TrimEnd(' ', '\t', '\r', '\n', ';');
-        var valuesTokenIndex = line.IndexOf("VALUES", StringComparison.OrdinalIgnoreCase);
-        if (valuesTokenIndex < 0)
-        {
-            entry = null!;
-            error = localization.Get("message.ascd_reader.missing_values");
-            return false;
-        }
-
-        var openParen = line.IndexOf('(', valuesTokenIndex);
-        // the drop table might have parenthesis? Usually not. Let's find the closing parenthesis of the VALUES clause.
-
-        var closeParen = -1;
-        var inQuotes = false;
-        for (var i = openParen + 1; i < line.Length; i++)
-        {
-            if (line[i] == '\'')
-            {
-                // Doubled quotes toggle twice. Backslashes are literal.
-                inQuotes = !inQuotes;
-            }
-
-            if (!inQuotes && line[i] == ')')
-            {
-                closeParen = i;
-                break;
-            }
-        }
-
-        if (closeParen <= openParen)
-        {
-            entry = null!;
-            error = localization.Get("message.ascd_reader.multiple_values_statements");
-            return false;
-        }
-
-        if (!TryParseQuotedFields(line, openParen + 1, closeParen - 1, out var values, out error))
-        {
-            entry = null!;
-            return false;
-        }
-
-        if (values.Count != 7)
-        {
-            entry = null!;
-            error = localization.Format("message.ascd_reader.wrong_value_count", values.Count);
-            return false;
-        }
-
-        var appId = values[6];
-        if (appId == "<?Application_ID?>")
-        {
-            appId = Guid.Empty.ToString();
-        }
-
-        entry = new LegacyAscdEntry
-        {
-            Id = values[0],
-            Name = values[1],
-            ParentId = values[2],
-            Type = values[3],
-            PropertiesXml = values[4],
-            SizeBytes = TryParseSize(values[5]),
-            ApplicationId = appId
+            AscdV1RecordParser.Version => new AscdV1RecordParser(localization),
+            AscdV2RecordParser.Version => new AscdV2RecordParser(localization),
+            _ => null
         };
-        error = string.Empty;
-        return true;
     }
 
-    private bool TryParseQuotedFields(string text, int startIndex, int endIndex, out List<string> values,
-        out string error)
+    private static string BuildDocumentRecordLine(LegacyAscdEntry entry,
+        Dictionary<string, JsonElement> properties)
     {
-        values = [];
-        var index = startIndex;
-
-        while (index <= endIndex)
-        {
-            while (index <= endIndex && char.IsWhiteSpace(text[index]))
-            {
-                index++;
-            }
-
-            if (index > endIndex || text[index] != '\'')
-            {
-                error = localization.Get("message.ascd_reader.expected_quoted_value");
-                return false;
-            }
-
-            index++;
-            var builder = new StringBuilder();
-            var closed = false;
-            while (index <= endIndex)
-            {
-                var ch = text[index];
-                if (ch == '\'')
-                {
-                    if (index + 1 <= endIndex && text[index + 1] == '\'')
-                    {
-                        builder.Append('\'');
-                        index += 2;
-                        continue;
-                    }
-
-                    closed = true;
-                    index++;
-                    break;
-                }
-
-                builder.Append(ch);
-                index++;
-            }
-
-            if (!closed)
-            {
-                error = localization.Get("message.ascd_reader.unterminated_quoted_value");
-                return false;
-            }
-
-            values.Add(builder.ToString());
-
-            while (index <= endIndex && char.IsWhiteSpace(text[index]))
-            {
-                index++;
-            }
-
-            if (index <= endIndex)
-            {
-                if (text[index] != ',')
-                {
-                    error = localization.Get("message.ascd_reader.expected_comma");
-                    return false;
-                }
-
-                index++;
-            }
-        }
-
-        error = string.Empty;
-        return true;
-    }
-
-    private static long TryParseSize(string raw) =>
-        long.TryParse(raw, out var parsed) ? parsed : 0L;
-
-    private static Dictionary<string, object?> ToDocument(LegacyAscdEntry entry)
-    {
-        var normalizedType = NormalizeLegacyType(entry.Type);
-        var parentId = entry.ParentId is "-1" or "" ? null : entry.ParentId;
-
-        var row = new Dictionary<string, object?>(KeyComparer)
-        {
-            ["id"] = entry.Id,
-            ["name"] = entry.Name,
-            ["parentId"] = parentId,
-            ["type"] = normalizedType,
-            ["size"] = entry.SizeBytes,
-            ["childrenCount"] = entry.ChildrenCount,
-            ["properties"] = entry.PropertiesXml,
-            ["contentsState"] = entry.ContentsState,
-            // Compatibility
-            ["legacyType"] = entry.Type,
-            ["applicationId"] = string.IsNullOrWhiteSpace(entry.ApplicationId) ? Guid.Empty.ToString() : entry.ApplicationId
-        };
-        if (entry.FullPath is not null)
-        {
-            row["fullPath"] = entry.FullPath;
-        }
-
-        if (entry.Kind is not null)
-        {
-            row["kind"] = entry.Kind;
-        }
-
-        if (entry.Status is not null)
-        {
-            row["status"] = entry.Status;
-        }
-
-        if (entry.Icon is not null)
-        {
-            row["icon"] = entry.Icon;
-        }
-
-        return row;
-    }
-
-    private static bool TryParseDocumentRecord(string line, out Dictionary<string, object?> document)
-    {
-        if (string.IsNullOrWhiteSpace(line))
-        {
-            document = null!;
-            return false;
-        }
-
-        try
-        {
-            using var parsed = JsonDocument.Parse(line);
-            if (parsed.RootElement.ValueKind != JsonValueKind.Object)
-            {
-                document = default!;
-                return false;
-            }
-
-            document = new Dictionary<string, object?>(KeyComparer);
-            var sawProperties = false;
-            var sawHistoricalObject = false;
-            foreach (var property in parsed.RootElement.EnumerateObject())
-            {
-                if (KeyComparer.Equals(property.Name, "properties"))
-                {
-                    var isHistoricalObject = property.Value.ValueKind == JsonValueKind.Object;
-                    if (sawProperties && (sawHistoricalObject || isHistoricalObject))
-                    {
-                        throw new DuplicateLegacyAscdPropertyException("properties");
-                    }
-
-                    sawProperties = true;
-                    sawHistoricalObject = isHistoricalObject;
-                    if (isHistoricalObject)
-                    {
-                        document[property.Name] = LegacyAscdPropertyValueCodec.WriteHistoricalProperties(property.Value);
-                        continue;
-                    }
-                }
-
-                document[property.Name] = property.Value.ValueKind switch
-                {
-                    JsonValueKind.Null => null,
-                    JsonValueKind.Number when property.Value.TryGetInt64(out var number) => number,
-                    _ => property.Value.ToString()
-                };
-            }
-
-            return true;
-        }
-        catch (JsonException)
-        {
-            document = null!;
-            return false;
-        }
-    }
-
-    private static string BuildDocumentRecordLine(LegacyAscdEntry entry)
-    {
-        var document = ToDocument(entry);
+        var document = entry.ToDocument();
+        document["properties"] = properties;
         if (document.Remove("status", out var statusName) && statusName is string name && !string.IsNullOrWhiteSpace(name))
         {
             document[StatusNameKey] = name;
@@ -568,25 +304,10 @@ public sealed class LegacyAscdPlugin(ITranslationProvider localization) :
         return JsonSerializer.Serialize(document);
     }
 
-    private static bool LooksLikeLegacyRecord(string line)
+    private static List<LegacyAscdEntry> ResolveEntries(object? payload)
     {
-        var valuesTokenIndex = line.IndexOf("VALUES", StringComparison.OrdinalIgnoreCase);
-        if (valuesTokenIndex < 0)
-        {
-            return false;
-        }
-
-        var openParen = line.IndexOf('(', valuesTokenIndex);
-        return openParen >= 0;
-    }
-
-    private static List<LegacyAscdEntry> ResolveEntries(object? payload, out string? headerVersion)
-    {
-        headerVersion = "1.0";
-
         if (payload is LegacyAscdCatalog catalog)
         {
-            headerVersion = catalog.HeaderVersion;
             return catalog.Entries;
         }
 
@@ -614,9 +335,9 @@ public sealed class LegacyAscdPlugin(ITranslationProvider localization) :
         var fullPath = row.GetValueOrDefault("fullPath")?.ToString();
         var defaultId = string.IsNullOrEmpty(name) && !string.IsNullOrWhiteSpace(fullPath)
             ? string.Empty : Guid.NewGuid().ToString();
-        var propertiesXml = SerializeProperties(row.GetValueOrDefault("properties"), GetString(row, "propertiesXml"));
+        var properties = row.GetValueOrDefault("properties") ?? GetString(row, "propertiesXml");
         var preserveWrapper = !string.IsNullOrWhiteSpace(fullPath) ||
-            LegacyAscdPropertyValueCodec.IsHistoricalPropertiesMarkup(propertiesXml);
+            properties is string xml && LegacyAscdPropertyValueCodec.IsHistoricalPropertiesMarkup(xml);
         return new LegacyAscdEntry
         {
             Id = GetString(row, "id", defaultValue: GetString(row, "nodeId", defaultValue: defaultId)),
@@ -627,29 +348,12 @@ public sealed class LegacyAscdPlugin(ITranslationProvider localization) :
             Icon = preserveWrapper ? row.GetValueOrDefault("icon")?.ToString() : null,
             ParentId = GetString(row, "parentId", defaultValue: "-1"),
             Type = GetString(row, "legacyType", defaultValue: DenormalizeLegacyType(normalizedType)),
-            PropertiesXml = propertiesXml,
+            Properties = properties,
             SizeBytes = GetLong(row, "size", "sizeBytes"),
             ChildrenCount = GetLong(row, "childrenCount"),
             ContentsState = GetString(row, "contentsState"),
             ApplicationId = GetString(row, "applicationId", defaultValue: Guid.Empty.ToString())
         };
-    }
-
-    private static string SerializeProperties(object? raw, string fallback)
-    {
-        switch (raw)
-        {
-            case string text:
-                return text;
-            case JsonElement { ValueKind: JsonValueKind.String } jsonText:
-                return jsonText.GetString() ?? fallback;
-            case JsonElement { ValueKind: JsonValueKind.Object } element:
-                return LegacyAscdPropertyValueCodec.WriteHistoricalProperties(element, validateDesktopNames: true);
-            case IDictionary dictionary:
-                return LegacyAscdPropertyValueCodec.WriteProperties(dictionary);
-        }
-
-        return fallback;
     }
 
     private static LegacyAscdEntry FromJsonDocument(JsonElement element)
@@ -660,11 +364,9 @@ public sealed class LegacyAscdPlugin(ITranslationProvider localization) :
         var fullPath = ReadJsonString(element, "fullPath");
         var defaultId = string.IsNullOrEmpty(name) && !string.IsNullOrWhiteSpace(fullPath)
             ? string.Empty : Guid.NewGuid().ToString();
-        var propertiesXml = SerializeProperties(
-            ReadJsonProperties(element),
-            ReadJsonString(element, "propertiesXml") ?? string.Empty);
+        var properties = (object?)ReadJsonProperties(element) ?? ReadJsonString(element, "propertiesXml");
         var preserveWrapper = !string.IsNullOrWhiteSpace(fullPath) ||
-            LegacyAscdPropertyValueCodec.IsHistoricalPropertiesMarkup(propertiesXml);
+            properties is string xml && LegacyAscdPropertyValueCodec.IsHistoricalPropertiesMarkup(xml);
         return new LegacyAscdEntry
         {
             Id = ReadJsonString(element, "id") ?? defaultId,
@@ -675,7 +377,7 @@ public sealed class LegacyAscdPlugin(ITranslationProvider localization) :
             Icon = preserveWrapper ? ReadJsonString(element, "icon") : null,
             ParentId = ReadJsonString(element, "parentId") ?? "-1",
             Type = ReadJsonString(element, "legacyType") ?? DenormalizeLegacyType(normalizedType),
-            PropertiesXml = propertiesXml,
+            Properties = properties,
             SizeBytes = ReadJsonLong(element, "size") ?? ReadJsonLong(element, "sizeBytes") ?? 0L,
             ChildrenCount = ReadJsonLong(element, "childrenCount") ?? 0L,
             ContentsState = ReadJsonString(element, "contentsState"),
@@ -758,19 +460,6 @@ public sealed class LegacyAscdPlugin(ITranslationProvider localization) :
             JsonValueKind.Number when property.TryGetInt64(out var number) => number,
             _ when long.TryParse(property.ToString(), out var parsed) => parsed,
             _ => null
-        };
-    }
-
-    private static string NormalizeLegacyType(string legacyType)
-    {
-        return legacyType.Trim().ToLowerInvariant() switch
-        {
-            "scdfolder" => "Folder",
-            "scdmedia" or "scdcddisk" => "Media",
-            // This spelling is the original enum name, used by historical FTP catalogs.
-            "scdnetworkrecource" or "scdnetworkfolder" => "NetworkFolder",
-            "scdnetworkresource" => "NetworkResource",
-            _ => "File"
         };
     }
 

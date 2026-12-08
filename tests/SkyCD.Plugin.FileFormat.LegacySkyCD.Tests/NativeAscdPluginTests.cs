@@ -6,14 +6,14 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.Plugin.FileFormat.LegacySkyCD;
-using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
+using SkyCD.Plugin.FileFormat.NativeSkyCD;
+using SkyCD.Plugin.FileFormat.NativeSkyCD.Models;
 using Xunit;
 using SkyCD.TestFixtures;
 
 namespace SkyCD.LegacyFormats.Tests;
 
-public class LegacyAscdPluginTests
+public class NativeAscdPluginTests
 {
     [Fact]
     public async Task ReadAsync_ParsesOwnedAscdFixture()
@@ -320,9 +320,70 @@ public class LegacyAscdPluginTests
         using var reader = new StreamReader(decompressed);
         var content = await reader.ReadToEndAsync();
 
-        Assert.Contains("# format: skycd-nf", content, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("# format: skycd-nf 2.0", content.Split('\n')[0].TrimEnd('\r'));
         Assert.Contains("\"id\":\"1\"", content, StringComparison.Ordinal);
         Assert.DoesNotContain("INSERT INTO", content, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Version2_RoundTripsEveryJsonPropertyType()
+    {
+        using var input = JsonDocument.Parse("""
+            [{"id":"json","name":"JSON","properties":{
+                "text":"value","number":1.00000000000000000000000000001,"large":1e500,
+                "boolean":true,"null":null,"array":[1,false,null],
+                "object":{"Key":1,"key":2},"control\u0001":42
+            }}]
+            """);
+        var row = await RoundTripSingleRowAsync(input.RootElement);
+        var properties = Assert.IsType<Dictionary<string, JsonElement>>(row["properties"]);
+        foreach (var member in input.RootElement[0].GetProperty("properties").EnumerateObject())
+        {
+            Assert.True(JsonElement.DeepEquals(member.Value, properties[member.Name]), member.Name);
+        }
+    }
+
+    [Theory]
+    [InlineData("""{"name":"Empty key","properties":{"":true}}""")]
+    [InlineData("""{"name":"Duplicate key","properties":{"test":1,"test":2}}""")]
+    [InlineData("""{"name":"XML","properties":"<properties />"}""")]
+    public async Task Version2_RejectsInvalidPropertyObjects(string record)
+    {
+        await using var source = new MemoryStream(CompressText($"# format: skycd-nf 2.0\n{record}"));
+        var result = await LegacyAscdReaderFixture.CreateReader().ReadAsync(
+            new FileFormatReadRequest { FormatId = "legacy-ascd", Source = source });
+
+        Assert.False(result.Success);
+    }
+
+    [Fact]
+    public async Task ReadAsync_AcceptsOriginalUnquotedParentAndSize()
+    {
+        const string text = """
+            # format: skycd-nf 1.0
+            INSERT INTO list (`ID`, `Name`, `ParentID`, `Type`, `Properties`, `Size`, `AID`) VALUES ('2', 'File', 1, 'scdFile', '', 42, '<?Application_ID?>')
+            """;
+        await using var source = new MemoryStream(CompressText(text));
+        var result = await LegacyAscdReaderFixture.CreateReader().ReadAsync(
+            new FileFormatReadRequest { FormatId = "legacy-ascd", Source = source });
+
+        Assert.True(result.Success, result.Error);
+        var row = Assert.Single(Assert.IsType<List<Dictionary<string, object?>>>(result.Payload));
+        Assert.Equal("1", row["parentId"]);
+        Assert.Equal(42L, row["size"]);
+    }
+
+    [Theory]
+    [InlineData("# format: skycd-nf 3.0")]
+    [InlineData("# format: skycd-nf2.0")]
+    [InlineData("# format: skycd-nf 2.0\nINSERT INTO list VALUES ('0', 'Root', '-1', 'scdFolder', '', '0', '')")]
+    public async Task ReadAsync_RejectsUnsupportedVersionsAndLegacyRowsInVersion2(string text)
+    {
+        await using var source = new MemoryStream(CompressText(text));
+        var result = await LegacyAscdReaderFixture.CreateReader().ReadAsync(
+            new FileFormatReadRequest { FormatId = "legacy-ascd", Source = source });
+
+        Assert.False(result.Success);
     }
 
     [Theory]
