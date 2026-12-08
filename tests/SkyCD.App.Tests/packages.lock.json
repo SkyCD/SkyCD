@@ -44,6 +44,15 @@
           "SkyCD.SDK": "[3.0.0-alpha.6]"
         }
       },
+      "SkyCD.Plugin.FileFormat.CompressedTextSkyCD": {
+        "type": "Direct",
+        "requested": "[3.0.0, 3.0.0]",
+        "resolved": "3.0.0",
+        "contentHash": "FXxShbeZH7adDA3ghUEDq01OG7t/WJwdAVJ8TkCKnoBwWSBfi/lsnDLgjsXnHcK1UjMVWd1+4MR69O4f2HbvNg==",
+        "dependencies": {
+          "SkyCD.SDK": "[3.0.0-alpha.42]"
+        }
+      },
       "SkyCD.Plugin.FileFormat.Csv.Export": {
         "type": "Direct",
         "requested": "[0.1.0, 0.1.0]",
@@ -1811,12 +1820,6 @@
           "SkyCD.Text.Encodings": "[1.0.0, )",
           "SkyCD.UI": "[1.0.0, )",
           "vCardLib.dll": "[6.3.2, )"
-        }
-      },
-      "skycd.plugin.fileformat.compressedtextskycd": {
-        "type": "Project",
-        "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.43, 3.0.0-alpha.43]"
         }
       },
       "skycd.plugin.host": {
