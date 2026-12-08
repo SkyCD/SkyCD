@@ -128,13 +128,16 @@ envelope so the catalog can be unlocked later.
   - Receives a plugin-scoped `IOAuthService` through `InitializeOAuth` before host service registration.
   - Provides browser login, secure local sessions, multiple account slots and automatic token refresh.
   - See [OAuth foundation](oauth.md) for provider configuration, storage support and lifecycle details.
-- `IOnlineMetadataSourceCapability` (`Capabilities.Media`)
-  - Declares a stable `SourceId`, display name and owned hosts; `FetchAsync` returns named
-    facts or a failure result for one lookup and never throws for ordinary site failures.
-  - Sources are aggregated host-side and handed to generators through
-    `IOnlineMetadataConsumer.InitializeOnlineMetadata` and `IOnlineMetadataService`, so a
-    generator owns templates and rendering, never site parsing or fetching.
-  - See [online metadata sources](online-metadata.md) for the shipped source plugins.
+- `IMetadataGatherer` (`Capabilities.Media`)
+  - `Scopes` declares participation in file scans, media-root scans, explicit lookup, or
+    more than one of those operations. File and root gatherers supply the matching descriptor.
+  - `GatherAsync` receives a read-only `MetadataTarget` and an editable properties dictionary.
+    The target contains one value classified as text, a filesystem path, or a URL. Additional
+    input, such as a known ID, language or content type, is carried in the properties.
+  - A gatherer can return named facts, typed file extraction, or a typed media-root capture.
+  - The host runs eligible gatherers in priority order and passes successful edits to the next
+    gatherer. It adapts existing file, path, media-root and lookup capabilities for installed plugins.
+  - See [online metadata sources](online-metadata.md) for the shipped lookup plugins.
 - `IMediaTargetMetadataCapability` (`Capabilities.Media`)
   - Collects metadata addressed by a catalog media root instead of by file bytes. `MediaTarget` carries
     the medium `Kind` (volume, optical disc, folder, file, network folder, network resource or

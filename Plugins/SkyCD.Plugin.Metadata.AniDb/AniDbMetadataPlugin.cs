@@ -14,7 +14,7 @@ namespace SkyCD.Plugin.Metadata.AniDb;
 /// search is queried. It combines the shared JSON-LD / Open Graph extraction with AniDB's infobox definition
 /// list, which carries type, episodes, runtime, studio and staff that the structured data often omits.
 /// </summary>
-public sealed class AniDbMetadataPlugin : IOnlineMetadataSourceCapability
+public sealed class AniDbMetadataPlugin : IMetadataGatherer
 {
     /// <summary>Stable source id shared with saved GenDesc settings and template variables.</summary>
     public const string SourceIdValue = "anidb";
@@ -32,21 +32,26 @@ public sealed class AniDbMetadataPlugin : IOnlineMetadataSourceCapability
 
     public IReadOnlyList<string> KnownHosts => Hosts;
 
-    internal string? ResolveUrl(OnlineMetadataRequest request)
+    internal string? ResolveUrl(MetadataTarget target, IDictionary<string, string>? properties = null)
     {
-        if (TitleLookup.IsDetailUrl(request.Url, Hosts, GetDetailUrl)) return request.Url;
-        if (!string.IsNullOrWhiteSpace(request.Query))
-            return $"https://anidb.net/search/?q={Uri.EscapeDataString(request.Query.Trim())}";
+        if (target.Kind == MetadataTargetKind.Url && TitleLookup.IsDetailUrl(target.Value, Hosts, GetDetailUrl))
+            return target.Value;
+        if (properties?.TryGetValue("AniDbId", out var id) == true && TitleLookup.IsNumericId(id))
+            return $"https://anidb.net/anime/{id}";
+        var query = TitleLookup.ReadQuery(target, properties);
+        if (!string.IsNullOrWhiteSpace(query))
+            return $"https://anidb.net/search/?q={Uri.EscapeDataString(query.Trim())}";
         return null;
     }
 
     internal void Parse(string body, Dictionary<string, string> facts) => AniDbPageParser.Parse(body, facts);
 
-    public Task<OnlineMetadataResult> FetchAsync(OnlineMetadataRequest request,
+    public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, string> properties,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        return TitleLookup.FetchAsync(http, SourceId, ResolveUrl(request), request.Query, Hosts, GetDetailUrl,
+        ArgumentNullException.ThrowIfNull(target);
+        return TitleLookup.GatherAsync(http, SourceId, ResolveUrl(target, properties),
+            TitleLookup.ReadQuery(target, properties), Hosts, GetDetailUrl,
             Parse, cancellationToken);
     }
 

@@ -14,7 +14,7 @@ namespace SkyCD.Plugin.Metadata.AnimeNewsNetwork;
 /// directly; otherwise the encyclopedia search is queried. It uses the shared meta/JSON-LD extraction plus
 /// ANN's two-column profile table, whose label rows give type, episodes, runtime, studio and staff.
 /// </summary>
-public sealed class AnimeNewsNetworkMetadataPlugin : IOnlineMetadataSourceCapability
+public sealed class AnimeNewsNetworkMetadataPlugin : IMetadataGatherer
 {
     /// <summary>Stable source id shared with saved GenDesc settings and template variables.</summary>
     public const string SourceIdValue = "ann";
@@ -32,21 +32,26 @@ public sealed class AnimeNewsNetworkMetadataPlugin : IOnlineMetadataSourceCapabi
 
     public IReadOnlyList<string> KnownHosts => Hosts;
 
-    internal string? ResolveUrl(OnlineMetadataRequest request)
+    internal string? ResolveUrl(MetadataTarget target, IDictionary<string, string>? properties = null)
     {
-        if (TitleLookup.IsDetailUrl(request.Url, Hosts, GetDetailUrl)) return request.Url;
-        if (!string.IsNullOrWhiteSpace(request.Query))
-            return $"https://www.animenewsnetwork.com/encyclopedia/search/name?q={Uri.EscapeDataString(request.Query.Trim())}";
+        if (target.Kind == MetadataTargetKind.Url && TitleLookup.IsDetailUrl(target.Value, Hosts, GetDetailUrl))
+            return target.Value;
+        if (properties?.TryGetValue("AnimeNewsNetworkId", out var id) == true && TitleLookup.IsNumericId(id))
+            return $"https://www.animenewsnetwork.com/encyclopedia/anime.php?id={id}";
+        var query = TitleLookup.ReadQuery(target, properties);
+        if (!string.IsNullOrWhiteSpace(query))
+            return $"https://www.animenewsnetwork.com/encyclopedia/search/name?q={Uri.EscapeDataString(query.Trim())}";
         return null;
     }
 
     internal void Parse(string body, Dictionary<string, string> facts) => AnimeNewsNetworkPageParser.Parse(body, facts);
 
-    public Task<OnlineMetadataResult> FetchAsync(OnlineMetadataRequest request,
+    public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, string> properties,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        return TitleLookup.FetchAsync(http, SourceId, ResolveUrl(request), request.Query, Hosts, GetDetailUrl,
+        ArgumentNullException.ThrowIfNull(target);
+        return TitleLookup.GatherAsync(http, SourceId, ResolveUrl(target, properties),
+            TitleLookup.ReadQuery(target, properties), Hosts, GetDetailUrl,
             Parse, cancellationToken);
     }
 
