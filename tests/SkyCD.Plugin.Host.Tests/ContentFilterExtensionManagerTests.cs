@@ -1,8 +1,7 @@
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Plugin.Filter.AiContent.Contracts;
+using SkyCD.SDK.Capabilities.ContentFiltering;
 using SkyCD.Plugin.Host.Filtering;
 using Xunit;
 
@@ -10,93 +9,71 @@ namespace SkyCD.Plugin.Host.Tests;
 
 public class ContentFilterExtensionManagerTests
 {
-    private static AiContentFilterQuery Query(string name = "photo.png") =>
-        new(name, null, 12, "image/png", "Exclude screenshots", "first");
-
     [Fact]
-    public void HasConfiguredFilters_FalseWithoutCapabilities()
+    public async Task ShouldExcludeAsync_NoEnabledFilters_Includes()
     {
         var manager = new ContentFilterExtensionManager([]);
 
-        Assert.False(manager.HasConfiguredFilters);
+        Assert.False(await manager.ShouldExcludeAsync("photo.png", null, 12, "image/png"));
     }
 
     [Fact]
-    public async Task ShouldExcludeAsync_NoConfiguredFilters_Includes()
+    public async Task ShouldExcludeAsync_EnabledFilterExcludes()
     {
-        var manager = new ContentFilterExtensionManager([new FakeFilter(configured: false, exclude: true)]);
+        var manager = new ContentFilterExtensionManager([new FakeFilter(exclude: true)]);
 
-        Assert.False(manager.HasConfiguredFilters);
-        var result = await manager.ShouldExcludeAsync(Query());
+        var result = await manager.ShouldExcludeAsync("photo.png", null, 12, "image/png");
 
-        Assert.False(result.IsExcluded);
-    }
-
-    [Fact]
-    public async Task ShouldExcludeAsync_ConfiguredFilterExcludes()
-    {
-        var manager = new ContentFilterExtensionManager([new FakeFilter(configured: true, exclude: true)]);
-
-        Assert.True(manager.HasConfiguredFilters);
-        var result = await manager.ShouldExcludeAsync(Query());
-
-        Assert.True(result.IsExcluded);
+        Assert.True(result);
     }
 
     [Fact]
     public async Task ShouldExcludeAsync_UnionAcrossFilters()
     {
         var manager = new ContentFilterExtensionManager([
-            new FakeFilter(configured: true, exclude: false),
-            new FakeFilter(configured: true, exclude: true, reason: "second")
+            new FakeFilter(exclude: false),
+            new FakeFilter(exclude: true)
         ]);
 
-        var result = await manager.ShouldExcludeAsync(Query());
+        var result = await manager.ShouldExcludeAsync("photo.png", null, 12, "image/png");
 
-        Assert.True(result.IsExcluded);
-        Assert.Equal("second", result.Reason);
+        Assert.True(result);
     }
 
     [Fact]
     public async Task ShouldExcludeAsync_FilterFailureFailsOpen()
     {
-        var manager = new ContentFilterExtensionManager([new FakeFilter(configured: true, throws: true)]);
+        var manager = new ContentFilterExtensionManager([new FakeFilter(throws: true)]);
 
-        var result = await manager.ShouldExcludeAsync(Query());
+        var result = await manager.ShouldExcludeAsync("photo.png", null, 12, "image/png");
 
-        Assert.False(result.IsExcluded);
+        Assert.False(result);
     }
 
     [Fact]
     public async Task ShouldExcludeAsync_CancellationPropagates()
     {
-        var manager = new ContentFilterExtensionManager([new FakeFilter(configured: true, exclude: true)]);
+        var manager = new ContentFilterExtensionManager([new FakeFilter(exclude: true)]);
 
         await Assert.ThrowsAsync<OperationCanceledException>(() =>
-            manager.ShouldExcludeAsync(Query(), new CancellationToken(canceled: true)));
+            manager.ShouldExcludeAsync("photo.png", null, 12, "image/png", new CancellationToken(canceled: true)));
     }
 
     [Fact]
-    public void HasConfiguredFilters_FailingProbeCountsAsUnconfigured()
+    public async Task ShouldExcludeAsync_FilterFailureDoesNotSkipLaterFilter()
     {
-        var manager = new ContentFilterExtensionManager([new FakeFilter(configuredThrows: true)]);
+        var manager = new ContentFilterExtensionManager([new FakeFilter(throws: true), new FakeFilter(exclude: true)]);
 
-        Assert.False(manager.HasConfiguredFilters);
+        Assert.True(await manager.ShouldExcludeAsync("photo.png", null, 12, "image/png"));
     }
 
-    private sealed class FakeFilter(
-        bool configured = true,
-        bool exclude = false,
-        string? reason = null,
-        bool throws = false,
-        bool configuredThrows = false) : IAiContentFilterCapability
+    private sealed class FakeFilter(bool exclude = false, bool throws = false) : IContentFilterCapability
     {
-        public bool IsConfigured => configuredThrows
-            ? throw new InvalidOperationException("probe failed")
-            : configured;
-
-        public Task<AiContentFilterResult> ShouldExcludeAsync(
-            AiContentFilterQuery query,
+        public Task<bool> ShouldExcludeAsync(
+            string fileName,
+            string? fullPath,
+            long size,
+            string mimeType,
             CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -105,9 +82,7 @@ public class ContentFilterExtensionManagerTests
                 throw new InvalidOperationException("filter failed");
             }
 
-            return Task.FromResult(exclude
-                ? AiContentFilterResult.Excluded(reason ?? "excluded")
-                : AiContentFilterResult.Included());
+            return Task.FromResult(exclude);
         }
     }
 }

@@ -5,9 +5,7 @@ using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.Plugin.Metadata.Imdb.Parsing;
-using SkyCD.Plugin.OnlineMetadata.Models;
 using SkyCD.Plugin.OnlineMetadata.Parsing;
-using SkyCD.Plugin.OnlineMetadata.Sources;
 
 namespace SkyCD.Plugin.Metadata.Imdb;
 
@@ -23,14 +21,10 @@ public sealed class ImdbMetadataPlugin : IOnlineMetadataSourceCapability
 
     private static readonly string[] Hosts = ["imdb.com"];
 
-    private readonly IWebFetcher fetcher;
+    private readonly IHttpClient http;
 
-    public ImdbMetadataPlugin(IHttpClient httpClient) : this(new HttpWebFetcher(httpClient))
-    {
-    }
-
-    internal ImdbMetadataPlugin(IWebFetcher fetcher) =>
-        this.fetcher = fetcher ?? throw new ArgumentNullException(nameof(fetcher));
+    public ImdbMetadataPlugin(IHttpClient http) =>
+        this.http = http ?? throw new ArgumentNullException(nameof(http));
 
     public string SourceId => SourceIdValue;
 
@@ -46,13 +40,13 @@ public sealed class ImdbMetadataPlugin : IOnlineMetadataSourceCapability
         return null;
     }
 
-    internal void Parse(string body, DescriptionFacts facts) => ImdbPageParser.Parse(body, facts);
+    internal void Parse(string body, Dictionary<string, string> facts) => ImdbPageParser.Parse(body, facts);
 
     public Task<OnlineMetadataResult> FetchAsync(OnlineMetadataRequest request,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return TitleLookup.FetchAsync(fetcher, SourceId, ResolveUrl(request), request.Query, Hosts, GetDetailUrl,
+        return TitleLookup.FetchAsync(http, SourceId, ResolveUrl(request), request.Query, Hosts, GetDetailUrl,
             Parse, cancellationToken);
     }
 

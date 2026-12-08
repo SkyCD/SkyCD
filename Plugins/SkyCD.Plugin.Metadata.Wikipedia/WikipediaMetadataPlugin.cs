@@ -5,8 +5,6 @@ using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.Plugin.Metadata.Wikipedia.Parsing;
-using SkyCD.Plugin.OnlineMetadata.Models;
-using SkyCD.Plugin.OnlineMetadata.Sources;
 
 namespace SkyCD.Plugin.Metadata.Wikipedia;
 
@@ -22,14 +20,10 @@ public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
 
     private static readonly string[] Hosts = ["wikipedia.org"];
 
-    private readonly IWebFetcher fetcher;
+    private readonly IHttpClient http;
 
-    public WikipediaMetadataPlugin(IHttpClient httpClient) : this(new HttpWebFetcher(httpClient, TimeSpan.FromSeconds(1)))
-    {
-    }
-
-    internal WikipediaMetadataPlugin(IWebFetcher fetcher) =>
-        this.fetcher = fetcher ?? throw new ArgumentNullException(nameof(fetcher));
+    public WikipediaMetadataPlugin(IHttpClient http) =>
+        this.http = http ?? throw new ArgumentNullException(nameof(http));
 
     public string SourceId => SourceIdValue;
 
@@ -61,7 +55,7 @@ public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
         return null;
     }
 
-    internal void Parse(string body, DescriptionFacts facts) => WikipediaPageParser.Parse(body, facts);
+    internal void Parse(string body, Dictionary<string, string> facts) => WikipediaPageParser.Parse(body, facts);
 
     public async Task<OnlineMetadataResult> FetchAsync(OnlineMetadataRequest request,
         CancellationToken cancellationToken)
@@ -75,13 +69,12 @@ public sealed class WikipediaMetadataPlugin : IOnlineMetadataSourceCapability
 
         try
         {
-            var body = await fetcher.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-            var facts = new DescriptionFacts();
+            var body = await http.GetStringAsync(new Uri(url), cancellationToken, TimeSpan.FromSeconds(1)).ConfigureAwait(false);
+            var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             Parse(body, facts);
-            var articleFacts = facts.Snapshot();
-            return articleFacts.Count == 0
+            return facts.Count == 0
                 ? OnlineMetadataResult.Failure(SourceId, url, "no unambiguous Wikipedia article supplied metadata")
-                : OnlineMetadataResult.Success(SourceId, url, articleFacts);
+                : OnlineMetadataResult.Success(SourceId, url, facts);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

@@ -1,20 +1,20 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.Plugin.Feature.GenDesc.Parsing;
-using SkyCD.Plugin.OnlineMetadata.Models;
 using Xunit;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Tests;
 
 public class TemplateEngineTests
 {
-    private static DescriptionFacts Facts(params (string Key, string Value)[] pairs)
+    private static Dictionary<string, string> Facts(params (string Key, string Value)[] pairs)
     {
-        var facts = new DescriptionFacts();
+        var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var pair in pairs)
         {
-            facts.Force(pair.Key, pair.Value);
+            facts[pair.Key] = pair.Value;
         }
 
         return facts;

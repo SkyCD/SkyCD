@@ -6,7 +6,6 @@ using System.IO.Compression;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
-using System.Xml.Linq;
 using Couchbase.Lite;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.PluginHost;
@@ -132,7 +131,7 @@ public sealed class LegacyAscdTypedPropertiesTests
     }
 
     [Fact]
-    public async Task SaveAs_ReopensTypedPropertiesAndKeepsTheLegacyXmlValuesAvailable()
+    public async Task SaveAs_ReopensTypedPropertiesStoredAsJson()
     {
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath("catalog.ascd");
@@ -145,22 +144,16 @@ public sealed class LegacyAscdTypedPropertiesTests
         var reopened = Assert.Single(await LoadEntriesAsync(formats, target));
         AssertTypedProperties(reopened);
 
-        // A previous desktop version only reads the name and value attributes.
         using var encoded = File.OpenRead(target);
-        var read = await formats.ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = FormatId,
-            FileName = Path.GetFileName(target),
-            Source = encoded
-        });
-        Assert.True(read.Success, read.Error);
-        var raw = Assert.IsType<List<Dictionary<string, object?>>>(read.Payload);
-        var xml = XElement.Parse(Assert.IsType<string>(Assert.Single(raw)["properties"]));
-        var oldValues = xml.Elements("property").ToDictionary(
-            property => (string)property.Attribute("name")!, property => (string)property.Attribute("value")!);
-        Assert.Equal("[\"tag-favorite\",\"tag-archive\"]", oldValues["Tags"]);
-        Assert.Equal("9007199254740993", oldValues["Year"]);
-        Assert.Equal("{\"literal\":true}", oldValues["Note"]);
+        using var compressed = new DeflateStream(encoded, CompressionMode.Decompress);
+        using var reader = new StreamReader(compressed);
+        Assert.Equal("# format: skycd-nf 2.0", await reader.ReadLineAsync());
+        using var record = JsonDocument.Parse((await reader.ReadLineAsync())!);
+        var properties = record.RootElement.GetProperty("properties");
+        Assert.Equal(["tag-favorite", "tag-archive"], properties.GetProperty("Tags")
+            .EnumerateArray().Select(tag => tag.GetString()!).ToArray());
+        Assert.Equal(9007199254740993L, properties.GetProperty("Year").GetInt64());
+        Assert.Equal("{\"literal\":true}", properties.GetProperty("Note").GetString());
     }
 
     [Fact]
@@ -401,7 +394,35 @@ public sealed class LegacyAscdTypedPropertiesTests
     }
 
     [Fact]
-    public async Task WriterPassesThroughThePreEncodedXmlFieldUsedByEarlierAscdWriters()
+    public async Task Version1XmlPropertyTypesSurviveSavingAsVersion2()
+    {
+        using var workspace = new TestWorkspace();
+        var input = workspace.GetPath("original.ascd");
+        await using (var stream = File.Create(input))
+        await using (var compressed = new DeflateStream(stream, CompressionMode.Compress))
+        await using (var writer = new StreamWriter(compressed))
+        {
+            await writer.WriteLineAsync("# format: skycd-nf 1.0");
+            await writer.WriteLineAsync("""
+                INSERT INTO list VALUES ('1', 'Original', '-1', 'scdFile', '<?xml version="1.0" encoding="utf-16"?><ArrayOfScdPropertyItem xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema"><scdPropertyItem><Key>Count</Key><Value xsi:type="xsd:long">42</Value></scdPropertyItem><scdPropertyItem><Key>Enabled</Key><Value xsi:type="xsd:boolean">true</Value></scdPropertyItem></ArrayOfScdPropertyItem>', '0', '<?Application_ID?>')
+                """);
+        }
+
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
+        var entry = Assert.Single(await LoadEntriesAsync(formats, input));
+        Assert.Equal(42L, entry.Properties["Count"]);
+        Assert.Equal(true, entry.Properties["Enabled"]);
+
+        var output = workspace.GetPath("saved.ascd");
+        Assert.True(await new CatalogSaveService(formats).SaveAsync(output, [entry], [],
+            _ => Task.FromResult(false), selectedFormatId: FormatId));
+        var reopened = Assert.Single(await LoadEntriesAsync(formats, output));
+        Assert.Equal(42L, reopened.Properties["Count"]);
+        Assert.Equal(true, reopened.Properties["Enabled"]);
+    }
+
+    [Fact]
+    public async Task WriterConvertsLegacyXmlPropertiesToJson()
     {
         using var workspace = new TestWorkspace();
         var path = workspace.GetPath("catalog.ascd");
@@ -421,7 +442,8 @@ public sealed class LegacyAscdTypedPropertiesTests
         });
         Assert.True(read.Success, read.Error);
         var rows = Assert.IsType<List<Dictionary<string, object?>>>(read.Payload);
-        Assert.Equal(xml, Assert.Single(rows)["properties"]);
+        var properties = Assert.IsType<Dictionary<string, JsonElement>>(Assert.Single(rows)["properties"]);
+        Assert.Equal(2026L, properties["Year"].GetInt64());
         var reopened = Assert.Single(await LoadEntriesAsync(formats, path));
         Assert.Equal(2026L, Assert.IsType<long>(reopened.Properties["Year"]));
     }

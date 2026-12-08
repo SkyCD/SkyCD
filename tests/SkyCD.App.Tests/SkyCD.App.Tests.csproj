@@ -18,6 +18,7 @@
     <ItemGroup>
         <Compile Include="..\SkyCD.Plugin.FileFormat.LegacySkyCD.Tests\LegacyAscdReaderFixture.cs" Link="LegacyAscdReaderFixture.cs" />
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.LegacySkyCD\SkyCD.Plugin.FileFormat.LegacySkyCD.csproj" />
+        <PackageReference Include="SkyCD.Plugin.FileFormat.NativeSkyCD" Version="[3.0.1]"/>
         <PackageReference Include="SkyCD.Plugin.Feature.Split" Version="[0.1.0]" />
         <PackageReference Include="SkyCD.Plugin.FileFormat.Access.Export" Version="[0.1.0]" />
         <PackageReference Include="SkyCD.Plugin.FileFormat.Csv.Export" Version="[0.1.0]" />
@@ -30,7 +31,6 @@
         <PackageReference Include="SkyCD.Plugin.FileFormat.Markdown.Export" Version="[0.1.0]" />
         <PackageReference Include="SkyCD.Plugin.FileFormat.PlainText.Export" Version="[0.1.0]" />
         <PackageReference Include="SkyCD.Plugin.FileFormat.Xml.Export" Version="[0.1.0]" />
-        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Filter.AiContent.Contracts\SkyCD.Plugin.Filter.AiContent.Contracts.csproj" />
         <PackageReference Include="SkyCD.Plugin.FileFormat.WinCatalog" Version="[0.1.0]" />
         <PackageReference Include="SkyCD.Plugin.FileFormat.Katalog" Version="[0.1.0]" />
         <ProjectReference Include="..\..\src\SkyCD.App\SkyCD.App.csproj" />

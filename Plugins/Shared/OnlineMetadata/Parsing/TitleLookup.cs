@@ -1,11 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using AngleSharp.Dom;
-using SkyCD.Plugin.OnlineMetadata.Models;
-using SkyCD.Plugin.OnlineMetadata.Sources;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Capabilities.Networking;
 
 namespace SkyCD.Plugin.OnlineMetadata.Parsing;
 
@@ -25,16 +25,16 @@ internal static class TitleLookup
     public static bool IsNumericId(string? id) => !string.IsNullOrEmpty(id) && id.All(char.IsAsciiDigit);
 
     public static async Task<OnlineMetadataResult> FetchAsync(
-        IWebFetcher fetcher, string sourceId, string? url, string? query, string[] hosts, Func<Uri, string?> detailUrl,
-        Action<string, DescriptionFacts> parse, CancellationToken cancellationToken)
+        IHttpClient http, string sourceId, string? url, string? query, string[] hosts, Func<Uri, string?> detailUrl,
+        Action<string, Dictionary<string, string>> parse, CancellationToken cancellationToken)
     {
         if (url is null)
             return OnlineMetadataResult.Failure(sourceId, null, "the source cannot serve this request");
 
         try
         {
-            var body = await fetcher.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
             var requestUri = new Uri(url);
+            var body = await http.GetStringAsync(requestUri, cancellationToken).ConfigureAwait(false);
             var isSearch = detailUrl(requestUri) is null;
             if (isSearch)
             {
@@ -43,18 +43,17 @@ internal static class TitleLookup
                     return OnlineMetadataResult.Failure(sourceId, url, "the search found no unique exact title match");
 
                 url = match;
-                body = await fetcher.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
+                body = await http.GetStringAsync(new Uri(url), cancellationToken).ConfigureAwait(false);
             }
 
-            var facts = new DescriptionFacts();
+            var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             parse(body, facts);
-            if (isSearch && !facts.Has("Title"))
+            if (isSearch && !facts.ContainsKey("Title"))
                 return OnlineMetadataResult.Failure(sourceId, url, "the detail page did not provide a title");
 
-            var extractedFacts = facts.Snapshot();
-            return extractedFacts.Count == 0
+            return facts.Count == 0
                 ? OnlineMetadataResult.Failure(sourceId, url, "the detail page did not provide metadata facts")
-                : OnlineMetadataResult.Success(sourceId, url, extractedFacts);
+                : OnlineMetadataResult.Success(sourceId, url, facts);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

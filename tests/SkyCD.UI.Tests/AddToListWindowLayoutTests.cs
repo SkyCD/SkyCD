@@ -882,9 +882,11 @@ public sealed class AddToListWindowLayoutTests
     }
 
     [AvaloniaFact]
-    public void FtpFieldsAndCheckUseEqualHeightsAndVerticalGaps()
+    public void ProtocolFieldsAndCheckUseEqualHeightsAndVerticalGaps()
     {
-        using var fixture = ShowWindow(AddToListSourceMode.Internet);
+        var registry = new RemoteCatalogProviderRegistry(
+            [RemoteCatalogProviderRegistry.Default.Get("ftp")], [new LayoutConnectionUi()]);
+        using var fixture = ShowWindow(AddToListSourceMode.Internet, internetProviders: registry);
         fixture.ViewModel.InternetProtocol = "ftp";
         fixture.ViewModel.InternetCredentials.UseAnonymous = false;
         fixture.Window.UpdateLayout();
@@ -913,6 +915,16 @@ public sealed class AddToListWindowLayoutTests
         {
             Assert.Equal(8, next.Top - previous.Bottom, 1);
         }
+    }
+
+    private sealed class LayoutConnectionUi : IRemoteConnectionUiCapability
+    {
+        public IReadOnlyCollection<string> Schemes { get; } = ["ftp"];
+
+        public object CreateConnectionFields(RemoteConnectionUiContext context) =>
+            new ComboBox { Classes = { "source-field" } };
+
+        public object? CreateConnectionActions(RemoteConnectionUiContext context) => context.CreateStandardAction();
     }
 
     private static double IconInset(PackIconControl icon, Control container) =>

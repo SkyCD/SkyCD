@@ -781,6 +781,13 @@ public sealed class CliHostTests
         Assert.DoesNotContain("locationDefinitions", error.ToString(), StringComparison.Ordinal);
         Assert.Equal(CliExitCodes.Success, (await host.TryRunAsync(["open", outputPath])).ExitCode);
 
+        await using (var file = File.OpenRead(outputPath))
+        await using (var compressed = new DeflateStream(file, CompressionMode.Decompress))
+        using (var reader = new StreamReader(compressed))
+        {
+            Assert.Equal("# format: skycd-nf 2.0", await reader.ReadLineAsync());
+        }
+
         var roundTripPath = workspace.GetPath("round-trip.json");
         var exported = await host.TryRunAsync(["convert", "--in", outputPath, "--out", roundTripPath]);
         Assert.True(exported.ExitCode == CliExitCodes.Success, error.ToString());

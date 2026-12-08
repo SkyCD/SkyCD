@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.Threading;
 using SkyCD.SDK.Capabilities.Sources;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.SDK.Localization;
@@ -19,6 +19,100 @@ namespace SkyCD.Plugin.Runtime.Tests;
 
 public sealed class DiscoveredPluginFactoryTests
 {
+    [Fact]
+    public void BuildFromAssembly_InjectsTemporaryFileServiceAndCleansUpSidecars()
+    {
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
+        var capability = Assert.Single(plugin.Capabilities.OfType<TemporaryFileCapability>());
+        using var first = capability.TemporaryFiles.Create("catalog.db");
+        using var second = capability.TemporaryFiles.Create("catalog.db");
+        var directory = Path.GetDirectoryName(first.Path)!;
+        Assert.NotEqual(first.Path, second.Path);
+        File.WriteAllText(first.Path, "snapshot");
+        File.WriteAllText(first.Path + "-wal", "sidecar");
+
+        first.Dispose();
+
+        Assert.False(Directory.Exists(directory));
+        Assert.True(Directory.Exists(Path.GetDirectoryName(second.Path)));
+        Assert.Throws<ArgumentException>(() => capability.TemporaryFiles.Create("../catalog.db"));
+    }
+
+    [Fact]
+    public async Task TemporaryFileService_CopiesRemainingContentsAndLeavesSourceOpen()
+    {
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
+        var capability = Assert.Single(plugin.Capabilities.OfType<TemporaryFileCapability>());
+        using var source = new MemoryStream([1, 2, 3]) { Position = 1 };
+
+        using var lease = await capability.TemporaryFiles.CopyFromAsync(source, "catalog.db");
+
+        Assert.Equal(new byte[] { 2, 3 }, File.ReadAllBytes(lease.Path));
+        Assert.True(source.CanRead);
+    }
+
+    [Fact]
+    public async Task TemporaryFileService_DeletesPartialCopyWhenCanceled()
+    {
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
+        var capability = Assert.Single(plugin.Capabilities.OfType<TemporaryFileCapability>());
+        using var source = new InterruptedCopyStream();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            capability.TemporaryFiles.CopyFromAsync(source, "catalog.db"));
+
+        Assert.NotNull(source.DestinationPath);
+        Assert.False(Directory.Exists(Path.GetDirectoryName(source.DestinationPath)));
+    }
+
+    private sealed class InterruptedCopyStream : MemoryStream
+    {
+        public string? DestinationPath { get; private set; }
+
+        public override Task CopyToAsync(Stream destination, int bufferSize, CancellationToken cancellationToken)
+        {
+            DestinationPath = Assert.IsType<FileStream>(destination).Name;
+            destination.WriteByte(1);
+            return Task.FromException(new OperationCanceledException());
+        }
+    }
+
+    [Fact]
+    public void TemporaryFileService_LeasesADirectoryWithItsOwnFilesAndSubdirectories()
+    {
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
+        var capability = Assert.Single(plugin.Capabilities.OfType<TemporaryFileCapability>());
+        using var parent = capability.TemporaryFiles.CreateDirectory();
+        using var workspace = capability.TemporaryFiles.CreateDirectory(parent.Path);
+        Assert.Equal(parent.Path, Directory.GetParent(workspace.Path)!.FullName);
+
+        var destination = workspace.GetFilePath("catalog.mdb");
+        Assert.False(File.Exists(destination));
+
+        var nestedPath = workspace.CreateSubdirectory("extracted");
+        using (var file = workspace.CreateFile("extracted/entry.txt"))
+        {
+            file.WriteByte(42);
+        }
+
+        Assert.Equal(new byte[] { 42 }, File.ReadAllBytes(Path.Combine(nestedPath, "entry.txt")));
+        var extractedFile = new FileInfo(Path.Combine(nestedPath, "entry.txt")) { IsReadOnly = true };
+        Assert.Throws<ArgumentException>(() => workspace.GetFilePath(Path.Combine(parent.Path, "outside.txt")));
+        Assert.Throws<ArgumentException>(() => workspace.CreateFile("../outside.txt"));
+        Assert.False(File.Exists(Path.Combine(parent.Path, "outside.txt")));
+
+        workspace.Dispose();
+        Assert.False(Directory.Exists(workspace.Path));
+        extractedFile.Refresh();
+        Assert.False(extractedFile.Exists);
+        Assert.True(Directory.Exists(parent.Path));
+    }
+
+    private sealed class TemporaryFileCapability(IPluginTemporaryFileService temporaryFiles) : IPluginCapability
+    {
+        public IPluginTemporaryFileService TemporaryFiles { get; } = temporaryFiles;
+    }
+
     [Fact]
     public void BuildFromAssembly_ReturnsDiscoveredPlugin_WhenAssemblyIsCompatible()
     {

@@ -130,7 +130,6 @@ public sealed class FileFormatCompatibilityTests
     [Theory]
     [InlineData("legacy-scd", "catalog-sample.scd", "catalog.scd")]
     [InlineData("legacy-cscd", "catalog-sample.cscd", "catalog.cscd")]
-    [InlineData("legacy-ascd", "catalog-sample.ascd", "catalog.ascd")]
     [InlineData("skycd-m3u", "catalog-playlist.m3u8", "catalog.m3u8")]
     [InlineData("skycd-m3u", "catalog-playlist.m3u8", "catalog.m3u")]
     [InlineData("skycd-pls", "catalog-playlist.pls", "catalog.pls")]

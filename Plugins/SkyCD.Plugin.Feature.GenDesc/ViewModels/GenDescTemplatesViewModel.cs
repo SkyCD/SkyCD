@@ -15,7 +15,6 @@ using SkyCD.Plugin.Feature.GenDesc.Models;
 using SkyCD.Plugin.Feature.GenDesc.Parsing;
 using SkyCD.Plugin.Feature.GenDesc.Rendering;
 using SkyCD.Plugin.Feature.GenDesc.Views;
-using SkyCD.Plugin.OnlineMetadata.Models;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.UI.Controls.Selectors.MultiSelectDropdown;
 using SkyCD.UI.Localization;
@@ -726,7 +725,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
             // Scriban reports unknown helpers at render time, so trial-render with empty facts to reject
             // them here instead of failing the first real generation or preview.
             var (source, preserveLayout) = GetRenderSource(draft);
-            TemplateEngine.Compile(source).Render(new DescriptionFacts(), preserveLayout);
+            TemplateEngine.Compile(source).Render(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase), preserveLayout);
         }
         catch (TemplateSyntaxException exception)
         {

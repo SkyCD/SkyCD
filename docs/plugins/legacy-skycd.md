@@ -1,18 +1,17 @@
 # Legacy SkyCD Catalog Formats (`legacy-skycd`)
 
 Read/write plugin `SkyCD.Plugin.FileFormat.LegacySkyCD` for the catalogs written by the
-original VB6 SkyCD application. One assembly provides all four legacy format ids, so a single
-entry in Options → Plugins controls every legacy SkyCD catalog:
+original VB6 SkyCD application. One assembly provides three legacy format ids, so a single
+entry in Options → Plugins controls SCD and CSCD catalogs:
 
 | Format id | Extension | Display name | Read | Write |
 | --- | --- | --- | --- | --- |
 | `legacy-scd` | `.scd` | SkyCD Legacy Text Format | Yes | Yes |
 | `legacy-scd-binary` | `.scd` | SkyCD Legacy Binary Format | No (the text reader imports both) | Yes |
 | `legacy-cscd` | `.cscd` | SkyCD Compressed Text Format | Yes | Yes |
-| `legacy-ascd` | `.ascd` | SkyCD Advanced Format | Yes | Yes |
 
 The plugin is discovered through assembly metadata and capability types; no `plugin.json` is used.
-The four capability classes are distinct selectable formats, not a mode switch, because each one is
+The three capability classes are distinct selectable formats, not a mode switch, because each one is
 a separate entry in Open/Save As.
 
 ## Text format (`.scd`)
@@ -61,24 +60,19 @@ is added. Reading and writing share the text format's parser and formatter, so a
 
 ## Advanced format (`.ascd`)
 
-Deflate-compressed SQL-like text produced by later SkyCD builds. The first non-empty line must be
-`# format: skycd-nf <version>`; entries follow as either
-`INSERT INTO list (...) VALUES ('id', 'name', 'parent', 'type', 'properties', 'size', 'application-id')`
-records or as JSON document lines. The parser is data-only: no SQL is executed and only a single
-`VALUES (...)` clause per line is accepted. Legacy type names (`scdFolder`, `scdCDDisk`,
-`scdNetworkRecource`, ...) are normalized to `Folder`, `Media`, `NetworkFolder`, `NetworkResource`
-and `File`, and restored on write through the `legacyType` field. `<?Application_ID?>` is stored as
-the empty GUID.
+Install **Native SkyCD Format** from the marketplace to open and save ASCD catalogs. The plugin
+source and format tests live in [SkyCD.Plugin.FileFormat.NativeSkyCD](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.NativeSkyCD).
+Original catalogs use deflate-compressed text with the `# format: skycd-nf 1.0` header
+and SQL-style `INSERT INTO list (...) VALUES (...)` rows. The reader parses those rows as
+data.
+Legacy type names are normalized when read and retained through the `legacyType` field.
 
-Writing emits the `skycd-nf` header followed by one JSON document per entry, which is the
-round-trip form the plugin produces today. Entry properties keep their existing XML form.
-New property values with a `skycd-json-v1` encoding marker are decoded as JSON instead of plain
-text, preserving booleans, numbers, arrays, nested objects and null. Whole JSON numbers read as
-signed or unsigned 64-bit integers when they fit. Other JSON numbers are stored as finite doubles
-only when the round-trip text retains their value. Couchbase does not store CLR decimals.
-Nested object keys are case-sensitive and use ordinal comparison regardless of locale. Earlier
-readers still see the XML attribute text, and unmarked values in historical files stay as text. Before saving or splitting, SkyCD warns about entry properties outside this value set,
-including malformed Unicode, colliding object keys and multidimensional arrays.
+Every save writes `# format: skycd-nf 2.0`, optional catalog metadata and one JSON
+document per entry. Version 2.0 stores entry properties as a JSON object with non-empty string keys.
+Values can be strings, numbers, booleans, null, arrays or objects. The reader also decodes property
+XML in version 1.0 catalogs. The desktop database supports signed and unsigned 64-bit integers
+and finite doubles. SkyCD reports data loss when saving desktop property values that the app
+cannot round-trip in their original form.
 
 Entry status names are stored in the internal JSON field `skycd.status_name`. On open, SkyCD
 resolves the name case-insensitively against the app’s status definitions. Unmatched names are
@@ -89,8 +83,7 @@ retained for subsequent ASCD saves and splits. The reader also accepts earlier s
 The merged plugin keeps the id `SkyCD.Plugin.Legacy.Scd` so persisted plugin documents, enabled
 state and configuration keys stay valid for the `.scd` reader, which already hosted both `.scd`
 capabilities. The retired ids `SkyCD.Plugin.Legacy.Cscd` and `SkyCD.Plugin.Legacy.Ascd` remain in
-existing catalogs as unavailable plugin documents and no longer appear in Options → Plugins; their
-formats are now controlled by the merged toggle.
+existing catalogs as unavailable plugin documents and no longer appear in Options → Plugins; CSCD is controlled by the legacy toggle and ASCD by the Native SkyCD Format toggle.
 
 Adding another legacy SkyCD variant means adding a capability class to this assembly rather than
 creating another `Legacy.*` project.
@@ -99,5 +92,4 @@ creating another `Legacy.*` project.
 
 `tests/SkyCD.Plugin.FileFormat.LegacySkyCD.Tests` covers the owned text/binary `.scd` fixtures, the
 historical `gamez.scd` sample, malformed binary trees, size parsing and padding, `.cscd` round-trips,
-`.ascd` header validation, legacy type normalization, and that Save As still exposes all four format
-ids.
+and registration of the SCD, CSCD and installed ASCD capabilities.

@@ -1,8 +1,9 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Media;
-using SkyCD.Plugin.OnlineMetadata.Models;
 using SkyCD.Plugin.Runtime.Factories;
 using Xunit;
 using SkyCD.TestSupport;
@@ -11,21 +12,21 @@ namespace SkyCD.Plugin.Metadata.AniDb.Tests;
 
 public class AniDbMetadataPluginTests
 {
-    private static AniDbMetadataPlugin Plugin(string body = "") => new(new StubFetcher(body));
+    private static AniDbMetadataPlugin Plugin(string body = "") => new(new StubMetadataHttpClient(body));
 
     [Fact]
     public void ReadsInfoboxDefinitionList()
     {
-        var facts = new DescriptionFacts();
+        var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         Plugin().Parse(OnlineMetadataFixtures.Read("anidb-anime.html"), facts);
 
-        Assert.Equal("Neon Genesis Evangelion", facts.Get("Title"));
-        Assert.Equal("TV", facts.Get("Type"));
-        Assert.Equal("26", facts.Get("Episodes"));
-        Assert.Equal("24 min per ep", facts.Get("Runtime"));
-        Assert.Equal("Anno Hideaki", facts.Get("Director"));
-        Assert.Equal("Gainax", facts.Get("Studio"));
-        Assert.Contains("giant cyborgs", facts.Get("Plot"));
+        Assert.Equal("Neon Genesis Evangelion", facts["Title"]);
+        Assert.Equal("TV", facts["Type"]);
+        Assert.Equal("26", facts["Episodes"]);
+        Assert.Equal("24 min per ep", facts["Runtime"]);
+        Assert.Equal("Anno Hideaki", facts["Director"]);
+        Assert.Equal("Gainax", facts["Studio"]);
+        Assert.Contains("giant cyborgs", facts["Plot"]);
     }
 
     [Fact]
@@ -58,8 +59,8 @@ public class AniDbMetadataPluginTests
     [Fact]
     public async Task FetchReturnsFactsAndTheFetchedUrl()
     {
-        var fetcher = new StubFetcher(OnlineMetadataFixtures.Read("anidb-anime.html"));
-        var plugin = new AniDbMetadataPlugin(fetcher);
+        var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read("anidb-anime.html"));
+        var plugin = new AniDbMetadataPlugin(http);
         var request = new OnlineMetadataRequest("", "https://anidb.net/anime/1", "en");
 
         var result = await plugin.FetchAsync(request, CancellationToken.None);
@@ -67,7 +68,7 @@ public class AniDbMetadataPluginTests
         Assert.True(result.Succeeded);
         Assert.Equal("anidb", result.SourceId);
         Assert.Equal(request.Url, result.SourceUrl);
-        Assert.Equal(request.Url, fetcher.Requested.Single());
+        Assert.Equal(request.Url, http.Requested.Single());
         Assert.Equal("Neon Genesis Evangelion", result.Facts["Title"]);
     }
 
@@ -76,13 +77,13 @@ public class AniDbMetadataPluginTests
     {
         const string searchUrl = "https://anidb.net/search/?q=Neon%20Genesis%20Evangelion";
         const string detailUrl = "https://anidb.net/anime/1";
-        var fetcher = new StubFetcher(url => url switch
+        var http = new StubMetadataHttpClient(url => url switch
         {
             searchUrl => OnlineMetadataFixtures.Read("anidb-search.html"),
             detailUrl => OnlineMetadataFixtures.Read("anidb-anime.html"),
             _ => null
         });
-        IOnlineMetadataSourceCapability plugin = new AniDbMetadataPlugin(fetcher);
+        IOnlineMetadataSourceCapability plugin = new AniDbMetadataPlugin(http);
 
         var result = await plugin.FetchAsync(new OnlineMetadataRequest("Neon Genesis Evangelion", null, "en"),
             CancellationToken.None);
@@ -90,7 +91,7 @@ public class AniDbMetadataPluginTests
         Assert.True(result.Succeeded, result.Error);
         Assert.Equal(detailUrl, result.SourceUrl);
         Assert.Equal("Neon Genesis Evangelion", result.Facts["Title"]);
-        Assert.Equal([searchUrl, detailUrl], fetcher.Requested);
+        Assert.Equal([searchUrl, detailUrl], http.Requested);
     }
 
     [Theory]
@@ -106,19 +107,19 @@ public class AniDbMetadataPluginTests
                 </body>
                 """);
         }
-        var fetcher = new StubFetcher(body);
-        var plugin = new AniDbMetadataPlugin(fetcher);
+        var http = new StubMetadataHttpClient(body);
+        var plugin = new AniDbMetadataPlugin(http);
 
         var result = await plugin.FetchAsync(new OnlineMetadataRequest(query, null, "en"), CancellationToken.None);
 
         Assert.False(result.Succeeded);
-        Assert.Single(fetcher.Requested);
+        Assert.Single(http.Requested);
     }
 
     [Fact]
     public async Task FetchConvertsFetcherFailureIntoAResult()
     {
-        var result = await new AniDbMetadataPlugin(new StubFetcher(_ => null!))
+        var result = await new AniDbMetadataPlugin(new StubMetadataHttpClient(_ => null!))
             .FetchAsync(new OnlineMetadataRequest("Evangelion", null, "en"), CancellationToken.None);
 
         Assert.False(result.Succeeded);
@@ -140,7 +141,7 @@ public class AniDbMetadataPluginTests
         var sent = Assert.Single(http.Requests);
         Assert.Equal("https://anidb.net/anime/1", sent.Uri?.AbsoluteUri);
         Assert.Equal(System.Net.Http.HttpMethod.Get, sent.Method);
-        Assert.Equal("SkyCD/3.0 OnlineMetadata (+https://github.com/SkyCD/SkyCD)", sent.UserAgent);
+        Assert.Equal(TimeSpan.Zero, sent.Interval);
         Assert.Equal(cancellation.Token, sent.Token);
     }
 

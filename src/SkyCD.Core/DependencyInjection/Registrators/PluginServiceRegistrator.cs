@@ -19,7 +19,7 @@ using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Indexing;
 using SkyCD.SDK.Capabilities.Media;
-using SkyCD.Plugin.Filter.AiContent.Contracts;
+using SkyCD.SDK.Capabilities.ContentFiltering;
 using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Plugin.Host.Filtering;
 using SkyCD.Plugin.Host.Indexing;
@@ -72,7 +72,7 @@ public sealed class PluginServiceRegistrator
                 resolver.Resolve<HostVersionProvider>().Current,
                 resolver.Resolve<INetworkAvailability>(IfUnresolved.ReturnDefault),
                 pluginId => resolver.Resolve<OAuthService>().ForPlugin(pluginId),
-                resolveSettingsStorage: pluginId => resolver.Resolve<AppPluginStorageApiFactory>().ForPlugin(pluginId),
+                resolveDataStorage: pluginId => resolver.Resolve<AppPluginStorageApiFactory>().ForPlugin(pluginId),
                 resolveTranslations: namespaceName => resolver
                     .Resolve<PluginTranslationResolver>(IfUnresolved.ReturnDefault)?.Invoke(namespaceName),
                 loggerFactory: resolver.Resolve<ILoggerFactory>(IfUnresolved.ReturnDefault),
@@ -226,10 +226,9 @@ public sealed class PluginServiceRegistrator
             plugin.Capabilities.OfType<IDescriptionGeneratorCapability>())),
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
-        // Content-based exclusion aggregates every enabled filter plugin. Only configured filters
-        // (with an active prompt) take part, so the funnel stays a no-op without the filter plugin.
+        // Aggregate enabled filter plugins.
         registrator.RegisterInstance(new ContentFilterExtensionManager(plugins.SelectMany(plugin =>
-            plugin.Capabilities.OfType<IAiContentFilterCapability>())),
+            plugin.Capabilities.OfType<IContentFilterCapability>())),
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         // Online metadata sources are aggregated host-side so a description generator consumes facts without

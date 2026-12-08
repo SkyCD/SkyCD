@@ -21,8 +21,8 @@ internal enum PackageEntryPathRules
 /// Normalizes and validates package and archive entry paths so extraction cannot escape the target directory.
 /// </summary>
 /// <remarks>
-/// This file is linked into the host (SkyCD.Core) and the archive and disk image plugins, so package and archive
-/// entry rules cannot drift.
+/// This file is linked into SkyCD.Core and SkyCD.Plugin.Release so their package validation
+/// rules cannot drift.
 /// </remarks>
 internal static class PackageEntryPath
 {
