@@ -12,9 +12,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Filter.AiContent.Contracts\SkyCD.Plugin.Filter.AiContent.Contracts.csproj" />
   </ItemGroup>
-  <!-- Shared with the archive plugins: plugin package and archive entry paths use the same rules. -->
+  <!-- Shared with the release tool so both use the same package path rules. -->
   <ItemGroup>
-    <Compile Include="..\..\Plugins\Shared\Installation\PackageEntryPath.cs" Link="Plugins\Shared\Installation\PackageEntryPath.cs"/>
+    <Compile Include="..\SkyCD.Plugin.Runtime\Packaging\PackageEntryPath.cs" Link="SkyCD.Plugin.Runtime\Packaging\PackageEntryPath.cs"/>
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="SkyCD.Plugin.Runtime.Tests" />
