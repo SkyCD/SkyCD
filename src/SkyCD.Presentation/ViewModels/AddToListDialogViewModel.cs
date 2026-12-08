@@ -1420,7 +1420,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     private IEnumerable<(ValidationTarget Target, string Message)> GetCaptureValidationFailures()
     {
-        if (string.IsNullOrWhiteSpace(CaptureLabel))
+        if (SelectedCaptureProvider is not ISourceFactorySetupCapability && string.IsNullOrWhiteSpace(CaptureLabel))
         {
             yield return (ValidationTarget.CaptureName, LocalizationService.Current.Get(UiKeys.CaptureNameRequired));
         }

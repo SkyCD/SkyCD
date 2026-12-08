@@ -155,15 +155,17 @@ public class AddToListCaptureSourceTests
         Assert.Null(provider.LastDraft);
     }
 
-    [Fact]
-    public async Task SetupProvider_AcceptedSettingsAndContextSurviveDialogClose()
+    [Theory]
+    [InlineData("")]
+    [InlineData("Purchases")]
+    public async Task SetupProvider_AcceptedSettingsAndContextSurviveDialogClose(string label)
     {
         var provider = new SetupProvider();
         using var vm = CreateViewModel(provider);
         vm.CatalogPath = "/catalog.skycd";
         vm.SetTargetParent("parent-1", "Purchases");
         vm.SourceMode = AddToListSourceMode.CaptureSource;
-        vm.CaptureLabel = "Purchases";
+        vm.CaptureLabel = label;
         vm.CaptureDestination = Destination;
         await vm.ConfirmCommand.ExecuteAsync(null);
         Assert.True(vm.DialogAccepted);
@@ -175,7 +177,7 @@ public class AddToListCaptureSourceTests
         await vm.AddCaptureSourceAsync();
         Assert.Equal("account-1", provider.LastDraft!.Settings["account_id"]);
         Assert.Equal(provider.ProviderId, provider.LastDraft.Location);
-        Assert.Equal("Purchases", provider.LastDraft.Label);
+        Assert.Equal(label, provider.LastDraft.Label);
         Assert.Equal(Destination, provider.LastDraft.DestinationFolder);
     }
 
