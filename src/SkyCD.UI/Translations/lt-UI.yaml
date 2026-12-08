@@ -99,6 +99,11 @@ common:
   browse: "Naršyti..."
   save: "Įrašyti"
 window:
+  missing_data:
+    provider_match:
+      instructions: "Pasirinkite atitikmenį arba įveskite teikėjo ID. Jei norite praleisti teikėją, palikite ID lauką tuščią."
+      hint: "Pasirinkite atitikmenį iš „{0}“"
+      id_label: "„{0}“ ID"
   add_to_list:
     account_sign_in:
       offline_hint: "MAGIX prisijungimas nepasiekiamas be tinklo ryšio."
@@ -526,8 +531,8 @@ window:
     reset_toolbar: "Atkurti"
     fill_missing_data: "Užpildyti trūkstamus duomenis…"
     missing_data_welcome: "Trūkstamų duomenų vedlys"
-    missing_data_intro: "Vedlys bandys užpildyti {0} pasirinktų failų trūkstamus duomenis naudodamas aprašymų papildinius. Tada galėsite įvesti likusius duomenis. Uždarius vedlį įvesti duomenys išsaugomi."
-    missing_data_automatic: "Duomenų pildymas naudojant aprašymų papildinius"
+    missing_data_intro: "Vedlys bandys užpildyti {0} pasirinktų failų trūkstamus duomenis naudodamas įjungtus papildinius. Tada galėsite įvesti likusius duomenis. Uždarius vedlį įvesti duomenys išsaugomi."
+    missing_data_automatic: "Trūkstamų duomenų paieška"
     missing_data_running: "Atnaujinami pasirinkti failai…"
     missing_data_automatic_result: "Papildinių darbas baigtas. Nepavyko atnaujinti failų: {0}. Spauskite „Toliau“ ir peržiūrėkite likusius laukus."
     missing_data_automatic_done: "Papildinių darbas baigtas. Spauskite „Toliau“ ir peržiūrėkite likusius laukus."

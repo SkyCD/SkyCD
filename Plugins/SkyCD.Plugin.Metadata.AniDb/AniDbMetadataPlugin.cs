@@ -11,7 +11,7 @@ using SkyCD.Plugin.OnlineMetadata.Parsing;
 namespace SkyCD.Plugin.Metadata.AniDb;
 
 /// <summary>Fetches an explicitly identified AniDB record and reads its structured data and infobox.</summary>
-public sealed class AniDbMetadataPlugin : IMetadataGatherer
+public sealed class AniDbMetadataPlugin : IOnlineMetadataSearchCapability
 {
     /// <summary>Stable source id shared with saved GenDesc settings and template variables.</summary>
     public const string SourceIdValue = "anidb";
@@ -28,6 +28,21 @@ public sealed class AniDbMetadataPlugin : IMetadataGatherer
     public string DisplayName => "AniDB";
 
     public IReadOnlyList<string> KnownHosts => Hosts;
+
+    public string ProviderIdProperty => "AniDbId";
+
+    public bool RequiresAnimeClassification => true;
+
+    public Task<IReadOnlyList<OnlineMetadataCandidate>> SearchAsync(OnlineMetadataSearchRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.Title) || request.IsAnime != true)
+            return Task.FromResult<IReadOnlyList<OnlineMetadataCandidate>>([]);
+
+        var query = Uri.EscapeDataString(request.Title.Trim());
+        return TitleLookup.SearchAsync(http, new Uri($"https://anidb.net/search/?q={query}"), request.Title,
+            Hosts, static uri => TitleLookup.ReadNumericPathId(uri, "/anime/"), cancellationToken);
+    }
 
     internal string? ResolveUrl(MetadataTarget target, IDictionary<string, string>? properties = null)
     {

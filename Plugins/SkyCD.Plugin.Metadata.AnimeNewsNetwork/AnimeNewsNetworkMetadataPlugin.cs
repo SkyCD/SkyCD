@@ -11,7 +11,7 @@ using SkyCD.Plugin.OnlineMetadata.Parsing;
 namespace SkyCD.Plugin.Metadata.AnimeNewsNetwork;
 
 /// <summary>Fetches an explicitly identified Anime News Network encyclopedia record and reads its structured data and profile table.</summary>
-public sealed class AnimeNewsNetworkMetadataPlugin : IMetadataGatherer
+public sealed class AnimeNewsNetworkMetadataPlugin : IOnlineMetadataSearchCapability
 {
     /// <summary>Stable source id shared with saved GenDesc settings and template variables.</summary>
     public const string SourceIdValue = "ann";
@@ -28,6 +28,21 @@ public sealed class AnimeNewsNetworkMetadataPlugin : IMetadataGatherer
     public string DisplayName => "Anime News Network";
 
     public IReadOnlyList<string> KnownHosts => Hosts;
+
+    public string ProviderIdProperty => "AnimeNewsNetworkId";
+
+    public bool RequiresAnimeClassification => true;
+
+    public Task<IReadOnlyList<OnlineMetadataCandidate>> SearchAsync(OnlineMetadataSearchRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.Title) || request.IsAnime != true)
+            return Task.FromResult<IReadOnlyList<OnlineMetadataCandidate>>([]);
+
+        var query = Uri.EscapeDataString(request.Title.Trim());
+        return TitleLookup.SearchAsync(http, new Uri($"https://www.animenewsnetwork.com/encyclopedia/search/name?q={query}"), request.Title,
+            Hosts, static uri => uri.AbsolutePath == "/encyclopedia/anime.php" ? System.Web.HttpUtility.ParseQueryString(uri.Query)["id"] : null, cancellationToken);
+    }
 
     internal string? ResolveUrl(MetadataTarget target, IDictionary<string, string>? properties = null)
     {

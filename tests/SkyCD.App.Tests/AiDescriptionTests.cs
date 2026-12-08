@@ -729,7 +729,7 @@ public sealed class AiDescriptionTests : IDisposable
 
         Assert.Equal([VideoIdentityCache.IdentitySourceId, "imdb", "anidb", "ann", "wikipedia"], requested);
         Assert.Equal("Matched Film", online.LastRequest!.Query);
-        Assert.Equal("665202", online.LastRequest.Properties["ImdbId"]);
+        Assert.Equal("123", online.LastRequest.Properties["ImdbId"]);
         Assert.Equal("video/mp4", online.LastRequest.File?.ContentType);
         Assert.Equal(0, online.LastRequest.File!.Source.RemainingReadBytes);
         Assert.Contains(store.GetRecordsForEntry(entry.Id), record => record.Capability == VideoIdentityCache.Capability);

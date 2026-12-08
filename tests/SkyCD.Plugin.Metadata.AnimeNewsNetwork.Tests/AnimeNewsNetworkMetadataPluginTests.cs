@@ -32,6 +32,27 @@ public class AnimeNewsNetworkMetadataPluginTests
     }
 
     [Fact]
+    public async Task SearchReturnsDistinctProviderRecordsAndMarksExactTitles()
+    {
+        var plugin = Plugin(OnlineMetadataFixtures.Read("ann-search.html"));
+
+        var results = await plugin.SearchAsync(new("Cowboy Bebop", IsAnime: true), CancellationToken.None);
+
+        Assert.Collection(results,
+            exact =>
+            {
+                Assert.Equal("13", exact.ProviderId);
+                Assert.Equal("Cowboy Bebop", exact.Title);
+                Assert.True(exact.IsExactTitleMatch);
+            },
+            alternative =>
+            {
+                Assert.Equal("9999", alternative.ProviderId);
+                Assert.False(alternative.IsExactTitleMatch);
+            });
+    }
+
+    [Fact]
     public async Task CatalogLookupSkipsTitleSearchWithoutConfirmedId()
     {
         var http = new StubMetadataHttpClient("");

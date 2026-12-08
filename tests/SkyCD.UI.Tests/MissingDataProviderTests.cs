@@ -1,0 +1,141 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using DryIoc;
+using SkyCD.App.Views;
+using SkyCD.Couchbase;
+using SkyCD.Couchbase.DependencyInjection;
+using SkyCD.Documents;
+using SkyCD.Documents.Enum;
+using SkyCD.Documents.Repository;
+using SkyCD.Plugin.Host.Media;
+using SkyCD.Presentation.MediaCache;
+using SkyCD.SDK.Capabilities.Media;
+using SkyCD.TestSupport;
+using Xunit;
+
+namespace SkyCD.UI.Tests;
+
+public sealed class MissingDataProviderTests
+{
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [InlineData(null)]
+    public async Task Wizard_ConfirmsMatchesAndPersistsEachProviderIndependently(bool? anime)
+    {
+        using var sandbox = new AppDataSandbox();
+        using var container = new Container();
+        new CouchbaseServiceRegistrator().RegisterServices(container);
+        var catalog = (CatalogDocumentRepository)container.Resolve<RepositoryManager>().For<CatalogDocument>();
+        using var store = MediaCacheStore.Create();
+        var file = new CatalogDocument { Id = "provider-test", Name = "Cowboy Bebop.mkv", Type = CatalogDocumentType.File };
+        file.Properties["Title"] = "Cowboy Bebop";
+        file.Properties["Year"] = "1998";
+        file.Properties["Type"] = "Series";
+        if (anime.HasValue) file.Properties["IsAnime"] = anime.Value;
+        catalog.Save(file.Id, file);
+
+        var imdb = new SearchProvider("imdb", "ImdbId", false, [new("1234567", "Cowboy Bebop", "1998", true)]);
+        var aniDb = new SearchProvider("anidb", "AniDbId", true, [new("23", "Cowboy Bebop", "TV", true)]);
+        var ann = new SearchProvider("ann", "AnimeNewsNetworkId", true,
+            [new("12", "Cowboy Bebop", "1998 TV", true), new("13", "Cowboy Bebop", "2001 film", true)]);
+        var sources = new OnlineMetadataExtensionManager([
+            new("imdb", "1", imdb), new("anidb", "1", aniDb), new("ann", "1", ann)
+        ]);
+
+        var window = new MissingDataWindow([file], new MissingDataEditor(catalog, store), null, sources)
+        {
+            Width = 480,
+            Height = 360
+        };
+        window.Show();
+        try
+        {
+            var next = window.FindControl<Button>("NextButton")!;
+            next.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await WaitForNextAsync(next);
+            var entry = catalog.Get(file.Id)!;
+            Assert.False(entry.Properties.ContainsKey("ImdbId"));
+            Assert.False(entry.Properties.ContainsKey("AnimeNewsNetworkId"));
+            Assert.Equal(anime == true, entry.Properties.ContainsKey("AniDbId"));
+            Assert.Equal(new OnlineMetadataSearchRequest("Cowboy Bebop", 1998, "Series", anime), imdb.Request);
+            Assert.Equal(anime == true, aniDb.Request is not null);
+            Assert.Equal(anime == true, ann.Request is not null);
+            if (anime == true)
+                Assert.Equal("23", aniDb.FetchedId);
+
+            next.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            var pickers = window.GetVisualDescendants().OfType<ComboBox>().ToArray();
+            Assert.Equal(anime == true ? 2 : 1, pickers.Length);
+            Assert.All(pickers, picker =>
+            {
+                Assert.Equal(-1, picker.SelectedIndex);
+                Assert.True(picker.Bounds.Width > 0);
+                Assert.True(picker.TranslatePoint(new(picker.Bounds.Width, 0), window)!.Value.X <= window.Width);
+            });
+            if (anime == true)
+                pickers.Single(picker => picker.ItemCount == 2).SelectedIndex = 1;
+            else if (anime is null)
+                window.GetVisualDescendants().OfType<SkyCD.UI.Controls.Inputs.LabeledTextBox>()
+                    .Single(input => input.Label?.Contains("Anime News Network ID") == true).Text = "14";
+            pickers.Single(picker => picker.ItemCount == 1).SelectedIndex = 0;
+            next.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await WaitForNextAsync(next);
+
+            entry = catalog.Get(file.Id)!;
+            Assert.Equal("1234567", entry.Properties["ImdbId"]);
+            Assert.Equal("1234567", imdb.FetchedId);
+            Assert.Equal(anime == true ? "23" : null, entry.Properties.GetValueOrDefault("AniDbId"));
+            var expectedAnnId = anime == true ? "13" : anime is null ? "14" : null;
+            Assert.Equal(expectedAnnId, entry.Properties.GetValueOrDefault("AnimeNewsNetworkId"));
+            Assert.Equal(expectedAnnId, ann.FetchedId);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private static async Task WaitForNextAsync(Button next)
+    {
+        for (var attempt = 0; attempt < 100 && !next.IsEnabled; attempt++)
+            await Task.Delay(20);
+
+        Assert.True(next.IsEnabled);
+    }
+
+    private sealed class SearchProvider(string sourceId, string property, bool animeOnly,
+        IReadOnlyList<OnlineMetadataCandidate> candidates) : IOnlineMetadataSearchCapability
+    {
+        public string SourceId => sourceId;
+        public string DisplayName => sourceId == "ann" ? "Anime News Network" : sourceId;
+        public string ProviderIdProperty => property;
+        public bool RequiresAnimeClassification => animeOnly;
+        public OnlineMetadataSearchRequest? Request { get; private set; }
+        public string? FetchedId { get; private set; }
+
+        public Task<IReadOnlyList<OnlineMetadataCandidate>> SearchAsync(OnlineMetadataSearchRequest request,
+            CancellationToken cancellationToken)
+        {
+            Request = request;
+            return Task.FromResult(candidates);
+        }
+
+        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, string> properties,
+            CancellationToken cancellationToken)
+        {
+            FetchedId = properties[property];
+            return Task.FromResult(MetadataGatheringResult.Success(SourceId, null,
+                new Dictionary<string, string> { ["Title"] = "Cowboy Bebop" }));
+        }
+    }
+}

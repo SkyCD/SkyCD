@@ -15,7 +15,7 @@ namespace SkyCD.Plugin.Metadata.Imdb;
 /// Facts come primarily from the embedded JSON-LD and Open Graph data IMDb
 /// serves, with a light genre-anchor pass layered on when those are absent.
 /// </summary>
-public sealed class ImdbMetadataPlugin : IMetadataGatherer
+public sealed class ImdbMetadataPlugin : IOnlineMetadataSearchCapability
 {
     /// <summary>Stable source id shared with saved GenDesc settings and template variables.</summary>
     public const string SourceIdValue = "imdb";
@@ -32,6 +32,21 @@ public sealed class ImdbMetadataPlugin : IMetadataGatherer
     public string DisplayName => "IMDb";
 
     public IReadOnlyList<string> KnownHosts => Hosts;
+
+    public string ProviderIdProperty => "ImdbId";
+
+    public bool RequiresAnimeClassification => false;
+
+    public Task<IReadOnlyList<OnlineMetadataCandidate>> SearchAsync(OnlineMetadataSearchRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.Title))
+            return Task.FromResult<IReadOnlyList<OnlineMetadataCandidate>>([]);
+
+        var query = Uri.EscapeDataString(request.Title.Trim());
+        return TitleLookup.SearchAsync(http, new Uri($"https://www.imdb.com/find/?q={query}&s=tt"), request.Title,
+            Hosts, static uri => TitleLookup.ReadNumericPathId(uri, "/title/tt"), cancellationToken);
+    }
 
     internal string? ResolveUrl(MetadataTarget target, IDictionary<string, string>? properties = null)
     {

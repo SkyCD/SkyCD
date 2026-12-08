@@ -32,6 +32,24 @@ public class ImdbMetadataPluginTests
     }
 
     [Fact]
+    public async Task SearchKeepsSameTitleRecordsSeparate()
+    {
+        var http = new StubMetadataHttpClient("""
+            <li class="ipc-metadata-list-summary-item"><a href="/title/tt0084787/">The Thing</a> 1982</li>
+            <li class="ipc-metadata-list-summary-item"><a href="/title/tt0905372/">The Thing</a> 2011</li>
+            """);
+        var plugin = new ImdbMetadataPlugin(http);
+
+        var results = await plugin.SearchAsync(new("The Thing", 1982, "Movie"), CancellationToken.None);
+
+        Assert.Equal(["0084787", "0905372"], results.Select(candidate => candidate.ProviderId));
+        Assert.All(results, candidate => Assert.True(candidate.IsExactTitleMatch));
+        Assert.Contains("1982", results[0].Details);
+        Assert.Contains("2011", results[1].Details);
+        Assert.Single(http.Requested);
+    }
+
+    [Fact]
     public async Task CatalogLookupSkipsTitleSearchWithoutConfirmedId()
     {
         var http = new StubMetadataHttpClient("");
