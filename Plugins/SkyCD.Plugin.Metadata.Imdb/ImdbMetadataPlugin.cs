@@ -15,7 +15,7 @@ namespace SkyCD.Plugin.Metadata.Imdb;
 /// Facts come primarily from the embedded JSON-LD and Open Graph data IMDb
 /// serves, with a light genre-anchor pass layered on when those are absent.
 /// </summary>
-public sealed class ImdbMetadataPlugin : IOnlineMetadataSearchCapability
+public sealed class ImdbMetadataPlugin : IOnlineMetadataSuggestionCapability
 {
     /// <summary>Stable source id shared with saved GenDesc settings and template variables.</summary>
     public const string SourceIdValue = "imdb";
@@ -37,14 +37,18 @@ public sealed class ImdbMetadataPlugin : IOnlineMetadataSearchCapability
 
     public bool RequiresAnimeClassification => false;
 
-    public Task<IReadOnlyList<OnlineMetadataCandidate>> SearchAsync(OnlineMetadataSearchRequest request,
+    public Task<IReadOnlyList<OnlineMetadataCandidate>> SuggestAsync(OnlineMetadataSuggestionRequest request,
         CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.Title))
+        var title = TitleLookup.ReadSuggestionTitle(request);
+        if (ReadStoredId(request.Properties.GetValueOrDefault("ScannedImdbId")) is { } scannedId)
+            return Task.FromResult<IReadOnlyList<OnlineMetadataCandidate>>([new(scannedId, title, null, false)]);
+
+        if (string.IsNullOrWhiteSpace(title))
             return Task.FromResult<IReadOnlyList<OnlineMetadataCandidate>>([]);
 
-        var query = Uri.EscapeDataString(request.Title.Trim());
-        return TitleLookup.SearchAsync(http, new Uri($"https://www.imdb.com/find/?q={query}&s=tt"), request.Title,
+        var query = Uri.EscapeDataString(title);
+        return TitleLookup.SearchAsync(http, new Uri($"https://www.imdb.com/find/?q={query}&s=tt"), title,
             Hosts, static uri => TitleLookup.ReadNumericPathId(uri, "/title/tt"), cancellationToken);
     }
 
@@ -86,7 +90,11 @@ public sealed class ImdbMetadataPlugin : IOnlineMetadataSearchCapability
 
     private static string? ReadStoredId(IDictionary<string, string>? properties, string key)
     {
-        if (properties?.TryGetValue(key, out var value) != true) return null;
+        return properties?.TryGetValue(key, out var value) == true ? ReadStoredId(value) : null;
+    }
+
+    private static string? ReadStoredId(string? value)
+    {
         var id = value?.Trim();
         if (id?.StartsWith("tt", StringComparison.OrdinalIgnoreCase) == true) id = id[2..];
         return TitleLookup.IsNumericId(id) && id!.TrimStart('0').Length > 0 ? id.PadLeft(7, '0') : null;

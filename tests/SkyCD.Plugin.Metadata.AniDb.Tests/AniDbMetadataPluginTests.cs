@@ -36,7 +36,7 @@ public class AniDbMetadataPluginTests
     {
         var plugin = Plugin(OnlineMetadataFixtures.Read("anidb-search.html"));
 
-        var results = await plugin.SearchAsync(new("Neon Genesis Evangelion", IsAnime: true), CancellationToken.None);
+        var results = await plugin.SuggestAsync(new("Neon Genesis Evangelion.mkv", new Dictionary<string, string>()), CancellationToken.None);
 
         Assert.Collection(results,
             exact =>

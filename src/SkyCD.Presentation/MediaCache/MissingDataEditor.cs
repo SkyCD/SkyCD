@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Globalization;
-using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Host.Media;
@@ -64,44 +63,50 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMed
         repository.Save(updated.Id, updated);
     }
 
-    public async Task<IReadOnlyList<VideoProviderMatch>> SearchVideoAsync(string entryId,
+    public async Task<IReadOnlyList<VideoProviderMatch>> SuggestVideoMatchesAsync(string entryId,
         OnlineMetadataExtensionManager sources, CancellationToken cancellationToken)
     {
         if (repository.Get(entryId) is not { } entry || !IsVideo(entry))
             return [];
 
         var fingerprint = MediaSourceFingerprint.ForCatalogEntry(entry, repository.GetAll());
-        var metadata = store.GetRecordsForEntry(entryId)
-            .Where(record => record.State == MediaCacheRecordState.Captured && record.Fingerprint == fingerprint)
-            .OrderByDescending(record => record.Priority)
-            .SelectMany(record => record.Metadata)
-            .ToLookup(value => value.Key, StringComparer.OrdinalIgnoreCase);
-        var title = Read("Title") ?? Path.GetFileNameWithoutExtension(entry.Name);
-        var type = Read("Type");
-        var explicitClassification = Read("IsAnime");
-        bool? isAnime = bool.TryParse(explicitClassification, out var classified) ? classified
-            : HasAnimeLabel(type) || HasAnimeLabel(Read("Genre")) ? true : null;
-        var year = int.TryParse(Read("Year") ?? Read("ReleaseYear"), CultureInfo.InvariantCulture, out var parsedYear)
-            ? (int?)parsedYear : null;
-        var request = new OnlineMetadataSearchRequest(title, year, type, isAnime);
-        var missing = sources.SearchProviders.Where(provider => ReadCatalogValue(entry, provider.ProviderIdProperty) is null);
+        var properties = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var record in store.GetRecordsForEntry(entryId)
+                     .Where(record => record.State == MediaCacheRecordState.Captured && record.Fingerprint == fingerprint)
+                     .OrderByDescending(record => record.Priority))
+        {
+            foreach (var field in record.Metadata)
+            {
+                if (Convert.ToString(field.GetPayload(), CultureInfo.InvariantCulture) is { } value && HasValue(value))
+                    properties.TryAdd(field.Key, value);
+            }
+        }
+
+        foreach (var (key, payload) in entry.Properties)
+        {
+            if (Convert.ToString(payload, CultureInfo.InvariantCulture) is { } value && HasValue(value))
+                properties[key] = value;
+        }
+
+        var explicitClassification = properties.GetValueOrDefault("IsAnime");
+        var isAnime = bool.TryParse(explicitClassification, out var classified) ? classified
+            : HasAnimeLabel(properties.GetValueOrDefault("Type")) || HasAnimeLabel(properties.GetValueOrDefault("Genre"));
+        var request = new OnlineMetadataSuggestionRequest(entry.Name, properties);
+        var missing = sources.SuggestionProviders.Where(provider => ReadCatalogValue(entry, provider.ProviderIdProperty) is null);
         return await Task.WhenAll(missing.Select(async provider =>
         {
-            var candidates = !provider.RequiresAnimeClassification || isAnime == true
-                ? await sources.SearchAsync(provider, request, cancellationToken).ConfigureAwait(false)
+            var candidates = !provider.RequiresAnimeClassification || isAnime
+                ? await sources.SuggestAsync(provider, request, cancellationToken).ConfigureAwait(false)
                 : [];
             return new VideoProviderMatch(provider, candidates);
         })).ConfigureAwait(false);
-
-        string? Read(string key) => ReadCatalogValue(entry, key) ??
-            metadata[key].Select(value => value.GetPayload()?.ToString()).FirstOrDefault(HasValue);
     }
 
-    public bool IsProviderIdMissing(string entryId, IOnlineMetadataSearchCapability provider) =>
+    public bool IsProviderIdMissing(string entryId, IOnlineMetadataSuggestionCapability provider) =>
         repository.Get(entryId) is { } entry && ReadCatalogValue(entry, provider.ProviderIdProperty) is null;
 
-    public IReadOnlyList<IOnlineMetadataSearchCapability> SaveProviderIds(string entryId,
-        IReadOnlyList<IOnlineMetadataSearchCapability> providers, IReadOnlyDictionary<string, string?> values)
+    public IReadOnlyList<IOnlineMetadataSuggestionCapability> SaveProviderIds(string entryId,
+        IReadOnlyList<IOnlineMetadataSuggestionCapability> providers, IReadOnlyDictionary<string, string?> values)
     {
         if (repository.Get(entryId) is not { } entry || !IsVideo(entry)) return [];
 
@@ -117,7 +122,7 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMed
     }
 
     public async Task FetchProviderMetadataAsync(string entryId, OnlineMetadataExtensionManager sources,
-        IReadOnlyList<IOnlineMetadataSearchCapability> providers, CancellationToken cancellationToken)
+        IReadOnlyList<IOnlineMetadataSuggestionCapability> providers, CancellationToken cancellationToken)
     {
         if (repository.Get(entryId) is not { } entry || !IsVideo(entry)) return;
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using AngleSharp.Dom;
@@ -15,6 +16,10 @@ internal static class TitleLookup
     public static string? ReadQuery(MetadataTarget target, IDictionary<string, string>? properties) =>
         target.Kind == MetadataTargetKind.Text ? target.Value
             : properties?.TryGetValue("Query", out var query) == true ? query : null;
+
+    public static string ReadSuggestionTitle(OnlineMetadataSuggestionRequest request) =>
+        request.Properties.TryGetValue("Title", out var title) && !string.IsNullOrWhiteSpace(title)
+            ? title.Trim() : Path.GetFileNameWithoutExtension(request.FileName);
 
     public static bool IsDetailUrl(string? url, string[] hosts, Func<Uri, string?> detailUrl) =>
         MetadataTarget.MatchesHost(url, hosts) && detailUrl(new Uri(url!)) is not null;

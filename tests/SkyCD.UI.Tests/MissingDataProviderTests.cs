@@ -40,12 +40,13 @@ public sealed class MissingDataProviderTests
         file.Properties["Title"] = "Cowboy Bebop";
         file.Properties["Year"] = "1998";
         file.Properties["Type"] = "Series";
+        file.Properties["OriginalLanguage"] = "Japanese";
         if (anime.HasValue) file.Properties["IsAnime"] = anime.Value;
         catalog.Save(file.Id, file);
 
-        var imdb = new SearchProvider("imdb", "ImdbId", false, [new("1234567", "Cowboy Bebop", "1998", true)]);
-        var aniDb = new SearchProvider("anidb", "AniDbId", true, [new("23", "Cowboy Bebop", "TV", true)]);
-        var ann = new SearchProvider("ann", "AnimeNewsNetworkId", true,
+        var imdb = new SuggestionProvider("imdb", "ImdbId", false, [new("1234567", "Cowboy Bebop", "1998", true)]);
+        var aniDb = new SuggestionProvider("anidb", "AniDbId", true, [new("23", "Cowboy Bebop", "TV", true)]);
+        var ann = new SuggestionProvider("ann", "AnimeNewsNetworkId", true,
             [new("12", "Cowboy Bebop", "1998 TV", true), new("13", "Cowboy Bebop", "2001 film", true)]);
         var sources = new OnlineMetadataExtensionManager([
             new("imdb", "1", imdb), new("anidb", "1", aniDb), new("ann", "1", ann)
@@ -66,7 +67,13 @@ public sealed class MissingDataProviderTests
             Assert.False(entry.Properties.ContainsKey("ImdbId"));
             Assert.False(entry.Properties.ContainsKey("AnimeNewsNetworkId"));
             Assert.Equal(anime == true, entry.Properties.ContainsKey("AniDbId"));
-            Assert.Equal(new OnlineMetadataSearchRequest("Cowboy Bebop", 1998, "Series", anime), imdb.Request);
+            Assert.NotNull(imdb.Request);
+            Assert.Equal(file.Name, imdb.Request.FileName);
+            Assert.Equal("Cowboy Bebop", imdb.Request.Properties["Title"]);
+            Assert.Equal("1998", imdb.Request.Properties["Year"]);
+            Assert.Equal("Series", imdb.Request.Properties["Type"]);
+            Assert.Equal("Japanese", imdb.Request.Properties["OriginalLanguage"]);
+            Assert.Equal(anime?.ToString(), imdb.Request.Properties.GetValueOrDefault("IsAnime"));
             Assert.Equal(anime == true, aniDb.Request is not null);
             Assert.Equal(anime == true, ann.Request is not null);
             if (anime == true)
@@ -113,17 +120,17 @@ public sealed class MissingDataProviderTests
         Assert.True(next.IsEnabled);
     }
 
-    private sealed class SearchProvider(string sourceId, string property, bool animeOnly,
-        IReadOnlyList<OnlineMetadataCandidate> candidates) : IOnlineMetadataSearchCapability
+    private sealed class SuggestionProvider(string sourceId, string property, bool animeOnly,
+        IReadOnlyList<OnlineMetadataCandidate> candidates) : IOnlineMetadataSuggestionCapability
     {
         public string SourceId => sourceId;
         public string DisplayName => sourceId == "ann" ? "Anime News Network" : sourceId;
         public string ProviderIdProperty => property;
         public bool RequiresAnimeClassification => animeOnly;
-        public OnlineMetadataSearchRequest? Request { get; private set; }
+        public OnlineMetadataSuggestionRequest? Request { get; private set; }
         public string? FetchedId { get; private set; }
 
-        public Task<IReadOnlyList<OnlineMetadataCandidate>> SearchAsync(OnlineMetadataSearchRequest request,
+        public Task<IReadOnlyList<OnlineMetadataCandidate>> SuggestAsync(OnlineMetadataSuggestionRequest request,
             CancellationToken cancellationToken)
         {
             Request = request;

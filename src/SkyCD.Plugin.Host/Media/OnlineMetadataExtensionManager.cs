@@ -16,13 +16,13 @@ public sealed record OnlineMetadataProvider(string PluginId, string PluginVersio
     public OnlineMetadataProvider(string pluginId, string pluginVersion, IMetadataGatherer gatherer)
         : this(pluginId, pluginVersion, new MetadataGathererAdapter(gatherer))
     {
-        Search = gatherer as IOnlineMetadataSearchCapability;
+        Suggestions = gatherer as IOnlineMetadataSuggestionCapability;
         ImplementationType = gatherer.GetType();
         Priority = MetadataPluginPriority.Read(gatherer) ?? 0;
         RequiredSourceId = MetadataPluginPriority.ReadAssemblyMetadata(gatherer, "SkyCD.OnlineMetadata.Requires");
     }
 
-    internal IOnlineMetadataSearchCapability? Search { get; }
+    internal IOnlineMetadataSuggestionCapability? Suggestions { get; }
 
     internal Type ImplementationType { get; } = Capability.GetType();
 
@@ -40,7 +40,7 @@ public sealed record OnlineMetadataProvider(string PluginId, string PluginVersio
 public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
 {
     private readonly OnlineMetadataProvider[] providers;
-    private readonly OnlineMetadataProvider[] searchProviders;
+    private readonly OnlineMetadataProvider[] suggestionProviders;
     private readonly ILogger<OnlineMetadataExtensionManager>? logger;
     private readonly MetadataWorkQueue metadataQueue;
 
@@ -58,7 +58,7 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
             .ThenBy(static provider => provider.ImplementationType.FullName, StringComparer.Ordinal)
             .DistinctBy(static provider => provider.Capability.SourceId, StringComparer.OrdinalIgnoreCase)
             .ToArray();
-        searchProviders = available.Where(static provider => provider.Search is not null).ToArray();
+        suggestionProviders = available.Where(static provider => provider.Suggestions is not null).ToArray();
         var admitted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var provider in available.Where(static provider => provider.RequiredSourceId is null))
             admitted.Add(provider.Capability.SourceId);
@@ -91,21 +91,21 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
         .Distinct(StringComparer.OrdinalIgnoreCase)
         .ToArray();
 
-    public IReadOnlyList<IOnlineMetadataSearchCapability> SearchProviders =>
-        searchProviders.Select(static provider => provider.Search!).ToArray();
+    public IReadOnlyList<IOnlineMetadataSuggestionCapability> SuggestionProviders =>
+        suggestionProviders.Select(static provider => provider.Suggestions!).ToArray();
 
-    public async Task<IReadOnlyList<OnlineMetadataCandidate>> SearchAsync(IOnlineMetadataSearchCapability provider,
-        OnlineMetadataSearchRequest request, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<OnlineMetadataCandidate>> SuggestAsync(IOnlineMetadataSuggestionCapability provider,
+        OnlineMetadataSuggestionRequest request, CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(15));
         try
         {
-            return await provider.SearchAsync(request, timeout.Token).WaitAsync(timeout.Token).ConfigureAwait(false);
+            return await provider.SuggestAsync(request, timeout.Token).WaitAsync(timeout.Token).ConfigureAwait(false);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
-            logger?.LogWarning("Candidate search using {SourceId} failed ({ExceptionType}).",
+            logger?.LogWarning("Candidate suggestions from {SourceId} failed ({ExceptionType}).",
                 provider.SourceId, exception.GetType().Name);
             return [];
         }
@@ -113,7 +113,7 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
 
     public Task<OnlineMetadataRun> FetchConfirmedAsync(IReadOnlyList<string> sourceIds,
         OnlineMetadataRequest request, CancellationToken cancellationToken) =>
-        FetchAsync(searchProviders, sourceIds, request, TimeSpan.FromSeconds(15), cancellationToken);
+        FetchAsync(suggestionProviders, sourceIds, request, TimeSpan.FromSeconds(15), cancellationToken);
 
     public Task<OnlineMetadataRun> FetchAsync(IReadOnlyList<string> sourceIds,
         OnlineMetadataRequest request, TimeSpan timeout, CancellationToken cancellationToken) =>

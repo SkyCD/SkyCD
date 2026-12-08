@@ -11,7 +11,7 @@ using SkyCD.Plugin.OnlineMetadata.Parsing;
 namespace SkyCD.Plugin.Metadata.AnimeNewsNetwork;
 
 /// <summary>Fetches an explicitly identified Anime News Network encyclopedia record and reads its structured data and profile table.</summary>
-public sealed class AnimeNewsNetworkMetadataPlugin : IOnlineMetadataSearchCapability
+public sealed class AnimeNewsNetworkMetadataPlugin : IOnlineMetadataSuggestionCapability
 {
     /// <summary>Stable source id shared with saved GenDesc settings and template variables.</summary>
     public const string SourceIdValue = "ann";
@@ -33,14 +33,18 @@ public sealed class AnimeNewsNetworkMetadataPlugin : IOnlineMetadataSearchCapabi
 
     public bool RequiresAnimeClassification => true;
 
-    public Task<IReadOnlyList<OnlineMetadataCandidate>> SearchAsync(OnlineMetadataSearchRequest request,
+    public Task<IReadOnlyList<OnlineMetadataCandidate>> SuggestAsync(OnlineMetadataSuggestionRequest request,
         CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.Title) || request.IsAnime != true)
+        var title = TitleLookup.ReadSuggestionTitle(request);
+        if (ReadStoredId(request.Properties.GetValueOrDefault("ScannedAnimeNewsNetworkId")) is { } scannedId)
+            return Task.FromResult<IReadOnlyList<OnlineMetadataCandidate>>([new(scannedId, title, null, false)]);
+
+        if (string.IsNullOrWhiteSpace(title))
             return Task.FromResult<IReadOnlyList<OnlineMetadataCandidate>>([]);
 
-        var query = Uri.EscapeDataString(request.Title.Trim());
-        return TitleLookup.SearchAsync(http, new Uri($"https://www.animenewsnetwork.com/encyclopedia/search/name?q={query}"), request.Title,
+        var query = Uri.EscapeDataString(title);
+        return TitleLookup.SearchAsync(http, new Uri($"https://www.animenewsnetwork.com/encyclopedia/search/name?q={query}"), title,
             Hosts, static uri => uri.AbsolutePath == "/encyclopedia/anime.php" ? System.Web.HttpUtility.ParseQueryString(uri.Query)["id"] : null, cancellationToken);
     }
 
@@ -76,7 +80,11 @@ public sealed class AnimeNewsNetworkMetadataPlugin : IOnlineMetadataSearchCapabi
 
     private static string? ReadStoredId(IDictionary<string, string>? properties, string key)
     {
-        if (properties?.TryGetValue(key, out var value) != true) return null;
+        return properties?.TryGetValue(key, out var value) == true ? ReadStoredId(value) : null;
+    }
+
+    private static string? ReadStoredId(string? value)
+    {
         var id = value?.Trim();
         return TitleLookup.IsNumericId(id) && id!.TrimStart('0').Length > 0 ? id : null;
     }

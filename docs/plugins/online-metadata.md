@@ -63,8 +63,10 @@ exact-title article with compatible work type and genre evidence in the lead.
 Confirmed Wikipedia article URLs can be fetched directly.
 
 For video files, the Fill missing data wizard uses enabled IMDb, AniDB and Anime News
-Network search providers even when description generation and OpenSubtitles are
-disabled. IMDb search results require confirmation. The wizard searches AniDB and Anime
+Network suggestion providers even when description generation and OpenSubtitles are
+disabled. Providers receive the filename and metadata properties and can suggest a
+scanned provider ID without running a title search. IMDb suggestions require
+confirmation. The wizard requests AniDB and Anime
 News Network when existing metadata identifies the video as anime. Each anime provider
 can automatically save a sole exact title match. The video page allows a candidate
 selection or manual ID entry. Blank inputs skip the provider. The wizard stores

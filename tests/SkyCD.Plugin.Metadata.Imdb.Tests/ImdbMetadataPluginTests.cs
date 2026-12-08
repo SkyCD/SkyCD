@@ -32,6 +32,21 @@ public class ImdbMetadataPluginTests
     }
 
     [Fact]
+    public async Task SuggestUsesScannedIdentityWithoutSearchingByTitle()
+    {
+        var http = new StubMetadataHttpClient("");
+        var plugin = new ImdbMetadataPlugin(http);
+        var request = new OnlineMetadataSuggestionRequest("unidentified.mkv",
+            new Dictionary<string, string> { ["ScannedImdbId"] = "tt0084787" });
+
+        var result = Assert.Single(await plugin.SuggestAsync(request, CancellationToken.None));
+
+        Assert.Equal("0084787", result.ProviderId);
+        Assert.False(result.IsExactTitleMatch);
+        Assert.Empty(http.Requested);
+    }
+
+    [Fact]
     public async Task SearchKeepsSameTitleRecordsSeparate()
     {
         var http = new StubMetadataHttpClient("""
@@ -40,7 +55,7 @@ public class ImdbMetadataPluginTests
             """);
         var plugin = new ImdbMetadataPlugin(http);
 
-        var results = await plugin.SearchAsync(new("The Thing", 1982, "Movie"), CancellationToken.None);
+        var results = await plugin.SuggestAsync(new("The Thing.mkv", new Dictionary<string, string> { ["Year"] = "1982", ["Type"] = "Movie" }), CancellationToken.None);
 
         Assert.Equal(["0084787", "0905372"], results.Select(candidate => candidate.ProviderId));
         Assert.All(results, candidate => Assert.True(candidate.IsExactTitleMatch));

@@ -11,7 +11,7 @@ using SkyCD.Plugin.OnlineMetadata.Parsing;
 namespace SkyCD.Plugin.Metadata.AniDb;
 
 /// <summary>Fetches an explicitly identified AniDB record and reads its structured data and infobox.</summary>
-public sealed class AniDbMetadataPlugin : IOnlineMetadataSearchCapability
+public sealed class AniDbMetadataPlugin : IOnlineMetadataSuggestionCapability
 {
     /// <summary>Stable source id shared with saved GenDesc settings and template variables.</summary>
     public const string SourceIdValue = "anidb";
@@ -33,14 +33,18 @@ public sealed class AniDbMetadataPlugin : IOnlineMetadataSearchCapability
 
     public bool RequiresAnimeClassification => true;
 
-    public Task<IReadOnlyList<OnlineMetadataCandidate>> SearchAsync(OnlineMetadataSearchRequest request,
+    public Task<IReadOnlyList<OnlineMetadataCandidate>> SuggestAsync(OnlineMetadataSuggestionRequest request,
         CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.Title) || request.IsAnime != true)
+        var title = TitleLookup.ReadSuggestionTitle(request);
+        if (ReadStoredId(request.Properties.GetValueOrDefault("ScannedAniDbId")) is { } scannedId)
+            return Task.FromResult<IReadOnlyList<OnlineMetadataCandidate>>([new(scannedId, title, null, false)]);
+
+        if (string.IsNullOrWhiteSpace(title))
             return Task.FromResult<IReadOnlyList<OnlineMetadataCandidate>>([]);
 
-        var query = Uri.EscapeDataString(request.Title.Trim());
-        return TitleLookup.SearchAsync(http, new Uri($"https://anidb.net/search/?q={query}"), request.Title,
+        var query = Uri.EscapeDataString(title);
+        return TitleLookup.SearchAsync(http, new Uri($"https://anidb.net/search/?q={query}"), title,
             Hosts, static uri => TitleLookup.ReadNumericPathId(uri, "/anime/"), cancellationToken);
     }
 
@@ -76,7 +80,11 @@ public sealed class AniDbMetadataPlugin : IOnlineMetadataSearchCapability
 
     private static string? ReadStoredId(IDictionary<string, string>? properties, string key)
     {
-        if (properties?.TryGetValue(key, out var value) != true) return null;
+        return properties?.TryGetValue(key, out var value) == true ? ReadStoredId(value) : null;
+    }
+
+    private static string? ReadStoredId(string? value)
+    {
         var id = value?.Trim();
         return TitleLookup.IsNumericId(id) && id!.TrimStart('0').Length > 0 ? id : null;
     }

@@ -196,7 +196,7 @@ public sealed partial class MissingDataWindow : Window
             editor.Save(file.Id, inputs.ToDictionary(pair => pair.Key, pair => pair.Value.Text));
             if (sources is not null && providerInputs.Count > 0)
             {
-                var saved = editor.SaveProviderIds(file.Id, sources.SearchProviders,
+                var saved = editor.SaveProviderIds(file.Id, sources.SuggestionProviders,
                     providerInputs.ToDictionary(pair => pair.Key, pair => pair.Value.Text));
                 if (saved.Count > 0)
                 {
@@ -234,22 +234,22 @@ public sealed partial class MissingDataWindow : Window
         RenderStep();
         try
         {
-            if (sources is { SearchProviders.Count: > 0 })
+            if (sources is { SuggestionProviders.Count: > 0 })
             {
                 foreach (var file in files)
                 {
-                    var found = await editor.SearchVideoAsync(file.Id, sources, CancellationToken.None);
+                    var found = await editor.SuggestVideoMatchesAsync(file.Id, sources, CancellationToken.None);
                     matches[file.Id] = found;
                     var automatic = found.Where(match => match.AutomaticMatch is not null)
                         .ToDictionary(match => match.Provider.ProviderIdProperty, match => match.AutomaticMatch?.ProviderId);
-                    editor.SaveProviderIds(file.Id, sources.SearchProviders, automatic);
-                    await editor.FetchProviderMetadataAsync(file.Id, sources, sources.SearchProviders, CancellationToken.None);
+                    editor.SaveProviderIds(file.Id, sources.SuggestionProviders, automatic);
+                    await editor.FetchProviderMetadataAsync(file.Id, sources, sources.SuggestionProviders, CancellationToken.None);
                 }
             }
 
             if (descriptions?.GetProviderInfo().IsEnabled != true)
             {
-                pluginStatus = Text(sources is { SearchProviders.Count: > 0 }
+                pluginStatus = Text(sources is { SuggestionProviders.Count: > 0 }
                     ? UiKeys.MissingDataAutomaticDone : UiKeys.MissingDataUnavailable);
                 return;
             }

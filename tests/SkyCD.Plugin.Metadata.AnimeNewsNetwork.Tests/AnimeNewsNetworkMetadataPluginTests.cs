@@ -36,7 +36,7 @@ public class AnimeNewsNetworkMetadataPluginTests
     {
         var plugin = Plugin(OnlineMetadataFixtures.Read("ann-search.html"));
 
-        var results = await plugin.SearchAsync(new("Cowboy Bebop", IsAnime: true), CancellationToken.None);
+        var results = await plugin.SuggestAsync(new("Cowboy Bebop.mkv", new Dictionary<string, string>()), CancellationToken.None);
 
         Assert.Collection(results,
             exact =>
