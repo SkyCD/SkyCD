@@ -36,6 +36,7 @@ public sealed class DiscoveredPluginFactory
     [
         new(typeof(IEncryptedPropertyService), (_, _) => () => EncryptedPropertyService.Instance),
         new(typeof(IHostDialogService), (factory, _) => factory.resolveDialogService),
+        new(typeof(IPluginTemporaryFileService), (_, _) => () => PluginTemporaryFileService.Instance),
         new(typeof(IPluginIconResolver), (factory, _) => factory.resolveIconResolver),
         new(typeof(IHttpClient), (factory, _) => () => factory.httpClient.Value),
         new(typeof(INetworkAvailability), (factory, _) => () => factory.networkAvailability),

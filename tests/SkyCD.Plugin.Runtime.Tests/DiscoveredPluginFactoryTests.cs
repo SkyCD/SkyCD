@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.SDK.Localization;
@@ -16,6 +17,69 @@ namespace SkyCD.Plugin.Runtime.Tests;
 
 public sealed class DiscoveredPluginFactoryTests
 {
+    [Fact]
+    public void BuildFromAssembly_InjectsTemporaryFileServiceAndCleansUpSidecars()
+    {
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
+        var capability = Assert.Single(plugin.Capabilities.OfType<TemporaryFileCapability>());
+        using var first = capability.TemporaryFiles.Create("catalog.db");
+        using var second = capability.TemporaryFiles.Create("catalog.db");
+        var directory = Path.GetDirectoryName(first.Path)!;
+        Assert.NotEqual(first.Path, second.Path);
+        File.WriteAllText(first.Path, "snapshot");
+        File.WriteAllText(first.Path + "-wal", "sidecar");
+
+        first.Dispose();
+
+        Assert.False(Directory.Exists(directory));
+        Assert.True(Directory.Exists(Path.GetDirectoryName(second.Path)));
+        Assert.Throws<ArgumentException>(() => capability.TemporaryFiles.Create("../catalog.db"));
+    }
+
+    [Fact]
+    public async Task TemporaryFileService_CopiesRemainingContentsAndLeavesSourceOpen()
+    {
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
+        var capability = Assert.Single(plugin.Capabilities.OfType<TemporaryFileCapability>());
+        using var source = new MemoryStream([1, 2, 3]) { Position = 1 };
+
+        using var lease = await capability.TemporaryFiles.CopyFromAsync(source, "catalog.db");
+
+        Assert.Equal(new byte[] { 2, 3 }, File.ReadAllBytes(lease.Path));
+        Assert.True(source.CanRead);
+    }
+
+    [Fact]
+    public async Task TemporaryFileService_DeletesPartialCopyWhenCanceled()
+    {
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
+        var capability = Assert.Single(plugin.Capabilities.OfType<TemporaryFileCapability>());
+        using var source = new InterruptedCopyStream();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            capability.TemporaryFiles.CopyFromAsync(source, "catalog.db"));
+
+        Assert.NotNull(source.DestinationPath);
+        Assert.False(Directory.Exists(Path.GetDirectoryName(source.DestinationPath)));
+    }
+
+    private sealed class InterruptedCopyStream : MemoryStream
+    {
+        public string? DestinationPath { get; private set; }
+
+        public override Task CopyToAsync(Stream destination, int bufferSize, CancellationToken cancellationToken)
+        {
+            DestinationPath = Assert.IsType<FileStream>(destination).Name;
+            destination.WriteByte(1);
+            return Task.FromException(new OperationCanceledException());
+        }
+    }
+
+    private sealed class TemporaryFileCapability(IPluginTemporaryFileService temporaryFiles) : IPluginCapability
+    {
+        public IPluginTemporaryFileService TemporaryFiles { get; } = temporaryFiles;
+    }
+
     [Fact]
     public void BuildFromAssembly_ReturnsDiscoveredPlugin_WhenAssemblyIsCompatible()
     {
