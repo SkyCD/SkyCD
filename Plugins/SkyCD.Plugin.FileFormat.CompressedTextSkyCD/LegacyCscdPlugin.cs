@@ -8,10 +8,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Export;
-using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
+using SkyCD.Plugin.FileFormat.CompressedTextSkyCD.Models;
+using SkyCD.Plugin.FileFormat.CompressedTextSkyCD.Parsing;
 
-namespace SkyCD.Plugin.FileFormat.LegacySkyCD;
+namespace SkyCD.Plugin.FileFormat.CompressedTextSkyCD;
 
 public sealed class LegacyCscdPlugin : IFileFormatPluginCapability, IDataLossAwareFileFormatCapability
 {

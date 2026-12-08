@@ -894,6 +894,12 @@
           "Microsoft.Extensions.Logging.EventLog": "[11.0.0, )"
         }
       },
+      "skycd.plugin.fileformat.compressedtextskycd": {
+        "type": "Project",
+        "dependencies": {
+          "SkyCD.SDK": "[3.0.0-alpha.42, 3.0.0-alpha.42]"
+        }
+      },
       "skycd.plugin.fileformat.legacyskycd": {
         "type": "Project",
         "dependencies": {

@@ -2,9 +2,9 @@ using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Plugin.FileFormat.LegacySkyCD.Exceptions;
+using SkyCD.Plugin.FileFormat.CompressedTextSkyCD.Exceptions;
 
-namespace SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
+namespace SkyCD.Plugin.FileFormat.CompressedTextSkyCD.Parsing;
 
 // DeflateStream requests more input only while its inflater needs bytes. An underlying
 // EOF at that point indicates truncation, even if it already yielded some complete lines.
