@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <Version>0.1.0</Version>
+        <PackageId>SkyCD.Plugin.Imaging</PackageId>
+        <Authors>SkyCD</Authors>
+        <Description>Shared cover image and document thumbnail rendering for SkyCD plugins.</Description>
+        <RepositoryUrl>https://github.com/SkyCD/SkyCD</RepositoryUrl>
+        <PackageLicenseFile>LICENSE</PackageLicenseFile>
+    </PropertyGroup>
+    <ItemGroup>
+        <None Include="../../LICENSE" Pack="true" PackagePath="" />
+        <PackageReference Include="SkiaSharp" Version="3.119.4" />
+        <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="3.119.4" />
+    </ItemGroup>
+</Project>

@@ -14,6 +14,7 @@
         <Project Path="Plugins/SkyCD.Plugin.Metadata.Wikipedia/SkyCD.Plugin.Metadata.Wikipedia.csproj"/>
     </Folder>
     <Folder Name="/src/">
+        <Project Path="src/SkyCD.Plugin.Imaging/SkyCD.Plugin.Imaging.csproj"/>
         <Project Path="src/SkyCD.App/SkyCD.App.csproj"/>
         <Project Path="src/SkyCD.Cli/SkyCD.Cli.csproj"/>
         <Project Path="src/SkyCD.Core/SkyCD.Core.csproj"/>
@@ -28,6 +29,7 @@
         <Project Path="src/SkyCD.UI/SkyCD.UI.csproj"/>
     </Folder>
     <Folder Name="/tests/">
+        <Project Path="tests/SkyCD.Plugin.Imaging.Tests/SkyCD.Plugin.Imaging.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Release.Tests/SkyCD.Plugin.Release.Tests.csproj"/>
         <Project Path="tests/SkyCD.App.Tests/SkyCD.App.Tests.csproj"/>
         <Project Path="tests/SkyCD.Cli.Tests/SkyCD.Cli.Tests.csproj"/>

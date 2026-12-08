@@ -1,8 +1,9 @@
 using System;
 using System.Threading;
 using SkiaSharp;
+using SkyCD.Plugin.Imaging.Exceptions;
 
-namespace SkyCD.Plugin.Preview.Export;
+namespace SkyCD.Plugin.Imaging;
 
 /// <summary>
 /// Turns an encoded source image into an opaque JPEG whose longest edge is at most the configured size.
@@ -11,43 +12,40 @@ namespace SkyCD.Plugin.Preview.Export;
 /// Decoding happens on an in-memory buffer, never on a stream that calls back into the host, so a read
 /// failure stays an ordinary managed exception. Images smaller than the bound keep their size — a cover is
 /// never upscaled — and the decoded pixel count is checked before allocation because a small compressed file
-/// can still describe a canvas far larger than the cover needs. The <c>subject</c> parameter is the leading
-/// noun phrase of every message ("the cover" or "the page") so each plugin keeps its own wording, and
-/// <paramref name="createException"/> lets the caller raise its own exception type.
+/// can still describe a canvas far larger than the cover needs.
 /// </remarks>
-internal static class CoverImageRenderer
+public static class CoverImageRenderer
 {
-    internal static byte[] Render(
+    public static byte[] Render(
         byte[] source,
         int maximumDimension,
         long maximumPixels,
         int jpegQuality,
         string subject,
-        Func<string, Exception> createException,
         CancellationToken cancellationToken)
     {
         using var data = SKData.CreateCopy(source);
         using var codec = SKCodec.Create(data)
-                          ?? throw createException($"{subject} is not a recognized image container");
+                          ?? throw new UnrecognizedImageContainerException(subject);
         var info = codec.Info;
         if (info.Width <= 0 || info.Height <= 0)
         {
-            throw createException($"{subject} reports an empty image of {info.Width}x{info.Height}");
+            throw new EmptyImageDimensionsException(subject, info.Width, info.Height);
         }
 
         if ((long)info.Width * info.Height > maximumPixels)
         {
-            throw createException($"{subject} decodes to {info.Width}x{info.Height}, above the pixel bound");
+            throw new ImagePixelLimitExceededException(subject, info.Width, info.Height);
         }
 
         var decodeInfo = new SKImageInfo(info.Width, info.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
         using var bitmap = SKBitmap.Decode(codec, decodeInfo)
-                           ?? throw createException($"{subject} pixels could not be decoded");
+                           ?? throw new ImageDecodeException(subject);
         cancellationToken.ThrowIfCancellationRequested();
 
         var (width, height) = ScaleTo(bitmap.Width, bitmap.Height, maximumDimension);
         using var surface = SKSurface.Create(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul))
-                            ?? throw createException($"a {width}x{height} surface could not be allocated");
+                            ?? throw new ImageSurfaceAllocationException(width, height);
 
         // JPEG has no alpha channel; an opaque backdrop keeps edges from being resampled against black.
         surface.Canvas.Clear(SKColors.White);
@@ -63,11 +61,11 @@ internal static class CoverImageRenderer
         using var snapshot = surface.Snapshot();
         using var encoded = snapshot.Encode(SKEncodedImageFormat.Jpeg, jpegQuality);
         return encoded?.ToArray()
-               ?? throw createException($"{subject} could not be encoded");
+               ?? throw new ImageEncodeException(subject);
     }
 
     /// <summary>Uniform downscale that never upscales and never drops an edge to zero pixels.</summary>
-    internal static (int Width, int Height) ScaleTo(int width, int height, int maxDimension)
+    public static (int Width, int Height) ScaleTo(int width, int height, int maxDimension)
     {
         var longest = Math.Max(width, height);
         if (longest <= maxDimension)

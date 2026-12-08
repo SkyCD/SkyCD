@@ -1,0 +1,31 @@
+name: Publish imaging package
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - src/SkyCD.Plugin.Imaging/SkyCD.Plugin.Imaging.csproj
+      - .github/workflows/imaging-package.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Test imaging
+        run: dotnet test tests/SkyCD.Plugin.Imaging.Tests --configuration Release
+      - name: Pack imaging
+        run: dotnet pack src/SkyCD.Plugin.Imaging --configuration Release --no-build --output packages
+      - name: Publish to GitHub Packages
+        run: dotnet nuget push 'packages/*.nupkg' --source https://nuget.pkg.github.com/SkyCD/index.json --api-key "$PACKAGE_TOKEN" --skip-duplicate
+        env:
+          PACKAGE_TOKEN: ${{ secrets.GITHUB_TOKEN }}

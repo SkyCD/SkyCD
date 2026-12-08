@@ -1,8 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using SkiaSharp;
 
-namespace SkyCD.Plugin.Preview.Export;
+namespace SkyCD.Plugin.Imaging;
 
 /// <summary>
 /// Draws flowing text onto one white A-series page shared by every text preview plugin.
@@ -14,7 +15,7 @@ namespace SkyCD.Plugin.Preview.Export;
 /// returns <c>null</c> when the page cannot be allocated instead of throwing, because a document is still worth
 /// cataloguing when its thumbnail cannot be drawn.
 /// </remarks>
-internal sealed class SkiaPageRenderer : IDisposable
+public sealed class DocumentThumbnailRenderer : IDisposable
 {
     private const float PageAspect = 1.4142f;
     private const string FontFamily = "sans-serif";
@@ -30,7 +31,7 @@ internal sealed class SkiaPageRenderer : IDisposable
     private float _baseline;
     private bool _isFinished;
 
-    private SkiaPageRenderer(SKSurface surface, SKTypeface regularFace, int width, int height, bool beginAtMargin)
+    private DocumentThumbnailRenderer(SKSurface surface, SKTypeface regularFace, int width, int height, bool beginAtMargin)
     {
         _surface = surface;
         _regularFace = regularFace;
@@ -45,7 +46,7 @@ internal sealed class SkiaPageRenderer : IDisposable
     }
 
     /// <summary>Allocates a blank page, or returns <c>null</c> when its size or font is unavailable.</summary>
-    internal static SkiaPageRenderer? TryCreate(int maxDimension, bool beginAtMargin = false)
+    public static DocumentThumbnailRenderer? TryCreate(int maxDimension, bool beginAtMargin = false)
     {
         var width = maxDimension;
         var height = (int)Math.Round(width * PageAspect);
@@ -68,40 +69,35 @@ internal sealed class SkiaPageRenderer : IDisposable
             return null;
         }
 
-        return new SkiaPageRenderer(surface, regularFace, width, height, beginAtMargin);
+        return new DocumentThumbnailRenderer(surface, regularFace, width, height, beginAtMargin);
     }
 
     /// <summary>Page width in pixels; equals the requested maximum dimension.</summary>
-    internal int Width { get; }
+    public int Width { get; }
 
     /// <summary>Page height in pixels; the width scaled to an A4 aspect ratio.</summary>
-    internal int Height { get; }
+    public int Height { get; }
 
     /// <summary>Left and right gutter in pixels.</summary>
-    internal float Margin { get; }
+    public float Margin { get; }
 
     /// <summary>Body font size in pixels.</summary>
-    internal float FontSize { get; }
+    public float FontSize { get; }
 
     /// <summary>Body line height in pixels.</summary>
-    internal float LineHeight { get; }
+    public float LineHeight { get; }
 
     /// <summary>The canvas the tokens are drawn on.</summary>
-    internal SKCanvas Canvas => _surface.Canvas;
+    private SKCanvas Canvas => _surface.Canvas;
 
     /// <summary>Number of non-whitespace characters drawn so far.</summary>
-    internal int DrawnCharacters { get; private set; }
+    public int DrawnCharacters { get; private set; }
 
     /// <summary><c>true</c> once a line was advanced past the bottom margin.</summary>
-    internal bool IsFinished => _isFinished;
-
-    /// <summary>
-    /// Returns the cached font for a style at <see cref="FontSize"/>; a missing face falls back to the regular one.
-    /// </summary>
-    internal SKFont GetFont(SKFontStyle style) => GetFont(style, FontSize);
+    public bool IsFinished => _isFinished;
 
     /// <summary>Returns the cached font for a style and size; a missing face falls back to the regular one.</summary>
-    internal SKFont GetFont(SKFontStyle style, float size)
+    private SKFont GetFont(SKFontStyle style, float size)
     {
         if (_fonts.TryGetValue((style, size), out var font))
         {
@@ -136,10 +132,10 @@ internal sealed class SkiaPageRenderer : IDisposable
     }
 
     /// <summary>Moves to the start of the next line using <see cref="LineHeight"/>.</summary>
-    internal void AdvanceLine() => AdvanceLine(LineHeight);
+    public void AdvanceLine() => AdvanceLine(LineHeight);
 
     /// <summary>Moves to the start of the next line; finishes the page when the baseline passes the bottom margin.</summary>
-    internal void AdvanceLine(float lineHeight)
+    public void AdvanceLine(float lineHeight)
     {
         _x = Margin;
         _baseline += lineHeight;
@@ -149,13 +145,50 @@ internal sealed class SkiaPageRenderer : IDisposable
         }
     }
 
+    /// <summary>Draws text with whitespace-aware wrapping and preserves explicit newlines.</summary>
+    /// <returns><c>false</c> when drawing should stop at the page or character limit.</returns>
+    public bool TryDrawText(
+        string text,
+        DocumentTextStyle style = DocumentTextStyle.Regular,
+        float? fontSize = null,
+        float? wrapLineHeight = null,
+        int maxCharacters = int.MaxValue,
+        bool underline = false,
+        bool strikeout = false,
+        bool countWhitespace = false,
+        CancellationToken cancellationToken = default)
+    {
+        foreach (var token in PageTextTokenizer.TokenizePreservingNewlines(text))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (token == "\n")
+            {
+                AdvanceLine(wrapLineHeight ?? LineHeight);
+                if (IsFinished)
+                {
+                    return false;
+                }
+
+                continue;
+            }
+
+            if (!TryDrawToken(token, style, fontSize, wrapLineHeight, maxCharacters, underline, strikeout, countWhitespace))
+            {
+                return false;
+            }
+        }
+
+        return !IsFinished;
+    }
+
     /// <summary>
     /// Draws one token at the cursor, wrapping first when it would overflow the right margin.
     /// </summary>
     /// <returns><c>false</c> once the page is finished or <paramref name="maxCharacters"/> is reached.</returns>
-    internal bool TryDrawToken(
-        SKFont font,
+    public bool TryDrawToken(
         string token,
+        DocumentTextStyle style = DocumentTextStyle.Regular,
+        float? fontSize = null,
         float? wrapLineHeight = null,
         int maxCharacters = int.MaxValue,
         bool underline = false,
@@ -167,6 +200,14 @@ internal sealed class SkiaPageRenderer : IDisposable
             return false;
         }
 
+        var fontStyle = style switch
+        {
+            DocumentTextStyle.Bold => SKFontStyle.Bold,
+            DocumentTextStyle.Italic => SKFontStyle.Italic,
+            DocumentTextStyle.BoldItalic => SKFontStyle.BoldItalic,
+            _ => SKFontStyle.Normal
+        };
+        var font = GetFont(fontStyle, fontSize ?? FontSize);
         var tokenWidth = font.MeasureText(token);
         if (_x > Margin && _x + tokenWidth > Width - Margin)
         {
@@ -177,7 +218,7 @@ internal sealed class SkiaPageRenderer : IDisposable
             }
         }
 
-        var whitespace = SkiaPageText.IsWhitespace(token);
+        var whitespace = PageTextTokenizer.IsWhitespace(token);
         if (!whitespace)
         {
             Canvas.DrawText(token, _x, _baseline, font, _paint);
@@ -205,7 +246,7 @@ internal sealed class SkiaPageRenderer : IDisposable
     }
 
     /// <summary>Encodes the page as PNG, or returns <c>null</c> when nothing was drawn.</summary>
-    internal byte[]? EncodePng()
+    public byte[]? EncodePng()
     {
         if (DrawnCharacters == 0)
         {

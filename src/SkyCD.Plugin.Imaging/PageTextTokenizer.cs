@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace SkyCD.Plugin.Preview.Export;
+namespace SkyCD.Plugin.Imaging;
 
 /// <summary>Token helpers shared by the page renderers.</summary>
 /// <remarks>
@@ -9,7 +9,7 @@ namespace SkyCD.Plugin.Preview.Export;
 /// its text the same way; keeping the split here means a line break or a run of spaces measures and wraps
 /// identically in every format.
 /// </remarks>
-internal static class SkiaPageText
+internal static class PageTextTokenizer
 {
     /// <summary><c>true</c> when the token is non-empty and holds only whitespace.</summary>
     internal static bool IsWhitespace(string token)
