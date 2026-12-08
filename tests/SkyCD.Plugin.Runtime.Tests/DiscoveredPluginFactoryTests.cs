@@ -75,6 +75,25 @@ public sealed class DiscoveredPluginFactoryTests
         }
     }
 
+    [Fact]
+    public void TemporaryFileService_LeasesAnExtractionWorkspaceAndAFileUnderAnExplicitParent()
+    {
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
+        var capability = Assert.Single(plugin.Capabilities.OfType<TemporaryFileCapability>());
+        using var workspace = capability.TemporaryFiles.CreateDirectory();
+        using var file = capability.TemporaryFiles.CreateInDirectory("catalog.mdb", workspace.Path);
+        Assert.Equal(workspace.Path, Directory.GetParent(Path.GetDirectoryName(file.Path)!)!.FullName);
+        File.WriteAllText(file.Path, "scratch database");
+        file.Dispose();
+        Assert.True(Directory.Exists(workspace.Path));
+        Assert.False(File.Exists(file.Path));
+
+        var nestedPath = Directory.CreateDirectory(Path.Combine(workspace.Path, "extracted")).FullName;
+        File.WriteAllText(Path.Combine(nestedPath, "entry.txt"), "file");
+        workspace.Dispose();
+        Assert.False(Directory.Exists(workspace.Path));
+    }
+
     private sealed class TemporaryFileCapability(IPluginTemporaryFileService temporaryFiles) : IPluginCapability
     {
         public IPluginTemporaryFileService TemporaryFiles { get; } = temporaryFiles;
