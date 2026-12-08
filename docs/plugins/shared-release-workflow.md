@@ -9,7 +9,7 @@ gate. MotionDetector calls the same gate after its native aggregation and for ma
 The dependency chain is:
 
 1. Restore locked dependencies, verify formatting, explicitly build the plugin, and run
-   tests owned by the plugin repository on Linux, Windows and macOS.
+   tests owned by the plugin repository on Linux and Windows. macOS is paused (SkyCD/SkyCD#2738).
 2. Pack on Linux. For release requests, require the exact tag commit to be on `origin/main`
    and require `v<PackageVersion>` to match the tag. Reuse an existing release asset when present.
 3. Install the exact selected package using the SkyCD host installer at the reusable
