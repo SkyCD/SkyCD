@@ -716,7 +716,8 @@ public sealed class AiDescriptionTests : IDisposable
         await service.GenerateAsync("entry", regenerate: false, CancellationToken.None);
 
         Assert.Equal([identity.SourceId, "imdb"], order);
-        Assert.Equal("https://www.imdb.com/title/tt0665202/", imdb.Url);
+        Assert.Equal("665202", imdb.Request!.SourceIdentifiers!["imdb"]);
+        Assert.Null(imdb.Request.Url);
         Assert.Equal("Office Olympics", Fields(store, "entry")["Title"]);
     }
 
@@ -739,12 +740,12 @@ public sealed class AiDescriptionTests : IDisposable
         public string SourceId => "imdb";
         public string DisplayName => "IMDb";
         public IReadOnlyList<string> KnownHosts => ["imdb.com"];
-        public string? Url { get; private set; }
+        public OnlineMetadataRequest? Request { get; private set; }
 
         public Task<OnlineMetadataResult> FetchAsync(OnlineMetadataRequest request, CancellationToken cancellationToken)
         {
             order.Add(SourceId);
-            Url = request.Url;
+            Request = request;
             return Task.FromResult(Ok(SourceId, null, ("Title", "Office Olympics")));
         }
     }

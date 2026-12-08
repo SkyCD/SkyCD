@@ -72,12 +72,39 @@ public class ImdbMetadataPluginTests
         Assert.Equal(url, Plugin().ResolveUrl(new OnlineMetadataRequest("The Matrix", url, "en")));
     }
 
-    [Fact]
-    public void QueryFallsBackToTheSearchPage()
+    [Theory]
+    [InlineData("tt0133093")]
+    [InlineData("0133093")]
+    [InlineData("133093")]
+    public async Task StoredIdWithTitleFetchesOnlyTheExactDetailPage(string id)
     {
-        var url = Plugin().ResolveUrl(new OnlineMetadataRequest("The Matrix", null, "en"));
+        const string detailUrl = "https://www.imdb.com/title/tt0133093/";
+        var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read("imdb-title.html"));
+        var request = new OnlineMetadataRequest("The Matrix", null, "en")
+        {
+            SourceIdentifiers = new Dictionary<string, string> { ["imdb"] = id }
+        };
 
-        Assert.Equal("https://www.imdb.com/find/?q=The%20Matrix&s=tt", url);
+        var result = await new ImdbMetadataPlugin(http).FetchAsync(request, CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(detailUrl, result.SourceUrl);
+        Assert.Equal(detailUrl, Assert.Single(http.Requested));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("tt")]
+    [InlineData("tt0000000")]
+    [InlineData("tt0133093/other")]
+    public void AbsentOrMalformedStoredIdFallsBackToTheSearchPage(string? id)
+    {
+        var request = new OnlineMetadataRequest("The Matrix", null, "en")
+        {
+            SourceIdentifiers = id is null ? null : new Dictionary<string, string> { ["imdb"] = id }
+        };
+
+        Assert.Equal("https://www.imdb.com/find/?q=The%20Matrix&s=tt", Plugin().ResolveUrl(request));
     }
 
     [Theory]

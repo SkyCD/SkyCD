@@ -210,9 +210,6 @@ public sealed class AiDescriptionService
                 onlineMetadataTimeout, cancellationToken)
                 .ConfigureAwait(false)
             : null;
-        var imdbId = match?.ImdbId ?? (isVideo ? ReadPositiveId("ImdbId") : null) ?? (isVideo && hasEpisodeNumber
-            ? VideoIdentityCache.FindNeighborSeries(store, entry, repository.GetAll())
-            : null);
         var language = ResolveLookupLanguage();
         var query = match?.Title ?? (string.IsNullOrWhiteSpace(title) ? entry.Name : title);
         var generalSources = new List<string>();
@@ -229,10 +226,12 @@ public sealed class AiDescriptionService
                     await FetchDirectAsync(source, $"https://www.animenewsnetwork.com/encyclopedia/anime.php?id={annId}")
                         .ConfigureAwait(false);
                     break;
-                case "imdb" when imdbId is not null:
-                    await FetchDirectAsync(source,
-                        $"https://www.imdb.com/title/tt{imdbId.Value.ToString("D7", CultureInfo.InvariantCulture)}/")
-                        .ConfigureAwait(false);
+                case "imdb":
+                    if (CatalogImdbLookup.CreateRequest(entry, query, language, isVideo, match?.ImdbId,
+                            isVideo && hasEpisodeNumber
+                                ? () => VideoIdentityCache.FindNeighborSeries(store, entry, repository.GetAll())
+                                : null) is { } imdbRequest)
+                        await FetchSourceAsync(source, imdbRequest).ConfigureAwait(false);
                     break;
                 case "wikipedia" when isVideo && !hasEpisodeNumber && match?.SeriesImdbId is null:
                     generalSources.Add(source);
@@ -242,7 +241,7 @@ public sealed class AiDescriptionService
                         await FetchSourceAsync(source, new OnlineMetadataRequest(lookup.Query, null, language))
                             .ConfigureAwait(false);
                     break;
-                case VideoIdentityCache.IdentitySourceId or "anidb" or "ann" or "imdb" or "wikipedia" or "tvcom":
+                case VideoIdentityCache.IdentitySourceId or "anidb" or "ann" or "wikipedia" or "tvcom":
                     break;
                 default:
                     generalSources.Add(source);

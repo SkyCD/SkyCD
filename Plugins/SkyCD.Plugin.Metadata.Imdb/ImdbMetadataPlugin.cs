@@ -10,8 +10,8 @@ using SkyCD.Plugin.OnlineMetadata.Parsing;
 namespace SkyCD.Plugin.Metadata.Imdb;
 
 /// <summary>
-/// Looks film and series entries up on IMDb. A pasted <c>/title/tt...</c> URL is fetched directly; otherwise the
-/// title search endpoint is queried. Facts come primarily from the embedded JSON-LD and Open Graph data IMDb
+/// Looks film and series entries up on IMDb by detail URL, stored IMDb ID, or title search.
+/// Facts come primarily from the embedded JSON-LD and Open Graph data IMDb
 /// serves, with a light genre-anchor pass layered on when those are absent.
 /// </summary>
 public sealed class ImdbMetadataPlugin : IOnlineMetadataSourceCapability
@@ -35,6 +35,9 @@ public sealed class ImdbMetadataPlugin : IOnlineMetadataSourceCapability
     internal string? ResolveUrl(OnlineMetadataRequest request)
     {
         if (TitleLookup.IsDetailUrl(request.Url, Hosts, GetDetailUrl)) return request.Url;
+        if (request.SourceIdentifiers?.TryGetValue(SourceIdValue, out var storedId) == true &&
+            ResolveStoredId(storedId) is { } id)
+            return $"https://www.imdb.com/title/tt{id}/";
         if (!string.IsNullOrWhiteSpace(request.Query))
             return $"https://www.imdb.com/find/?q={Uri.EscapeDataString(request.Query.Trim())}&s=tt";
         return null;
@@ -48,6 +51,13 @@ public sealed class ImdbMetadataPlugin : IOnlineMetadataSourceCapability
         ArgumentNullException.ThrowIfNull(request);
         return TitleLookup.FetchAsync(http, SourceId, ResolveUrl(request), request.Query, Hosts, GetDetailUrl,
             Parse, cancellationToken);
+    }
+
+    private static string? ResolveStoredId(string? value)
+    {
+        var id = value?.Trim();
+        if (id?.StartsWith("tt", StringComparison.OrdinalIgnoreCase) == true) id = id[2..];
+        return TitleLookup.IsNumericId(id) && id!.TrimStart('0').Length > 0 ? id.PadLeft(7, '0') : null;
     }
 
     private static string? GetDetailUrl(Uri uri) =>
