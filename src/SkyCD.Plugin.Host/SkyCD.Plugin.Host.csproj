@@ -5,7 +5,6 @@
     </ItemGroup>
     <!-- The host binds the single shared copy of the filter contracts owned by the AI content filter plugin. -->
     <ItemGroup>
-        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Filter.AiContent.Contracts\SkyCD.Plugin.Filter.AiContent.Contracts.csproj" />
     </ItemGroup>
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>

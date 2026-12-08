@@ -2711,7 +2711,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        documents = await ApplyAiContentFilterAsync(documents, progress, cancellationToken).ConfigureAwait(false);
+        documents = await ApplyContentFiltersAsync(documents, progress, cancellationToken).ConfigureAwait(false);
         if (documents.Count == 0)
         {
             return;
