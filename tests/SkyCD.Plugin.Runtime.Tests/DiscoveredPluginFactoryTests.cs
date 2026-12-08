@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.SDK.Localization;
@@ -33,6 +34,45 @@ public sealed class DiscoveredPluginFactoryTests
         Assert.False(Directory.Exists(directory));
         Assert.True(Directory.Exists(Path.GetDirectoryName(second.Path)));
         Assert.Throws<ArgumentException>(() => capability.TemporaryFiles.Create("../catalog.db"));
+    }
+
+    [Fact]
+    public async Task TemporaryFileService_CopiesRemainingContentsAndLeavesSourceOpen()
+    {
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
+        var capability = Assert.Single(plugin.Capabilities.OfType<TemporaryFileCapability>());
+        using var source = new MemoryStream([1, 2, 3]) { Position = 1 };
+
+        using var lease = await capability.TemporaryFiles.CopyFromAsync(source, "catalog.db");
+
+        Assert.Equal(new byte[] { 2, 3 }, File.ReadAllBytes(lease.Path));
+        Assert.True(source.CanRead);
+    }
+
+    [Fact]
+    public async Task TemporaryFileService_DeletesPartialCopyWhenCanceled()
+    {
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
+        var capability = Assert.Single(plugin.Capabilities.OfType<TemporaryFileCapability>());
+        using var source = new InterruptedCopyStream();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            capability.TemporaryFiles.CopyFromAsync(source, "catalog.db"));
+
+        Assert.NotNull(source.DestinationPath);
+        Assert.False(Directory.Exists(Path.GetDirectoryName(source.DestinationPath)));
+    }
+
+    private sealed class InterruptedCopyStream : MemoryStream
+    {
+        public string? DestinationPath { get; private set; }
+
+        public override Task CopyToAsync(Stream destination, int bufferSize, CancellationToken cancellationToken)
+        {
+            DestinationPath = Assert.IsType<FileStream>(destination).Name;
+            destination.WriteByte(1);
+            return Task.FromException(new OperationCanceledException());
+        }
     }
 
     private sealed class TemporaryFileCapability(IPluginTemporaryFileService temporaryFiles) : IPluginCapability
