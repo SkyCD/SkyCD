@@ -31,20 +31,18 @@ public sealed class AniDbMetadataPlugin : IOnlineMetadataSuggestionCapability
 
     public string ProviderIdProperty => "AniDbId";
 
-    public bool RequiresAnimeClassification => true;
-
-    public Task<IReadOnlyList<OnlineMetadataCandidate>> SuggestAsync(OnlineMetadataSuggestionRequest request,
-        CancellationToken cancellationToken)
+    public Task<IReadOnlyList<OnlineMetadataCandidate>> SuggestAsync(string fileName,
+        IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
     {
-        var title = TitleLookup.ReadSuggestionTitle(request);
-        if (ReadStoredId(request.Properties.GetValueOrDefault("ScannedAniDbId")) is { } scannedId)
+        var title = TitleLookup.ReadSuggestionTitle(fileName, properties);
+        if (ReadStoredId(properties.GetValueOrDefault("ScannedAniDbId")) is { } scannedId)
             return Task.FromResult<IReadOnlyList<OnlineMetadataCandidate>>([new(scannedId, title, null, false)]);
 
-        if (string.IsNullOrWhiteSpace(title))
+        if (string.IsNullOrWhiteSpace(title) || !AnimeTitleLookup.HasAnimeClassification(properties))
             return Task.FromResult<IReadOnlyList<OnlineMetadataCandidate>>([]);
 
         var query = Uri.EscapeDataString(title);
-        return TitleLookup.SearchAsync(http, new Uri($"https://anidb.net/search/?q={query}"), title,
+        return AnimeTitleLookup.SearchAsync(http, new Uri($"https://anidb.net/search/?q={query}"), title,
             Hosts, static uri => TitleLookup.ReadNumericPathId(uri, "/anime/"), cancellationToken);
     }
 

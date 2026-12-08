@@ -35,13 +35,11 @@ public sealed class ImdbMetadataPlugin : IOnlineMetadataSuggestionCapability
 
     public string ProviderIdProperty => "ImdbId";
 
-    public bool RequiresAnimeClassification => false;
-
-    public Task<IReadOnlyList<OnlineMetadataCandidate>> SuggestAsync(OnlineMetadataSuggestionRequest request,
-        CancellationToken cancellationToken)
+    public Task<IReadOnlyList<OnlineMetadataCandidate>> SuggestAsync(string fileName,
+        IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
     {
-        var title = TitleLookup.ReadSuggestionTitle(request);
-        if (ReadStoredId(request.Properties.GetValueOrDefault("ScannedImdbId")) is { } scannedId)
+        var title = TitleLookup.ReadSuggestionTitle(fileName, properties);
+        if (ReadStoredId(properties.GetValueOrDefault("ScannedImdbId")) is { } scannedId)
             return Task.FromResult<IReadOnlyList<OnlineMetadataCandidate>>([new(scannedId, title, null, false)]);
 
         if (string.IsNullOrWhiteSpace(title))

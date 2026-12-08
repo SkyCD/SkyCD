@@ -7,6 +7,6 @@ public sealed record VideoProviderMatch(IOnlineMetadataSuggestionCapability Prov
     IReadOnlyList<OnlineMetadataCandidate> Candidates)
 {
     public OnlineMetadataCandidate? AutomaticMatch =>
-        Provider.RequiresAnimeClassification && Candidates is [{ IsExactTitleMatch: true } candidate]
+        Candidates is [{ CanApplyAutomatically: true } candidate]
             ? candidate : null;
 }

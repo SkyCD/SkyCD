@@ -31,20 +31,18 @@ public sealed class AnimeNewsNetworkMetadataPlugin : IOnlineMetadataSuggestionCa
 
     public string ProviderIdProperty => "AnimeNewsNetworkId";
 
-    public bool RequiresAnimeClassification => true;
-
-    public Task<IReadOnlyList<OnlineMetadataCandidate>> SuggestAsync(OnlineMetadataSuggestionRequest request,
-        CancellationToken cancellationToken)
+    public Task<IReadOnlyList<OnlineMetadataCandidate>> SuggestAsync(string fileName,
+        IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
     {
-        var title = TitleLookup.ReadSuggestionTitle(request);
-        if (ReadStoredId(request.Properties.GetValueOrDefault("ScannedAnimeNewsNetworkId")) is { } scannedId)
+        var title = TitleLookup.ReadSuggestionTitle(fileName, properties);
+        if (ReadStoredId(properties.GetValueOrDefault("ScannedAnimeNewsNetworkId")) is { } scannedId)
             return Task.FromResult<IReadOnlyList<OnlineMetadataCandidate>>([new(scannedId, title, null, false)]);
 
-        if (string.IsNullOrWhiteSpace(title))
+        if (string.IsNullOrWhiteSpace(title) || !AnimeTitleLookup.HasAnimeClassification(properties))
             return Task.FromResult<IReadOnlyList<OnlineMetadataCandidate>>([]);
 
         var query = Uri.EscapeDataString(title);
-        return TitleLookup.SearchAsync(http, new Uri($"https://www.animenewsnetwork.com/encyclopedia/search/name?q={query}"), title,
+        return AnimeTitleLookup.SearchAsync(http, new Uri($"https://www.animenewsnetwork.com/encyclopedia/search/name?q={query}"), title,
             Hosts, static uri => uri.AbsolutePath == "/encyclopedia/anime.php" ? System.Web.HttpUtility.ParseQueryString(uri.Query)["id"] : null, cancellationToken);
     }
 

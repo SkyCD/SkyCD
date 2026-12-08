@@ -17,9 +17,9 @@ internal static class TitleLookup
         target.Kind == MetadataTargetKind.Text ? target.Value
             : properties?.TryGetValue("Query", out var query) == true ? query : null;
 
-    public static string ReadSuggestionTitle(OnlineMetadataSuggestionRequest request) =>
-        request.Properties.TryGetValue("Title", out var title) && !string.IsNullOrWhiteSpace(title)
-            ? title.Trim() : Path.GetFileNameWithoutExtension(request.FileName);
+    public static string ReadSuggestionTitle(string fileName, IReadOnlyDictionary<string, string> properties) =>
+        properties.TryGetValue("Title", out var title) && !string.IsNullOrWhiteSpace(title)
+            ? title.Trim() : Path.GetFileNameWithoutExtension(fileName);
 
     public static bool IsDetailUrl(string? url, string[] hosts, Func<Uri, string?> detailUrl) =>
         MetadataTarget.MatchesHost(url, hosts) && detailUrl(new Uri(url!)) is not null;

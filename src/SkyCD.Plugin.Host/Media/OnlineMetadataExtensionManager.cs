@@ -95,13 +95,13 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
         suggestionProviders.Select(static provider => provider.Suggestions!).ToArray();
 
     public async Task<IReadOnlyList<OnlineMetadataCandidate>> SuggestAsync(IOnlineMetadataSuggestionCapability provider,
-        OnlineMetadataSuggestionRequest request, CancellationToken cancellationToken)
+        string fileName, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(15));
         try
         {
-            return await provider.SuggestAsync(request, timeout.Token).WaitAsync(timeout.Token).ConfigureAwait(false);
+            return await provider.SuggestAsync(fileName, properties, timeout.Token).WaitAsync(timeout.Token).ConfigureAwait(false);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {

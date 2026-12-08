@@ -88,18 +88,9 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMed
                 properties[key] = value;
         }
 
-        var explicitClassification = properties.GetValueOrDefault("IsAnime");
-        var isAnime = bool.TryParse(explicitClassification, out var classified) ? classified
-            : HasAnimeLabel(properties.GetValueOrDefault("Type")) || HasAnimeLabel(properties.GetValueOrDefault("Genre"));
-        var request = new OnlineMetadataSuggestionRequest(entry.Name, properties);
         var missing = sources.SuggestionProviders.Where(provider => ReadCatalogValue(entry, provider.ProviderIdProperty) is null);
-        return await Task.WhenAll(missing.Select(async provider =>
-        {
-            var candidates = !provider.RequiresAnimeClassification || isAnime
-                ? await sources.SuggestAsync(provider, request, cancellationToken).ConfigureAwait(false)
-                : [];
-            return new VideoProviderMatch(provider, candidates);
-        })).ConfigureAwait(false);
+        return await Task.WhenAll(missing.Select(async provider => new VideoProviderMatch(provider,
+            await sources.SuggestAsync(provider, entry.Name, properties, cancellationToken).ConfigureAwait(false)))).ConfigureAwait(false);
     }
 
     public bool IsProviderIdMissing(string entryId, IOnlineMetadataSuggestionCapability provider) =>
@@ -155,10 +146,6 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMed
 
     private static string? ReadCatalogValue(CatalogDocument entry, string key) =>
         entry.Properties.TryGetValue(key, out var value) && HasValue(value) ? value!.ToString()?.Trim() : null;
-
-    private static bool HasAnimeLabel(string? value) =>
-        value?.Split([',', ';', '|'], StringSplitOptions.TrimEntries)
-            .Contains("Anime", StringComparer.OrdinalIgnoreCase) == true;
 
     private static bool HasValue(object? value) =>
         value is not null && (value is not string text || !string.IsNullOrWhiteSpace(text));
