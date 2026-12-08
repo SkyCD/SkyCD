@@ -14,6 +14,7 @@ using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.FileFormat.Csv.Export;
 using SkyCD.Plugin.FileFormat.Html.Export;
 using SkyCD.Plugin.FileFormat.Json.Export;
+using SkyCD.Plugin.FileFormat.CompressedTextSkyCD;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.FileFormat.Markdown.Export;
 using SkyCD.Plugin.FileFormat.PlainText.Export;

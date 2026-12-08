@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.Plugin.FileFormat.CompressedTextSkyCD;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using Xunit;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;

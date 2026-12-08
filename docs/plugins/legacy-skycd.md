@@ -1,8 +1,8 @@
 # Legacy SkyCD Catalog Formats (`legacy-skycd`)
 
-Read/write plugin `SkyCD.Plugin.FileFormat.LegacySkyCD` for the catalogs written by the
-original VB6 SkyCD application. One assembly provides three legacy format ids, so a single
-entry in Options → Plugins controls SCD and CSCD catalogs:
+`SkyCD.Plugin.FileFormat.LegacySkyCD` handles both SCD catalog variants.
+`SkyCD.Plugin.FileFormat.CompressedTextSkyCD` handles CSCD catalogs and has its own entry in
+Options → Plugins.
 
 | Format id | Extension | Display name | Read | Write |
 | --- | --- | --- | --- | --- |
@@ -10,9 +10,8 @@ entry in Options → Plugins controls SCD and CSCD catalogs:
 | `legacy-scd-binary` | `.scd` | SkyCD Legacy Binary Format | No (the text reader imports both) | Yes |
 | `legacy-cscd` | `.cscd` | SkyCD Compressed Text Format | Yes | Yes |
 
-The plugin is discovered through assembly metadata and capability types; no `plugin.json` is used.
-The three capability classes are distinct selectable formats, not a mode switch, because each one is
-a separate entry in Open/Save As.
+SkyCD discovers both plugins through assembly metadata and capability types. Each format has a
+separate entry in Open or Save As where supported.
 
 ## Text format (`.scd`)
 
@@ -80,13 +79,9 @@ retained for subsequent ASCD saves and splits. The reader also accepts earlier s
 
 ## Plugin identity and migration
 
-The merged plugin keeps the id `SkyCD.Plugin.Legacy.Scd` so persisted plugin documents, enabled
-state and configuration keys stay valid for the `.scd` reader, which already hosted both `.scd`
-capabilities. The retired ids `SkyCD.Plugin.Legacy.Cscd` and `SkyCD.Plugin.Legacy.Ascd` remain in
-existing catalogs as unavailable plugin documents and no longer appear in Options → Plugins; CSCD is controlled by the legacy toggle and ASCD by the Native SkyCD Format toggle.
-
-Adding another legacy SkyCD variant means adding a capability class to this assembly rather than
-creating another `Legacy.*` project.
+LegacySkyCD keeps the `SkyCD.Plugin.Legacy.Scd` id for both SCD variants. CompressedTextSkyCD uses
+the historical `SkyCD.Plugin.Legacy.Cscd` plugin id and keeps the `legacy-cscd` format id.
+The Native SkyCD Format plugin handles ASCD separately.
 
 ## Tests
 

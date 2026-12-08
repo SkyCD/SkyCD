@@ -258,7 +258,7 @@ public sealed class FileFormatCompatibilityTests
     private static IFileFormatPluginCapability[] CreateProviders() =>
     [
         new SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyScdPlugin(),
-        new SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyCscdPlugin(),
+        new SkyCD.Plugin.FileFormat.CompressedTextSkyCD.LegacyCscdPlugin(),
         LegacyAscdReaderFixture.CreateReader(),
         new NativeJsonExportFixture(),
         new SkyCD.Plugin.FileFormat.Csv.Export.CsvCatalogPlugin(),

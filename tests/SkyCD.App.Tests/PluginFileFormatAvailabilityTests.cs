@@ -86,6 +86,20 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
     }
 
     [Fact]
+    public void Discovery_RegistersCompressedTextWithoutTheLegacyScdAssembly()
+    {
+        const string assemblyFileName = "SkyCD.Plugin.FileFormat.CompressedTextSkyCD.dll";
+        File.Copy(Path.Combine(AppContext.BaseDirectory, assemblyFileName),
+            Path.Combine(pluginFolder, assemblyFileName));
+
+        var manager = CreateSynchronizer().Synchronize(pluginFolder);
+
+        Assert.Contains(pluginManager.AvailablePlugins, plugin => plugin.Id == "SkyCD.Plugin.Legacy.Cscd");
+        Assert.Equal("legacy-cscd", Assert.Single(manager.GetOpenFormats()).FormatId);
+        Assert.Equal("legacy-cscd", Assert.Single(manager.GetSaveFormats()).FormatId);
+    }
+
+    [Fact]
     public void OptionsDiscovery_KeepsLoansContactsAvailableWhenConfiguredFolderIsMissing()
     {
         const string pluginId = "skycd.loans";

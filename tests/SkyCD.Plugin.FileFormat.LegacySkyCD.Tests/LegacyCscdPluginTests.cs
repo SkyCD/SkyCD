@@ -3,9 +3,9 @@ using System.IO;
 using System.IO.Compression;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.Plugin.FileFormat.LegacySkyCD;
+using SkyCD.Plugin.FileFormat.CompressedTextSkyCD;
 using Xunit;
-using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
+using SkyCD.Plugin.FileFormat.CompressedTextSkyCD.Models;
 
 namespace SkyCD.LegacyFormats.Tests;
 

@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
+using SkyCD.Plugin.FileFormat.CompressedTextSkyCD;
+using SkyCD.Plugin.FileFormat.CompressedTextSkyCD.Models;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
 using SkyCD.SDK.Capabilities.FileFormats;
