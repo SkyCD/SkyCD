@@ -22,7 +22,7 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
     {
         var assemblies = new List<Assembly>();
         var contexts = new List<PluginLoadContext>();
-        Assembly? installedTranslation = null;
+        var installedProviders = new Dictionary<string, Assembly>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var directory in directories.Distinct(StringComparer.OrdinalIgnoreCase))
         {
@@ -42,8 +42,7 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
                         unreadable);
                 }
 
-                BuildFromDirectory(directory, resolver, assemblies, contexts, () => installedTranslation, cancellationToken);
-                installedTranslation ??= assemblies.FirstOrDefault(static assembly => IsTranslationAssembly(assembly.GetName().Name));
+                BuildFromDirectory(directory, resolver, assemblies, contexts, installedProviders, cancellationToken);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
@@ -56,15 +55,12 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
         return assemblies;
     }
 
-    private static bool IsTranslationAssembly(string? assemblyName) =>
-        string.Equals(assemblyName, PluginLoadContext.TranslationAssemblyName, StringComparison.OrdinalIgnoreCase);
-
     private void BuildFromDirectory(
         string directory,
         PathAssemblyResolver resolver,
         List<Assembly> assemblies,
         List<PluginLoadContext> contexts,
-        Func<Assembly?> resolveInstalledTranslation,
+        Dictionary<string, Assembly> installedProviders,
         CancellationToken cancellationToken)
     {
         // Same-named entries in DIFFERENT folders must all load (side-by-side versions); only
@@ -98,7 +94,7 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
             // differ. Bind GenDesc in its plugin context so it sees the installed provider.
             if (alreadyLoaded is not null && !string.Equals(
                     assemblyName, "SkyCD.Plugin.Feature.GenDesc", StringComparison.OrdinalIgnoreCase) &&
-                !IsTranslationAssembly(assemblyName))
+                !PluginLoadContext.IsInstalledProviderAssembly(assemblyName))
             {
                 assemblies.Add(alreadyLoaded);
                 continue;
@@ -106,14 +102,19 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
 
             if (!contextsByFolder.TryGetValue(folder, out var context))
             {
-                context = new PluginLoadContext(folder, resolveInstalledTranslation);
+                context = new PluginLoadContext(folder, name => installedProviders.GetValueOrDefault(name));
                 contextsByFolder.Add(folder, context);
                 contexts.Add(context);
             }
 
             try
             {
-                assemblies.Add(context.LoadEntry(entryPath));
+                var assembly = context.LoadEntry(entryPath);
+                assemblies.Add(assembly);
+                if (PluginLoadContext.IsInstalledProviderAssembly(assemblyName))
+                {
+                    installedProviders.TryAdd(assemblyName, assembly);
+                }
             }
             catch (Exception exception)
             {

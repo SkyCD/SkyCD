@@ -70,9 +70,9 @@ compresses its caption still reaches the catalog. XMP provides `dc:subject`, `pd
 2:25 keywords and 2:120 caption; TIFF ratings use the Shell 1–99 scale, negative values mean
 "rejected" and are ignored. Readers run from the most explicit carrier to the least — XMP, IPTC-IIM,
 the EXIF directory, PNG text chunks, JPEG COM — so a caption or rating written by a photo editor wins,
-while keywords from every carrier merge. The directory parsing comes from `MetadataExtractor`; only the
-portable-property mapping and the XMP property mapping are shared source files from
-`Plugins/Shared/MediaMetadata/`, compiled into this assembly and into the XMP sidecar plugin.
+while keywords from every carrier merge. MetadataExtractor reads the
+container directories. The standalone [Image plugin](https://github.com/SkyCD/SkyCD.Plugin.Metadata.Image)
+uses the installed XMP plugin to read the portable properties of embedded XMP packets.
 
 ## Tags from TIFF
 
