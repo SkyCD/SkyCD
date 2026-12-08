@@ -1779,6 +1779,11 @@
         "resolved": "18.1.0",
         "contentHash": "5K+9KFg2TdTl7VXv88Qzi/0lqK6JFoNP3lRuImPYGRV7K/QYklDyTrj4+A+KAki1JsQi6qKY+hDyY7d6WRqjrw=="
       },
+      "Zio": {
+        "type": "Transitive",
+        "resolved": "0.25.0",
+        "contentHash": "pZAMnpiFeetwIF7qFY18hV5SwLR7h30cJooYbWQjWiKUgbDYCT3EpOHP6qyOtaWJ/l3+yS6YGpToAqM5PaoVRQ=="
+      },
       "ZString": {
         "type": "Transitive",
         "resolved": "2.6.0",
@@ -1965,7 +1970,8 @@
           "SkyCD.Plugin.Feature.Translation.Contracts": "[0.2.0, 0.2.0]",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.36, 3.0.0-alpha.36]",
-          "System.Reflection.MetadataLoadContext": "[10.0.15, )"
+          "System.Reflection.MetadataLoadContext": "[10.0.15, )",
+          "Zio": "[0.25.0, )"
         }
       },
       "skycd.presentation": {

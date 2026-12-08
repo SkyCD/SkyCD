@@ -3,6 +3,8 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Services;
+using Zio;
+using Zio.FileSystems;
 
 namespace SkyCD.Plugin.Runtime.Factories;
 
@@ -16,9 +18,13 @@ internal sealed class PluginTemporaryFileService : IPluginTemporaryFileService
         return new TemporaryFile(Directory.CreateTempSubdirectory("skycd-plugin-"), fileName);
     }
 
-    public IPluginTemporaryFileLease CreateInDirectory(string fileName, string parentDirectory)
+    public IPluginTemporaryDirectoryLease CreateDirectory(string? parentDirectory = null)
     {
-        ValidateFileName(fileName);
+        if (parentDirectory is null)
+        {
+            return new TemporaryDirectory(Directory.CreateTempSubdirectory("skycd-plugin-"));
+        }
+
         ArgumentException.ThrowIfNullOrWhiteSpace(parentDirectory);
         var parent = new DirectoryInfo(parentDirectory);
         if (!parent.Exists)
@@ -30,11 +36,8 @@ internal sealed class PluginTemporaryFileService : IPluginTemporaryFileService
         var directory = OperatingSystem.IsWindows()
             ? Directory.CreateDirectory(path)
             : Directory.CreateDirectory(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        return new TemporaryFile(directory, fileName);
+        return new TemporaryDirectory(directory);
     }
-
-    public IPluginTemporaryDirectoryLease CreateDirectory() =>
-        new TemporaryDirectory(Directory.CreateTempSubdirectory("skycd-plugin-"));
 
     public async Task<IPluginTemporaryFileLease> CopyFromAsync(
         Stream source, string fileName, CancellationToken cancellationToken = default)
@@ -67,12 +70,35 @@ internal sealed class PluginTemporaryFileService : IPluginTemporaryFileService
         }
     }
 
-    private sealed class TemporaryDirectory(DirectoryInfo directory) : IPluginTemporaryDirectoryLease
+    private sealed class TemporaryDirectory : IPluginTemporaryDirectoryLease
     {
+        private readonly DirectoryInfo directory;
+        private readonly SubFileSystem fileSystem;
+
+        public TemporaryDirectory(DirectoryInfo directory)
+        {
+            this.directory = directory;
+            var physical = new PhysicalFileSystem();
+            fileSystem = new SubFileSystem(physical, physical.ConvertPathFromInternal(directory.FullName));
+        }
+
         public string Path => directory.FullName;
+
+        public string GetFilePath(string relativePath) => fileSystem.ConvertPathToInternal(ToWorkspacePath(relativePath));
+
+        public Stream CreateFile(string relativePath) =>
+            fileSystem.OpenFile(ToWorkspacePath(relativePath), FileMode.CreateNew, FileAccess.Write, FileShare.None);
+
+        public string CreateSubdirectory(string relativePath)
+        {
+            var path = ToWorkspacePath(relativePath);
+            fileSystem.CreateDirectory(path);
+            return fileSystem.ConvertPathToInternal(path);
+        }
 
         public void Dispose()
         {
+            fileSystem.Dispose();
             try
             {
                 directory.Delete(recursive: true);
@@ -81,6 +107,19 @@ internal sealed class PluginTemporaryFileService : IPluginTemporaryFileService
             {
                 // Extraction cleanup is best effort when a file is still held by another process.
             }
+        }
+
+        private static UPath ToWorkspacePath(string relativePath)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(relativePath);
+            var path = new UPath(relativePath);
+            if (path.IsEmpty || path.IsAbsolute || System.IO.Path.IsPathRooted(relativePath) ||
+                path.FullName is ".." || path.FullName?.StartsWith("../", StringComparison.Ordinal) == true)
+            {
+                throw new ArgumentException("A relative workspace path is required.", nameof(relativePath));
+            }
+
+            return UPath.Root / path;
         }
     }
 

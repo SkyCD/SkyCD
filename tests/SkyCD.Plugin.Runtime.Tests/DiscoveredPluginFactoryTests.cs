@@ -76,22 +76,31 @@ public sealed class DiscoveredPluginFactoryTests
     }
 
     [Fact]
-    public void TemporaryFileService_LeasesAnExtractionWorkspaceAndAFileUnderAnExplicitParent()
+    public void TemporaryFileService_LeasesADirectoryWithItsOwnFilesAndSubdirectories()
     {
         var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
         var capability = Assert.Single(plugin.Capabilities.OfType<TemporaryFileCapability>());
-        using var workspace = capability.TemporaryFiles.CreateDirectory();
-        using var file = capability.TemporaryFiles.CreateInDirectory("catalog.mdb", workspace.Path);
-        Assert.Equal(workspace.Path, Directory.GetParent(Path.GetDirectoryName(file.Path)!)!.FullName);
-        File.WriteAllText(file.Path, "scratch database");
-        file.Dispose();
-        Assert.True(Directory.Exists(workspace.Path));
-        Assert.False(File.Exists(file.Path));
+        using var parent = capability.TemporaryFiles.CreateDirectory();
+        using var workspace = capability.TemporaryFiles.CreateDirectory(parent.Path);
+        Assert.Equal(parent.Path, Directory.GetParent(workspace.Path)!.FullName);
 
-        var nestedPath = Directory.CreateDirectory(Path.Combine(workspace.Path, "extracted")).FullName;
-        File.WriteAllText(Path.Combine(nestedPath, "entry.txt"), "file");
+        var destination = workspace.GetFilePath("catalog.mdb");
+        Assert.False(File.Exists(destination));
+
+        var nestedPath = workspace.CreateSubdirectory("extracted");
+        using (var file = workspace.CreateFile("extracted/entry.txt"))
+        {
+            file.WriteByte(42);
+        }
+
+        Assert.Equal(new byte[] { 42 }, File.ReadAllBytes(Path.Combine(nestedPath, "entry.txt")));
+        Assert.Throws<ArgumentException>(() => workspace.GetFilePath(Path.Combine(parent.Path, "outside.txt")));
+        Assert.Throws<ArgumentException>(() => workspace.CreateFile("../outside.txt"));
+        Assert.False(File.Exists(Path.Combine(parent.Path, "outside.txt")));
+
         workspace.Dispose();
         Assert.False(Directory.Exists(workspace.Path));
+        Assert.True(Directory.Exists(parent.Path));
     }
 
     private sealed class TemporaryFileCapability(IPluginTemporaryFileService temporaryFiles) : IPluginCapability

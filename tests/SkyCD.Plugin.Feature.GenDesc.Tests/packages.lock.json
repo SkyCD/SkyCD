@@ -979,6 +979,11 @@
           "xunit.extensibility.core": "[2.9.3]"
         }
       },
+      "Zio": {
+        "type": "Transitive",
+        "resolved": "0.25.0",
+        "contentHash": "pZAMnpiFeetwIF7qFY18hV5SwLR7h30cJooYbWQjWiKUgbDYCT3EpOHP6qyOtaWJ/l3+yS6YGpToAqM5PaoVRQ=="
+      },
       "ZString": {
         "type": "Transitive",
         "resolved": "2.6.0",
@@ -1081,7 +1086,8 @@
           "SkyCD.Plugin.Feature.Translation.Contracts": "[0.2.0, 0.2.0]",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.36, 3.0.0-alpha.36]",
-          "System.Reflection.MetadataLoadContext": "[10.0.15, )"
+          "System.Reflection.MetadataLoadContext": "[10.0.15, )",
+          "Zio": "[0.25.0, )"
         }
       },
       "skycd.testsupport": {
