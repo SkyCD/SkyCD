@@ -69,7 +69,7 @@ public class ImdbMetadataPluginTests
     [InlineData("https://WWW.IMDB.COM/title/tt0133093/")]
     public void UsesAnExplicitTitleUrl(string url)
     {
-        Assert.Equal(url, Plugin().ResolveUrl(new MetadataRequest("The Matrix", url, "en")));
+        Assert.Equal(url, Plugin().ResolveUrl(MetadataTarget.Url(url)));
     }
 
     [Theory]
@@ -80,12 +80,10 @@ public class ImdbMetadataPluginTests
     {
         const string detailUrl = "https://www.imdb.com/title/tt0133093/";
         var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read("imdb-title.html"));
-        var request = new MetadataRequest("The Matrix", null, "en")
-        {
-            Properties = new Dictionary<string, string> { ["ImdbId"] = id }
-        };
+        var request = MetadataTarget.Text("The Matrix");
+        var properties = new Dictionary<string, string> { ["ImdbId"] = id };
 
-        var result = await new ImdbMetadataPlugin(http).GatherAsync(request, CancellationToken.None);
+        var result = await new ImdbMetadataPlugin(http).GatherAsync(request, properties, CancellationToken.None);
 
         Assert.True(result.Succeeded);
         Assert.Equal(detailUrl, result.SourceUrl);
@@ -99,12 +97,10 @@ public class ImdbMetadataPluginTests
     [InlineData("tt0133093/other")]
     public void AbsentOrMalformedStoredIdFallsBackToTheSearchPage(string? id)
     {
-        var request = new MetadataRequest("The Matrix", null, "en")
-        {
-            Properties = id is null ? new Dictionary<string, string>() : new Dictionary<string, string> { ["ImdbId"] = id }
-        };
+        var request = MetadataTarget.Text("The Matrix");
+        var properties = id is null ? new Dictionary<string, string>() : new Dictionary<string, string> { ["ImdbId"] = id };
 
-        Assert.Equal("https://www.imdb.com/find/?q=The%20Matrix&s=tt", Plugin().ResolveUrl(request));
+        Assert.Equal("https://www.imdb.com/find/?q=The%20Matrix&s=tt", Plugin().ResolveUrl(request, properties));
     }
 
     [Theory]
@@ -114,7 +110,7 @@ public class ImdbMetadataPluginTests
     [InlineData("ftp://www.imdb.com/title/tt0133093/")]
     public void UnsupportedUrlWithoutAQueryResolvesNothing(string url)
     {
-        Assert.Null(Plugin().ResolveUrl(new MetadataRequest("", url, "en")));
+        Assert.Null(Plugin().ResolveUrl(MetadataTarget.Url(url)));
     }
 
     [Fact]
@@ -122,14 +118,14 @@ public class ImdbMetadataPluginTests
     {
         var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read("imdb-title.html"));
         var plugin = new ImdbMetadataPlugin(http);
-        var request = new MetadataRequest("", "https://www.imdb.com/title/tt0133093/", "en");
+        var request = MetadataTarget.Url("https://www.imdb.com/title/tt0133093/");
 
-        var result = await plugin.GatherAsync(request, CancellationToken.None);
+        var result = await plugin.GatherAsync(request, new Dictionary<string, string>(), CancellationToken.None);
 
         Assert.True(result.Succeeded);
         Assert.Equal("imdb", result.SourceId);
-        Assert.Equal(request.Url, result.SourceUrl);
-        Assert.Equal(request.Url, http.Requested.Single());
+        Assert.Equal(request.Value, result.SourceUrl);
+        Assert.Equal(request.Value, http.Requested.Single());
         Assert.Equal("The Matrix", result.Facts["Title"]);
     }
 
@@ -139,8 +135,8 @@ public class ImdbMetadataPluginTests
         const string detailUrl = "https://www.imdb.com/title/tt0133093/";
         var plugin = Plugin("<html><body></body></html>");
 
-        var result = await plugin.GatherAsync(new MetadataRequest("", detailUrl, "en"),
-            CancellationToken.None);
+        var result = await plugin.GatherAsync(MetadataTarget.Url(detailUrl),
+            new Dictionary<string, string>(), CancellationToken.None);
 
         Assert.False(result.Succeeded);
         Assert.Equal(detailUrl, result.SourceUrl);
@@ -160,8 +156,8 @@ public class ImdbMetadataPluginTests
         });
         IMetadataGatherer plugin = new ImdbMetadataPlugin(http);
 
-        var result = await plugin.GatherAsync(new MetadataRequest("The Matrix", null, "en"),
-            CancellationToken.None);
+        var result = await plugin.GatherAsync(MetadataTarget.Text("The Matrix"),
+            new Dictionary<string, string>(), CancellationToken.None);
 
         Assert.True(result.Succeeded, result.Error);
         Assert.Equal(detailUrl, result.SourceUrl);
@@ -185,7 +181,7 @@ public class ImdbMetadataPluginTests
         var http = new StubMetadataHttpClient(body);
         var plugin = new ImdbMetadataPlugin(http);
 
-        var result = await plugin.GatherAsync(new MetadataRequest(query, null, "en"), CancellationToken.None);
+        var result = await plugin.GatherAsync(MetadataTarget.Text(query), new Dictionary<string, string>(), CancellationToken.None);
 
         Assert.False(result.Succeeded);
         Assert.Single(http.Requested);
@@ -195,7 +191,7 @@ public class ImdbMetadataPluginTests
     public async Task FetchConvertsFetcherFailureIntoAResult()
     {
         var result = await new ImdbMetadataPlugin(new StubMetadataHttpClient(_ => null!))
-            .GatherAsync(new MetadataRequest("The Matrix", null, "en"), CancellationToken.None);
+            .GatherAsync(MetadataTarget.Text("The Matrix"), new Dictionary<string, string>(), CancellationToken.None);
 
         Assert.False(result.Succeeded);
         Assert.Contains("HttpRequestException", result.Error);
@@ -207,9 +203,9 @@ public class ImdbMetadataPluginTests
         var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read("imdb-title.html"));
         var plugin = OnlineMetadataDiscovery.Discover<ImdbMetadataPlugin>(http);
         using var cancellation = new CancellationTokenSource();
-        var request = new MetadataRequest("", "https://www.imdb.com/title/tt0133093/", "en");
+        var request = MetadataTarget.Url("https://www.imdb.com/title/tt0133093/");
 
-        var result = await plugin.GatherAsync(request, cancellation.Token);
+        var result = await plugin.GatherAsync(request, new Dictionary<string, string>(), cancellation.Token);
 
         Assert.True(result.Succeeded, result.Error);
         Assert.Equal("The Matrix", result.Facts["Title"]);

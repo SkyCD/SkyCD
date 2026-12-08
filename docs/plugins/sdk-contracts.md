@@ -131,8 +131,10 @@ envelope so the catalog can be unlocked later.
 - `IMetadataGatherer` (`Capabilities.Media`)
   - `Scopes` declares participation in file scans, media-root scans, explicit lookup, or
     more than one of those operations. File and root gatherers supply the matching descriptor.
-  - `GatherAsync` receives available file access or the media target, plus editable properties.
-    It can return named facts, typed file extraction, or a typed media-root capture.
+  - `GatherAsync` receives a read-only `MetadataTarget` and an editable properties dictionary.
+    The target contains one value classified as text, a filesystem path, or a URL. Additional
+    input, such as a known ID, language or content type, is carried in the properties.
+  - A gatherer can return named facts, typed file extraction, or a typed media-root capture.
   - The host runs eligible gatherers in priority order and passes successful edits to the next
     gatherer. It adapts existing file, path, media-root and lookup capabilities for installed plugins.
   - See [online metadata sources](online-metadata.md) for the shipped lookup plugins.

@@ -78,8 +78,7 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
             {
                 if (!provider.Capability.Supports(providerTarget)) return null;
 
-                var input = new MetadataRequest(null, null, "en") { Target = providerTarget, Properties = editable };
-                var result = await GatherTargetAsync(provider, input, token).ConfigureAwait(false);
+                var result = await GatherTargetAsync(provider, providerTarget, editable, token).ConfigureAwait(false);
                 if (result is not { Succeeded: true }) return null;
 
                 var capture = result.TargetCapture;
@@ -108,12 +107,12 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
     }
 
     private static async Task<MetadataGatheringResult?> GatherTargetAsync(MediaTargetProvider provider,
-        MetadataRequest request, CancellationToken token)
+        MediaTarget target, Dictionary<string, string> editable, CancellationToken token)
     {
         if (provider.Capability is MetadataTargetAdapter adapter)
-            return await adapter.GatherAsync(request, token).ConfigureAwait(false);
+            return await adapter.GatherAsync(target, editable, token).ConfigureAwait(false);
 
-        var capture = await provider.Capability.CaptureAsync(request.Target!, request.Progress, token).ConfigureAwait(false);
+        var capture = await provider.Capability.CaptureAsync(target, progress: null, token).ConfigureAwait(false);
         return capture is null
             ? null
             : MetadataGatheringResult.Success(provider.PluginId, null, NoFacts) with { TargetCapture = capture };

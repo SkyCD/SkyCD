@@ -27,11 +27,11 @@ public sealed class UnifiedMetadataGathererTests
         var rootManager = new MediaTargetExtensionManager([new("gatherer", "1", gatherer)]);
 
         var file = await fileManager.ProcessAsync(new MediaItem(".test", null, 1),
-            _ => Task.FromResult<Stream>(new MemoryStream([42])));
+            _ => Task.FromResult<Stream>(new MemoryStream([42])), sourcePath: Path.GetFullPath("fixture.test"));
         var lookup = await lookupManager.FetchAsync([gatherer.SourceId], new OnlineMetadataRequest("Entry", null, "en"),
             TimeSpan.FromSeconds(5), CancellationToken.None);
-        var root = await rootManager.CaptureAsync(new MediaTarget(MediaTargetKind.Volume, Name: "Root"),
-            CancellationToken.None);
+        var root = await rootManager.CaptureAsync(new MediaTarget(MediaTargetKind.Volume, Name: "Root",
+            Facts: new Dictionary<string, string?> { ["VolumeLabel"] = "Known label" }), CancellationToken.None);
 
         Assert.Equal("file: From an earlier file provider", Assert.Single(file.Where(result => result.PluginId == "gatherer")
             .SelectMany(result => result.Metadata!.Values)).Text);
@@ -50,32 +50,39 @@ public sealed class UnifiedMetadataGathererTests
         public MediaTargetDescriptor TargetDescriptor => new();
         public List<string> Operations { get; } = [];
 
-        public async Task<MetadataGatheringResult> GatherAsync(MetadataRequest request, CancellationToken cancellationToken)
+        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, string> properties,
+            CancellationToken cancellationToken)
         {
-            if (request.File is { } file)
+            if (target.Kind == MetadataTargetKind.FilePath)
             {
                 Operations.Add("file");
-                Assert.Equal(new byte[] { 42 }, (await file.Source.ReadAsync(0, 1, cancellationToken)).ToArray());
-                return MetadataGatheringResult.Success(SourceId, null, new Dictionary<string, string>())
+                Assert.Equal(Path.GetFullPath("fixture.test"), target.Value);
+                Assert.Equal(".test", properties["Extension"]);
+                return Task.FromResult(MetadataGatheringResult.Success(SourceId, null, new Dictionary<string, string>())
                     with
                 {
                     Extraction = new MediaExtractionResult([
-                            new("Title", MediaMetadataType.Text, Text: "file: " + request.Properties["Title"])
+                            new("Title", MediaMetadataType.Text, Text: "file: " + properties["Title"])
                         ])
-                };
+                });
             }
 
-            if (request.Target is { } target)
+            if (properties.TryGetValue("MediaKind", out var mediaKind))
             {
                 Operations.Add("root");
-                return MetadataGatheringResult.Success(SourceId, null, new Dictionary<string, string>())
+                Assert.Equal("Volume", mediaKind);
+                Assert.Equal("Known label", properties["VolumeLabel"]);
+                return Task.FromResult(MetadataGatheringResult.Success(SourceId, null, new Dictionary<string, string>())
                     with
-                { TargetCapture = new MediaTargetCapture(Schema, [new("Title", MediaMetadataType.Text, Text: "root: " + target.Name)]) };
+                {
+                    TargetCapture = new MediaTargetCapture(Schema,
+                            [new("Title", MediaMetadataType.Text, Text: "root: " + target.Value)])
+                });
             }
 
             Operations.Add("lookup");
-            return MetadataGatheringResult.Success(SourceId, null,
-                new Dictionary<string, string> { ["Title"] = "lookup: " + request.Query });
+            return Task.FromResult(MetadataGatheringResult.Success(SourceId, null,
+                new Dictionary<string, string> { ["Title"] = "lookup: " + target.Value }));
         }
     }
 

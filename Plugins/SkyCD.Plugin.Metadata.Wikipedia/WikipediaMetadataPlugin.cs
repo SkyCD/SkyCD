@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Media;
@@ -31,12 +32,16 @@ public sealed class WikipediaMetadataPlugin : IMetadataGatherer
 
     public IReadOnlyList<string> KnownHosts => Hosts;
 
-    internal string? ResolveUrl(MetadataRequest request)
+    internal string? ResolveUrl(MetadataTarget target, IDictionary<string, string>? properties = null)
     {
-        var language = string.IsNullOrWhiteSpace(request.Language) ? "en" : request.Language.Trim().ToLowerInvariant();
-        if (MetadataRequest.MatchesHost(request.Url, Hosts))
+        var language = properties?.TryGetValue("Language", out var requestedLanguage) == true
+            ? requestedLanguage.Trim().ToLowerInvariant()
+            : "en";
+        if (language.Length == 0 || !language.All(character => char.IsAsciiLetterOrDigit(character) || character == '-'))
+            language = "en";
+        if (target.Kind == MetadataTargetKind.Url && MetadataTarget.MatchesHost(target.Value, Hosts))
         {
-            var article = new Uri(request.Url!, UriKind.Absolute);
+            var article = new Uri(target.Value, UriKind.Absolute);
             var title = WikipediaTitleFromPath(article.AbsolutePath);
             if (!string.IsNullOrWhiteSpace(title))
             {
@@ -49,21 +54,22 @@ public sealed class WikipediaMetadataPlugin : IMetadataGatherer
                 return $"https://{edition}.wikipedia.org/api/rest_v1/page/summary/{Uri.EscapeDataString(title)}";
             }
         }
-        if (!string.IsNullOrWhiteSpace(request.Query) && !request.Query.Contains('|'))
+        var query = ReadQuery(target, properties);
+        if (!string.IsNullOrWhiteSpace(query) && !query.Contains('|'))
             return $"https://{language}.wikipedia.org/w/api.php?action=query&format=json&redirects=1" +
-                   $"&prop=extracts|pageimages|pageprops&ppprop=disambiguation&exintro&explaintext&piprop=thumbnail&pithumbsize=640&titles={Uri.EscapeDataString(request.Query.Trim())}";
+                   $"&prop=extracts|pageimages|pageprops&ppprop=disambiguation&exintro&explaintext&piprop=thumbnail&pithumbsize=640&titles={Uri.EscapeDataString(query.Trim())}";
         return null;
     }
 
     internal void Parse(string body, Dictionary<string, string> facts) => WikipediaPageParser.Parse(body, facts);
 
-    public async Task<MetadataGatheringResult> GatherAsync(MetadataRequest request,
+    public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, string> properties,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        var url = ResolveUrl(request);
+        ArgumentNullException.ThrowIfNull(target);
+        var url = ResolveUrl(target, properties);
         if (url is null)
-            return MetadataGatheringResult.Failure(SourceId, null, request.Query?.Contains('|') == true
+            return MetadataGatheringResult.Failure(SourceId, null, ReadQuery(target, properties)?.Contains('|') == true
                 ? "provide a single Wikipedia article title"
                 : "the source cannot serve this request");
 
@@ -85,6 +91,10 @@ public sealed class WikipediaMetadataPlugin : IMetadataGatherer
             return MetadataGatheringResult.Failure(SourceId, url, $"{exception.GetType().Name}: {exception.Message}");
         }
     }
+
+    private static string? ReadQuery(MetadataTarget target, IDictionary<string, string>? properties) =>
+        target.Kind == MetadataTargetKind.Text ? target.Value
+            : properties?.TryGetValue("Query", out var query) == true ? query : null;
 
     private static string WikipediaTitleFromPath(string path)
     {

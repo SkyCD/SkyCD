@@ -378,25 +378,22 @@ public sealed class MediaExtensionManager
     private static async Task<MetadataGatheringResult> GatherFileAsync(MediaProvider provider, MediaItem item,
         IMediaSource? source, string? localPath, IProgress<MediaProgress>? progress, CancellationToken token)
     {
-        var request = new MetadataRequest(null, null, "en")
-        {
-            File = source is null ? null : new MetadataFile(item.ContentType, source),
-            LocalPath = localPath,
-            Item = item,
-            Properties = item.Properties,
-            Progress = progress
-        };
         if (provider.Capability is IMetadataGatherer gatherer)
-            return await gatherer.GatherAsync(request, token).ConfigureAwait(false);
+        {
+            return await MetadataGathererInput.GatherAsync(gatherer, MetadataTarget.FilePath(localPath!),
+                item.Properties, token, ("ContentType", item.ContentType), ("Extension", item.Extension),
+                ("Length", item.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                ("GroupKey", item.GroupKey)).ConfigureAwait(false);
+        }
 
-        // Adapt published providers to the same gatherer input while retaining their typed results.
+        // Adapt published providers while retaining their typed results and progress reporting.
         var extraction = provider.Capability is ILocalMediaMetadataCapability local
-            ? await local.ExtractAsync(new LocalMediaContext(request.LocalPath!, item.Extension, item.ContentType, item.Length)
+            ? await local.ExtractAsync(new LocalMediaContext(localPath!, item.Extension, item.ContentType, item.Length)
             {
-                Properties = request.Properties
-            }, request.Progress, token).ConfigureAwait(false)
+                Properties = item.Properties
+            }, progress, token).ConfigureAwait(false)
             : await ((IMediaMetadataCapability)provider.Capability)
-                .ExtractAsync(request.Item!, request.File!.Source, request.Progress, token).ConfigureAwait(false);
+                .ExtractAsync(item, source!, progress, token).ConfigureAwait(false);
         return new MetadataGatheringResult(provider.PluginId, null, true, NoFacts, null) { Extraction = extraction };
     }
 
@@ -407,8 +404,8 @@ public sealed class MediaExtensionManager
         IProgress<MediaProgress>? progress, CancellationToken token, MediaExecutionLimits limits,
         MediaProviderSelection selection, string? sourcePath)
     {
-        if (provider.Capability is IMetadataGatherer { RequiresLocalPath: true } &&
-            string.IsNullOrWhiteSpace(sourcePath)) return null;
+        if (provider.Capability is IMetadataGatherer &&
+            (sourcePath is null || !Path.IsPathFullyQualified(sourcePath))) return null;
 
         await slots.WaitAsync(token);
         Task? pendingProbe = null;
@@ -475,9 +472,7 @@ public sealed class MediaExtensionManager
                         var source = new BoundedSource(stream, item.Length, limits.SourceBytes, token, prefix);
                         if (IsMetadataProvider(provider))
                         {
-                            var requiresPath = provider.Capability is IMetadataGatherer { RequiresLocalPath: true };
-                            var raw = await GatherFileAsync(provider, item, source, requiresPath ? sourcePath : null,
-                                progress, token);
+                            var raw = await GatherFileAsync(provider, item, source, sourcePath, progress, token);
                             if (!raw.Succeeded)
                             {
                                 return ((int Priority, MediaProviderResult Result)?)(EffectivePriority(provider, descriptor),

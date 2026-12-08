@@ -32,24 +32,27 @@ public sealed class ImdbMetadataPlugin : IMetadataGatherer
 
     public IReadOnlyList<string> KnownHosts => Hosts;
 
-    internal string? ResolveUrl(MetadataRequest request)
+    internal string? ResolveUrl(MetadataTarget target, IDictionary<string, string>? properties = null)
     {
-        if (TitleLookup.IsDetailUrl(request.Url, Hosts, GetDetailUrl)) return request.Url;
-        if (request.Properties?.TryGetValue("ImdbId", out var storedId) == true &&
+        if (target.Kind == MetadataTargetKind.Url && TitleLookup.IsDetailUrl(target.Value, Hosts, GetDetailUrl))
+            return target.Value;
+        if (properties?.TryGetValue("ImdbId", out var storedId) == true &&
             ResolveStoredId(storedId) is { } id)
             return $"https://www.imdb.com/title/tt{id}/";
-        if (!string.IsNullOrWhiteSpace(request.Query))
-            return $"https://www.imdb.com/find/?q={Uri.EscapeDataString(request.Query.Trim())}&s=tt";
+        var query = TitleLookup.ReadQuery(target, properties);
+        if (!string.IsNullOrWhiteSpace(query))
+            return $"https://www.imdb.com/find/?q={Uri.EscapeDataString(query.Trim())}&s=tt";
         return null;
     }
 
     internal void Parse(string body, Dictionary<string, string> facts) => ImdbPageParser.Parse(body, facts);
 
-    public Task<MetadataGatheringResult> GatherAsync(MetadataRequest request,
+    public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, string> properties,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        return TitleLookup.GatherAsync(http, SourceId, ResolveUrl(request), request.Query, Hosts, GetDetailUrl,
+        ArgumentNullException.ThrowIfNull(target);
+        return TitleLookup.GatherAsync(http, SourceId, ResolveUrl(target, properties),
+            TitleLookup.ReadQuery(target, properties), Hosts, GetDetailUrl,
             Parse, cancellationToken);
     }
 

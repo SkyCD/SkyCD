@@ -45,7 +45,7 @@ public class WikipediaMetadataPluginTests
     [InlineData("https://www.wikipedia.org/wiki/Der_Himmel_%C3%BCber_Berlin", "en")]
     public void ResolvesSummaryFromArticleUrl(string article, string edition)
     {
-        var url = Plugin().ResolveUrl(new MetadataRequest("", article, "en"));
+        var url = Plugin().ResolveUrl(MetadataTarget.Url(article));
 
         Assert.Equal($"https://{edition}.wikipedia.org/api/rest_v1/page/summary/Der%20Himmel%20%C3%BCber%20Berlin", url);
     }
@@ -53,7 +53,8 @@ public class WikipediaMetadataPluginTests
     [Fact]
     public void QueryUsesConfiguredLanguage()
     {
-        var url = Plugin().ResolveUrl(new MetadataRequest("Example Film", null, "LT"));
+        var url = Plugin().ResolveUrl(MetadataTarget.Text("Example Film"),
+            new Dictionary<string, string> { ["Language"] = "LT" });
 
         Assert.NotNull(url);
         Assert.StartsWith("https://lt.wikipedia.org/w/api.php", url);
@@ -63,7 +64,7 @@ public class WikipediaMetadataPluginTests
     [Fact]
     public void EmptyRequestResolvesNothing()
     {
-        Assert.Null(Plugin().ResolveUrl(new MetadataRequest("", null, "en")));
+        Assert.Null(Plugin().ResolveUrl(MetadataTarget.Text("")));
     }
 
     [Fact]
@@ -71,9 +72,9 @@ public class WikipediaMetadataPluginTests
     {
         var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read("wikipedia-summary.json"));
         var plugin = new WikipediaMetadataPlugin(http);
-        var request = new MetadataRequest("", "https://de.wikipedia.org/wiki/Example_Film", "en");
+        var request = MetadataTarget.Url("https://de.wikipedia.org/wiki/Example_Film");
 
-        var result = await plugin.GatherAsync(request, CancellationToken.None);
+        var result = await plugin.GatherAsync(request, new Dictionary<string, string>(), CancellationToken.None);
 
         Assert.True(result.Succeeded);
         Assert.Equal("wikipedia", result.SourceId);
@@ -91,7 +92,7 @@ public class WikipediaMetadataPluginTests
         var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read(fixture));
         IMetadataGatherer plugin = new WikipediaMetadataPlugin(http);
 
-        var result = await plugin.GatherAsync(new MetadataRequest(query, url, "en"), CancellationToken.None);
+        var result = await plugin.GatherAsync((url is null ? MetadataTarget.Text(query ?? string.Empty) : MetadataTarget.Url(url)), new Dictionary<string, string>(), CancellationToken.None);
 
         Assert.False(result.Succeeded);
         Assert.Empty(result.Facts);
@@ -104,7 +105,7 @@ public class WikipediaMetadataPluginTests
     {
         var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read("wikipedia-action.json"));
         var result = await new WikipediaMetadataPlugin(http)
-            .GatherAsync(new MetadataRequest("Example Film", null, "en"), CancellationToken.None);
+            .GatherAsync(MetadataTarget.Text("Example Film"), new Dictionary<string, string>(), CancellationToken.None);
 
         Assert.True(result.Succeeded);
         Assert.Equal("Example Film", result.Facts["Title"]);
@@ -117,7 +118,7 @@ public class WikipediaMetadataPluginTests
     {
         var http = new StubMetadataHttpClient("{}");
         var result = await new WikipediaMetadataPlugin(http)
-            .GatherAsync(new MetadataRequest("The Matrix|Alien (film)", null, "en"), CancellationToken.None);
+            .GatherAsync(MetadataTarget.Text("The Matrix|Alien (film)"), new Dictionary<string, string>(), CancellationToken.None);
 
         Assert.False(result.Succeeded);
         Assert.Contains("single Wikipedia article title", result.Error);
@@ -131,7 +132,7 @@ public class WikipediaMetadataPluginTests
             {"query":{"pages":{"1":{"title":"First","extract":"First plot"},
                                "2":{"title":"Second","extract":"Second plot"}}}}
             """));
-        var result = await plugin.GatherAsync(new MetadataRequest("First", null, "en"), CancellationToken.None);
+        var result = await plugin.GatherAsync(MetadataTarget.Text("First"), new Dictionary<string, string>(), CancellationToken.None);
 
         Assert.False(result.Succeeded);
         Assert.Empty(result.Facts);
@@ -142,7 +143,7 @@ public class WikipediaMetadataPluginTests
     {
         var http = new StubMetadataHttpClient("{}");
         var result = await new WikipediaMetadataPlugin(http)
-            .GatherAsync(new MetadataRequest(null, null, "en"), CancellationToken.None);
+            .GatherAsync(MetadataTarget.Text(string.Empty), new Dictionary<string, string>(), CancellationToken.None);
 
         Assert.False(result.Succeeded);
         Assert.Null(result.SourceUrl);
@@ -153,7 +154,7 @@ public class WikipediaMetadataPluginTests
     public async Task FetchConvertsFetcherFailureIntoAResult()
     {
         var result = await new WikipediaMetadataPlugin(new StubMetadataHttpClient(_ => null!))
-            .GatherAsync(new MetadataRequest("Example Film", null, "en"), CancellationToken.None);
+            .GatherAsync(MetadataTarget.Text("Example Film"), new Dictionary<string, string>(), CancellationToken.None);
 
         Assert.False(result.Succeeded);
         Assert.Contains("HttpRequestException", result.Error);
@@ -165,9 +166,9 @@ public class WikipediaMetadataPluginTests
         var http = new StubMetadataHttpClient(OnlineMetadataFixtures.Read("wikipedia-summary.json"));
         var plugin = OnlineMetadataDiscovery.Discover<WikipediaMetadataPlugin>(http);
         using var cancellation = new CancellationTokenSource();
-        var request = new MetadataRequest("", "https://de.wikipedia.org/wiki/Example_Film", "en");
+        var request = MetadataTarget.Url("https://de.wikipedia.org/wiki/Example_Film");
 
-        var result = await plugin.GatherAsync(request, cancellation.Token);
+        var result = await plugin.GatherAsync(request, new Dictionary<string, string>(), cancellation.Token);
 
         Assert.True(result.Succeeded, result.Error);
         Assert.Equal("Example Film", result.Facts["Title"]);

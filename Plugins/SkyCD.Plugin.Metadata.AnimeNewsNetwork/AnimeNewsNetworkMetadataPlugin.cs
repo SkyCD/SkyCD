@@ -32,23 +32,26 @@ public sealed class AnimeNewsNetworkMetadataPlugin : IMetadataGatherer
 
     public IReadOnlyList<string> KnownHosts => Hosts;
 
-    internal string? ResolveUrl(MetadataRequest request)
+    internal string? ResolveUrl(MetadataTarget target, IDictionary<string, string>? properties = null)
     {
-        if (TitleLookup.IsDetailUrl(request.Url, Hosts, GetDetailUrl)) return request.Url;
-        if (request.Properties?.TryGetValue("AnimeNewsNetworkId", out var id) == true && TitleLookup.IsNumericId(id))
+        if (target.Kind == MetadataTargetKind.Url && TitleLookup.IsDetailUrl(target.Value, Hosts, GetDetailUrl))
+            return target.Value;
+        if (properties?.TryGetValue("AnimeNewsNetworkId", out var id) == true && TitleLookup.IsNumericId(id))
             return $"https://www.animenewsnetwork.com/encyclopedia/anime.php?id={id}";
-        if (!string.IsNullOrWhiteSpace(request.Query))
-            return $"https://www.animenewsnetwork.com/encyclopedia/search/name?q={Uri.EscapeDataString(request.Query.Trim())}";
+        var query = TitleLookup.ReadQuery(target, properties);
+        if (!string.IsNullOrWhiteSpace(query))
+            return $"https://www.animenewsnetwork.com/encyclopedia/search/name?q={Uri.EscapeDataString(query.Trim())}";
         return null;
     }
 
     internal void Parse(string body, Dictionary<string, string> facts) => AnimeNewsNetworkPageParser.Parse(body, facts);
 
-    public Task<MetadataGatheringResult> GatherAsync(MetadataRequest request,
+    public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, string> properties,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        return TitleLookup.GatherAsync(http, SourceId, ResolveUrl(request), request.Query, Hosts, GetDetailUrl,
+        ArgumentNullException.ThrowIfNull(target);
+        return TitleLookup.GatherAsync(http, SourceId, ResolveUrl(target, properties),
+            TitleLookup.ReadQuery(target, properties), Hosts, GetDetailUrl,
             Parse, cancellationToken);
     }
 

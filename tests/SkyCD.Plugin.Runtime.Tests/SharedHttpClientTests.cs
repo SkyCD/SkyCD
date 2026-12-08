@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.Net;
 using System.Net.Http;
@@ -130,23 +131,23 @@ public sealed class SharedHttpClientTests
             "imdb" => new ImdbMetadataPlugin(http),
             _ => new WikipediaMetadataPlugin(http)
         };
-        var request = new MetadataRequest(null, url, "en");
+        var request = MetadataTarget.Url(url);
         using var cancellation = new CancellationTokenSource();
 
-        var pending = plugin.GatherAsync(request, cancellation.Token);
+        var pending = plugin.GatherAsync(request, new Dictionary<string, string>(), cancellation.Token);
         Assert.False(pending.IsCompleted);
         await cancellation.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending.WaitAsync(TimeSpan.FromSeconds(5)));
         Assert.Equal(0, handler.RequestCount);
 
         network.SetOnline(true);
-        var success = await plugin.GatherAsync(request, CancellationToken.None);
+        var success = await plugin.GatherAsync(request, new Dictionary<string, string>(), CancellationToken.None);
         Assert.True(success.Succeeded, success.Error);
         Assert.Equal(title, success.Facts["Title"]);
         Assert.Equal($"SkyCD/{HostVersion} (+https://github.com/SkyCD/SkyCD)", handler.UserAgent);
 
         handler.StatusCode = HttpStatusCode.ServiceUnavailable;
-        var failure = await plugin.GatherAsync(request, CancellationToken.None);
+        var failure = await plugin.GatherAsync(request, new Dictionary<string, string>(), CancellationToken.None);
         Assert.False(failure.Succeeded);
         Assert.Contains("HttpRequestException", failure.Error);
         Assert.Contains("503", failure.Error);

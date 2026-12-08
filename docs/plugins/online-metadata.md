@@ -13,8 +13,8 @@ every source can be installed, disabled, replaced and versioned on its own.
   generator settings and template variables;
 - a `DisplayName` for diagnostics;
 - the `KnownHosts` it owns, so a pasted URL can be attributed to the right source;
-- `GatherAsync(MetadataRequest, CancellationToken)`, which receives available file access
-  and editable properties. It can return named facts and provenance through
+- `GatherAsync(MetadataTarget, IDictionary<string, string>, CancellationToken)`, which receives a
+  text value, a filesystem path, or a URL, plus editable properties. It can return named facts and provenance through
   `MetadataGatheringResult.Success`, or report a lookup failure through
   `MetadataGatheringResult.Failure`. Caller cancellation propagates.
 

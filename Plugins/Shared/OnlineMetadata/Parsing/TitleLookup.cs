@@ -12,8 +12,12 @@ namespace SkyCD.Plugin.OnlineMetadata.Parsing;
 /// <summary>Resolves exact title searches to a single provider detail page before parsing metadata.</summary>
 internal static class TitleLookup
 {
+    public static string? ReadQuery(MetadataTarget target, IDictionary<string, string>? properties) =>
+        target.Kind == MetadataTargetKind.Text ? target.Value
+            : properties?.TryGetValue("Query", out var query) == true ? query : null;
+
     public static bool IsDetailUrl(string? url, string[] hosts, Func<Uri, string?> detailUrl) =>
-        MetadataRequest.MatchesHost(url, hosts) && detailUrl(new Uri(url!)) is not null;
+        MetadataTarget.MatchesHost(url, hosts) && detailUrl(new Uri(url!)) is not null;
 
     public static string? ReadNumericPathId(Uri uri, string prefix)
     {
@@ -80,7 +84,7 @@ internal static class TitleLookup
             if (!string.Equals(title, NormalizeTitle(link.TextContent), StringComparison.OrdinalIgnoreCase) ||
                 string.IsNullOrWhiteSpace(href) ||
                 !Uri.TryCreate(searchUrl, href, out var uri) ||
-                !MetadataRequest.MatchesHost(uri.AbsoluteUri, hosts) ||
+                !MetadataTarget.MatchesHost(uri.AbsoluteUri, hosts) ||
                 detailUrl(uri) is not { } candidate)
             {
                 continue;

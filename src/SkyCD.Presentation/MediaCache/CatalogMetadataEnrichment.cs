@@ -133,7 +133,8 @@ internal sealed class CatalogMetadataEnrichment(CatalogDocumentRepository reposi
             var input = request with
             {
                 Properties = properties,
-                File = file is null ? null : new OnlineMetadataFile(contentType, file)
+                File = file is null ? null : new OnlineMetadataFile(contentType, file),
+                FilePath = sourcePath
             };
             Merge(await sources.FetchAsync(sourceIds, input, onlineMetadataTimeout, cancellationToken)
                 .ConfigureAwait(false));
