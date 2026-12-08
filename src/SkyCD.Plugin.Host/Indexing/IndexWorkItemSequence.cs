@@ -46,7 +46,8 @@ public sealed class IndexWorkItemSequence
         foreach (var provider in providers)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var set = await GetWorkItemsAsync(provider, request, cancellationToken).ConfigureAwait(false);
+            var set = await media.MetadataQueue.EnqueueAsync(MetadataPluginPriority.Read(provider) ?? 0,
+                token => GetWorkItemsAsync(provider, request, token), cancellationToken).ConfigureAwait(false);
             if (set is null)
             {
                 continue;

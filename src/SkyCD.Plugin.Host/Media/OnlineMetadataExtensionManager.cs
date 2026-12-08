@@ -38,12 +38,14 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
 {
     private readonly OnlineMetadataProvider[] providers;
     private readonly ILogger<OnlineMetadataExtensionManager>? logger;
+    private readonly MetadataWorkQueue metadataQueue;
 
     public OnlineMetadataExtensionManager(IEnumerable<OnlineMetadataProvider> providers,
-        ILogger<OnlineMetadataExtensionManager>? logger = null)
+        ILogger<OnlineMetadataExtensionManager>? logger = null, MetadataWorkQueue? metadataQueue = null)
     {
         ArgumentNullException.ThrowIfNull(providers);
         this.logger = logger;
+        this.metadataQueue = metadataQueue ?? new MetadataWorkQueue();
         var available = providers
             .Where(static provider => provider.Capability is not null)
             .Where(static provider => !string.IsNullOrWhiteSpace(provider.Capability.SourceId))
@@ -93,7 +95,7 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
 
         var merged = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var results = new List<OnlineMetadataResult>();
-        var pipeline = new MetadataPipeline(request.Properties, merged);
+        var pipeline = new MetadataPipeline(metadataQueue, request.Properties, merged);
 
         var selected = sourceIds
             .Select(sourceId => providers.FirstOrDefault(candidate =>

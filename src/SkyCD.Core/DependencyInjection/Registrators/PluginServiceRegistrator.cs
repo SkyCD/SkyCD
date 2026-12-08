@@ -45,6 +45,8 @@ namespace SkyCD.Core.DependencyInjection.Registrators;
 
 public sealed class PluginServiceRegistrator
 {
+    private static readonly MetadataWorkQueue ProcessMetadataQueue = new();
+
     /// <summary>Overrides local application data for the catalog plugin root, staging area and receipts.</summary>
     public const string PluginStateDirectoryEnvironmentVariable = "SKYCD_PLUGIN_STATE_DIRECTORY";
 
@@ -213,7 +215,8 @@ public sealed class PluginServiceRegistrator
                 plugins.SelectMany(plugin => plugin.Capabilities
                     .Select(capability => new MediaProvider(plugin.Id, plugin.Version.ToString(), capability))),
                 settingsSource: configurationStore is null ? null : configurationStore.GetSettings,
-                logger: resolver.Resolve<ILogger<MediaExtensionManager>>(IfUnresolved.ReturnDefault)),
+                logger: resolver.Resolve<ILogger<MediaExtensionManager>>(IfUnresolved.ReturnDefault),
+                metadataQueue: ProcessMetadataQueue),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         registrator.RegisterDelegate<IndexWorkItemSequence>(resolver => new IndexWorkItemSequence(
@@ -240,7 +243,7 @@ public sealed class PluginServiceRegistrator
                     IOnlineMetadataSourceCapability source => new OnlineMetadataProvider(plugin.Id, plugin.Version.ToString(), source),
                     _ => null
                 }).OfType<OnlineMetadataProvider>()),
-                resolver.Resolve<ILogger<OnlineMetadataExtensionManager>>(IfUnresolved.ReturnDefault)),
+                resolver.Resolve<ILogger<OnlineMetadataExtensionManager>>(IfUnresolved.ReturnDefault), ProcessMetadataQueue),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         // Catalog feature contributions (decorations, columns, search fields, entry commands) and post-import
@@ -264,7 +267,7 @@ public sealed class PluginServiceRegistrator
                         new MediaTargetProvider(plugin.Id, plugin.Version.ToString(), target),
                     _ => null
                 }).OfType<MediaTargetProvider>()),
-                resolver.Resolve<PluginConfigurationStore>().GetSettings),
+                resolver.Resolve<PluginConfigurationStore>().GetSettings, ProcessMetadataQueue),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IMediaTargetMetadataProvider>(
             resolver => resolver.Resolve<MediaTargetExtensionManager>(),

@@ -135,8 +135,9 @@ envelope so the catalog can be unlocked later.
     The target contains one value classified as text, a filesystem path, or a URL. Additional
     input, such as a known ID, language or content type, is carried in the properties.
   - A gatherer can return named facts, typed file extraction, or a typed media-root capture.
-  - The host runs eligible gatherers in priority order and passes successful edits to the next
-    gatherer. It adapts existing file, path, media-root and lookup capabilities for installed plugins.
+  - File, path, media-root and lookup gatherers submit work to the same host queue, including
+    installed plugins that use legacy callbacks. Pending work runs in descending plugin priority,
+    with arrival order breaking ties. Successful edits pass to later gatherers for that entry.
   - See [online metadata sources](online-metadata.md) for the shipped lookup plugins.
 - `IMediaTargetMetadataCapability` (`Capabilities.Media`)
   - Collects metadata addressed by a catalog media root instead of by file bytes. `MediaTarget` carries

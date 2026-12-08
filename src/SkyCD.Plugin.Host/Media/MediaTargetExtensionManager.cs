@@ -33,14 +33,16 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
         new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
 
     private readonly MediaTargetProvider[] providers;
+    private readonly MetadataWorkQueue metadataQueue;
     private readonly Func<string, IReadOnlyDictionary<string, string?>>? settingsResolver;
 
     public MediaTargetExtensionManager(IEnumerable<MediaTargetProvider> providers,
-        Func<string, IReadOnlyDictionary<string, string?>>? settingsResolver = null)
+        Func<string, IReadOnlyDictionary<string, string?>>? settingsResolver = null, MetadataWorkQueue? metadataQueue = null)
     {
         ArgumentNullException.ThrowIfNull(providers);
         this.providers = providers.ToArray();
         this.settingsResolver = settingsResolver;
+        this.metadataQueue = metadataQueue ?? new MetadataWorkQueue();
     }
 
     public bool HasProviders => providers.Length > 0;
@@ -51,7 +53,7 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
         ArgumentNullException.ThrowIfNull(target);
 
         var captures = new List<MediaTargetProviderCapture>();
-        var pipeline = new MetadataPipeline(target.Facts?.Where(pair => pair.Value is not null)
+        var pipeline = new MetadataPipeline(metadataQueue, target.Facts?.Where(pair => pair.Value is not null)
             .Select(pair => new KeyValuePair<string, string>(pair.Key, pair.Value!)));
         await pipeline.RunAsync(OrderedProviders(cancellationToken).Select(candidate =>
             new MetadataStage(candidate.Priority, (editable, token) => CaptureProviderAsync(candidate.Provider, editable, token))),
