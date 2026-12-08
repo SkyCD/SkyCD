@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Plugin.Filter.AiContent.Contracts;
+using SkyCD.SDK.Capabilities.ContentFiltering;
 using SkyCD.Plugin.Host.Filtering;
 using Xunit;
 

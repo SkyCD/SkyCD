@@ -9,7 +9,7 @@ using SkyCD.Couchbase.DependencyInjection;
 using SkyCD.Couchbase.Repository;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
-using SkyCD.Plugin.Filter.AiContent.Contracts;
+using SkyCD.SDK.Capabilities.ContentFiltering;
 using SkyCD.Plugin.Host.Filtering;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;

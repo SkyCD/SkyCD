@@ -4,7 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
-using SkyCD.Plugin.Filter.AiContent.Contracts;
+using SkyCD.SDK.Capabilities.ContentFiltering;
 using SkyCD.Plugin.Host.Filtering;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Presentation.Operations;

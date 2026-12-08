@@ -10,7 +10,6 @@
   </ItemGroup>
   <!-- Binds the single shared copy of the filter contracts owned by the AI content filter plugin. -->
   <ItemGroup>
-    <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Filter.AiContent.Contracts\SkyCD.Plugin.Filter.AiContent.Contracts.csproj" />
   </ItemGroup>
   <!-- Shared with the release tool so both use the same package path rules. -->
   <ItemGroup>
