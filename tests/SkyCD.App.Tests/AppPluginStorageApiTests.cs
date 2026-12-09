@@ -9,6 +9,7 @@ using SkyCD.SDK.Capabilities;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.TestSupport;
 using Xunit;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.App.Tests;
 
@@ -120,9 +121,49 @@ public sealed class AppPluginStorageApiTests
         Assert.Equal("SHA256:abc", capability.Hosts.Get("example.com:22")?.Fields["fingerprint"]);
     }
 
-    private sealed class SettingsCapability(IPluginDataStorage storage) : IPluginCapability
+    private sealed class SettingsCapability(IPluginDocumentService storage) : IPluginCapability
     {
         public IPluginCollection Hosts { get; } = storage.OpenCollection("trusted-hosts");
+    }
+
+    [Fact]
+    public void DiscoveryInjectsBothStorageScopesForTheSamePlugin()
+    {
+        using var workspace = new TestWorkspace();
+        using var databaseManager = new DatabaseManager();
+        databaseManager.Connect("default", workspace.Root);
+        var assembly = typeof(ScopedStorageCapability).Assembly;
+        var pluginId = assembly.GetName().Name!;
+        var appStorage = new AppPluginStorageApiFactory(databaseManager).ForPlugin(pluginId);
+        var catalogStorage = new PluginStorageApiFactory(new OpenCatalogState()).ForPlugin(pluginId);
+        var factory = new DiscoveredPluginFactory(
+            resolveDataStorage: id =>
+            {
+                Assert.Equal(pluginId, id);
+                return appStorage;
+            },
+            resolveCatalogStorage: id =>
+            {
+                Assert.Equal(pluginId, id);
+                return catalogStorage;
+            });
+
+        var capability = Assert.Single(factory.BuildFromAssembly(assembly).Capabilities
+            .OfType<ScopedStorageCapability>());
+
+        Assert.Same(appStorage, capability.Application);
+        Assert.Same(catalogStorage, capability.Catalog);
+
+        var headlessFactory = new DiscoveredPluginFactory(resolveDataStorage: _ => appStorage);
+        Assert.Empty(headlessFactory.BuildFromAssembly(assembly).Capabilities.OfType<ScopedStorageCapability>());
+    }
+
+    private sealed class ScopedStorageCapability(IPluginDocumentService application,
+        [CatalogStorage] IPluginDocumentService catalog) : IPluginCapability
+    {
+        public IPluginDocumentService Application { get; } = application;
+
+        public IPluginDocumentService Catalog { get; } = catalog;
     }
 
     [Fact]

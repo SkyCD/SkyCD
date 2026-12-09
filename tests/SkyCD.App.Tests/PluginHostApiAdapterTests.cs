@@ -92,6 +92,24 @@ public sealed class PluginHostApiAdapterTests
             new PluginStorageApiFactory(state).ForPlugin("skycd.loans").OpenCollection("notes"));
     }
 
+    [Fact]
+    public void CatalogTemporaryCollectionIsDeletedOnDispose()
+    {
+        using var workspace = new TestWorkspace();
+        using var database = OpenDatabase(workspace.Root);
+        var storage = new PluginStorageApiFactory(AttachState(database)).ForPlugin("skycd.loans");
+
+        using (var temporary = storage.CreateTemporaryCollection("notes"))
+        {
+            temporary.Upsert("one", new Dictionary<string, object?> { ["Text"] = "scratch" });
+            Assert.Equal("scratch", Assert.Single(temporary.GetAll()).Fields["Text"]);
+            Assert.Single(database.GetCollections("plugin-temporary"));
+            Assert.Empty(storage.OpenCollection("notes").GetAll());
+        }
+
+        Assert.Empty(database.GetCollections("plugin-temporary"));
+    }
+
     private static OpenCatalogState AttachState(Database database)
     {
         var state = new OpenCatalogState();

@@ -28,7 +28,7 @@ public static class PluginStorageCollections
         return new PluginCollection(name, collection);
     }
 
-    internal static IPluginTemporaryCollection CreateTemporary(CblDatabase database, string name)
+    public static IPluginTemporaryCollection CreateTemporary(CblDatabase database, string name)
     {
         var collection = DatabaseGate.Run(database,
             () => database.CreateCollection($"operation-{Guid.NewGuid():N}", TemporaryScope));

@@ -21,6 +21,7 @@ using SkyCD.App.Plugins;
 using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
+using SkyCD.Core.Storage;
 using SkyCD.Core.BackgroundServices;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Plugin.Runtime.Installation;
@@ -31,7 +32,6 @@ using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Catalog.Locations;
 using SkyCD.SDK.Capabilities.Options;
-using SkyCD.SDK.Capabilities.Storage;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Core.Plugins.Installation;
@@ -312,7 +312,6 @@ public partial class App : Avalonia.Application
     {
         var locationApi = appServiceProvider!.Resolve<LocationApiAdapter>();
         var catalogProvider = (ICatalogRepositoryProvider)appServiceProvider.Resolve<OpenCatalogState>();
-        var storageFactory = appServiceProvider.Resolve<PluginStorageApiFactory>();
         var entryFactsApi = appServiceProvider.Resolve<DescriptionEntryFactsApi>();
         var mimeTypes = appServiceProvider.Resolve<MimeTypeRegistry>();
         var options = (AppOptionsDocumentRepository)appServiceProvider.Resolve<RepositoryManager>().For<AppOptionsDocument>();
@@ -349,12 +348,6 @@ public partial class App : Avalonia.Application
             foreach (var consumer in plugin.Capabilities.OfType<ICatalogSaveHostConsumer>())
             {
                 try { consumer.InitializeCatalogSaveHost(catalogSaveHost); }
-                catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "catalog", exception); }
-            }
-
-            foreach (var consumer in plugin.Capabilities.OfType<IPluginStorageConsumer>())
-            {
-                try { consumer.InitializeStorage(storageFactory.ForPlugin(plugin.Id)); }
                 catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "catalog", exception); }
             }
 
@@ -470,7 +463,7 @@ public partial class App : Avalonia.Application
             registrator.Register<DescriptionEntryFactsApi>(Reuse.Singleton);
             registrator.Register<MimeTypeRegistry>(Reuse.Singleton);
             registrator.Register<LocationApiAdapter>(Reuse.Singleton);
-            registrator.Register<PluginStorageApiFactory>(Reuse.Singleton);
+            registrator.Register<ICatalogPluginStorageFactory, PluginStorageApiFactory>(Reuse.Singleton);
             registrator.Register<PluginRuntimeSynchronizer>(Reuse.Singleton);
             registrator.Register<MainWindowViewModel>(Reuse.Singleton);
             registrator.Register<MainWindow>(Reuse.Singleton);
