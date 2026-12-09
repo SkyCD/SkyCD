@@ -359,7 +359,7 @@ public partial class MainWindow
         if (dialogVm.IsSourceCapture)
         {
             options.AddToListCaptureProvider = dialogVm.SelectedCaptureOption?.ProviderId;
-            options.AddToListCaptureKind = dialogVm.SelectedCaptureKind?.Id;
+            options.AddToListCaptureKind = dialogVm.SelectedCaptureOption?.FolderType;
         }
 
         SaveAppOptions(options);
@@ -389,19 +389,18 @@ public partial class MainWindow
 
         if (dialogVm.SourceMode == AddToListSourceMode.CaptureSource)
         {
-            if (dialogVm.CaptureLiveSource is not { } liveSource)
+            if (dialogVm.SelectedCaptureOption is not { } capture)
             {
                 return;
             }
 
             try
             {
-                var draft = dialogVm.CreateCaptureDraft();
-                var name = string.IsNullOrWhiteSpace(draft.Label)
+                var name = string.IsNullOrWhiteSpace(dialogVm.CaptureLabel)
                     ? dialogVm.CaptureSourceDisplayName
-                    : draft.Label;
-                await ServiceProvider.Resolve<CatalogServiceHost>().CreateSourceFolderAsync(liveSource, generation,
-                    targetParentId, name, draft.KindId, draft.Settings, draft.DestinationFolder,
+                    : dialogVm.CaptureLabel.Trim();
+                await ServiceProvider.Resolve<CatalogServiceHost>().CreateSourceFolderAsync(capture.LiveSource, generation,
+                    targetParentId, name, capture.FolderType, dialogVm.CaptureSettings, dialogVm.CaptureDestination.Trim(),
                     App.GetLiveSources(pluginManager), CancellationToken.None);
             }
             catch (Exception ex)

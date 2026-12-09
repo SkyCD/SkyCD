@@ -28,7 +28,6 @@ using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.UI.Capture;
 using SkyCD.UI.Localization;
 using Xunit;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
@@ -43,18 +42,6 @@ namespace SkyCD.UI.Tests;
 /// </summary>
 public sealed class AddToListWindowLayoutTests
 {
-    private static readonly SourceKind[] CaptureKinds =
-    [
-        new("file", "File", "Video file", UseFilePicker: true),
-        new("camera", "Local device", "Camera", UseDevicePicker: true),
-        new("url", "JPEG URL", "URL"),
-    ];
-
-    private static readonly SourceDevice[] CaptureDevices =
-    [
-        new("0", "Integrated camera"),
-    ];
-
     private static readonly AddToListSourceMode[] SourceModes =
     [
         AddToListSourceMode.Media,
@@ -94,57 +81,6 @@ public sealed class AddToListWindowLayoutTests
         public MediaDriveInfo? GetDrive(string drivePathOrName) => GetSupportedDrives()[0];
     }
 
-
-    private sealed class FakeCaptureProvider : ISourceFactoryPluginCapability, ICaptureUrlExamples
-    {
-        public IReadOnlyList<CaptureUrlOption> CaptureUrlExamples { get; } =
-            [new("Road camera", "https://example.com/live.m3u8")];
-
-        public TaskCompletionSource<SourceConfiguration> PreviewRequested { get; } =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public string ProviderId => "test-capture";
-
-        public string DisplayName => "Motion detector";
-
-        public event EventHandler? SourcesChanged
-        {
-            add { }
-            remove { }
-        }
-
-        public IReadOnlyList<SourceKind> GetSourceKinds() => CaptureKinds;
-
-        public IReadOnlyList<SourceDevice> GetDevices(string kindId) => CaptureDevices;
-
-        public Task<SourceProbeResult> ProbeAsync(SourceConfiguration configuration,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(SourceProbeResult.Available());
-
-        public Task<SourcePreviewResult> CapturePreviewAsync(SourceConfiguration configuration,
-            CancellationToken cancellationToken = default)
-        {
-            PreviewRequested.TrySetResult(configuration);
-            return Task.FromResult(SourcePreviewResult.Failed("No frame"));
-        }
-
-        public IReadOnlyList<SourceConfiguration> GetSources() => [];
-
-        public Task<SourceConfiguration> AddSourceAsync(SourceDraft draft,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(new SourceConfiguration("source", draft.KindId, draft.Location,
-                draft.DestinationFolder, draft.CatalogFolder, draft.Label));
-
-        public Task RemoveSourceAsync(string sourceId, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
-
-        public IReadOnlyList<SourceDetectorDescriptor> GetDetectors() => [];
-
-        public SourceDetectorSettings GetDetectorSettings() => new(null, new Dictionary<string, double>());
-
-        public Task SaveDetectorSettingsAsync(SourceDetectorSettings settings,
-            CancellationToken cancellationToken = default) => Task.CompletedTask;
-    }
 
     [AvaloniaFact]
     public void Window_UsesFixedSizeWithoutSizeToContent()
@@ -736,55 +672,17 @@ public sealed class AddToListWindowLayoutTests
     }
 
     [AvaloniaFact]
-    public async Task SelectingACameraStartsPreviewWithoutAClick()
+    public void LiveCaptureSourceEmbedsItsPageAboveTheActions()
     {
-        var provider = new FakeCaptureProvider();
-        using var fixture = ShowWindow(AddToListSourceMode.CaptureSource, provider);
-        fixture.ViewModel.SelectedCaptureKind = CaptureKinds[1];
-
-        var requested = await provider.PreviewRequested.Task.WaitAsync(TimeSpan.FromSeconds(5));
-
-        Assert.Equal(CaptureDevices[0].Id, requested.Location);
-    }
-
-    [AvaloniaFact]
-    public async Task StreamPickerOffersExamplesAndPreviewsATypedUrl()
-    {
-        var provider = new FakeCaptureProvider();
-        using var fixture = ShowWindow(AddToListSourceMode.CaptureSource, provider);
-        fixture.ViewModel.SelectedCaptureKind = CaptureKinds[2];
+        var source = new TestInternetLiveSource { Type = LiveSourceType.SourceFactory };
+        var option = new AddToListCaptureSource("capture", "Motion detector", source, "test.feed");
+        using var fixture = ShowWindow(AddToListSourceMode.CaptureSource, liveCaptureSources: [option]);
         Dispatcher.UIThread.RunJobs();
+        fixture.Window.UpdateLayout();
 
-        var picker = fixture.Window.FindControl<AutoCompleteBox>("CaptureUrlInput")!;
-        var panel = fixture.Window.FindControl<Border>("CapturePreviewPanel")!;
-        Assert.Equal(provider.CaptureUrlExamples, picker.ItemsSource!.Cast<CaptureUrlOption>());
-        Assert.InRange(picker.MaxDropDownHeight, 1, 250);
-        Assert.True(panel.IsVisible);
-        Assert.Equal(Colors.Black, Assert.IsAssignableFrom<ISolidColorBrush>(panel.Background).Color);
-        Assert.Null(fixture.Window.FindControl<Image>("CapturePreviewImage")!.Source);
-
-        const string customUrl = "https://example.com/my-stream";
-        picker.SetCurrentValue(AutoCompleteBox.TextProperty, customUrl);
-        var requested = await provider.PreviewRequested.Task.WaitAsync(TimeSpan.FromSeconds(5));
-
-        Assert.Equal(customUrl, requested.Location);
-    }
-
-    [AvaloniaFact]
-    public async Task SelectingANamedStreamStartsPreviewWithItsUrl()
-    {
-        var provider = new FakeCaptureProvider();
-        using var fixture = ShowWindow(AddToListSourceMode.CaptureSource, provider);
-        fixture.ViewModel.SelectedCaptureKind = CaptureKinds[2];
-        Dispatcher.UIThread.RunJobs();
-
-        var picker = fixture.Window.FindControl<AutoCompleteBox>("CaptureUrlInput")!;
-        var camera = Assert.Single(provider.CaptureUrlExamples);
-        Assert.True(picker.ItemFilter!("road", camera));
-        picker.SelectedItem = camera;
-        var requested = await provider.PreviewRequested.Task.WaitAsync(TimeSpan.FromSeconds(5));
-
-        Assert.Equal(camera.Url, requested.Location);
+        Assert.True(source.Content.IsEffectivelyVisible);
+        var actions = fixture.Window.FindControl<StackPanel>("DialogActions")!;
+        Assert.True(BoundsRelativeTo(source.Content, fixture.Root).Bottom <= BoundsRelativeTo(actions, fixture.Root).Top);
     }
 
     [AvaloniaFact]
@@ -805,7 +703,7 @@ public sealed class AddToListWindowLayoutTests
 
     private sealed class TestInternetLiveSource : ILiveSource
     {
-        public LiveSourceType Type => LiveSourceType.InternetSource;
+        public LiveSourceType Type { get; init; } = LiveSourceType.InternetSource;
         public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["test.feed"];
         public Control Content { get; } = new TextBox { Classes = { "source-field" } };
 
@@ -822,11 +720,13 @@ public sealed class AddToListWindowLayoutTests
 
     private static AddToListFixture ShowWindow(
         AddToListSourceMode initialMode,
-        FakeCaptureProvider? provider = null,
+        IReadOnlyList<AddToListCaptureSource>? liveCaptureSources = null,
         IReadOnlyList<AddToListInternetSource>? liveInternetSources = null)
     {
         var viewModel = new AddToListDialogViewModel(new FakeDriveProvider(), initialMode,
-            captureProviders: [provider ?? new FakeCaptureProvider()],
+            liveCaptureSources: liveCaptureSources ??
+                [new AddToListCaptureSource("capture", "Motion detector",
+                    new TestInternetLiveSource { Type = LiveSourceType.SourceFactory }, "test.feed")],
             liveInternetSources: liveInternetSources ??
                 [new AddToListInternetSource("Feed", LiveSource: new TestInternetLiveSource(), FolderType: "test.feed")]);
         if (initialMode == AddToListSourceMode.Internet)

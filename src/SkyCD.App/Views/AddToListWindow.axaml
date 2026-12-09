@@ -4,8 +4,6 @@
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
         xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
         xmlns:accounts="clr-namespace:SkyCD.Presentation.Accounts;assembly=SkyCD.Presentation"
-        xmlns:sources="clr-namespace:SkyCD.SDK.Capabilities.Sources;assembly=SkyCD.SDK"
-        xmlns:capture="clr-namespace:SkyCD.UI.Capture;assembly=SkyCD.UI"
         xmlns:avaloniaConverters="using:Avalonia.Data.Converters"
         xmlns:converters="using:SkyCD.App.Converters"
         xmlns:iconPacks="https://github.com/MahApps/IconPacks.Avalonia"
@@ -28,7 +26,6 @@
     </Design.DataContext>
 
     <Window.Resources>
-        <converters:CaptureSourceIconConverter x:Key="CaptureSourceIcon" />
         <converters:InternetSourceGroupsConverter x:Key="InternetSourceGroups" />
         <!-- Issue #1030: the dropdown rows share the closed field's inset. -->
         <ControlTheme x:Key="SourceComboBoxItemTheme"
@@ -73,9 +70,6 @@
         <Style Selector="ComboBox">
             <Setter Property="Padding" Value="{DynamicResource SkyComboBoxContentPadding}" />
             <Setter Property="ItemContainerTheme" Value="{StaticResource SourceComboBoxItemTheme}" />
-        </Style>
-        <Style Selector="AutoCompleteBox.capture-url /template/ TextBox">
-            <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
         <!--
             Issue #2528: only reserve the scrollbar gutter while the vertical scrollbar is actually
@@ -462,11 +456,8 @@
                         </StackPanel>
 
                         <StackPanel Grid.Row="1" IsVisible="{Binding IsSourceCapture}" Spacing="{DynamicResource SkySpaceSm}" VerticalAlignment="Top">
-                            <input:LabeledInput Label="{i18n:Translate {x:Static i18n:UiKeys.CaptureLabel}}" Tooltip="{Binding CaptureNameValidationMessage}"
-                                                  State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
-                                <TextBox Classes="source-field"
-                                         Text="{Binding CaptureLabel}"
-                                         Tag="CaptureName" LostFocus="OnValidationFieldLostFocus" />
+                            <input:LabeledInput Label="{i18n:Translate {x:Static i18n:UiKeys.CaptureLabel}}">
+                                <TextBox Classes="source-field" Text="{Binding CaptureLabel}" />
                             </input:LabeledInput>
 
                             <StackPanel IsVisible="{Binding IsCaptureProviderPickerVisible}" Spacing="{DynamicResource SkySpaceXxs}">
@@ -491,111 +482,6 @@
                                             IsVisible="{Binding HasCaptureSetup}"
                                             HorizontalContentAlignment="Stretch"
                                             AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.CapturePlugin}}" />
-                            <StackPanel IsVisible="{Binding ShowLegacyCaptureFields}" Spacing="{DynamicResource SkySpaceXxs}">
-                                <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.CaptureSourceType}}" />
-                                <Grid>
-                                    <ComboBox Classes="source-field"
-                                              ItemsSource="{Binding CaptureKinds}"
-                                              SelectedItem="{Binding SelectedCaptureKind}"
-                                              AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.CaptureSourceType}}"
-                                              Tag="CaptureType" LostFocus="OnValidationFieldLostFocus"
-                                              Classes.invalid="{Binding CaptureTypeValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
-                                              AutomationProperties.HelpText="{Binding CaptureTypeValidationMessage}"
-                                              HorizontalAlignment="Stretch">
-                                        <ComboBox.ItemTemplate>
-                                            <DataTemplate x:DataType="sources:SourceKind">
-                                                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}">
-                                                    <iconPacks:PackIconControl Kind="{Binding Converter={StaticResource CaptureSourceIcon}}"
-                                                                               Width="{DynamicResource SkyIconSize}"
-                                                                               Height="{DynamicResource SkyIconSize}"
-                                                                               VerticalAlignment="Center" />
-                                                    <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"
-                                                               VerticalAlignment="Center" />
-                                                </StackPanel>
-                                            </DataTemplate>
-                                        </ComboBox.ItemTemplate>
-                                    </ComboBox>
-                                    <Border Classes="validation-callout overlay"
-                                            IsVisible="{Binding CaptureTypeValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
-                                        <TextBlock Classes="validation-message"
-                                                   Text="{Binding CaptureTypeValidationMessage}" />
-                                    </Border>
-                                </Grid>
-                            </StackPanel>
-
-                            <StackPanel IsVisible="{Binding ShowCaptureDevicePicker}" Spacing="{DynamicResource SkySpaceXxs}">
-                                <TextBlock Text="{Binding CaptureLocationLabel}" />
-                                <Grid>
-                                    <ComboBox Classes="source-field"
-                                              ItemsSource="{Binding CaptureDevices}"
-                                              SelectedItem="{Binding SelectedCaptureDevice}"
-                                              AutomationProperties.Name="{Binding CaptureLocationLabel}"
-                                              Tag="CaptureLocation" LostFocus="OnValidationFieldLostFocus"
-                                              Classes.invalid="{Binding CaptureLocationValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
-                                              AutomationProperties.HelpText="{Binding CaptureLocationValidationMessage}"
-                                              HorizontalAlignment="Stretch">
-                                        <ComboBox.ItemTemplate>
-                                            <DataTemplate x:DataType="sources:SourceDevice">
-                                                <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
-                                            </DataTemplate>
-                                        </ComboBox.ItemTemplate>
-                                    </ComboBox>
-                                    <Border Classes="validation-callout overlay"
-                                            IsVisible="{Binding CaptureLocationValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
-                                        <TextBlock Classes="validation-message"
-                                                   Text="{Binding CaptureLocationValidationMessage}" />
-                                    </Border>
-                                </Grid>
-                            </StackPanel>
-
-                            <input:LabeledInput Label="{Binding CaptureLocationLabel}" Tooltip="{Binding CaptureLocationValidationMessage}"
-                                                  State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}" IsVisible="{Binding ShowCaptureFilePicker}">
-                                <TextBox Classes="source-field"
-                                         Text="{Binding CaptureLocation}"
-                                         Tag="CaptureLocation" LostFocus="OnValidationFieldLostFocus" />
-                                <input:LabeledInput.Action>
-                                    <Button Classes="icon-action source-field"
-                                             Content="..."
-                                             AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Browse}}"
-                                             Click="OnBrowseCaptureSourceClicked" />
-                                </input:LabeledInput.Action>
-                            </input:LabeledInput>
-
-                            <StackPanel IsVisible="{Binding ShowCaptureLocationField}" Spacing="{DynamicResource SkySpaceXxs}">
-                                <input:LabeledInput Label="{Binding CaptureLocationLabel}" Tooltip="{Binding CaptureLocationValidationMessage}"
-                                                      State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
-                                    <AutoCompleteBox x:Name="CaptureUrlInput" Classes="source-field capture-url"
-                                                     Text="{Binding CaptureLocation, Mode=TwoWay}"
-                                                     ItemsSource="{Binding CaptureUrlExamples}"
-                                                     ValueMemberBinding="{ReflectionBinding Url}"
-                                                     MaxDropDownHeight="{DynamicResource SkyCaptureUrlDropDownHeight}"
-                                                     MinimumPrefixLength="0"
-                                                     DropDownOpening="OnCaptureUrlsOpening"
-                                                     DropDownClosed="OnCaptureUrlsClosed"
-                                                     Tag="CaptureLocation" LostFocus="OnValidationFieldLostFocus">
-                                        <AutoCompleteBox.ItemTemplate>
-                                            <DataTemplate x:DataType="capture:CaptureUrlOption">
-                                                <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"
-                                                           ToolTip.Tip="{Binding Url}" />
-                                            </DataTemplate>
-                                        </AutoCompleteBox.ItemTemplate>
-                                    </AutoCompleteBox>
-                                    <input:LabeledInput.Action>
-                                        <Button Classes="icon-action source-field"
-                                                IsVisible="{Binding HasCaptureUrlExamples}"
-                                                Click="OnShowCaptureUrlsClicked"
-                                                AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.CaptureUrlExamples}}">
-                                            <PathIcon Data="M 0,0 L 4,4 L 8,0 Z"
-                                                      Width="{DynamicResource SkySpaceSm}" Height="{DynamicResource SkySpaceXs}" />
-                                        </Button>
-                                    </input:LabeledInput.Action>
-                                </input:LabeledInput>
-                                <TextBlock Classes="caption"
-                                           Text="{Binding CaptureUrlDirectoryAttribution}"
-                                           IsVisible="{Binding CaptureUrlDirectoryAttribution, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />
-                            </StackPanel>
-
-
                             <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
                                 <input:LabeledInput Label="{i18n:Translate {x:Static i18n:UiKeys.CaptureDestination}}" Tooltip="{Binding CaptureDestinationValidationMessage}"
                                                       State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
@@ -615,14 +501,6 @@
                             </StackPanel>
 
                             <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                                <Border x:Name="CapturePreviewPanel" HorizontalAlignment="Right"
-                                        IsVisible="{Binding ShowLegacyCaptureFields}"
-                                        Width="{DynamicResource SkyCapturePreviewWidth}"
-                                        Height="{DynamicResource SkyCapturePreviewHeight}"
-                                        Background="{DynamicResource SkyCapturePreviewBackground}"
-                                        BorderThickness="1" BorderBrush="{DynamicResource ThemeBorderLowBrush}">
-                                    <Image x:Name="CapturePreviewImage" Stretch="Uniform" />
-                                </Border>
                                 <TextBlock Text="{Binding CaptureMessage}"
                                            Foreground="{DynamicResource SkyErrorForeground}"
                                            TextWrapping="Wrap"

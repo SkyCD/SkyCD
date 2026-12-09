@@ -151,8 +151,6 @@ public class AddToListWindowLayoutTests
         {
             (nameBlock, "MediaNameValidationMessage"),
             (sourceRegion, "FolderPathValidationMessage"),
-            (sourceRegion, "CaptureNameValidationMessage"),
-            (sourceRegion, "CaptureLocationValidationMessage"),
             (sourceRegion, "CaptureDestinationValidationMessage"),
         };
 
@@ -166,7 +164,6 @@ public class AddToListWindowLayoutTests
         {
             (sourceRegion, "DriveValidationMessage"),
             (sourceRegion, "AccountValidationMessage"),
-            (sourceRegion, "CaptureTypeValidationMessage"),
         };
 
         foreach (var (host, binding) in otherFields)
