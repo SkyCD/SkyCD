@@ -7,6 +7,7 @@ using SkyCD.Couchbase;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Exceptions;
+using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Catalog;
@@ -23,6 +24,9 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
     private readonly CatalogRecordReplacement replacement = new(catalog);
     private readonly SemaphoreSlim synchronization = new(1, 1);
     private readonly Dictionary<string, ActiveSource> activeSources = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DateTimeOffset> liveSyncAttempts = new(StringComparer.Ordinal);
+    private int liveSyncGeneration;
+    internal const string AutomaticSyncProperty = "skycd.remote_sync_enabled";
 
     public ICatalogService ForPlugin(string pluginId) => new PluginCatalogService(this, pluginId);
 
@@ -57,13 +61,33 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         await SynchronizeAsync(sources).ConfigureAwait(false);
     }
 
-    public async Task SynchronizeAsync(IReadOnlyCollection<(string PluginId, ILiveSource Source)> sources)
+    public Task SynchronizeAsync(IReadOnlyCollection<(string PluginId, ILiveSource Source)> sources) =>
+        SynchronizeAsync(sources, null, CancellationToken.None);
+
+    internal Task RefreshDueSourcesAsync(IReadOnlyCollection<(string PluginId, ILiveSource Source)> sources,
+        DateTimeOffset now, CancellationToken cancellationToken) =>
+        SynchronizeAsync(sources, now, cancellationToken);
+
+    private async Task SynchronizeAsync(IReadOnlyCollection<(string PluginId, ILiveSource Source)> sources,
+        DateTimeOffset? scheduledAt, CancellationToken cancellationToken)
     {
-        await synchronization.WaitAsync().ConfigureAwait(false);
+        await synchronization.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             var repository = catalog.Repository;
             var generation = catalog.Generation;
+            if (liveSyncGeneration != generation)
+            {
+                liveSyncAttempts.Clear();
+                liveSyncGeneration = generation;
+            }
+
+            var interval = TimeSpan.FromMinutes(InternetSourceRefreshSettings.DefaultIntervalMinutes);
+            if (scheduledAt is { } time && !liveSyncAttempts.Values.Any(last => time - last >= interval))
+            {
+                return;
+            }
+
             var candidates = sources.SelectMany(source => source.Source.SupportedFolderTypes
                     .Distinct(StringComparer.Ordinal)
                     .Select(type => (Type: type, source.PluginId, source.Source)))
@@ -112,10 +136,21 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
                 }
             }
 
+            var automatic = expected.Where(entry => entry.Value.Source.Type == LiveSourceType.InternetSource &&
+                IsAutomaticSyncEnabled(entry.Value.Folder)).Select(entry => entry.Key).ToHashSet(StringComparer.Ordinal);
+            foreach (var id in liveSyncAttempts.Keys.Where(id => !automatic.Contains(id)).ToArray())
+            {
+                liveSyncAttempts.Remove(id);
+            }
+
+            var due = scheduledAt is { } now
+                ? automatic.Where(id => liveSyncAttempts.TryGetValue(id, out var last) && now - last >= interval)
+                    .ToHashSet(StringComparer.Ordinal)
+                : [];
             var stale = activeSources
                 .Where(entry => !entry.Value.Token.IsCurrent ||
                                 !expected.TryGetValue(entry.Key, out var next) ||
-                                !ReferenceEquals(next.Source, entry.Value.Source))
+                                !ReferenceEquals(next.Source, entry.Value.Source) || due.Contains(entry.Key))
                 .ToArray();
             foreach (var (id, source) in stale)
             {
@@ -142,7 +177,9 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
 
             foreach (var (id, (folder, pluginId, source)) in expected)
             {
-                if (activeSources.ContainsKey(id) || catalog.Generation != generation)
+                cancellationToken.ThrowIfCancellationRequested();
+                if (activeSources.ContainsKey(id) || catalog.Generation != generation ||
+                    scheduledAt.HasValue && !due.Contains(id))
                 {
                     continue;
                 }
@@ -150,14 +187,24 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
                 var protectedSource = source as IHasSecretProperties;
                 var token = new LiveCatalogRegistration(pluginId, id, folder.SourceType!, repository, generation,
                     catalog, protectedSource?.SecretPropertiesNames ?? []);
+                if (automatic.Contains(id))
+                {
+                    liveSyncAttempts[id] = scheduledAt ?? DateTimeOffset.UtcNow;
+                }
+
                 try
                 {
                     await CatalogPropertyProtection.RunForPluginPropertiesAsync(protectedSource, async () =>
                     {
-                        await source.RegisterAsync(folder, token, CancellationToken.None).ConfigureAwait(false);
+                        await source.RegisterAsync(folder, token, cancellationToken).ConfigureAwait(false);
                         return true;
                     }).ConfigureAwait(false);
                     activeSources.Add(id, new ActiveSource(source, token));
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    token.Revoke();
+                    throw;
                 }
                 catch (Exception exception)
                 {
@@ -171,6 +218,14 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
             synchronization.Release();
         }
     }
+
+    private static bool IsAutomaticSyncEnabled(CatalogRecord folder) =>
+        folder.Properties.GetValueOrDefault(AutomaticSyncProperty) switch
+        {
+            true => true,
+            string value when bool.TryParse(value, out var enabled) => enabled,
+            _ => false
+        };
 
     private sealed record ActiveSource(ILiveSource Source, LiveCatalogRegistration Token);
 

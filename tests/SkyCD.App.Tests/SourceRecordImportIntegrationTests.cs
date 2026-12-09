@@ -157,6 +157,38 @@ public sealed class SourceRecordImportIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task ScheduledSyncReregistersOnlyOptedInFoldersAndHonorsTheInterval()
+    {
+        using var context = new TestContext();
+        using var viewModel = context.CreateViewModel();
+        var state = new OpenCatalogState();
+        viewModel.AttachOpenCatalogState(state);
+        var source = new TestLiveSource();
+        var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
+        (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
+
+        await host.CreateSourceFolderAsync(source, context.CatalogPath, "library", "Default", "test.feed",
+            new Dictionary<string, string?>(), null, sources, CancellationToken.None);
+        var defaultToken = Assert.Single(source.Tokens);
+        await host.CreateSourceFolderAsync(source, context.CatalogPath, "library", "Opted in", "test.feed",
+            new Dictionary<string, string?> { [CatalogServiceHost.AutomaticSyncProperty] = "True" }, null, sources,
+            CancellationToken.None);
+        var optedInToken = source.Tokens[1];
+
+        await host.RefreshDueSourcesAsync(sources, DateTimeOffset.UtcNow, CancellationToken.None);
+        Assert.Empty(source.Revoked);
+        var due = DateTimeOffset.UtcNow.AddHours(2);
+        await host.RefreshDueSourcesAsync(sources, due, CancellationToken.None);
+        Assert.Same(optedInToken, Assert.Single(source.Revoked));
+        Assert.DoesNotContain(defaultToken, source.Revoked);
+        Assert.Equal("Opted in", source.LastFolder?.Name);
+        Assert.Equal(3, source.Tokens.Count);
+
+        await host.RefreshDueSourcesAsync(sources, due.AddSeconds(15), CancellationToken.None);
+        Assert.Equal(3, source.Tokens.Count);
+    }
+
+    [Fact]
     public async Task LiveSourceCanUpdateProtectedStateOnItsOwnFolderWithoutChangingPlacement()
     {
         using var context = new TestContext();

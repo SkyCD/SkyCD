@@ -23,6 +23,7 @@ using SkyCD.SDK.Capabilities;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Accounts;
+using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
@@ -36,7 +37,8 @@ public sealed class InternetSourceRefreshService(
     Func<MainWindowViewModel?> activeCatalog,
     PluginManager pluginManager,
     RepositoryManager repositories,
-    ILogger<InternetSourceRefreshService> logger) : IAppBackgroundService
+    ILogger<InternetSourceRefreshService> logger,
+    CatalogServiceHost? catalogService = null) : IAppBackgroundService
 {
     private static readonly HttpClient AssetClient = new(new HttpClientHandler
     {
@@ -124,6 +126,16 @@ public sealed class InternetSourceRefreshService(
 
         try
         {
+            if (requestedId is null && catalogService is not null)
+            {
+                await catalogService.RefreshDueSourcesAsync(App.GetLiveSources(pluginManager),
+                    DateTimeOffset.UtcNow, cancellationToken);
+                if (!IsSameCatalog())
+                {
+                    return;
+                }
+            }
+
             var candidates = requestedId is null
                 ? vm.GetAllCatalogEntries().Where(folder => InternetSourceRefreshSettings.IsDue(folder, DateTimeOffset.UtcNow))
                     .Select(folder => folder.Id).ToArray()
