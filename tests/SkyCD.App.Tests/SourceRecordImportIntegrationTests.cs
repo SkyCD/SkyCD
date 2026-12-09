@@ -126,6 +126,37 @@ public sealed class SourceRecordImportIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task LiveSourceVirtualPathsStayBelowTheRegisteredFolder()
+    {
+        using var context = new TestContext();
+        using var viewModel = context.CreateViewModel();
+        var state = new OpenCatalogState();
+        viewModel.AttachOpenCatalogState(state);
+        var source = new TestLiveSource();
+        var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
+        (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
+        await host.CreateSourceFolderAsync(source, context.CatalogPath, "library", "Feed", "test.feed",
+            new Dictionary<string, string?>(), null, sources, CancellationToken.None);
+        var token = Assert.Single(source.Tokens);
+        var service = host.ForPlugin("skycd.test");
+        var record = new CatalogRecord("asset", "file.txt", CatalogRecordKind.File) { Path = "remote/files/file.txt" };
+
+        await Assert.ThrowsAsync<SourceRecordImportException>(() =>
+            service.UpsertAsync(token, record with { Path = "../file.txt" }));
+        await Assert.ThrowsAsync<SourceRecordImportException>(() =>
+            service.UpsertAsync(token, record with { Path = "remote/files/other.txt" }));
+        Assert.Empty(context.Catalog.GetChildrenOf(source.LastFolder!.Id));
+
+        await service.UpsertAsync(token, record);
+        var remote = Assert.Single(context.Catalog.GetChildrenOf(source.LastFolder.Id));
+        var files = Assert.Single(context.Catalog.GetChildrenOf(remote.Id));
+        Assert.Equal("files", files.Name);
+        Assert.Equal("file.txt", Assert.Single(context.Catalog.GetChildrenOf(files.Id)).Name);
+        await service.DeleteAsync(token, "asset");
+        Assert.Empty(context.Catalog.GetChildrenOf(files.Id));
+    }
+
+    [Fact]
     public async Task LiveSourceUpsertProtectsDeclaredSecretsBeforeTheyReachSnapshots()
     {
         using var context = new TestContext();

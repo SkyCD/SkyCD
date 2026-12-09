@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
@@ -105,7 +106,13 @@ public partial class MainWindowViewModel
     {
         ArgumentNullException.ThrowIfNull(record);
         ArgumentException.ThrowIfNullOrWhiteSpace(record.Id);
-        ValidateSourceSegment(record.Name);
+        var catalogDirectories = record.SourceFilePath is null && record.Path is { } path
+            ? ReadLiveSourceCatalogDirectories(path, record.Name)
+            : null;
+        if (catalogDirectories is null)
+        {
+            ValidateSourceSegment(record.Name);
+        }
         if (record.Kind is not (CatalogRecordKind.File or CatalogRecordKind.Media) || record.Size < 0)
         {
             throw new SourceRecordImportException();
@@ -153,6 +160,10 @@ public partial class MainWindowViewModel
                 parentId = EnsureLiveSourceDirectories(registration, segments);
                 properties["FullName"] = physicalPath;
                 size = new FileInfo(physicalPath).Length;
+            }
+            else if (catalogDirectories is not null)
+            {
+                parentId = EnsureLiveSourceDirectories(registration, catalogDirectories);
             }
 
             properties[LiveSourceOwner] = registration.PluginId;
@@ -240,6 +251,26 @@ public partial class MainWindowViewModel
 
     private static string LiveRecordId(LiveCatalogRegistration registration, string sourceRecordId) =>
         SourceRecordStableId("live", registration.PluginId, registration.FolderId, sourceRecordId);
+
+    private static string[] ReadLiveSourceCatalogDirectories(string path, string name)
+    {
+        // A virtual path is relative to the registered folder. Its segments never address the filesystem.
+        var segments = path.Split('/');
+        if (!string.Equals(segments[^1], name, StringComparison.Ordinal))
+        {
+            throw new SourceRecordImportException();
+        }
+
+        foreach (var segment in segments)
+        {
+            if (string.IsNullOrEmpty(segment) || segment is "." or ".." || segment.Any(char.IsControl))
+            {
+                throw new SourceRecordImportException();
+            }
+        }
+
+        return segments[..^1];
+    }
 
     private static bool IsWithinLiveSource(LiveCatalogRegistration registration, string? parentId)
     {
