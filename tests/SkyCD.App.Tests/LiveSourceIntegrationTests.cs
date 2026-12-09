@@ -308,10 +308,12 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
 
         await host.CreateSourceFolderAsync(source, state.Generation, "library", "Default", "test.feed",
-            new Dictionary<string, string?>(), null, sources, CancellationToken.None);
+            new Dictionary<string, string?> { [InternetSourceRefreshSettings.LiveAutomaticSyncKey] = "False" },
+            null, sources, CancellationToken.None);
+        var defaultFolder = source.LastFolder!;
         var defaultToken = Assert.Single(source.Tokens);
         await host.CreateSourceFolderAsync(source, state.Generation, "library", "Opted in", "test.feed",
-            new Dictionary<string, string?> { [CatalogServiceHost.AutomaticSyncProperty] = "True" }, null, sources,
+            new Dictionary<string, string?> { [InternetSourceRefreshSettings.LiveAutomaticSyncKey] = "True" }, null, sources,
             CancellationToken.None);
         var optedInToken = source.Tokens[1];
 
@@ -326,6 +328,20 @@ public sealed class LiveSourceIntegrationTests : IDisposable
 
         await host.RefreshDueSourcesAsync(sources, due.AddSeconds(15), CancellationToken.None);
         Assert.Equal(3, source.Tokens.Count);
+
+        await viewModel.ToggleInternetSourceRefreshCommand.ExecuteAsync(defaultFolder.Id);
+        await host.SynchronizeAsync(sources);
+        await host.RefreshDueSourcesAsync(sources, due.AddSeconds(20), CancellationToken.None);
+        Assert.Same(defaultToken, source.Revoked[^1]);
+        Assert.Equal("Default", source.LastFolder?.Name);
+        Assert.Equal(4, source.Tokens.Count);
+
+        await viewModel.ToggleInternetSourceRefreshCommand.ExecuteAsync(defaultFolder.Id);
+        await host.SynchronizeAsync(sources);
+        var lastDefaultToken = source.Tokens[^1];
+        await host.RefreshDueSourcesAsync(sources, due.AddHours(2), CancellationToken.None);
+        Assert.DoesNotContain(lastDefaultToken, source.Revoked);
+        Assert.Equal("Opted in", source.LastFolder?.Name);
     }
 
     [Fact]

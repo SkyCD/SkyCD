@@ -28,7 +28,6 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
     private readonly Dictionary<string, ActiveSource> activeSources = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DateTimeOffset> liveSyncAttempts = new(StringComparer.Ordinal);
     private int liveSyncGeneration;
-    internal const string AutomaticSyncProperty = "skycd.remote_sync_enabled";
 
     public ICatalogService ForPlugin(string pluginId) => new PluginCatalogService(this, pluginId);
 
@@ -179,10 +178,18 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
             }
 
             var automatic = expected.Where(entry => entry.Value.Source.Type == LiveSourceType.InternetSource &&
-                IsAutomaticSyncEnabled(entry.Value.Folder)).Select(entry => entry.Key).ToHashSet(StringComparer.Ordinal);
+                InternetSourceRefreshSettings.IsLiveSyncEnabled(entry.Value.Folder.Properties)).Select(entry => entry.Key).ToHashSet(StringComparer.Ordinal);
             foreach (var id in liveSyncAttempts.Keys.Where(id => !automatic.Contains(id)).ToArray())
             {
                 liveSyncAttempts.Remove(id);
+            }
+
+            if (scheduledAt is null)
+            {
+                foreach (var id in automatic.Where(activeSources.ContainsKey))
+                {
+                    liveSyncAttempts.TryAdd(id, DateTimeOffset.UtcNow - interval);
+                }
             }
 
             var due = scheduledAt is { } now
@@ -263,14 +270,6 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
             synchronization.Release();
         }
     }
-
-    private static bool IsAutomaticSyncEnabled(CatalogRecord folder) =>
-        folder.Properties.GetValueOrDefault(AutomaticSyncProperty) switch
-        {
-            true => true,
-            string value when bool.TryParse(value, out var enabled) => enabled,
-            _ => false
-        };
 
     private sealed record ActiveSource(ILiveSource Source, LiveCatalogRegistration Token);
 
