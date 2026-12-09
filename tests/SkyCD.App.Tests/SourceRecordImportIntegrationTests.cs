@@ -19,6 +19,7 @@ using SkyCD.Presentation.Exceptions;
 using SkyCD.Presentation.Sources;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.TestFixtures;
 using SkyCD.TestSupport;
@@ -103,6 +104,11 @@ public sealed class SourceRecordImportIntegrationTests : IDisposable
 
     private sealed class TestLiveSource : ILiveSource
     {
+        public LiveSourceType Type => LiveSourceType.InternetSource;
+
+        public Task<PluginConfigurationPage?> GetFormFieldsForCreateAsync(LiveSourceCreateContext context,
+            CancellationToken cancellationToken = default) => Task.FromResult<PluginConfigurationPage?>(null);
+
         public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["test.feed"];
 
         public List<ICatalogMediaToken> Tokens { get; } = [];
