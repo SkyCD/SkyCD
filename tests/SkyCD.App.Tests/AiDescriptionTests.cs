@@ -273,7 +273,7 @@ public sealed class AiDescriptionTests : IDisposable
         }
     }
 
-    private sealed class SlowSource(TimeSpan delay) : IOnlineMetadataSourceCapability
+    private sealed class SlowSource(TimeSpan delay) : IMetadataGatherer
     {
         public string SourceId => "slow";
 
@@ -281,11 +281,12 @@ public sealed class AiDescriptionTests : IDisposable
 
         public IReadOnlyList<string> KnownHosts => [];
 
-        public async Task<OnlineMetadataResult> FetchAsync(OnlineMetadataRequest request,
+        public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
             CancellationToken cancellationToken)
         {
             await Task.Delay(delay, cancellationToken);
-            return Ok("slow", "https://slow.test/1", ("Title", "Arrived too late"));
+            properties["Title"] = "Arrived too late";
+            return MetadataGatheringResult.Success(SourceId, "https://slow.test/1");
         }
     }
 
@@ -791,17 +792,27 @@ public sealed class AiDescriptionTests : IDisposable
         Assert.Equal("Office Olympics", Fields(store, "entry")["Title"]);
     }
 
-    private sealed class RecordingVideoIdentitySource(List<string> order) : IOnlineMetadataSourceCapability
+    private sealed class RecordingVideoIdentitySource(List<string> order) : IMetadataGatherer
     {
         public string SourceId => VideoIdentityCache.IdentitySourceId;
         public string DisplayName => "Fixture video identity";
         public IReadOnlyList<string> KnownHosts => [];
 
-        public Task<OnlineMetadataResult> FetchAsync(OnlineMetadataRequest request, CancellationToken cancellationToken)
+        public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+            CancellationToken cancellationToken)
+        {
+            using var input = new MetadataGatheringInput();
+            return await GatherAsync(target, properties, input, cancellationToken);
+        }
+
+        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+            MetadataGatheringInput input, CancellationToken cancellationToken)
         {
             order.Add(SourceId);
-            Assert.NotNull(request.File);
-            return Task.FromResult(Ok(SourceId, null, ("ImdbId", "665202"), ("Title", "The Office")));
+            Assert.True(input.Stream.CanRead);
+            properties["ImdbId"] = "665202";
+            properties["Title"] = "The Office";
+            return Task.FromResult(MetadataGatheringResult.Success(SourceId));
         }
     }
 

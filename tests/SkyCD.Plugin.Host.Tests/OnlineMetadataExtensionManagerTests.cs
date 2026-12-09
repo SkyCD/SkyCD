@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Threading;
@@ -14,12 +15,12 @@ public class OnlineMetadataExtensionManagerTests
 {
     private static readonly TimeSpan LookupTimeout = TimeSpan.FromSeconds(15);
 
-    private sealed class StubSource : IOnlineMetadataSourceCapability
+    private sealed class StubSource : IMetadataGatherer
     {
-        private readonly Func<OnlineMetadataRequest, CancellationToken, Task<OnlineMetadataResult>> fetch;
+        private readonly Func<IDictionary<string, object>, MetadataGatheringInput, CancellationToken, Task<MetadataGatheringResult>> fetch;
 
         public StubSource(string sourceId,
-            Func<OnlineMetadataRequest, CancellationToken, Task<OnlineMetadataResult>> fetch,
+            Func<IDictionary<string, object>, MetadataGatheringInput, CancellationToken, Task<MetadataGatheringResult>> fetch,
             params string[] knownHosts)
         {
             SourceId = sourceId;
@@ -33,16 +34,26 @@ public class OnlineMetadataExtensionManagerTests
 
         public IReadOnlyList<string> KnownHosts { get; }
 
-        public Task<OnlineMetadataResult> FetchAsync(OnlineMetadataRequest request,
-            CancellationToken cancellationToken) => fetch(request, cancellationToken);
+        public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+            CancellationToken cancellationToken)
+        {
+            using var input = new MetadataGatheringInput();
+            return await GatherAsync(target, properties, input, cancellationToken);
+        }
+
+        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+            MetadataGatheringInput input, CancellationToken cancellationToken) => fetch(properties, input, cancellationToken);
     }
 
-    private static OnlineMetadataProvider Provider(string pluginId, IOnlineMetadataSourceCapability capability) =>
+    private static OnlineMetadataProvider Provider(string pluginId, IMetadataGatherer capability) =>
         new(pluginId, "1.0.0", capability);
 
     private static StubSource Succeeds(string sourceId, string? url, string key, string value) =>
-        new(sourceId, (_, _) => Task.FromResult(OnlineMetadataResult.Success(sourceId, url,
-            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [key] = value })));
+        new(sourceId, (properties, _, _) =>
+        {
+            properties[key] = value;
+            return Task.FromResult(MetadataGatheringResult.Success(sourceId, url));
+        });
 
     private static OnlineMetadataRequest Request() => new("film", "https://example.test/1", "en");
 
@@ -52,9 +63,9 @@ public class OnlineMetadataExtensionManagerTests
         var manager = new OnlineMetadataExtensionManager(
         [
             Provider("b", Succeeds("b", null, "Title", "B")),
-            Provider("a", new StubSource("a", (_, _) => Task.FromResult(OnlineMetadataResult.Failure("a", null, "x")),
+            Provider("a", new StubSource("a", (_, _, _) => Task.FromResult(MetadataGatheringResult.Failure("a", null, "x")),
                 "imdb.com", "wikipedia.org")),
-            Provider("c", new StubSource("c", (_, _) => Task.FromResult(OnlineMetadataResult.Failure("c", null, "x")),
+            Provider("c", new StubSource("c", (_, _, _) => Task.FromResult(MetadataGatheringResult.Failure("c", null, "x")),
                 "imdb.com"))
         ]);
 
@@ -83,15 +94,17 @@ public class OnlineMetadataExtensionManagerTests
     [Fact]
     public async Task HigherPrioritySourcePassesItsFactsAndTheFileToTheNextSource()
     {
-        var file = new OnlineMetadataFile("video/mp4", null!);
+        using var stream = new MemoryStream();
+        var file = new OnlineMetadataFile("video/mp4", stream);
         var request = Request() with { File = file };
         var first = Provider("first", Succeeds("first", null, "ImdbId", "tt0133093")) with { Priority = 100 };
-        var next = Provider("next", new StubSource("next", (input, _) =>
+        var next = Provider("next", new StubSource("next", (properties, input, _) =>
         {
-            Assert.Same(file, input.File);
-            Assert.Equal("tt0133093", input.Properties!["ImdbId"]);
-            return Task.FromResult(OnlineMetadataResult.Success("next", null,
-                new Dictionary<string, string> { ["Title"] = "The Matrix" }));
+            Assert.Same(stream, input.Stream);
+            Assert.Equal("video/mp4", properties["ContentType"]);
+            Assert.Equal("tt0133093", properties!["ImdbId"]);
+            properties["Title"] = "The Matrix";
+            return Task.FromResult(MetadataGatheringResult.Success("next"));
         }));
         var manager = new OnlineMetadataExtensionManager([next, first]);
 
@@ -106,30 +119,30 @@ public class OnlineMetadataExtensionManagerTests
     {
         var request = Request();
         request.Properties["Obsolete"] = "old";
-        var first = Provider("first", new StubSource("first", (input, _) =>
+        var first = Provider("first", new StubSource("first", (properties, _, _) =>
         {
-            input.Properties.Remove("Obsolete");
-            input.Properties["ImdbId"] = "tt0133093";
-            return Task.FromResult(OnlineMetadataResult.Success("first", null,
-                new Dictionary<string, string> { ["Title"] = "The Matrix" }));
+            properties.Remove("Obsolete");
+            properties["ImdbId"] = "tt0133093";
+            properties["Title"] = "The Matrix";
+            return Task.FromResult(MetadataGatheringResult.Success("first"));
         })) with
         {
             Priority = 20
         };
-        var failed = Provider("failed", new StubSource("failed", (input, _) =>
+        var failed = Provider("failed", new StubSource("failed", (properties, _, _) =>
         {
-            input.Properties["ImdbId"] = "tt9999999";
-            return Task.FromResult(OnlineMetadataResult.Failure("failed", null, "failed"));
+            properties["ImdbId"] = "tt9999999";
+            return Task.FromResult(MetadataGatheringResult.Failure("failed", null, "failed"));
         })) with
         {
             Priority = 10
         };
-        var last = Provider("last", new StubSource("last", (input, _) =>
+        var last = Provider("last", new StubSource("last", (properties, _, _) =>
         {
-            Assert.False(input.Properties.ContainsKey("Obsolete"));
-            Assert.Equal("tt0133093", input.Properties["ImdbId"]);
-            return Task.FromResult(OnlineMetadataResult.Success("last", null,
-                new Dictionary<string, string> { ["Year"] = "1999" }));
+            Assert.False(properties.ContainsKey("Obsolete"));
+            Assert.Equal("tt0133093", properties["ImdbId"]);
+            properties["Year"] = "1999";
+            return Task.FromResult(MetadataGatheringResult.Success("last"));
         }));
         var manager = new OnlineMetadataExtensionManager([last, failed, first]);
 
@@ -164,7 +177,7 @@ public class OnlineMetadataExtensionManagerTests
     [Fact]
     public async Task AFailingSourceDoesNotBlockTheOthers()
     {
-        var bad = new StubSource("bad", (_, _) => throw new HttpRequestException("boom"));
+        var bad = new StubSource("bad", (_, _, _) => throw new HttpRequestException("boom"));
         var manager = new OnlineMetadataExtensionManager(
         [
             Provider("a", bad),
@@ -182,10 +195,10 @@ public class OnlineMetadataExtensionManagerTests
     [Fact]
     public async Task ASlowSourceTimesOutWithoutBlockingTheOthers()
     {
-        var slow = new StubSource("slow", async (_, token) =>
+        var slow = new StubSource("slow", async (_, _, token) =>
         {
             await Task.Delay(System.Threading.Timeout.InfiniteTimeSpan, token);
-            return OnlineMetadataResult.Success("slow", null, new Dictionary<string, string>());
+            return MetadataGatheringResult.Success("slow");
         });
         var manager = new OnlineMetadataExtensionManager(
         [
@@ -207,8 +220,8 @@ public class OnlineMetadataExtensionManagerTests
         var seen = new List<string>();
         var manager = new OnlineMetadataExtensionManager(
         [
-            Provider("a", new StubSource("a", (_, _) => { seen.Add("a"); return Task.FromResult(OnlineMetadataResult.Failure("a", null, "x")); })),
-            Provider("b", new StubSource("b", (_, _) => { seen.Add("b"); return Task.FromResult(OnlineMetadataResult.Failure("b", null, "x")); }))
+            Provider("a", new StubSource("a", (_, _, _) => { seen.Add("a"); return Task.FromResult(MetadataGatheringResult.Failure("a", null, "x")); })),
+            Provider("b", new StubSource("b", (_, _, _) => { seen.Add("b"); return Task.FromResult(MetadataGatheringResult.Failure("b", null, "x")); }))
         ]);
 
         await manager.FetchAsync(["b", "a"], Request(), LookupTimeout, CancellationToken.None);
@@ -222,10 +235,10 @@ public class OnlineMetadataExtensionManagerTests
         var fetched = false;
         var manager = new OnlineMetadataExtensionManager(
         [
-            Provider("a", new StubSource("a", (_, _) =>
+            Provider("a", new StubSource("a", (_, _, _) =>
             {
                 fetched = true;
-                return Task.FromResult(OnlineMetadataResult.Failure("a", null, "x"));
+                return Task.FromResult(MetadataGatheringResult.Failure("a", null, "x"));
             }))
         ]);
 
@@ -242,10 +255,10 @@ public class OnlineMetadataExtensionManagerTests
         cancellation.Cancel();
         var manager = new OnlineMetadataExtensionManager(
         [
-            Provider("a", new StubSource("a", async (_, token) =>
+            Provider("a", new StubSource("a", async (_, _, token) =>
             {
                 await Task.Delay(System.Threading.Timeout.InfiniteTimeSpan, token);
-                return OnlineMetadataResult.Failure("a", null, "x");
+                return MetadataGatheringResult.Failure("a", null, "x");
             }))
         ]);
 
