@@ -129,7 +129,7 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
         var (_, entry) = SeedCatalog(catalog);
         using var store = MediaCacheStore.Create(database);
 
-        var item = new MediaItem(".mp3", "audio/mpeg", entry.Size);
+        var item = new MediaScanItem(".mp3", "audio/mpeg", entry.Size);
         var both = CreateScheduler(
             store,
             Provider("plugin.audio", "1.0.0", new FakeAudioMetadataCapability()),
@@ -329,11 +329,11 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
         var (_, entry) = SeedCatalog(catalog);
         using var store = MediaCacheStore.Create(database);
 
-        var capability = new FakeAudioMetadataCapability();
+        var capability = new FakeAudioMetadataCapability { ReadsSource = true };
         var scheduler = CreateScheduler(store, Provider("plugin.audio", "1.0.0", capability));
         await ExtractAsync(scheduler, entry, catalog.GetAll());
 
-        // The disc is gone: opening the source fails before any plugin runs.
+        // The disc is gone: opening the source fails when the gatherer first requests bytes.
         var outcome = await ExtractAsync(
             scheduler,
             entry,
@@ -985,7 +985,7 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
             CapturedAtUtc = capturedAtUtc,
             LastUsedAtUtc = capturedAtUtc,
             SourceLength = 64,
-            Metadata = [new MediaMetadataValueRecord { Key = "Comments", Type = MediaMetadataType.Text, Text = "captured" }]
+            Metadata = [new MediaMetadataValueRecord { Key = "Comments", Type = CachedMetadataType.Text, Text = "captured" }]
         };
 
         store.Save(new MediaCachePayload(record));
@@ -994,27 +994,25 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
 
     private static string Sha256(byte[] data) => Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant();
 
-    private sealed class FakeAudioMetadataCapability : IMediaMetadataCapability
+    private sealed class FakeAudioMetadataCapability : FixtureFileGatherer
     {
         public string SchemaId { get; init; } = "fake.audio";
         public int SchemaVersion { get; init; } = 1;
         public string Comment { get; init; } = "captured comment";
+        public bool ReadsSource { get; init; }
         public bool Fail { get; set; }
         public int ExtractCount { get; private set; }
 
-        public MediaDescriptor Descriptor => new(
+        public override MediaDescriptor FileDescriptor => new(
             [".mp3"],
             ["audio/mpeg"],
             new MediaMetadataSchema(
                 SchemaId,
                 SchemaVersion,
-                [new("Comments", MediaMetadataType.Text), new("Bitrate", MediaMetadataType.Integer, "kbps")]));
+                [new("Comments"), new("Bitrate", "kbps")]));
 
-        public Task<MediaExtractionResult> ExtractAsync(
-            MediaItem item,
-            IMediaSource source,
-            IProgress<MediaProgress>? progress,
-            CancellationToken cancellationToken)
+        public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
+            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken)
         {
             ExtractCount++;
             if (Fail)
@@ -1022,89 +1020,73 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
                 throw new IOException("Private plugin failure");
             }
 
-            progress?.Report(new MediaProgress(1));
-            return Task.FromResult(new MediaExtractionResult(
-            [
-                new("Comments", MediaMetadataType.Text, Text: Comment),
-                new("Bitrate", MediaMetadataType.Integer, Integer: 320)
-            ]));
+            if (ReadsSource)
+                await input.Stream.ReadExactlyAsync(new byte[1], cancellationToken);
+
+            input.Progress?.Report(new MediaProgress(1));
+            return Publish(properties, ("Comments", Comment), ("Bitrate", 320L));
         }
     }
 
-    private sealed class ProbeAudioCapability : IMediaMetadataCapability, IMediaFormatProbe
+    private sealed class ProbeAudioCapability : FixtureFileGatherer
     {
         public bool Accept { get; init; }
         public string SchemaId { get; init; } = "fake.audio";
         public string Comment { get; init; } = "captured comment";
         public int ProbeCount { get; private set; }
 
-        public MediaDescriptor Descriptor => new(
+        public override MediaDescriptor FileDescriptor => new(
             [".mp3"],
             ["audio/mpeg"],
-            new MediaMetadataSchema(SchemaId, 1, [new("Comments", MediaMetadataType.Text)]));
+            new MediaMetadataSchema(SchemaId, 1, [new("Comments")]));
 
-        public ValueTask<bool> CanHandleAsync(MediaItem item, IMediaSource source,
-            CancellationToken cancellationToken)
+        public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
+            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken)
         {
             ProbeCount++;
-            return ValueTask.FromResult(Accept);
+            return Task.FromResult(Accept
+                ? Publish(properties, ("Comments", Comment))
+                : MetadataGatheringResult.Skip(SourceId));
         }
-
-        public Task<MediaExtractionResult> ExtractAsync(
-            MediaItem item,
-            IMediaSource source,
-            IProgress<MediaProgress>? progress,
-            CancellationToken cancellationToken) =>
-            Task.FromResult(new MediaExtractionResult(
-                [new MediaMetadataValue("Comments", MediaMetadataType.Text, Text: Comment)]));
     }
 
-    private sealed class FakeFlacMetadataCapability : IMediaMetadataCapability
+    private sealed class FakeFlacMetadataCapability : FixtureFileGatherer
     {
-        public MediaDescriptor Descriptor => new(
+        public override MediaDescriptor FileDescriptor => new(
             [".flac"],
             ["audio/flac"],
-            new MediaMetadataSchema("fake.flac", 1, [new("Channels", MediaMetadataType.Integer)]));
+            new MediaMetadataSchema("fake.flac", 1, [new("Channels")]));
 
-        public Task<MediaExtractionResult> ExtractAsync(
-            MediaItem item,
-            IMediaSource source,
-            IProgress<MediaProgress>? progress,
-            CancellationToken cancellationToken) =>
-            Task.FromResult(new MediaExtractionResult([new("Channels", MediaMetadataType.Integer, Integer: 2)]));
+        public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
+            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) =>
+            Task.FromResult(Publish(properties, ("Channels", 2L)));
     }
 
-    private sealed class FakePreviewCapability : IMediaPreviewCapability
+    private sealed class FakePreviewCapability : FixtureFileGatherer
     {
         public byte[] Bytes { get; init; } = PreviewBytes;
         public bool Fail { get; set; }
 
-        public MediaDescriptor Descriptor => new([".mp3"], [], new MediaMetadataSchema("fake.preview", 1, []));
+        public override MediaDescriptor FileDescriptor => new([".mp3"], [], new MediaMetadataSchema("fake.preview", 1, [new(MetadataPropertyNames.Preview)]));
 
-        public Task<MediaPreviewResult> GeneratePreviewAsync(
-            MediaItem item,
-            IMediaSource source,
-            IProgress<MediaProgress>? progress,
-            CancellationToken cancellationToken)
+        public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
+            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken)
         {
             if (Fail)
             {
                 throw new IOException("Private preview failure");
             }
 
-            return Task.FromResult(new MediaPreviewResult([new MediaPreviewArtifact("image/png", Bytes)]));
+            return Task.FromResult(Publish(properties, (MetadataPropertyNames.Preview, new MediaPreviewArtifact("image/png", Bytes))));
         }
     }
 
-    private sealed class CancellingCapability(CancellationTokenSource cancellation) : IMediaMetadataCapability
+    private sealed class CancellingCapability(CancellationTokenSource cancellation) : FixtureFileGatherer
     {
-        public MediaDescriptor Descriptor => new([".mp3"], [], new MediaMetadataSchema("fake.cancel", 1, []));
+        public override MediaDescriptor FileDescriptor => new([".mp3"], [], new MediaMetadataSchema("fake.cancel", 1, []));
 
-        public Task<MediaExtractionResult> ExtractAsync(
-            MediaItem item,
-            IMediaSource source,
-            IProgress<MediaProgress>? progress,
-            CancellationToken cancellationToken)
+        public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
+            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken)
         {
             cancellation.Cancel();
             throw new OperationCanceledException(cancellationToken);

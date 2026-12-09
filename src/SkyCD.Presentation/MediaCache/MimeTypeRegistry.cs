@@ -68,14 +68,8 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
                         var format = file.SupportedFormat;
                         AddDescriptor(types, format.MimeTypes, format.Extensions);
                         break;
-                    case IMediaMetadataCapability metadata:
-                        AddMediaDescriptor(types, metadata.Descriptor);
-                        break;
-                    case IMediaPreviewCapability preview:
-                        AddMediaDescriptor(types, preview.Descriptor);
-                        break;
-                    case ILocalMediaPreviewCapability localPreview:
-                        AddMediaDescriptor(types, localPreview.Descriptor);
+                    case IMetadataGatherer { FileDescriptor: { } descriptor }:
+                        AddMediaDescriptor(types, descriptor);
                         break;
                 }
             }

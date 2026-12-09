@@ -8,25 +8,33 @@ namespace SkyCD.Plugin.Host.Media;
 
 internal static class MetadataGathererInput
 {
-    internal static async Task<MetadataGatheringResult?> GatherAsync(IMetadataGatherer gatherer, MetadataTarget target,
-        IDictionary<string, string> properties, CancellationToken cancellationToken,
-        MetadataGatheringInput input,
-        params (string Key, string? Value)[] context)
-    {
-        if (!gatherer.IsSupported(target, input)) return null;
+    internal static Task<MetadataGatheringResult?> GatherAsync(IMetadataGatherer gatherer, MetadataTarget target,
+        IDictionary<string, object> properties, CancellationToken cancellationToken,
+        MetadataGatheringInput input, params (string Key, object? Value)[] context) =>
+        GatherAsync(gatherer, target, properties, cancellationToken, input,
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase), context);
 
-        var defaults = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    internal static async Task<MetadataGatheringResult?> GatherAsync(IMetadataGatherer gatherer, MetadataTarget target,
+        IDictionary<string, object> properties, CancellationToken cancellationToken,
+        MetadataGatheringInput input, ISet<string> published,
+        params (string Key, object? Value)[] context)
+    {
+        var defaults = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
         foreach (var (key, value) in context)
             if (value is not null && properties.TryAdd(key, value)) defaults.Add(key, value);
 
         try
         {
-            return await gatherer.GatherAsync(target, properties, input, cancellationToken).ConfigureAwait(false);
+            if (!gatherer.IsSupported(target, input, properties)) return null;
+
+            var result = await gatherer.GatherAsync(target, new GatheringProperties(properties, published), input, cancellationToken).ConfigureAwait(false);
+            return result.Skipped ? null : result;
         }
         finally
         {
             foreach (var (key, value) in defaults)
-                if (properties.TryGetValue(key, out var current) && current == value) properties.Remove(key);
+                if (!published.Contains(key) && properties.TryGetValue(key, out var current) && Equals(current, value))
+                    properties.Remove(key);
         }
     }
 }

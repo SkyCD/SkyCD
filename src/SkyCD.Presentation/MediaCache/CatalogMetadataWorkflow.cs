@@ -168,16 +168,9 @@ public sealed class CatalogMetadataWorkflow
                 : null;
     }
 
-    private sealed class CatalogMetadataSource(long length) : IMediaSource
+    private sealed class CatalogMetadataSource(long length) : MemoryStream([], writable: false)
     {
-        public long Length => length;
-        public long RemainingReadBytes => 0;
-
-        public ValueTask<ReadOnlyMemory<byte>> ReadAsync(long offset, int count, CancellationToken cancellationToken)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            return ValueTask.FromResult(ReadOnlyMemory<byte>.Empty);
-        }
+        public override long Length => length;
     }
 
     /// <summary>

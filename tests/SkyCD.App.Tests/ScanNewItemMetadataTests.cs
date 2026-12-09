@@ -148,16 +148,17 @@ public sealed class ScanNewItemMetadataTests : IDisposable
         return new Harness(root).Initialize();
     }
 
-    private sealed class TextCapability : IMediaMetadataCapability
+    private sealed class TextCapability : FixtureFileGatherer
     {
-        public MediaDescriptor Descriptor { get; } = new([".txt"], [],
-            new MediaMetadataSchema("fixture.text", 1, [new MediaMetadataField("text", MediaMetadataType.Text)]));
+        public override MediaDescriptor FileDescriptor { get; } = new([".txt"], [],
+            new MediaMetadataSchema("fixture.text", 1, [new MediaMetadataField("text")]));
 
-        public async Task<MediaExtractionResult> ExtractAsync(MediaItem item, IMediaSource source,
-            IProgress<MediaProgress>? progress, CancellationToken cancellationToken)
+        public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
+            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken)
         {
-            await source.ReadAsync(0, (int)item.Length, cancellationToken);
-            return new MediaExtractionResult([new MediaMetadataValue("text", MediaMetadataType.Text, Text: "notes")]);
+            var length = (long)properties["Length"];
+            await input.Stream.ReadExactlyAsync(new byte[length], cancellationToken);
+            return Publish(properties, ("text", "notes"));
         }
     }
 

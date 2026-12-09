@@ -55,15 +55,15 @@
       },
       "SkyCD.SDK": {
         "type": "Transitive",
-        "resolved": "3.0.0-alpha.44",
-        "contentHash": "xfxGi1YqbuBtmAa8Gco+2i+4xwLb8BWScmiSP270DsaYED5bvFsiF2dPsYdr+7DDfR93oLiAdvnujhui5roYNw=="
+        "resolved": "3.0.0-alpha.45",
+        "contentHash": "SvXp2vcVpqpRHA7aFNkGAw+dET8MJGKyRX1szSDcOQLTHXuqfcWmgrkHBCeKRw04bjD966lUQ+3FWvD3kgMJIw=="
       },
       "SkyCD.Testing": {
         "type": "Transitive",
-        "resolved": "3.0.0-alpha.1",
-        "contentHash": "QVCg5cvApCr+3MAea7NbutA12MZ5fCrGE6Es3KvpLyV4G957YbkoxVWpJ3i8FO0LRmNnb/4XPtowQPNIAsH7hQ==",
+        "resolved": "3.0.0-alpha.2",
+        "contentHash": "UpWGkG9NPzLjzhnSkOLi+fX8Q1Uhcdom934UldtxVuBbla6xTXZrrH2DiJ6NgjDQ4oAHA4rnUUUFfBoHJQd5iA==",
         "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.2]"
+          "SkyCD.SDK": "[3.0.0-alpha.45]"
         }
       },
       "xunit.abstractions": {
@@ -109,8 +109,8 @@
       "skycd.testsupport": {
         "type": "Project",
         "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.44, 3.0.0-alpha.44]",
-          "SkyCD.Testing": "[3.0.0-alpha.1, 3.0.0-alpha.1]"
+          "SkyCD.SDK": "[3.0.0-alpha.45, 3.0.0-alpha.45]",
+          "SkyCD.Testing": "[3.0.0-alpha.2, 3.0.0-alpha.2]"
         }
       }
     }

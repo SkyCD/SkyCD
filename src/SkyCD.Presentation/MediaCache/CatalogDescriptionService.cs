@@ -142,7 +142,7 @@ public sealed class CatalogDescriptionService(CatalogDocumentRepository reposito
     }
 
     internal static MediaMetadataValueRecord TextValue(string key, string value) =>
-        new() { Key = key, Type = MediaMetadataType.Text, Text = value };
+        new() { Key = key, Type = CachedMetadataType.Text, Text = value };
 
     public void Save(DescriptionContext context, GeneratedDescription description)
     {
@@ -176,8 +176,8 @@ public sealed class CatalogDescriptionService(CatalogDocumentRepository reposito
             State = MediaCacheRecordState.Captured,
             CapturedAtUtc = description.GeneratedAtUtc,
             LastUsedAtUtc = description.GeneratedAtUtc,
-            Metadata = values.Select(pair => new MediaMetadataValueRecord { Key = pair.Key, Type = MediaMetadataType.Text, Text = pair.Value }).ToList(),
-            SchemaFields = values.Keys.Select(key => new MediaMetadataFieldRecord { Key = key, Type = MediaMetadataType.Text }).ToList()
+            Metadata = values.Select(pair => new MediaMetadataValueRecord { Key = pair.Key, Type = CachedMetadataType.Text, Text = pair.Value }).ToList(),
+            SchemaFields = values.Keys.Select(key => new MediaMetadataFieldRecord { Key = key, Type = CachedMetadataType.Text }).ToList()
         };
         store.Save(new MediaCachePayload(record.WithRecalculatedSizes()));
     }

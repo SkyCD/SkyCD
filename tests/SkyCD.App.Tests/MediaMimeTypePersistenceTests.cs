@@ -114,11 +114,11 @@ public sealed class MediaMimeTypePersistenceTests
         SchemaFields = declaresField ? [new MediaMetadataFieldRecord
         {
             Key = "MimeType",
-            Type = MediaMetadataType.Text
+            Type = CachedMetadataType.Text
         }] : new List<MediaMetadataFieldRecord>(),
         Metadata =
         [
-            new MediaMetadataValueRecord { Key = "MimeType", Type = MediaMetadataType.Text, Text = mimeType }
+            new MediaMetadataValueRecord { Key = "MimeType", Type = CachedMetadataType.Text, Text = mimeType }
         ]
     };
 }

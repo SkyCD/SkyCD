@@ -64,8 +64,10 @@ public sealed class VolumeSerialPersistenceTests : IDisposable
             CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<MediaTargetProviderCapture>>(
             [
-                new("fake", "1", "fake", new MediaTargetCapture(FakeSchema,
-                    [new("VolumeSerialNumber", MediaMetadataType.Text, Text: serial)]))
+                new("fake", "1", "fake", new MediaTargetCapture(FakeSchema))
+                {
+                    Properties = new Dictionary<string, object> { ["VolumeSerialNumber"] = serial }
+                }
             ]);
     }
 

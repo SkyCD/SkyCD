@@ -205,8 +205,10 @@ public sealed class RemoteCatalogProviderTests
             LastTarget = target;
             return Task.FromResult<IReadOnlyList<MediaTargetProviderCapture>>(
             [
-                new("fake", "1", "fake", new MediaTargetCapture(new MediaMetadataSchema("fake", 1, []),
-                    [new MediaMetadataValue("RemoteFact", MediaMetadataType.Text, Text: "captured")]))
+                new("fake", "1", "fake", new MediaTargetCapture(new MediaMetadataSchema("fake", 1, [])))
+                {
+                    Properties = new Dictionary<string, object> { ["RemoteFact"] = "captured" }
+                }
             ]);
         }
     }

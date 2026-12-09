@@ -128,7 +128,7 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
 
         var merged = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var results = new List<OnlineMetadataResult>();
-        var pipeline = new MetadataPipeline(metadataQueue, request.Properties, merged);
+        var pipeline = new MetadataPipeline(metadataQueue, MetadataProperties.FromStrings(request.Properties), merged);
 
         var selected = sourceIds
             .Select(sourceId => available.FirstOrDefault(candidate =>
@@ -137,10 +137,10 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
         await pipeline.RunAsync(selected.Select(provider => new MetadataStage(provider.Priority,
             (editable, token) => RunProviderAsync(provider, editable, token))), cancellationToken);
 
-        return new OnlineMetadataRun(merged, results) { CollectedProperties = pipeline.CollectedProperties };
+        return new OnlineMetadataRun(merged, results) { CollectedProperties = MetadataProperties.ToStrings(pipeline.CollectedProperties) };
 
         async Task<Action<MetadataProperties>?> RunProviderAsync(OnlineMetadataProvider provider,
-            Dictionary<string, string> editable, CancellationToken token)
+            Dictionary<string, object> editable, CancellationToken token)
         {
             var sourceId = provider.Capability.SourceId;
             logger?.LogInformation("Looking up online metadata using {SourceId} from {PluginId}.", sourceId, provider.PluginId);
@@ -148,7 +148,8 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
             timeoutSource.CancelAfter(timeout);
             try
             {
-                var result = await provider.Capability.FetchAsync(request with { Properties = editable }, timeoutSource.Token)
+                var requestProperties = MetadataProperties.ToStrings(editable);
+                var result = await provider.Capability.FetchAsync(request with { Properties = requestProperties }, timeoutSource.Token)
                     .WaitAsync(timeoutSource.Token).ConfigureAwait(false);
                 if (result is null)
                 {
@@ -162,6 +163,8 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
                 {
                     logger?.LogInformation("Online metadata source {SourceId} returned {FactCount} facts.",
                         sourceId, result.Facts.Count);
+                    editable.Clear();
+                    foreach (var (key, value) in requestProperties) editable[key] = value;
                     return properties =>
                     {
                         Merge(merged, result.Facts);

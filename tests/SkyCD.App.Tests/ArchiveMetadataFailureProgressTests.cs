@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -138,9 +139,28 @@ public sealed class ArchiveMetadataFailureProgressTests : IDisposable
         Assert.Equal(catalog.Select(entry => entry.Id).Order(), viewModel.GetAllCatalogEntries().Select(entry => entry.Id).Order());
     }
 
-    private sealed class ZipWorkItemProvider : IIndexWorkItemProvider
+    private abstract class FixtureIndexer : IMetadataGatherer
     {
-        public Task<IndexWorkItemSet> GetWorkItemsAsync(IndexWorkItemRequest request, CancellationToken cancellationToken)
+        public string SourceId => GetType().Name;
+        public string DisplayName => SourceId;
+        public MetadataGatheringScope Scopes => MetadataGatheringScope.Index;
+
+        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+            CancellationToken cancellationToken) => Task.FromResult(MetadataGatheringResult.Skip(SourceId));
+
+        public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+            MetadataGatheringInput input, CancellationToken cancellationToken)
+        {
+            input.IndexQueue!.Enqueue(await GetWorkItemsAsync(input.IndexSource!, cancellationToken));
+            return MetadataGatheringResult.Success(SourceId);
+        }
+
+        protected abstract Task<IndexWorkItemSet> GetWorkItemsAsync(IndexWorkItemRequest request, CancellationToken cancellationToken);
+    }
+
+    private sealed class ZipWorkItemProvider : FixtureIndexer
+    {
+        protected override Task<IndexWorkItemSet> GetWorkItemsAsync(IndexWorkItemRequest request, CancellationToken cancellationToken)
         {
             if (request.SourcePath is not { } path || Path.GetExtension(path) != ".zip")
             {
@@ -167,9 +187,9 @@ public sealed class ArchiveMetadataFailureProgressTests : IDisposable
         }
     }
 
-    private sealed class ArchiveWorkItemProvider : IIndexWorkItemProvider
+    private sealed class ArchiveWorkItemProvider : FixtureIndexer
     {
-        public Task<IndexWorkItemSet> GetWorkItemsAsync(IndexWorkItemRequest request,
+        protected override Task<IndexWorkItemSet> GetWorkItemsAsync(IndexWorkItemRequest request,
             CancellationToken cancellationToken) => Task.FromResult(new IndexWorkItemSet([
                 new IndexWorkItem("readable.txt", 4,
                     _ => Task.FromResult<Stream>(new MemoryStream([1, 2, 3, 4])), null),
@@ -178,23 +198,22 @@ public sealed class ArchiveMetadataFailureProgressTests : IDisposable
             ], () => ValueTask.CompletedTask));
     }
 
-    private sealed class TextCapability : IMediaMetadataCapability
+    private sealed class TextCapability : FixtureFileGatherer
     {
-        public MediaDescriptor Descriptor { get; } = new([".txt"], [],
-            new MediaMetadataSchema("fixture.text", 1, [new MediaMetadataField("text", MediaMetadataType.Text)]));
+        public override MediaDescriptor FileDescriptor { get; } = new([".txt"], [],
+            new MediaMetadataSchema("fixture.text", 1, [new MediaMetadataField("text")]));
 
-        public async Task<MediaExtractionResult> ExtractAsync(MediaItem item, IMediaSource source,
-            IProgress<MediaProgress>? progress, CancellationToken cancellationToken)
+        public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
+            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken)
         {
-            await source.ReadAsync(0, (int)item.Length, cancellationToken);
-            if (item.Length == 7)
+            var length = (long)properties["Length"];
+            await input.Stream.ReadExactlyAsync(new byte[length], cancellationToken);
+            if (length == 7)
             {
                 throw new InvalidOperationException("synthetic metadata failure");
             }
 
-            return new MediaExtractionResult([
-                new MediaMetadataValue("text", MediaMetadataType.Text, Text: "readable")
-            ]);
+            return Publish(properties, ("text", "readable"));
         }
     }
 }

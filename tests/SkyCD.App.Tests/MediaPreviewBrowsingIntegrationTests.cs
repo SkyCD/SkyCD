@@ -417,8 +417,8 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
             State = MediaCacheRecordState.Captured,
             CapturedAtUtc = DateTimeOffset.UtcNow,
             LastUsedAtUtc = DateTimeOffset.UtcNow,
-            Metadata = [new MediaMetadataValueRecord { Key = "Comments", Type = MediaMetadataType.Text, Text = "note" }],
-            SchemaFields = [new MediaMetadataFieldRecord { Key = "Comments", Type = MediaMetadataType.Text }]
+            Metadata = [new MediaMetadataValueRecord { Key = "Comments", Type = CachedMetadataType.Text, Text = "note" }],
+            SchemaFields = [new MediaMetadataFieldRecord { Key = "Comments", Type = CachedMetadataType.Text }]
         }.WithRecalculatedSizes()));
 
         var resolver = new MediaPreviewResolver(store);
@@ -539,7 +539,7 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
                 Capability = "Metadata",
                 Priority = priority,
                 State = state,
-                Metadata = [new MediaMetadataValueRecord { Key = "Title", Type = MediaMetadataType.Text, Text = title }]
+                Metadata = [new MediaMetadataValueRecord { Key = "Title", Type = CachedMetadataType.Text, Text = title }]
             }.WithRecalculatedSizes()));
     }
 
@@ -781,37 +781,27 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
         store.Save(new MediaCachePayload(record, payloads));
     }
 
-    private sealed class FakeAudioMetadataCapability : IMediaMetadataCapability
+    private sealed class FakeAudioMetadataCapability : FixtureFileGatherer
     {
-        public MediaDescriptor Descriptor => new(
+        public override MediaDescriptor FileDescriptor => new(
             [".mp3"],
             ["audio/mpeg"],
             new MediaMetadataSchema(
                 "fake.audio",
                 1,
-                [new("Comments", MediaMetadataType.Text), new("Bitrate", MediaMetadataType.Integer, "kbps")]));
+                [new("Comments"), new("Bitrate", "kbps")]));
 
-        public Task<MediaExtractionResult> ExtractAsync(
-            MediaItem item,
-            IMediaSource source,
-            IProgress<MediaProgress>? progress,
-            CancellationToken cancellationToken) =>
-            Task.FromResult(new MediaExtractionResult(
-            [
-                new("Comments", MediaMetadataType.Text, Text: "captured comment"),
-                new("Bitrate", MediaMetadataType.Integer, Integer: 320)
-            ]));
+        public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
+            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) =>
+            Task.FromResult(Publish(properties, ("Comments", "captured comment"), ("Bitrate", 320L)));
     }
 
-    private sealed class FakePreviewCapability : IMediaPreviewCapability
+    private sealed class FakePreviewCapability : FixtureFileGatherer
     {
-        public MediaDescriptor Descriptor => new([".mp3"], [], new MediaMetadataSchema("fake.preview", 1, []));
+        public override MediaDescriptor FileDescriptor => new([".mp3"], [], new MediaMetadataSchema("fake.preview", 1, [new(MetadataPropertyNames.Preview)]));
 
-        public Task<MediaPreviewResult> GeneratePreviewAsync(
-            MediaItem item,
-            IMediaSource source,
-            IProgress<MediaProgress>? progress,
-            CancellationToken cancellationToken) =>
-            Task.FromResult(new MediaPreviewResult([new MediaPreviewArtifact("image/png", PreviewBytes)]));
+        public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
+            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) =>
+            Task.FromResult(Publish(properties, (MetadataPropertyNames.Preview, new MediaPreviewArtifact("image/png", PreviewBytes))));
     }
 }

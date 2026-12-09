@@ -22,11 +22,11 @@ public sealed class MetadataProviderPriorityTests
             {
                 PriorityOverride = 100
             }]);
-        var item = new MediaItem(".test", null, 0);
+        var item = new MediaScanItem(".test", null, 0);
 
         var resolved = manager.ResolveProviders(item);
         var captured = await manager.ProcessAsync(item, _ => Task.FromResult<Stream>(new MemoryStream()),
-            sourcePath: "file.test");
+            sourcePath: Path.GetFullPath("file.test"));
 
         Assert.Equal(["z", "a"], invoked);
         Assert.Equal(["z", "a"], captured.Select(result => result.PluginId));
@@ -48,40 +48,49 @@ public sealed class MetadataProviderPriorityTests
                 PriorityOverride = 100
             }]);
 
-        var results = await manager.ProcessAsync(new MediaItem(".test", null, 0),
-            _ => Task.FromResult<Stream>(new MemoryStream()), sourcePath: "file.test");
+        var results = await manager.ProcessAsync(new MediaScanItem(".test", null, 0),
+            _ => Task.FromResult<Stream>(new MemoryStream()), sourcePath: Path.GetFullPath("file.test"));
 
         Assert.Equal(2, results.Count);
         Assert.All(results, result => Assert.False(result.Failed));
     }
 
     private static MediaDescriptor Descriptor(int priority) =>
-        new([".test"], [], new MediaMetadataSchema("test.priority", 1, [new("ImdbId", MediaMetadataType.Text)]), Priority: priority);
+        new([".test"], [], new MediaMetadataSchema("test.priority", 1, [new("ImdbId")]), Priority: priority);
 
-    private sealed class StreamMetadata(Action onExtract, Action<IDictionary<string, string>>? inspect = null) : IMediaMetadataCapability
+    private sealed class StreamMetadata(Action onExtract, Action<IDictionary<string, object>>? inspect = null)
+        : IMetadataGatherer
     {
-        public MediaDescriptor Descriptor => MetadataProviderPriorityTests.Descriptor(20);
+        public string SourceId => "stream";
+        public string DisplayName => "Stream";
+        public MetadataGatheringScope Scopes => MetadataGatheringScope.File;
+        public MediaDescriptor FileDescriptor => Descriptor(20);
 
-        public Task<MediaExtractionResult> ExtractAsync(MediaItem item, IMediaSource source,
-            IProgress<MediaProgress>? progress, CancellationToken cancellationToken)
+        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+            CancellationToken cancellationToken)
         {
             onExtract();
-            inspect?.Invoke(item.Properties);
-            return Task.FromResult(new MediaExtractionResult([]));
+            inspect?.Invoke(properties);
+            return Task.FromResult(MetadataGatheringResult.Success(SourceId));
         }
     }
 
     private sealed class LocalMetadata(Action onExtract, string? id = null,
-        Action<IDictionary<string, string>>? edit = null) : ILocalMediaMetadataCapability
+        Action<IDictionary<string, object>>? edit = null) : IMetadataGatherer
     {
-        public MediaDescriptor Descriptor => MetadataProviderPriorityTests.Descriptor(-10);
+        public string SourceId => "path";
+        public string DisplayName => "Path";
+        public MetadataGatheringScope Scopes => MetadataGatheringScope.File;
+        public MediaDescriptor FileDescriptor => Descriptor(-10);
 
-        public Task<MediaExtractionResult> ExtractAsync(LocalMediaContext context,
-            IProgress<MediaProgress>? progress, CancellationToken cancellationToken)
+        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+            CancellationToken cancellationToken)
         {
+            Assert.Equal(MetadataTargetKind.FilePath, target.Kind);
             onExtract();
-            edit?.Invoke(context.Properties);
-            return Task.FromResult(new MediaExtractionResult(id is null ? [] : [new("ImdbId", MediaMetadataType.Text, Text: id)]));
+            edit?.Invoke(properties);
+            if (id is not null) properties["ImdbId"] = id;
+            return Task.FromResult(MetadataGatheringResult.Success(SourceId));
         }
     }
 }

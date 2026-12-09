@@ -1,5 +1,6 @@
+using System;
 using System.Collections.Generic;
-using System.Globalization;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Media;
@@ -20,16 +21,25 @@ internal sealed class MetadataGathererAdapter(IMetadataGatherer gatherer) : IOnl
             : request.FilePath is { Length: > 0 } path ? MetadataTarget.FilePath(path)
             : MetadataTarget.Text(string.Empty);
         var file = request.File;
-        var result = await MetadataGathererInput.GatherAsync(gatherer, target, request.Properties, cancellationToken,
-            new MetadataGatheringInput(),
+        using var input = file is null ? new MetadataGatheringInput() : new MetadataGatheringInput(file.Source)
+        {
+            FileName = request.FilePath is { Length: > 0 } filePath ? System.IO.Path.GetFileName(filePath) : null
+        };
+        var properties = MetadataProperties.FromStrings(request.Properties);
+        var published = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var result = await MetadataGathererInput.GatherAsync(gatherer, target, properties, cancellationToken, input, published,
             ("Language", request.Language), ("Query", target.Kind == MetadataTargetKind.Url ? request.Query : null),
-            ("ContentType", file?.ContentType), ("Length", file?.Source.Length.ToString(CultureInfo.InvariantCulture)))
+            ("ContentType", file?.ContentType), ("Length", file?.Source.CanSeek == true ? file.Source.Length : null))
             .ConfigureAwait(false);
         if (result is null)
             return OnlineMetadataResult.Success(SourceId, null, new Dictionary<string, string>());
 
-        return result.Succeeded
-            ? OnlineMetadataResult.Success(result.SourceId, result.SourceUrl, result.Facts)
-            : OnlineMetadataResult.Failure(result.SourceId, result.SourceUrl, result.Error);
+        if (!result.Succeeded)
+            return OnlineMetadataResult.Failure(result.SourceId, result.SourceUrl, result.Error);
+
+        request.Properties.Clear();
+        foreach (var (key, value) in MetadataProperties.ToStrings(properties)) request.Properties[key] = value;
+        var facts = MetadataProperties.ToStrings(properties.Where(pair => published.Contains(pair.Key)));
+        return OnlineMetadataResult.Success(result.SourceId, result.SourceUrl, facts);
     }
 }

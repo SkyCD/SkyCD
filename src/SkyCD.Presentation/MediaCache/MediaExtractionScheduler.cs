@@ -143,7 +143,7 @@ public sealed class MediaExtractionScheduler
     /// Marks every record of an entry that no currently registered provider produced as stale, without
     /// touching payloads. Used when a plugin is disabled or uninstalled and re-extraction is not possible.
     /// </summary>
-    public IReadOnlyList<MediaCacheRecord> MarkSuperseded(string entryId, MediaItem item)
+    public IReadOnlyList<MediaCacheRecord> MarkSuperseded(string entryId, MediaScanItem item)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(entryId);
         ArgumentNullException.ThrowIfNull(item);
@@ -395,9 +395,7 @@ public sealed class MediaExtractionScheduler
             }
 
             record.State = MediaCacheRecordState.Captured;
-            record.Metadata = (result.Metadata?.Values ?? [])
-                .Select(MediaMetadataValueRecord.From)
-                .ToList();
+            record.Metadata = MediaMetadataValueRecord.FromProperties(result.Properties);
             record.SchemaFields = (result.Schema?.Fields ?? [])
                 .Select(MediaMetadataFieldRecord.From)
                 .ToList();
@@ -418,40 +416,29 @@ public sealed class MediaExtractionScheduler
     }
 
     /// <summary>Copies preview payloads into content-addressed references; null when the record is oversized.</summary>
-    private static Dictionary<string, byte[]>? ReadArtifacts(
+    internal static Dictionary<string, byte[]>? ReadArtifacts(
         MediaProviderResult result,
         MediaCacheRecord record,
         long artifactLimit)
     {
         var artifacts = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-        if (result.Preview is null)
-        {
+        if (result.Preview is not { } artifact)
             return artifacts;
-        }
 
-        var index = 0;
-        foreach (var artifact in result.Preview.Artifacts)
+        var data = artifact.Data.ToArray();
+        if (data.Length > artifactLimit)
+            return null;
+
+        const string key = "preview:0";
+        artifacts[key] = data;
+        record.Artifacts.Add(new MediaArtifactReference
         {
-            var data = artifact.Data.ToArray();
-            if (record.ArtifactBytes + data.Length > artifactLimit)
-            {
-                record.Artifacts.Clear();
-                record.ArtifactBytes = 0;
-                return null;
-            }
-
-            var key = $"preview:{index++}";
-            artifacts[key] = data;
-            record.Artifacts.Add(new MediaArtifactReference
-            {
-                Key = key,
-                ContentType = artifact.ContentType,
-                Length = data.Length,
-                Sha256 = MediaCacheHashing.Sha256Hex(data)
-            });
-            record.ArtifactBytes += data.Length;
-        }
-
+            Key = key,
+            ContentType = artifact.ContentType,
+            Length = data.Length,
+            Sha256 = MediaCacheHashing.Sha256Hex(data)
+        });
+        record.ArtifactBytes = data.Length;
         return artifacts;
     }
 

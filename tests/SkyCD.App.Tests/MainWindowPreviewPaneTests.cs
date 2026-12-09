@@ -168,8 +168,8 @@ public sealed class MainWindowPreviewPaneTests
             CapturedAtUtc = DateTimeOffset.UtcNow,
             LastUsedAtUtc = DateTimeOffset.UtcNow,
             SourceLength = 64,
-            Metadata = [new MediaMetadataValueRecord { Key = "Comments", Type = MediaMetadataType.Text, Text = "captured comment" }],
-            SchemaFields = [new MediaMetadataFieldRecord { Key = "Comments", Type = MediaMetadataType.Text }]
+            Metadata = [new MediaMetadataValueRecord { Key = "Comments", Type = CachedMetadataType.Text, Text = "captured comment" }],
+            SchemaFields = [new MediaMetadataFieldRecord { Key = "Comments", Type = CachedMetadataType.Text }]
         }.WithRecalculatedSizes();
 
         store.Save(new MediaCachePayload(record));

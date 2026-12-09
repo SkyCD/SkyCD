@@ -126,7 +126,7 @@ public sealed class MediaThumbnailProgressTests : IDisposable
     {
         using var store = new InMemoryMediaCacheStore();
         var service = new MediaMetadataService(new MediaExtensionManager([
-            new MediaProvider("plugin.preview", "1.0.0", new PreviewCapability { IndexTimePreview = false })
+            new MediaProvider("plugin.preview", "1.0.0", new PreviewCapability())
         ]), store);
 
         Assert.True(service.CanCollect);
@@ -137,15 +137,14 @@ public sealed class MediaThumbnailProgressTests : IDisposable
     }
 
     [Fact]
-    public async Task CollectAsync_CachesMagixPdfPreviewEvenWhenTheProviderSkipsOrdinaryIndexing()
+    public async Task CollectAsync_CachesMagixPdfPreviewFromGatheredProperties()
     {
         using var client = new HttpClient(new ManualDownloadHandler());
         using var store = new InMemoryMediaCacheStore();
         var service = new MediaMetadataService(new MediaExtensionManager([
             new MediaProvider("plugin.pdf.preview", "1.0.0", new PreviewCapability
             {
-                Extension = ".pdf",
-                IndexTimePreview = false
+                Extension = ".pdf"
             })
         ]), store, timeProvider: null, workItems: null, remoteClient: client);
         var manual = new CatalogDocument
@@ -191,24 +190,19 @@ public sealed class MediaThumbnailProgressTests : IDisposable
         public void Report(T value) => handler(value);
     }
 
-    private sealed class PreviewCapability : IMediaPreviewCapability
+    private sealed class PreviewCapability : FixtureFileGatherer
     {
         public string SchemaId { get; init; } = "fake.preview";
         public string Extension { get; init; } = ".mp4";
-        public bool IndexTimePreview { get; init; } = true;
 
-        public MediaDescriptor Descriptor => new(
+        public override MediaDescriptor FileDescriptor => new(
             [Extension],
             [],
-            new MediaMetadataSchema(SchemaId, 1, []),
-            IndexTimePreview: IndexTimePreview);
+            new MediaMetadataSchema(SchemaId, 1, [new(MetadataPropertyNames.Preview)]));
 
-        public Task<MediaPreviewResult> GeneratePreviewAsync(
-            MediaItem item,
-            IMediaSource source,
-            IProgress<MediaProgress>? progress,
-            CancellationToken cancellationToken) =>
-            Task.FromResult(new MediaPreviewResult([new MediaPreviewArtifact("image/png", ThumbnailBytes)]));
+        public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
+            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) =>
+            Task.FromResult(Publish(properties, (MetadataPropertyNames.Preview, new MediaPreviewArtifact("image/png", ThumbnailBytes))));
     }
 
     private sealed class ManualDownloadHandler : HttpMessageHandler
@@ -221,18 +215,15 @@ public sealed class MediaThumbnailProgressTests : IDisposable
         }
     }
 
-    private sealed class MetadataOnlyCapability : IMediaMetadataCapability
+    private sealed class MetadataOnlyCapability : FixtureFileGatherer
     {
-        public MediaDescriptor Descriptor => new(
+        public override MediaDescriptor FileDescriptor => new(
             [".mp4"],
             [],
-            new MediaMetadataSchema("fake.audio", 1, [new("Title", MediaMetadataType.Text)]));
+            new MediaMetadataSchema("fake.audio", 1, [new("Title")]));
 
-        public Task<MediaExtractionResult> ExtractAsync(
-            MediaItem item,
-            IMediaSource source,
-            IProgress<MediaProgress>? progress,
-            CancellationToken cancellationToken) =>
-            Task.FromResult(new MediaExtractionResult([new("Title", MediaMetadataType.Text, Text: "Poster")]));
+        public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
+            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) =>
+            Task.FromResult(Publish(properties, ("Title", "Poster")));
     }
 }

@@ -11,15 +11,14 @@ public sealed class MediaMetadataFieldRecord
 {
     public string Key { get; set; } = string.Empty;
 
-    public MediaMetadataType Type { get; set; }
+    public CachedMetadataType? Type { get; set; }
 
     public string? Unit { get; set; }
 
     /// <summary>
-    /// Persisted <see cref="MediaMetadataField.Role"/>, so a display name or tag value captured while an
-    /// option was enabled stays recognizable after the plugin or option changes.
+    /// Legacy role stored in cache records written before catalog behavior was identified by property name.
     /// </summary>
-    public MediaMetadataFieldRole Role { get; set; }
+    public CachedMetadataFieldRole Role { get; set; }
 
     public static MediaMetadataFieldRecord From(MediaMetadataField field)
     {
@@ -28,11 +27,9 @@ public sealed class MediaMetadataFieldRecord
         return new MediaMetadataFieldRecord
         {
             Key = field.Key,
-            Type = field.Type,
-            Unit = field.Unit,
-            Role = field.Role
+            Unit = field.Unit
         };
     }
 
-    public MediaMetadataField ToField() => new(Key, Type, Unit, Role);
+    public MediaMetadataField ToField() => new(Key, Unit);
 }

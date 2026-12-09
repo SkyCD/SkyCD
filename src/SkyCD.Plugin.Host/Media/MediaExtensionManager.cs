@@ -34,8 +34,7 @@ public sealed class MediaExtensionManager
         Func<string, IReadOnlyDictionary<string, string?>>? settingsSource = null,
         ILogger<MediaExtensionManager>? logger = null, MetadataWorkQueue? metadataQueue = null)
     {
-        this.providers = providers.Where(provider => IsMetadataProvider(provider) ||
-            provider.Capability is IMediaPreviewCapability or ILocalMediaPreviewCapability).ToArray();
+        this.providers = providers.Where(provider => IsMetadataProvider(provider)).ToArray();
         this.limits = limits ?? new MediaExecutionLimits();
         this.settingsSource = settingsSource;
         this.logger = logger;
@@ -43,32 +42,19 @@ public sealed class MediaExtensionManager
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(this.limits.ArtifactBytes);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(this.limits.Concurrency);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(this.limits.TimeoutMilliseconds);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(this.limits.ProbeBytes);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(this.limits.ProbeTimeoutMilliseconds);
         slots = new SemaphoreSlim(this.limits.Concurrency);
         MetadataQueue = metadataQueue ?? new MetadataWorkQueue(this.limits.Concurrency);
     }
 
     public bool HasMetadataProviders => providers.Any(IsMetadataProvider);
 
-    public bool HasStandardPreviewProviders => providers.Any(provider => provider.Capability switch
-    {
-        IMediaPreviewCapability preview => !preview.Descriptor.IsOptIn,
-        ILocalMediaPreviewCapability local => !local.Descriptor.IsOptIn,
-        _ => false
-    });
+    public bool HasStandardPreviewProviders => providers.Any(provider =>
+        ResolveDescriptor(provider.Capability) is { IsOptIn: false } descriptor &&
+        descriptor.Schema.Fields.Any(candidate => candidate.Key == MetadataPropertyNames.Preview));
 
     /// <summary>Allows a provider to read a complete file while preserving the other execution limits.</summary>
     public MediaExecutionLimits GetWholeFileReadLimits(long length) =>
         limits with { SourceBytes = Math.Max(limits.SourceBytes, length) };
-
-    /// <summary>True when a preview would be produced by an indexing pass.</summary>
-    public bool HasIndexingPreviewProviders => providers.Any(provider => provider.Capability switch
-    {
-        IMediaPreviewCapability preview => preview.Descriptor is { IsOptIn: false, IndexTimePreview: true },
-        ILocalMediaPreviewCapability local => local.Descriptor is { IsOptIn: false, IndexTimePreview: true },
-        _ => false
-    });
 
     /// <summary>The factory must return a new readable stream; the host owns and disposes it.</summary>
     /// <summary>
@@ -84,7 +70,7 @@ public sealed class MediaExtensionManager
     /// providers that only match the refined type are added to the pass. Detection is best effort: its
     /// failures never produce a failed record.
     /// </remarks>
-    public async Task<IReadOnlyList<MediaProviderResult>> ProcessAsync(MediaItem item,
+    public async Task<IReadOnlyList<MediaProviderResult>> ProcessAsync(MediaScanItem item,
         Func<CancellationToken, Task<Stream>> openSource, IProgress<MediaProgress>? progress = null,
         CancellationToken cancellationToken = default, MediaExecutionLimits? limits = null,
         MediaProviderSelection selection = MediaProviderSelection.Standard, string? sourcePath = null)
@@ -93,8 +79,6 @@ public sealed class MediaExtensionManager
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(effective.SourceBytes);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(effective.ArtifactBytes);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(effective.TimeoutMilliseconds);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(effective.ProbeBytes);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(effective.ProbeTimeoutMilliseconds);
         ApplySettings();
 
         var resolved = ResolveProviders(item, selection, cancellationToken).ToArray();
@@ -145,12 +129,8 @@ public sealed class MediaExtensionManager
                 results.Add(result);
                 if (result.Result.Failed || !IsMetadataProvider(provider)) return null;
 
-                detections?.Add(MediaMimeType.ReadDetected(result.Result.Schema, result.Result.Metadata));
-                return properties =>
-                {
-                    properties.Merge(result.Result.Metadata?.Values);
-                    if (result.Result.GatheredFacts is { } facts) properties.Merge(facts);
-                };
+                detections?.Add(MediaMimeType.ReadDetected(result.Result.Schema, result.Result.Properties));
+                return static _ => { };
             });
     }
 
@@ -160,7 +140,7 @@ public sealed class MediaExtensionManager
             provider.Capability.GetType().FullName!, descriptor.Schema, null, null, true, false, result.Error));
 
     private async Task<(int Priority, MediaProviderResult Result)?> ExecuteAsync(MediaProvider provider,
-        MediaDescriptor descriptor, MediaItem item, Func<CancellationToken, Task<Stream>> openSource,
+        MediaDescriptor descriptor, MediaScanItem item, Func<CancellationToken, Task<Stream>> openSource,
         IProgress<MediaProgress>? progress, CancellationToken cancellationToken, MediaExecutionLimits effective,
         MediaProviderSelection selection, string? sourcePath, bool bestEffort)
     {
@@ -185,8 +165,7 @@ public sealed class MediaExtensionManager
                 provider.PluginId, schemaId, selection);
         }
 
-        var operation = RunAsync(provider, descriptor, item, openSource, progress, timeout.Token, effective, selection,
-            sourcePath);
+        var operation = RunAsync(provider, descriptor, item, openSource, progress, timeout.Token, effective, sourcePath);
 
         try
         {
@@ -237,7 +216,7 @@ public sealed class MediaExtensionManager
     /// order <see cref="ProcessAsync"/> uses. Lets a host decide whether cached results are still current
     /// without executing any plugin.
     /// </summary>
-    public IReadOnlyList<MediaProviderIdentity> ResolveProviders(MediaItem item,
+    public IReadOnlyList<MediaProviderIdentity> ResolveProviders(MediaScanItem item,
         MediaProviderSelection selection = MediaProviderSelection.All)
     {
         ArgumentNullException.ThrowIfNull(item);
@@ -327,7 +306,7 @@ public sealed class MediaExtensionManager
     }
 
     private IEnumerable<(MediaProvider Provider, MediaDescriptor Descriptor)> ResolveProviders(
-        MediaItem item, MediaProviderSelection selection, CancellationToken cancellationToken)
+        MediaScanItem item, MediaProviderSelection selection, CancellationToken cancellationToken)
     {
         var candidates = new List<(MediaProvider Provider, MediaDescriptor Descriptor)>();
         foreach (var provider in providers)
@@ -362,18 +341,10 @@ public sealed class MediaExtensionManager
     private static int EffectivePriority(MediaProvider provider, MediaDescriptor descriptor) =>
         IsMetadataProvider(provider) ? provider.PriorityOverride ?? descriptor.Priority : descriptor.Priority;
 
-    private static MediaDescriptor? ResolveDescriptor(IPluginCapability capability) => capability switch
-    {
-        IMetadataGatherer gatherer => gatherer.FileDescriptor,
-        IMediaMetadataCapability metadata => metadata.Descriptor,
-        ILocalMediaMetadataCapability local => local.Descriptor,
-        IMediaPreviewCapability preview => preview.Descriptor,
-        ILocalMediaPreviewCapability localPreview => localPreview.Descriptor,
-        _ => null
-    };
+    private static MediaDescriptor? ResolveDescriptor(IPluginCapability capability) =>
+        (capability as IMetadataGatherer)?.FileDescriptor;
 
     private static bool IsMetadataProvider(MediaProvider provider) =>
-        provider.Capability is IMediaMetadataCapability or ILocalMediaMetadataCapability ||
         provider.Capability is IMetadataGatherer gatherer && gatherer.Scopes.HasFlag(MetadataGatheringScope.File);
 
     /// <summary>A metadata provider that can replace a generic source type before other collectors run.</summary>
@@ -383,170 +354,53 @@ public sealed class MediaExtensionManager
     private static string ProviderKey(MediaProvider provider) =>
         provider.PluginId + '\n' + provider.Capability.GetType().FullName;
 
-    private static async Task<MetadataGatheringResult?> GatherFileAsync(MediaProvider provider, MediaItem item,
-        IMediaSource? source, string? localPath, IProgress<MediaProgress>? progress, CancellationToken token)
-    {
-        if (provider.Capability is IMetadataGatherer gatherer)
-        {
-            var target = localPath is not null && Path.IsPathFullyQualified(localPath)
-                ? MetadataTarget.FilePath(localPath)
-                : MetadataTarget.Text(item.Extension);
-            var input = new MetadataGatheringInput
-            {
-                File = item,
-                FileSource = source,
-                Progress = progress
-            };
-            return await MetadataGathererInput.GatherAsync(gatherer, target, item.Properties, token, input,
-                ("ContentType", item.ContentType), ("Extension", item.Extension),
-                ("Length", item.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)),
-                ("GroupKey", item.GroupKey)).ConfigureAwait(false);
-        }
-
-        // Adapt published providers while retaining their typed results and progress reporting.
-        var extraction = provider.Capability is ILocalMediaMetadataCapability local
-            ? await local.ExtractAsync(new LocalMediaContext(localPath!, item.Extension, item.ContentType, item.Length)
-            {
-                Properties = item.Properties
-            }, progress, token).ConfigureAwait(false)
-            : await ((IMediaMetadataCapability)provider.Capability)
-                .ExtractAsync(item, source!, progress, token).ConfigureAwait(false);
-        return new MetadataGatheringResult(provider.PluginId, null, true, NoFacts, null) { Extraction = extraction };
-    }
-
-    private static readonly IReadOnlyDictionary<string, string> NoFacts = new Dictionary<string, string>();
-
     private async Task<(int Priority, MediaProviderResult Result)?> RunAsync(MediaProvider provider, MediaDescriptor descriptor,
-        MediaItem item, Func<CancellationToken, Task<Stream>> openSource,
-        IProgress<MediaProgress>? progress, CancellationToken token, MediaExecutionLimits limits,
-        MediaProviderSelection selection, string? sourcePath)
+        MediaScanItem item, Func<CancellationToken, Task<Stream>> openSource, IProgress<MediaProgress>? progress,
+        CancellationToken token, MediaExecutionLimits limits, string? sourcePath)
     {
         await slots.WaitAsync(token);
-        Task? pendingProbe = null;
-        Stream? pendingProbeStream = null;
         try
         {
-            // Task.Run guards synchronous plugin entry points. Check the token in the worker
-            // so a queued request whose cancellation raced with slot acquisition does not start
-            // plugin work. An uncooperative plugin that already started keeps its slot until exit.
-            return await Task.Run(async () =>
+            return await Task.Run<(int Priority, MediaProviderResult Result)?>(async () =>
             {
                 token.ThrowIfCancellationRequested();
                 ValidateSchema(descriptor.Schema);
-                MediaExtractionResult? extraction = null;
-                MediaPreviewResult? artifacts = null;
-                IReadOnlyDictionary<string, string>? gatheredFacts = null;
-                if (provider.Capability is ILocalMediaMetadataCapability or ILocalMediaPreviewCapability)
+                var localPath = sourcePath is not null && Path.IsPathFullyQualified(sourcePath) ? sourcePath : null;
+                var fileName = item.FileName ?? (localPath is null ? "source" + item.Extension : Path.GetFileName(localPath));
+                var target = localPath is null ? MetadataTarget.Text(fileName) : MetadataTarget.FilePath(localPath);
+                using var input = new FileMetadataGatheringInput(openSource, limits.SourceBytes, token)
                 {
-                    // Path-addressed metadata and artwork are unavailable to a provider without a validated
-                    // local source; reporting a failure would wrongly downgrade cached values.
-                    if (string.IsNullOrWhiteSpace(sourcePath)) return null;
-                    var context = new LocalMediaContext(sourcePath, item.Extension, item.ContentType, item.Length)
-                    {
-                        Properties = item.Properties
-                    };
-                    if (provider.Capability is ILocalMediaFormatProbe localProbe &&
-                        !await ProbeAsync(probeToken => localProbe.CanHandleAsync(context, probeToken),
-                            limits, token, pending => pendingProbe = pending))
-                    {
-                        return null;
-                    }
-                    if (IsMetadataProvider(provider))
-                    {
-                        var raw = await GatherFileAsync(provider, item, null, context.Path, progress, token);
-                        extraction = ValidateExtraction(descriptor, raw!.Extraction!, limits);
-                    }
-                    if (provider.Capability is ILocalMediaPreviewCapability localPreview && RunsPreview(selection, descriptor))
-                    {
-                        var raw = await localPreview.GeneratePreviewAsync(context, progress, token);
-                        artifacts = ValidateArtifacts(raw, limits);
-                    }
-                }
-                else
-                {
-                    Stream? stream = null;
-                    async Task<Stream> GetStreamAsync(CancellationToken cancellationToken) =>
-                        stream ??= await openSource(cancellationToken);
-                    if (provider.Capability is not IMetadataGatherer || provider.Capability is IMediaFormatProbe)
-                        await GetStreamAsync(token);
+                    FileName = fileName,
+                    GroupKey = item.GroupKey,
+                    Progress = progress
+                };
+                var gatherer = (IMetadataGatherer)provider.Capability;
+                var published = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var result = await MetadataGathererInput.GatherAsync(gatherer, target, item.Properties, token, input, published,
+                    ("ContentType", item.ContentType), ("Length", item.Length)).ConfigureAwait(false);
 
-                    var skipped = false;
-                    try
-                    {
-                        var prefix = ReadOnlyMemory<byte>.Empty;
-                        if (provider.Capability is IMediaFormatProbe probe)
-                        {
-                            var probeSource = new ProbeSource(stream!, item.Length, limits.ProbeBytes, token);
-                            if (!await ProbeAsync(probeToken => probe.CanHandleAsync(item, probeSource, probeToken),
-                                limits, token, pending =>
-                                {
-                                    pendingProbe = pending;
-                                    pendingProbeStream = stream;
-                                }))
-                            {
-                                return null;
-                            }
-                            prefix = probeSource.RecordedPrefix;
-                        }
+                if (result is null) return null;
+                if (!result.Succeeded) return FailedResult(provider, descriptor, result);
 
-                        var source = new BoundedSource(GetStreamAsync, item.Length, limits.SourceBytes, token, prefix);
-                        if (IsMetadataProvider(provider))
-                        {
-                            var raw = await GatherFileAsync(provider, item, source, sourcePath, progress, token);
-                            skipped = raw is null;
-                            if (raw is not null)
-                            {
-                                if (!raw.Succeeded)
-                                    return FailedResult(provider, descriptor, raw);
-                                gatheredFacts = raw.Facts;
-                                if (raw.Extraction is not null || provider.Capability is IMediaMetadataCapability)
-                                    extraction = ValidateExtraction(descriptor, raw.Extraction!, limits);
-                            }
-                        }
-                        if (provider.Capability is IMediaPreviewCapability previewCapability && RunsPreview(selection, descriptor))
-                        {
-                            var raw = await previewCapability.GeneratePreviewAsync(item, source, progress, token);
-                            artifacts = ValidateArtifacts(raw, limits);
-                        }
-                        else if (skipped)
-                        {
-                            return null;
-                        }
-                    }
-                    finally
-                    {
-                        if (stream is not null && pendingProbeStream is null) await stream.DisposeAsync();
-                    }
-                }
-                return ((int Priority, MediaProviderResult Result)?)(EffectivePriority(provider, descriptor),
-                    new MediaProviderResult(provider.PluginId, provider.PluginVersion,
-                        provider.Capability.GetType().FullName!,
-                        descriptor.Schema with { Fields = descriptor.Schema.Fields.ToArray() }, extraction, artifacts, false, false)
-                    {
-                        GatheredFacts = gatheredFacts
-                    });
+                var properties = ValidateProperties(descriptor.Schema, item.Properties, published, limits, out var preview);
+                return (EffectivePriority(provider, descriptor),
+                    new MediaProviderResult(provider.PluginId, provider.PluginVersion, provider.Capability.GetType().FullName!,
+                        descriptor.Schema with { Fields = descriptor.Schema.Fields.ToArray() }, properties, preview, false, false));
             });
         }
         finally
         {
-            if (pendingProbe is null)
-            {
-                slots.Release();
-            }
-            else
-            {
-                Observe(ReleaseAfterProbeAsync(pendingProbe, pendingProbeStream));
-            }
+            slots.Release();
         }
     }
 
-    private static bool Matches(MediaDescriptor descriptor, MediaItem item) =>
+    private static bool Matches(MediaDescriptor descriptor, MediaScanItem item) =>
         descriptor.Extensions.Contains("*", StringComparer.Ordinal) ||
         descriptor.ContentTypes.Contains("*", StringComparer.Ordinal) ||
         descriptor.Extensions.Contains(item.Extension, StringComparer.OrdinalIgnoreCase) ||
         (item.ContentType is not null && descriptor.ContentTypes.Contains(item.ContentType, StringComparer.OrdinalIgnoreCase));
 
-    private static bool IsSelected(MediaProvider provider, MediaDescriptor descriptor, MediaItem item,
+    private static bool IsSelected(MediaProvider provider, MediaDescriptor descriptor, MediaScanItem item,
         MediaProviderSelection selection)
     {
         if (!Matches(descriptor, item))
@@ -563,81 +417,50 @@ public sealed class MediaExtensionManager
 
         return selection switch
         {
-            MediaProviderSelection.Standard => !descriptor.IsOptIn,
-            MediaProviderSelection.OptInOnly => descriptor.IsOptIn,
-            MediaProviderSelection.StandardMetadata => !descriptor.IsOptIn &&
-                (IsMetadataProvider(provider) ||
-                 ((provider.Capability is IMediaPreviewCapability or ILocalMediaPreviewCapability) &&
-                  descriptor.IndexTimePreview)),
-            MediaProviderSelection.OptInMetadata => IsMetadataProvider(provider) && descriptor.IsOptIn,
+            MediaProviderSelection.Standard or MediaProviderSelection.StandardMetadata => !descriptor.IsOptIn,
+            MediaProviderSelection.OptInOnly or MediaProviderSelection.OptInMetadata => descriptor.IsOptIn,
             _ => true
         };
     }
 
-    /// <summary>
-    /// Whether this pass may generate the provider's preview. A metadata-only pass never runs previews it
-    /// was not explicitly made responsible for; indexing runs only providers that opted into indexing.
-    /// </summary>
-    private static bool RunsPreview(MediaProviderSelection selection, MediaDescriptor descriptor) => selection switch
-    {
-        MediaProviderSelection.OptInMetadata => false,
-        MediaProviderSelection.StandardMetadata => descriptor is { IsOptIn: false, IndexTimePreview: true },
-        _ => true
-    };
-
     private static void ValidateSchema(MediaMetadataSchema schema)
     {
         if (string.IsNullOrWhiteSpace(schema.Id) || schema.Version < 1 ||
-            schema.Fields.Any(f => string.IsNullOrWhiteSpace(f.Key) || !Enum.IsDefined(f.Type)) ||
+            schema.Fields.Any(f => string.IsNullOrWhiteSpace(f.Key)) ||
             schema.Fields.Select(f => f.Key).Distinct(StringComparer.Ordinal).Count() != schema.Fields.Count)
             throw new MediaLimitExceededException("metadata schema");
     }
 
-    private static MediaExtractionResult ValidateExtraction(MediaDescriptor descriptor, MediaExtractionResult raw,
-        MediaExecutionLimits limits)
+    private static IReadOnlyDictionary<string, object> ValidateProperties(MediaMetadataSchema schema,
+        IDictionary<string, object> gathered, ISet<string> published, MediaExecutionLimits limits, out MediaPreviewArtifact? preview)
     {
-        var extraction = new MediaExtractionResult(raw.Values.ToArray());
-        if (extraction.Values.Sum(v => (long)Encoding.UTF8.GetByteCount(v.Text ?? string.Empty) + Encoding.UTF8.GetByteCount(v.Key) + 32) > limits.ArtifactBytes)
-            throw new MediaLimitExceededException("metadata bytes");
-        if (extraction.Values.Select(v => v.Key).Distinct(StringComparer.Ordinal).Count() != extraction.Values.Count)
-            throw new MediaLimitExceededException("duplicate metadata key");
-        foreach (var value in extraction.Values)
-        {
-            var field = descriptor.Schema.Fields.SingleOrDefault(f => f.Key == value.Key);
-            if (field is null || field.Type != value.Type || !ValidValue(value))
-                throw new MediaLimitExceededException("metadata schema");
-        }
-
-        return extraction;
-    }
-
-    /// <summary>Copies preview artifacts so a provider cannot mutate them after returning, within the output bound.</summary>
-    private static MediaPreviewResult ValidateArtifacts(MediaPreviewResult raw, MediaExecutionLimits limits)
-    {
+        var properties = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
         long bytes = 0;
-        var copies = new List<MediaPreviewArtifact>();
-        foreach (var artifact in raw.Artifacts)
+        preview = null;
+        foreach (var field in schema.Fields)
         {
-            bytes = checked(bytes + artifact.Data.Length);
-            if (bytes > limits.ArtifactBytes || string.IsNullOrWhiteSpace(artifact.ContentType))
+            if (!published.Contains(field.Key) || !gathered.TryGetValue(field.Key, out var value)) continue;
+
+            bytes += Encoding.UTF8.GetByteCount(field.Key) + (value switch
+            {
+                string text => (long)Encoding.UTF8.GetByteCount(text),
+                long or bool or DateTimeOffset => 32,
+                double number when double.IsFinite(number) => 32,
+                MediaPreviewArtifact image when !string.IsNullOrWhiteSpace(image.ContentType) => image.Data.Length,
+                _ => throw new MediaLimitExceededException("metadata schema")
+            });
+            if (bytes > limits.ArtifactBytes)
                 throw new MediaLimitExceededException("artifact bytes");
-            copies.Add(new MediaPreviewArtifact(artifact.ContentType, artifact.Data.ToArray()));
+
+            if (value is MediaPreviewArtifact imageValue)
+            {
+                value = new MediaPreviewArtifact(imageValue.ContentType, imageValue.Data.ToArray());
+                if (field.Key == MetadataPropertyNames.Preview) preview = (MediaPreviewArtifact)value;
+            }
+            properties.Add(field.Key, value);
         }
-
-        return new MediaPreviewResult(copies.ToArray());
+        return properties;
     }
-
-    private static bool ValidValue(MediaMetadataValue value) =>
-        (value.Text is null ? 0 : 1) + (value.Integer.HasValue ? 1 : 0) + (value.Number.HasValue ? 1 : 0) +
-        (value.Boolean.HasValue ? 1 : 0) + (value.Timestamp.HasValue ? 1 : 0) == 1 && value.Type switch
-        {
-            MediaMetadataType.Text => value.Text is not null,
-            MediaMetadataType.Integer => value.Integer.HasValue,
-            MediaMetadataType.Number => value.Number.HasValue && double.IsFinite(value.Number.Value),
-            MediaMetadataType.Boolean => value.Boolean.HasValue,
-            MediaMetadataType.Timestamp => value.Timestamp.HasValue,
-            _ => false
-        };
 
     private static MediaProviderResult Failure(MediaProvider provider, bool timedOut, string? reason) =>
         new(provider.PluginId, provider.PluginVersion, provider.Capability.GetType().FullName!, null, null, null,
@@ -661,148 +484,4 @@ public sealed class MediaExtensionManager
 
     private static void Observe(Task task) => _ = task.ContinueWith(t => _ = t.Exception,
         CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
-
-    /// <summary>
-    /// A rejected, faulted or timed-out probe does not select the provider. A probe that may
-    /// outlive the wait transfers the worker slot and its optional stream to deferred cleanup.
-    /// </summary>
-    private static async Task<bool> ProbeAsync(Func<CancellationToken, ValueTask<bool>> probe,
-        MediaExecutionLimits limits, CancellationToken token, Action<Task> deferCleanup)
-    {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(limits.ProbeTimeoutMilliseconds);
-        Task<bool>? operation = null;
-        try
-        {
-            operation = probe(timeout.Token).AsTask();
-            return await operation.WaitAsync(timeout.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
-        {
-            if (operation is not null)
-            {
-                deferCleanup(operation);
-            }
-            token.ThrowIfCancellationRequested();
-            return false;
-        }
-        catch (Exception)
-        {
-            return false;
-        }
-    }
-
-    private async Task ReleaseAfterProbeAsync(Task probe, Stream? stream)
-    {
-        try
-        {
-            await probe.ConfigureAwait(false);
-        }
-        catch (Exception)
-        {
-            // Probe faults are treated as format rejection, even after the caller has returned.
-        }
-        finally
-        {
-            try
-            {
-                if (stream is not null) await stream.DisposeAsync().ConfigureAwait(false);
-            }
-            finally
-            {
-                slots.Release();
-            }
-        }
-    }
-
-    private sealed class BoundedSource(Func<CancellationToken, Task<Stream>> getStream, long length, long budget, CancellationToken operationToken,
-        ReadOnlyMemory<byte> prefix = default) : IMediaSource
-    {
-        private readonly SemaphoreSlim reader = new(1);
-        private long remaining = budget;
-        private long streamPosition = prefix.Length;
-        public long Length => length;
-        public long RemainingReadBytes => Interlocked.Read(ref remaining);
-
-        public async ValueTask<ReadOnlyMemory<byte>> ReadAsync(long offset, int count, CancellationToken cancellationToken)
-        {
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, operationToken);
-            cancellationToken = linked.Token;
-            await reader.WaitAsync(cancellationToken);
-            try
-            {
-                if (offset < 0 || count < 0 || offset > Length || count > Length - offset || count > remaining)
-                    throw new MediaLimitExceededException("source bytes");
-                remaining -= count;
-                var bytes = new byte[count];
-                // Bytes the probe already consumed are replayed from memory, so extraction starts at
-                // offset 0 with its full budget even for a non-seekable source.
-                var replayed = (int)Math.Min(count, Math.Max(0, prefix.Length - offset));
-                if (replayed > 0) prefix.Span.Slice((int)offset, replayed).CopyTo(bytes);
-                if (replayed < count)
-                {
-                    var stream = await getStream(cancellationToken);
-                    var tail = offset + replayed;
-                    if (stream.CanSeek) stream.Position = tail;
-                    else if (tail != streamPosition) throw new MediaLimitExceededException("source seek");
-                    await stream.ReadExactlyAsync(bytes.AsMemory(replayed), cancellationToken);
-                    streamPosition = tail + count - replayed;
-                }
-                return bytes;
-            }
-            finally { reader.Release(); }
-        }
-    }
-
-    /// <summary>
-    /// Probe source with its own byte budget that records the contiguous header it served, so extraction can
-    /// replay those bytes from offset 0 without reopening the source.
-    /// </summary>
-    private sealed class ProbeSource(Stream stream, long length, int budget, CancellationToken operationToken)
-        : IMediaSource
-    {
-        private readonly SemaphoreSlim reader = new(1);
-        private byte[] prefix = [];
-        private long recorded;
-        private long streamPosition;
-        private long remaining = budget;
-        public long Length => length;
-        public ReadOnlyMemory<byte> RecordedPrefix => prefix.AsMemory(0, (int)recorded);
-
-        public async ValueTask<ReadOnlyMemory<byte>> ReadAsync(long offset, int count, CancellationToken cancellationToken)
-        {
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, operationToken);
-            cancellationToken = linked.Token;
-            await reader.WaitAsync(cancellationToken);
-            try
-            {
-                if (offset < 0 || count < 0 || offset > Length || count > Length - offset || count > remaining)
-                    throw new MediaLimitExceededException("source bytes");
-                remaining -= count;
-                var bytes = new byte[count];
-                var replayed = (int)Math.Min(count, Math.Max(0, recorded - offset));
-                if (replayed > 0) prefix.AsSpan((int)offset, replayed).CopyTo(bytes);
-                if (replayed < count)
-                {
-                    var tail = offset + replayed;
-                    if (stream.CanSeek) stream.Position = tail;
-                    else if (tail != streamPosition) throw new MediaLimitExceededException("source seek");
-                    await stream.ReadExactlyAsync(bytes.AsMemory(replayed), cancellationToken);
-                    streamPosition = tail + count - replayed;
-                    // Only the contiguous prefix is kept; a gap cannot be replayed to extraction.
-                    if (tail == recorded) Record(bytes.AsSpan(replayed));
-                }
-                return bytes;
-            }
-            finally { reader.Release(); }
-        }
-
-        private void Record(ReadOnlySpan<byte> data)
-        {
-            var required = (int)recorded + data.Length;
-            if (prefix.Length < required) Array.Resize(ref prefix, required);
-            data.CopyTo(prefix.AsSpan((int)recorded));
-            recorded += data.Length;
-        }
-    }
 }

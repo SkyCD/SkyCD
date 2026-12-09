@@ -24,13 +24,13 @@ public sealed record IndexedWorkItem(string Name, long SizeBytes, DateTimeOffset
 public sealed class IndexWorkItemSequence
 {
     private readonly MediaExtensionManager media;
-    private readonly IPluginCapability[] providers;
+    private readonly IMetadataGatherer[] providers;
 
     public IndexWorkItemSequence(MediaExtensionManager media, IEnumerable<IPluginCapability> providers)
     {
         this.media = media ?? throw new ArgumentNullException(nameof(media));
-        this.providers = (providers ?? []).Where(static provider => provider is IIndexWorkItemProvider ||
-                provider is IMetadataGatherer gatherer && gatherer.Scopes.HasFlag(MetadataGatheringScope.Index))
+        this.providers = (providers ?? []).OfType<IMetadataGatherer>()
+            .Where(static gatherer => gatherer.Scopes.HasFlag(MetadataGatheringScope.Index))
             .OrderByDescending(provider => MetadataPluginPriority.Read(provider) ?? 0)
             .ThenBy(provider => provider.GetType().FullName, StringComparer.Ordinal)
             .ToArray();
@@ -61,7 +61,10 @@ public sealed class IndexWorkItemSequence
                 foreach (var item in set.Items)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    var mediaItem = new MediaItem(Path.GetExtension(item.Name), ConfigFileContentType.Detect(item.Name), item.SizeBytes);
+                    var mediaItem = new MediaScanItem(Path.GetExtension(item.Name), ConfigFileContentType.Detect(item.Name), item.SizeBytes)
+                    {
+                        FileName = item.Name
+                    };
                     var results = media.ResolveProviders(mediaItem, MediaProviderSelection.StandardMetadata).Count == 0
                         ? []
                         : await media.ProcessAsync(mediaItem, item.OpenSource, cancellationToken: cancellationToken,
@@ -74,37 +77,32 @@ public sealed class IndexWorkItemSequence
         return indexed;
     }
 
-    private static async Task<IndexWorkItemSet?> GetWorkItemsAsync(IPluginCapability provider,
+    private static async Task<IndexWorkItemSet?> GetWorkItemsAsync(IMetadataGatherer provider,
         IndexWorkItemRequest request, CancellationToken cancellationToken)
     {
         try
         {
-            if (provider is IMetadataGatherer gatherer && gatherer.Scopes.HasFlag(MetadataGatheringScope.Index))
+            var target = request.SourcePath is { } path && Path.IsPathFullyQualified(path)
+                ? MetadataTarget.FilePath(path)
+                : MetadataTarget.Text(request.FileName);
+            var queue = new WorkItemQueue();
+            try
             {
-                var target = request.SourcePath is { } path && Path.IsPathFullyQualified(path)
-                    ? MetadataTarget.FilePath(path)
-                    : MetadataTarget.Text(request.FileName);
-                var queue = new WorkItemQueue();
-                try
-                {
-                    var input = new MetadataGatheringInput { IndexSource = request, IndexQueue = queue };
-                    var result = await MetadataGathererInput.GatherAsync(gatherer, target,
-                        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase), cancellationToken, input)
-                        .ConfigureAwait(false);
-                    if (result is { Succeeded: true })
-                        return queue.CreateSet();
-                }
-                catch
-                {
-                    await queue.DisposeAsync().ConfigureAwait(false);
-                    throw;
-                }
-
+                using var input = new MetadataGatheringInput { IndexSource = request, IndexQueue = queue };
+                var result = await MetadataGathererInput.GatherAsync(provider, target,
+                    new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase), cancellationToken, input)
+                    .ConfigureAwait(false);
+                if (result is { Succeeded: true })
+                    return queue.CreateSet();
+            }
+            catch
+            {
                 await queue.DisposeAsync().ConfigureAwait(false);
-                return null;
+                throw;
             }
 
-            return await ((IIndexWorkItemProvider)provider).GetWorkItemsAsync(request, cancellationToken).ConfigureAwait(false);
+            await queue.DisposeAsync().ConfigureAwait(false);
+            return null;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

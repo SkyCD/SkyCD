@@ -260,8 +260,6 @@ public sealed class PluginServiceRegistrator
                 {
                     IMetadataGatherer gatherer when gatherer.Scopes.HasFlag(MetadataGatheringScope.Target) =>
                         new MediaTargetProvider(plugin.Id, plugin.Version.ToString(), gatherer),
-                    IMediaTargetMetadataCapability target =>
-                        new MediaTargetProvider(plugin.Id, plugin.Version.ToString(), target),
                     _ => null
                 }).OfType<MediaTargetProvider>()),
                 resolver.Resolve<PluginConfigurationStore>().GetSettings, ProcessMetadataQueue),

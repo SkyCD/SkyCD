@@ -44,11 +44,11 @@ public sealed class PluginManagerLoadingTests : IDisposable
         Assert.Single(pluginManager.GetCapabilities<IOwnershipProvider>());
         Assert.Single(pluginManager.GetCapabilities<IAccountConnector>());
         Assert.NotEmpty(pluginManager.GetCapabilities<IFileFormatPluginCapability>());
-        var metadataCapabilities = pluginManager.GetCapabilities<IMediaMetadataCapability>();
+        var metadataCapabilities = pluginManager.GetCapabilities<IMetadataGatherer>();
         Assert.Contains(metadataCapabilities, capability => capability is FakeMediaCapability);
         Assert.Contains(metadataCapabilities, capability => capability is ProbeAcceptingMetadataCapability);
         Assert.Contains(metadataCapabilities, capability => capability is ProbeRejectingMetadataCapability);
-        Assert.Single(pluginManager.GetCapabilities<IMediaPreviewCapability>());
+        Assert.Single(metadataCapabilities.OfType<FakePreviewCapability>());
         Assert.DoesNotContain(assembliesLogger.Entries, entry => entry.LogLevel >= LogLevel.Error);
 
         pluginManager.SavePluginEnabledStates([("tests.runtime.assembly-plugin", false)]);
@@ -57,13 +57,11 @@ public sealed class PluginManagerLoadingTests : IDisposable
         Assert.Empty(pluginManager.GetCapabilities<IOwnershipProvider>());
         Assert.Empty(pluginManager.GetCapabilities<IAccountConnector>());
         Assert.Empty(pluginManager.GetCapabilities<IFileFormatPluginCapability>());
-        Assert.Empty(pluginManager.GetCapabilities<IMediaMetadataCapability>());
-        Assert.Empty(pluginManager.GetCapabilities<IMediaPreviewCapability>());
+        Assert.Empty(pluginManager.GetCapabilities<IMetadataGatherer>());
 
         pluginManager.SavePluginEnabledStates([("tests.runtime.assembly-plugin", true)]);
         pluginManager.Discover(_root, new Version(4, 0, 0));
-        Assert.Empty(pluginManager.GetCapabilities<IMediaMetadataCapability>());
-        Assert.Empty(pluginManager.GetCapabilities<IMediaPreviewCapability>());
+        Assert.Empty(pluginManager.GetCapabilities<IMetadataGatherer>());
     }
 
     [Fact]
