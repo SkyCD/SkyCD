@@ -153,24 +153,17 @@ public sealed class AppPluginStorageApiTests
 
         Assert.Same(appStorage, capability.Application);
         Assert.Same(catalogStorage, capability.Catalog);
-        Assert.Same(appStorage, capability.LegacyApplication);
-        Assert.Same(catalogStorage, capability.LegacyCatalog);
 
         var headlessFactory = new DiscoveredPluginFactory(resolveDataStorage: _ => appStorage);
         Assert.Empty(headlessFactory.BuildFromAssembly(assembly).Capabilities.OfType<ScopedStorageCapability>());
     }
 
     private sealed class ScopedStorageCapability(IPluginDocumentService application,
-        [CatalogStorage] IPluginDocumentService catalog, IPluginDataStorage legacyApplication,
-        [CatalogStorage] IPluginDataStorage legacyCatalog) : IPluginCapability
+        [CatalogStorage] IPluginDocumentService catalog) : IPluginCapability
     {
         public IPluginDocumentService Application { get; } = application;
 
         public IPluginDocumentService Catalog { get; } = catalog;
-
-        public IPluginDataStorage LegacyApplication { get; } = legacyApplication;
-
-        public IPluginDataStorage LegacyCatalog { get; } = legacyCatalog;
     }
 
     [Fact]

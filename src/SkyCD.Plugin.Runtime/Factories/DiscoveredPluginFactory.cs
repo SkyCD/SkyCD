@@ -41,8 +41,7 @@ public sealed class DiscoveredPluginFactory
         new(typeof(IHttpClient), (factory, _) => () => factory.httpClient.Value),
         new(typeof(INetworkAvailability), (factory, _) => () => factory.networkAvailability),
         new(typeof(IOAuthService), (factory, id) => BindPluginService(factory.resolveOAuthService, id.Id)),
-        new(typeof(IPluginDocumentService), (factory, id) => BindPluginService(factory.resolveDataStorage, id.Id),
-            typeof(IPluginDataStorage)),
+        new(typeof(IPluginDocumentService), (factory, id) => BindPluginService(factory.resolveDataStorage, id.Id)),
         new(typeof(ITranslationProvider), (factory, plugin) =>
             BindPluginService(factory.ResolveTranslations,
                 TranslationNamespace.FromAssemblyName(plugin.AssemblyName, plugin.Id))),
@@ -51,9 +50,9 @@ public sealed class DiscoveredPluginFactory
     ];
 
     internal static bool SupportsMetadataConstructor(Type capabilityType) =>
-        GetCapabilityConstructor(capabilityType, parameter => ConstructorServices.Any(service => service.Contracts.Any(contract =>
-            contract.FullName == parameter.ParameterType.FullName &&
-            contract.Assembly.GetName().Name == parameter.ParameterType.Assembly.GetName().Name))) is not null;
+        GetCapabilityConstructor(capabilityType, parameter => ConstructorServices.Any(service =>
+            service.Contract.FullName == parameter.ParameterType.FullName &&
+            service.Contract.Assembly.GetName().Name == parameter.ParameterType.Assembly.GetName().Name)) is not null;
 
     private static ConstructorInfo? GetCapabilityConstructor(Type capabilityType, Func<ParameterInfo, bool> supportsService)
     {
@@ -74,12 +73,7 @@ public sealed class DiscoveredPluginFactory
     private sealed record PluginIdentity(string Id, string? AssemblyName);
 
     private sealed record ConstructorService(Type Contract,
-        Func<DiscoveredPluginFactory, PluginIdentity, Func<object>?> Bind, Type? CompatibilityContract = null)
-    {
-        public Type[] Contracts { get; } = CompatibilityContract is null
-            ? [Contract]
-            : [Contract, CompatibilityContract];
-    }
+        Func<DiscoveredPluginFactory, PluginIdentity, Func<object>?> Bind);
 
     private static Func<object>? BindPluginService<TService>(Func<string, TService>? resolve, string pluginId)
         where TService : class
@@ -268,10 +262,7 @@ public sealed class DiscoveredPluginFactory
         {
             if (service.Bind(this, identity) is { } resolve)
             {
-                foreach (var contract in service.Contracts)
-                {
-                    services.Add(contract, resolve);
-                }
+                services.Add(service.Contract, resolve);
             }
         }
         var catalogStorage = BindPluginService(resolveCatalogStorage, identity.Id);
@@ -299,9 +290,8 @@ public sealed class DiscoveredPluginFactory
 
         Func<object>? Resolve(ParameterInfo parameter)
         {
-            if (parameter.IsDefined(typeof(CatalogStorageAttribute)) &&
-                (parameter.ParameterType == typeof(IPluginDocumentService) ||
-                 parameter.ParameterType == typeof(IPluginDataStorage)))
+            if (parameter.ParameterType == typeof(IPluginDocumentService) &&
+                parameter.IsDefined(typeof(CatalogStorageAttribute)))
             {
                 return catalogStorage;
             }
