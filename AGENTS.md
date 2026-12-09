@@ -64,6 +64,23 @@ Every first-party plugin project and its output assembly follow
   `tools/scripts/ci/check-naming.ps1` to verify folder, project and assembly names.
 - Keep existing `PluginId` values stable when renaming; id state is persisted.
 
+## Host Workflow References
+Plugin repositories reference shared host workflows and the host checkout by branch, never by
+commit SHA (issue #2743); rationale and the gate are in
+[docs/plugins/shared-release-workflow.md](docs/plugins/shared-release-workflow.md).
+- Use `uses: SkyCD/SkyCD/.github/workflows/<name>.yml@main`, `repository: SkyCD/SkyCD` with
+  `ref: main`, and `skycd-ref: main`. Keep third-party actions pinned by SHA.
+- A SHA reference freezes the reusable body at that host revision, so a host CI fix reaches no
+  caller until its pin is bumped; published-package reproducibility comes from the tag commit on
+  `main`, the matching `v<PackageVersion>` tag and committed `packages.lock.json` files.
+- Regenerate `packages.lock.json` against `main` when moving a repository off a pinned host
+  revision, because locked restores compute host `Project` entries from that checkout, and set
+  `SkyCdSdkVersion` to the host's own pin; a lower value fails with `NU1605`.
+- Mirror host `main`'s `NuGet.Config` `<packageSources>` and `<packageSourceMapping>` into the
+  caller, one source per package id; an unmapped id fails with `NU1101`.
+- Run `tools/scripts/ci/check-workflow-pins.ps1` to verify; the shared release job runs it for the
+  caller on `pull_request` and `merge_group`.
+
 ## UI Design Tokens
 Spacing, typography and control metrics come from
 [docs/implementation/issue-898-design-tokens.md](docs/implementation/issue-898-design-tokens.md).
