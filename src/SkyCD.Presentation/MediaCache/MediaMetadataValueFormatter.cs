@@ -11,7 +11,7 @@ namespace SkyCD.Presentation.MediaCache;
 
 /// <summary>
 /// Renders a stored typed value and its schema field name for display. Formatting is driven only by the
-/// declared <see cref="MediaMetadataType"/> and unit, so the browser shows whatever a plugin captured
+/// declared <see cref="CachedMetadataType"/> and unit, so the browser shows whatever a plugin captured
 /// without knowing anything about the media format that produced it.
 /// </summary>
 public static class MediaMetadataValueFormatter
@@ -149,7 +149,7 @@ public static class MediaMetadataValueFormatter
     /// <summary>Formats one value with its unit, using the supplied localizer for boolean and empty states.</summary>
     public static string Format(
         object? value,
-        MediaMetadataType? type,
+        CachedMetadataType? type,
         string? unit,
         IStringLocalizer? localizer = null)
     {
@@ -161,10 +161,10 @@ public static class MediaMetadataValueFormatter
         var culture = LocalizationService.Current.CurrentCulture;
         var text = type switch
         {
-            MediaMetadataType.Boolean => FormatBoolean(value, localizer),
-            MediaMetadataType.Timestamp => FormatTimestamp(value, culture),
-            MediaMetadataType.Integer => FormatInteger(value, culture),
-            MediaMetadataType.Number => FormatNumber(value, culture),
+            CachedMetadataType.Boolean => FormatBoolean(value, localizer),
+            CachedMetadataType.Timestamp => FormatTimestamp(value, culture),
+            CachedMetadataType.Integer => FormatInteger(value, culture),
+            CachedMetadataType.Number => FormatNumber(value, culture),
             _ => value.ToString() ?? string.Empty
         };
 

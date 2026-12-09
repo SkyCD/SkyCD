@@ -139,12 +139,12 @@ public sealed class MissingDataProviderTests
                 ? [] : candidates);
         }
 
-        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, string> properties,
+        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
             CancellationToken cancellationToken)
         {
-            FetchedId = properties[property];
-            return Task.FromResult(MetadataGatheringResult.Success(SourceId, null,
-                new Dictionary<string, string> { ["Title"] = "Cowboy Bebop" }));
+            FetchedId = Assert.IsType<string>(properties[property]);
+            properties["Title"] = "Cowboy Bebop";
+            return Task.FromResult(MetadataGatheringResult.Success(SourceId));
         }
     }
 }

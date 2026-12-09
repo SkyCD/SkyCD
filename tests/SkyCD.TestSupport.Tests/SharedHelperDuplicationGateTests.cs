@@ -12,7 +12,7 @@ namespace SkyCD.TestSupport.Tests;
 public sealed class SharedHelperDuplicationGateTests
 {
     [Theory]
-    [InlineData("ByteArrayMediaSource.cs")]
+    [InlineData("ByteArrayMetadataStream.cs")]
     [InlineData("TestWorkspace.cs")]
     [InlineData("TestHelpers.cs")]
     public void HelperFile_IsNotDuplicatedInSkyCD(string fileName)
@@ -29,10 +29,10 @@ public sealed class SharedHelperDuplicationGateTests
         Assert.Empty(copies);
     }
 
-    private const string DeclarationMarker = "class " + nameof(ByteArrayMediaSource);
+    private const string DeclarationMarker = "class " + nameof(ByteArrayMetadataStream);
 
     [Fact]
-    public void ByteArrayMediaSource_IsDeclaredOnlyInTheTestingPackage()
+    public void ByteArrayMetadataStream_IsDeclaredOnlyInTheTestingPackage()
     {
         var repositoryRoot = FindRepositoryRoot();
 
@@ -45,7 +45,20 @@ public sealed class SharedHelperDuplicationGateTests
             .ToArray();
 
         Assert.Empty(declaringFiles);
-        Assert.Equal("SkyCD.Testing", typeof(ByteArrayMediaSource).Assembly.GetName().Name);
+        Assert.Equal("SkyCD.Testing", typeof(ByteArrayMetadataStream).Assembly.GetName().Name);
+    }
+
+    [Fact]
+    public void MetadataStreamChargesRereadsAndRejectsAnExhaustedBudget()
+    {
+        using var stream = new ByteArrayMetadataStream([11, 22, 33], budget: 2);
+        Assert.Equal(11, stream.ReadByte());
+
+        stream.Seek(0, SeekOrigin.Begin);
+        Assert.Equal(11, stream.ReadByte());
+        Assert.Equal(2, stream.ChargedBytes);
+        Assert.Equal(2, stream.ReadCount);
+        Assert.Throws<InvalidOperationException>(() => stream.ReadByte());
     }
 
     private static bool IsBuildOutput(string path) =>

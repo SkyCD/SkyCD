@@ -243,7 +243,7 @@ public sealed class MediaMetadataService
                         continue;
                     }
 
-                    if (result.Metadata is null)
+                    if (result.Properties is null)
                     {
                         continue;
                     }
@@ -265,11 +265,18 @@ public sealed class MediaMetadataService
                         CapturedAtUtc = now,
                         LastUsedAtUtc = now,
                         SourceLength = item.SizeBytes,
-                        Metadata = result.Metadata.Values.Select(MediaMetadataValueRecord.From).ToList(),
+                        Metadata = MediaMetadataValueRecord.FromProperties(result.Properties),
                         SchemaFields = (schema?.Fields ?? []).Select(MediaMetadataFieldRecord.From).ToList()
                     };
+                    var artifacts = MediaExtractionScheduler.ReadArtifacts(result, record, store.Policy.MaxArtifactBytesPerRecord);
+                    if (artifacts is null)
+                    {
+                        failures.Add($"Archive '{entry.Name}', member '{item.Name}': preview exceeded the artifact limit.");
+                        continue;
+                    }
+
                     record.MetadataBytes = record.CalculateMetadataBytes();
-                    store.Stage(effectiveBatch, new MediaCachePayload(record));
+                    store.Stage(effectiveBatch, new MediaCachePayload(record, artifacts));
                     stored = true;
                 }
             }
@@ -373,14 +380,13 @@ public sealed class MediaMetadataService
     private static string? ReadDetectedMimeType(MediaCacheRecord record)
     {
         if (!record.SchemaFields.Any(field =>
-                field.Type == MediaMetadataType.Text &&
                 string.Equals(field.Key, MediaMimeType.SchemaFieldKey, StringComparison.OrdinalIgnoreCase)))
         {
             return null;
         }
 
         return record.Metadata
-            .Where(value => value.Type == MediaMetadataType.Text &&
+            .Where(value => value.Type == CachedMetadataType.Text &&
                             string.Equals(value.Key, MediaMimeType.SchemaFieldKey, StringComparison.OrdinalIgnoreCase))
             .Select(value => value.Text)
             .FirstOrDefault(text => !string.IsNullOrWhiteSpace(text));

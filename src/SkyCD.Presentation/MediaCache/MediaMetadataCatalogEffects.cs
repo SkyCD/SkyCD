@@ -33,7 +33,7 @@ public static class MediaMetadataCatalogEffects
 
         foreach (var record in Order(records))
         {
-            var roleKeys = RoleKeys(record, MediaMetadataFieldRole.PreferredName);
+            var roleKeys = RoleKeys(record, CachedMetadataFieldRole.PreferredName);
             foreach (var value in record.Metadata)
             {
                 if (!roleKeys.Contains(value.Key))
@@ -53,7 +53,7 @@ public static class MediaMetadataCatalogEffects
     }
 
     /// <summary>
-    /// Returns distinct tag names published by <see cref="MediaMetadataFieldRole.Tags"/> fields, in record
+    /// Returns distinct tag names published by <see cref="CachedMetadataFieldRole.Tags"/> fields, in record
     /// precedence order.
     /// </summary>
     public static IReadOnlyList<string> ResolveTagNames(IReadOnlyList<MediaCacheRecord> records)
@@ -64,7 +64,7 @@ public static class MediaMetadataCatalogEffects
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var record in Order(records))
         {
-            var roleKeys = RoleKeys(record, MediaMetadataFieldRole.Tags);
+            var roleKeys = RoleKeys(record, CachedMetadataFieldRole.Tags);
             foreach (var value in record.Metadata)
             {
                 if (!roleKeys.Contains(value.Key) || string.IsNullOrWhiteSpace(value.Text))
@@ -96,12 +96,18 @@ public static class MediaMetadataCatalogEffects
     {
         ArgumentNullException.ThrowIfNull(record);
 
-        return record.SchemaFields.Any(field => field.Role != MediaMetadataFieldRole.None);
+        return record.SchemaFields.Any(field => field.Role != CachedMetadataFieldRole.None ||
+            field.Key is MetadataPropertyNames.PreferredName or MetadataPropertyNames.Tags);
     }
 
-    private static HashSet<string> RoleKeys(MediaCacheRecord record, MediaMetadataFieldRole role) => record
+    private static HashSet<string> RoleKeys(MediaCacheRecord record, CachedMetadataFieldRole role) => record
         .SchemaFields
-        .Where(field => field.Role == role && !string.IsNullOrWhiteSpace(field.Key))
+        .Where(field => !string.IsNullOrWhiteSpace(field.Key) && (field.Role == role || field.Key == (role switch
+        {
+            CachedMetadataFieldRole.PreferredName => MetadataPropertyNames.PreferredName,
+            CachedMetadataFieldRole.Tags => MetadataPropertyNames.Tags,
+            _ => null
+        })))
         .Select(field => field.Key)
         .ToHashSet(StringComparer.Ordinal);
 

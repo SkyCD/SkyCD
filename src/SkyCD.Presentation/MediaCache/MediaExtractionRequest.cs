@@ -21,7 +21,7 @@ public sealed class MediaExtractionRequest
 
     public required string Fingerprint { get; init; }
 
-    public required MediaItem Item { get; init; }
+    public required MediaScanItem Item { get; init; }
 
     public required Func<CancellationToken, Task<Stream>> OpenSource { get; init; }
 
@@ -73,8 +73,11 @@ public sealed class MediaExtractionRequest
         {
             EntryId = entry.Id,
             Fingerprint = MediaSourceFingerprint.ForCatalogEntry(entry, catalog),
-            Item = new MediaItem(MediaSourceFingerprint.GetExtension(entry), contentType, sourceSize ?? entry.Size,
-                GroupKey: GroupKeyFor(entry)),
+            Item = new MediaScanItem(MediaSourceFingerprint.GetExtension(entry), contentType, sourceSize ?? entry.Size,
+                GroupKey: GroupKeyFor(entry))
+            {
+                FileName = entry.Name
+            },
             OpenSource = openSource,
             SourcePath = temporarySourcePath ?? sourcePath,
             BatchId = batchId,

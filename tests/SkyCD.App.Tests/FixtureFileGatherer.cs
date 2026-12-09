@@ -1,0 +1,31 @@
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using SkyCD.SDK.Capabilities.Media;
+
+namespace SkyCD.App.Tests;
+
+internal abstract class FixtureFileGatherer : IMetadataGatherer
+{
+    public string SourceId => FileDescriptor.Schema.Id;
+    public string DisplayName => SourceId;
+    public MetadataGatheringScope Scopes => MetadataGatheringScope.File;
+    public abstract MediaDescriptor FileDescriptor { get; }
+
+    public bool IsSupported(MetadataTarget target, MetadataGatheringInput input, IDictionary<string, object> properties) =>
+        input.FileName is not null;
+
+    public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+        CancellationToken token) => Task.FromResult(MetadataGatheringResult.Skip(SourceId));
+
+    public abstract Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+        MetadataGatheringInput input, CancellationToken cancellationToken);
+
+    protected MetadataGatheringResult Publish(IDictionary<string, object> properties, params (string Key, object Value)[] values)
+    {
+        foreach (var (key, value) in values)
+            properties[key] = value;
+
+        return MetadataGatheringResult.Success(SourceId);
+    }
+}

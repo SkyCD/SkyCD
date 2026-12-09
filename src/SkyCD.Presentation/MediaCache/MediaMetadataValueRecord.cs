@@ -1,17 +1,17 @@
 using System;
+using System.Collections.Generic;
 using SkyCD.SDK.Capabilities.Media;
 
 namespace SkyCD.Presentation.MediaCache;
 
 /// <summary>
-/// Persisted form of <see cref="MediaMetadataValue"/>. Kept as a separate writable type so captured
-/// values survive storage round-trips without depending on plugin contract construction rules.
+/// Stored form of a gathered property, with its scalar payload and type for offline display.
 /// </summary>
 public sealed class MediaMetadataValueRecord
 {
     public string Key { get; set; } = string.Empty;
 
-    public MediaMetadataType Type { get; set; }
+    public CachedMetadataType Type { get; set; }
 
     public string? Text { get; set; }
 
@@ -23,32 +23,35 @@ public sealed class MediaMetadataValueRecord
 
     public DateTimeOffset? Timestamp { get; set; }
 
-    public static MediaMetadataValueRecord From(MediaMetadataValue value)
+    public static List<MediaMetadataValueRecord> FromProperties(IReadOnlyDictionary<string, object>? properties)
     {
-        ArgumentNullException.ThrowIfNull(value);
-
-        return new MediaMetadataValueRecord
+        var values = new List<MediaMetadataValueRecord>();
+        foreach (var (key, value) in properties ?? (IEnumerable<KeyValuePair<string, object>>)[])
         {
-            Key = value.Key,
-            Type = value.Type,
-            Text = value.Text,
-            Integer = value.Integer,
-            Number = value.Number,
-            Boolean = value.Boolean,
-            Timestamp = value.Timestamp
-        };
+            var record = value switch
+            {
+                string text => new MediaMetadataValueRecord { Type = CachedMetadataType.Text, Text = text },
+                long integer => new MediaMetadataValueRecord { Type = CachedMetadataType.Integer, Integer = integer },
+                double number => new MediaMetadataValueRecord { Type = CachedMetadataType.Number, Number = number },
+                bool boolean => new MediaMetadataValueRecord { Type = CachedMetadataType.Boolean, Boolean = boolean },
+                DateTimeOffset timestamp => new MediaMetadataValueRecord { Type = CachedMetadataType.Timestamp, Timestamp = timestamp },
+                _ => null
+            };
+            if (record is null) continue;
+            record.Key = key;
+            values.Add(record);
+        }
+        return values;
     }
-
-    public MediaMetadataValue ToValue() => new(Key, Type, Text, Integer, Number, Boolean, Timestamp);
 
     /// <summary>The single payload that matches <see cref="Type"/>, or null when unset.</summary>
     public object? GetPayload() => Type switch
     {
-        MediaMetadataType.Text => Text,
-        MediaMetadataType.Integer => Integer,
-        MediaMetadataType.Number => Number,
-        MediaMetadataType.Boolean => Boolean,
-        MediaMetadataType.Timestamp => Timestamp,
+        CachedMetadataType.Text => Text,
+        CachedMetadataType.Integer => Integer,
+        CachedMetadataType.Number => Number,
+        CachedMetadataType.Boolean => Boolean,
+        CachedMetadataType.Timestamp => Timestamp,
         _ => null
     };
 }

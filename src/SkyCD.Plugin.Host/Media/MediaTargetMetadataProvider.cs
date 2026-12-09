@@ -10,7 +10,10 @@ public sealed record MediaTargetProviderCapture(
     string PluginId,
     string PluginVersion,
     string Capability,
-    MediaTargetCapture Capture);
+    MediaTargetCapture Capture)
+{
+    public IReadOnlyDictionary<string, object> Properties { get; init; } = new Dictionary<string, object>();
+}
 
 /// <summary>
 /// Host seam used by the scanning and media collection flows. Implemented over the enabled plugin

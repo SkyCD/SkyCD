@@ -12,7 +12,7 @@ namespace SkyCD.Plugin.Host.Tests;
 
 public sealed class MediaMimeTypeDetectionTests
 {
-    private static readonly MediaItem GenericItem = new(".bin", "application/octet-stream", 0);
+    private static readonly MediaScanItem GenericItem = new(".bin", "application/octet-stream", 0);
 
     [Fact]
     public async Task DetectorRefinesTheTypeEveryLaterCollectorReceives()
@@ -37,7 +37,7 @@ public sealed class MediaMimeTypeDetectionTests
         var manager = new MediaExtensionManager([
             new MediaProvider("detector", "1", new Detector("image/png", calls)),
             new MediaProvider("collector", "1", new Collector(seen))]);
-        var item = new MediaItem(".pdf", "application/pdf", 0);
+        var item = new MediaScanItem(".pdf", "application/pdf", 0);
 
         await ProcessAsync(manager, item);
 
@@ -84,7 +84,7 @@ public sealed class MediaMimeTypeDetectionTests
         var manager = new MediaExtensionManager([
             new MediaProvider("detector", "1", new Detector("image/png", [])),
             new MediaProvider("png-only", "1", new Collector(seen, ["image/png"], extensions: []))]);
-        var item = new MediaItem(".bin", "application/octet-stream", 0);
+        var item = new MediaScanItem(".bin", "application/octet-stream", 0);
 
         Assert.DoesNotContain(manager.ResolveProviders(item, MediaProviderSelection.Standard),
             provider => provider.PluginId == "png-only");
@@ -116,49 +116,57 @@ public sealed class MediaMimeTypeDetectionTests
     }
 
     private static Task<IReadOnlyList<MediaProviderResult>> ProcessAsync(MediaExtensionManager manager,
-        MediaItem item) =>
+        MediaScanItem item) =>
         manager.ProcessAsync(item, _ => Task.FromResult<Stream>(new MemoryStream()));
 
     private static MediaMetadataSchema DetectorSchema() =>
-        new("test.mime", 1, [new MediaMetadataField("MimeType", MediaMetadataType.Text)]);
+        new("test.mime", 1, [new MediaMetadataField("MimeType")]);
 
-    private sealed class Detector(string mimeType, List<string> calls) : IMediaMetadataCapability
+    private abstract class Gatherer(string id, MediaDescriptor descriptor) : IMetadataGatherer
     {
-        public MediaDescriptor Descriptor { get; } =
-            new(["*"], ["*"], DetectorSchema(), Priority: 1000);
+        public string SourceId => id;
+        public string DisplayName => id;
+        public MetadataGatheringScope Scopes => MetadataGatheringScope.File;
+        public MediaDescriptor FileDescriptor => descriptor;
 
-        public Task<MediaExtractionResult> ExtractAsync(MediaItem item, IMediaSource source,
-            IProgress<MediaProgress>? progress, CancellationToken cancellationToken)
+        public bool IsSupported(MetadataTarget target, MetadataGatheringInput input, IDictionary<string, object> properties) =>
+            input.FileName is not null;
+
+        public abstract Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+            CancellationToken cancellationToken);
+    }
+
+    private sealed class Detector(string mimeType, List<string> calls)
+        : Gatherer("detector", new(["*"], ["*"], DetectorSchema(), Priority: 1000))
+    {
+        public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+            CancellationToken cancellationToken)
         {
             calls.Add("detector");
-            return Task.FromResult(new MediaExtractionResult(
-                [new MediaMetadataValue("MimeType", MediaMetadataType.Text, mimeType)]));
+            properties["MimeType"] = mimeType;
+            return Task.FromResult(MetadataGatheringResult.Success(SourceId));
         }
     }
 
-    private sealed class ThrowingDetector : IMediaMetadataCapability
+    private sealed class ThrowingDetector : Gatherer
     {
-        public MediaDescriptor Descriptor { get; } =
-            new(["*"], ["*"], DetectorSchema(), Priority: 1000);
+        public ThrowingDetector() : base("broken", new(["*"], ["*"], DetectorSchema(), Priority: 1000))
+        {
+        }
 
-        public Task<MediaExtractionResult> ExtractAsync(MediaItem item, IMediaSource source,
-            IProgress<MediaProgress>? progress, CancellationToken cancellationToken) =>
-            throw new InvalidDataException("malformed header");
+        public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+            CancellationToken cancellationToken) => throw new InvalidDataException("malformed header");
     }
 
-    private sealed class Collector(List<string?> seen, string[]? contentTypes = null,
-        string[]? extensions = null) : IMediaMetadataCapability
+    private sealed class Collector(List<string?> seen, string[]? contentTypes = null, string[]? extensions = null)
+        : Gatherer("collector", new(extensions ?? ["*"], contentTypes ?? ["*"],
+            new("test.collector", 1, [new("value")]), Priority: 10))
     {
-        public MediaDescriptor Descriptor { get; } = new(
-            extensions ?? ["*"], contentTypes ?? ["*"],
-            new MediaMetadataSchema("test.collector", 1, [new MediaMetadataField("value", MediaMetadataType.Text)]),
-            Priority: 10);
-
-        public Task<MediaExtractionResult> ExtractAsync(MediaItem item, IMediaSource source,
-            IProgress<MediaProgress>? progress, CancellationToken cancellationToken)
+        public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+            CancellationToken cancellationToken)
         {
-            seen.Add(item.ContentType);
-            return Task.FromResult(new MediaExtractionResult([]));
+            seen.Add(properties.TryGetValue("ContentType", out var type) ? type as string : null);
+            return Task.FromResult(MetadataGatheringResult.Success(SourceId));
         }
     }
 }

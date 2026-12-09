@@ -41,7 +41,7 @@ public sealed class VolumeSerialCaptureTests : IDisposable
 
     private sealed class FakeVolumeProvider : IMediaTargetMetadataProvider
     {
-        public IReadOnlyList<MediaMetadataValue> Values { get; set; } = [];
+        public IReadOnlyList<KeyValuePair<string, object>> Values { get; set; } = [];
         public Exception? Failure { get; set; }
         public Action? OnCapture { get; set; }
         public MediaTarget? LastTarget { get; private set; }
@@ -64,12 +64,14 @@ public sealed class VolumeSerialCaptureTests : IDisposable
             return Task.FromResult<IReadOnlyList<MediaTargetProviderCapture>>(Values.Count == 0
                 ? []
                 : [new MediaTargetProviderCapture("fake", "1", "fake",
-                    new MediaTargetCapture(FakeSchema, Values))]);
+                    new MediaTargetCapture(FakeSchema))
+                {
+                    Properties = new Dictionary<string, object>(Values)
+                }]);
         }
     }
 
-    private static MediaMetadataValue Serial(string text) =>
-        new("VolumeSerialNumber", MediaMetadataType.Text, Text: text);
+    private static KeyValuePair<string, object> Serial(string text) => new("VolumeSerialNumber", text);
 
     private (CatalogScanResult Result, FakeVolumeProvider Volume) Scan(
         FakeVolumeProvider volume, bool includeMediaInfo = true, string? targetParentId = null)
@@ -185,7 +187,7 @@ public sealed class VolumeSerialCaptureTests : IDisposable
             Values =
             [
                 Serial("1234-ABCD"),
-                new("VolumeFilesystem", MediaMetadataType.Text, Text: "CDFS")
+                new("VolumeFilesystem", "CDFS")
             ]
         };
 

@@ -151,7 +151,7 @@ public sealed class AudioCdMetadataService
 
         var fingerprint = MediaSourceFingerprint.ForCatalogEntry(root.RootDocument, catalog);
         store.Stage(batchId, BuildPayload(root.RootDocument.Id, fingerprint, captured, captured.Capture.Schema,
-            captured.Capture.Values, captured.Capture.Cover));
+            captured.Properties));
         return 1;
     }
 
@@ -194,7 +194,7 @@ public sealed class AudioCdMetadataService
 
             var fingerprint = MediaSourceFingerprint.ForCatalogEntry(document, catalog);
             store.Stage(batchId, BuildPayload(document.Id, fingerprint, captured, partSchema,
-                part.Values, part.Cover));
+                part.Properties));
             staged++;
         }
 
@@ -202,7 +202,7 @@ public sealed class AudioCdMetadataService
     }
 
     private MediaCachePayload BuildPayload(string entryId, string fingerprint, MediaTargetProviderCapture captured,
-        MediaMetadataSchema schema, IReadOnlyList<MediaMetadataValue> values, MediaPreviewArtifact? cover)
+        MediaMetadataSchema schema, IReadOnlyDictionary<string, object> properties)
     {
         var now = timeProvider.GetUtcNow();
         var record = new MediaCacheRecord
@@ -221,12 +221,13 @@ public sealed class AudioCdMetadataService
             CapturedAtUtc = now,
             LastUsedAtUtc = now,
             SourceLength = 0,
-            Metadata = values.Select(MediaMetadataValueRecord.From).ToList(),
+            Metadata = MediaMetadataValueRecord.FromProperties(properties),
             SchemaFields = schema.Fields.Select(MediaMetadataFieldRecord.From).ToList()
         };
 
         Dictionary<string, byte[]>? artifacts = null;
-        if (cover is not null && !cover.Data.IsEmpty)
+        if (properties.TryGetValue(MetadataPropertyNames.Preview, out var image) &&
+            image is MediaPreviewArtifact cover && !cover.Data.IsEmpty)
         {
             var bytes = cover.Data.ToArray();
             const string key = "preview:0";

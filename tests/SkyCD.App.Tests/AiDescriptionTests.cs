@@ -718,7 +718,7 @@ public sealed class AiDescriptionTests : IDisposable
         Assert.Equal("Matched Film", online.LastRequest!.Query);
         Assert.Equal("123", online.LastRequest.Properties["ImdbId"]);
         Assert.Equal("video/mp4", online.LastRequest.File?.ContentType);
-        Assert.Equal(0, online.LastRequest.File!.Source.RemainingReadBytes);
+        Assert.Equal(0, await online.LastRequest.File!.Source.ReadAsync(new byte[1]));
         Assert.Contains(store.GetRecordsForEntry(entry.Id), record => record.Capability == VideoIdentityCache.Capability);
 
         entry = stack.Catalog.Get(entry.Id)!;
@@ -786,7 +786,7 @@ public sealed class AiDescriptionTests : IDisposable
         Assert.Equal([identity.SourceId, "imdb"], order);
         Assert.Equal("665202", imdb.ObservedProperties!["ImdbId"]);
         Assert.Equal("video/x-matroska", imdb.ObservedProperties["ContentType"]);
-        Assert.Equal("1", imdb.ObservedProperties["Length"]);
+        Assert.Equal(1L, imdb.ObservedProperties["Length"]);
         Assert.Equal(MetadataTargetKind.Text, imdb.Target?.Kind);
         Assert.Equal("Office Olympics", Fields(store, "entry")["Title"]);
     }
@@ -811,16 +811,16 @@ public sealed class AiDescriptionTests : IDisposable
         public string DisplayName => "IMDb";
         public IReadOnlyList<string> KnownHosts => ["imdb.com"];
         public MetadataTarget? Target { get; private set; }
-        public Dictionary<string, string>? ObservedProperties { get; private set; }
+        public Dictionary<string, object>? ObservedProperties { get; private set; }
 
-        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, string> properties,
+        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
             CancellationToken cancellationToken)
         {
             order.Add(SourceId);
             Target = target;
-            ObservedProperties = new Dictionary<string, string>(properties);
-            return Task.FromResult(MetadataGatheringResult.Success(SourceId, null,
-                new Dictionary<string, string> { ["Title"] = "Office Olympics" }));
+            ObservedProperties = new Dictionary<string, object>(properties);
+            properties["Title"] = "Office Olympics";
+            return Task.FromResult(MetadataGatheringResult.Success(SourceId));
         }
     }
 
@@ -856,10 +856,10 @@ public sealed class AiDescriptionTests : IDisposable
                 {
                     Key = tag.Key,
                     Text = tag.Value,
-                    Type = MediaMetadataType.Text
+                    Type = CachedMetadataType.Text
                 }).ToList(),
                 SchemaFields = tags.Keys.Select(key =>
-                    new MediaMetadataFieldRecord { Key = key, Type = MediaMetadataType.Text }).ToList()
+                    new MediaMetadataFieldRecord { Key = key, Type = CachedMetadataType.Text }).ToList()
             };
             store.Save(new MediaCachePayload(record.WithRecalculatedSizes()));
         }

@@ -199,46 +199,6 @@ public sealed class DiscoveredPluginFactory
             }
         }
 
-        foreach (var capability in capabilities.OfType<IMediaMetadataCapability>())
-        {
-            var extension = TryResolveFirstExtension(() => capability.Descriptor.Extensions);
-            if (extension is not null)
-            {
-                return extension;
-            }
-        }
-
-        foreach (var capability in capabilities.OfType<IMediaPreviewCapability>())
-        {
-            var extension = TryResolveFirstExtension(() => capability.Descriptor.Extensions);
-            if (extension is not null)
-            {
-                return extension;
-            }
-        }
-
-        foreach (var capability in capabilities.OfType<ILocalMediaPreviewCapability>())
-        {
-            var extension = TryResolveFirstExtension(() => capability.Descriptor.Extensions);
-            if (extension is not null)
-            {
-                return extension;
-            }
-        }
-
-        foreach (var capability in capabilities.OfType<IMediaTargetMetadataCapability>())
-        {
-            var extension = TryResolveFirstExtension(() =>
-            {
-                var primary = capability.Descriptor.PrimaryExtension;
-                return primary is null ? [] : [primary];
-            });
-            if (extension is not null)
-            {
-                return extension;
-            }
-        }
-
         return null;
     }
 

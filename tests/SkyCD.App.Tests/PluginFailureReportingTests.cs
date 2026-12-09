@@ -132,7 +132,7 @@ public sealed class PluginFailureReportingTests
                 [new MediaProvider("test.preview", "1.0", new ThrowingPreviewCapability())]);
 
             var results = await manager.ProcessAsync(
-                new MediaItem(".mp4", "video/mp4", 10),
+                new MediaScanItem(".mp4", "video/mp4", 10),
                 _ => Task.FromResult<Stream>(new MemoryStream(new byte[10])));
 
             var failed = Assert.Single(results, static result => result.Failed);
@@ -154,7 +154,7 @@ public sealed class PluginFailureReportingTests
             [new MediaProvider("test.metadata", "1.0", new ThrowingMetadataCapability())]);
 
         var results = await manager.ProcessAsync(
-            new MediaItem(".mp3", "audio/mpeg", 10),
+            new MediaScanItem(".mp3", "audio/mpeg", 10),
             _ => Task.FromResult<Stream>(new MemoryStream(new byte[10])));
 
         var failed = Assert.Single(results, static result => result.Failed);
@@ -173,7 +173,7 @@ public sealed class PluginFailureReportingTests
                 [new MediaProvider("test.poster", "1.0", new UnavailablePreviewCapability())]);
 
             var results = await manager.ProcessAsync(
-                new MediaItem(".mp4", "video/mp4", 10),
+                new MediaScanItem(".mp4", "video/mp4", 10),
                 _ => Task.FromResult<Stream>(new MemoryStream(new byte[10])),
                 sourcePath: Path.Combine("Videos", "clip.mp4"));
 
@@ -190,42 +190,33 @@ public sealed class PluginFailureReportingTests
         }
     }
 
-    private sealed class ThrowingPreviewCapability : IMediaPreviewCapability
+    private sealed class ThrowingPreviewCapability : FixtureFileGatherer
     {
-        public MediaDescriptor Descriptor => new([".mp4"], [], new MediaMetadataSchema("fake.preview", 1, []));
+        public override MediaDescriptor FileDescriptor => new([".mp4"], [], new MediaMetadataSchema("fake.preview", 1, [new(MetadataPropertyNames.Preview)]));
 
-        public Task<MediaPreviewResult> GeneratePreviewAsync(
-            MediaItem item,
-            IMediaSource source,
-            IProgress<MediaProgress>? progress,
-            CancellationToken cancellationToken) => throw new InvalidOperationException("preview failure");
+        public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
+            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) => throw new InvalidOperationException("preview failure");
     }
 
-    private sealed class ThrowingMetadataCapability : IMediaMetadataCapability
+    private sealed class ThrowingMetadataCapability : FixtureFileGatherer
     {
-        public MediaDescriptor Descriptor => new(
+        public override MediaDescriptor FileDescriptor => new(
             [".mp3"],
             ["audio/mpeg"],
             new MediaMetadataSchema("fake.metadata", 1, []));
 
-        public Task<MediaExtractionResult> ExtractAsync(
-            MediaItem item,
-            IMediaSource source,
-            IProgress<MediaProgress>? progress,
-            CancellationToken cancellationToken) => throw new InvalidOperationException("metadata failure");
+        public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
+            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) => throw new InvalidOperationException("metadata failure");
     }
 
-    private sealed class UnavailablePreviewCapability : IMediaPreviewCapability, IMediaPreviewAvailability
+    private sealed class UnavailablePreviewCapability : FixtureFileGatherer, IMediaPreviewAvailability
     {
-        public MediaDescriptor Descriptor => new([".mp4"], [], new MediaMetadataSchema("fake.poster", 1, []));
+        public override MediaDescriptor FileDescriptor => new([".mp4"], [], new MediaMetadataSchema("fake.poster", 1, [new(MetadataPropertyNames.Preview)]));
 
         public string? PreviewUnavailableReason => "poster decoder unavailable";
 
-        public Task<MediaPreviewResult> GeneratePreviewAsync(
-            MediaItem item,
-            IMediaSource source,
-            IProgress<MediaProgress>? progress,
-            CancellationToken cancellationToken) =>
+        public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
+            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("must be skipped before running");
     }
 }

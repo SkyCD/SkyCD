@@ -8,16 +8,9 @@ using SkyCD.SDK.Capabilities.Media;
 
 namespace SkyCD.Plugin.Host.Media;
 
-public sealed record MediaTargetProvider(string PluginId, string PluginVersion, IMediaTargetMetadataCapability Capability)
+public sealed record MediaTargetProvider(string PluginId, string PluginVersion, IMetadataGatherer Capability)
 {
-    public MediaTargetProvider(string pluginId, string pluginVersion, IMetadataGatherer gatherer)
-        : this(pluginId, pluginVersion, new MetadataTargetAdapter(gatherer))
-    {
-        ImplementationType = gatherer.GetType();
-        PriorityOverride = MetadataPluginPriority.Read(gatherer);
-    }
-
-    internal Type ImplementationType { get; } = Capability.GetType();
+    internal Type ImplementationType => Capability.GetType();
 
     public int? PriorityOverride { get; init; } = MetadataPluginPriority.Read(Capability);
 }
@@ -54,14 +47,14 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
 
         var captures = new List<MediaTargetProviderCapture>();
         var pipeline = new MetadataPipeline(metadataQueue, target.Facts?.Where(pair => pair.Value is not null)
-            .Select(pair => new KeyValuePair<string, string>(pair.Key, pair.Value!)));
+            .Select(pair => new KeyValuePair<string, object>(pair.Key, pair.Value!)));
         await pipeline.RunAsync(OrderedProviders(cancellationToken).Select(candidate =>
             new MetadataStage(candidate.Priority, (editable, token) => CaptureProviderAsync(candidate.Provider, editable, token))),
             cancellationToken).ConfigureAwait(false);
         return captures;
 
         async Task<Action<MetadataProperties>?> CaptureProviderAsync(MediaTargetProvider provider,
-            Dictionary<string, string> editable, CancellationToken token)
+            Dictionary<string, object> editable, CancellationToken token)
         {
             var facts = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
             if (target.Facts is not null)
@@ -69,7 +62,7 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
                 foreach (var (key, value) in target.Facts)
                     if (value is null) facts[key] = null;
             }
-            foreach (var (key, value) in editable) facts[key] = value;
+            foreach (var (key, value) in MetadataProperties.ToStrings(editable)) facts[key] = value;
 
             var providerTarget = target with
             {
@@ -78,23 +71,23 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
             };
             try
             {
-                if (!provider.Capability.Supports(providerTarget)) return null;
-
-                var result = await GatherTargetAsync(provider, providerTarget, editable, token).ConfigureAwait(false);
+                var published = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var result = await MetadataTargetAdapter.GatherAsync(provider.Capability, providerTarget, editable, published, token)
+                    .ConfigureAwait(false);
                 if (result is not { Succeeded: true }) return null;
 
                 var capture = result.TargetCapture;
                 if (capture is not null)
                 {
                     captures.Add(new MediaTargetProviderCapture(provider.PluginId, provider.PluginVersion,
-                        provider.ImplementationType.FullName ?? provider.PluginId, capture));
+                        provider.ImplementationType.FullName ?? provider.PluginId, capture)
+                    {
+                        Properties = editable.Where(pair => published.Contains(pair.Key))
+                            .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase)
+                    });
                 }
 
-                return properties =>
-                {
-                    properties.Merge(capture?.Values);
-                    properties.Merge(result.Facts);
-                };
+                return static _ => { };
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
@@ -107,20 +100,6 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
             }
         }
     }
-
-    private static async Task<MetadataGatheringResult?> GatherTargetAsync(MediaTargetProvider provider,
-        MediaTarget target, Dictionary<string, string> editable, CancellationToken token)
-    {
-        if (provider.Capability is MetadataTargetAdapter adapter)
-            return await adapter.GatherAsync(target, editable, token).ConfigureAwait(false);
-
-        var capture = await provider.Capability.CaptureAsync(target, progress: null, token).ConfigureAwait(false);
-        return capture is null
-            ? null
-            : MetadataGatheringResult.Success(provider.PluginId, null, NoFacts) with { TargetCapture = capture };
-    }
-
-    private static readonly IReadOnlyDictionary<string, string> NoFacts = new Dictionary<string, string>();
 
     private IReadOnlyDictionary<string, string?> ResolveSettings(string pluginId)
     {
@@ -149,7 +128,7 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                var descriptor = provider.Capability.Descriptor;
+                var descriptor = provider.Capability.TargetDescriptor ?? new();
                 candidates.Add((provider, provider.PriorityOverride ?? descriptor.Priority));
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

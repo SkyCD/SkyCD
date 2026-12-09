@@ -92,22 +92,13 @@ public static class MediaMimeType
         ArgumentNullException.ThrowIfNull(schema);
 
         return schema.Fields.Any(field =>
-            field.Type == MediaMetadataType.Text &&
             string.Equals(field.Key, SchemaFieldKey, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>The detection value published by a captured result, or null.</summary>
-    public static string? ReadDetected(MediaMetadataSchema? schema, MediaExtractionResult? extraction)
-    {
-        if (schema is null || extraction is null || !DeclaresDetectionField(schema))
-        {
-            return null;
-        }
-
-        return extraction.Values
-            .Where(value => value.Type == MediaMetadataType.Text &&
-                            string.Equals(value.Key, SchemaFieldKey, StringComparison.OrdinalIgnoreCase))
-            .Select(value => value.Text)
-            .FirstOrDefault(text => !string.IsNullOrWhiteSpace(text));
-    }
+    public static string? ReadDetected(MediaMetadataSchema? schema, IReadOnlyDictionary<string, object>? properties) =>
+        schema is not null && DeclaresDetectionField(schema) && properties is not null &&
+        properties.TryGetValue(SchemaFieldKey, out var value) && value is string text && !string.IsNullOrWhiteSpace(text)
+            ? text
+            : null;
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -72,13 +73,15 @@ public sealed class OptionsMimeTypesTests
         Assert.Contains(model.FilteredMimeTypes, row => row.MimeType == "image/jpeg");
     }
 
-    private sealed class MetadataPlugin(bool withExtension = true) : IMediaMetadataCapability
+    private sealed class MetadataPlugin(bool withExtension = true) : IMetadataGatherer
     {
-        public MediaDescriptor Descriptor { get; } = withExtension
+        public string SourceId => "test";
+        public string DisplayName => "Test";
+        public MediaDescriptor FileDescriptor { get; } = withExtension
             ? new(["SCDMETA", ".scdmeta", "*"], ["APPLICATION/VND.SKYCD.TEST", "video/*"], new("test", 1, []))
             : new([], ["application/vnd.skycd.extensionless"], new("test", 1, []));
 
-        public Task<MediaExtractionResult> ExtractAsync(MediaItem item, IMediaSource source,
-            IProgress<MediaProgress>? progress, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }

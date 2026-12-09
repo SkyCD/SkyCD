@@ -7,6 +7,6 @@
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
-        <PackageReference Include="SkyCD.Testing" Version="[3.0.0-alpha.1]"/>
+        <PackageReference Include="SkyCD.Testing" Version="[3.0.0-alpha.2]"/>
     </ItemGroup>
 </Project>
