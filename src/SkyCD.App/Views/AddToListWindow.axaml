@@ -314,7 +314,7 @@
                                     </ComboBox>
                                     <Button Grid.Column="1"
                                             x:Name="PasteInternetUrlButton"
-                                            IsVisible="{Binding !IsMagixSource}"
+                                            IsVisible="{Binding IsSourceInternet}"
                                             Classes="text-action source-field"
                                             IsEnabled="False"
                                             Content="{i18n:Translate {x:Static i18n:UiKeys.PasteInternetUrl}}"
@@ -326,6 +326,13 @@
                                          AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PleaseWait}}" />
                             <remoteViews:RemoteConnectionForm
                                             IsVisible="{Binding IsSourceInternet}" />
+                            <StackPanel IsVisible="{Binding IsLiveInternetSource}" Spacing="{DynamicResource SkySpaceSm}">
+                                <ContentControl Content="{Binding LiveInternetSetupContent}"
+                                                IsVisible="{Binding LiveInternetSetupContent, Converter={x:Static avaloniaConverters:ObjectConverters.IsNotNull}}" />
+                                <TextBlock Classes="validation-message"
+                                           Text="{Binding LiveInternetSetupMessage}" TextWrapping="Wrap"
+                                           IsVisible="{Binding LiveInternetSetupMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />
+                            </StackPanel>
 
                             <StackPanel IsVisible="{Binding IsSourceFromAccount}" Spacing="{DynamicResource SkySpaceSm}" VerticalAlignment="Top">
                                 <StackPanel IsVisible="{Binding ShowAccountEmptyState}" Spacing="{DynamicResource SkySpaceXxs}">
@@ -475,12 +482,12 @@
                             <StackPanel IsVisible="{Binding IsCaptureProviderPickerVisible}" Spacing="{DynamicResource SkySpaceXxs}">
                                 <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.CapturePlugin}}" />
                                 <ComboBox Classes="source-field"
-                                          ItemsSource="{Binding CaptureProviders}"
-                                          SelectedItem="{Binding SelectedCaptureProvider}"
+                                          ItemsSource="{Binding CaptureSourceOptions}"
+                                          SelectedItem="{Binding SelectedCaptureOption}"
                                           AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.CapturePlugin}}"
                                           HorizontalAlignment="Stretch">
                                     <ComboBox.ItemTemplate>
-                                        <DataTemplate x:DataType="sources:ISourceFactoryPluginCapability">
+                                        <DataTemplate x:DataType="vm:AddToListCaptureSource">
                                             <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
                                         </DataTemplate>
                                     </ComboBox.ItemTemplate>

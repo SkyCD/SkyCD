@@ -605,7 +605,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         (document.IconGlyph == CatalogDocument.CaptureFolderIconGlyph ||
          document.Properties.ContainsKey(ICaptureCatalogPlacement.SourceIdProperty));
 
-    private static bool IsPausedCaptureFolder(CatalogDocument document) =>
+    internal static bool IsPausedCaptureFolder(CatalogDocument document) =>
         document.Properties.TryGetValue(CapturePausedProperty, out var value) &&
         bool.TryParse(value?.ToString(), out var paused) && paused;
 
@@ -633,6 +633,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
+        var liveSourceChanged = false;
         DatabaseGate.InBatch(repository.Collection.Database, () =>
         {
             if (repository.Get(folderId) is not { } folder || !IsCaptureFolder(folder))
@@ -642,8 +643,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
             folder.Properties[CapturePausedProperty] = !IsPausedCaptureFolder(folder);
             repository.Save(folder.Id, folder);
+            liveSourceChanged = folder.Properties.ContainsKey(CatalogRecordProjection.SourceTypeProperty);
             MarkCatalogEdited(isUndoRecorded: false);
         });
+        if (liveSourceChanged)
+        {
+            openCatalogState?.NotifyLiveSourceFoldersChanged();
+        }
+
         RefreshFeatureContextMenus();
     }
 
@@ -2535,6 +2542,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshTagsMenuItems();
         RefreshCollectionsMenuItems();
         IsDirtyDocument = undoManager.IsDirty;
+        openCatalogState?.NotifyLiveSourceFoldersChanged();
         ShowTransientStatus(LocalizationService.Current.Format(TextKeys.UndoCompleted, actionName ?? string.Empty));
     }
 
@@ -2569,6 +2577,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshTagsMenuItems();
         RefreshCollectionsMenuItems();
         IsDirtyDocument = undoManager.IsDirty;
+        openCatalogState?.NotifyLiveSourceFoldersChanged();
         ShowTransientStatus(LocalizationService.Current.Format(TextKeys.RedoCompleted, actionName ?? string.Empty));
     }
 
@@ -6304,6 +6313,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 ForgetDeletedCatalogEntry(document.Id);
             }
+        }
+
+        if (removedDocuments.Any(document => document.Properties.ContainsKey(CatalogRecordProjection.SourceTypeProperty)))
+        {
+            openCatalogState?.NotifyLiveSourceFoldersChanged();
         }
 
         // The ancestors of what was removed now total less. The recount happens off the UI thread so a

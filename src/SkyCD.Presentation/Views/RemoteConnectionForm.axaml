@@ -44,7 +44,6 @@
                         Tag="InternetCredentials" LostFocus="OnValidationFieldLostFocus"
                         AutomationProperties.HelpText="{Binding InternetCredentialsValidationMessage}">
                 <views:RemoteCredentialsForm DataContext="{Binding InternetCredentials}" />
-                <ContentControl x:Name="ProtocolFields" IsVisible="{Binding Content, RelativeSource={RelativeSource Self}, Converter={x:Static avaloniaConverters:ObjectConverters.IsNotNull}}" />
             </StackPanel>
             <Border Classes="validation-callout overlay"
                     IsVisible="{Binding InternetCredentialsValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
@@ -52,7 +51,6 @@
                            Text="{Binding InternetCredentialsValidationMessage}" />
             </Border>
         </Grid>
-        <ContentControl x:Name="ProtocolActions"
-                        IsVisible="{Binding Content, RelativeSource={RelativeSource Self}, Converter={x:Static avaloniaConverters:ObjectConverters.IsNotNull}}" />
+        <views:RemoteConnectionCheck />
     </StackPanel>
 </UserControl>

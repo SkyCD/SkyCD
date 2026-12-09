@@ -38,6 +38,10 @@ public sealed class OpenCatalogState : ICatalogRepositoryProvider
     /// <summary>Raised when the catalog opens, closes or its path changes.</summary>
     public event EventHandler<CatalogLifecycle>? Changed;
 
+    internal event EventHandler? LiveSourceFoldersChanged;
+
+    internal void NotifyLiveSourceFoldersChanged() => LiveSourceFoldersChanged?.Invoke(this, EventArgs.Empty);
+
     string? ICatalogRepositoryProvider.CatalogPath => path;
 
     internal void AdvanceGeneration() => Interlocked.Increment(ref generation);

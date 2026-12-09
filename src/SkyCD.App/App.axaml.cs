@@ -109,6 +109,7 @@ public partial class App : Avalonia.Application
                 backgroundServiceHost = appServiceProvider.Resolve<AppBackgroundServiceHost>();
                 var openCatalogState = appServiceProvider.Resolve<OpenCatalogState>();
                 openCatalogState.Changed += OnCatalogLifecycleChanged;
+                openCatalogState.LiveSourceFoldersChanged += OnLiveSourceFoldersChanged;
                 var mainWindowViewModel = appServiceProvider.Resolve<MainWindowViewModel>();
                 mainWindowViewModel.AttachOpenCatalogState(openCatalogState);
                 var descriptionManager = ServiceProvider.Resolve<DescriptionExtensionManager>();
@@ -241,8 +242,7 @@ public partial class App : Avalonia.Application
         ServiceProvider.RegisterInstance(sourceHost);
         ServiceProvider.RegisterInstance<ISourceRecordImporter>(sourceHost);
         pluginManager.PluginsChanged += (_, _) => RemoteCatalogProviderRegistry.SetEnabledProviders(
-            pluginManager.GetCapabilities<IRemoteCatalogConnectorProvider>(),
-            pluginManager.GetCapabilities<IRemoteConnectionUiCapability>());
+            pluginManager.GetCapabilities<IRemoteCatalogConnectorProvider>());
         var translations = appServiceProvider!.Resolve<PluginTranslationRegistry>();
         // Options can show a plugin as soon as it is enabled in the draft, before the runtime activates it.
         pluginManager.PluginsChanged += (_, _) => translations.Refresh(pluginManager.AvailablePlugins);
@@ -266,14 +266,23 @@ public partial class App : Avalonia.Application
     {
         try
         {
-            await ServiceProvider.Resolve<CatalogServiceHost>().SynchronizeAsync(manager.Plugins
-                .SelectMany(plugin => plugin.Capabilities.OfType<ILiveSource>()
-                    .Select(source => (plugin.Id, source)))
-                .ToArray());
+            await ServiceProvider.Resolve<CatalogServiceHost>().SynchronizeAsync(GetLiveSources(manager));
         }
         catch (Exception exception)
         {
             PluginFailure.Publish(typeof(CatalogServiceHost), "catalog", exception);
+        }
+    }
+
+    internal static IReadOnlyCollection<(string PluginId, ILiveSource Source)> GetLiveSources(PluginManager manager) =>
+        manager.Plugins.SelectMany(plugin => plugin.Capabilities.OfType<ILiveSource>()
+            .Select(source => (plugin.Id, source))).ToArray();
+
+    private void OnLiveSourceFoldersChanged(object? sender, EventArgs args)
+    {
+        if (pluginManager is { } manager)
+        {
+            Dispatcher.UIThread.Post(async () => await SynchronizeLiveSourcesAsync(manager));
         }
     }
 
@@ -287,6 +296,11 @@ public partial class App : Avalonia.Application
         if (manager is null)
         {
             return;
+        }
+
+        if (lifecycle == CatalogLifecycle.Closed)
+        {
+            OnLiveSourceFoldersChanged(sender, EventArgs.Empty);
         }
 
         var path = (sender as OpenCatalogState)?.Path;

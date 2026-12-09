@@ -1,6 +1,7 @@
 using System;
 using Avalonia.Controls;
 using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.Capabilities.Catalog;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -81,11 +82,17 @@ public class AddToListCaptureSourceTests
         }
     }
 
-    private sealed class SetupProvider : FakeCaptureProvider, ISourceFactorySetupCapability
+    private sealed class SetupProvider : FakeCaptureProvider, ILiveSource
     {
         public int Disposals { get; private set; }
         public bool Invalid { get; set; }
-        public SourceSetupContext? Context { get; private set; }
+        public bool OmitPage { get; init; }
+        public (string FolderType, string? CatalogPath, string? ParentId)? Context { get; private set; }
+        public LiveSourceType Type => LiveSourceType.SourceFactory;
+        public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["file", "camera", "mjpeg"];
+        public Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+        public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken) => Task.CompletedTask;
         public TaskCompletionSource<PluginConfigurationPage>? Pending { get; set; }
         public CancellationToken SetupToken { get; private set; }
 
@@ -97,13 +104,37 @@ public class AddToListCaptureSourceTests
                 Settings = new Dictionary<string, string?> { ["account_id"] = "account-1" }
             }), () => Disposals++);
 
-        public Task<PluginConfigurationPage> CreateSetupPageAsync(SourceSetupContext context,
+        public async Task<PluginConfigurationPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath, string? catalogParentId,
             CancellationToken cancellationToken = default)
         {
-            Context = context;
+            Context = (folderType, catalogPath, catalogParentId);
             SetupToken = cancellationToken;
-            return Pending?.Task ?? Task.FromResult(CreatePage());
+            if (OmitPage)
+                return null;
+
+            return Pending is { } pending ? await pending.Task : CreatePage();
         }
+    }
+
+    [Fact]
+    public async Task LiveCaptureOptionCanConfigureAFolderWithoutALegacyProvider()
+    {
+        var source = new SetupProvider();
+        var option = new AddToListCaptureSource("test", "Camera", LiveSource: source, FolderType: "camera");
+        using var vm = new AddToListDialogViewModel(new FakeDriveProvider(), liveCaptureSources: [option])
+        {
+            CatalogPath = "/catalog.skycd"
+        };
+        vm.SetTargetParent("parent", "Selected folder");
+        vm.SelectSourceCommand.Execute(nameof(AddToListSourceMode.CaptureSource));
+        vm.CaptureDestination = Destination;
+        await vm.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.True(vm.DialogAccepted);
+        Assert.Null(vm.SelectedCaptureProvider);
+        Assert.Same(source, vm.CaptureLiveSource);
+        Assert.Equal(("camera", "/catalog.skycd", "parent"), source.Context);
+        Assert.Equal("account-1", vm.CreateCaptureDraft().Settings["account_id"]);
     }
 
     [Fact]
@@ -141,6 +172,41 @@ public class AddToListCaptureSourceTests
     }
 
     [Fact]
+    public async Task SetupProvider_ChangingFolderTypeReloadsPage()
+    {
+        var provider = new SetupProvider();
+        using var vm = CreateViewModel(provider);
+        vm.SetTargetParent(null, "Library");
+        vm.SourceMode = AddToListSourceMode.CaptureSource;
+        await vm.LoadCaptureSetupAsync();
+        var originalToken = provider.SetupToken;
+
+        vm.SelectedCaptureKind = vm.CaptureKinds.First(kind => kind.Id == "camera");
+        await vm.LoadCaptureSetupAsync();
+
+        Assert.Equal(("camera", null, null), provider.Context);
+        Assert.True(originalToken.IsCancellationRequested);
+        Assert.Equal(1, provider.Disposals);
+        Assert.NotNull(vm.CaptureSetupContent);
+    }
+
+    [Fact]
+    public async Task SetupProvider_NullPageUsesBuiltInCaptureFields()
+    {
+        var provider = new SetupProvider { OmitPage = true };
+        using var vm = CreateUrlViewModel(provider);
+        await vm.LoadCaptureSetupAsync();
+
+        Assert.True(vm.ShowCaptureLocationField);
+        await vm.ConfirmCommand.ExecuteAsync(null);
+        Assert.True(vm.DialogAccepted);
+
+        vm.Dispose();
+        await vm.AddCaptureSourceAsync();
+        Assert.Equal("http://example.com/stream.mjpg", provider.LastDraft!.Location);
+    }
+
+    [Fact]
     public async Task SetupProvider_InvalidDraftStaysOpenAndDoesNotAddSource()
     {
         var provider = new SetupProvider { Invalid = true };
@@ -169,7 +235,7 @@ public class AddToListCaptureSourceTests
         vm.CaptureDestination = Destination;
         await vm.ConfirmCommand.ExecuteAsync(null);
         Assert.True(vm.DialogAccepted);
-        Assert.Equal(new SourceSetupContext("/catalog.skycd", "parent-1"), provider.Context);
+        Assert.Equal(("file", "/catalog.skycd", "parent-1"), provider.Context);
         Assert.False(vm.ShowLegacyCaptureFields);
         Assert.False(vm.ShowCaptureFilePicker);
         Assert.Null(await vm.CapturePreviewAsync());

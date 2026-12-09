@@ -45,9 +45,9 @@
       },
       "SkyCD.Plugin.InternetSource.WebDav": {
         "type": "Direct",
-        "requested": "[0.1.1, 0.1.1]",
-        "resolved": "0.1.1",
-        "contentHash": "nEhjkR+0BlorTWwFmwVjCgpGJSLBGWMcQswJDHS5vJR8CrANalK2SC6BxsjzGOgRAZnzpyVKrosF/8Sos2c6IQ==",
+        "requested": "[0.1.3, 0.1.3]",
+        "resolved": "0.1.3",
+        "contentHash": "1OyQJH7Q0HA4DskdWFGlDjkbUg6fuclyTnhsCa0vEaE+jB5g7hBozuZouKI/KFet3zjIIgKA32r0CSREQJlzcg==",
         "dependencies": {
           "WebDav.Client": "2.9.0"
         }
@@ -56,7 +56,7 @@
         "type": "Direct",
         "requested": "[3.0.0-alpha.48, 3.0.0-alpha.48]",
         "resolved": "3.0.0-alpha.48",
-        "contentHash": "uiFcJULsMKuGg09ihfRGuyiZIIu/XfVbCFa+v06zpfcHtYkXEoaMLLNZZ7+4M3q/fyb5nOcebT8bRlOUMGi43g=="
+        "contentHash": "JDK64rpVZpV2QSyRSHZFYfG1lhnTqzPst6diMfAnF4G5OF65KiHxwPBPD3x7BQTZeD1FgwNXm3ZCuJUQLo6zsA=="
       },
       "xunit.runner.visualstudio": {
         "type": "Direct",

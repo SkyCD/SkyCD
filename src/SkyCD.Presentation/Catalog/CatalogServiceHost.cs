@@ -5,8 +5,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Couchbase;
 using SkyCD.Documents.Enum;
+using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Exceptions;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Services;
@@ -23,6 +25,28 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
     private readonly Dictionary<string, ActiveSource> activeSources = new(StringComparer.Ordinal);
 
     public ICatalogService ForPlugin(string pluginId) => new PluginCatalogService(this, pluginId);
+
+    internal async Task CreateSourceFolderAsync(ILiveSource selectedSource, string catalogPath, string? parentId,
+        string name, string folderType,
+        IReadOnlyDictionary<string, string?> settings, string? physicalRoot,
+        IReadOnlyCollection<(string PluginId, ILiveSource Source)> sources, CancellationToken cancellationToken)
+    {
+        var matches = sources.Where(source => source.Source.SupportedFolderTypes.Contains(folderType, StringComparer.Ordinal))
+            .ToArray();
+        if (matches.Length > 1)
+        {
+            throw new LiveSourceTypeConflictException(folderType);
+        }
+
+        if (matches is not [var match] || !ReferenceEquals(match.Source, selectedSource))
+        {
+            throw new SourceRecordImportException();
+        }
+
+        await resolveViewModel().CreateLiveSourceFolderAsync(catalogPath, parentId, name, folderType, settings,
+            physicalRoot, cancellationToken).ConfigureAwait(false);
+        await SynchronizeAsync(sources).ConfigureAwait(false);
+    }
 
     internal async Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> records,
         IReadOnlyCollection<(string PluginId, ILiveSource Source)> sources, CancellationToken cancellationToken)
@@ -42,6 +66,11 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
                     .Distinct(StringComparer.Ordinal)
                     .Select(type => (Type: type, source.PluginId, source.Source)))
                 .ToLookup(source => source.Type, StringComparer.Ordinal);
+            if (candidates.Count == 0 && activeSources.Count == 0)
+            {
+                return;
+            }
+
             var expected = new Dictionary<string, (CatalogRecord Folder, string PluginId, ILiveSource Source)>(
                 StringComparer.Ordinal);
 
@@ -51,6 +80,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
                 var folders = DatabaseGate.Run(repository.Collection.Database, () =>
                     repository.GetAll()
                         .Where(entry => entry.Type == CatalogDocumentType.Folder &&
+                                        !MainWindowViewModel.IsPausedCaptureFolder(entry) &&
                                         entry.Properties.ContainsKey(CatalogRecordProjection.SourceTypeProperty))
                         .ToArray());
                 foreach (var folder in folders)
@@ -115,11 +145,16 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
                     continue;
                 }
 
+                var protectedSource = source as IHasSecretProperties;
                 var token = new LiveCatalogRegistration(pluginId, id, folder.SourceType!, repository, generation,
-                    catalog);
+                    catalog, protectedSource?.SecretPropertiesNames ?? []);
                 try
                 {
-                    await source.RegisterAsync(folder, token, CancellationToken.None).ConfigureAwait(false);
+                    await CatalogPropertyProtection.RunForPluginPropertiesAsync(protectedSource, async () =>
+                    {
+                        await source.RegisterAsync(folder, token, CancellationToken.None).ConfigureAwait(false);
+                        return true;
+                    }).ConfigureAwait(false);
                     activeSources.Add(id, new ActiveSource(source, token));
                 }
                 catch (Exception exception)

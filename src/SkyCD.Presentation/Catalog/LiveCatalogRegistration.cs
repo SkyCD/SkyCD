@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Threading;
 using SkyCD.Documents.Repository;
 using SkyCD.SDK.Capabilities.Catalog;
@@ -5,7 +7,8 @@ using SkyCD.SDK.Capabilities.Catalog;
 namespace SkyCD.Presentation.Catalog;
 
 internal sealed class LiveCatalogRegistration(string pluginId, string folderId, string sourceType,
-    CatalogDocumentRepository repository, int generation, OpenCatalogState catalog) : ICatalogMediaToken
+    CatalogDocumentRepository repository, int generation, OpenCatalogState catalog,
+    IEnumerable<string> secretProperties) : ICatalogMediaToken
 {
     private int revoked;
 
@@ -16,6 +19,8 @@ internal sealed class LiveCatalogRegistration(string pluginId, string folderId, 
     public string SourceType { get; } = sourceType;
 
     public CatalogDocumentRepository Repository { get; } = repository;
+
+    public IReadOnlySet<string> SecretProperties { get; } = new HashSet<string>(secretProperties, StringComparer.OrdinalIgnoreCase);
 
     public bool IsCurrent => Volatile.Read(ref revoked) == 0 &&
                              generation == catalog.Generation &&

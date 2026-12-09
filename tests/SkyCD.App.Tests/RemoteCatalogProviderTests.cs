@@ -23,6 +23,34 @@ namespace SkyCD.App.Tests;
 
 public sealed class RemoteCatalogProviderTests
 {
+    [Theory]
+    [InlineData(@"\\server\share\path", "/share/path")]
+    [InlineData("smb://server/share/path", "/share/path")]
+    [InlineData(@"\\server\share\report%20final", "/share/report%20final")]
+    [InlineData("smb://server/share/report%2520final", "/share/report%20final")]
+    [InlineData(@"\\server\share\a#b", "/share/a#b")]
+    [InlineData("smb://server/share/a%23b", "/share/a#b")]
+    public void Parse_UncAndSmbAddresses_ResolveToOneLocationModel(string address, string expectedPath)
+    {
+        var location = RemoteLocationParser.Parse(address);
+        Assert.Equal("smb", location.Scheme);
+        Assert.Equal("server", location.Host);
+        Assert.Equal(445, location.Port);
+        Assert.Equal(expectedPath, location.Path);
+    }
+
+    [Theory]
+    [InlineData("webdav://example.com/pub", "webdav", 80, "/pub")]
+    [InlineData("webdavs://example.com/pub", "webdavs", 443, "/pub")]
+    [InlineData("webdav://example.com:8080/a%20b/", "webdav", 8080, "/a b")]
+    public void Parse_WebDavSchemesAndNormalizesPath(string address, string scheme, int port, string path)
+    {
+        var location = RemoteLocationParser.Parse(address);
+        Assert.Equal(scheme, location.Scheme);
+        Assert.Equal(port, location.Port);
+        Assert.Equal(path, location.Path);
+    }
+
     [Fact]
     public void InstalledWebDavProviderIsDiscoveredFromItsPluginFolder()
     {

@@ -23,6 +23,83 @@ public partial class MainWindowViewModel
     private const string LiveSourceOwner = "skycd.live_source_owner";
     private const string LiveSourceRecordId = "skycd.live_source_record_id";
 
+    internal async Task CreateLiveSourceFolderAsync(string catalogPath, string? parentId, string name,
+        string folderType, IReadOnlyDictionary<string, string?> settings, string? physicalRoot,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folderType);
+        ValidateSourceSegment(name);
+        var repository = catalogRepository ?? throw new SourceRecordImportException();
+        var properties = new PropertiesCollection();
+        foreach (var (key, value) in settings)
+        {
+            if (string.IsNullOrWhiteSpace(key) ||
+                key.StartsWith("skycd.live_source_", StringComparison.OrdinalIgnoreCase) ||
+                InternetSourceRefreshSettings.IsCredentialStorageProperty(key) ||
+                CatalogPropertyProtection.IsEncrypted(value))
+            {
+                throw new SourceRecordImportException();
+            }
+
+            if (value is not null)
+            {
+                properties[key] = value;
+            }
+        }
+
+        if (physicalRoot is not null)
+        {
+            if (!Path.IsPathFullyQualified(physicalRoot))
+            {
+                throw new SourceRecordImportException();
+            }
+
+            properties[LiveSourceRoot] = Path.GetFullPath(physicalRoot);
+            properties["Icon"] = CatalogDocument.CaptureFolderIconGlyph;
+        }
+
+        properties[CatalogRecordProjection.SourceTypeProperty] = folderType;
+        var id = Guid.NewGuid().ToString("N");
+        await Task.Run(() => DatabaseGate.InBatch(repository.Collection.Database, () =>
+        {
+            GuardSourceRecordCatalog(repository, catalogPath);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (parentId is not null && (repository.Get(parentId) is not { } parent ||
+                                         !DropDestination.IsContainer(parent.Type)))
+            {
+                throw new SourceRecordImportException();
+            }
+
+            repository.Save(id, new CatalogDocument
+            {
+                Id = id,
+                Name = name,
+                ParentId = ResolveCaptureParent(repository, parentId),
+                Type = CatalogDocumentType.Folder,
+                Properties = properties
+            });
+        }), cancellationToken).ConfigureAwait(false);
+
+        void Refresh()
+        {
+            if (ReferenceEquals(repository, catalogRepository))
+            {
+                RefreshTreeNodes();
+                RefreshBrowserItemsForSelection(preserveViewport: true);
+                MarkCatalogEdited(isUndoRecorded: false);
+            }
+        }
+
+        if (Avalonia.Application.Current is null || Dispatcher.UIThread.CheckAccess())
+        {
+            Refresh();
+        }
+        else
+        {
+            await Dispatcher.UIThread.InvokeAsync(Refresh);
+        }
+    }
+
     internal async Task UpsertLiveSourceRecordAsync(LiveCatalogRegistration registration, CatalogRecord record,
         CancellationToken cancellationToken)
     {
@@ -58,13 +135,22 @@ public partial class MainWindowViewModel
                     continue;
                 }
 
-                properties[key] = value;
+                properties[key] = registration.SecretProperties.Contains(key)
+                    ? value switch
+                    {
+                        string secret => CatalogPropertyProtection.Protect(key, secret),
+                        null => null,
+                        _ => throw new SourceRecordImportException()
+                    }
+                    : value;
             }
 
             var size = record.Size;
+            var parentId = existing?.ParentId ?? folder.Id;
             if (record.SourceFilePath is { } sourceFile)
             {
-                var physicalPath = RequireLiveSourceFile(folder, sourceFile);
+                var (physicalPath, segments) = RequireLiveSourceFile(folder, sourceFile);
+                parentId = EnsureLiveSourceDirectories(registration, segments);
                 properties["FullName"] = physicalPath;
                 size = new FileInfo(physicalPath).Length;
             }
@@ -75,14 +161,14 @@ public partial class MainWindowViewModel
             {
                 Id = id,
                 Name = record.Name,
-                ParentId = folder.Id,
+                ParentId = parentId,
                 Size = size,
                 Type = record.Kind == CatalogRecordKind.Media ? CatalogDocumentType.Media : CatalogDocumentType.File,
                 Status = existing?.Status,
                 UnresolvedAscdStatus = existing?.UnresolvedAscdStatus,
                 Properties = properties
             });
-            CatalogSizeMaintenance.RecalculateAncestors(repository, [folder.Id]);
+            CatalogSizeMaintenance.RecalculateAncestors(repository, [parentId, existing?.ParentId]);
 
             if (existing is null && captureMetadataQueue is { } queue &&
                 OpenSiblingRepository<AppOptionsDocument, AppOptionsDocumentRepository>(repository)
@@ -105,7 +191,7 @@ public partial class MainWindowViewModel
         var deleted = false;
         await Task.Run(() => DatabaseGate.InBatch(repository.Collection.Database, () =>
         {
-            var folder = RequireLiveSourceFolder(registration);
+            RequireLiveSourceFolder(registration);
             cancellationToken.ThrowIfCancellationRequested();
             var existing = repository.Get(id);
             if (existing is null)
@@ -117,7 +203,7 @@ public partial class MainWindowViewModel
             deleted = repository.Delete(id);
             repository.InvalidateSnapshot();
             captureMetadataQueue?.Remove(id);
-            CatalogSizeMaintenance.RecalculateAncestors(repository, [folder.Id]);
+            CatalogSizeMaintenance.RecalculateAncestors(repository, [existing.ParentId]);
         }), cancellationToken).ConfigureAwait(false);
 
         if (deleted)
@@ -131,6 +217,7 @@ public partial class MainWindowViewModel
         if (!registration.IsCurrent || WritableSourceCatalogPath is null ||
             !ReferenceEquals(catalogRepository, registration.Repository) ||
             registration.Repository.Get(registration.FolderId) is not { Type: CatalogDocumentType.Folder } folder ||
+            IsPausedCaptureFolder(folder) ||
             !Equals(folder.Properties.GetValueOrDefault(CatalogRecordProjection.SourceTypeProperty), registration.SourceType))
         {
             throw new InvalidCatalogMediaTokenException();
@@ -142,7 +229,7 @@ public partial class MainWindowViewModel
     private static void RequireOwnedLiveRecord(CatalogDocument document, LiveCatalogRegistration registration,
         string sourceRecordId)
     {
-        if (document.ParentId != registration.FolderId ||
+        if (!IsWithinLiveSource(registration, document.ParentId) ||
             document.Type is not (CatalogDocumentType.File or CatalogDocumentType.Media) ||
             !Equals(document.Properties.GetValueOrDefault(LiveSourceOwner), registration.PluginId) ||
             !Equals(document.Properties.GetValueOrDefault(LiveSourceRecordId), sourceRecordId))
@@ -154,7 +241,62 @@ public partial class MainWindowViewModel
     private static string LiveRecordId(LiveCatalogRegistration registration, string sourceRecordId) =>
         SourceRecordStableId("live", registration.PluginId, registration.FolderId, sourceRecordId);
 
-    private static string RequireLiveSourceFile(CatalogDocument folder, string sourceFile)
+    private static bool IsWithinLiveSource(LiveCatalogRegistration registration, string? parentId)
+    {
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        while (parentId is not null && parentId != registration.FolderId)
+        {
+            if (!visited.Add(parentId) || registration.Repository.Get(parentId) is not { Type: CatalogDocumentType.Folder } parent ||
+                !Equals(parent.Properties.GetValueOrDefault(LiveSourceOwner), registration.PluginId) ||
+                !Equals(parent.Properties.GetValueOrDefault(LiveSourceRoot), registration.FolderId))
+            {
+                return false;
+            }
+
+            parentId = parent.ParentId;
+        }
+
+        return parentId == registration.FolderId;
+    }
+
+    private static string EnsureLiveSourceDirectories(LiveCatalogRegistration registration, ReadOnlySpan<string> segments)
+    {
+        var parentId = registration.FolderId;
+        foreach (var segment in segments)
+        {
+            var id = SourceRecordStableId("live-directory", registration.PluginId, registration.FolderId, parentId, segment);
+            if (registration.Repository.Get(id) is { } existing)
+            {
+                if (existing.Type != CatalogDocumentType.Folder || existing.ParentId != parentId ||
+                    !Equals(existing.Properties.GetValueOrDefault(LiveSourceOwner), registration.PluginId) ||
+                    !Equals(existing.Properties.GetValueOrDefault(LiveSourceRoot), registration.FolderId))
+                {
+                    throw new InvalidCatalogMediaTokenException();
+                }
+            }
+            else
+            {
+                registration.Repository.Save(id, new CatalogDocument
+                {
+                    Id = id,
+                    Name = segment,
+                    ParentId = parentId,
+                    Type = CatalogDocumentType.Folder,
+                    Properties = new PropertiesCollection
+                    {
+                        [LiveSourceOwner] = registration.PluginId,
+                        [LiveSourceRoot] = registration.FolderId
+                    }
+                });
+            }
+
+            parentId = id;
+        }
+
+        return parentId;
+    }
+
+    private static (string Path, string[] Directories) RequireLiveSourceFile(CatalogDocument folder, string sourceFile)
     {
         if (folder.Properties.GetValueOrDefault(LiveSourceRoot) is not string root ||
             !Path.IsPathFullyQualified(root) || !Path.IsPathFullyQualified(sourceFile))
@@ -164,13 +306,14 @@ public partial class MainWindowViewModel
 
         var fullPath = Path.GetFullPath(sourceFile);
         var relative = Path.GetRelativePath(Path.GetFullPath(root), fullPath);
-        foreach (var segment in relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
+        var segments = relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        foreach (var segment in segments)
         {
             ValidateSourceSegment(segment);
         }
 
         ValidateSourcePhysicalPath(fullPath, directory: false);
-        return fullPath;
+        return (fullPath, segments[..^1]);
     }
 
     private async Task RefreshLiveSourceMutationAsync(LiveCatalogRegistration registration, bool metadataQueued)

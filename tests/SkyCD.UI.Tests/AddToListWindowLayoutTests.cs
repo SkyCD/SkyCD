@@ -26,6 +26,8 @@ using SkyCD.App.Views;
 using SkyCD.Presentation.Views;
 using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Capture;
 using SkyCD.UI.Localization;
@@ -839,54 +841,9 @@ public sealed class AddToListWindowLayoutTests
     }
 
     [AvaloniaFact]
-    public void SelectingProtocolAddsTheFieldsFromItsConnector()
-    {
-        var firstUi = new CustomConnectionUi("FTP");
-        var secondUi = new CustomConnectionUi("WEBDAV");
-        var registry = new RemoteCatalogProviderRegistry([
-            RemoteCatalogProviderRegistry.Default.Get("ftp"),
-            RemoteCatalogProviderRegistry.Default.Get("webdav"),
-        ], [firstUi, secondUi]);
-        using var fixture = ShowWindow(AddToListSourceMode.Internet, internetProviders: registry);
-        var form = fixture.Root.GetVisualDescendants().OfType<RemoteConnectionForm>().Single();
-        var fields = form.FindControl<ContentControl>("ProtocolFields")!;
-        var actions = form.FindControl<ContentControl>("ProtocolActions")!;
-
-        SelectAndAssert("ftp", firstUi);
-        SelectAndAssert("webdav", secondUi);
-        SelectAndAssert("ftp", firstUi);
-
-        void SelectAndAssert(string scheme, CustomConnectionUi provider)
-        {
-            fixture.ViewModel.InternetProtocol = scheme;
-            Assert.Same(provider.Form, fields.Content);
-            Assert.Same(provider.Actions, actions.Content);
-            Assert.Equal(scheme, provider.Form.DataContext);
-            Assert.Same(form, fixture.Root.GetVisualDescendants().OfType<RemoteConnectionForm>().Single());
-        }
-    }
-
-    private sealed class CustomConnectionUi(string scheme) : IRemoteConnectionUiCapability
-    {
-        public IReadOnlyCollection<string> Schemes { get; } = [scheme];
-        public TextBlock Form { get; } = new() { Text = "Custom connection settings" };
-        public Button Actions { get; } = new() { Content = "Connector action" };
-
-        public object CreateConnectionActions(RemoteConnectionUiContext context) => Actions;
-
-        public object CreateConnectionFields(RemoteConnectionUiContext context)
-        {
-            Form.DataContext = context.Scheme;
-            return Form;
-        }
-    }
-
-    [AvaloniaFact]
     public void ProtocolFieldsAndCheckUseEqualHeightsAndVerticalGaps()
     {
-        var registry = new RemoteCatalogProviderRegistry(
-            [RemoteCatalogProviderRegistry.Default.Get("ftp")], [new LayoutConnectionUi()]);
-        using var fixture = ShowWindow(AddToListSourceMode.Internet, internetProviders: registry);
+        using var fixture = ShowWindow(AddToListSourceMode.Internet);
         fixture.ViewModel.InternetProtocol = "ftp";
         fixture.ViewModel.InternetCredentials.UseAnonymous = false;
         fixture.Window.UpdateLayout();
@@ -895,8 +852,7 @@ public sealed class AddToListWindowLayoutTests
             AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.InternetPath));
         var connection = fixture.Root.GetVisualDescendants().OfType<RemoteConnectionForm>().Single();
         var credentials = connection.GetVisualDescendants().OfType<RemoteCredentialsForm>().Single();
-        var protocolFields = connection.FindControl<ContentControl>("ProtocolFields")!;
-        var credentialFields = credentials.GetVisualDescendants().Concat(protocolFields.GetVisualDescendants()).OfType<Control>()
+        var credentialFields = credentials.GetVisualDescendants().OfType<Control>()
             .Where(control => control is TextBox or ComboBox && control.IsEffectivelyVisible)
             .Select(control => BoundsRelativeTo(control, fixture.Root))
             .OrderBy(bounds => bounds.Top)
@@ -915,16 +871,6 @@ public sealed class AddToListWindowLayoutTests
         {
             Assert.Equal(8, next.Top - previous.Bottom, 1);
         }
-    }
-
-    private sealed class LayoutConnectionUi : IRemoteConnectionUiCapability
-    {
-        public IReadOnlyCollection<string> Schemes { get; } = ["ftp"];
-
-        public object CreateConnectionFields(RemoteConnectionUiContext context) =>
-            new ComboBox { Classes = { "source-field" } };
-
-        public object? CreateConnectionActions(RemoteConnectionUiContext context) => context.CreateStandardAction();
     }
 
     private static double IconInset(PackIconControl icon, Control container) =>
@@ -1082,13 +1028,49 @@ public sealed class AddToListWindowLayoutTests
         Assert.Equal(camera.Url, requested.Location);
     }
 
+    [AvaloniaFact]
+    public void LiveInternetSourceEmbedsItsPageInTheInternetSection()
+    {
+        var source = new TestInternetLiveSource();
+        var option = new AddToListInternetSource("Feed", LiveSource: source, FolderType: "test.feed");
+        using var fixture = ShowWindow(AddToListSourceMode.Internet, liveInternetSources: [option]);
+        var picker = fixture.Window.FindControl<ComboBox>("InternetProtocolComboBox")!;
+        picker.SelectedItem = option;
+        Dispatcher.UIThread.RunJobs();
+        fixture.Window.UpdateLayout();
+
+        Assert.True(source.Content.IsEffectivelyVisible);
+        Assert.False(fixture.Window.FindControl<Button>("PasteInternetUrlButton")!.IsEffectivelyVisible);
+        var actions = fixture.Window.FindControl<StackPanel>("DialogActions")!;
+        Assert.True(BoundsRelativeTo(source.Content, fixture.Root).Bottom <= BoundsRelativeTo(actions, fixture.Root).Top);
+    }
+
+    private sealed class TestInternetLiveSource : ILiveSource
+    {
+        public LiveSourceType Type => LiveSourceType.InternetSource;
+        public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["test.feed"];
+        public Control Content { get; } = new TextBox { Classes = { "source-field" } };
+
+        public Task<PluginConfigurationPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath,
+            string? catalogParentId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<PluginConfigurationPage?>(new(() => Content,
+                _ => Task.FromResult(new PluginConfigurationResult { Success = true })));
+
+        public Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+
+        public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
     private static AddToListFixture ShowWindow(
         AddToListSourceMode initialMode,
         FakeCaptureProvider? provider = null,
-        RemoteCatalogProviderRegistry? internetProviders = null)
+        RemoteCatalogProviderRegistry? internetProviders = null,
+        IReadOnlyList<AddToListInternetSource>? liveInternetSources = null)
     {
         var viewModel = new AddToListDialogViewModel(new FakeDriveProvider(), initialMode,
-            captureProviders: [provider ?? new FakeCaptureProvider()], internetProviders: internetProviders);
+            captureProviders: [provider ?? new FakeCaptureProvider()], internetProviders: internetProviders,
+            liveInternetSources: liveInternetSources);
         var window = new AddToListWindow { DataContext = viewModel };
         window.Show();
         Dispatcher.UIThread.RunJobs();

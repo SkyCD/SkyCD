@@ -4,11 +4,9 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Presentation.Scanning;
-using SkyCD.Presentation.Views;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.UI.Localization;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
@@ -23,13 +21,15 @@ public partial class AddToListDialogViewModel
     public IReadOnlyCollection<string> InternetProtocols { get; }
     private IReadOnlyList<AddToListInternetSource> ProtocolSources { get; }
 
+    private IReadOnlyList<AddToListInternetSource> LiveInternetSources { get; }
     private AddToListInternetSource? selectedAccountSource;
+    private AddToListInternetSource? selectedLiveInternetSource;
 
     public IReadOnlyList<AddToListInternetSource> InternetSources { get; private set; }
     public bool HasInternetSources => InternetSources.Count > 0;
 
     public IEnumerable<IGrouping<string, AddToListInternetSource>> InternetSourceGroups => InternetSources
-        .GroupBy(source => source.Protocol is not null
+        .GroupBy(source => source.Protocol is not null || source.LiveSource is not null
             ? UiKeys.InternetSourceNetworkProtocols
             : source.Connector?.ProviderId?.ToLowerInvariant() switch
             {
@@ -48,7 +48,7 @@ public partial class AddToListDialogViewModel
 
     public AddToListInternetSource? SelectedInternetSource
     {
-        get => selectedAccountSource is { } source && IsSourceFromAccount
+        get => IsLiveInternetSource ? selectedLiveInternetSource : selectedAccountSource is { } source && IsSourceFromAccount
             ? source
             : ProtocolSources.FirstOrDefault(source => source.Protocol == InternetProtocol);
         set
@@ -59,7 +59,19 @@ public partial class AddToListDialogViewModel
             }
 
             selectedAccountSource = value.Connector is null ? null : value;
-            if (value.Protocol is { } protocol)
+            selectedLiveInternetSource = value.LiveSource is null ? null : value;
+            if (value.LiveSource is not null)
+            {
+                if (IsLiveInternetSource)
+                {
+                    RefreshLiveInternetSetup();
+                }
+                else
+                {
+                    SourceMode = AddToListSourceMode.LiveInternet;
+                }
+            }
+            else if (value.Protocol is { } protocol)
             {
                 InternetProtocol = protocol;
                 SourceMode = AddToListSourceMode.Internet;
@@ -79,6 +91,27 @@ public partial class AddToListDialogViewModel
             OnPropertyChanged(nameof(IsDestinationSectionVisible));
             ApplyAccountChoices(accountChoices);
         }
+    }
+
+    private AddToListSourceMode PreferredInternetSourceMode()
+    {
+        if (selectedLiveInternetSource is not null)
+        {
+            return AddToListSourceMode.LiveInternet;
+        }
+
+        if (selectedAccountSource is not null)
+        {
+            return AddToListSourceMode.FromAccount;
+        }
+
+        if (ProtocolSources.Count == 0 && LiveInternetSources.FirstOrDefault() is { } source)
+        {
+            selectedLiveInternetSource = source;
+            return AddToListSourceMode.LiveInternet;
+        }
+
+        return AddToListSourceMode.Internet;
     }
 
     public string? SelectedInternetAccountId => SelectedInternetSource?.Connector?.ProviderId;
@@ -117,21 +150,7 @@ public partial class AddToListDialogViewModel
 
     public LoginDialogViewModel InternetCredentials { get; }
 
-    public (Control? Fields, Control? Actions) CreateInternetConnectionUi()
-    {
-        var context = new RemoteConnectionUiContext(InternetProtocol, InternetCredentials,
-            () => new RemoteConnectionCheck { DataContext = this })
-        {
-            Endpoint = InternetCredentials,
-        };
-        var plugin = InternetProviders.FindUi(InternetProtocol);
-        return plugin is null
-            ? (null, context.CreateStandardAction() as Control)
-            : (plugin.CreateConnectionFields(context) as Control, plugin.CreateConnectionActions(context) as Control);
-    }
-
-    public bool UsesBuiltInTlsFields => InternetCredentials.IsFtp &&
-        InternetProviders.FindUi(InternetProtocol) is null;
+    public bool UsesBuiltInTlsFields => InternetCredentials.IsFtp;
 
     [ObservableProperty] private string internetProtocol;
 
