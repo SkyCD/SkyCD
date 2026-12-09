@@ -30,6 +30,7 @@ using SkyCD.UI.Controls.Preview;
 using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Host.Menu;
+using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MediaCache;
@@ -5216,7 +5217,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var owner = menuExtensionManager.GetCommandOwner(commandId) as ICatalogFeaturePluginCapability;
+        var menuOwner = menuExtensionManager.GetCommandOwner(commandId);
+        var owner = menuOwner as ICatalogFeaturePluginCapability;
         var features = catalogFeatures;
         if (owner is not null && features?.GetOwnedEntryCommand(owner, commandId) is { AppliesTo: not null } entryCommand)
         {
@@ -5243,8 +5245,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 HostApi = hostApi
             };
 
-            var result = await menuExtensionManager.ExecuteAsync(commandId, context,
-                PluginMenuTimeout(commandId), cancellation.Token);
+            var result = await CatalogPropertyProtection.RunForPluginPropertiesAsync(menuOwner as IHasSecretProperties,
+                () => menuExtensionManager.ExecuteAsync(commandId, context, PluginMenuTimeout(commandId), cancellation.Token));
 
             if (result.TimedOut)
             {
