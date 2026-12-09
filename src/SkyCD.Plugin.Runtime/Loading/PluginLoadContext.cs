@@ -115,7 +115,7 @@ public sealed class PluginLoadContext : AssemblyLoadContext
         if (string.Equals(assemblyName.Name, TranslationAssemblyName, StringComparison.OrdinalIgnoreCase))
         {
             // GenDesc and the installed provider need the same CLR type for service provisioning.
-            // When the provider is absent, the host copy keeps GenDesc discoverable.
+            // Keep older consumers that reference the implementation compatible with installed providers.
             var provider = resolveInstalledTranslation?.Invoke();
             return provider?.GetName().Version >= assemblyName.Version ? provider : null;
         }

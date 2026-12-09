@@ -9,7 +9,6 @@ using SkyCD.Cli.Enum;
 using SkyCD.App.Views;
 using SkyCD.Logging;
 using SkyCD.Presentation.Operations;
-using SkyCD.Plugin.InternetSource.WebDav;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.App;
@@ -53,11 +52,7 @@ sealed class Program
             var cliResult = CliEntryPoint.TryRun(
                 args,
                 capturedWriter ?? stdout,
-                capturedWriter ?? stderr,
-                bundledAssemblies:
-                [
-                    typeof(WebDavInternetSource).Assembly
-                ]);
+                capturedWriter ?? stderr);
             if (cliResult.Handled)
             {
                 if (output is not null)

@@ -48,7 +48,6 @@ using SkyCD.Plugin.Host.Filtering;
 using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Host.Menu;
-using SkyCD.Plugin.InternetSource.WebDav;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.UI.Localization;
@@ -236,7 +235,6 @@ public partial class App : Avalonia.Application
             ?? appServiceProvider!.Resolve<MainWindowViewModel>());
         ServiceProvider.RegisterInstance(sourceHost);
         ServiceProvider.RegisterInstance<ISourceRecordImporter>(sourceHost);
-        pluginManager.RegisterBundledAssembly(typeof(WebDavInternetSource).Assembly);
         pluginManager.PluginsChanged += (_, _) => RemoteCatalogProviderRegistry.SetEnabledProviders(
             pluginManager.GetCapabilities<IRemoteCatalogConnectorProvider>(),
             pluginManager.GetCapabilities<IRemoteConnectionUiCapability>());

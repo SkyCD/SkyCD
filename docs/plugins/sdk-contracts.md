@@ -45,11 +45,10 @@ callback. See the [SDK migration guide](https://github.com/SkyCD/SkyCD.SDK#plugi
   assembly identity for provisioning.
 - `src/`: application internals only. Nothing under `src/` is a plugin reference.
 
-Translation publishes its provisioning interfaces in
-[`SkyCD.Plugin.Feature.Translation`](https://github.com/SkyCD/SkyCD.Plugin.Feature.Translation).
-GenDesc compiles against that package. At runtime, SkyCD binds it to the installed Translation
-assembly and only activates GenDesc when the provider is enabled. SkyCD still supports the
-0.2.0 contracts assembly for older Translation installations and consumers.
+GenDesc references `SkyCD.Plugin.Feature.Translation.Contracts` and uses the SDK's
+`IRequiredPluginConsumer` hook. Install
+[`SkyCD.Plugin.Feature.Translation`](https://github.com/SkyCD/SkyCD.Plugin.Feature.Translation)
+through the installer or marketplace. GenDesc activates when the installed provider is enabled.
 
 ## Plugin-to-plugin capability provisioning
 
