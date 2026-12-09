@@ -24,7 +24,7 @@ public partial class MainWindowViewModel
     private const string LiveSourceRecordId = "skycd.live_source_record_id";
 
     internal async Task CreateLiveSourceFolderAsync(string catalogPath, string? parentId, string name,
-        string folderType, IReadOnlyDictionary<string, string?> settings, string? physicalRoot,
+        string folderType, IReadOnlyDictionary<string, string?> settings, IReadOnlySet<string> secretProperties, string? physicalRoot,
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(folderType);
@@ -43,7 +43,7 @@ public partial class MainWindowViewModel
 
             if (value is not null)
             {
-                properties[key] = value;
+                properties[key] = secretProperties.Contains(key) ? CatalogPropertyProtection.Protect(key, value) : value;
             }
         }
 

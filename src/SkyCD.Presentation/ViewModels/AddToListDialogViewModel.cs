@@ -6,6 +6,7 @@ using SkyCD.Presentation.Accounts;
 using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Capabilities.Accounts;
 using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Capabilities;
 using SkyCD.UI.Capture;
 using SkyCD.UI.Localization;
 using System;
@@ -227,6 +228,11 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
             : null);
 
     internal string CaptureSourceDisplayName => SelectedCaptureOption?.DisplayName ?? string.Empty;
+
+    internal bool CaptureSettingsNeedPassword => CaptureLiveSource is IHasSecretProperties protectedSource
+        ? acceptedCaptureSettings?.Any(setting => setting.Value is not null &&
+            protectedSource.SecretPropertiesNames.Contains(setting.Key, StringComparer.OrdinalIgnoreCase)) == true
+        : SelectedCaptureProvider is IHasSecretProperties { SecretPropertiesNames.Length: > 0 };
 
     public bool HasCaptureSetup => CaptureLiveSource is not null && (!captureSetupOmitted || SelectedCaptureOption?.LiveSource is not null);
     public bool ShowLegacyCaptureFields => !HasCaptureSetup;

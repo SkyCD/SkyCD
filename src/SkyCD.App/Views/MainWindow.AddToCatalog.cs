@@ -341,9 +341,7 @@ public partial class MainWindow
             (dialogVm.InternetCredentials.NeedsCatalogPassword ||
                 !dialogVm.InternetCredentials.ManagesCredentials && !dialogVm.InternetCredentials.UseAnonymous) ||
             dialogVm.SelectedAccount?.Session is IHasSecretProperties && dialogVm.IsSourceFromAccount ||
-            dialogVm.IsSourceCapture && (dialogVm.CaptureLiveSource as IHasSecretProperties ??
-                dialogVm.SelectedCaptureProvider as IHasSecretProperties) is
-            { SecretPropertiesNames.Length: > 0 };
+            dialogVm.IsSourceCapture && dialogVm.CaptureSettingsNeedPassword;
         if (needsPassword)
         {
             var passwordReady = false;

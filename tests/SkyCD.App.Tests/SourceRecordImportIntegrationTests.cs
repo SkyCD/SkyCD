@@ -141,7 +141,9 @@ public sealed class SourceRecordImportIntegrationTests : IDisposable
         {
             CatalogPropertyProtection.CatalogPassword = "test-live-source-password";
             await host.CreateSourceFolderAsync(source, context.CatalogPath, "library", "Feed", "test.feed",
-                new Dictionary<string, string?>(), null, sources, CancellationToken.None);
+                new Dictionary<string, string?> { ["live_secret"] = "source credentials" }, null, sources, CancellationToken.None);
+            Assert.Equal("source credentials", source.LastFolder?.Properties["live_secret"]);
+            Assert.True(CatalogPropertyProtection.IsEncrypted(context.Catalog.Get(source.LastFolder!.Id)!.Properties["live_secret"]));
             await service.UpsertAsync(Assert.Single(source.Tokens), new CatalogRecord("product", "Product", CatalogRecordKind.File)
             {
                 Properties = new Dictionary<string, object?> { ["live_secret"] = "license key" }

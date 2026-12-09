@@ -43,7 +43,9 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
             throw new SourceRecordImportException();
         }
 
-        await resolveViewModel().CreateLiveSourceFolderAsync(catalogPath, parentId, name, folderType, settings,
+        var secretProperties = new HashSet<string>((selectedSource as IHasSecretProperties)?.SecretPropertiesNames ?? [],
+            StringComparer.OrdinalIgnoreCase);
+        await resolveViewModel().CreateLiveSourceFolderAsync(catalogPath, parentId, name, folderType, settings, secretProperties,
             physicalRoot, cancellationToken).ConfigureAwait(false);
         await SynchronizeAsync(sources).ConfigureAwait(false);
     }
