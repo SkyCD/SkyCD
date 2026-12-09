@@ -35,7 +35,6 @@ using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.Versioning;
-using SkyCD.Presentation.Sources;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Descriptions;
 using SkyCD.Presentation.MediaCache;
@@ -239,8 +238,6 @@ public partial class App : Avalonia.Application
         ServiceProvider.RegisterInstance<PluginCatalogServiceResolver>(catalogHost.ForPlugin);
         var pluginManager = ServiceProvider.Resolve<PluginManager>();
         ServiceProvider.RegisterInstance<IPluginIconResolver>(IconArtworkResolver.Shared);
-        var sourceHost = new SourceFactoryHostApi(ResolveActiveCatalog);
-        ServiceProvider.RegisterInstance(sourceHost);
         var translations = appServiceProvider!.Resolve<PluginTranslationRegistry>();
         // Options can show a plugin as soon as it is enabled in the draft, before the runtime activates it.
         pluginManager.PluginsChanged += (_, _) => translations.Refresh(pluginManager.AvailablePlugins);
@@ -334,7 +331,6 @@ public partial class App : Avalonia.Application
             try { consumer.InitializeMimeTypeRegistry(mimeTypes); }
             catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "mime-types", exception); }
         }
-        var captureHost = ServiceProvider.Resolve<SourceFactoryHostApi>();
         var catalogSaveHost = new CatalogSaveHostApi(
             appServiceProvider.Resolve<RepositoryManager>(),
             appServiceProvider.Resolve<OpenCatalogState>(),
@@ -365,12 +361,6 @@ public partial class App : Avalonia.Application
             {
                 try { consumer.InitializeOptionsNavigation(pageId => OpenPluginOptionsAsync(plugin.Id, pageId)); }
                 catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "options", exception); }
-            }
-
-            foreach (var consumer in plugin.Capabilities.OfType<ISourceFactoryHostConsumer>())
-            {
-                try { consumer.InitializeSourceFactoryHost(captureHost); }
-                catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "capture", exception); }
             }
 
             foreach (var consumer in plugin.Capabilities.OfType<IDescriptionEntryFactsConsumer>())

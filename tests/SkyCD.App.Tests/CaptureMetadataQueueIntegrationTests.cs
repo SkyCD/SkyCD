@@ -12,7 +12,6 @@ using SkyCD.Couchbase.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
-using SkyCD.Presentation.Sources;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.SDK.Capabilities.Sources;
@@ -212,8 +211,7 @@ public sealed class CaptureMetadataQueueIntegrationTests : IDisposable
         await viewModel.ImportSourceFilesAsync([file with { Properties = properties }]);
         Assert.Contains(context.Catalog.GetAll(), entry => entry.Name == file.Name);
 
-        var host = new SourceFactoryHostApi(() => viewModel);
-        await host.RemoveExpiredCaptureAsync("capture-1", file.Folder, null, expiredPath, CancellationToken.None);
+        await viewModel.RemoveExpiredCaptureAsync("capture-1", file.Folder, null, expiredPath, CancellationToken.None);
 
         var captureFolder = Assert.Single(context.Catalog.GetChildrenOf("library"));
         var day = Assert.Single(context.Catalog.GetChildrenOf(captureFolder.Id));

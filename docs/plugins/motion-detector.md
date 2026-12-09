@@ -28,12 +28,11 @@ The dialog panel collects, top to bottom:
 - a physical destination folder, required and always absolute;
 - an optional source label.
 
-Multiple sources can be configured at once. The planned live-source migration tracks each source as a catalog folder
-with its own configuration. SkyCD registers the source folder and issues a token for capture writes (issue #2750).
+Each capture source is configured on a catalog folder. SkyCD registers the folder with Motion Detector through
+`ILiveSource` and issues an `ICatalogMediaToken` for operations within that folder.
 
-Captured frames are written by the plugin into the physical destination folder and reported to the host
-through `ISourceFactoryHostApi.ImportSourceFilesAsync`. The host creates the catalog entries under
-`<root>/<capture folder>/<yyyy-MM-dd>/`, recalculates ancestor sizes and refreshes the browser.
+Motion Detector writes frames into the configured physical destination and registers them with
+`ICatalogService.UpsertAsync`. SkyCD updates the catalog hierarchy and ancestor sizes and refreshes the browser.
 
 ## Detectors
 

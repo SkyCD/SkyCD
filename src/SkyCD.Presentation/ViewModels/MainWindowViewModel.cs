@@ -599,6 +599,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     /// <summary>Gets whether captured files can be written into an open, writable catalog right now.</summary>
     public bool IsCaptureCatalogOpen => !isDisposed && !IsCatalogLoading && catalogRepository is not null;
+    private const string CaptureConfigurationPrefix = "Source factory: ";
+    private const string CaptureLocalizationValuePrefix = "i18n:";
     private const string CapturePausedProperty = "CapturePaused";
     private static bool IsCaptureFolder(CatalogDocument document) =>
         document.Type == CatalogDocumentType.Folder &&
@@ -702,7 +704,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 changedFolders: changedFolders, sourceId: sourceId);
             if (configuration is not null && repository.Get(folderId) is { } folder)
             {
-                const string prefix = ISourceFactoryFolderHost.ConfigurationPrefix;
+                const string prefix = CaptureConfigurationPrefix;
                 foreach (var key in folder.Properties.Keys.Where(key => key.StartsWith(prefix, StringComparison.Ordinal) &&
                              !configuration.ContainsKey(key[prefix.Length..])).ToArray())
                 {
@@ -6401,8 +6403,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             copy.Remove(CapturePausedProperty);
             copy.Remove(ICaptureCatalogPlacement.SourceIdProperty);
-            const string prefix = ISourceFactoryFolderHost.ConfigurationPrefix;
-            const string valuePrefix = ISourceFactoryFolderHost.LocalizationValuePrefix;
+            const string prefix = CaptureConfigurationPrefix;
+            const string valuePrefix = CaptureLocalizationValuePrefix;
             var localizer = LocalizationService.Current;
             foreach (var key in copy.Keys.Where(key => key.StartsWith(prefix, StringComparison.Ordinal)).ToArray())
             {
