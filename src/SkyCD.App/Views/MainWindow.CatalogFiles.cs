@@ -186,6 +186,8 @@ public partial class MainWindow
             CatalogPropertyProtection.NextSavePassword = null;
             newCatalog.AttachOpenCatalogState(window.openCatalogState);
             window.DataContext = newCatalog;
+            window.openCatalogState.AdvanceGeneration();
+            await App.SynchronizeLiveSourcesAsync(window.pluginManager);
         }
 
         private bool isOpening;
@@ -584,7 +586,7 @@ public partial class MainWindow
 
                                 CatalogPropertyProtection.CatalogPassword = password;
                                 hasLockedProperties = protectedProperties.Length > 0 && password is null;
-                            });
+                            }, afterCommit: window.openCatalogState.AdvanceGeneration);
 
                         // The plugin sees the entries after they are written, so its own storage and warnings stay
                         // a plugin concern; the host only folds the warnings into the status line.
@@ -626,6 +628,7 @@ public partial class MainWindow
                 window.DataContext = reloadedViewModel;
                 reloadedViewModel = null; // Ownership passes to the window.
                 loaded = true;
+                await App.SynchronizeLiveSourcesAsync(window.pluginManager);
                 window.logger.LogInformation("Opened catalog ({Extension}) with {ImportWarningCount} plugin import warnings and {FallbackCount} property fallbacks.",
                     extension, importWarnings.Count, nativeJsonPropertyFallbackCount);
                 if (nativeJsonPropertyFallbackCount > 0)

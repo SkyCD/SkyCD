@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using SkyCD.Documents.Repository;
 using SkyCD.SDK.Capabilities.Catalog;
 
@@ -11,6 +12,9 @@ namespace SkyCD.Presentation.Catalog;
 public sealed class OpenCatalogState : ICatalogRepositoryProvider
 {
     private string? path;
+    private int generation;
+
+    internal int Generation => Volatile.Read(ref generation);
 
     /// <summary>Gets the repository of the open catalog, or null when no catalog is open.</summary>
     public CatalogDocumentRepository? Repository { get; private set; }
@@ -36,6 +40,8 @@ public sealed class OpenCatalogState : ICatalogRepositoryProvider
 
     string? ICatalogRepositoryProvider.CatalogPath => path;
 
+    internal void AdvanceGeneration() => Interlocked.Increment(ref generation);
+
     /// <summary>Attaches the repository of a newly opened catalog.</summary>
     public void Attach(CatalogDocumentRepository? repository)
     {
@@ -45,6 +51,7 @@ public sealed class OpenCatalogState : ICatalogRepositoryProvider
         }
 
         Repository = repository;
+        AdvanceGeneration();
         Changed?.Invoke(this, repository is null ? CatalogLifecycle.Closed : CatalogLifecycle.Opened);
     }
 }

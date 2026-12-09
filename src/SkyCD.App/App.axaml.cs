@@ -228,11 +228,17 @@ public partial class App : Avalonia.Application
         var options = appOptionsRepository.GetOrCreateAppOptions();
         var pluginPath = options.PluginPath;
         ServiceProvider.RegisterInstance<IHostDialogService>(dialogService);
+        MainWindowViewModel ResolveActiveCatalog() =>
+            (desktopLifetime?.MainWindow as MainWindow)?.ActiveCaptureViewModel
+            ?? appServiceProvider!.Resolve<MainWindowViewModel>();
+
+        var catalogHost = new CatalogServiceHost(appServiceProvider!.Resolve<OpenCatalogState>(),
+            ResolveActiveCatalog, (source, exception) => PluginFailure.Publish(source, "catalog", exception));
+        ServiceProvider.RegisterInstance(catalogHost);
+        ServiceProvider.RegisterInstance<PluginCatalogServiceResolver>(catalogHost.ForPlugin);
         var pluginManager = ServiceProvider.Resolve<PluginManager>();
         ServiceProvider.RegisterInstance<IPluginIconResolver>(IconArtworkResolver.Shared);
-        var sourceHost = new SourceFactoryHostApi(() =>
-            (desktopLifetime?.MainWindow as MainWindow)?.ActiveCaptureViewModel
-            ?? appServiceProvider!.Resolve<MainWindowViewModel>());
+        var sourceHost = new SourceFactoryHostApi(ResolveActiveCatalog);
         ServiceProvider.RegisterInstance(sourceHost);
         ServiceProvider.RegisterInstance<ISourceRecordImporter>(sourceHost);
         pluginManager.PluginsChanged += (_, _) => RemoteCatalogProviderRegistry.SetEnabledProviders(
@@ -241,6 +247,8 @@ public partial class App : Avalonia.Application
         var translations = appServiceProvider!.Resolve<PluginTranslationRegistry>();
         // Options can show a plugin as soon as it is enabled in the draft, before the runtime activates it.
         pluginManager.PluginsChanged += (_, _) => translations.Refresh(pluginManager.AvailablePlugins);
+        pluginManager.PluginsChanged += (_, _) => Dispatcher.UIThread.Post(async () =>
+            await SynchronizeLiveSourcesAsync(pluginManager));
         // Staged catalog installs and updates become visible to assembly discovery only here, before the scan.
         PluginServiceRegistrator.ApplyPendingOperationsBeforeDiscoveryAsync(
                 appServiceProvider!.Resolve<IPluginPackageInstaller>())
@@ -253,6 +261,21 @@ public partial class App : Avalonia.Application
         InitializePluginConsumers(pluginManager);
         this.pluginManager = pluginManager;
         PluginRuntimeSynchronizer.ActivatePlugins(pluginManager);
+    }
+
+    internal static async Task SynchronizeLiveSourcesAsync(PluginManager manager)
+    {
+        try
+        {
+            await ServiceProvider.Resolve<CatalogServiceHost>().SynchronizeAsync(manager.Plugins
+                .SelectMany(plugin => plugin.Capabilities.OfType<ILiveSource>()
+                    .Select(source => (plugin.Id, source)))
+                .ToArray());
+        }
+        catch (Exception exception)
+        {
+            PluginFailure.Publish(typeof(CatalogServiceHost), "catalog", exception);
+        }
     }
 
     /// <summary>

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Couchbase.Lite;
 using DryIoc;
@@ -17,6 +18,7 @@ using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Exceptions;
 using SkyCD.Presentation.Sources;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.TestFixtures;
 using SkyCD.TestSupport;
@@ -29,6 +31,99 @@ public sealed class SourceRecordImportIntegrationTests : IDisposable
     private readonly AppDataSandbox sandbox = new();
 
     public void Dispose() => sandbox.Dispose();
+
+    [Fact]
+    public async Task LiveSourceReplacementRevokesOldTokenAndRegistersTheLoadedFolder()
+    {
+        using var context = new TestContext();
+        using var viewModel = context.CreateViewModel();
+        var state = new OpenCatalogState();
+        viewModel.AttachOpenCatalogState(state);
+        var source = new TestLiveSource();
+        var failures = new List<Exception>();
+        var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => failures.Add(exception));
+        var service = host.ForPlugin("skycd.test");
+        (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            service.ReplaceDocumentsAsync(AsyncEnumerable.Empty<CatalogRecord>()));
+
+        var root = new CatalogRecord("library", "Library", CatalogRecordKind.Folder);
+        var folder = new CatalogRecord("feed", "Feed", CatalogRecordKind.Folder)
+        {
+            ParentId = root.Id,
+            SourceType = "test.feed"
+        };
+        await host.ReplaceDocumentsAsync(new[] { root, folder }.ToAsyncEnumerable(), sources, CancellationToken.None);
+        var first = Assert.Single(source.Tokens);
+        Assert.Equal(folder.Id, source.LastFolder?.Id);
+        var snapshot = service.ReadDocumentsAsync();
+
+        var entry = new CatalogRecord("one", "New record", CatalogRecordKind.File) { ParentId = root.Id };
+        await Assert.ThrowsAsync<InvalidCatalogMediaTokenException>(async () =>
+            await host.ForPlugin("skycd.other").UpsertAsync(first, entry));
+        await service.UpsertAsync(first, entry);
+        var inserted = Assert.Single(context.Catalog.GetChildrenOf(folder.Id));
+        Assert.Equal(inserted.Id, Assert.Single(context.Queue.GetPending()).EntryId);
+        context.Queue.Remove(inserted.Id);
+        await service.UpsertAsync(first, entry with { Name = "Updated record" });
+        Assert.Equal(inserted.Id, Assert.Single(context.Catalog.GetChildrenOf(folder.Id)).Id);
+        Assert.Empty(context.Queue.GetPending());
+        Assert.Equal(2, (await snapshot.ToArrayAsync()).Length);
+
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            host.ReplaceDocumentsAsync(new[] { root }.ToAsyncEnumerable(), sources, cancelled.Token));
+        Assert.Empty(source.Revoked);
+        Assert.NotNull(context.Catalog.Get(inserted.Id));
+
+        var orphan = folder with { ParentId = "missing" };
+        await Assert.ThrowsAsync<InvalidCatalogRecordStreamException>(() =>
+            host.ReplaceDocumentsAsync(new[] { root, orphan }.ToAsyncEnumerable(), sources, CancellationToken.None));
+        Assert.Empty(source.Revoked);
+        Assert.NotNull(context.Catalog.Get(inserted.Id));
+
+        await host.ReplaceDocumentsAsync(new[] { root, folder }.ToAsyncEnumerable(), sources, CancellationToken.None);
+        Assert.Same(first, Assert.Single(source.Revoked));
+        Assert.Equal(2, source.Tokens.Count);
+        Assert.Empty(context.Catalog.GetChildrenOf(folder.Id));
+        await Assert.ThrowsAsync<InvalidCatalogMediaTokenException>(async () => await service.DeleteAsync(first, entry.Id));
+
+        var options = (AppOptionsDocumentRepository)context.Repositories.For<AppOptionsDocument>();
+        var preferences = options.GetOrCreateAppOptions();
+        preferences.IncludeMetadata = false;
+        options.Save(AppOptionsDocument.DocumentId, preferences);
+        await service.UpsertAsync(source.Tokens[1], entry);
+        Assert.Empty(context.Queue.GetPending());
+        await service.DeleteAsync(source.Tokens[1], entry.Id);
+        Assert.Empty(context.Catalog.GetChildrenOf(folder.Id));
+        Assert.Empty(failures);
+    }
+
+    private sealed class TestLiveSource : ILiveSource
+    {
+        public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["test.feed"];
+
+        public List<ICatalogMediaToken> Tokens { get; } = [];
+
+        public List<ICatalogMediaToken> Revoked { get; } = [];
+
+        public CatalogRecord? LastFolder { get; private set; }
+
+        public Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken)
+        {
+            LastFolder = folder;
+            Tokens.Add(token);
+            return Task.CompletedTask;
+        }
+
+        public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken)
+        {
+            Revoked.Add(token);
+            return Task.CompletedTask;
+        }
+    }
 
     [Fact]
     public async Task MetadataOnly_RetriesPreserveCorrectionsAndReuseNestedFolders()

@@ -46,7 +46,9 @@ public sealed class DiscoveredPluginFactory
             BindPluginService(factory.ResolveTranslations,
                 TranslationNamespace.FromAssemblyName(plugin.AssemblyName, plugin.Id))),
         new(typeof(PluginLogger), (factory, plugin) => BindPluginService(factory.CreatePluginLogger, plugin.Id)),
-        new(typeof(ISourceRecordImporter), (factory, _) => factory.resolveSourceRecordImporter)
+        new(typeof(ISourceRecordImporter), (factory, _) => factory.resolveSourceRecordImporter),
+        new(typeof(ICatalogService), (factory, plugin) =>
+            BindPluginService(factory.resolveCatalogService, plugin.Id))
     ];
 
     internal static bool SupportsMetadataConstructor(Type capabilityType) =>
@@ -95,6 +97,7 @@ public sealed class DiscoveredPluginFactory
     private readonly Func<string, IPluginDataStorage>? resolveDataStorage;
     private readonly PluginTranslationResolver? resolveTranslations;
     private readonly Func<ISourceRecordImporter>? resolveSourceRecordImporter;
+    private readonly Func<string, ICatalogService>? resolveCatalogService;
 
     private readonly ILoggerFactory loggerFactory;
 
@@ -111,7 +114,8 @@ public sealed class DiscoveredPluginFactory
         Func<string, IPluginDataStorage>? resolveDataStorage = null,
         PluginTranslationResolver? resolveTranslations = null,
         ILoggerFactory? loggerFactory = null,
-        Func<ISourceRecordImporter>? resolveSourceRecordImporter = null)
+        Func<ISourceRecordImporter>? resolveSourceRecordImporter = null,
+        PluginCatalogServiceResolver? resolveCatalogService = null)
     {
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDialogService = resolveDialogService ?? (() => HeadlessDialogService);
@@ -120,6 +124,7 @@ public sealed class DiscoveredPluginFactory
         this.resolveTranslations = resolveTranslations;
         this.loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
         this.resolveSourceRecordImporter = resolveSourceRecordImporter;
+        this.resolveCatalogService = resolveCatalogService is null ? null : resolveCatalogService.Invoke;
         this.networkAvailability = networkAvailability ?? PlatformNetworkAvailability.Instance;
         httpClient = new Lazy<IHttpClient>(resolveHttpClient ?? (() => SharedHttpClient.Create(
             hostVersion ?? Assembly.GetEntryAssembly()?.GetName().Version
