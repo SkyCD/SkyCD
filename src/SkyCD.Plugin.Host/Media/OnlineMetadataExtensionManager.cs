@@ -11,20 +11,9 @@ namespace SkyCD.Plugin.Host.Media;
 
 /// <summary>One online metadata source supplied by an enabled plugin.</summary>
 public sealed record OnlineMetadataProvider(string PluginId, string PluginVersion,
-    IOnlineMetadataSourceCapability Capability)
+    IMetadataGatherer Capability)
 {
-    public OnlineMetadataProvider(string pluginId, string pluginVersion, IMetadataGatherer gatherer)
-        : this(pluginId, pluginVersion, new MetadataGathererAdapter(gatherer))
-    {
-        Suggestions = gatherer as IProvidesMetadataSuggestions;
-        ImplementationType = gatherer.GetType();
-        Priority = MetadataPluginPriority.Read(gatherer) ?? 0;
-        RequiredSourceId = MetadataPluginPriority.ReadAssemblyMetadata(gatherer, "SkyCD.OnlineMetadata.Requires");
-    }
-
-    internal IProvidesMetadataSuggestions? Suggestions { get; }
-
-    internal Type ImplementationType { get; } = Capability.GetType();
+    internal IProvidesMetadataSuggestions? Suggestions => Capability as IProvidesMetadataSuggestions;
 
     public int Priority { get; init; } = MetadataPluginPriority.Read(Capability) ?? 0;
 
@@ -55,7 +44,7 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
             .Where(static provider => !string.IsNullOrWhiteSpace(provider.Capability.SourceId))
             .OrderByDescending(static provider => provider.Priority)
             .ThenBy(static provider => provider.PluginId, StringComparer.Ordinal)
-            .ThenBy(static provider => provider.ImplementationType.FullName, StringComparer.Ordinal)
+            .ThenBy(static provider => provider.Capability.GetType().FullName, StringComparer.Ordinal)
             .DistinctBy(static provider => provider.Capability.SourceId, StringComparer.OrdinalIgnoreCase)
             .ToArray();
         suggestionProviders = available.Where(static provider => provider.Suggestions is not null).ToArray();
@@ -128,7 +117,7 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
 
         var merged = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var results = new List<OnlineMetadataResult>();
-        var pipeline = new MetadataPipeline(metadataQueue, MetadataProperties.FromStrings(request.Properties), merged);
+        var pipeline = new MetadataPipeline(metadataQueue, MetadataProperties.FromStrings(request.Properties));
 
         var selected = sourceIds
             .Select(sourceId => available.FirstOrDefault(candidate =>
@@ -149,15 +138,9 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
             try
             {
                 var requestProperties = MetadataProperties.ToStrings(editable);
-                var result = await provider.Capability.FetchAsync(request with { Properties = requestProperties }, timeoutSource.Token)
+                var result = await OnlineMetadataLookup.FetchAsync(provider.Capability,
+                        request with { Properties = requestProperties }, timeoutSource.Token)
                     .WaitAsync(timeoutSource.Token).ConfigureAwait(false);
-                if (result is null)
-                {
-                    logger?.LogWarning("Online metadata source {SourceId} returned no result.", sourceId);
-                    results.Add(OnlineMetadataResult.Failure(sourceId, null, "the source returned no result"));
-                    return null;
-                }
-
                 results.Add(result);
                 if (result.Succeeded)
                 {
@@ -183,7 +166,7 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
             {
                 logger?.LogWarning("Online metadata lookup using {SourceId} failed (timeout: {TimedOut}, exception: {ExceptionType}).",
                     sourceId, timeoutSource.IsCancellationRequested, exception.GetType().Name);
-                PluginFailure.Publish(provider.ImplementationType, "online-metadata", exception);
+                PluginFailure.Publish(provider.Capability.GetType(), "online-metadata", exception);
                 results.Add(OnlineMetadataResult.Failure(provider.Capability.SourceId, null,
                     $"{exception.GetType().Name}: {exception.Message}"));
             }

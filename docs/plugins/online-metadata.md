@@ -13,12 +13,13 @@ every source can be installed, disabled, replaced and versioned on its own.
   generator settings and template variables;
 - a `DisplayName` for diagnostics;
 - the `KnownHosts` it owns, so a pasted URL can be attributed to the right source;
-- `GatherAsync(MetadataTarget, IDictionary<string, string>, CancellationToken)`, which receives a
-  text value, a filesystem path, or a URL, plus editable properties. It can return named facts and provenance through
+- `GatherAsync(MetadataTarget, IDictionary<string, object>, CancellationToken)`, which receives a
+  text value, a filesystem path, or a URL, plus editable properties. Write named facts into those properties and return provenance through
   `MetadataGatheringResult.Success`, or report a lookup failure through
   `MetadataGatheringResult.Failure`. Caller cancellation propagates.
 
-The host still accepts the older lookup capability for previously published plugin versions.
+Online providers use the `Lookup` scope. Providers that offer candidates in the Fill missing
+data wizard also implement `IProvidesMetadataSuggestions`.
 
 `OnlineMetadataExtensionManager` (host) aggregates enabled sources and resolves their
 prerequisites. Plugins can declare `SkyCD.Metadata.Priority` (integer, default zero)

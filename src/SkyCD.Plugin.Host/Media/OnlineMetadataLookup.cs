@@ -7,13 +7,9 @@ using SkyCD.SDK.Capabilities.Media;
 
 namespace SkyCD.Plugin.Host.Media;
 
-internal sealed class MetadataGathererAdapter(IMetadataGatherer gatherer) : IOnlineMetadataSourceCapability
+internal static class OnlineMetadataLookup
 {
-    public string SourceId => gatherer.SourceId;
-    public string DisplayName => gatherer.DisplayName;
-    public IReadOnlyList<string> KnownHosts => gatherer.KnownHosts;
-
-    public async Task<OnlineMetadataResult> FetchAsync(OnlineMetadataRequest request,
+    internal static async Task<OnlineMetadataResult> FetchAsync(IMetadataGatherer gatherer, OnlineMetadataRequest request,
         CancellationToken cancellationToken)
     {
         var target = request.Url is { Length: > 0 } url ? MetadataTarget.Url(url)
@@ -32,7 +28,7 @@ internal sealed class MetadataGathererAdapter(IMetadataGatherer gatherer) : IOnl
             ("ContentType", file?.ContentType), ("Length", file?.Source.CanSeek == true ? file.Source.Length : null))
             .ConfigureAwait(false);
         if (result is null)
-            return OnlineMetadataResult.Success(SourceId, null, new Dictionary<string, string>());
+            return OnlineMetadataResult.Success(gatherer.SourceId, null, new Dictionary<string, string>());
 
         if (!result.Succeeded)
             return OnlineMetadataResult.Failure(result.SourceId, result.SourceUrl, result.Error);

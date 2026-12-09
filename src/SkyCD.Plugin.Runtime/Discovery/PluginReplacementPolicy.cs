@@ -71,10 +71,8 @@ internal static class PluginReplacementPolicy
     }
 
     private static IEnumerable<string> MetadataSourceIds(DiscoveredPlugin plugin) =>
-        plugin.Capabilities.Select(static capability => capability switch
-        {
-            IMetadataGatherer gatherer when gatherer.Scopes.HasFlag(MetadataGatheringScope.Lookup) => gatherer.SourceId,
-            IOnlineMetadataSourceCapability source => source.SourceId,
-            _ => null
-        }).OfType<string>().Where(static sourceId => !string.IsNullOrWhiteSpace(sourceId));
+        plugin.Capabilities.OfType<IMetadataGatherer>()
+            .Where(static gatherer => gatherer.Scopes.HasFlag(MetadataGatheringScope.Lookup))
+            .Select(static gatherer => gatherer.SourceId)
+            .Where(static sourceId => !string.IsNullOrWhiteSpace(sourceId));
 }

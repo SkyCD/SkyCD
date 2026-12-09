@@ -11,20 +11,8 @@ internal sealed class MetadataProperties(IEnumerable<KeyValuePair<string, object
 
     internal Dictionary<string, object> Snapshot() => new(values, values.Comparer);
 
-    internal void AcceptEdits(Dictionary<string, object> edited, Dictionary<string, string>? results = null)
-    {
-        if (results is not null)
-        {
-            foreach (var key in values.Keys)
-                if (!edited.ContainsKey(key)) results.Remove(key);
-            foreach (var (key, value) in edited)
-                if (!string.IsNullOrWhiteSpace(key) && ToText(value) is { Length: > 0 } text &&
-                    (!values.TryGetValue(key, out var previous) || !Equals(previous, value)))
-                    results[key] = text;
-        }
-
+    internal void AcceptEdits(Dictionary<string, object> edited) =>
         values = new Dictionary<string, object>(edited, values.Comparer);
-    }
 
     internal void Merge(IEnumerable<KeyValuePair<string, string>> facts)
     {
