@@ -21,6 +21,8 @@ using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.Presentation.Scanning;
 using SkyCD.TestFixtures;
 using SkyCD.TestSupport;
 using Xunit;
@@ -154,6 +156,47 @@ public sealed class SourceRecordImportIntegrationTests : IDisposable
         Assert.Equal("file.txt", Assert.Single(context.Catalog.GetChildrenOf(files.Id)).Name);
         await service.DeleteAsync(token, "asset");
         Assert.Empty(context.Catalog.GetChildrenOf(files.Id));
+    }
+
+    [Fact]
+    public async Task LiveTransferUsesTheRegisteredSourceAndRejectsCrossFolderAndStaleRecords()
+    {
+        using var context = new TestContext();
+        using var viewModel = context.CreateViewModel();
+        var state = new OpenCatalogState();
+        viewModel.AttachOpenCatalogState(state);
+        var source = new TestFileLiveSource();
+        var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
+        (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
+        var settings = new Dictionary<string, string?>();
+
+        await host.CreateSourceFolderAsync(source, context.CatalogPath, "library", "First", "test.feed",
+            settings, null, sources, CancellationToken.None);
+        var first = source.LastFolder!;
+        var firstToken = Assert.Single(source.Tokens);
+        await host.CreateSourceFolderAsync(source, context.CatalogPath, "library", "Second", "test.feed",
+            settings, null, sources, CancellationToken.None);
+        var second = source.LastFolder!;
+        var transferPath = $"/{first.Id}/reports/asset.txt";
+        await host.ForPlugin("skycd.test").UpsertAsync(firstToken,
+            new CatalogRecord(transferPath, "asset.txt", CatalogRecordKind.File) { Path = "reports/asset.txt" });
+        var directory = Assert.Single(context.Catalog.GetChildrenOf(first.Id));
+        var entry = Assert.Single(context.Catalog.GetChildrenOf(directory.Id));
+        var download = Assert.IsType<InternetSourceFile>(viewModel.GetInternetSourceFile(entry.Id));
+        Assert.True(download.CanDrop);
+        using var stream = new MemoryStream();
+
+        await host.CopyLiveSourceFileAsync(download, stream, CancellationToken.None);
+
+        Assert.Equal(transferPath, source.CopiedPath);
+        Assert.Equal([42], stream.ToArray());
+        var wrongFolder = Assert.IsType<CatalogDocument>(context.Catalog.Get(second.Id));
+        await Assert.ThrowsAsync<InvalidCatalogMediaTokenException>(() =>
+            host.CopyLiveSourceFileAsync(download with { Source = wrongFolder }, stream, CancellationToken.None));
+
+        state.Attach(null);
+        await Assert.ThrowsAsync<InvalidCatalogMediaTokenException>(() =>
+            host.CopyLiveSourceFileAsync(download, stream, CancellationToken.None));
     }
 
     [Fact]
@@ -350,7 +393,7 @@ public sealed class SourceRecordImportIntegrationTests : IDisposable
         Assert.Empty(failures);
     }
 
-    private sealed class TestLiveSource : ILiveSource, SkyCD.SDK.Capabilities.IHasSecretProperties
+    private class TestLiveSource : ILiveSource, SkyCD.SDK.Capabilities.IHasSecretProperties
     {
         public LiveSourceType Type => LiveSourceType.InternetSource;
 
@@ -379,6 +422,23 @@ public sealed class SourceRecordImportIntegrationTests : IDisposable
         {
             Revoked.Add(token);
             return Task.CompletedTask;
+        }
+    }
+
+    private sealed class TestFileLiveSource : TestLiveSource, IRemoteCatalogFileSession
+    {
+        public string? CopiedPath { get; private set; }
+
+        public IReadOnlyList<RemoteEntry> ListDirectory(string path) => [];
+
+        public Task CopyFileToAsync(string path, Stream destination, CancellationToken cancellationToken)
+        {
+            CopiedPath = path;
+            return destination.WriteAsync(new byte[] { 42 }, cancellationToken).AsTask();
+        }
+
+        public void Dispose()
+        {
         }
     }
 

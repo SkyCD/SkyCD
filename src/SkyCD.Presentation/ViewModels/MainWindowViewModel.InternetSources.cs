@@ -24,10 +24,16 @@ public partial class MainWindowViewModel
         !isDisposed && !IsCatalogLoading && FindCatalogDocument(id) is { } document &&
         InternetSourceRefreshSettings.SupportsRefresh(document) ? document : null;
 
-    public InternetSourceFile? GetInternetSourceFile(string id) =>
-        !isDisposed && !IsCatalogLoading && FindCatalogDocument(id) is { } file
-            ? InternetSourceFile.Resolve(file, FindCatalogDocument)
-            : null;
+    public InternetSourceFile? GetInternetSourceFile(string id)
+    {
+        if (isDisposed || IsCatalogLoading || FindCatalogDocument(id) is not { } document)
+        {
+            return null;
+        }
+
+        var file = InternetSourceFile.Resolve(document, FindCatalogDocument);
+        return file?.LiveDocumentId is not null ? file with { CatalogGeneration = openCatalogState?.Generation } : file;
+    }
 
     public bool CanAddToCatalogParent(string? id)
     {

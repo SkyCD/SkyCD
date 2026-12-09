@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,6 +13,7 @@ using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using SkyCD.SDK.Services;
 
 namespace SkyCD.Presentation.Catalog;
@@ -67,6 +69,47 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
     internal Task RefreshDueSourcesAsync(IReadOnlyCollection<(string PluginId, ILiveSource Source)> sources,
         DateTimeOffset now, CancellationToken cancellationToken) =>
         SynchronizeAsync(sources, now, cancellationToken);
+
+    internal async Task CopyLiveSourceFileAsync(InternetSourceFile file, Stream destination, CancellationToken cancellationToken)
+    {
+        LiveCatalogRegistration token;
+        IRemoteCatalogFileSession session;
+        string path;
+        await synchronization.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (file.CatalogGeneration != catalog.Generation || file.LiveDocumentId is not { } id ||
+                !activeSources.TryGetValue(file.Source.Id, out var source) ||
+                !source.Token.IsCurrent || source.Source.Type != LiveSourceType.InternetSource ||
+                source.Source is not IRemoteCatalogFileSession files)
+            {
+                throw new InvalidCatalogMediaTokenException();
+            }
+
+            token = source.Token;
+            session = files;
+            path = DatabaseGate.Run(token.Repository.Collection.Database, () =>
+            {
+                var document = token.Repository.Get(id) ?? throw new InvalidCatalogMediaTokenException();
+                return MainWindowViewModel.RequireLiveTransferPath(document, token);
+            });
+        }
+        finally
+        {
+            synchronization.Release();
+        }
+
+        if (!token.IsCurrent)
+        {
+            throw new InvalidCatalogMediaTokenException();
+        }
+
+        await session.CopyFileToAsync(path, destination, cancellationToken).ConfigureAwait(false);
+        if (!token.IsCurrent)
+        {
+            throw new InvalidCatalogMediaTokenException();
+        }
+    }
 
     private async Task SynchronizeAsync(IReadOnlyCollection<(string PluginId, ILiveSource Source)> sources,
         DateTimeOffset? scheduledAt, CancellationToken cancellationToken)

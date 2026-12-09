@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
@@ -8,8 +9,12 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Microsoft.Extensions.Logging;
 using SkyCD.App.InternetSources;
+using SkyCD.Core.DependencyInjection;
 using SkyCD.Documents;
+using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Scanning;
+using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.App.Views;
@@ -35,7 +40,7 @@ public partial class MainWindow
             e.GetCurrentPoint(this).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed ||
             e.Source is not Visual source || FindAncestor<TextBox>(source) is not null ||
             FindAncestor<ListBoxItem>(source)?.DataContext is not CatalogDocument document ||
-            subscribedViewModel?.GetInternetSourceFile(document.Id) is null)
+            ResolveInternetDownload(document.Id) is null)
         {
             return;
         }
@@ -63,7 +68,7 @@ public partial class MainWindow
         }
 
         pendingInternetFileDrag = null;
-        if (subscribedViewModel?.GetInternetSourceFile(drag.FileId) is not { } file)
+        if (ResolveInternetDownload(drag.FileId) is not { } file)
         {
             return;
         }
@@ -128,6 +133,15 @@ public partial class MainWindow
         });
     }
 
+    private InternetSourceFile? ResolveInternetDownload(string fileId)
+    {
+        var file = subscribedViewModel?.GetInternetSourceFile(fileId);
+        return file?.LiveFolderType is { } type && !pluginManager.GetCapabilities<ILiveSource>().Any(source =>
+            source.Type == LiveSourceType.InternetSource && source is IRemoteCatalogFileSession && source.SupportedFolderTypes.Contains(type, StringComparer.Ordinal))
+            ? null
+            : file;
+    }
+
     private async Task SaveDroppedFileAsync(InternetSourceFile file, string destination)
     {
         var path = Path.Combine(Path.GetDirectoryName(destination)!, $".skycd-drop-{Guid.NewGuid():N}");
@@ -156,7 +170,14 @@ public partial class MainWindow
             await using (var target = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None,
                              bufferSize: 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
             {
-                await InternetSourceRefreshService.CopyInternetSourceFileAsync(file, target, cancellation.Token);
+                if (file.LiveDocumentId is not null)
+                {
+                    await ServiceProvider.Resolve<CatalogServiceHost>().CopyLiveSourceFileAsync(file, target, cancellation.Token);
+                }
+                else
+                {
+                    await InternetSourceRefreshService.CopyInternetSourceFileAsync(file, target, cancellation.Token);
+                }
                 bytes = target.Position;
             }
 

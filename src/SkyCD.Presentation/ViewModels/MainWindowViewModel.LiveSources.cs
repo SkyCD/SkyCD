@@ -21,7 +21,7 @@ namespace SkyCD.Presentation.ViewModels;
 public partial class MainWindowViewModel
 {
     private const string LiveSourceRoot = "skycd.live_source_root";
-    private const string LiveSourceOwner = "skycd.live_source_owner";
+    internal const string LiveSourceOwner = "skycd.live_source_owner";
     private const string LiveSourceRecordId = "skycd.live_source_record_id";
 
     internal async Task CreateLiveSourceFolderAsync(string catalogPath, string? parentId, string name,
@@ -291,6 +291,20 @@ public partial class MainWindowViewModel
         {
             throw new InvalidCatalogMediaTokenException();
         }
+    }
+
+    internal static string RequireLiveTransferPath(CatalogDocument document, LiveCatalogRegistration registration)
+    {
+        if (document.Type != CatalogDocumentType.File ||
+            document.Properties.GetValueOrDefault(LiveSourceRecordId) is not string path ||
+            !path.StartsWith('/') || path.Any(char.IsControl) ||
+            !string.Equals(LiveRecordId(registration, path), document.Id, StringComparison.Ordinal))
+        {
+            throw new InvalidCatalogMediaTokenException();
+        }
+
+        RequireOwnedLiveRecord(document, registration, path);
+        return path;
     }
 
     private static string LiveRecordId(LiveCatalogRegistration registration, string sourceRecordId) =>

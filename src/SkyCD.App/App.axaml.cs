@@ -234,6 +234,7 @@ public partial class App : Avalonia.Application
 
         var catalogHost = new CatalogServiceHost(appServiceProvider!.Resolve<OpenCatalogState>(),
             ResolveActiveCatalog, (source, exception) => PluginFailure.Publish(source, "catalog", exception));
+        appServiceProvider.RegisterInstance(catalogHost);
         ServiceProvider.RegisterInstance(catalogHost);
         ServiceProvider.RegisterInstance<PluginCatalogServiceResolver>(catalogHost.ForPlugin);
         var pluginManager = ServiceProvider.Resolve<PluginManager>();
@@ -436,7 +437,7 @@ public partial class App : Avalonia.Application
                         IClassicDesktopStyleApplicationLifetime)?.MainWindow as MainWindow)?.ActiveInternetSourceCatalog,
                     resolver.Resolve<PluginManager>(),
                     resolver.Resolve<ILogger<InternetSourceRefreshService>>(),
-                    ServiceProvider.Resolve<CatalogServiceHost>()), Reuse.Singleton);
+                    resolver.Resolve<CatalogServiceHost>(IfUnresolved.ReturnDefault)), Reuse.Singleton);
             registrator.RegisterDelegate<AppBackgroundServiceHost>(static resolver =>
                 new AppBackgroundServiceHost(
                     [resolver.Resolve<McpServerHost>(), resolver.Resolve<InternetSourceRefreshService>()],
