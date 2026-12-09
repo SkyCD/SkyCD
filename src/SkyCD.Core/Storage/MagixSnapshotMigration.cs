@@ -11,9 +11,9 @@ using SkyCD.SDK.Services;
 
 namespace SkyCD.Core.Storage;
 
-internal sealed class MagixSnapshotMigration(IPluginDocumentService storage, Func<PluginConfigurationStore> settings,
+internal sealed class MagixSnapshotMigration(IPluginDatabaseService storage, Func<PluginConfigurationStore> settings,
     Func<IOAuthDataProtector> resolveProtector, string legacyPath)
-    : IPluginDocumentService
+    : IPluginDatabaseService
 {
     private const string PluginId = "SkyCD.Plugin.InternetSource.Magix";
     private const string CollectionName = "account";
@@ -24,7 +24,7 @@ internal sealed class MagixSnapshotMigration(IPluginDocumentService storage, Fun
     private static readonly string LegacyPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SkyCD", "Magix", "snapshot");
 
-    public static IPluginDocumentService Wrap(string pluginId, IPluginDocumentService storage,
+    public static IPluginDatabaseService Wrap(string pluginId, IPluginDatabaseService storage,
         Func<PluginConfigurationStore> settings) =>
         string.Equals(pluginId, PluginId, StringComparison.OrdinalIgnoreCase)
             ? new MagixSnapshotMigration(storage, settings, OAuthDataProtectorFactory.Create, LegacyPath)

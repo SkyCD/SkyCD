@@ -7,7 +7,7 @@ using SkyCD.SDK.Services;
 
 namespace SkyCD.TestSupport;
 
-public sealed class InMemoryPluginSettingsStorage : IPluginDocumentService
+public sealed class InMemoryPluginSettingsStorage : IPluginDatabaseService
 {
     private readonly ConcurrentDictionary<string, IPluginCollection> collections = new(StringComparer.Ordinal);
 

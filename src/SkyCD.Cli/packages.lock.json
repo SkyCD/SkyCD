@@ -57,7 +57,7 @@
         "type": "Direct",
         "requested": "[3.0.0-alpha.48, 3.0.0-alpha.48]",
         "resolved": "3.0.0-alpha.48",
-        "contentHash": "WnRpKz/fjIMxBF47vUVxi03QrSS3vUeGkuAqAD8Mqg1kYPCZPI1LgLvmrNZ0+LuVptV04SFn9HgQujcSbBuRLg=="
+        "contentHash": "mngJOaYdXDc4aCo54BiBo239xvdYEFzmPlv0E95qqs97PGAYjHEsoNCuK2pvFWt2VEzwQ2CyvSCI7213pRmuqA=="
       },
       "Ace4896.DBus.Services.Secrets": {
         "type": "Transitive",

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using Couchbase.Lite;
 using Couchbase.Lite.Query;
 using SkyCD.Couchbase;
@@ -22,8 +24,9 @@ public static class PluginStorageCollections
     public static IPluginCollection Open(string pluginId, CblDatabase database, string name)
     {
         var collectionName = Namespaced(pluginId, name);
-        var collection = database.GetCollection(collectionName, CblCollection.DefaultScopeName)
-                         ?? database.CreateCollection(collectionName, CblCollection.DefaultScopeName);
+        var collection = DatabaseGate.Run(database, () =>
+            database.GetCollection(collectionName, CblCollection.DefaultScopeName)
+            ?? database.CreateCollection(collectionName, CblCollection.DefaultScopeName));
         return new PluginCollection(name, collection);
     }
 
@@ -53,14 +56,11 @@ public static class PluginStorageCollections
         }
     }
 
-    private static string Namespaced(string pluginId, string name)
-    {
-        // Collection names accept letters, digits, '-' and '_'; fold everything else to keep the id stable.
-        var combined = new string((pluginId + "-" + name)
-            .Select(static character => char.IsLetterOrDigit(character) ? char.ToLowerInvariant(character) : '-')
-            .ToArray());
-        return "plugin-" + combined;
-    }
+    private static string Namespaced(string pluginId, string name) =>
+        $"plugin-{StorageKey(pluginId)}-{StorageKey(name)}";
+
+    private static string StorageKey(string value) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value.ToUpperInvariant())));
 
     private class PluginCollection(string name, CblCollection collection) : IPluginCollection
     {

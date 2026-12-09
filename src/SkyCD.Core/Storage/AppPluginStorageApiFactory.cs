@@ -12,7 +12,7 @@ namespace SkyCD.Core.Storage;
 public sealed class AppPluginStorageApiFactory(DatabaseManager databaseManager)
 {
     /// <summary>Creates the application-scoped storage API for one plugin identity.</summary>
-    public IPluginDocumentService ForPlugin(string pluginId)
+    public IPluginDatabaseService ForPlugin(string pluginId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
         return new AppPluginStorageApi(databaseManager.GetDatabase(), pluginId);

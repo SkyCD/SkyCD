@@ -14,7 +14,7 @@ The package contains only the plugin-authoring surface:
 
 - lifecycle and identity: `IPlugin`, `IPluginCapability`, `PluginIdAttribute`, `MinHostVersionAttribute`, `MaxHostVersionAttribute`;
 - the capability contracts under `Capabilities/**` and the host services plugins call back into
-  (`ICatalogService`, `IHostCommandApi`, `IHostDialogService`, `IPluginDocumentService`, `IOAuthService`);
+  (`ICatalogService`, `IHostCommandApi`, `IHostDialogService`, `IPluginDatabaseService`, `IOAuthService`);
   plugin translations use `ILocalizationPluginCapability`, while the host localizer lives in `SkyCD.UI.Localization`;
 - the request/result/descriptor models exchanged across those contracts.
 
@@ -187,7 +187,7 @@ stays installed. Removing the replacement makes the old plugin visible and avail
 
 ## Plugin document storage
 
-Inject `IPluginDocumentService` for application-wide records such as trusted remote host keys or ACP agent settings.
+Inject `IPluginDatabaseService` for application-wide records such as trusted remote host keys or ACP agent settings.
 The desktop and CLI hosts namespace collections by plugin ID. The collections survive restarts and are available
 without an open catalog. Use `CreateTemporaryCollection(name)` for operation-local records. Each call creates
 an independent collection that is deleted when its handle is disposed.
@@ -322,7 +322,7 @@ verifies the ICO and its sizes.
 ## Runtime Discovery
 - Runtime scans assemblies for concrete capability classes with exactly one public constructor.
   It can be parameterless or accept services by their SDK contract types. Supported services include
-  `IHostDialogService`, `IPluginIconResolver`, `IHttpClient`, `INetworkAvailability`, `IOAuthService`, and `IPluginDocumentService`.
+  `IHostDialogService`, `IPluginIconResolver`, `IHttpClient`, `INetworkAvailability`, `IOAuthService`, and `IPluginDatabaseService`.
   Keep helper constructors non-public. In headless hosts, the dialog service declines to open windows
   and returns Cancel for confirmation requests.
 - For custom modal content, use the close callback passed to the `createContent` argument of `ShowAsync`.
