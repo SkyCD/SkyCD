@@ -59,6 +59,41 @@ public sealed class AddToListLiveInternetSourceTests
         Assert.Equal(1, source.Disposals);
     }
 
+    [Theory]
+    [InlineData("smb://files.test/share", "smb")]
+    [InlineData("https://files.test/documents", "webdavs")]
+    public void DroppedAddressSelectsTheInstalledLiveSource(string address, string folderType)
+    {
+        var setup = new SetupSource();
+        var option = new AddToListInternetSource("Network source", LiveSource: setup, FolderType: folderType);
+        using var vm = new AddToListDialogViewModel(deferDriveEnumeration: true, liveInternetSources: [option])
+        {
+            CatalogPath = "/test/catalog.skycd",
+        };
+        var accepted = DropSourceResolver.Resolve([], address, [], new HashSet<string> { folderType });
+
+        vm.ApplyDroppedSources(accepted);
+
+        Assert.Single(accepted);
+        Assert.Same(option, vm.SelectedInternetSource);
+        Assert.Equal("files.test", vm.MediaName);
+        Assert.Equal(folderType, setup.Request?.Type);
+        Assert.Empty(DropSourceResolver.Resolve([], address, [], new HashSet<string>()));
+    }
+
+    [Fact]
+    public void RestoredFolderTypeSelectsTheSameLiveSource()
+    {
+        var option = new AddToListInternetSource("Selected source", LiveSource: new SetupSource(), FolderType: "webdavs");
+        using var vm = new AddToListDialogViewModel(deferDriveEnumeration: true,
+            liveInternetSources: [new("Other source", LiveSource: new SetupSource(), FolderType: "smb"), option]);
+
+        vm.RestoreInternetProtocol("webdavs");
+        vm.RestoreSourcePage(nameof(AddToListSourceMode.Internet));
+
+        Assert.Same(option, vm.SelectedInternetSource);
+    }
+
     private sealed class SetupSource : ILiveSource
     {
         public LiveSourceType Type => LiveSourceType.InternetSource;

@@ -241,8 +241,6 @@ public partial class App : Avalonia.Application
         var sourceHost = new SourceFactoryHostApi(ResolveActiveCatalog);
         ServiceProvider.RegisterInstance(sourceHost);
         ServiceProvider.RegisterInstance<ISourceRecordImporter>(sourceHost);
-        pluginManager.PluginsChanged += (_, _) => RemoteCatalogProviderRegistry.SetEnabledProviders(
-            pluginManager.GetCapabilities<IRemoteCatalogConnectorProvider>());
         var translations = appServiceProvider!.Resolve<PluginTranslationRegistry>();
         // Options can show a plugin as soon as it is enabled in the draft, before the runtime activates it.
         pluginManager.PluginsChanged += (_, _) => translations.Refresh(pluginManager.AvailablePlugins);

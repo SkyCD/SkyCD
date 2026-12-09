@@ -881,6 +881,11 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
                     : source.MediaName!;
                 break;
             case AddToListSourceMode.Internet:
+                if (SelectLiveInternetSourceForDrop(source.Value))
+                {
+                    break;
+                }
+
                 SourceMode = AddToListSourceMode.Internet;
                 if (FillInternetFromUrl(source.Value) is not null &&
                     ToWebDavAddress(source.Value) is { } webDavAddress)
@@ -896,6 +901,25 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
                 MediaName = source.MediaName ?? string.Empty;
                 break;
         }
+    }
+
+    private bool SelectLiveInternetSourceForDrop(string address)
+    {
+        if (!Uri.TryCreate(address, UriKind.Absolute, out var uri))
+        {
+            return false;
+        }
+
+        var folderType = DropSourceResolver.InternetFolderType(uri);
+        if (LiveInternetSources.FirstOrDefault(source =>
+                string.Equals(source.FolderType, folderType, StringComparison.OrdinalIgnoreCase)) is not { } choice)
+        {
+            return false;
+        }
+
+        SelectedInternetSource = choice;
+        MediaName = uri.Host;
+        return true;
     }
 
     private static string? ToWebDavAddress(string address)

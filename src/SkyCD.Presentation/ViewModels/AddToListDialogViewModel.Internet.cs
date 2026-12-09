@@ -118,6 +118,12 @@ public partial class AddToListDialogViewModel
 
     public void RestoreInternetProtocol(string? protocol)
     {
+        if (protocol is not null && LiveInternetSources.FirstOrDefault(source => source.FolderType == protocol) is { } live)
+        {
+            selectedLiveInternetSource = live;
+            return;
+        }
+
         if (protocol is not null && InternetProtocols.Contains(protocol))
         {
             InternetProtocol = protocol;
