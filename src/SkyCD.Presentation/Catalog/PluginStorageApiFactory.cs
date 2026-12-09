@@ -9,7 +9,7 @@ namespace SkyCD.Presentation.Catalog;
 public sealed class PluginStorageApiFactory(OpenCatalogState state)
 {
     /// <summary>Creates the storage API for one plugin identity.</summary>
-    public IPluginStorageApi ForPlugin(string pluginId)
+    public IPluginDataStorage ForPlugin(string pluginId)
     {
         System.ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
         return new PluginStorageApi(state, pluginId);
