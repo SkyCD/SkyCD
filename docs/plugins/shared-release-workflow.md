@@ -33,14 +33,29 @@ the version is absent. Uploads do not overwrite release assets or use `--skip-du
 Concurrent external publication conflicts therefore fail safely and can be retried.
 
 The helper is a dependency-free .NET 10 console tool; PowerShell invokes it on every runner. Its own checkout follows
-`job.workflow_repository` and `job.workflow_sha`, so pinning the reusable workflow also
-pins its scripts. These context properties require GitHub.com and are unavailable on
-GitHub Enterprise Server.
+`job.workflow_repository` and `job.workflow_sha`, so the shared scripts always come from the same
+host revision as the workflow body. These context properties require GitHub.com and are unavailable
+on GitHub Enterprise Server.
+
+## Reference the host by branch
+
+Call this workflow as `SkyCD/SkyCD/.github/workflows/plugin-release.yml@main` and leave every host
+reference on a branch. A commit-SHA reference freezes the reusable workflow body at that revision,
+so host CI changes reach the caller only after the caller bumps the pin: the macOS runner pause in
+SkyCD/SkyCD#2738 stayed inert in 17 repositories until their pins moved. Reproducibility does not
+come from the reference, it comes from the tag commit being on `origin/main`, `v<PackageVersion>`
+matching the tag, and the committed `packages.lock.json` files.
+
+`tools/scripts/ci/check-workflow-pins.ps1` rejects the three SHA forms (`uses: …@<sha>`,
+`repository: SkyCD/<repo>` with `ref: <sha>`, and `skycd-ref: <sha>`) in the caller's own
+workflows. The shared release job runs it for `pull_request` and `merge_group` only, because a
+historical tag keeps the reference style it was cut with and must stay mirrorable.
 
 ## Caller example
 
 Preserve the caller name `Plugin NuGet` when an existing Pages workflow listens for that
-workflow's completion. Pin `REVIEWED_SHA` to the reviewed SkyCD commit containing this workflow.
+workflow's completion. Reference the reviewed SkyCD branch, never a commit SHA (see
+"Reference the host by branch").
 
 ```yaml
 name: Plugin NuGet
@@ -66,7 +81,7 @@ jobs:
     permissions:
       contents: write
       packages: write
-    uses: SkyCD/SkyCD/.github/workflows/plugin-release.yml@REVIEWED_SHA
+    uses: SkyCD/SkyCD/.github/workflows/plugin-release.yml@main
     with:
       publish: ${{ github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.version != '') }}
       version: ${{ inputs.version || '' }}
@@ -81,7 +96,10 @@ dependencies and publish to the SkyCD GitHub Packages feed.
 
 - `package-id` and `project` override repository-name/project-location discovery.
 - `skycd-ref` pins the build host for projects that reference host source during
-  compilation. The mandatory package installation gate always uses the pinned
+  compilation. Use `main`, which keeps the build host aligned with the branch reference; a
+  commit SHA is rejected by the reference gate (SkyCD/SkyCD#2743). Locks that record host
+  `Project` entries are computed from that checkout, so regenerate them against `main` when
+  moving off a SHA. The mandatory package installation gate always uses the pinned
   reusable workflow revision, so it checks whether the package installs on the
   supported host independently of the plugin's build dependencies.
 - `test-script` names a repository-relative `.ps1` invoked from the plugin root on all
