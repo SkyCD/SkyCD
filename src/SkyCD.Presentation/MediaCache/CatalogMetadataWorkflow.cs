@@ -87,7 +87,8 @@ public sealed class CatalogMetadataWorkflow
             }
         }
 
-        if (match is not null)
+        if (match is not null && (!entry.Properties.TryGetValue("ImdbId", out var confirmedId) ||
+            string.IsNullOrWhiteSpace(Convert.ToString(confirmedId, CultureInfo.InvariantCulture))))
         {
             properties["ImdbId"] = match.ImdbId.ToString(CultureInfo.InvariantCulture);
         }

@@ -99,6 +99,11 @@ common:
   browse: "Naršyti..."
   save: "Įrašyti"
 window:
+  missing_data:
+    provider_match:
+      instructions: "Pasirinkite atitikmenį arba įveskite teikėjo ID. Jei norite praleisti teikėją, palikite ID lauką tuščią."
+      hint: "Pasirinkite atitikmenį iš „{0}“"
+      id_label: "„{0}“ ID"
   add_to_list:
     account_sign_in:
       offline_hint: "MAGIX prisijungimas nepasiekiamas be tinklo ryšio."

@@ -27,7 +27,9 @@ jobs:
     strategy:
       fail-fast: ${{ github.event_name == 'pull_request' }}
       matrix:
-        os: ${{ fromJSON(github.event_name == 'pull_request' && github.event.pull_request.draft && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
+        # macOS CI is paused (SkyCD/SkyCD#2738).
+        # os: ${{ fromJSON(github.event_name == 'pull_request' && github.event.pull_request.draft && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
+        os: ${{ fromJSON(github.event_name == 'pull_request' && github.event.pull_request.draft && '["ubuntu-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -53,19 +55,20 @@ jobs:
           DBUS_SESSION_BUS_ADDRESS: unix:path=/tmp/skycd-nonexistent-dbus-socket
           SKYCD_TEST_UNAVAILABLE_OAUTH: '1'
         run: dotnet test tests/SkyCD.Plugin.Runtime.Tests --configuration Release --no-build --filter FullyQualifiedName~NativeKeyring_Unavailable
-      - name: macOS encrypted keychain persistence and locked keychain
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          set -euo pipefail
-          original=$(security default-keychain -d user | xargs)
-          keychain="$RUNNER_TEMP/skycd-oauth.keychain-db"
-          password=$(uuidgen)
-          trap 'security default-keychain -d user -s "$original"; security delete-keychain "$keychain"' EXIT
-          security create-keychain -p "$password" "$keychain"
-          security set-keychain-settings -lut 3600 "$keychain"
-          security unlock-keychain -p "$password" "$keychain"
-          security default-keychain -d user -s "$keychain"
-          SKYCD_TEST_NATIVE_OAUTH=1 dotnet test tests/SkyCD.Plugin.Runtime.Tests --configuration Release --no-build --filter FullyQualifiedName~OAuthStorageTests --blame-hang-timeout 60s --logger 'console;verbosity=detailed'
-          security lock-keychain "$keychain"
-          SKYCD_TEST_UNAVAILABLE_OAUTH=1 dotnet test tests/SkyCD.Plugin.Runtime.Tests --configuration Release --no-build --filter FullyQualifiedName~NativeKeyring_Unavailable --blame-hang-timeout 60s --logger 'console;verbosity=detailed'
+      # macOS CI is paused (SkyCD/SkyCD#2738).
+      # - name: macOS encrypted keychain persistence and locked keychain
+        # if: runner.os == 'macOS'
+        # shell: bash
+        # run: |
+          # set -euo pipefail
+          # original=$(security default-keychain -d user | xargs)
+          # keychain="$RUNNER_TEMP/skycd-oauth.keychain-db"
+          # password=$(uuidgen)
+          # trap 'security default-keychain -d user -s "$original"; security delete-keychain "$keychain"' EXIT
+          # security create-keychain -p "$password" "$keychain"
+          # security set-keychain-settings -lut 3600 "$keychain"
+          # security unlock-keychain -p "$password" "$keychain"
+          # security default-keychain -d user -s "$keychain"
+          # SKYCD_TEST_NATIVE_OAUTH=1 dotnet test tests/SkyCD.Plugin.Runtime.Tests --configuration Release --no-build --filter FullyQualifiedName~OAuthStorageTests --blame-hang-timeout 60s --logger 'console;verbosity=detailed'
+          # security lock-keychain "$keychain"
+          # SKYCD_TEST_UNAVAILABLE_OAUTH=1 dotnet test tests/SkyCD.Plugin.Runtime.Tests --configuration Release --no-build --filter FullyQualifiedName~NativeKeyring_Unavailable --blame-hang-timeout 60s --logger 'console;verbosity=detailed'

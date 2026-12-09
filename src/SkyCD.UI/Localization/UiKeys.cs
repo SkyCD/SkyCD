@@ -655,6 +655,9 @@ public static class UiKeys
     public const string ResetToolbar = "core.window.general.reset_toolbar";
 
     public const string FillMissingData = "core.window.general.fill_missing_data";
+    public const string MissingDataProviderCandidate = "core.window.missing_data.provider_match.hint";
+    public const string MissingDataProviderInstructions = "core.window.missing_data.provider_match.instructions";
+    public const string MissingDataProviderId = "core.window.missing_data.provider_match.id_label";
     public const string MissingDataWelcome = "core.window.general.missing_data_welcome";
     public const string MissingDataIntro = "core.window.general.missing_data_intro";
     public const string MissingDataAutomatic = "core.window.general.missing_data_automatic";
