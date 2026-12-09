@@ -51,6 +51,20 @@ matching the tag, and the committed `packages.lock.json` files.
 workflows. The shared release job runs it for `pull_request` and `merge_group` only, because a
 historical tag keeps the reference style it was cut with and must stay mirrorable.
 
+Two build inputs then follow host `main`, and both fail loudly rather than silently:
+
+- `SkyCdSdkVersion` must equal the host's own pin, because the plugin resolves `SkyCD.UI` and the
+  other host projects from that checkout. An older value fails restore with `NU1605`
+  (detected package downgrade).
+- `packages.lock.json` records the host `Project` graph, so it has to be regenerated against the
+  same checkout: `dotnet restore <project> --force-evaluate -p:SkyCDHostRoot=<host main>`. The
+  shared release job restores with `--locked-mode`, so a stale lock fails with `NU1004` on the
+  plugin's own pull request.
+
+A branch reference therefore trades the one-time pin bump for a lock and SDK refresh whenever the
+host changes a dependency. That refresh is visible in the repository that needs it, instead of the
+host CI change being quietly ignored, as happened with the paused macOS runners.
+
 ## Caller example
 
 Preserve the caller name `Plugin NuGet` when an existing Pages workflow listens for that
