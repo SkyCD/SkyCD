@@ -1133,7 +1133,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         var byId = entries
             .GroupBy(static entry => entry.Id, StringComparer.Ordinal)
             .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.Ordinal);
-        var projected = entries.Select(entry => CatalogApiAdapter.Project(entry, byId)).ToArray();
+        var projected = entries.Select(entry => CatalogEntryProjection.Project(entry, byId)).ToArray();
         foreach (var decoration in catalogFeatures.GetDecorations(projected))
         {
             if (byId.TryGetValue(decoration.EntryId, out var document))

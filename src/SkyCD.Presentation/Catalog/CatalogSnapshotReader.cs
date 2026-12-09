@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -17,10 +18,20 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog)
             return AsyncEnumerable.Empty<CatalogRecord>();
         }
 
-        var snapshot = DatabaseGate.Run(repository.Collection.Database,
-            () => ReferenceEquals(catalog.Repository, repository)
-                ? repository.GetAll().Select(entry => CatalogRecordProjection.Read(entry)).ToArray()
-                : []);
+        var snapshot = DatabaseGate.Run<CatalogRecord[]>(repository.Collection.Database, () =>
+        {
+            if (!ReferenceEquals(catalog.Repository, repository))
+            {
+                return [];
+            }
+
+            var entries = repository.GetAll();
+            var byId = entries.ToDictionary(static entry => entry.Id, StringComparer.Ordinal);
+            return entries.Select(entry => CatalogRecordProjection.Read(entry) with
+            {
+                Path = CatalogEntryProjection.BuildPath(entry, byId)
+            }).ToArray();
+        });
         return snapshot.ToAsyncEnumerable();
     }
 }

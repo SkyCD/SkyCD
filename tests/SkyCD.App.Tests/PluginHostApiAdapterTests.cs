@@ -40,18 +40,19 @@ public sealed class PluginHostApiAdapterTests
         });
         var state = new OpenCatalogState { Path = "catalog.cd" };
         state.Attach(repository);
-        var api = new CatalogApiAdapter(state);
+        var api = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
+            (_, _) => { }).ForPlugin("skycd.read-test");
 
-        var entries = await api.GetEntriesAsync();
+        var entries = await api.ReadDocumentsAsync().ToArrayAsync();
 
         Assert.Equal("catalog.cd", api.OpenedCatalogPath);
-        Assert.Equal(3, entries.Count);
+        Assert.Equal(3, entries.Length);
         var movie = Assert.Single(entries, entry => entry.Id == "matrix");
         Assert.Equal("/Library/Movies/The Matrix", movie.Path);
-        Assert.Equal(CatalogEntryKind.Media, movie.Kind);
+        Assert.Equal(CatalogRecordKind.Media, movie.Kind);
         Assert.Equal("movies", movie.ParentId);
         Assert.Equal(42, movie.Size);
-        Assert.Null(await api.GetEntryAsync("missing"));
+        Assert.DoesNotContain(entries, entry => entry.Id == "missing");
     }
 
     [Fact]

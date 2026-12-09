@@ -265,7 +265,7 @@ public sealed class NativeJsonTypedPropertiesTests
             Name = "Entry",
             Properties = new PropertiesCollection { ["Dimensions"] = value }
         };
-        var projected = CatalogApiAdapter.Project(entry, new Dictionary<string, CatalogDocument>());
+        var projected = CatalogEntryProjection.Project(entry, new Dictionary<string, CatalogDocument>());
         Assert.Equal(text, projected.Properties["Dimensions"]);
 
         using var dialog = new PropertiesDialogViewModel("entry", "Entry", "icon", string.Empty, entry.Properties);
@@ -286,7 +286,7 @@ public sealed class NativeJsonTypedPropertiesTests
             Properties = new PropertiesCollection { ["Numbers"] = value }
         };
 
-        var projected = CatalogApiAdapter.Project(entry, new Dictionary<string, CatalogDocument>());
+        var projected = CatalogEntryProjection.Project(entry, new Dictionary<string, CatalogDocument>());
 
         Assert.Equal(value.ToString(), projected.Properties["Numbers"]);
     }

@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Runtime.Security;
@@ -15,37 +13,12 @@ namespace SkyCD.Presentation.Catalog;
 /// Projects the open host catalog into the domain-neutral <see cref="CatalogEntry"/> model so a plugin can
 /// read entries without referencing the host document type.
 /// </summary>
-public sealed class CatalogApiAdapter(OpenCatalogState state) : ICatalogApi
+public static class CatalogEntryProjection
 {
-    /// <inheritdoc />
-    public string? OpenedCatalogPath => state.Path;
-
-    /// <inheritdoc />
-    public Task<IReadOnlyList<CatalogEntry>> GetEntriesAsync(CancellationToken cancellationToken = default)
+    public static IReadOnlyList<CatalogEntry> ProjectAll(IReadOnlyList<CatalogDocument> documents)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        var documents = state.Repository?.GetAll() ?? [];
         var byId = documents.ToDictionary(static document => document.Id, StringComparer.Ordinal);
-        IReadOnlyList<CatalogEntry> entries =
-            [.. documents.Select(document => Project(document, byId))];
-        return Task.FromResult(entries);
-    }
-
-    /// <inheritdoc />
-    public Task<CatalogEntry?> GetEntryAsync(string id, CancellationToken cancellationToken = default)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(id);
-        cancellationToken.ThrowIfCancellationRequested();
-        var repository = state.Repository;
-        var document = repository?.Get(id);
-        if (document is null)
-        {
-            return Task.FromResult<CatalogEntry?>(null);
-        }
-
-        var byId = repository!.GetAll()
-            .ToDictionary(static item => item.Id, StringComparer.Ordinal);
-        return Task.FromResult<CatalogEntry?>(Project(document, byId));
+        return documents.Select(document => Project(document, byId)).ToArray();
     }
 
     /// <summary>Projects a stored document into the domain-neutral plugin read model.</summary>
@@ -67,7 +40,7 @@ public sealed class CatalogApiAdapter(OpenCatalogState state) : ICatalogApi
                 },
                 StringComparer.Ordinal));
 
-    private static string BuildPath(CatalogDocument document, IReadOnlyDictionary<string, CatalogDocument> byId)
+    internal static string BuildPath(CatalogDocument document, IReadOnlyDictionary<string, CatalogDocument> byId)
     {
         var segments = new List<string>();
         var current = document;

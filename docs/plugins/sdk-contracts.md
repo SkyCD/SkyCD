@@ -14,7 +14,7 @@ The package contains only the plugin-authoring surface:
 
 - lifecycle and identity: `IPlugin`, `IPluginCapability`, `PluginIdAttribute`, `MinHostVersionAttribute`, `MaxHostVersionAttribute`;
 - the capability contracts under `Capabilities/**` and the host services plugins call back into
-  (`ICatalogApi`, `IHostCommandApi`, `IHostDialogService`, `IPluginStorageApi` / `IPluginStorageConsumer`,
+  (`ICatalogService`, `IHostCommandApi`, `IHostDialogService`, `IPluginStorageApi` / `IPluginStorageConsumer`,
   `IPluginDataStorage`, `IOAuthService`);
   plugin translations use `ILocalizationPluginCapability`, while the host localizer lives in `SkyCD.UI.Localization`;
 - the request/result/descriptor models exchanged across those contracts.

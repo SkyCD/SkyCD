@@ -76,7 +76,7 @@ public sealed class CatalogImportTests
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
         var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
-        var entries = await new CatalogApiAdapter(state).GetEntriesAsync();
+        var entries = CatalogEntryProjection.ProjectAll(state.Repository!.GetAll());
         var result = await new SplitPlanner(host).SplitAsync(entries, new SplitRequest
         {
             SourceName = "source",

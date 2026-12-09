@@ -82,7 +82,7 @@ public sealed class CatalogPropertyHydrationTests
         var liveFormats = formats;
         var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => liveFormats);
         var planner = new SplitPlanner(host);
-        var entries = await new CatalogApiAdapter(state).GetEntriesAsync();
+        var entries = CatalogEntryProjection.ProjectAll(state.Repository!.GetAll());
         var request = new SplitRequest
         {
             SourceName = "exact",

@@ -310,8 +310,7 @@ public partial class App : Avalonia.Application
     // capability instances, so hosts must call this again after every plugin runtime sync.
     internal void InitializePluginConsumers(PluginManager pluginManager)
     {
-        var catalogApi = appServiceProvider!.Resolve<CatalogApiAdapter>();
-        var locationApi = appServiceProvider.Resolve<LocationApiAdapter>();
+        var locationApi = appServiceProvider!.Resolve<LocationApiAdapter>();
         var catalogProvider = (ICatalogRepositoryProvider)appServiceProvider.Resolve<OpenCatalogState>();
         var storageFactory = appServiceProvider.Resolve<PluginStorageApiFactory>();
         var entryFactsApi = appServiceProvider.Resolve<DescriptionEntryFactsApi>();
@@ -335,12 +334,6 @@ public partial class App : Avalonia.Application
 
         foreach (var plugin in pluginManager.Plugins)
         {
-            foreach (var consumer in plugin.Capabilities.OfType<ICatalogApiConsumer>())
-            {
-                try { consumer.InitializeCatalogApi(catalogApi); }
-                catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "catalog", exception); }
-            }
-
             foreach (var consumer in plugin.Capabilities.OfType<ICatalogRepositoryConsumer>())
             {
                 try { consumer.InitializeCatalogRepository(catalogProvider); }
@@ -474,7 +467,6 @@ public partial class App : Avalonia.Application
                 static resolver => resolver.Resolve<ExternalPluginRemovalService>(), Reuse.Singleton);
             registrator.Register<PluginMarketplaceService>(Reuse.Singleton);
             registrator.Register<OpenCatalogState>(Reuse.Singleton);
-            registrator.Register<CatalogApiAdapter>(Reuse.Singleton);
             registrator.Register<DescriptionEntryFactsApi>(Reuse.Singleton);
             registrator.Register<MimeTypeRegistry>(Reuse.Singleton);
             registrator.Register<LocationApiAdapter>(Reuse.Singleton);

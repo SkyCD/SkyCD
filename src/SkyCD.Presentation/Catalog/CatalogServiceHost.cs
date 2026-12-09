@@ -139,6 +139,8 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
 
     private sealed class PluginCatalogService(CatalogServiceHost host, string pluginId) : ICatalogService
     {
+        public string? OpenedCatalogPath => host.OpenedCatalogPath;
+
         public IAsyncEnumerable<CatalogRecord> ReadDocumentsAsync(CancellationToken cancellationToken = default) =>
             host.snapshots.Read(cancellationToken);
 
@@ -160,6 +162,8 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
                 ? registration
                 : throw new InvalidCatalogMediaTokenException();
     }
+
+    private string? OpenedCatalogPath => catalog.Path;
 
     private MainWindowViewModel ResolveViewModel() => resolveViewModel();
 }

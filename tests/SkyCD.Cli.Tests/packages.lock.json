@@ -110,7 +110,7 @@
         "type": "Direct",
         "requested": "[3.0.0-alpha.48, 3.0.0-alpha.48]",
         "resolved": "3.0.0-alpha.48",
-        "contentHash": "w+ZXmQUo9J/yxuuPH8UUvItJoFKKdXmUWbCdBYnTQ6R0VKcYcyhZUvIdBwi1B74uw7oKg1K2zDmcP4K6omEVog=="
+        "contentHash": "PX5VLpcM095whDegVnrpJyj4woj79zT21Q/wNPLp8DkyAk9+y+PlO+Bh0h65GxdCkLVDfJF6Q5muwXeNI1ssfQ=="
       },
       "xunit": {
         "type": "Direct",

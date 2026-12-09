@@ -1287,7 +1287,7 @@ public class MainWindowViewModelTests
         using var vm = CreateViewModel();
         var state = new OpenCatalogState();
         vm.AttachOpenCatalogState(state);
-        var api = new CatalogApiAdapter(state);
+        var api = new CatalogServiceHost(state, () => vm, (_, _) => { }).ForPlugin("skycd.read-test");
 
         vm.CompleteSaveCatalogAs("catalog.scd");
 

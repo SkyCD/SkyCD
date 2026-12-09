@@ -29,7 +29,7 @@ public sealed class CatalogSaveHostApiTests
         repository.Save("second", new CatalogDocument { Id = "second", Name = "Second", Status = "unchanged" });
         var openCatalog = new OpenCatalogState();
         openCatalog.Attach(repository);
-        var entries = await new CatalogApiAdapter(openCatalog).GetEntriesAsync();
+        var entries = CatalogEntryProjection.ProjectAll(openCatalog.Repository!.GetAll());
         var first = Assert.Single(entries, entry => entry.Id == "first");
         var second = Assert.Single(entries, entry => entry.Id == "second");
         var formats = new FileFormatManager([new JsonCatalogPlugin()]);
