@@ -326,6 +326,7 @@ window:
     dialog_is_not_implemented_yet: "About dialog is not implemented yet."
     menu: "_About..."
   catalog:
+    source_destination: "Change source destination…"
     name_required: "Enter a name."
     open_duplicate_entry: "The catalog contains more than one entry with ID ‘{0}’."
     open_unsupported_payload: "The file format plugin returned an unsupported catalog structure."

@@ -193,7 +193,9 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
             var stale = activeSources
                 .Where(entry => !entry.Value.Token.IsCurrent ||
                                 !expected.TryGetValue(entry.Key, out var next) ||
-                                !ReferenceEquals(next.Source, entry.Value.Source) || due.Contains(entry.Key))
+                                !ReferenceEquals(next.Source, entry.Value.Source) ||
+                                !Equals(next.Folder.Properties.GetValueOrDefault(MainWindowViewModel.LiveSourceRoot),
+                                    entry.Value.Token.PhysicalRoot) || due.Contains(entry.Key))
                 .ToArray();
             foreach (var (id, source) in stale)
             {
@@ -229,7 +231,8 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
 
                 var protectedSource = source as IHasSecretProperties;
                 var token = new LiveCatalogRegistration(pluginId, id, folder.SourceType!, repository, generation,
-                    catalog, protectedSource?.SecretPropertiesNames ?? []);
+                    catalog, protectedSource?.SecretPropertiesNames ?? [],
+                    folder.Properties.GetValueOrDefault(MainWindowViewModel.LiveSourceRoot) as string);
                 if (automatic.Contains(id))
                 {
                     liveSyncAttempts[id] = scheduledAt ?? DateTimeOffset.UtcNow;

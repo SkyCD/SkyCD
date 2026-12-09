@@ -8,7 +8,7 @@ namespace SkyCD.Presentation.Catalog;
 
 internal sealed class LiveCatalogRegistration(string pluginId, string folderId, string sourceType,
     CatalogDocumentRepository repository, int generation, OpenCatalogState catalog,
-    IEnumerable<string> secretProperties) : ICatalogMediaToken
+    IEnumerable<string> secretProperties, string? physicalRoot) : ICatalogMediaToken
 {
     private int revoked;
 
@@ -17,6 +17,8 @@ internal sealed class LiveCatalogRegistration(string pluginId, string folderId, 
     public string FolderId { get; } = folderId;
 
     public string SourceType { get; } = sourceType;
+
+    public string? PhysicalRoot { get; } = physicalRoot;
 
     public CatalogDocumentRepository Repository { get; } = repository;
 

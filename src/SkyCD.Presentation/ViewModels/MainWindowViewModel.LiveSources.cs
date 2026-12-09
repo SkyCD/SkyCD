@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.Input;
 using Avalonia.Threading;
 using SkyCD.Couchbase;
 using SkyCD.Documents;
@@ -20,9 +21,60 @@ namespace SkyCD.Presentation.ViewModels;
 
 public partial class MainWindowViewModel
 {
-    private const string LiveSourceRoot = "skycd.live_source_root";
+    internal const string LiveSourceRoot = "skycd.live_source_root";
     internal const string LiveSourceOwner = "skycd.live_source_owner";
     private const string LiveSourceRecordId = "skycd.live_source_record_id";
+
+    public event Action<string>? LiveSourceDestinationRequested;
+
+    [RelayCommand]
+    private void ChangeLiveSourceDestination(string id) => LiveSourceDestinationRequested?.Invoke(id);
+
+    internal static bool HasLiveSourceDestination(CatalogDocument folder) =>
+        folder.Type == CatalogDocumentType.Folder &&
+        folder.Properties.GetValueOrDefault(CatalogRecordProjection.SourceTypeProperty) is string &&
+        folder.Properties.GetValueOrDefault(LiveSourceRoot) is string;
+
+    internal async Task ChangeLiveSourceDestinationAsync(string folderId, string destination, int generation,
+        CancellationToken cancellationToken)
+    {
+        if (!Path.IsPathFullyQualified(destination) || catalogRepository is not { } repository ||
+            WritableSourceCatalogPath is not { } catalogPath)
+        {
+            throw new SourceRecordImportException();
+        }
+
+        var path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destination));
+        var changed = false;
+        await Task.Run(() => DatabaseGate.InBatch(repository.Collection.Database, () =>
+        {
+            GuardSourceRecordCatalog(repository, catalogPath);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (openCatalogState?.Generation != generation ||
+                repository.Get(folderId) is not { } folder || !HasLiveSourceDestination(folder))
+            {
+                throw new SourceRecordImportException();
+            }
+
+            ValidateSourcePhysicalPath(path, directory: true);
+            if (Equals(folder.Properties.GetValueOrDefault(LiveSourceRoot), path))
+            {
+                return;
+            }
+
+            var properties = new PropertiesCollection(folder.Properties) { [LiveSourceRoot] = path };
+            repository.Save(folder.Id, folder.WithProperties(properties));
+            changed = true;
+        }), cancellationToken);
+
+        if (changed && openCatalogState?.Generation == generation && ReferenceEquals(catalogRepository, repository))
+        {
+            MarkCatalogEdited(isUndoRecorded: false);
+            RefreshBrowserItemsForSelection(preserveViewport: true);
+            RefreshFeatureContextMenus();
+            openCatalogState.NotifyLiveSourceFoldersChanged();
+        }
+    }
 
     internal async Task CreateLiveSourceFolderAsync(string catalogPath, string? parentId, string name,
         string folderType, IReadOnlyDictionary<string, string?> settings, IReadOnlySet<string> secretProperties, string? physicalRoot,
@@ -273,7 +325,8 @@ public partial class MainWindowViewModel
             !ReferenceEquals(catalogRepository, registration.Repository) ||
             registration.Repository.Get(registration.FolderId) is not { Type: CatalogDocumentType.Folder } folder ||
             IsPausedCaptureFolder(folder) ||
-            !Equals(folder.Properties.GetValueOrDefault(CatalogRecordProjection.SourceTypeProperty), registration.SourceType))
+            !Equals(folder.Properties.GetValueOrDefault(CatalogRecordProjection.SourceTypeProperty), registration.SourceType) ||
+            !Equals(folder.Properties.GetValueOrDefault(LiveSourceRoot), registration.PhysicalRoot))
         {
             throw new InvalidCatalogMediaTokenException();
         }

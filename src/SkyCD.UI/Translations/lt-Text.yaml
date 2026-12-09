@@ -326,6 +326,7 @@ window:
     dialog_is_not_implemented_yet: "Informacijos apie programą langas dar neįgyvendintas."
     menu: "_Apie..."
   catalog:
+    source_destination: "Keisti šaltinio paskirties aplanką…"
     name_required: "Įveskite pavadinimą."
     open_duplicate_entry: "Kataloge yra keli įrašai, kurių identifikatorius „{0}“."
     open_unsupported_payload: "Failo formato papildinys pateikė nepalaikomą katalogo struktūrą."

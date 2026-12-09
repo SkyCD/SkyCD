@@ -667,6 +667,15 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 Command = ToggleCapturePausedCommand,
                 CommandParameter = folder.Id
             };
+            if (HasLiveSourceDestination(folder))
+            {
+                yield return new MainMenuItemViewModel
+                {
+                    Header = LocalizationService.Current.Get(UiKeys.LiveSourceDestination),
+                    Command = ChangeLiveSourceDestinationCommand,
+                    CommandParameter = folder.Id
+                };
+            }
         }
     }
 

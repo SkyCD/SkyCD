@@ -128,6 +128,48 @@ public sealed class SourceRecordImportIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task RebindingTheDestinationRevokesTheOldScopeAndLimitsWritesToTheNewDirectory()
+    {
+        using var context = new TestContext();
+        using var viewModel = context.CreateViewModel();
+        var state = new OpenCatalogState();
+        viewModel.AttachOpenCatalogState(state);
+        var source = new TestLiveSource();
+        var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
+        (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
+        var destination = Directory.CreateDirectory(Path.Combine(context.MediaDirectory, "new")).FullName;
+        var settings = new Dictionary<string, string?>();
+        await host.CreateSourceFolderAsync(source, context.CatalogPath, "library", "Capture", "test.feed",
+            settings, context.MediaDirectory, sources, CancellationToken.None);
+        var folder = source.LastFolder!;
+        var oldToken = Assert.Single(source.Tokens);
+        var oldPath = Path.Combine(context.MediaDirectory, "previous.jpg");
+        var newPath = Path.Combine(destination, "current.jpg");
+        await File.WriteAllBytesAsync(oldPath, [1]);
+        await File.WriteAllBytesAsync(newPath, [2]);
+        var oldRecord = new CatalogRecord("old", "previous.jpg", CatalogRecordKind.File) { SourceFilePath = oldPath };
+        var newRecord = new CatalogRecord("new", "current.jpg", CatalogRecordKind.File) { SourceFilePath = newPath };
+        var catalog = host.ForPlugin("skycd.test");
+        await catalog.UpsertAsync(oldToken, oldRecord);
+
+        await Assert.ThrowsAsync<SourceRecordImportException>(() =>
+            viewModel.ChangeLiveSourceDestinationAsync(folder.Id, destination, state.Generation - 1, CancellationToken.None));
+        Assert.Single(source.Tokens);
+
+        await viewModel.ChangeLiveSourceDestinationAsync(folder.Id, destination, state.Generation, CancellationToken.None);
+        await Assert.ThrowsAsync<InvalidCatalogMediaTokenException>(() => catalog.UpsertAsync(oldToken, newRecord));
+        await host.SynchronizeAsync(sources);
+
+        Assert.Same(oldToken, Assert.Single(source.Revoked));
+        var newToken = source.Tokens[1];
+        Assert.Equal(destination, source.LastFolder!.Properties[MainWindowViewModel.LiveSourceRoot]);
+        await Assert.ThrowsAsync<SourceRecordImportException>(() => catalog.UpsertAsync(newToken, oldRecord));
+        await catalog.UpsertAsync(newToken, newRecord);
+        Assert.Equal(new[] { "current.jpg", "previous.jpg" },
+            context.Catalog.GetChildrenOf(folder.Id).Select(entry => entry.Name).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public async Task LiveSourceVirtualPathsStayBelowTheRegisteredFolder()
     {
         using var context = new TestContext();
