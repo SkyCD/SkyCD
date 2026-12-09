@@ -5193,6 +5193,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         "motion-detector.capture",
         "skycd.loans.contacts",
+        "magix.source.refresh",
+        "magix.source.sign_out",
         SplitPluginCommandId
     };
 
