@@ -55,8 +55,8 @@
       },
       "SkyCD.SDK": {
         "type": "Transitive",
-        "resolved": "3.0.0-alpha.50",
-        "contentHash": "HSkRCZhQWyHniX3AsRv+N81vFgcCiNewxwrqLf6mGXh/Ch8VYHLpDm4wj8LFk3cjU+nV38d+TETQfBFpGcdu0w=="
+        "resolved": "3.0.0-alpha.51",
+        "contentHash": "DcK9WmFgcqaIqoYB22s/lNJMWHjVgv4kP4DB6PFCXHz/Cq0TFdU0pQKfioJyo3s+msccCd1Bzgh17F8r67RRJw=="
       },
       "SkyCD.Testing": {
         "type": "Transitive",
@@ -109,7 +109,7 @@
       "skycd.testsupport": {
         "type": "Project",
         "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.50, 3.0.0-alpha.50]",
+          "SkyCD.SDK": "[3.0.0-alpha.51, 3.0.0-alpha.51]",
           "SkyCD.Testing": "[3.0.0-alpha.2, 3.0.0-alpha.2]"
         }
       }
