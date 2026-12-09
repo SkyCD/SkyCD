@@ -16,7 +16,6 @@ namespace SkyCD.Presentation.ViewModels;
 
 public partial class MainWindowViewModel
 {
-    public event Action<string>? InternetSourceRefreshRequested;
     public Func<Task<bool>>? UnlockCatalogPropertiesAsync { get; set; }
     public bool HasLockedCatalogProperties { get; set; }
 
@@ -105,26 +104,6 @@ public partial class MainWindowViewModel
         RefreshFeatureContextMenus();
     }
 
-    private bool isInternetSourceNetworkOnline = true;
-
-    public void SetInternetSourceNetworkOnline(bool isOnline)
-    {
-        if (isInternetSourceNetworkOnline == isOnline)
-        {
-            return;
-        }
-
-        isInternetSourceNetworkOnline = isOnline;
-        RefreshInternetSourceCommand.NotifyCanExecuteChanged();
-    }
-
-    private bool CanRefreshInternetSource(string? id) =>
-        isInternetSourceNetworkOnline || id is null || GetInternetSource(id) is not { } folder ||
-        !Equals(folder.Properties.GetValueOrDefault(CatalogAccountReader.ProviderKey), "magix");
-
-    [RelayCommand(CanExecute = nameof(CanRefreshInternetSource))]
-    private void RefreshInternetSource(string id) => InternetSourceRefreshRequested?.Invoke(id);
-
     private CatalogDocument? GetLiveInternetSyncFolder(string id) =>
         !isDisposed && !IsCatalogLoading && FindCatalogDocument(id) is { } folder &&
         InternetSourceRefreshSettings.IsLiveSyncFolder(folder) ? folder : null;
@@ -136,16 +115,12 @@ public partial class MainWindowViewModel
             yield break;
         }
 
-        var liveFolder = GetLiveInternetSyncFolder(id);
-        var folder = liveFolder ?? GetInternetSource(id);
-        if (folder is null)
+        if (GetLiveInternetSyncFolder(id) is not { } folder)
         {
             yield break;
         }
 
-        var enabled = liveFolder is not null
-            ? InternetSourceRefreshSettings.IsLiveSyncEnabled(folder.Properties)
-            : InternetSourceRefreshSettings.IsEnabled(folder);
+        var enabled = InternetSourceRefreshSettings.IsLiveSyncEnabled(folder.Properties);
         yield return Separator();
         yield return new MainMenuItemViewModel
         {
@@ -155,15 +130,6 @@ public partial class MainWindowViewModel
             Command = ToggleInternetSourceRefreshCommand,
             CommandParameter = id
         };
-        if (liveFolder is null)
-        {
-            yield return new MainMenuItemViewModel
-            {
-                Header = LocalizationService.Current.Get(UiKeys.InternetSourceSyncNow),
-                Command = RefreshInternetSourceCommand,
-                CommandParameter = id
-            };
-        }
     }
 
     public void CompleteInternetSourceRefresh(
