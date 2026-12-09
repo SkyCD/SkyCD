@@ -120,7 +120,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         using var viewModel = context.CreateViewModel();
         var state = new OpenCatalogState();
         viewModel.AttachOpenCatalogState(state);
-        var source = new TestLiveSource();
+        var source = new TestLiveSource { Type = LiveSourceType.SourceFactory };
         var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
         (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
         await host.CreateSourceFolderAsync(source, state.Generation, "library", "Front door", "test.feed",
@@ -148,11 +148,30 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.Equal("Frame.jpg", frame.Name);
         Assert.Equal(3, frame.Size);
         Assert.Equal(physicalPath, frame.Properties["FullName"]);
+        Assert.Equal(frame.Size, dateFolder.Size);
+        Assert.Equal(frame.Size, context.Catalog.Get(folder.Id)!.Size);
+        Assert.Equal(frame.Id, Assert.Single(context.Queue.GetPending()).EntryId);
+        context.Queue.Remove(frame.Id);
 
         await service.UpsertAsync(second, record);
         Assert.Equal(frame.Id, Assert.Single(context.Catalog.GetChildrenOf(dateFolder.Id)).Id);
+        Assert.Empty(context.Queue.GetPending());
+
+        viewModel.BeginCatalogLoad();
+        try
+        {
+            await Assert.ThrowsAsync<InvalidCatalogMediaTokenException>(() =>
+                service.UpsertAsync(second, record with { Id = "while-loading" }));
+        }
+        finally
+        {
+            viewModel.EndCatalogLoad();
+        }
+
+        Assert.Single(context.Catalog.GetChildrenOf(dateFolder.Id));
         await service.DeleteAsync(second, record.Id);
         Assert.Empty(context.Catalog.GetChildrenOf(dateFolder.Id));
+        Assert.Equal(0, context.Catalog.Get(dateFolder.Id)!.Size);
         Assert.Equal(0, context.Catalog.Get(folder.Id)!.Size);
     }
 
