@@ -14,15 +14,12 @@ using SkyCD.Core.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.SDK.Capabilities.Media;
-using SkyCD.Presentation.Accounts;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Accounts;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using SkyCD.UI.Localization;
@@ -217,7 +214,6 @@ public partial class MainWindow
             : DropDestination.LibraryRoot);
         var generation = openCatalogState.Generation;
         var savedSelection = LoadAppOptions();
-        var accounts = pluginManager.GetCapabilities<IAccountSession>();
         var liveInternetSources = pluginManager.Plugins
             .SelectMany(plugin => plugin.Capabilities.OfType<ILiveSource>()
                 .Where(source => source.Type == LiveSourceType.InternetSource)
@@ -234,16 +230,13 @@ public partial class MainWindow
             .ToArray();
         var dialogVm = new AddToListDialogViewModel(
             mediaDriveProvider,
-            accountSessions: accounts,
             deferDriveEnumeration: true,
             initialDrives: initialDrives,
             liveInternetSources: liveInternetSources,
             liveCaptureSources: liveCaptureSources)
         {
             CatalogPath = vm.CurrentCatalogPath,
-            IsLoadingAccounts = accounts.Count > 0,
             IsLoadingLocations = true,
-            DisconnectAccountFolder = vm.DisconnectInternetSourceAccount,
         };
         dialogVm.IsCatalogLocked = vm.HasLockedCatalogProperties;
         dialogVm.SetTargetParent(targetParent.ParentId, targetParent.DisplayName,
@@ -270,7 +263,7 @@ public partial class MainWindow
 
         using var preparation = new CancellationTokenSource();
         var preparationToken = preparation.Token;
-        dialog.Opened += (_, _) => _ = RunUiActionAsync(() => Task.WhenAll(LoadLocationsAsync(), LoadAccountsAsync()));
+        dialog.Opened += (_, _) => _ = RunUiActionAsync(LoadLocationsAsync);
         dialog.Closed += (_, _) => preparation.Cancel();
 
         async Task LoadLocationsAsync()
@@ -290,44 +283,6 @@ public partial class MainWindow
             }
         }
 
-        async Task LoadAccountsAsync()
-        {
-            if (!dialogVm.IsLoadingAccounts)
-            {
-                return;
-            }
-
-            var initialInternetSource = dialogVm.SelectedInternetSource;
-            try
-            {
-                var folders = await Task.Run(
-                    () => CatalogAccountReader.ReadAccountFolders(vm.GetAllCatalogEntries()), preparationToken);
-                preparationToken.ThrowIfCancellationRequested();
-                dialogVm.SetAccountFolderDescriptors(folders);
-                await dialogVm.RefreshAccountsAsync(preparationToken);
-            }
-            finally
-            {
-                if (!preparationToken.IsCancellationRequested)
-                {
-                    dialogVm.IsLoadingAccounts = false;
-                    if (droppedSources is not { Count: > 0 } && dialogVm.SelectedInternetSource == initialInternetSource)
-                    {
-                        dialogVm.RestoreInternetAccount(savedSelection.AddToListInternetAccount);
-                    }
-
-                    if (dialogVm.IsInternetSourceSection && !dialogVm.HasInternetSources)
-                    {
-                        dialogVm.RestoreSourcePage(null);
-                    }
-                    else if (dialogVm.IsSourceInternet && dialogVm.SelectedInternetSource is null)
-                    {
-                        dialogVm.SelectSourceCommand.Execute(nameof(AddToListSourceMode.Internet));
-                    }
-                }
-            }
-        }
-
         var accepted = await dialog.ShowDialog<bool?>(this);
         if (accepted != true)
         {
@@ -339,8 +294,7 @@ public partial class MainWindow
             return;
         }
 
-        var needsPassword = dialogVm.SelectedAccount?.Session is IHasSecretProperties && dialogVm.IsSourceFromAccount ||
-            dialogVm.IsSourceCapture && dialogVm.CaptureSettingsNeedPassword;
+        var needsPassword = dialogVm.IsSourceCapture && dialogVm.CaptureSettingsNeedPassword;
         if (needsPassword && !await EnsureActiveCatalogPasswordAsync())
         {
             return;
@@ -353,7 +307,6 @@ public partial class MainWindow
         if (dialogVm.IsInternetSourceSection)
         {
             options.AddToListInternetProtocol = dialogVm.SelectedInternetSource?.FolderType;
-            options.AddToListInternetAccount = dialogVm.SelectedInternetAccountId;
         }
 
         if (dialogVm.IsSourceCapture)
@@ -402,28 +355,6 @@ public partial class MainWindow
                 await ServiceProvider.Resolve<CatalogServiceHost>().CreateSourceFolderAsync(capture.LiveSource, generation,
                     targetParentId, name, capture.FolderType, dialogVm.CaptureSettings, dialogVm.CaptureDestination.Trim(),
                     App.GetLiveSources(pluginManager), CancellationToken.None);
-            }
-            catch (Exception ex)
-            {
-                vm.StatusText = SecretSanitizer.Sanitize(ex.Message);
-            }
-
-            return;
-        }
-
-        var account = dialogVm.SourceMode == AddToListSourceMode.FromAccount ? dialogVm.SelectedAccount : null;
-        if (dialogVm.SourceMode == AddToListSourceMode.FromAccount && account?.Status.IsConnected != true)
-        {
-            return;
-        }
-
-        if (account is not null)
-        {
-            try
-            {
-                var documents = AccountCatalogBuilder.BuildDocuments(account.Plan, targetParentId);
-                await vm.AddImportedDocumentsAsync(documents, CancellationToken.None);
-                vm.ShowTransientStatus(LocalizationService.Current.Format(TextKeys.Added, account.Plan.FolderName));
             }
             catch (Exception ex)
             {
