@@ -106,6 +106,12 @@ public partial class MainWindowViewModel
     {
         ArgumentNullException.ThrowIfNull(record);
         ArgumentException.ThrowIfNullOrWhiteSpace(record.Id);
+        if (record.Kind == CatalogRecordKind.Folder && record.Id == registration.FolderId)
+        {
+            await UpdateLiveSourceFolderPropertiesAsync(registration, record.Properties, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
         var catalogDirectories = record.SourceFilePath is null && record.Path is { } path
             ? ReadLiveSourceCatalogDirectories(path, record.Name)
             : null;
@@ -142,14 +148,7 @@ public partial class MainWindowViewModel
                     continue;
                 }
 
-                properties[key] = registration.SecretProperties.Contains(key)
-                    ? value switch
-                    {
-                        string secret => CatalogPropertyProtection.Protect(key, secret),
-                        null => null,
-                        _ => throw new SourceRecordImportException()
-                    }
-                    : value;
+                properties[key] = ProtectLiveSourceProperty(registration, key, value);
             }
 
             var size = record.Size;
@@ -192,6 +191,51 @@ public partial class MainWindowViewModel
 
         await RefreshLiveSourceMutationAsync(registration, metadataQueued).ConfigureAwait(false);
     }
+
+    private async Task UpdateLiveSourceFolderPropertiesAsync(LiveCatalogRegistration registration,
+        IReadOnlyDictionary<string, object?> settings, CancellationToken cancellationToken)
+    {
+        var repository = registration.Repository;
+        await Task.Run(() => DatabaseGate.InBatch(repository.Collection.Database, () =>
+        {
+            var folder = RequireLiveSourceFolder(registration);
+            cancellationToken.ThrowIfCancellationRequested();
+            var properties = new PropertiesCollection(folder.Properties);
+            foreach (var (key, value) in settings)
+            {
+                if (!key.StartsWith("skycd.", StringComparison.Ordinal) ||
+                    key.StartsWith("skycd.live_source_", StringComparison.OrdinalIgnoreCase) ||
+                    InternetSourceRefreshSettings.IsCredentialStorageProperty(key) ||
+                    CatalogPropertyProtection.IsEncrypted(value))
+                {
+                    throw new SourceRecordImportException();
+                }
+
+                if (value is null)
+                {
+                    properties.Remove(key);
+                }
+                else
+                {
+                    properties[key] = ProtectLiveSourceProperty(registration, key, value);
+                }
+            }
+
+            repository.Save(folder.Id, folder.WithProperties(properties));
+        }), cancellationToken).ConfigureAwait(false);
+
+        await RefreshLiveSourceMutationAsync(registration, metadataQueued: false).ConfigureAwait(false);
+    }
+
+    private static object? ProtectLiveSourceProperty(LiveCatalogRegistration registration, string key, object? value) =>
+        registration.SecretProperties.Contains(key)
+            ? value switch
+            {
+                string secret => CatalogPropertyProtection.Protect(key, secret),
+                null => null,
+                _ => throw new SourceRecordImportException()
+            }
+            : value;
 
     internal async Task DeleteLiveSourceRecordAsync(LiveCatalogRegistration registration, string sourceRecordId,
         CancellationToken cancellationToken)

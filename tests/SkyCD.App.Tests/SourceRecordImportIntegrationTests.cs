@@ -157,6 +157,63 @@ public sealed class SourceRecordImportIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task LiveSourceCanUpdateProtectedStateOnItsOwnFolderWithoutChangingPlacement()
+    {
+        using var context = new TestContext();
+        using var viewModel = context.CreateViewModel();
+        var state = new OpenCatalogState();
+        viewModel.AttachOpenCatalogState(state);
+        var source = new TestLiveSource();
+        var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
+        (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
+        var previousPassword = CatalogPropertyProtection.CatalogPassword;
+        try
+        {
+            CatalogPropertyProtection.CatalogPassword = "test-live-folder-password";
+            await host.CreateSourceFolderAsync(source, context.CatalogPath, "library", "Inbox", "test.feed",
+                new Dictionary<string, string?>(), null, sources, CancellationToken.None);
+            var folder = source.LastFolder!;
+            var service = host.ForPlugin("skycd.test");
+            var token = Assert.Single(source.Tokens);
+            var change = folder with
+            {
+                Name = "Different title",
+                ParentId = null,
+                Properties = new Dictionary<string, object?>
+                {
+                    ["skycd.test_state"] = "reviewed",
+                    ["skycd.test_credentials"] = "private state"
+                }
+            };
+            await Assert.ThrowsAsync<SourceRecordImportException>(() =>
+                service.UpsertAsync(token, change with { Id = "library" }));
+            await Assert.ThrowsAsync<SourceRecordImportException>(() =>
+                service.UpsertAsync(token, change with
+                {
+                    Properties = new Dictionary<string, object?> { ["skycd.live_source_type"] = "different" }
+                }));
+
+            await service.UpsertAsync(token, change);
+            var saved = context.Catalog.Get(folder.Id)!;
+            Assert.Equal("Inbox", saved.Name);
+            Assert.Equal("library", saved.ParentId);
+            Assert.Equal("reviewed", saved.Properties["skycd.test_state"]);
+            Assert.True(CatalogPropertyProtection.IsEncrypted(saved.Properties["skycd.test_credentials"]));
+            Assert.Empty(context.Queue.GetPending());
+
+            await service.UpsertAsync(token, change with
+            {
+                Properties = new Dictionary<string, object?> { ["skycd.test_state"] = null }
+            });
+            Assert.False(context.Catalog.Get(folder.Id)!.Properties.ContainsKey("skycd.test_state"));
+        }
+        finally
+        {
+            CatalogPropertyProtection.CatalogPassword = previousPassword;
+        }
+    }
+
+    [Fact]
     public async Task LiveSourceUpsertProtectsDeclaredSecretsBeforeTheyReachSnapshots()
     {
         using var context = new TestContext();
@@ -271,7 +328,7 @@ public sealed class SourceRecordImportIntegrationTests : IDisposable
 
         public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["test.feed"];
 
-        public string[] SecretPropertiesNames => ["live_secret"];
+        public string[] SecretPropertiesNames => ["live_secret", "skycd.test_credentials"];
 
         public List<ICatalogMediaToken> Tokens { get; } = [];
 
