@@ -49,8 +49,9 @@ public partial class AddToListDialogViewModel
         {
             var parentId = IsTargetSelectedFolder && TargetParentId != DropDestination.LibraryRootId
                 ? TargetParentId : null;
-            page = await selection.LiveSource!.GetFormFieldsForCreateAsync(selection.FolderType!, CatalogPath,
-                parentId, token);
+            page = await CatalogPropertyProtection.RunForPluginPropertiesAsync(
+                selection.LiveSource as IHasSecretProperties,
+                () => selection.LiveSource!.GetFormFieldsForCreateAsync(selection.FolderType!, CatalogPath, parentId, token));
             token.ThrowIfCancellationRequested();
             if (page is null)
             {
