@@ -80,7 +80,6 @@ public sealed class PluginServiceRegistrator
                 resolveTranslations: namespaceName => resolver
                     .Resolve<PluginTranslationResolver>(IfUnresolved.ReturnDefault)?.Invoke(namespaceName),
                 loggerFactory: resolver.Resolve<ILoggerFactory>(IfUnresolved.ReturnDefault),
-                resolveSourceRecordImporter: () => resolver.Resolve<ISourceRecordImporter>(),
                 resolveCatalogService: resolver.Resolve<PluginCatalogServiceResolver>(IfUnresolved.ReturnDefault)),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IRepository<PluginDocument>>(static resolver =>
