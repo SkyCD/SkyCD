@@ -322,7 +322,6 @@ public partial class App : Avalonia.Application
             try { consumer.InitializeMimeTypeRegistry(mimeTypes); }
             catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "mime-types", exception); }
         }
-        var onlineMetadata = ServiceProvider.Resolve<OnlineMetadataExtensionManager>();
         var captureHost = ServiceProvider.Resolve<SourceFactoryHostApi>();
         var catalogSaveHost = new CatalogSaveHostApi(
             appServiceProvider.Resolve<RepositoryManager>(),
@@ -366,12 +365,6 @@ public partial class App : Avalonia.Application
             {
                 try { consumer.InitializeDescriptionEntryFacts(entryFactsApi); }
                 catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "catalog", exception); }
-            }
-
-            foreach (var consumer in plugin.Capabilities.OfType<IOnlineMetadataConsumer>())
-            {
-                try { consumer.InitializeOnlineMetadata(onlineMetadata); }
-                catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "media", exception); }
             }
         }
     }
